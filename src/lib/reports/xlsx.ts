@@ -6,9 +6,14 @@
  */
 import { strToU8, zipSync } from "fflate";
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-  // Caractères de contrôle interdits en XML.
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+const esc = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    // Caractères de contrôle interdits en XML.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 
 /** « 1234,56 », « -12 », 3 : écrit comme nombre ; le reste (dates, codes, libellés, « 10 % ») reste du texte. */
 export function numericCell(v: string | number | null): string | null {
@@ -27,18 +32,34 @@ export function dateSerial(v: string | number | null): number | null {
   const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const t = Date.UTC(y, mo - 1, d);
   const back = new Date(t);
-  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || t < Date.UTC(1900, 2, 1)) return null; // avant mars 1900 : décalage du calendrier Excel
+  if (
+    back.getUTCFullYear() !== y ||
+    back.getUTCMonth() !== mo - 1 ||
+    back.getUTCDate() !== d ||
+    t < Date.UTC(1900, 2, 1)
+  )
+    return null; // avant mars 1900 : décalage du calendrier Excel
   return Math.round((t - Date.UTC(1899, 11, 30)) / 86_400_000);
 }
 
 function colName(i: number): string {
-  let n = i + 1, out = "";
-  while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); }
+  let n = i + 1,
+    out = "";
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    out = String.fromCharCode(65 + m) + out;
+    n = Math.floor((n - 1) / 26);
+  }
   return out;
 }
 
 /** Styles : 1 en-tête en gras, 2 montant en euros, 3 date. */
-export function xlsxDoc(sheetName: string, head: string[], rows: (string | number | null)[][], opts: { moneyColumns?: readonly string[] } = {}): Uint8Array {
+export function xlsxDoc(
+  sheetName: string,
+  head: string[],
+  rows: (string | number | null)[][],
+  opts: { moneyColumns?: readonly string[] } = {},
+): Uint8Array {
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
     const num = bold ? null : numericCell(v);
@@ -48,8 +69,11 @@ export function xlsxDoc(sheetName: string, head: string[], rows: (string | numbe
     if (v === null || v === "") return "";
     return `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
   };
-  const line = (r: (string | number | null)[], i: number, bold = false) => `<row r="${i + 1}">${r.map((v, j) => cell(v, `${colName(j)}${i + 1}`, bold, j)).join("")}</row>`;
-  const widths = head.map((h, j) => Math.min(60, Math.max(h.length, ...rows.slice(0, 500).map((r) => String(r[j] ?? "").length)) + 2));
+  const line = (r: (string | number | null)[], i: number, bold = false) =>
+    `<row r="${i + 1}">${r.map((v, j) => cell(v, `${colName(j)}${i + 1}`, bold, j)).join("")}</row>`;
+  const widths = head.map((h, j) =>
+    Math.min(60, Math.max(h.length, ...rows.slice(0, 500).map((r) => String(r[j] ?? "").length)) + 2),
+  );
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${[line(head, 0, true), ...rows.map((r, i) => line(r, i + 1))].join("")}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${rows.length + 1}"/>` : ""}</worksheet>`;
   const name = esc(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");

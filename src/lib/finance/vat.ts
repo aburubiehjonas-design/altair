@@ -8,11 +8,41 @@ import { Money } from "./money";
  * Statut : RÈGLE À VALIDER (voir docs/regles/FINANCIAL_RULES.md §4).
  */
 export const FR_VAT_RATES = [
-  { code: "normal", rate: "0.20", label: "Taux normal 20 %", effectiveFrom: "2014-01-01", usage: "Boissons alcoolisées, ventes à emporter de boissons alcoolisées, prestations hors restauration" },
-  { code: "intermediaire", rate: "0.10", label: "Taux intermédiaire 10 %", effectiveFrom: "2014-01-01", usage: "Restauration sur place et à emporter à consommation immédiate, boissons non alcoolisées sur place" },
-  { code: "reduit", rate: "0.055", label: "Taux réduit 5,5 %", effectiveFrom: "2012-01-01", usage: "Produits alimentaires à emporter pour consommation différée" },
-  { code: "particulier", rate: "0.021", label: "Taux particulier 2,1 %", effectiveFrom: "1990-01-01", usage: "Cas particuliers (presse, médicaments remboursables)" },
-  { code: "zero", rate: "0", label: "Exonéré / 0 %", effectiveFrom: "1990-01-01", usage: "Opérations exonérées ou hors champ" },
+  {
+    code: "normal",
+    rate: "0.20",
+    label: "Taux normal 20 %",
+    effectiveFrom: "2014-01-01",
+    usage: "Boissons alcoolisées, ventes à emporter de boissons alcoolisées, prestations hors restauration",
+  },
+  {
+    code: "intermediaire",
+    rate: "0.10",
+    label: "Taux intermédiaire 10 %",
+    effectiveFrom: "2014-01-01",
+    usage: "Restauration sur place et à emporter à consommation immédiate, boissons non alcoolisées sur place",
+  },
+  {
+    code: "reduit",
+    rate: "0.055",
+    label: "Taux réduit 5,5 %",
+    effectiveFrom: "2012-01-01",
+    usage: "Produits alimentaires à emporter pour consommation différée",
+  },
+  {
+    code: "particulier",
+    rate: "0.021",
+    label: "Taux particulier 2,1 %",
+    effectiveFrom: "1990-01-01",
+    usage: "Cas particuliers (presse, médicaments remboursables)",
+  },
+  {
+    code: "zero",
+    rate: "0",
+    label: "Exonéré / 0 %",
+    effectiveFrom: "1990-01-01",
+    usage: "Opérations exonérées ou hors champ",
+  },
 ] as const;
 
 export const ALLOWED_VAT_RATES: readonly string[] = FR_VAT_RATES.map((r) => r.rate);

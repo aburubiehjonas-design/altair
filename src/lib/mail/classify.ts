@@ -22,16 +22,29 @@ export const DOC_KINDS = [
 export type MailDocKind = (typeof DOC_KINDS)[number]["code"];
 export const docKindLabel = (c: string) => DOC_KINDS.find((x) => x.code === c)?.label ?? c;
 
-export const DOC_STATUSES: Record<string, string> = { a_verifier: "À vérifier", verifiee: "Vérifiée", classee: "Classée", ignoree: "Ignorée" };
+export const DOC_STATUSES: Record<string, string> = {
+  a_verifier: "À vérifier",
+  verifiee: "Vérifiée",
+  classee: "Classée",
+  ignoree: "Ignorée",
+};
 
 /** Sans accents, en minuscules ; « _ », « . » et « - » remplacés par des espaces (noms de fichiers). */
-const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[_.]+|-(?=\S)/g, " ");
+const norm = (s: string | null | undefined) =>
+  (s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[_.]+|-(?=\S)/g, " ");
 
 const RX: Record<Exclude<MailCategory, "autre">, RegExp> = {
-  facture: /\b(factures?|invoices?|avoirs?|note de credit|credit note|releve de facturation|votre facture|facturation)\b/,
+  facture:
+    /\b(factures?|invoices?|avoirs?|note de credit|credit note|releve de facturation|votre facture|facturation)\b/,
   devis: /\b(devis|quotation|quote|proposition commerciale|offre de prix)\b/,
-  attestation: /\b(attestations?|certificats?|rapport de (verification|controle|visite|passage|maintenance)|proces[- ]verbal|verification periodique|bon d'intervention|kbis|urssaf|vigilance)\b/,
-  reservation: /\b(reservations?|privatisation|privatiser|groupe de \d+|seminaire|anniversaire|table pour \d+|booking)\b/,
+  attestation:
+    /\b(attestations?|certificats?|rapport de (verification|controle|visite|passage|maintenance)|proces[- ]verbal|verification periodique|bon d'intervention|kbis|urssaf|vigilance)\b/,
+  reservation:
+    /\b(reservations?|privatisation|privatiser|groupe de \d+|seminaire|anniversaire|table pour \d+|booking)\b/,
   commande: /\b(commandes?|bon de livraison|livraison|expedition|order confirmation|accuse de reception de commande)\b/,
 };
 const ORDER: Exclude<MailCategory, "autre">[] = ["facture", "devis", "attestation", "commande", "reservation"];
@@ -51,7 +64,8 @@ export function classifyAttachment(fileName: string, messageCategory: MailCatego
   if (RX.facture.test(n) || /\b(fact|fac|inv) ?\d/.test(n)) return "facture";
   if (RX.devis.test(n)) return "devis";
   if (RX.attestation.test(n)) return "attestation";
-  if (messageCategory === "facture" || messageCategory === "devis" || messageCategory === "attestation") return messageCategory;
+  if (messageCategory === "facture" || messageCategory === "devis" || messageCategory === "attestation")
+    return messageCategory;
   return "autre";
 }
 

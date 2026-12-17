@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { csvAmount, csvCell, csvDoc, lastMonth, lastWeek, monthOf, periodLabel, previousPeriod, resolvePeriod, sameLastYear, weekOf } from "@/lib/reports/period";
+import {
+  csvAmount,
+  csvCell,
+  csvDoc,
+  lastMonth,
+  lastWeek,
+  monthOf,
+  periodLabel,
+  previousPeriod,
+  resolvePeriod,
+  sameLastYear,
+  weekOf,
+} from "@/lib/reports/period";
 import { parisHour, publicAppUrl } from "@/lib/scheduler";
 
 describe("périodes des rapports", () => {
@@ -16,9 +28,18 @@ describe("périodes des rapports", () => {
     expect(previousPeriod({ from: "2026-11-01", to: "2026-11-28" })).toEqual({ from: "2026-10-04", to: "2026-10-31" });
   });
   it("préréglages et période personnalisée bornée", () => {
-    expect(resolvePeriod(undefined, undefined, undefined, "2026-11-28")).toEqual({ period: { from: "2026-10-01", to: "2026-10-31" }, preset: "mois-dernier" });
-    expect(resolvePeriod("mois", undefined, undefined, "2026-11-28").period).toEqual({ from: "2026-11-01", to: "2026-11-28" });
-    expect(resolvePeriod("perso", "2026-11-05", "2026-11-10", "2026-11-28")).toEqual({ period: { from: "2026-11-05", to: "2026-11-10" }, preset: "perso" });
+    expect(resolvePeriod(undefined, undefined, undefined, "2026-11-28")).toEqual({
+      period: { from: "2026-10-01", to: "2026-10-31" },
+      preset: "mois-dernier",
+    });
+    expect(resolvePeriod("mois", undefined, undefined, "2026-11-28").period).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-28",
+    });
+    expect(resolvePeriod("perso", "2026-11-05", "2026-11-10", "2026-11-28")).toEqual({
+      period: { from: "2026-11-05", to: "2026-11-10" },
+      preset: "perso",
+    });
     expect(resolvePeriod("perso", "2026-11-10", "2026-11-05", "2026-11-28").preset).toBe("mois-dernier");
     expect(resolvePeriod("perso", "2026-11-05", "2026-12-31", "2026-11-28").preset).toBe("mois-dernier");
     expect(resolvePeriod("perso", "2024-01-01", "2026-11-01", "2026-11-28").preset).toBe("mois-dernier");
@@ -44,7 +65,9 @@ describe("CSV pour Excel", () => {
 describe("planificateur", () => {
   it("adresse publique et heure de Paris", () => {
     expect(publicAppUrl({ APP_URL: "https://x.example/" } as unknown as NodeJS.ProcessEnv)).toBe("https://x.example");
-    expect(publicAppUrl({ ALTAIR_DOMAIN: "altair.example.fr" } as unknown as NodeJS.ProcessEnv)).toBe("https://altair.example.fr");
+    expect(publicAppUrl({ ALTAIR_DOMAIN: "altair.example.fr" } as unknown as NodeJS.ProcessEnv)).toBe(
+      "https://altair.example.fr",
+    );
     expect(publicAppUrl({} as unknown as NodeJS.ProcessEnv)).toBeNull();
     expect(parisHour(new Date("2026-11-30T06:30:00Z"))).toBe(7);
     expect(parisHour(new Date("2026-07-01T04:30:00Z"))).toBe(6);

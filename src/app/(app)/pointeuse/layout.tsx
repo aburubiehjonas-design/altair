@@ -13,9 +13,22 @@ export default async function ClockLayout({ children }: { children: ReactNode })
   const s = await requirePage();
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
   const items = [
-    ...(can("clock.view") ? [{ href: "/pointeuse", label: "Aujourd'hui", exact: true }, { href: "/pointeuse/semaine", label: "Semaine" }] : []),
+    ...(can("clock.view")
+      ? [
+          { href: "/pointeuse", label: "Aujourd'hui", exact: true },
+          { href: "/pointeuse/semaine", label: "Semaine" },
+        ]
+      : []),
     ...(can("clock.kiosk") ? [{ href: "/pointeuse/borne", label: "Borne" }] : []),
-    ...(can("clock.manage") ? [{ href: "/pointeuse/emargement", label: "Émargement" }, { href: "/pointeuse/reglages", label: "Réglages" }, { href: "/pointeuse/telephone", label: "Téléphone et report" }, { href: "/pointeuse/paie", label: "Paie du mois" }, { href: "/pointeuse/appareils", label: "Tablettes et téléphones" }] : []),
+    ...(can("clock.manage")
+      ? [
+          { href: "/pointeuse/emargement", label: "Émargement" },
+          { href: "/pointeuse/reglages", label: "Réglages" },
+          { href: "/pointeuse/telephone", label: "Téléphone et report" },
+          { href: "/pointeuse/paie", label: "Paie du mois" },
+          { href: "/pointeuse/appareils", label: "Tablettes et téléphones" },
+        ]
+      : []),
   ].filter((i) => !pathHidden(i.href, viewOf(s.org))); // « Téléphone et report » masqué (05/12/2026)
   return (
     <>

@@ -1,10 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createRoom, saveLayout } from "@/lib/services/floor-plan";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations";
-import { getOnlineSettings, publicBook, publicBookingPage, publicTimes, saveOnlineSettings } from "@/lib/services/online-booking";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
+import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import {
+  getOnlineSettings,
+  publicBook,
+  publicBookingPage,
+  publicTimes,
+  saveOnlineSettings,
+} from "@/lib/services/reservations/online-booking";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -13,9 +19,27 @@ let est: string, token: string;
 const SAT = "2026-12-05";
 const NOW = new Date("2026-12-03T10:00:00Z");
 const META = { ip: "198.51.100.7", userAgent: "vitest" };
-const settings = (o: Partial<{ enabled: boolean; maxCovers: number; autoConfirm: boolean; leadMinutes: number; days: number }> = {}) =>
-  ({ establishmentId: est, enabled: true, maxCovers: 6, autoConfirm: false, leadMinutes: 120, days: 30, message: "Terrasse ouverte", ...o });
-const guest = (o: Record<string, unknown> = {}) => ({ day: SAT, time: "20:00", covers: 2, name: "Durand", phone: "06 11 22 33 44", email: "durand@example.com", ...o });
+const settings = (
+  o: Partial<{ enabled: boolean; maxCovers: number; autoConfirm: boolean; leadMinutes: number; days: number }> = {},
+) => ({
+  establishmentId: est,
+  enabled: true,
+  maxCovers: 6,
+  autoConfirm: false,
+  leadMinutes: 120,
+  days: 30,
+  message: "Terrasse ouverte",
+  ...o,
+});
+const guest = (o: Record<string, unknown> = {}) => ({
+  day: SAT,
+  time: "20:00",
+  covers: 2,
+  name: "Durand",
+  phone: "06 11 22 33 44",
+  email: "durand@example.com",
+  ...o,
+});
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -24,12 +48,52 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   await createDefaultServices(A.ctx, est);
   const soir = (await listServices(A.ctx, est)).find((x) => x.name === "Soir")!;
-  await saveService(A.ctx, soir.id, { establishmentId: est, name: "Soir", weekdays: [2, 3, 4, 5, 6], firstTime: "19:00", lastTime: "22:00", slotMinutes: 30, slotCapacity: 4, serviceCapacity: 40, durationMinutes: 120 });
+  await saveService(A.ctx, soir.id, {
+    establishmentId: est,
+    name: "Soir",
+    weekdays: [2, 3, 4, 5, 6],
+    firstTime: "19:00",
+    lastTime: "22:00",
+    slotMinutes: 30,
+    slotCapacity: 4,
+    serviceCapacity: 40,
+    durationMinutes: 120,
+  });
   const room = await createRoom(A.ctx, { establishmentId: est, name: "Salle" });
-  await saveLayout(A.ctx, room.id, { version: room.version, name: "Salle", widthCm: 1200, heightCm: 800,
-    items: [{ kind: "table" as const, shape: "square" as const, label: "1", seats: 4, x: 100, y: 200, w: 80, h: 80, rotation: 0 }, { kind: "table" as const, shape: "square" as const, label: "2", seats: 4, x: 300, y: 200, w: 80, h: 80, rotation: 0 }] });
+  await saveLayout(A.ctx, room.id, {
+    version: room.version,
+    name: "Salle",
+    widthCm: 1200,
+    heightCm: 800,
+    items: [
+      {
+        kind: "table" as const,
+        shape: "square" as const,
+        label: "1",
+        seats: 4,
+        x: 100,
+        y: 200,
+        w: 80,
+        h: 80,
+        rotation: 0,
+      },
+      {
+        kind: "table" as const,
+        shape: "square" as const,
+        label: "2",
+        seats: 4,
+        x: 300,
+        y: 200,
+        w: 80,
+        h: 80,
+        rotation: 0,
+      },
+    ],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("réservation en ligne", () => {
   it("fermée par défaut ; réglages réservés à la direction ; lien créé à l'ouverture", async () => {
@@ -40,7 +104,13 @@ describe("réservation en ligne", () => {
     token = row.onlineToken!;
     expect(await publicBookingPage(token, NOW)).toBeNull();
     await saveOnlineSettings(A.ctx, settings());
-    expect(await publicBookingPage(token, NOW)).toMatchObject({ restaurant: "Le Bistrot", maxCovers: 6, firstDay: "2026-12-03", lastDay: "2027-01-01", message: "Terrasse ouverte" });
+    expect(await publicBookingPage(token, NOW)).toMatchObject({
+      restaurant: "Le Bistrot",
+      maxCovers: 6,
+      firstDay: "2026-12-03",
+      lastDay: "2027-01-01",
+      message: "Terrasse ouverte",
+    });
     expect(await publicBookingPage("inconnu", NOW)).toBeNull();
   });
 
@@ -61,9 +131,19 @@ describe("réservation en ligne", () => {
     const r = await publicBook(token, guest(), META, NOW);
     expect(r.status).toBe("en_attente");
     const [resa] = await db.select().from(schema.reservations).where(eq(schema.reservations.establishmentId, est));
-    expect(resa).toMatchObject({ status: "en_attente", source: "site", covers: 2, day: SAT, time: "20:00", email: "durand@example.com" });
+    expect(resa).toMatchObject({
+      status: "en_attente",
+      source: "site",
+      covers: 2,
+      day: SAT,
+      time: "20:00",
+      email: "durand@example.com",
+    });
     expect(resa!.customerId).toBeTruthy();
-    const bell = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
+    const bell = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
     expect(bell[0]!.title).toMatch(/à confirmer : Durand, 2 pers\./);
     await publicBook(token, guest({ name: "Petit", phone: "0622334455", email: null }), META, NOW);
     // 4 couverts par créneau : 20 h 00 est complet pour 2 de plus.
@@ -77,8 +157,16 @@ describe("réservation en ligne", () => {
     await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
     const ip2 = { ...META, ip: "198.51.100.8" };
     expect((await publicBook(token, guest({ time: "19:30", name: "Auto" }), ip2, NOW)).status).toBe("confirmee");
-    for (let i = 0; i < 4; i++) await publicBook(token, guest({ day: "2026-12-04", time: "19:00", covers: 1, name: `Client ${i}`, phone: `060000000${i}` }), ip2, NOW).catch(() => null);
-    await expect(publicBook(token, guest({ day: "2026-12-04", time: "21:00", name: "Encore" }), ip2, NOW)).rejects.toThrow(/Trop de demandes/);
+    for (let i = 0; i < 4; i++)
+      await publicBook(
+        token,
+        guest({ day: "2026-12-04", time: "19:00", covers: 1, name: `Client ${i}`, phone: `060000000${i}` }),
+        ip2,
+        NOW,
+      ).catch(() => null);
+    await expect(
+      publicBook(token, guest({ day: "2026-12-04", time: "21:00", name: "Encore" }), ip2, NOW),
+    ).rejects.toThrow(/Trop de demandes/);
     const row = await saveOnlineSettings(A.ctx, settings(), { newLink: true });
     expect(row.onlineToken).not.toBe(token);
     expect(await publicBookingPage(token, NOW)).toBeNull();

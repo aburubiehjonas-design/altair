@@ -1,6 +1,6 @@
 "use server";
 import { requestMeta } from "@/lib/auth/session";
-import { requestPasswordReset } from "@/lib/services/password-reset";
+import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type ForgotState = { done: boolean; error: string | null };
@@ -12,6 +12,8 @@ export async function forgotAction(_p: ForgotState, f: FormData): Promise<Forgot
   try {
     const r = await requestPasswordReset(email, await requestMeta());
     if (r.sent && r.organizationId) deliverAfterResponse(r.organizationId);
-  } catch (e) { console.error("[mot de passe oublié]", e); }
+  } catch (e) {
+    console.error("[mot de passe oublié]", e);
+  }
   return { done: true, error: null };
 }

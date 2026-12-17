@@ -1,10 +1,10 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { payrollMonth } from "@/lib/services/payroll";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { contractKindLabel } from "@/lib/team/hr";
 import { decimalHours } from "@/lib/team/payroll";
 import { csvCell as cell } from "@/lib/web/csv";
-import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV des éléments variables de paie du mois (une ligne par salarié). */
@@ -13,23 +13,80 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
-  const est = sp.get("e") ?? "", month = sp.get("m") ?? "";
+  const est = sp.get("e") ?? "",
+    month = sp.get("m") ?? "";
   let p: Awaited<ReturnType<typeof payrollMonth>>;
-  try { p = await payrollMonth(s.ctx, est, month); } catch { return new Response("Accès refusé ou mois invalide", { status: 403 }); }
+  try {
+    p = await payrollMonth(s.ctx, est, month);
+  } catch {
+    return new Response("Accès refusé ou mois invalide", { status: 403 });
+  }
   const kinds = p.absenceKinds;
-  const head = ["Salarié", "Équipe", "Contrat", "Heures hebdo contrat", "Heures travaillées", "Heures prévues au planning", "Heures complémentaires", "Heures sup +10 %", "Heures sup +20 %", "Heures sup +50 %",
-    "Repas pris sur place", ...kinds.map((k) => `${k.label} (jours)`), "Absences injustifiées", "Jours validés", "Jours pointés", "Jours d'après le planning", "Pointages à valider",
+  const head = [
+    "Salarié",
+    "Équipe",
+    "Contrat",
+    "Heures hebdo contrat",
+    "Heures travaillées",
+    "Heures prévues au planning",
+    "Heures complémentaires",
+    "Heures sup +10 %",
+    "Heures sup +20 %",
+    "Heures sup +50 %",
+    "Repas pris sur place",
+    ...kinds.map((k) => `${k.label} (jours)`),
+    "Absences injustifiées",
+    "Jours validés",
+    "Jours pointés",
+    "Jours d'après le planning",
+    "Pointages à valider",
     // Colonnes ajoutées en v0.187, en fin de fichier pour ne pas décaler un import existant chez le cabinet de paie.
-    "Dont complémentaires +10 %", "Dont complémentaires +25 %", "Heures validées ou pointées des mêmes semaines dans les autres établissements de la société", "Heures seulement planifiées dans les autres établissements (non comptées dans le seuil)"];
-  const rows = p.rows.map((r) => [
-    cell(r.employee.name), cell(r.employee.team), cell(r.contract ? contractKindLabel(r.contract.kind) : ""), r.contract?.weeklyHours?.replace(".", ",") ?? "",
-    decimalHours(r.workedMin), decimalHours(r.plannedMin), decimalHours(r.split.complementary), decimalHours(r.split.ot10), decimalHours(r.split.ot20), decimalHours(r.split.ot50),
-    String(r.meals), ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")), String(r.noShows), String(r.days.validated), String(r.days.clock), String(r.days.planned), String(r.pendingClock), decimalHours(r.split.comp10), decimalHours(r.split.comp25), r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewhereMin),
-    r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
-  ].join(";"));
+    "Dont complémentaires +10 %",
+    "Dont complémentaires +25 %",
+    "Heures validées ou pointées des mêmes semaines dans les autres établissements de la société",
+    "Heures seulement planifiées dans les autres établissements (non comptées dans le seuil)",
+  ];
+  const rows = p.rows.map((r) =>
+    [
+      cell(r.employee.name),
+      cell(r.employee.team),
+      cell(r.contract ? contractKindLabel(r.contract.kind) : ""),
+      r.contract?.weeklyHours?.replace(".", ",") ?? "",
+      decimalHours(r.workedMin),
+      decimalHours(r.plannedMin),
+      decimalHours(r.split.complementary),
+      decimalHours(r.split.ot10),
+      decimalHours(r.split.ot20),
+      decimalHours(r.split.ot50),
+      String(r.meals),
+      ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")),
+      String(r.noShows),
+      String(r.days.validated),
+      String(r.days.clock),
+      String(r.days.planned),
+      String(r.pendingClock),
+      decimalHours(r.split.comp10),
+      decimalHours(r.split.comp25),
+      r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewhereMin),
+      r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
+    ].join(";"),
+  );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
   const fileName = `altair-paie-${month}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier ; un échec d'inscription = erreur 500.
-  await logGeneratedDownload(s.ctx, { permission: "clock.manage", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
+  await logGeneratedDownload(s.ctx, {
+    permission: "clock.manage",
+    source: "data_export",
+    fileName,
+    disposition: "attachment",
+    bytes: body,
+    ip: requestIp(req),
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

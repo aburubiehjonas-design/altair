@@ -35,7 +35,12 @@ export type DpaeTransportStatus =
   | { mode: "preparation"; reason: string }
   | { mode: "api"; test: boolean; reason: string };
 
-export interface DpaeCredentials { siret: string; nom: string; prenom: string; motdepasse: string }
+export interface DpaeCredentials {
+  siret: string;
+  nom: string;
+  prenom: string;
+  motdepasse: string;
+}
 
 /** Identifiants de l'abonné urssaf.fr lus dans l'environnement du serveur, ou null s'ils sont incomplets. */
 export function dpaeCredentials(env: Record<string, string | undefined> = process.env): DpaeCredentials | null {
@@ -53,15 +58,29 @@ export function dpaeCredentials(env: Record<string, string | undefined> = proces
  * l'URSSAF contrôle sans rien enregistrer. Chaque envoi réel part d'un clic confirmé sur « Envoyer la DPAE ».
  */
 export function dpaeTransportStatus(env: Record<string, string | undefined> = process.env): DpaeTransportStatus {
-  if (!dpaeCredentials(env)) return { mode: "preparation", reason: "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants de l'abonné urssaf.fr à poser)." };
+  if (!dpaeCredentials(env))
+    return {
+      mode: "preparation",
+      reason:
+        "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants de l'abonné urssaf.fr à poser).",
+    };
   const test = env.DPAE_URSSAF_TEST === "oui";
-  return { mode: "api", test, reason: test
-    ? "API de l'URSSAF reliée en mode ESSAI : la DPAE est contrôlée par l'URSSAF mais aucune embauche n'est enregistrée."
-    : "API de l'URSSAF reliée : la DPAE part directement à l'URSSAF et l'accusé de réception se range seul dans le dossier du salarié." };
+  return {
+    mode: "api",
+    test,
+    reason: test
+      ? "API de l'URSSAF reliée en mode ESSAI : la DPAE est contrôlée par l'URSSAF mais aucune embauche n'est enregistrée."
+      : "API de l'URSSAF reliée : la DPAE part directement à l'URSSAF et l'accusé de réception se range seul dans le dossier du salarié.",
+  };
 }
 
 export class DpaeApiError extends Error {
-  constructor(message: string, readonly status?: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -76,8 +95,16 @@ export function authBody(c: DpaeCredentials): string {
 
 /** Jeton de session : le corps de la réponse, en base 64. */
 export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): Promise<string> {
-  const r = await fetchFn(DPAE_API.authUrl, { method: "POST", headers: { "Content-Type": "application/xml", "User-Agent": UA }, body: authBody(c) });
-  if (r.status === 401 || r.status === 403) throw new DpaeApiError("Identifiants URSSAF refusés (SIRET, nom, prénom ou mot de passe de l'abonné urssaf.fr), ou compte bloqué.", r.status);
+  const r = await fetchFn(DPAE_API.authUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/xml", "User-Agent": UA },
+    body: authBody(c),
+  });
+  if (r.status === 401 || r.status === 403)
+    throw new DpaeApiError(
+      "Identifiants URSSAF refusés (SIRET, nom, prénom ou mot de passe de l'abonné urssaf.fr), ou compte bloqué.",
+      r.status,
+    );
   if (!r.ok) throw new DpaeApiError(`Authentification URSSAF impossible (code ${r.status}).`, r.status);
   const token = (await r.text()).trim();
   if (!token) throw new DpaeApiError("Réponse d'authentification vide.");
@@ -88,36 +115,62 @@ const authHeader = (token: string) => `DSNLogin jeton=${token}`;
 
 /** Identifiant du flux dans un AEE ou un avis de rejet (balise idflux ou id de flux ; forme à confirmer au premier test). */
 export function extractFluxId(xml: string): string | null {
-  const m = xml.match(/<(?:\w+:)?(?:idflux|idFlux|id_flux|identifiant_flux|IdFluxDPAE)>\s*([0-9A-Za-z._-]{1,50})\s*</)
-    ?? xml.match(/\b(?:idflux|idFlux|id_flux|IdFluxDPAE)\s*=\s*"([0-9A-Za-z._-]{1,50})"/)
-    ?? xml.match(/<flux>\s*<id>\s*([0-9A-Za-z._-]{1,50})\s*<\/id>/);
+  const m =
+    xml.match(/<(?:\w+:)?(?:idflux|idFlux|id_flux|identifiant_flux|IdFluxDPAE)>\s*([0-9A-Za-z._-]{1,50})\s*</) ??
+    xml.match(/\b(?:idflux|idFlux|id_flux|IdFluxDPAE)\s*=\s*"([0-9A-Za-z._-]{1,50})"/) ??
+    xml.match(/<flux>\s*<id>\s*([0-9A-Za-z._-]{1,50})\s*<\/id>/);
   return m?.[1] ?? null;
 }
 
-export interface DpaeDepositResult { accepted: boolean; fluxId: string | null; status: number; body: string }
+export interface DpaeDepositResult {
+  accepted: boolean;
+  fluxId: string | null;
+  status: number;
+  body: string;
+}
 
 /** Dépôt d'un fichier DPAE. 200 = accusé d'enregistrement électronique (AEE), 422 = avis de rejet. */
 export async function deposit(token: string, file: Uint8Array, fetchFn: Fetch = fetch): Promise<DpaeDepositResult> {
-  const r = await fetchFn(DPAE_API.depositUrl, { method: "POST", headers: { Authorization: authHeader(token), "Content-Type": "text/plain", "User-Agent": UA }, body: file as unknown as BodyInit });
+  const r = await fetchFn(DPAE_API.depositUrl, {
+    method: "POST",
+    headers: { Authorization: authHeader(token), "Content-Type": "text/plain", "User-Agent": UA },
+    body: file as unknown as BodyInit,
+  });
   const body = await r.text();
   if (r.status === 401) throw new DpaeApiError("Session URSSAF expirée.", 401);
-  if (r.status !== 200 && r.status !== 422) throw new DpaeApiError(`Dépôt refusé par l'URSSAF (code ${r.status}).`, r.status);
+  if (r.status !== 200 && r.status !== 422)
+    throw new DpaeApiError(`Dépôt refusé par l'URSSAF (code ${r.status}).`, r.status);
   return { accepted: r.status === 200, fluxId: extractFluxId(body), status: r.status, body };
 }
 
-export interface DpaeReturn { nature: string; statut: string; id: string | null; url: string | null; publication: string | null }
+export interface DpaeReturn {
+  nature: string;
+  statut: string;
+  id: string | null;
+  url: string | null;
+  publication: string | null;
+}
 
 /** Liste des retours d'un flux (format <retours><flux><retour>…). */
 export function parseReturns(xml: string): DpaeReturn[] {
-  const pick = (block: string, t: string) => block.match(new RegExp(`<${t}>\\s*([\\s\\S]*?)\\s*</${t}>`))?.[1]?.replace(/\s+/g, "") ?? null;
-  return [...xml.matchAll(/<retour>([\s\S]*?)<\/retour>/g)].map((m) => m[1] ?? "").map((b) => ({
-    nature: pick(b, "nature") ?? "", statut: pick(b, "statut") ?? "", id: pick(b, "id"), url: pick(b, "url"), publication: pick(b, "publication"),
-  }));
+  const pick = (block: string, t: string) =>
+    block.match(new RegExp(`<${t}>\\s*([\\s\\S]*?)\\s*</${t}>`))?.[1]?.replace(/\s+/g, "") ?? null;
+  return [...xml.matchAll(/<retour>([\s\S]*?)<\/retour>/g)]
+    .map((m) => m[1] ?? "")
+    .map((b) => ({
+      nature: pick(b, "nature") ?? "",
+      statut: pick(b, "statut") ?? "",
+      id: pick(b, "id"),
+      url: pick(b, "url"),
+      publication: pick(b, "publication"),
+    }));
 }
 
 export async function listReturns(token: string, fluxId: string, fetchFn: Fetch = fetch): Promise<DpaeReturn[]> {
   if (!/^[0-9A-Za-z._-]{1,50}$/.test(fluxId)) throw new DpaeApiError("Identifiant de flux invalide.");
-  const r = await fetchFn(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/${fluxId}`, { headers: { Authorization: authHeader(token), "User-Agent": UA } });
+  const r = await fetchFn(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/${fluxId}`, {
+    headers: { Authorization: authHeader(token), "User-Agent": UA },
+  });
   if (r.status === 401) throw new DpaeApiError("Session URSSAF expirée.", 401);
   if (!r.ok) throw new DpaeApiError(`Consultation des retours impossible (code ${r.status}).`, r.status);
   return parseReturns(await r.text());
@@ -125,7 +178,8 @@ export async function listReturns(token: string, fluxId: string, fetchFn: Fetch 
 
 /** Téléchargement d'un retour : seulement sur le domaine de téléchargement de l'URSSAF. */
 export async function downloadReturn(token: string, url: string, fetchFn: Fetch = fetch): Promise<Uint8Array> {
-  if (!url.startsWith(`${DPAE_API.downloadUrl}/`)) throw new DpaeApiError("Adresse de retour inattendue : téléchargement refusé.");
+  if (!url.startsWith(`${DPAE_API.downloadUrl}/`))
+    throw new DpaeApiError("Adresse de retour inattendue : téléchargement refusé.");
   const r = await fetchFn(url, { headers: { Authorization: authHeader(token), "User-Agent": UA } });
   if (!r.ok) throw new DpaeApiError(`Téléchargement du retour impossible (code ${r.status}).`, r.status);
   return new Uint8Array(await r.arrayBuffer());
@@ -136,20 +190,42 @@ export async function downloadReturn(token: string, url: string, fetchFn: Fetch 
  * Error2 (données, 0 = correct, 99 = enregistrée avec une erreur sur un champ facultatif, 98 = doublon), et référence du dossier.
  * Lecture tolérante (balises XML ou zones R_… du format texte) : forme exacte à confirmer sur le premier accusé réel.
  */
-export function parseDpaeAr(text: string): { error1: string | null; error2: string | null; reference: string | null; registered: boolean } {
+export function parseDpaeAr(text: string): {
+  error1: string | null;
+  error2: string | null;
+  reference: string | null;
+  registered: boolean;
+} {
   const v = (re: RegExp) => text.match(re)?.[1]?.trim() || null;
   const error1 = v(/<(?:\w+:)?FR_Contract\.Error1\.Text>\s*([^<]*)</) ?? v(/C_RET_AR_LOT\s*[=:]\s*"?(\w+)/);
   const error2 = v(/<(?:\w+:)?FR_Contract\.Error2\.Text>\s*([^<]*)</) ?? v(/C_RETOUR_AR\s*[=:]\s*"?(\w+)/);
-  const reference = v(/<(?:\w+:)?[\w.]*(?:Reference|Dossier)[\w.]*>\s*([0-9A-Za-z/-]{4,40})\s*</) ?? v(/R_DOSSIER\s*[=:]\s*"?([0-9A-Za-z/-]{4,40})/);
+  const reference =
+    v(/<(?:\w+:)?[\w.]*(?:Reference|Dossier)[\w.]*>\s*([0-9A-Za-z/-]{4,40})\s*</) ??
+    v(/R_DOSSIER\s*[=:]\s*"?([0-9A-Za-z/-]{4,40})/);
   const ok1 = error1 === null || /^0+$/.test(error1);
   const ok2 = error2 !== null ? /^(0+|99)$/.test(error2) : !!reference;
   return { error1, error2, reference, registered: ok1 && ok2 && (error2 !== null || !!reference) };
 }
 
 export const DPAE_ERROR_LABEL: Record<string, string> = {
-  "1": "SIRET invalide", "2": "code URSSAF invalide", "3": "code APE invalide", "5": "raison sociale invalide", "6": "adresse invalide", "7": "code postal invalide",
-  "8": "commune invalide", "31": "nom du salarié invalide", "32": "prénom invalide", "33": "date de naissance invalide", "34": "lieu de naissance invalide",
-  "35": "date ou heure d'embauche invalide", "38": "numéro de sécurité sociale invalide", "43": "sexe invalide", "44": "type de contrat invalide",
-  "46": "date de fin de CDD invalide", "47": "département de naissance invalide", "50": "code du service de santé au travail invalide",
-  "98": "DPAE déjà enregistrée (doublon)", "99": "enregistrée, avec une erreur sur une donnée facultative",
+  "1": "SIRET invalide",
+  "2": "code URSSAF invalide",
+  "3": "code APE invalide",
+  "5": "raison sociale invalide",
+  "6": "adresse invalide",
+  "7": "code postal invalide",
+  "8": "commune invalide",
+  "31": "nom du salarié invalide",
+  "32": "prénom invalide",
+  "33": "date de naissance invalide",
+  "34": "lieu de naissance invalide",
+  "35": "date ou heure d'embauche invalide",
+  "38": "numéro de sécurité sociale invalide",
+  "43": "sexe invalide",
+  "44": "type de contrat invalide",
+  "46": "date de fin de CDD invalide",
+  "47": "département de naissance invalide",
+  "50": "code du service de santé au travail invalide",
+  "98": "DPAE déjà enregistrée (doublon)",
+  "99": "enregistrée, avec une erreur sur une donnée facultative",
 };

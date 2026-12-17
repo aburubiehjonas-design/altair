@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createDefaultServices } from "@/lib/services/reservations";
-import { connectPartner, runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
-import { RETRY_CAP_HOURS, recordSyncRun, retryPending } from "@/lib/services/sync-journal";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { connectPartner, runPartnerBookingSyncs } from "@/lib/services/reservations/partner-bookings";
+import { RETRY_CAP_HOURS, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -12,7 +12,8 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const NOW = new Date("2026-12-03T10:00:00Z");
-const IC = schema.integrationConnections, RUNS = schema.integrationSyncRuns;
+const IC = schema.integrationConnections,
+  RUNS = schema.integrationSyncRuns;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -21,10 +22,23 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Relais" })).id;
   await createDefaultServices(A.ctx, est).catch(() => undefined);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
-const conn = async () => (await db.select().from(IC).where(and(eq(IC.organizationId, A.org.id), eq(IC.establishmentId, est), eq(IC.provider, "google_reserve"))))[0]
-  ?? (await db.select().from(IC).where(and(eq(IC.organizationId, A.org.id), eq(IC.establishmentId, est))))[0]!;
+const conn = async () =>
+  (
+    await db
+      .select()
+      .from(IC)
+      .where(and(eq(IC.organizationId, A.org.id), eq(IC.establishmentId, est), eq(IC.provider, "google_reserve")))
+  )[0] ??
+  (
+    await db
+      .select()
+      .from(IC)
+      .where(and(eq(IC.organizationId, A.org.id), eq(IC.establishmentId, est)))
+  )[0]!;
 
 describe("journal des synchronisations et nouvel essai espacé", () => {
   it("chaque lecture d'une plateforme de réservation laisse une ligne d'historique", async () => {
@@ -40,7 +54,13 @@ describe("journal des synchronisations et nouvel essai espacé", () => {
     let c = await conn();
     const delays: (number | null)[] = [];
     for (let i = 0; i < MAX_AUTO_FAILURES; i++) {
-      const r = await recordSyncRun(db, c, { trigger: "auto", outcome: "error", startedAt: NOW, finishedAt: NOW, errors: { reservations: "Accès refusé" } });
+      const r = await recordSyncRun(db, c, {
+        trigger: "auto",
+        outcome: "error",
+        startedAt: NOW,
+        finishedAt: NOW,
+        errors: { reservations: "Accès refusé" },
+      });
       delays.push(r.nextSyncAt ? (r.nextSyncAt.getTime() - NOW.getTime()) / 60_000 : null);
       c = await conn();
       expect(c.consecutiveFailures).toBe(i + 1);

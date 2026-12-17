@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { saveEquipment } from "@/lib/services/haccp";
-import { createCleaningPreset } from "@/lib/services/haccp-routines";
-import { haccpVisiteBlanche } from "@/lib/services/haccp-visite-blanche";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -17,19 +17,29 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Visite SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Visite" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("visite blanche HACCP (v0.384)", () => {
   it("établissement vide : aucun frigo suivi = à corriger d'urgence, avec les boutons vers les pages qui corrigent", async () => {
     const r = await haccpVisiteBlanche(A.ctx, est);
     expect(r.level).toBe("a_corriger_urgence");
     expect(r.gaps[0]).toMatchObject({ id: "froid-equipements", href: `/haccp/equipements?e=${est}` });
-    expect(r.gaps.map((g) => g.id)).toEqual(expect.arrayContaining(["nettoyage-plan", "nuisibles-contrat", "reception-controles", "tracabilite-etiquettes"]));
+    expect(r.gaps.map((g) => g.id)).toEqual(
+      expect.arrayContaining(["nettoyage-plan", "nuisibles-contrat", "reception-controles", "tracabilite-etiquettes"]),
+    );
     expect(r.to < new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())).toBe(true);
   });
 
   it("une fois les frigos et le plan de nettoyage paramétrés, ces deux écarts disparaissent", async () => {
-    await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo cuisine", kind: "refrigerateur", tempMin: "0", tempMax: "4" });
+    await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Frigo cuisine",
+      kind: "refrigerateur",
+      tempMin: "0",
+      tempMax: "4",
+    });
     await createCleaningPreset(A.ctx, est);
     const ids = (await haccpVisiteBlanche(A.ctx, est)).gaps.map((g) => g.id);
     expect(ids).not.toContain("froid-equipements");
@@ -41,6 +51,8 @@ describe("visite blanche HACCP (v0.384)", () => {
   });
 
   it("sans droit HACCP, la visite blanche est refusée", async () => {
-    await expect(haccpVisiteBlanche({ ...A.ctx, role: "module", permissions: null }, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(haccpVisiteBlanche({ ...A.ctx, role: "module", permissions: null }, est)).rejects.toThrow(
+      PermissionDeniedError,
+    );
   });
 });

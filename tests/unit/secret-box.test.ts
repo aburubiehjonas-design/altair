@@ -2,10 +2,24 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { keyId, needsReseal, open, seal } from "@/lib/auth/secret-box";
 
-const A = "a".repeat(64), B = "b".repeat(64);
-const saved = { k: process.env.ALTAIR_ENCRYPTION_KEY, o: process.env.ALTAIR_ENCRYPTION_KEYS_OLD, f: process.env.ALTAIR_SECRET_FORMAT };
-afterEach(() => { process.env.ALTAIR_ENCRYPTION_KEY = saved.k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = saved.o; if (saved.f === undefined) delete process.env.ALTAIR_SECRET_FORMAT; else process.env.ALTAIR_SECRET_FORMAT = saved.f; });
-const use = (k: string, old = "", format: "v1" | "v2" = "v2") => { process.env.ALTAIR_ENCRYPTION_KEY = k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = old; process.env.ALTAIR_SECRET_FORMAT = format; };
+const A = "a".repeat(64),
+  B = "b".repeat(64);
+const saved = {
+  k: process.env.ALTAIR_ENCRYPTION_KEY,
+  o: process.env.ALTAIR_ENCRYPTION_KEYS_OLD,
+  f: process.env.ALTAIR_SECRET_FORMAT,
+};
+afterEach(() => {
+  process.env.ALTAIR_ENCRYPTION_KEY = saved.k;
+  process.env.ALTAIR_ENCRYPTION_KEYS_OLD = saved.o;
+  if (saved.f === undefined) delete process.env.ALTAIR_SECRET_FORMAT;
+  else process.env.ALTAIR_SECRET_FORMAT = saved.f;
+});
+const use = (k: string, old = "", format: "v1" | "v2" = "v2") => {
+  process.env.ALTAIR_ENCRYPTION_KEY = k;
+  process.env.ALTAIR_ENCRYPTION_KEYS_OLD = old;
+  process.env.ALTAIR_SECRET_FORMAT = format;
+};
 
 /** Ancien format v1 (avant SEC-010), fabriqué comme l'ancien code le faisait. */
 function sealV1(plain: string, hex: string) {
@@ -28,7 +42,8 @@ describe("secrets chiffrés et rotation de clé (SEC-010)", () => {
 
   it("après rotation : l'ancien secret reste lisible avec l'ancienne clé déclarée, puis est rechiffré", () => {
     use(A);
-    const old = seal("FR7612345"), v1 = sealV1("ancien", A);
+    const old = seal("FR7612345"),
+      v1 = sealV1("ancien", A);
     use(B, A);
     expect(open(old)).toBe("FR7612345");
     expect(open(v1)).toBe("ancien");

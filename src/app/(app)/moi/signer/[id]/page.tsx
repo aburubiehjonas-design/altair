@@ -11,8 +11,18 @@ export default async function SignInApp({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   return (
     <>
-      <PageHeader eyebrow="Mon espace" title="Document à signer" actions={<Link href="/moi/profil" className="text-sm text-muted hover:text-fg">Retour à mon profil</Link>} />
-      <Card className="max-w-lg"><SignerFlow id={id} /></Card>
+      <PageHeader
+        eyebrow="Mon espace"
+        title="Document à signer"
+        actions={
+          <Link href="/moi/profil" className="text-sm text-muted hover:text-fg">
+            Retour à mon profil
+          </Link>
+        }
+      />
+      <Card className="max-w-lg">
+        <SignerFlow id={id} />
+      </Card>
     </>
   );
 }

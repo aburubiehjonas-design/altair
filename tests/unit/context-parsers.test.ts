@@ -12,7 +12,10 @@ const CSV = [
 describe("données publiques de contexte", () => {
   it("lit les observations mensuelles SDMX de l'INSEE ; valeur absente = Donnée manquante", () => {
     const xml = `<message:StructureSpecificData><Series IDBANK="010599005"><Obs TIME_PERIOD="2026-09" OBS_VALUE="84.1" OBS_STATUS="A"/><Obs TIME_PERIOD="2026-08" OBS_VALUE="NaN" OBS_STATUS="O"/><Obs TIME_PERIOD="2026" OBS_VALUE="80"/></Series></message:StructureSpecificData>`;
-    expect(parseInseeSdmx(xml)).toEqual([{ period: "2026-08-01", value: null }, { period: "2026-09-01", value: "84.1" }]);
+    expect(parseInseeSdmx(xml)).toEqual([
+      { period: "2026-08-01", value: null },
+      { period: "2026-09-01", value: "84.1" },
+    ]);
   });
 
   it("lit la station Paris-Montsouris dans le fichier du département, virgule et cases vides tolérées", () => {
@@ -26,12 +29,14 @@ describe("données publiques de contexte", () => {
   });
 
   it("choisit le fichier quotidien le plus récent du département 75", () => {
-    expect(pickMeteoResource([
-      { title: "QUOT_departement_75_periode_1950-2024_RR-T-Vent", url: "https://x/a.csv.gz" },
-      { title: "QUOT_departement_75_periode_2025-2026_RR-T-Vent", url: "https://x/b.csv.gz" },
-      { title: "QUOT_departement_75_periode_2025-2026_autres-parametres", url: "https://x/c.csv.gz" },
-      { title: "QUOT_departement_76_periode_2025-2026_RR-T-Vent", url: "https://x/d.csv.gz" },
-    ])).toBe("https://x/b.csv.gz");
+    expect(
+      pickMeteoResource([
+        { title: "QUOT_departement_75_periode_1950-2024_RR-T-Vent", url: "https://x/a.csv.gz" },
+        { title: "QUOT_departement_75_periode_2025-2026_RR-T-Vent", url: "https://x/b.csv.gz" },
+        { title: "QUOT_departement_75_periode_2025-2026_autres-parametres", url: "https://x/c.csv.gz" },
+        { title: "QUOT_departement_76_periode_2025-2026_RR-T-Vent", url: "https://x/d.csv.gz" },
+      ]),
+    ).toBe("https://x/b.csv.gz");
     expect(pickMeteoResource([{ title: "autre", url: "https://x" }])).toBeNull();
   });
 
@@ -39,8 +44,19 @@ describe("données publiques de contexte", () => {
     expect(weatherLabel({ tMax: "11.8", rainMm: "3.4" })).toBe("12° · pluie 3,4 mm");
     expect(weatherLabel({ tMax: "9.5", rainMm: "0.2" })).toBe("10° · sec");
     expect(weatherLabel(undefined)).toBeNull();
-    const w = new Map([["2026-11-10", { tMax: "11.8", rainMm: "3.4" }], ["2026-11-11", { tMax: "9.5", rainMm: null }]]);
+    const w = new Map([
+      ["2026-11-10", { tMax: "11.8", rainMm: "3.4" }],
+      ["2026-11-11", { tMax: "9.5", rainMm: null }],
+    ]);
     const s = contextSummary(w, new Map([["2026-10", "81.000"]]), { from: "2026-10-30", to: "2026-11-11" });
-    expect(s).toEqual({ knownDays: 2, avgMaxTemp: "10.7", rainyDays: 1, months: [{ month: "2026-10", occupancyPct: "81.000" }, { month: "2026-11", occupancyPct: null }] });
+    expect(s).toEqual({
+      knownDays: 2,
+      avgMaxTemp: "10.7",
+      rainyDays: 1,
+      months: [
+        { month: "2026-10", occupancyPct: "81.000" },
+        { month: "2026-11", occupancyPct: null },
+      ],
+    });
   });
 });

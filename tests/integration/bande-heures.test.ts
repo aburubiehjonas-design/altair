@@ -2,11 +2,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/planning";
-import { asBankDays, hourBankBalances, hourBankEnabled, hourBankYearEndAlert, setHourBank } from "@/lib/services/hour-bank";
-import { payrollMonth } from "@/lib/services/payroll";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import {
+  asBankDays,
+  hourBankBalances,
+  hourBankEnabled,
+  hourBankYearEndAlert,
+  setHourBank,
+} from "@/lib/services/team/hour-bank";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -20,7 +26,13 @@ async function plan(monday: string, minutes: number, skip: number[] = []) {
   for (let i = 0; i < 7 && left > 0; i++) {
     if (skip.includes(i)) continue;
     const m = Math.min(left, 7 * 60);
-    await createShift(A.ctx, { establishmentId: est, employeeId: karim, date: addDays(monday, i), startTime: "09:00", endTime: hhmm(9 * 60 + m) });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: karim,
+      date: addDays(monday, i),
+      startTime: "09:00",
+      endTime: hhmm(9 * 60 + m),
+    });
     left -= m;
   }
 }
@@ -31,17 +43,39 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Bande SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bande Paris" })).id;
-  karim = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Karim", birthName: "Exemple",
-    contract: { kind: "cdi", startDate: "2026-01-05", position: "Chef de cuisine", weeklyHours: "39", hourlyRateGross: "14" } })).id;
+  karim = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Karim",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Chef de cuisine",
+        weeklyHours: "39",
+        hourlyRateGross: "14",
+      },
+    })
+  ).id;
   // L'exemple du porteur : 42, 45, 35, 34, 44, 40, 33 heures (S7 avec une journée de récupération RB).
   const weeks = [42, 45, 35, 34, 44, 40, 33];
   for (const [i, h] of weeks.entries()) await plan(addDays("2026-01-05", 7 * i), h * 60, i === 6 ? [6] : []);
   await setAbsence(A.ctx, { employeeId: karim, date: addDays("2026-01-05", 7 * 6 + 6), kind: "recup_bande" });
   // S8 : 4 jours de 7 h 48 + un congé payé (1/5 de 39 h) = 39 h, écart nul.
-  for (let i = 0; i < 4; i++) await createShift(A.ctx, { establishmentId: est, employeeId: karim, date: addDays("2026-02-23", i), startTime: "09:00", endTime: "16:48" });
+  for (let i = 0; i < 4; i++)
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: karim,
+      date: addDays("2026-02-23", i),
+      startTime: "09:00",
+      endTime: "16:48",
+    });
   await setAbsence(A.ctx, { employeeId: karim, date: "2026-02-27", kind: "conge_paye" });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("bande d'heures", () => {
   it("compteur de l'exemple : +3, +9, +5, 0, +5, +6, 0 ; RB et congé payé", async () => {
@@ -49,8 +83,15 @@ describe("bande d'heures", () => {
     expect(k!.name).toBe("Karim Exemple");
     expect(k!.contractMinutes).toBe(39 * 60);
     expect(k!.weeks.map((w) => [w.label, w.base / 60, w.done / 60, w.diff / 60, w.balance / 60])).toEqual([
-      ["S2", 39, 42, 3, 3], ["S3", 39, 45, 6, 9], ["S4", 39, 35, -4, 5], ["S5", 39, 34, -5, 0],
-      ["S6", 39, 44, 5, 5], ["S7", 39, 40, 1, 6], ["S8", 39, 33, -6, 0], ["S9", 39, 39, 0, 0]]);
+      ["S2", 39, 42, 3, 3],
+      ["S3", 39, 45, 6, 9],
+      ["S4", 39, 35, -4, 5],
+      ["S5", 39, 34, -5, 0],
+      ["S6", 39, 44, 5, 5],
+      ["S7", 39, 40, 1, 6],
+      ["S8", 39, 33, -6, 0],
+      ["S9", 39, 39, 0, 0],
+    ]);
     expect(k!.weeks[6]!.rbDays).toBe(1);
     expect(k!.balance).toBe(0);
     // Solde au 24 janvier (S4) : +5 h ; 1 jour de 7 h 48 → 1 jour de RB à poser (arrondi à la demi-journée).
@@ -69,7 +110,15 @@ describe("bande d'heures", () => {
     // S8 : 4 jours de 7 h 48 puis un congé payé crédité 1/5 de 39 h ; le week-end à 0.
     const [all] = await hourBankBalances(A.ctx, est, "2026-03-01");
     const s8 = all!.weeks.find((w) => w.label === "S9")!;
-    expect(s8.days.map((d) => [d.done, d.absence])).toEqual([[468, null], [468, null], [468, null], [468, null], [468, "CP"], [0, null], [0, null]]);
+    expect(s8.days.map((d) => [d.done, d.absence])).toEqual([
+      [468, null],
+      [468, null],
+      [468, null],
+      [468, null],
+      [468, "CP"],
+      [0, null],
+      [0, null],
+    ]);
     expect(s8.days.reduce((n, d) => n + d.done, 0)).toBe(s8.done);
     expect(all!.weeks[6]!.days[6]!.absence).toBe("RB");
   });
@@ -80,7 +129,10 @@ describe("bande d'heures", () => {
     expect(before.split.ot20 + before.split.ot50).toBeGreaterThan(0); // S3 à 45 h : heures sup au-delà de 39 h.
     await setHourBank(A.ctx, est, true);
     expect(await hourBankEnabled(A.ctx, est)).toBe(true);
-    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "hour_bank.enable")));
+    const log = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "hour_bank.enable")));
     expect(log).toHaveLength(1);
     const p = await payrollMonth(A.ctx, est, "2026-01");
     expect(p.hourBank).toBe(true);
@@ -90,7 +142,9 @@ describe("bande d'heures", () => {
     expect(m.groups[0]!.rows[0]!.bank).toBe("0h");
     const f = await monthPlanningData(A.ctx, est, "2026-02");
     expect(f.groups[0]!.rows[0]!.cells[21]).toMatchObject({ text: "RB", style: "recup_bande" });
-    await expect(setHourBank({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, false)).rejects.toThrow();
+    await expect(
+      setHourBank({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, false),
+    ).rejects.toThrow();
     await expect(setHourBank(B.ctx, est, false)).rejects.toThrow();
     await expect(hourBankBalances(B.ctx, est, "2026-03-01")).rejects.toThrow();
     expect(hourBankYearEndAlert("2026-10-31")).toBe(false);

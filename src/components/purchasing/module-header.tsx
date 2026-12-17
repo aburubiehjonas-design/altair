@@ -6,16 +6,55 @@ import { ArrowLeft, Plus, Search } from "lucide-react";
  * En-tête des écrans du module Achats sur tablette et téléphone (v0.203) : flèche retour, grand titre, puis à droite la loupe
  * et le bouton « + » foncé. Aucune phrase d'aide (écrans minimalistes, demande du porteur).
  */
-export function ModuleHeader({ title, back = "/achats/accueil", searchHref, addHref, addLabel = "Ajouter", children }: {
-  title: string; back?: string | null; searchHref?: string; addHref?: string; addLabel?: string; children?: ReactNode;
+export function ModuleHeader({
+  title,
+  back = "/achats/accueil",
+  searchHref,
+  addHref,
+  addLabel = "Ajouter",
+  children,
+}: {
+  title: string;
+  back?: string | null;
+  searchHref?: string;
+  addHref?: string;
+  addLabel?: string;
+  children?: ReactNode;
 }) {
   return (
     <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:mb-4" data-module-header>
-      {back && <Link href={back} aria-label="Retour" className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation"><ArrowLeft className="h-6 w-6" aria-hidden /></Link>}
-      <h1 className="min-w-[min(100%,9rem)] flex-1 truncate text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{title}</h1>
+      {back && (
+        <Link
+          href={back}
+          aria-label="Retour"
+          className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation"
+        >
+          <ArrowLeft className="h-6 w-6" aria-hidden />
+        </Link>
+      )}
+      <h1 className="min-w-[min(100%,9rem)] flex-1 truncate text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+        {title}
+      </h1>
       {children && <div className="order-last flex max-w-full items-center gap-2 sm:order-none">{children}</div>}
-      {searchHref && <Link href={searchHref} aria-label="Rechercher" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface shadow-xs touch-manipulation"><Search className="h-5 w-5" aria-hidden /></Link>}
-      {addHref && <Link href={addHref} aria-label={addLabel} title={addLabel} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-white shadow-float touch-manipulation"><Plus className="h-6 w-6" aria-hidden /></Link>}
+      {searchHref && (
+        <Link
+          href={searchHref}
+          aria-label="Rechercher"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface shadow-xs touch-manipulation"
+        >
+          <Search className="h-5 w-5" aria-hidden />
+        </Link>
+      )}
+      {addHref && (
+        <Link
+          href={addHref}
+          aria-label={addLabel}
+          title={addLabel}
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-white shadow-float touch-manipulation"
+        >
+          <Plus className="h-6 w-6" aria-hidden />
+        </Link>
+      )}
     </header>
   );
 }

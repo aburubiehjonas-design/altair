@@ -6,8 +6,14 @@ import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Trash2, X } from "luc
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import {
-  addLibraryProductAction, createLibraryFolderAction, deleteLibraryFolderAction, deleteLibraryPhotosAction, moveLibraryPhotosAction,
-  renameLibraryFolderAction, updateLibraryPhotoAction, type LibraryManageState,
+  addLibraryProductAction,
+  createLibraryFolderAction,
+  deleteLibraryFolderAction,
+  deleteLibraryPhotosAction,
+  moveLibraryPhotosAction,
+  renameLibraryFolderAction,
+  updateLibraryPhotoAction,
+  type LibraryManageState,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 
@@ -15,11 +21,22 @@ export type ManagedPhoto = { id: string; name: string; folder: string; aliases: 
 export type ManagedFolder = { folder: string; label: string; count: number };
 export type MissingRow = { name: string; restaurants: number; products: number };
 
-const small = "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small =
+  "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const iconBtn = "grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg";
 
 /** Fenêtre native (dialogue) : Échap, la croix ou un clic à côté ferment. */
-function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+function Dialog({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -27,12 +44,20 @@ function Dialog({ open, title, onClose, children }: { open: boolean; title: stri
     if (!open && d?.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm">
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+    >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <h2 className="text-lg font-bold">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Fermer" className={iconBtn}><X className="h-5 w-5" /></button>
+        <button type="button" onClick={onClose} aria-label="Fermer" className={iconBtn}>
+          <X className="h-5 w-5" />
+        </button>
       </div>
       <div className="max-h-[75vh] space-y-4 overflow-y-auto px-6 py-5">{children}</div>
     </dialog>
@@ -40,7 +65,17 @@ function Dialog({ open, title, onClose, children }: { open: boolean; title: stri
 }
 
 function FolderOptions({ folders, except }: { folders: ManagedFolder[]; except?: string }) {
-  return <>{folders.filter((f) => f.folder !== except).map((f) => <option key={f.folder} value={f.folder}>{f.label}</option>)}</>;
+  return (
+    <>
+      {folders
+        .filter((f) => f.folder !== except)
+        .map((f) => (
+          <option key={f.folder} value={f.folder}>
+            {f.label}
+          </option>
+        ))}
+    </>
+  );
 }
 
 type Open =
@@ -56,23 +91,44 @@ type Open =
  * ou supprimer une catégorie, ajouter un produit, modifier son nom et ses autres noms. Les produits des restaurants sans
  * photo prennent ces photos d'eux-mêmes, d'après le nom.
  */
-export function LibraryManager({ photos, folders, missing }: { photos: ManagedPhoto[]; folders: ManagedFolder[]; missing: { total: number; covered: number; top: MissingRow[] } }) {
+export function LibraryManager({
+  photos,
+  folders,
+  missing,
+}: {
+  photos: ManagedPhoto[];
+  folders: ManagedFolder[];
+  missing: { total: number; covered: number; top: MissingRow[] };
+}) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Open>(null);
   const [msg, setMsg] = useState<LibraryManageState | null>(null);
   const [pending, start] = useTransition();
-  const allFolders = folders.some((f) => f.folder === "") ? folders : [...folders, { folder: "", label: "Sans catégorie", count: 0 }];
+  const allFolders = folders.some((f) => f.folder === "")
+    ? folders
+    : [...folders, { folder: "", label: "Sans catégorie", count: 0 }];
   const [moveTo, setMoveTo] = useState(allFolders[0]?.folder ?? "");
 
   const run = (action: (f: FormData) => Promise<LibraryManageState>, fd: FormData, after?: () => void) => {
     start(async () => {
       const r = await action(fd).catch(() => ({ ok: false, message: "Serveur injoignable : réessayez." }));
       setMsg(r);
-      if (r.ok) { setOpen(null); after?.(); router.refresh(); }
+      if (r.ok) {
+        setOpen(null);
+        after?.();
+        router.refresh();
+      }
     });
   };
-  const toggle = (ids: string[], on: boolean) => setSelected((s) => { const n = new Set(s); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
+  const toggle = (ids: string[], on: boolean) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      for (const id of ids)
+        if (on) n.add(id);
+        else n.delete(id);
+      return n;
+    });
   const withIds = (extra: Record<string, string> = {}) => {
     const fd = new FormData();
     for (const id of selected) fd.append("ids", id);
@@ -89,7 +145,11 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
     const file = fd.get("photo");
     if (file instanceof File && file.size) {
       let blob: Blob = file;
-      try { blob = await shrinkPhoto(file, { maxSide: 800, quality: 0.85 }); } catch { /* envoi tel quel */ }
+      try {
+        blob = await shrinkPhoto(file, { maxSide: 800, quality: 0.85 });
+      } catch {
+        /* envoi tel quel */
+      }
       fd.set("photo", new File([blob], "produit.jpg", { type: blob.type || "image/jpeg" }));
     }
     run(addLibraryProductAction, fd);
@@ -98,56 +158,166 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
   return (
     <div data-library-manager>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className={small} onClick={() => { setMsg(null); setOpen({ kind: "add" }); }} data-library-add><ImagePlus className="h-4 w-4" aria-hidden /> Produit</button>
-        <button type="button" className={small} onClick={() => { setMsg(null); setOpen({ kind: "folder-new" }); }} data-library-folder-new><FolderPlus className="h-4 w-4" aria-hidden /> Catégorie</button>
+        <button
+          type="button"
+          className={small}
+          onClick={() => {
+            setMsg(null);
+            setOpen({ kind: "add" });
+          }}
+          data-library-add
+        >
+          <ImagePlus className="h-4 w-4" aria-hidden /> Produit
+        </button>
+        <button
+          type="button"
+          className={small}
+          onClick={() => {
+            setMsg(null);
+            setOpen({ kind: "folder-new" });
+          }}
+          data-library-folder-new
+        >
+          <FolderPlus className="h-4 w-4" aria-hidden /> Catégorie
+        </button>
       </div>
-      <div aria-live="polite" className="mb-4 empty:hidden">{msg && !open && <Alert tone={msg.ok ? "success" : "danger"} title={msg.message} />}</div>
+      <div aria-live="polite" className="mb-4 empty:hidden">
+        {msg && !open && <Alert tone={msg.ok ? "success" : "danger"} title={msg.message} />}
+      </div>
 
-      {!photos.length && !folders.length ? <EmptyState title="Photothèque vide">Ajoutez un ZIP de photos ou un premier produit.</EmptyState> : allFolders.filter((f) => f.folder !== "" || photos.some((p) => p.folder === "")).map((f) => {
-        const list = photos.filter((p) => p.folder === f.folder);
-        const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
-        return (
-          <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              {list.length > 0 && <input type="checkbox" checked={allOn} onChange={(e) => toggle(list.map((p) => p.id), e.target.checked)} aria-label={`Tout cocher : ${f.label}`} className="h-4 w-4 accent-[var(--accent)]" />}
-              <h2 className="text-base font-bold">{f.label}</h2>
-              <span className="text-xs text-muted">{list.length} photo{list.length > 1 ? "s" : ""}</span>
-              {f.folder !== "" && (
-                <span className="ml-auto flex gap-1">
-                  <button type="button" className={iconBtn} aria-label={`Renommer ${f.label}`} onClick={() => { setMsg(null); setOpen({ kind: "folder-rename", folder: f }); }}><Pencil className="h-4 w-4" /></button>
-                  <button type="button" className={iconBtn} aria-label={`Supprimer ${f.label}`} onClick={() => { setMsg(null); setOpen({ kind: "folder-delete", folder: f }); }} data-library-folder-delete={f.folder}><Trash2 className="h-4 w-4" /></button>
-                </span>
-              )}
-            </div>
-            {!list.length ? <p className="text-sm text-muted">Catégorie vide : cochez des photos puis « Déplacer », ou ajoutez un produit.</p> : (
-              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-                {list.map((p) => (
-                  <li key={p.id} className="relative" data-library-photo={p.name}>
-                    <button type="button" onClick={() => { setMsg(null); setOpen({ kind: "photo", photo: p }); }} className="block w-full text-left" aria-label={`Modifier ${p.name}`}>
-                      <Img src={`/produits/phototheque/${p.id}`} alt="" loading="lazy" className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`} />
-                      <span className="mt-1 block truncate text-xs" title={p.name}>{p.name}</span>
-                      {p.aliases.length > 0 && <span className="block truncate text-xs text-muted" title={p.aliases.join(", ")}>+ {p.aliases.length} autre{p.aliases.length > 1 ? "s" : ""} nom{p.aliases.length > 1 ? "s" : ""}</span>}
-                    </button>
-                    <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white/90 shadow-xs">
-                      <input type="checkbox" checked={selected.has(p.id)} onChange={(e) => toggle([p.id], e.target.checked)} aria-label={`Cocher ${p.name}`} className="h-4 w-4 accent-[var(--accent)]" data-library-check />
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        );
-      })}
+      {!photos.length && !folders.length ? (
+        <EmptyState title="Photothèque vide">Ajoutez un ZIP de photos ou un premier produit.</EmptyState>
+      ) : (
+        allFolders
+          .filter((f) => f.folder !== "" || photos.some((p) => p.folder === ""))
+          .map((f) => {
+            const list = photos.filter((p) => p.folder === f.folder);
+            const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
+            return (
+              <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  {list.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={allOn}
+                      onChange={(e) =>
+                        toggle(
+                          list.map((p) => p.id),
+                          e.target.checked,
+                        )
+                      }
+                      aria-label={`Tout cocher : ${f.label}`}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                  )}
+                  <h2 className="text-base font-bold">{f.label}</h2>
+                  <span className="text-xs text-muted">
+                    {list.length} photo{list.length > 1 ? "s" : ""}
+                  </span>
+                  {f.folder !== "" && (
+                    <span className="ml-auto flex gap-1">
+                      <button
+                        type="button"
+                        className={iconBtn}
+                        aria-label={`Renommer ${f.label}`}
+                        onClick={() => {
+                          setMsg(null);
+                          setOpen({ kind: "folder-rename", folder: f });
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className={iconBtn}
+                        aria-label={`Supprimer ${f.label}`}
+                        onClick={() => {
+                          setMsg(null);
+                          setOpen({ kind: "folder-delete", folder: f });
+                        }}
+                        data-library-folder-delete={f.folder}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {!list.length ? (
+                  <p className="text-sm text-muted">
+                    Catégorie vide : cochez des photos puis « Déplacer », ou ajoutez un produit.
+                  </p>
+                ) : (
+                  <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
+                    {list.map((p) => (
+                      <li key={p.id} className="relative" data-library-photo={p.name}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMsg(null);
+                            setOpen({ kind: "photo", photo: p });
+                          }}
+                          className="block w-full text-left"
+                          aria-label={`Modifier ${p.name}`}
+                        >
+                          <Img
+                            src={`/produits/phototheque/${p.id}`}
+                            alt=""
+                            loading="lazy"
+                            className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`}
+                          />
+                          <span className="mt-1 block truncate text-xs" title={p.name}>
+                            {p.name}
+                          </span>
+                          {p.aliases.length > 0 && (
+                            <span className="block truncate text-xs text-muted" title={p.aliases.join(", ")}>
+                              + {p.aliases.length} autre{p.aliases.length > 1 ? "s" : ""} nom
+                              {p.aliases.length > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </button>
+                        <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white/90 shadow-xs">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(p.id)}
+                            onChange={(e) => toggle([p.id], e.target.checked)}
+                            aria-label={`Cocher ${p.name}`}
+                            className="h-4 w-4 accent-[var(--accent)]"
+                            data-library-check
+                          />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            );
+          })
+      )}
 
       {missing.top.length > 0 && (
         <Card className="mb-4" data-library-missing>
-          <CardTitle hint={`${missing.covered} produit${missing.covered > 1 ? "s" : ""} sur ${missing.total} ont déjà une photo dans les comptes. Les plus fréquents sans photo :`}>Produits sans photo</CardTitle>
+          <CardTitle
+            hint={`${missing.covered} produit${missing.covered > 1 ? "s" : ""} sur ${missing.total} ont déjà une photo dans les comptes. Les plus fréquents sans photo :`}
+          >
+            Produits sans photo
+          </CardTitle>
           <ul className="divide-y divide-border/70 text-sm">
             {missing.top.map((m) => (
               <li key={m.name} className="flex items-center gap-3 py-2">
                 <span className="min-w-0 flex-1 truncate">{m.name}</span>
-                <Badge>{m.restaurants} restaurant{m.restaurants > 1 ? "s" : ""}</Badge>
-                <button type="button" className={small} onClick={() => { setMsg(null); setOpen({ kind: "add", name: m.name }); }}><Plus className="h-4 w-4" aria-hidden /> Photo</button>
+                <Badge>
+                  {m.restaurants} restaurant{m.restaurants > 1 ? "s" : ""}
+                </Badge>
+                <button
+                  type="button"
+                  className={small}
+                  onClick={() => {
+                    setMsg(null);
+                    setOpen({ kind: "add", name: m.name });
+                  }}
+                >
+                  <Plus className="h-4 w-4" aria-hidden /> Photo
+                </button>
               </li>
             ))}
           </ul>
@@ -155,66 +325,216 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
       )}
 
       {selected.size > 0 && (
-        <div className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float" data-library-bar>
-          <span className="text-sm font-semibold">{selected.size} cochée{selected.size > 1 ? "s" : ""}</span>
-          <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Catégorie de destination" className="h-9 w-auto" data-library-move-to>
+        <div
+          className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float"
+          data-library-bar
+        >
+          <span className="text-sm font-semibold">
+            {selected.size} cochée{selected.size > 1 ? "s" : ""}
+          </span>
+          <Select
+            value={moveTo}
+            onChange={(e) => setMoveTo(e.target.value)}
+            aria-label="Catégorie de destination"
+            className="h-9 w-auto"
+            data-library-move-to
+          >
             <FolderOptions folders={allFolders} />
           </Select>
-          <button type="button" className={buttonClass("primary", "sm")} disabled={pending} onClick={() => run(moveLibraryPhotosAction, withIds({ folder: moveTo }), () => setSelected(new Set()))} data-library-move>
+          <button
+            type="button"
+            className={buttonClass("primary", "sm")}
+            disabled={pending}
+            onClick={() => run(moveLibraryPhotosAction, withIds({ folder: moveTo }), () => setSelected(new Set()))}
+            data-library-move
+          >
             <FolderInput className="h-4 w-4" aria-hidden /> Déplacer
           </button>
-          <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { void askConfirm(`Supprimer ${selected.size} photo${selected.size > 1 ? "s" : ""} de la photothèque ? Les restaurants gardent leurs propres photos.`).then((ok) => { if (ok) run(deleteLibraryPhotosAction, withIds(), () => setSelected(new Set())); }); }} data-library-delete>
+          <button
+            type="button"
+            className={small + " text-danger"}
+            disabled={pending}
+            onClick={() => {
+              void askConfirm(
+                `Supprimer ${selected.size} photo${selected.size > 1 ? "s" : ""} de la photothèque ? Les restaurants gardent leurs propres photos.`,
+              ).then((ok) => {
+                if (ok) run(deleteLibraryPhotosAction, withIds(), () => setSelected(new Set()));
+              });
+            }}
+            data-library-delete
+          >
             <Trash2 className="h-4 w-4" aria-hidden /> Supprimer
           </button>
-          <button type="button" className={iconBtn} aria-label="Tout décocher" onClick={() => setSelected(new Set())}><X className="h-4 w-4" /></button>
+          <button type="button" className={iconBtn} aria-label="Tout décocher" onClick={() => setSelected(new Set())}>
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <Dialog open={!!open} title={open?.kind === "photo" ? "Modifier le produit" : open?.kind === "add" ? "Nouveau produit" : open?.kind === "folder-new" ? "Nouvelle catégorie" : open?.kind === "folder-rename" ? "Renommer la catégorie" : "Supprimer la catégorie"} onClose={() => setOpen(null)}>
+      <Dialog
+        open={!!open}
+        title={
+          open?.kind === "photo"
+            ? "Modifier le produit"
+            : open?.kind === "add"
+              ? "Nouveau produit"
+              : open?.kind === "folder-new"
+                ? "Nouvelle catégorie"
+                : open?.kind === "folder-rename"
+                  ? "Renommer la catégorie"
+                  : "Supprimer la catégorie"
+        }
+        onClose={() => setOpen(null)}
+      >
         {msg && !msg.ok && open && <Alert tone="danger" title={msg.message} />}
         {open?.kind === "photo" && (
           <form key={open.photo.id} onSubmit={submit(updateLibraryPhotoAction)} className="space-y-4" data-library-edit>
             <input type="hidden" name="id" value={open.photo.id} />
-            <Img src={`/produits/phototheque/${open.photo.id}`} alt="" className="mx-auto aspect-square w-40 rounded-xl border border-border bg-white object-cover" />
-            <label className="block text-sm font-semibold">Nom<Input name="name" defaultValue={open.photo.name} required maxLength={120} className="mt-1" /></label>
-            <label className="block text-sm font-semibold">Autres noms<Input name="aliases" defaultValue={open.photo.aliases.join(", ")} placeholder="patate, pdt" className="mt-1" data-library-aliases />
-              <span className="mt-1 block text-xs font-normal text-muted">Séparés par des virgules. La photo va aussi sur ces produits.</span></label>
-            <label className="block text-sm font-semibold">Catégorie<Select name="folder" defaultValue={open.photo.folder} className="mt-1"><FolderOptions folders={allFolders} /></Select></label>
+            <Img
+              src={`/produits/phototheque/${open.photo.id}`}
+              alt=""
+              className="mx-auto aspect-square w-40 rounded-xl border border-border bg-white object-cover"
+            />
+            <label className="block text-sm font-semibold">
+              Nom
+              <Input name="name" defaultValue={open.photo.name} required maxLength={120} className="mt-1" />
+            </label>
+            <label className="block text-sm font-semibold">
+              Autres noms
+              <Input
+                name="aliases"
+                defaultValue={open.photo.aliases.join(", ")}
+                placeholder="patate, pdt"
+                className="mt-1"
+                data-library-aliases
+              />
+              <span className="mt-1 block text-xs font-normal text-muted">
+                Séparés par des virgules. La photo va aussi sur ces produits.
+              </span>
+            </label>
+            <label className="block text-sm font-semibold">
+              Catégorie
+              <Select name="folder" defaultValue={open.photo.folder} className="mt-1">
+                <FolderOptions folders={allFolders} />
+              </Select>
+            </label>
             <div className="flex flex-wrap justify-between gap-2">
-              <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { const id = open.photo.id; void askConfirm(`Supprimer « ${open.photo.name} » ?`).then((ok) => { if (!ok) return; const fd = new FormData(); fd.append("ids", id); run(deleteLibraryPhotosAction, fd); }); }}><Trash2 className="h-4 w-4" aria-hidden /> Supprimer</button>
-              <button className={buttonClass("primary", "sm")} disabled={pending}>{pending ? "…" : "Enregistrer"}</button>
+              <button
+                type="button"
+                className={small + " text-danger"}
+                disabled={pending}
+                onClick={() => {
+                  const id = open.photo.id;
+                  void askConfirm(`Supprimer « ${open.photo.name} » ?`).then((ok) => {
+                    if (!ok) return;
+                    const fd = new FormData();
+                    fd.append("ids", id);
+                    run(deleteLibraryPhotosAction, fd);
+                  });
+                }}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden /> Supprimer
+              </button>
+              <button className={buttonClass("primary", "sm")} disabled={pending}>
+                {pending ? "…" : "Enregistrer"}
+              </button>
             </div>
           </form>
         )}
         {open?.kind === "add" && (
-          <form key={open.name ?? "new"} onSubmit={(e) => void addProduct(e)} className="space-y-4" data-library-add-form>
-            <label className="block text-sm font-semibold">Nom du produit<Input name="name" defaultValue={open.name ?? ""} required maxLength={120} placeholder="Carotte jaune" className="mt-1" /></label>
-            <label className="block text-sm font-semibold">Catégorie<Select name="folder" defaultValue={open.folder ?? allFolders[0]?.folder ?? ""} className="mt-1"><FolderOptions folders={allFolders} /></Select></label>
-            <label className="block text-sm font-semibold">Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className="mt-1 block w-full text-sm" /></label>
-            <div className="flex justify-end"><button className={buttonClass("primary", "sm")} disabled={pending}>{pending ? "Ajout…" : "Ajouter"}</button></div>
+          <form
+            key={open.name ?? "new"}
+            onSubmit={(e) => void addProduct(e)}
+            className="space-y-4"
+            data-library-add-form
+          >
+            <label className="block text-sm font-semibold">
+              Nom du produit
+              <Input
+                name="name"
+                defaultValue={open.name ?? ""}
+                required
+                maxLength={120}
+                placeholder="Carotte jaune"
+                className="mt-1"
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              Catégorie
+              <Select name="folder" defaultValue={open.folder ?? allFolders[0]?.folder ?? ""} className="mt-1">
+                <FolderOptions folders={allFolders} />
+              </Select>
+            </label>
+            <label className="block text-sm font-semibold">
+              Photo
+              <input
+                type="file"
+                name="photo"
+                accept="image/jpeg,image/png,image/webp"
+                required
+                className="mt-1 block w-full text-sm"
+              />
+            </label>
+            <div className="flex justify-end">
+              <button className={buttonClass("primary", "sm")} disabled={pending}>
+                {pending ? "Ajout…" : "Ajouter"}
+              </button>
+            </div>
           </form>
         )}
         {open?.kind === "folder-new" && (
           <form onSubmit={submit(createLibraryFolderAction)} className="space-y-4" data-library-folder-form>
-            <label className="block text-sm font-semibold">Nom<Input name="label" required maxLength={60} placeholder="Vins et champagne" className="mt-1" /></label>
-            <div className="flex justify-end"><button className={buttonClass("primary", "sm")} disabled={pending}>Créer</button></div>
+            <label className="block text-sm font-semibold">
+              Nom
+              <Input name="label" required maxLength={60} placeholder="Vins et champagne" className="mt-1" />
+            </label>
+            <div className="flex justify-end">
+              <button className={buttonClass("primary", "sm")} disabled={pending}>
+                Créer
+              </button>
+            </div>
           </form>
         )}
         {open?.kind === "folder-rename" && (
           <form key={open.folder.folder} onSubmit={submit(renameLibraryFolderAction)} className="space-y-4">
             <input type="hidden" name="folder" value={open.folder.folder} />
-            <label className="block text-sm font-semibold">Nom<Input name="label" defaultValue={open.folder.label} required maxLength={60} className="mt-1" /></label>
-            <div className="flex justify-end"><button className={buttonClass("primary", "sm")} disabled={pending}>Enregistrer</button></div>
+            <label className="block text-sm font-semibold">
+              Nom
+              <Input name="label" defaultValue={open.folder.label} required maxLength={60} className="mt-1" />
+            </label>
+            <div className="flex justify-end">
+              <button className={buttonClass("primary", "sm")} disabled={pending}>
+                Enregistrer
+              </button>
+            </div>
           </form>
         )}
         {open?.kind === "folder-delete" && (
-          <form key={open.folder.folder} onSubmit={submit(deleteLibraryFolderAction)} className="space-y-4" data-library-folder-delete-form>
+          <form
+            key={open.folder.folder}
+            onSubmit={submit(deleteLibraryFolderAction)}
+            className="space-y-4"
+            data-library-folder-delete-form
+          >
             <input type="hidden" name="folder" value={open.folder.folder} />
             {open.folder.count > 0 ? (
-              <label className="block text-sm font-semibold">Ses {open.folder.count} photo{open.folder.count > 1 ? "s" : ""} vont dans
-                <Select name="moveTo" defaultValue="" className="mt-1"><FolderOptions folders={allFolders} except={open.folder.folder} /></Select></label>
-            ) : <><input type="hidden" name="moveTo" value="" /><p className="text-sm">« {open.folder.label} » est vide.</p></>}
-            <div className="flex justify-end"><button className={buttonClass("danger", "sm")} disabled={pending}>Supprimer</button></div>
+              <label className="block text-sm font-semibold">
+                Ses {open.folder.count} photo{open.folder.count > 1 ? "s" : ""} vont dans
+                <Select name="moveTo" defaultValue="" className="mt-1">
+                  <FolderOptions folders={allFolders} except={open.folder.folder} />
+                </Select>
+              </label>
+            ) : (
+              <>
+                <input type="hidden" name="moveTo" value="" />
+                <p className="text-sm">« {open.folder.label} » est vide.</p>
+              </>
+            )}
+            <div className="flex justify-end">
+              <button className={buttonClass("danger", "sm")} disabled={pending}>
+                Supprimer
+              </button>
+            </div>
           </form>
         )}
       </Dialog>

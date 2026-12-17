@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { dbOverview } from "@/lib/services/db-explorer";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { dbOverview } from "@/lib/services/platform/db-explorer";
 import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
@@ -31,32 +31,58 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
     .filter((t) => !sp.domaine || t.domain === sp.domaine)
     .filter((t) => sp.perso !== "1" || t.personal > 0)
     .filter((t) => !q || t.name.includes(q))
-    .sort((a, b) => tri === "nom" ? a.name.localeCompare(b.name) : tri === "lignes" ? b.rows - a.rows : b.bytes - a.bytes);
+    .sort((a, b) =>
+      tri === "nom" ? a.name.localeCompare(b.name) : tri === "lignes" ? b.rows - a.rows : b.bytes - a.bytes,
+    );
 
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="bdd" />
-      <p className="mb-4 text-sm text-muted" data-readonly-note>{READ_ONLY_NOTE}</p>
+      <p className="mb-4 text-sm text-muted" data-readonly-note>
+        {READ_ONLY_NOTE}
+      </p>
       <div className="grid gap-6" data-db-overview>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {[["Taille de la base", bytes(o.bytes)], ["Tables", num(o.tables.length)], ["Liens entre tables", num(o.relations)],
-            ["Colonnes personnelles", num(o.personal)], ["PostgreSQL", o.version?.split(" ")[0] ?? "Donnée manquante"]].map(([k, v]) => (
-            <Card key={k} className="p-4"><p className="text-meta text-muted">{k}</p><p className="text-xl font-semibold text-fg">{v}</p></Card>
+          {[
+            ["Taille de la base", bytes(o.bytes)],
+            ["Tables", num(o.tables.length)],
+            ["Liens entre tables", num(o.relations)],
+            ["Colonnes personnelles", num(o.personal)],
+            ["PostgreSQL", o.version?.split(" ")[0] ?? "Donnée manquante"],
+          ].map(([k, v]) => (
+            <Card key={k} className="p-4">
+              <p className="text-meta text-muted">{k}</p>
+              <p className="text-xl font-semibold text-fg">{v}</p>
+            </Card>
           ))}
         </div>
 
         <Card data-db-map>
-          <CardTitle hint={`${o.domains.length} domaines, ${num(o.tables.length)} tables. Touchez un domaine pour filtrer ses tables. Toutes les tables d'un restaurant sont aussi reliées à leur organisation (Structure).`}>Carte de la base</CardTitle>
+          <CardTitle
+            hint={`${o.domains.length} domaines, ${num(o.tables.length)} tables. Touchez un domaine pour filtrer ses tables. Toutes les tables d'un restaurant sont aussi reliées à leur organisation (Structure).`}
+          >
+            Carte de la base
+          </CardTitle>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {o.domains.map((d) => (
               <li key={d.key}>
-                <Link href={`/plateforme/base-de-donnees?domaine=${d.key}#tables`} aria-current={sp.domaine === d.key ? "true" : undefined}
-                  className="flex h-full flex-col gap-1.5 rounded-xl border border-border bg-surface p-4 hover:border-accent aria-[current=true]:border-accent">
+                <Link
+                  href={`/plateforme/base-de-donnees?domaine=${d.key}#tables`}
+                  aria-current={sp.domaine === d.key ? "true" : undefined}
+                  className="flex h-full flex-col gap-1.5 rounded-xl border border-border bg-surface p-4 hover:border-accent aria-[current=true]:border-accent"
+                >
                   <span className="font-semibold text-fg">{d.label}</span>
                   <span className="text-sm text-muted">{d.hint}</span>
-                  <span className="text-meta text-muted">{num(d.tables)} tables · ≈ {num(d.rows)} lignes · {bytes(d.bytes)}</span>
-                  <span className="h-1.5 rounded-full bg-surface-2" aria-hidden><span className="block h-1.5 rounded-full bg-accent" style={{ width: `${Math.max(2, Math.round((d.bytes / maxBytes) * 100))}%` }} /></span>
+                  <span className="text-meta text-muted">
+                    {num(d.tables)} tables · ≈ {num(d.rows)} lignes · {bytes(d.bytes)}
+                  </span>
+                  <span className="h-1.5 rounded-full bg-surface-2" aria-hidden>
+                    <span
+                      className="block h-1.5 rounded-full bg-accent"
+                      style={{ width: `${Math.max(2, Math.round((d.bytes / maxBytes) * 100))}%` }}
+                    />
+                  </span>
                   <span className="text-meta text-muted">Plus grosses : {d.biggest.join(", ") || "—"}</span>
                 </Link>
               </li>
@@ -65,42 +91,112 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
           <h3 className="mt-5 mb-2 text-sm font-semibold text-fg">Liens entre domaines</h3>
           <ul className="flex flex-wrap gap-2" data-db-links>
             {o.links.slice(0, 16).map((l) => (
-              <li key={`${l.a}-${l.b}`}><Badge tone="neutral">{domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}</Badge></li>
+              <li key={`${l.a}-${l.b}`}>
+                <Badge tone="neutral">
+                  {domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}
+                </Badge>
+              </li>
             ))}
           </ul>
         </Card>
 
         <Card id="tables">
-          <CardTitle hint="Lignes et activité estimées par PostgreSQL (statistiques). Ouvrez une table pour voir ses colonnes, ses liens et un aperçu masqué.">Tables</CardTitle>
+          <CardTitle hint="Lignes et activité estimées par PostgreSQL (statistiques). Ouvrez une table pour voir ses colonnes, ses liens et un aperçu masqué.">
+            Tables
+          </CardTitle>
           <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
-            <label className="grid gap-1 text-meta text-muted">Domaine
-              <Select name="domaine" defaultValue={sp.domaine ?? ""}><option value="">Tous les domaines</option>{DB_DOMAINS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</Select>
+            <label className="grid gap-1 text-meta text-muted">
+              Domaine
+              <Select name="domaine" defaultValue={sp.domaine ?? ""}>
+                <option value="">Tous les domaines</option>
+                {DB_DOMAINS.map((d) => (
+                  <option key={d.key} value={d.key}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">Trier par
-              <Select name="tri" defaultValue={tri}><option value="taille">Taille</option><option value="lignes">Lignes</option><option value="nom">Nom</option></Select>
+            <label className="grid gap-1 text-meta text-muted">
+              Trier par
+              <Select name="tri" defaultValue={tri}>
+                <option value="taille">Taille</option>
+                <option value="lignes">Lignes</option>
+                <option value="nom">Nom</option>
+              </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">Nom
+            <label className="grid gap-1 text-meta text-muted">
+              Nom
               <Input name="q" defaultValue={sp.q ?? ""} placeholder="ex. purchase" className="w-44" />
             </label>
-            <label className="flex h-10 items-center gap-2 text-sm text-fg"><input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles</label>
-            <button className={buttonClass("secondary", "sm")} type="submit">Filtrer</button>
+            <label className="flex h-10 items-center gap-2 text-sm text-fg">
+              <input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles
+            </label>
+            <button className={buttonClass("secondary", "sm")} type="submit">
+              Filtrer
+            </button>
             <span className="ml-auto text-meta text-muted">{pluriel(num(list.length), "table")}</span>
           </form>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <caption className="sr-only">Tables de la base</caption>
-              <thead><tr><th scope="col">Table</th><th scope="col">Domaine</th><th scope="col" className="text-right">Lignes</th><th scope="col" className="text-right">Taille</th>
-                <th scope="col" className="text-right">Colonnes</th><th scope="col">Cloisonnée</th><th scope="col">Données perso.</th><th scope="col" className="text-right">Écritures</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Table</th>
+                  <th scope="col">Domaine</th>
+                  <th scope="col" className="text-right">
+                    Lignes
+                  </th>
+                  <th scope="col" className="text-right">
+                    Taille
+                  </th>
+                  <th scope="col" className="text-right">
+                    Colonnes
+                  </th>
+                  <th scope="col">Cloisonnée</th>
+                  <th scope="col">Données perso.</th>
+                  <th scope="col" className="text-right">
+                    Écritures
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 {list.map((t) => (
                   <tr key={t.name}>
-                    <td><Link className="font-medium text-accent hover:underline" href={`/plateforme/base-de-donnees/${t.name}`}>{t.name}</Link></td>
+                    <td>
+                      <Link
+                        className="font-medium text-accent hover:underline"
+                        href={`/plateforme/base-de-donnees/${t.name}`}
+                      >
+                        {t.name}
+                      </Link>
+                    </td>
                     <td className="text-muted">{domainLabel(t.domain)}</td>
                     <td className="text-right tabular-nums">≈ {num(t.rows)}</td>
                     <td className="text-right tabular-nums">{bytes(t.bytes)}</td>
                     <td className="text-right tabular-nums">{t.columns}</td>
-                    <td>{!t.tenant ? <span className="text-muted">—</span> : t.rls ? <Badge tone="success">Oui</Badge> : <Badge tone="warning" title="Table partagée, filtrée par les services">Partagée</Badge>}</td>
-                    <td>{t.personal ? <Badge tone="info">{t.personal} col.</Badge> : <span className="text-muted">—</span>}{t.secret ? <Badge tone="neutral" className="ml-1">{t.secret} secr.</Badge> : null}</td>
+                    <td>
+                      {!t.tenant ? (
+                        <span className="text-muted">—</span>
+                      ) : t.rls ? (
+                        <Badge tone="success">Oui</Badge>
+                      ) : (
+                        <Badge tone="warning" title="Table partagée, filtrée par les services">
+                          Partagée
+                        </Badge>
+                      )}
+                    </td>
+                    <td>
+                      {t.personal ? (
+                        <Badge tone="info">{t.personal} col.</Badge>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                      {t.secret ? (
+                        <Badge tone="neutral" className="ml-1">
+                          {t.secret} secr.
+                        </Badge>
+                      ) : null}
+                    </td>
                     <td className="text-right tabular-nums">{num(t.writes)}</td>
                   </tr>
                 ))}

@@ -3,9 +3,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
-import { isDisputeReason, setEInvoiceStatus, type EInvoiceAction } from "@/lib/services/pennylane-write";
+import { isDisputeReason, setEInvoiceStatus, type EInvoiceAction } from "@/lib/services/finance/pennylane-write";
 
-const ACTIONS: Record<EInvoiceAction, string> = { dispute: "contestee", refuse_duplicate: "refusee_doublon", approve: "retiree" };
+const ACTIONS: Record<EInvoiceAction, string> = {
+  dispute: "contestee",
+  refuse_duplicate: "refusee_doublon",
+  approve: "retiree",
+};
 
 /**
  * Contester, refuser (doublon) ou retirer la contestation dans Pennylane : un clic de la personne, après la
@@ -20,10 +24,22 @@ export async function disputeAction(f: FormData): Promise<void> {
   try {
     if (!(action in ACTIONS) || f.get("confirm") !== "1") throw new PennylaneError("Geste non confirmé.");
     if (action === "dispute" && !isDisputeReason(reason)) throw new PennylaneError("Motif inconnu.");
-    await setEInvoiceStatus(s.ctx, String(f.get("id") ?? ""), action, action === "dispute" && isDisputeReason(reason) ? reason : null);
+    await setEInvoiceStatus(
+      s.ctx,
+      String(f.get("id") ?? ""),
+      action,
+      action === "dispute" && isDisputeReason(reason) ? reason : null,
+    );
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;
-    msg = e.status === 403 ? "lecture_seule" : e.status === 422 ? (/électronique/.test(e.message) ? "pas_electronique" : "refusee") : "erreur";
+    msg =
+      e.status === 403
+        ? "lecture_seule"
+        : e.status === 422
+          ? /électronique/.test(e.message)
+            ? "pas_electronique"
+            : "refusee"
+          : "erreur";
   }
   revalidatePath("/finance/factures");
   const url = new URL(back.startsWith("/finance/factures") ? back : "/finance/factures", "http://x");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { HaccpError } from "@/lib/haccp/errors";
-import { getChecklistTemplate } from "@/lib/services/haccp-routines";
+import { getChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
 import { PageHeader } from "@/components/ui/primitives";
 import { ChecklistFillForm } from "../fill-form";
 
@@ -12,12 +12,27 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
   const s = await requirePage("haccp.record");
   const { id } = await params;
   let t;
-  try { t = await getChecklistTemplate(s.ctx, id); } catch (e) { if (e instanceof HaccpError) notFound(); throw e; }
+  try {
+    t = await getChecklistTemplate(s.ctx, id);
+  } catch (e) {
+    if (e instanceof HaccpError) notFound();
+    throw e;
+  }
   if (t.archivedAt) notFound();
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader eyebrow="ALTAIR HACCP · Liste de contrôle" title={t.name} description="Répondez à chaque point. L'heure et votre nom sont enregistrés à la validation." />
-      <ChecklistFillForm templateId={t.id} items={t.items} photoItems={t.photoItems ?? []} establishmentId={t.establishmentId} name={t.name} />
+      <PageHeader
+        eyebrow="ALTAIR HACCP · Liste de contrôle"
+        title={t.name}
+        description="Répondez à chaque point. L'heure et votre nom sont enregistrés à la validation."
+      />
+      <ChecklistFillForm
+        templateId={t.id}
+        items={t.items}
+        photoItems={t.photoItems ?? []}
+        establishmentId={t.establishmentId}
+        name={t.name}
+      />
     </div>
   );
 }

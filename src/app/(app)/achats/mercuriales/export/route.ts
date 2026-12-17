@@ -1,14 +1,18 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { logGeneratedDownload } from "@/lib/services/file-downloads";
-import { listAllOffers } from "@/lib/services/supplier-offers";
+import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
 import { buildMercurialeExport, parseExportRequest, renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { csvTable } from "@/lib/web/csv";
 import { requestIp } from "@/lib/web/request-ip";
 import { todayParis } from "@/lib/web/scope";
 
-const TYPES = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv; charset=utf-8", pdf: "application/pdf" } as const;
+const TYPES = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv; charset=utf-8",
+  pdf: "application/pdf",
+} as const;
 
 /**
  * Export des mercuriales (v0.351) : ?quoi=tout|fournisseur|famille &fournisseur= &famille= &detail=references|produits
@@ -24,14 +28,31 @@ export async function GET(req: Request) {
     const offers = await listAllOffers(s.ctx);
     const table = buildMercurialeExport(offers, r, { today: todayParis(), establishment: s.org?.name ?? "ALTAIR" });
     if (!table) return new Response("Fournisseur introuvable", { status: 404 });
-    const bytes = r.format === "pdf" ? await renderExportPdf(table)
-      : r.format === "csv" ? csvTable(table.head, table.rows)
-      : xlsxDoc(r.detail === "produits" ? "Produits" : "Mercuriale", table.head, table.rows, { moneyColumns: table.money });
+    const bytes =
+      r.format === "pdf"
+        ? await renderExportPdf(table)
+        : r.format === "csv"
+          ? csvTable(table.head, table.rows)
+          : xlsxDoc(r.detail === "produits" ? "Produits" : "Mercuriale", table.head, table.rows, {
+              moneyColumns: table.money,
+            });
     const fileName = `altair-${table.fileBase}.${r.format}`;
-    await logGeneratedDownload(s.ctx, { permission: "purchases.view", source: "data_export", fileName, disposition: "attachment", bytes, ip: requestIp(req) });
-    return new Response(typeof bytes === "string" ? bytes : Buffer.from(bytes), { headers: {
-      "Content-Type": TYPES[r.format], "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-    } });
+    await logGeneratedDownload(s.ctx, {
+      permission: "purchases.view",
+      source: "data_export",
+      fileName,
+      disposition: "attachment",
+      bytes,
+      ip: requestIp(req),
+    });
+    return new Response(typeof bytes === "string" ? bytes : Buffer.from(bytes), {
+      headers: {
+        "Content-Type": TYPES[r.format],
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     throw e;

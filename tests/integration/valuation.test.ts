@@ -1,17 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
-import { createProduct, recordLoss, stockLevels } from "@/lib/services/products";
-import { getValuationMethod, setValuationMethod } from "@/lib/services/valuation";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { createProduct, recordLoss, stockLevels } from "@/lib/services/purchasing/products";
+import { getValuationMethod, setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string, beurre: string;
-const line = (price: string, quantity: string) => ({ label: "Beurre doux", category: "food" as const, quantity, unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const line = (price: string, quantity: string) => ({
+  label: "Beurre doux",
+  category: "food" as const,
+  quantity,
+  unit: "kg" as const,
+  unitPriceHt: price,
+  vatRate: "5,5",
+  trackPrice: true,
+});
 const row = async (asOf: string) => (await stockLevels(A.ctx, est, { asOf })).find((r) => r.item.id === beurre)!;
 
 beforeAll(async () => {
@@ -22,15 +30,42 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Valo Paris" })).id;
   sup = (await createSupplier(A.ctx, { name: "Crèmerie" })).id;
   beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "B0", invoiceDate: "2026-10-01", lines: [line("2.00", "10")] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "B0",
+    invoiceDate: "2026-10-01",
+    lines: [line("2.00", "10")],
+  });
   const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-10-02" })).id;
   await saveInventoryCounts(A.ctx, inv, [{ itemId: beurre, quantity: "10" }]);
   await validateInventory(A.ctx, inv); // stock de départ : 10 kg à 2 €
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "B1", invoiceDate: "2026-11-05", lines: [line("3.00", "10")] });
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "B2", invoiceDate: "2026-11-10", lines: [line("4.00", "5")] });
-  await recordLoss(A.ctx, { establishmentId: est, itemId: beurre, lossDate: "2026-11-12", quantity: "13", unit: "kg", reason: "autre" });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "B1",
+    invoiceDate: "2026-11-05",
+    lines: [line("3.00", "10")],
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "B2",
+    invoiceDate: "2026-11-10",
+    lines: [line("4.00", "5")],
+  });
+  await recordLoss(A.ctx, {
+    establishmentId: est,
+    itemId: beurre,
+    lossDate: "2026-11-12",
+    quantity: "13",
+    unit: "kg",
+    reason: "autre",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Méthode de valorisation", () => {
   it("dernier prix par défaut, puis CUMP et FIFO sur le stock en continu", async () => {
@@ -59,7 +94,12 @@ describe("Méthode de valorisation", () => {
     const manager: AccessContext = { ...A.ctx, role: "manager" };
     await expect(setValuationMethod(manager, "fifo")).rejects.toThrow(PermissionDeniedError);
     await expect(setValuationMethod(A.ctx, "lifo")).rejects.toThrow(/inconnue/);
-    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "organization.stock_valuation")));
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "organization.stock_valuation")),
+      );
     expect(audits.length).toBe(3);
   });
 });

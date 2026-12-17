@@ -8,15 +8,24 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 const REACT_RULES = [
-  "react-hooks/set-state-in-effect", "react-hooks/refs", "react-hooks/immutability", "react-hooks/purity",
-  "react-hooks/static-components", "react-hooks/preserve-manual-memoization", "react-hooks/use-memo",
-  "react-hooks/exhaustive-deps", "@next/next/no-html-link-for-pages", "@next/next/no-img-element",
+  "react-hooks/set-state-in-effect",
+  "react-hooks/refs",
+  "react-hooks/immutability",
+  "react-hooks/purity",
+  "react-hooks/static-components",
+  "react-hooks/preserve-manual-memoization",
+  "react-hooks/use-memo",
+  "react-hooks/exhaustive-deps",
+  "@next/next/no-html-link-for-pages",
+  "@next/next/no-img-element",
 ];
 
 /** Classe Tailwind écrite en dur : text-[15px], rounded-[10px], rounded-t-[14px], bg-[#1F6B3A]… */
 const HARDCODED = String.raw`/(^|[\s:"'\`])(text|rounded(-[a-z]{1,2})?)-\[\d+(\.\d+)?px\]|-\[#[0-9a-fA-F]{3,8}\]/`;
-const DS_MESSAGE = "Valeur écrite en dur : utiliser un jeton du design system (text-body, text-h2, rounded-btn, rounded-tile, bg-ok… dans src/app/globals.css, voir DESIGN_SYSTEM.md).";
-const CONFIRM_MESSAGE = "Utiliser askConfirm / confirmSubmit / confirmClick (src/components/ui/confirm-dialog.tsx) : une seule fenêtre de confirmation dans tout le site.";
+const DS_MESSAGE =
+  "Valeur écrite en dur : utiliser un jeton du design system (text-body, text-h2, rounded-btn, rounded-tile, bg-ok… dans src/app/globals.css, voir DESIGN_SYSTEM.md).";
+const CONFIRM_MESSAGE =
+  "Utiliser askConfirm / confirmSubmit / confirmClick (src/components/ui/confirm-dialog.tsx) : une seule fenêtre de confirmation dans tout le site.";
 
 export default defineConfig([
   ...nextVitals,
@@ -25,7 +34,10 @@ export default defineConfig([
     files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
     rules: {
       // Variables inutilisées : interdites, sauf un nom qui commence par « _ » (argument imposé par une signature).
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_", ignoreRestSiblings: true }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
       // Textes en français : les apostrophes et guillemets dans le JSX sont voulus (React les échappe lui-même).
       "react/no-unescaped-entities": "off",
       ...Object.fromEntries(REACT_RULES.map((r) => [r, "error"])),
@@ -37,13 +49,17 @@ export default defineConfig([
   {
     files: ["src/**/*.tsx"],
     rules: {
-      "no-restricted-syntax": ["error",
+      "no-restricted-syntax": [
+        "error",
         { selector: `Literal[value=${HARDCODED}]`, message: DS_MESSAGE },
-        { selector: `TemplateElement[value.raw=${HARDCODED}]`, message: DS_MESSAGE }],
+        { selector: `TemplateElement[value.raw=${HARDCODED}]`, message: DS_MESSAGE },
+      ],
       "no-restricted-globals": ["error", { name: "confirm", message: CONFIRM_MESSAGE }],
-      "no-restricted-properties": ["error",
+      "no-restricted-properties": [
+        "error",
         { object: "window", property: "confirm", message: CONFIRM_MESSAGE },
-        { object: "globalThis", property: "confirm", message: CONFIRM_MESSAGE }],
+        { object: "globalThis", property: "confirm", message: CONFIRM_MESSAGE },
+      ],
     },
   },
   // Scripts Node en CommonJS (serveur en grappe, contrôle de rendu après mise en ligne).

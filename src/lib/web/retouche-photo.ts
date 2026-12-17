@@ -13,7 +13,8 @@ export async function retouchePhoto(file: Blob, name = "photo"): Promise<File> {
     const bmp = await createImageBitmap(file);
     const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return keep;
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
@@ -25,5 +26,7 @@ export async function retouchePhoto(file: Blob, name = "photo"): Promise<File> {
     if (!blob) return keep;
     const base = (keep.name || name).replace(/\.[a-z0-9]+$/i, "");
     return new File([blob], `${base}.jpg`, { type: "image/jpeg" });
-  } catch { return keep; }
+  } catch {
+    return keep;
+  }
 }

@@ -31,25 +31,79 @@ export interface MoneyCard {
   lowerIsBetter: boolean;
 }
 
-const pct = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1));
+const pct = (num: Money, den: Money) =>
+  den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 
 function shareOf(amount: Figure, revenue: Figure, base = "CA"): Figure {
-  const a = money(amount), r = money(revenue);
+  const a = money(amount),
+    r = money(revenue);
   const value = a && r ? pct(a, r) : null;
   return {
-    ...amount, key: `${amount.key}_share`, label: `${amount.label} (part du ${base})`, unit: "percent", value,
-    status: value === null ? "missing" : amount.status, reliability: value === null ? "none" : amount.reliability,
+    ...amount,
+    key: `${amount.key}_share`,
+    label: `${amount.label} (part du ${base})`,
+    unit: "percent",
+    value,
+    status: value === null ? "missing" : amount.status,
+    reliability: value === null ? "none" : amount.reliability,
     formula: `${amount.label} ÷ ${base} HT × 100, arrondi à 0,1`,
   };
 }
 
 /** CA HT de la caisse séparé en nourriture et boissons, d'après la catégorie de chaque ligne (null : la caisse ne la donne pas). */
-export interface RevenueSplit { foodHt: string | null; drinksHt: string | null }
+export interface RevenueSplit {
+  foodHt: string | null;
+  drinksHt: string | null;
+}
 
-const DRINK_WORDS = new Set(["boisson", "boissons", "bar", "vin", "vins", "biere", "bieres", "cocktail", "cocktails", "aperitif", "aperitifs", "digestif", "digestifs",
-  "soft", "softs", "cafe", "cafes", "the", "thes", "spiritueux", "alcool", "alcools", "champagne", "champagnes", "drink", "drinks", "eau", "eaux", "jus", "soda", "sodas",
-  "cave", "pression", "whisky", "rhum", "gin", "vodka", "liqueur", "liqueurs", "cidre", "infusion", "infusions", "chaud", "chaudes", "froides"]);
+const DRINK_WORDS = new Set([
+  "boisson",
+  "boissons",
+  "bar",
+  "vin",
+  "vins",
+  "biere",
+  "bieres",
+  "cocktail",
+  "cocktails",
+  "aperitif",
+  "aperitifs",
+  "digestif",
+  "digestifs",
+  "soft",
+  "softs",
+  "cafe",
+  "cafes",
+  "the",
+  "thes",
+  "spiritueux",
+  "alcool",
+  "alcools",
+  "champagne",
+  "champagnes",
+  "drink",
+  "drinks",
+  "eau",
+  "eaux",
+  "jus",
+  "soda",
+  "sodas",
+  "cave",
+  "pression",
+  "whisky",
+  "rhum",
+  "gin",
+  "vodka",
+  "liqueur",
+  "liqueurs",
+  "cidre",
+  "infusion",
+  "infusions",
+  "chaud",
+  "chaudes",
+  "froides",
+]);
 
 /**
  * Côté d'une catégorie de caisse (audit Finance F-15) : « drinks » si un mot de boisson y figure (vins, bar, cafés…),
@@ -57,7 +111,12 @@ const DRINK_WORDS = new Set(["boisson", "boissons", "bar", "vin", "vins", "biere
  */
 export function salesSide(category: string | null | undefined): "food" | "drinks" | null {
   if (!category || !category.trim()) return null;
-  const words = category.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const words = category
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
   return words.some((w) => DRINK_WORDS.has(w)) ? "drinks" : "food";
 }
 
@@ -65,41 +124,86 @@ export function salesSide(category: string | null | undefined): "food" | "drinks
 export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {
   const base = r.revenueHt;
   const cat = (c: string) => r.chargesByCategory.find((x) => x.category === c);
-  const amountFig = (key: string, label: string, value: string | null, formula: string, from: Figure, warnings: string[] = []): Figure => ({
-    ...from, key, label, unit: "EUR", value, formula,
+  const amountFig = (
+    key: string,
+    label: string,
+    value: string | null,
+    formula: string,
+    from: Figure,
+    warnings: string[] = [],
+  ): Figure => ({
+    ...from,
+    key,
+    label,
+    unit: "EUR",
+    value,
+    formula,
     status: value === null ? "missing" : from.status === "missing" ? "estimated" : from.status,
     reliability: value === null ? "none" : from.reliability === "none" ? "low" : from.reliability,
     warnings: value === null ? [`${label} : Donnée manquante sur la période.`, ...warnings] : warnings,
   });
-  const food = cat("food"), drinks = cat("beverage"), payroll = cat("payroll");
+  const food = cat("food"),
+    drinks = cat("beverage"),
+    payroll = cat("payroll");
   const before = money(r.operatingResult);
 
   const revenue = { ...base, label: "Chiffre d'affaires HT" };
   const grossMargin = { ...r.grossMargin, label: "Marge brute" };
-  const payrollFig = amountFig("payroll", "Masse salariale", payroll ? Money.of(payroll.amountHt).round().toFixed() : null,
-    "Masse salariale chargée estimée (heures × taux × charges patronales) ou charges « salaires et cotisations », proratisées à la période", r.laborCostRatio, r.laborCostRatio.warnings);
+  const payrollFig = amountFig(
+    "payroll",
+    "Masse salariale",
+    payroll ? Money.of(payroll.amountHt).round().toFixed() : null,
+    "Masse salariale chargée estimée (heures × taux × charges patronales) ou charges « salaires et cotisations », proratisées à la période",
+    r.laborCostRatio,
+    r.laborCostRatio.warnings,
+  );
   const purchases = { ...r.costOfGoods, label: "Coût d'achat" };
-  const foodFig = amountFig("food", "Food cost", food ? Money.of(food.amountHt).round().toFixed() : null,
-    "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés", r.foodCostRatio, r.foodCostRatio.warnings);
-  const drinksFig = amountFig("drinks", "Boissons (coût)", drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
-    "Boissons consommées (inventaires encadrant la période, sinon achats datés), proratisées", r.beverageCostRatio, r.beverageCostRatio.warnings);
+  const foodFig = amountFig(
+    "food",
+    "Food cost",
+    food ? Money.of(food.amountHt).round().toFixed() : null,
+    "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés",
+    r.foodCostRatio,
+    r.foodCostRatio.warnings,
+  );
+  const drinksFig = amountFig(
+    "drinks",
+    "Boissons (coût)",
+    drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
+    "Boissons consommées (inventaires encadrant la période, sinon achats datés), proratisées",
+    r.beverageCostRatio,
+    r.beverageCostRatio.warnings,
+  );
   const lossFig: Figure = {
-    ...base, key: "losses", label: "Pertes", unit: "EUR",
+    ...base,
+    key: "losses",
+    label: "Pertes",
+    unit: "EUR",
     value: losses.amountHt === null ? null : Money.of(losses.amountHt).round().toFixed(),
     status: losses.amountHt === null ? "missing" : "estimated",
     reliability: losses.amountHt === null ? "none" : losses.unvalued ? "low" : "high",
-    formula: "Somme des pertes déclarées en stock (quantité × coût d'achat connu), hors retours fournisseur et pertes annulées",
-    sources: ["Pertes déclarées dans Achats › Stock"], lastSyncAt: losses.lastAt, evidence: [],
+    formula:
+      "Somme des pertes déclarées en stock (quantité × coût d'achat connu), hors retours fournisseur et pertes annulées",
+    sources: ["Pertes déclarées dans Achats › Stock"],
+    lastSyncAt: losses.lastAt,
+    evidence: [],
     warnings: [
       ...(losses.amountHt === null ? ["Aucune perte déclarée sur la période."] : []),
-      ...(losses.unvalued ? [`${losses.unvalued} perte(s) sans prix d'achat connu, non comptée(s) dans le montant.`] : []),
+      ...(losses.unvalued
+        ? [`${losses.unvalued} perte(s) sans prix d'achat connu, non comptée(s) dans le montant.`]
+        : []),
       "Les pertes font déjà partie du coût d'achat : ce montant les montre à part, il ne s'y ajoute pas.",
     ],
   };
   const profit: Figure = {
-    ...r.operatingResult, key: "profit_before_tax", label: "Bénéfice avant impôt",
+    ...r.operatingResult,
+    key: "profit_before_tax",
+    label: "Bénéfice avant impôt",
     value: before ? before.round().toFixed() : null,
-    warnings: [...r.operatingResult.warnings.filter((w) => !w.startsWith("Estimation de gestion")), "Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane."],
+    warnings: [
+      ...r.operatingResult.warnings.filter((w) => !w.startsWith("Estimation de gestion")),
+      "Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.",
+    ],
   };
   return [
     { key: "revenue", amount: revenue, share: null, lowerIsBetter: false },
@@ -109,14 +213,27 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
     { key: "purchases", amount: purchases, share: shareOf(purchases, base), lowerIsBetter: true },
     // Repère du métier : food cost en % du CA nourriture, liquide en % du CA boissons, quand la caisse donne les catégories.
     split?.foodHt && split.drinksHt
-      ? { key: "food", amount: foodFig, share: shareOf(foodFig, { ...base, value: split.foodHt }, "CA nourriture"), shareBase: "CA nourriture", lowerIsBetter: true }
+      ? {
+          key: "food",
+          amount: foodFig,
+          share: shareOf(foodFig, { ...base, value: split.foodHt }, "CA nourriture"),
+          shareBase: "CA nourriture",
+          lowerIsBetter: true,
+        }
       : { key: "food", amount: foodFig, share: shareOf(foodFig, base), lowerIsBetter: true },
     split?.foodHt && split.drinksHt
-      ? { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, { ...base, value: split.drinksHt }, "CA boissons"), shareBase: "CA boissons", lowerIsBetter: true }
+      ? {
+          key: "drinks",
+          amount: drinksFig,
+          share: shareOf(drinksFig, { ...base, value: split.drinksHt }, "CA boissons"),
+          shareBase: "CA boissons",
+          lowerIsBetter: true,
+        }
       : { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, base), lowerIsBetter: true },
     { key: "losses", amount: lossFig, share: shareOf(lossFig, base), lowerIsBetter: true },
   ];
 }
 
 /** Libellé d'année d'une période (« 2025 », ou « 2025-26 » à cheval). */
-export const yearLabel = (p: { from: string; to: string }) => (p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`);
+export const yearLabel = (p: { from: string; to: string }) =>
+  p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`;

@@ -12,15 +12,32 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     // La démo couvre du 1er janvier N-2 au jour même : le mois en cours a des ventes, même le 1er du mois.
     assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
     // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
-    assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
+    assert.match(
+      await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(),
+      /N-1 : [\d\s\u202f]+,\d{2}/,
+    );
     await owner.page.locator('[data-figure="operating_result"] summary').click();
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText(/Donnée estimée/).isVisible());
+    assert.ok(
+      await owner.page
+        .locator('[data-figure="operating_result"]')
+        .getByText(/Donnée estimée/)
+        .isVisible(),
+    );
     assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
     // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
     await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
-    for (const t of ["banque", "factures", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
-    assert.equal(await owner.page.locator('[data-tile="reservations"]').count(), 0, "la fonction Direction masque les réservations");
-    assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
+    for (const t of ["banque", "factures", "avis"])
+      assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+    assert.equal(
+      await owner.page.locator('[data-tile="reservations"]').count(),
+      0,
+      "la fonction Direction masque les réservations",
+    );
+    assert.equal(
+      await owner.page.locator('main a[href^="/modules/"]').count(),
+      0,
+      "aucun lien vers un module « à venir » sur le centre de commande",
+    );
     await shot(owner.page, "02-dashboard");
   });
 
@@ -119,7 +136,11 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
     assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
     // Journal, consultations sensibles et fichiers téléchargés retirés de la page (05/12) ; le journal reste à sa page.
-    assert.equal(await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(), 0, "plus de journaux sur l'administration");
+    assert.equal(
+      await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(),
+      0,
+      "plus de journaux sur l'administration",
+    );
     await p.locator("[data-audit-journal-link]").click();
     await p.waitForURL(/\/administration\/journal/);
     await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
@@ -128,54 +149,76 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
   });
 
-  await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
-    await owner.page.goto(BASE + "/");
-    await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
-    await owner.page.goto(BASE + "/finance/budget");
-    const vs = owner.page.locator("[data-budget-vs-actual]");
-    await vs.getByText(/Budget et réalisé/).waitFor();
-    assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
-    await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
-    const month = new Date().toISOString().slice(0, 7);
-    const box = owner.page.locator(`[data-budget-month="${month}"]`);
-    await box.locator("input[name=foodCostPct]").fill("27,5");
-    await box.getByRole("button", { name: "Enregistrer" }).click();
-    await box.getByText(/Objectif de .* enregistré\./).waitFor();
-    await owner.page.reload();
-    assert.equal(await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(), "27,5");
-    const ro = await loginAs("demo.lecture@altair.local");
-    await ro.page.waitForURL(BASE + "/");
-    await ro.page.goto(BASE + "/finance/budget");
-    await ro.page.locator("[data-budget-vs-actual]").waitFor();
-    assert.equal(await ro.page.getByRole("button", { name: "Enregistrer" }).count(), 0, "lecture seule : pas de saisie");
-    await ro.ctx.close();
-  });
+  await step(
+    "budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule",
+    async () => {
+      await owner.page.goto(BASE + "/");
+      await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
+      await owner.page.goto(BASE + "/finance/budget");
+      const vs = owner.page.locator("[data-budget-vs-actual]");
+      await vs.getByText(/Budget et réalisé/).waitFor();
+      assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+      await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
+      const month = new Date().toISOString().slice(0, 7);
+      const box = owner.page.locator(`[data-budget-month="${month}"]`);
+      await box.locator("input[name=foodCostPct]").fill("27,5");
+      await box.getByRole("button", { name: "Enregistrer" }).click();
+      await box.getByText(/Objectif de .* enregistré\./).waitFor();
+      await owner.page.reload();
+      assert.equal(
+        await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(),
+        "27,5",
+      );
+      const ro = await loginAs("demo.lecture@altair.local");
+      await ro.page.waitForURL(BASE + "/");
+      await ro.page.goto(BASE + "/finance/budget");
+      await ro.page.locator("[data-budget-vs-actual]").waitFor();
+      assert.equal(
+        await ro.page.getByRole("button", { name: "Enregistrer" }).count(),
+        0,
+        "lecture seule : pas de saisie",
+      );
+      await ro.ctx.close();
+    },
+  );
 
-  await step("prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible", async () => {
-    const p = owner.page;
-    await p.goto(BASE + "/finance/previsions?h=7");
-    await p.locator("[data-forecast]").getByText(/Chiffre d'affaires prévu/).waitFor();
-    assert.equal(await p.locator("[data-forecast-day]").count(), 7);
-    await p.locator("[data-break-even]").getByText(/Seuil de rentabilité/).first().waitFor();
-    const sim = p.locator("[data-simulator]");
-    await sim.getByLabel("Prix de vente (%)").fill("5");
-    await sim.getByRole("button", { name: "Simuler" }).click();
-    await p.waitForURL(/[?&]p=5/);
-    await p.locator('[data-sim-line="revenue"]').waitFor();
-    await shot(p, "70-previsions");
-    await p.goto(BASE + "/finance/previsions?f=abc");
-    await p.getByText(/Food cost visé : nombre invalide/).waitFor();
-    const ro = await loginAs("demo.lecture@altair.local");
-    await ro.page.waitForURL(BASE + "/");
-    await ro.page.goto(BASE + "/finance/previsions");
-    await ro.page.locator("[data-simulator]").waitFor();
-    await ro.ctx.close();
-  });
+  await step(
+    "prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible",
+    async () => {
+      const p = owner.page;
+      await p.goto(BASE + "/finance/previsions?h=7");
+      await p
+        .locator("[data-forecast]")
+        .getByText(/Chiffre d'affaires prévu/)
+        .waitFor();
+      assert.equal(await p.locator("[data-forecast-day]").count(), 7);
+      await p
+        .locator("[data-break-even]")
+        .getByText(/Seuil de rentabilité/)
+        .first()
+        .waitFor();
+      const sim = p.locator("[data-simulator]");
+      await sim.getByLabel("Prix de vente (%)").fill("5");
+      await sim.getByRole("button", { name: "Simuler" }).click();
+      await p.waitForURL(/[?&]p=5/);
+      await p.locator('[data-sim-line="revenue"]').waitFor();
+      await shot(p, "70-previsions");
+      await p.goto(BASE + "/finance/previsions?f=abc");
+      await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+      const ro = await loginAs("demo.lecture@altair.local");
+      await ro.page.waitForURL(BASE + "/");
+      await ro.page.goto(BASE + "/finance/previsions");
+      await ro.page.locator("[data-simulator]").waitFor();
+      await ro.ctx.close();
+    },
+  );
 
   await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
     const p = owner.page;
     const violations = [];
-    p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
+    p.on("console", (m) => {
+      if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text());
+    });
     const res = await p.goto(BASE + "/profil");
     assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
     // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
@@ -185,9 +228,16 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     // Installation sur le téléphone : carte en tête de page, sans la liste d'étapes (05/12).
     await p.locator("[data-install-card] [data-install]").waitFor();
     const installBox = await p.locator("[data-install-card]").boundingBox();
-    const identityBox = await p.locator("section", { has: p.getByText("Identité", { exact: true }) }).last().boundingBox();
+    const identityBox = await p
+      .locator("section", { has: p.getByText("Identité", { exact: true }) })
+      .last()
+      .boundingBox();
     assert.ok(installBox && identityBox && installBox.y < identityBox.y, "carte d'installation en haut du profil");
-    assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
+    assert.equal(
+      await p.getByText("Double authentification", { exact: true }).count(),
+      0,
+      "plus de carte de double authentification",
+    );
     await shot(p, "08-profil");
     await p.goto(BASE + "/");
     await p.goto(BASE + "/finance/resultat");

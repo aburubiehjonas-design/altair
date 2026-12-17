@@ -5,11 +5,38 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, setPlanningFavoriteAbsence, createShift, createSplitShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import {
+  PlanningError,
+  addShiftFromTemplate,
+  setPlanningFavoriteAbsence,
+  createShift,
+  createSplitShift,
+  deleteShiftsById,
+  moveAbsences,
+  deleteShift,
+  deleteShiftTemplate,
+  deleteShifts,
+  duplicateWeek,
+  moveShift,
+  removeAbsence,
+  saveDayNote,
+  saveShiftTemplate,
+  setAbsence,
+  setWeekBudget,
+  setWeekPublished,
+  unvalidateShift,
+  updateShift,
+  validateDay,
+  validateShift,
+} from "@/lib/services/team/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 
-export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
+export type ActionState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  fieldErrors: Record<string, string>;
+};
 
 function toError(e: unknown): ActionState {
   if (e instanceof ZodError) {
@@ -17,30 +44,47 @@ function toError(e: unknown): ActionState {
     for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
     return { status: "error", message: [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
   }
-  if (e instanceof PlanningError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, fieldErrors: {} };
+  if (e instanceof PlanningError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[planning]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const back = (f: FormData, date: string) => `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
+const back = (f: FormData, date: string) =>
+  `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
 
 export async function saveShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const input = {
-    establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId") || null, team: str(f, "team") || null, date: str(f, "date"),
-    startTime: str(f, "startTime"), endTime: str(f, "endTime"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), note: str(f, "note"), color: str(f, "color"),
+    establishmentId: str(f, "establishmentId"),
+    employeeId: str(f, "employeeId") || null,
+    team: str(f, "team") || null,
+    date: str(f, "date"),
+    startTime: str(f, "startTime"),
+    endTime: str(f, "endTime"),
+    breakMinutes: str(f, "breakMinutes"),
+    tag: str(f, "tag"),
+    note: str(f, "note"),
+    color: str(f, "color"),
   };
   try {
     const id = str(f, "id");
-    if (id) await updateShift(s.ctx, id, input); else await createShift(s.ctx, input);
-  } catch (e) { return toError(e); }
+    if (id) await updateShift(s.ctx, id, input);
+    else await createShift(s.ctx, input);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, input.date || new Date().toISOString().slice(0, 10)));
 }
 
 export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await deleteShift(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try {
+    await deleteShift(s.ctx, str(f, "id"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
 }
@@ -48,15 +92,28 @@ export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<A
 export async function setAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await setAbsence(s.ctx, { employeeId: str(f, "employeeId"), date: str(f, "date"), until: str(f, "until") || null, kind: str(f, "kind"), part: str(f, "part"), note: str(f, "note") });
-  } catch (e) { return toError(e); }
+    await setAbsence(s.ctx, {
+      employeeId: str(f, "employeeId"),
+      date: str(f, "date"),
+      until: str(f, "until") || null,
+      kind: str(f, "kind"),
+      part: str(f, "part"),
+      note: str(f, "note"),
+    });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
 }
 
 export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await removeAbsence(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try {
+    await removeAbsence(s.ctx, str(f, "id"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
 }
@@ -67,8 +124,14 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
   try {
     const r = await duplicateWeek(s.ctx, str(f, "establishmentId"), addDays(to, -7), to);
     revalidatePath("/planning");
-    return { status: "success", message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (absence, conflit ou salarié sans contrat)` : ""}.`, fieldErrors: {} };
-  } catch (e) { return toError(e); }
+    return {
+      status: "success",
+      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (absence, conflit ou salarié sans contrat)` : ""}.`,
+      fieldErrors: {},
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function publishWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -76,18 +139,30 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
   const publish = str(f, "publish") === "1";
   const team = str(f, "team") || null;
   let emailed = 0;
-  try { ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team })); } catch (e) { return toError(e); }
+  try {
+    ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team }));
+  } catch (e) {
+    return toError(e);
+  }
   if (emailed) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/planning");
   const what = team ? `Planning ${team}` : "Planning";
-  return { status: "success", message: publish
-    ? `${what} publié.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
-    : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : ""}`, fieldErrors: {} };
+  return {
+    status: "success",
+    message: publish
+      ? `${what} publié.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
+      : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : ""}`,
+    fieldErrors: {},
+  };
 }
 
 export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await saveDayNote(s.ctx, str(f, "establishmentId"), str(f, "date"), str(f, "text")); } catch (e) { return toError(e); }
+  try {
+    await saveDayNote(s.ctx, str(f, "establishmentId"), str(f, "date"), str(f, "text"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   return { status: "success", message: str(f, "text").trim() ? "Note enregistrée." : "Note effacée.", fieldErrors: {} };
 }
@@ -95,15 +170,28 @@ export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<A
 export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await validateShift(s.ctx, str(f, "id"), { noShow: f.get("noShow") === "on", actualStart: str(f, "actualStart"), actualEnd: str(f, "actualEnd"), actualBreakMinutes: str(f, "actualBreakMinutes"), meals: str(f, "meals"), reason: str(f, "reason") || null });
-  } catch (e) { return toError(e); }
+    await validateShift(s.ctx, str(f, "id"), {
+      noShow: f.get("noShow") === "on",
+      actualStart: str(f, "actualStart"),
+      actualEnd: str(f, "actualEnd"),
+      actualBreakMinutes: str(f, "actualBreakMinutes"),
+      meals: str(f, "meals"),
+      reason: str(f, "reason") || null,
+    });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
 }
 
 export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await unvalidateShift(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
+  try {
+    await unvalidateShift(s.ctx, str(f, "id"), str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   return { status: "success", message: "Validation annulée.", fieldErrors: {} };
 }
@@ -111,82 +199,166 @@ export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promi
 export async function validateDayAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    const n = await validateDay(s.ctx, str(f, "establishmentId"), str(f, "date"), { mealsPerShift: Number(str(f, "meals") || 0) });
+    const n = await validateDay(s.ctx, str(f, "establishmentId"), str(f, "date"), {
+      mealsPerShift: Number(str(f, "meals") || 0),
+    });
     revalidatePath("/planning");
     return { status: "success", message: `${pluriel(n, "shift validé")} tels que prévus.`, fieldErrors: {} };
-  } catch (e) { return toError(e); }
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function setBudgetAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await setWeekBudget(s.ctx, str(f, "establishmentId"), str(f, "week"), { salesForecastHt: str(f, "salesForecastHt"), hoursBudget: str(f, "hoursBudget") });
+    await setWeekBudget(s.ctx, str(f, "establishmentId"), str(f, "week"), {
+      salesForecastHt: str(f, "salesForecastHt"),
+      hoursBudget: str(f, "hoursBudget"),
+    });
     revalidatePath("/planning");
     return { status: "success", message: "Budget de la semaine enregistré.", fieldErrors: {} };
-  } catch (e) { return toError(e); }
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    const r = await deleteShifts(s.ctx, str(f, "establishmentId"), { employeeIds: f.getAll("employeeIds").map(String), dates: f.getAll("dates").map(String), includeUnassigned: f.get("unassigned") === "on" });
+    const r = await deleteShifts(s.ctx, str(f, "establishmentId"), {
+      employeeIds: f.getAll("employeeIds").map(String),
+      dates: f.getAll("dates").map(String),
+      includeUnassigned: f.get("unassigned") === "on",
+    });
     revalidatePath("/planning");
-    return { status: "success", message: `${pluriel(r.deleted, "shift supprimé")}${r.deletedValidated ? `, dont ${r.deletedValidated} déjà ${r.deletedValidated > 1 ? "validés" : "validé"}` : ""}.`, fieldErrors: {} };
-  } catch (e) { return toError(e); }
+    return {
+      status: "success",
+      message: `${pluriel(r.deleted, "shift supprimé")}${r.deletedValidated ? `, dont ${r.deletedValidated} déjà ${r.deletedValidated > 1 ? "validés" : "validé"}` : ""}.`,
+      fieldErrors: {},
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export type DndResult = { ok: boolean; message: string };
 const dndError = (e: unknown): DndResult => ({ ok: false, message: toError(e).message ?? "Erreur" });
 
 /** Glisser-déposer d'un shift (déplacer, ou copier avec Alt / Ctrl) : autre salarié, autre jour ou nouveaux horaires. */
-export async function moveShiftDnd(input: { id: string; employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }): Promise<DndResult> {
+export async function moveShiftDnd(input: {
+  id: string;
+  employeeId?: string | null;
+  team?: string | null;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  copy?: boolean;
+}): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try {
     await moveShift(s.ctx, String(input.id), {
       employeeId: input.employeeId === undefined ? undefined : input.employeeId ? String(input.employeeId) : null,
-      team: input.team ? String(input.team) : null, date: input.date ? String(input.date) : undefined,
-      startTime: input.startTime ? String(input.startTime) : undefined, endTime: input.endTime ? String(input.endTime) : undefined, copy: !!input.copy,
+      team: input.team ? String(input.team) : null,
+      date: input.date ? String(input.date) : undefined,
+      startTime: input.startTime ? String(input.startTime) : undefined,
+      endTime: input.endTime ? String(input.endTime) : undefined,
+      copy: !!input.copy,
     });
-  } catch (e) { return dndError(e); }
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
-  const timesOnly = !input.copy && input.date === undefined && input.employeeId === undefined && (input.startTime !== undefined || input.endTime !== undefined);
+  const timesOnly =
+    !input.copy &&
+    input.date === undefined &&
+    input.employeeId === undefined &&
+    (input.startTime !== undefined || input.endTime !== undefined);
   return { ok: true, message: input.copy ? "Shift copié." : timesOnly ? "Horaires modifiés." : "Shift déplacé." };
 }
 
 /** Dépôt d'un shift prédéfini sur une case du planning. */
-export async function dropTemplateDnd(input: { templateId: string; employeeId?: string | null; team?: string | null; date: string }): Promise<DndResult> {
+export async function dropTemplateDnd(input: {
+  templateId: string;
+  employeeId?: string | null;
+  team?: string | null;
+  date: string;
+}): Promise<DndResult> {
   const s = await requirePage("team.manage");
-  try { await addShiftFromTemplate(s.ctx, String(input.templateId), { employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null, date: String(input.date) }); }
-  catch (e) { return dndError(e); }
+  try {
+    await addShiftFromTemplate(s.ctx, String(input.templateId), {
+      employeeId: input.employeeId ? String(input.employeeId) : null,
+      team: input.team ? String(input.team) : null,
+      date: String(input.date),
+    });
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: "Shift ajouté." };
 }
 
 /** Glisser-déposer d'un repos ou d'une absence (bloc de jours) vers un autre jour ou un autre salarié. */
-export async function moveAbsenceDnd(input: { ids: string[]; employeeId?: string; dayOffset: number; copy?: boolean }): Promise<DndResult> {
+export async function moveAbsenceDnd(input: {
+  ids: string[];
+  employeeId?: string;
+  dayOffset: number;
+  copy?: boolean;
+}): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try {
-    const r = await moveAbsences(s.ctx, (Array.isArray(input.ids) ? input.ids : []).map(String), { employeeId: input.employeeId ? String(input.employeeId) : undefined, dayOffset: Number(input.dayOffset), copy: !!input.copy });
+    const r = await moveAbsences(s.ctx, (Array.isArray(input.ids) ? input.ids : []).map(String), {
+      employeeId: input.employeeId ? String(input.employeeId) : undefined,
+      dayOffset: Number(input.dayOffset),
+      copy: !!input.copy,
+    });
     if (!r.moved) return { ok: true, message: "Rien à déplacer." };
-  } catch (e) { return dndError(e); }
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: input.copy ? "Absence copiée." : "Absence déplacée." };
 }
 
 /* ── Édition rapide sur la grille (petite fenêtre au clic) : pas de changement de page. ── */
 
-export type QuickShift = { id?: string; establishmentId: string; employeeId: string | null; team: string | null; date: string; startTime: string; endTime: string; breakMinutes: string; tag: string; note?: string | null; color?: string | null; meals?: string };
+export type QuickShift = {
+  id?: string;
+  establishmentId: string;
+  employeeId: string | null;
+  team: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: string;
+  tag: string;
+  note?: string | null;
+  color?: string | null;
+  meals?: string;
+};
 
 export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
   const s = await requirePage("team.manage");
   const data = {
-    establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
-    date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
+    establishmentId: String(input.establishmentId),
+    employeeId: input.employeeId ? String(input.employeeId) : null,
+    team: input.team ? String(input.team) : null,
+    date: String(input.date),
+    startTime: String(input.startTime),
+    endTime: String(input.endTime),
+    breakMinutes: String(input.breakMinutes ?? ""),
+    tag: String(input.tag ?? ""),
     // Non transmises (fenêtre du shift sur la grille) : gardées telles quelles à la modification.
-    note: input.note === undefined ? (input.id ? undefined : "") : String(input.note ?? ""), color: input.color === undefined ? (input.id ? undefined : "") : String(input.color ?? ""),
+    note: input.note === undefined ? (input.id ? undefined : "") : String(input.note ?? ""),
+    color: input.color === undefined ? (input.id ? undefined : "") : String(input.color ?? ""),
     ...(input.meals != null ? { meals: String(input.meals) } : {}),
   };
-  try { if (input.id) await updateShift(s.ctx, String(input.id), data); else await createShift(s.ctx, data); } catch (e) { return dndError(e); }
+  try {
+    if (input.id) await updateShift(s.ctx, String(input.id), data);
+    else await createShift(s.ctx, data);
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: input.id ? "Shift modifié." : "Shift ajouté." };
 }
@@ -196,36 +368,72 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
  * Chaque shift passe par les contrôles habituels ; ceux qui échouent sont listés, les autres sont créés.
  */
 export async function quickCreateShifts(input: {
-  establishmentId: string; employeeIds: string[]; team: string | null; dates: string[]; startTime: string; endTime: string;
-  /** v0.273 : coupure, second shift du même jour. */ resumeStart?: string; resumeEnd?: string;
-  breaks: { minutes: string; paid: boolean }[]; meals: string; tag: string; note: string;
+  establishmentId: string;
+  employeeIds: string[];
+  team: string | null;
+  dates: string[];
+  startTime: string;
+  endTime: string;
+  /** v0.273 : coupure, second shift du même jour. */ resumeStart?: string;
+  resumeEnd?: string;
+  breaks: { minutes: string; paid: boolean }[];
+  meals: string;
+  tag: string;
+  note: string;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");
   const ids = (Array.isArray(input.employeeIds) ? input.employeeIds : []).map(String).slice(0, 60);
   const dates = [...new Set((Array.isArray(input.dates) ? input.dates : []).map(String))].slice(0, 31);
   if (!dates.length) return { ok: false, message: "Choisissez au moins un jour." };
-  const breaks = (Array.isArray(input.breaks) ? input.breaks : []).slice(0, 6).map((b) => ({ minutes: Number(b.minutes), paid: !!b.paid }));
-  if (breaks.some((b) => !Number.isInteger(b.minutes) || b.minutes <= 0 || b.minutes > 240)) return { ok: false, message: "Durée de pause entre 1 et 240 minutes." };
+  const breaks = (Array.isArray(input.breaks) ? input.breaks : [])
+    .slice(0, 6)
+    .map((b) => ({ minutes: Number(b.minutes), paid: !!b.paid }));
+  if (breaks.some((b) => !Number.isInteger(b.minutes) || b.minutes <= 0 || b.minutes > 240))
+    return { ok: false, message: "Durée de pause entre 1 et 240 minutes." };
   // Pause non rémunérée : retirée du temps de travail. Pause rémunérée : comptée comme travaillée, gardée dans la note du shift.
   const unpaid = breaks.filter((b) => !b.paid).reduce((n, b) => n + b.minutes, 0);
   const paid = breaks.filter((b) => b.paid).map((b) => `${b.minutes} min`);
-  const note = [String(input.note ?? "").trim(), paid.length ? `Pause rémunérée : ${paid.join(" + ")}` : ""].filter(Boolean).join(" · ");
-  const base = { establishmentId: String(input.establishmentId), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: unpaid, tag: String(input.tag ?? ""), note, meals: String(input.meals ?? "") };
-  const rs = String(input.resumeStart ?? ""), re = String(input.resumeEnd ?? "");
+  const note = [String(input.note ?? "").trim(), paid.length ? `Pause rémunérée : ${paid.join(" + ")}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const base = {
+    establishmentId: String(input.establishmentId),
+    startTime: String(input.startTime),
+    endTime: String(input.endTime),
+    breakMinutes: unpaid,
+    tag: String(input.tag ?? ""),
+    note,
+    meals: String(input.meals ?? ""),
+  };
+  const rs = String(input.resumeStart ?? ""),
+    re = String(input.resumeEnd ?? "");
   if (!!rs !== !!re) return { ok: false, message: "Coupure : indiquez la reprise et la fin." };
-  const targets = ids.length ? ids.map((id) => ({ employeeId: id, team: null })) : [{ employeeId: null, team: input.team ? String(input.team) : null }];
+  const targets = ids.length
+    ? ids.map((id) => ({ employeeId: id, team: null }))
+    : [{ employeeId: null, team: input.team ? String(input.team) : null }];
   let created = 0;
   const errors: string[] = [];
-  for (const t of targets) for (const date of dates) {
-    try {
-      if (!rs) { await createShift(s.ctx, { ...base, ...t, date }); created++; continue; }
-      await createSplitShift(s.ctx, { ...base, ...t, date }, { startTime: rs, endTime: re });
-      created += 2;
-    } catch (e) { const m = dndError(e).message; if (!errors.includes(m)) errors.push(m); }
-  }
+  for (const t of targets)
+    for (const date of dates) {
+      try {
+        if (!rs) {
+          await createShift(s.ctx, { ...base, ...t, date });
+          created++;
+          continue;
+        }
+        await createSplitShift(s.ctx, { ...base, ...t, date }, { startTime: rs, endTime: re });
+        created += 2;
+      } catch (e) {
+        const m = dndError(e).message;
+        if (!errors.includes(m)) errors.push(m);
+      }
+    }
   if (created) revalidatePath("/planning");
   if (!created) return { ok: false, message: errors[0] ?? "Aucun shift créé." };
-  return { ok: true, message: `${pluriel(created, "shift ajouté")}.${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}` };
+  return {
+    ok: true,
+    message: `${pluriel(created, "shift ajouté")}.${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}`,
+  };
 }
 
 /**
@@ -239,20 +447,37 @@ export async function quickValidateShift(input: QuickShift & { id: string; chang
   try {
     if (input.changed) {
       await updateShift(s.ctx, id, {
-        establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
-        date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
+        establishmentId: String(input.establishmentId),
+        employeeId: input.employeeId ? String(input.employeeId) : null,
+        team: input.team ? String(input.team) : null,
+        date: String(input.date),
+        startTime: String(input.startTime),
+        endTime: String(input.endTime),
+        breakMinutes: String(input.breakMinutes ?? ""),
+        tag: String(input.tag ?? ""),
         ...(input.meals != null ? { meals: String(input.meals) } : {}),
       });
     }
-    await validateShift(s.ctx, id, { actualStart: String(input.startTime), actualEnd: String(input.endTime), actualBreakMinutes: String(input.breakMinutes ?? "") || "0", meals: String(input.meals ?? 0) });
-  } catch (e) { return dndError(e); }
+    await validateShift(s.ctx, id, {
+      actualStart: String(input.startTime),
+      actualEnd: String(input.endTime),
+      actualBreakMinutes: String(input.breakMinutes ?? "") || "0",
+      meals: String(input.meals ?? 0),
+    });
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: "Shift validé." };
 }
 
 export async function quickDeleteShift(id: string): Promise<DndResult> {
   const s = await requirePage("team.manage");
-  try { await deleteShift(s.ctx, String(id)); } catch (e) { return dndError(e); }
+  try {
+    await deleteShift(s.ctx, String(id));
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: "Shift supprimé." };
 }
@@ -261,22 +486,47 @@ export async function quickDeleteShift(id: string): Promise<DndResult> {
 export async function quickDeleteShifts(ids: string[]): Promise<DndResult> {
   const s = await requirePage("team.manage");
   let n = 0;
-  try { n = (await deleteShiftsById(s.ctx, (Array.isArray(ids) ? ids : []).map(String))).deleted; } catch (e) { return dndError(e); }
+  try {
+    n = (await deleteShiftsById(s.ctx, (Array.isArray(ids) ? ids : []).map(String))).deleted;
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: `${pluriel(n, "shift supprimé")}.` };
 }
 
-export async function quickSetAbsence(input: { employeeId: string; date: string; until?: string | null; kind: string; part?: string; note?: string }): Promise<DndResult> {
+export async function quickSetAbsence(input: {
+  employeeId: string;
+  date: string;
+  until?: string | null;
+  kind: string;
+  part?: string;
+  note?: string;
+}): Promise<DndResult> {
   const s = await requirePage("team.manage");
-  try { await setAbsence(s.ctx, { employeeId: String(input.employeeId), date: String(input.date), until: input.until ? String(input.until) : null, kind: String(input.kind), part: input.part ? String(input.part) : "journee", note: input.note ? String(input.note) : null }); }
-  catch (e) { return dndError(e); }
+  try {
+    await setAbsence(s.ctx, {
+      employeeId: String(input.employeeId),
+      date: String(input.date),
+      until: input.until ? String(input.until) : null,
+      kind: String(input.kind),
+      part: input.part ? String(input.part) : "journee",
+      note: input.note ? String(input.note) : null,
+    });
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: "Absence posée." };
 }
 
 export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {
   const s = await requirePage("team.manage");
-  try { for (const id of (Array.isArray(ids) ? ids : []).slice(0, 62)) await removeAbsence(s.ctx, String(id)); } catch (e) { return dndError(e); }
+  try {
+    for (const id of (Array.isArray(ids) ? ids : []).slice(0, 62)) await removeAbsence(s.ctx, String(id));
+  } catch (e) {
+    return dndError(e);
+  }
   revalidatePath("/planning");
   return { ok: true, message: "Absence retirée." };
 }
@@ -284,7 +534,15 @@ export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {
 export async function addFromTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const date = str(f, "date");
-  try { await addShiftFromTemplate(s.ctx, str(f, "templateId"), { employeeId: str(f, "employeeId") || null, team: str(f, "team") || null, date }); } catch (e) { return toError(e); }
+  try {
+    await addShiftFromTemplate(s.ctx, str(f, "templateId"), {
+      employeeId: str(f, "employeeId") || null,
+      team: str(f, "team") || null,
+      date,
+    });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   redirect(back(f, date));
 }
@@ -292,8 +550,22 @@ export async function addFromTemplateAction(_p: ActionState, f: FormData): Promi
 export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await saveShiftTemplate(s.ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name"), team: str(f, "team"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), resumeStart: str(f, "resumeStart"), resumeEnd: str(f, "resumeEnd"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), color: str(f, "color"), meals: str(f, "meals") });
-  } catch (e) { return toError(e); }
+    await saveShiftTemplate(s.ctx, str(f, "id") || null, {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+      team: str(f, "team"),
+      startTime: str(f, "startTime"),
+      endTime: str(f, "endTime"),
+      resumeStart: str(f, "resumeStart"),
+      resumeEnd: str(f, "resumeEnd"),
+      breakMinutes: str(f, "breakMinutes"),
+      tag: str(f, "tag"),
+      color: str(f, "color"),
+      meals: str(f, "meals"),
+    });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: "Shift prédéfini enregistré.", fieldErrors: {} };
@@ -303,7 +575,11 @@ export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<
 export async function toggleFavoriteAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const on = str(f, "on") === "1";
-  try { await setPlanningFavoriteAbsence(s.ctx, str(f, "establishmentId"), str(f, "kind"), on); } catch (e) { return toError(e); }
+  try {
+    await setPlanningFavoriteAbsence(s.ctx, str(f, "establishmentId"), str(f, "kind"), on);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: on ? "Ajoutée aux favoris." : "Retirée des favoris.", fieldErrors: {} };
@@ -311,7 +587,11 @@ export async function toggleFavoriteAbsenceAction(_p: ActionState, f: FormData):
 
 export async function deleteTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await deleteShiftTemplate(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try {
+    await deleteShiftTemplate(s.ctx, str(f, "id"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: "Shift prédéfini supprimé.", fieldErrors: {} };

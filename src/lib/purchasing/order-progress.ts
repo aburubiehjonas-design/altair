@@ -5,7 +5,11 @@
 import { D } from "@/lib/finance";
 
 export type ProgressTone = "danger" | "warning" | "success";
-export interface MinimumProgress { pct: number; missing: string; tone: ProgressTone }
+export interface MinimumProgress {
+  pct: number;
+  missing: string;
+  tone: ProgressTone;
+}
 
 export function minimumProgress(linesHt: string, minOrderHt: string | null): MinimumProgress | null {
   if (!minOrderHt) return null;
@@ -28,6 +32,7 @@ export function minutesBeforeCutoff(nowHHMM: string, cutoff: string | null): num
 export function cutoffLabel(minutes: number | null): string | null {
   if (minutes === null) return null;
   if (minutes <= 0) return "heure limite passée";
-  const h = Math.floor(minutes / 60), mn = minutes % 60;
+  const h = Math.floor(minutes / 60),
+    mn = minutes % 60;
   return `encore ${h ? `${h} h${mn ? ` ${String(mn).padStart(2, "0")}` : ""}` : `${mn} min`}`;
 }

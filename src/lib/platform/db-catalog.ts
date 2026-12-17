@@ -8,25 +8,76 @@ export type DomainKey = "structure" | "rh" | "haccp" | "achats" | "finance" | "c
 
 /** Domaines dans l'ordre d'affichage ; une table appartient au premier domaine dont un motif la reconnaît. */
 export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: RegExp[] }[] = [
-  { key: "securite", label: "Comptes et sécurité", hint: "Connexions, appareils, journal « qui a fait quoi », conservation",
-    match: [/^(users|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
-      /^audit_/, /^db_/, /^(sensitive_views|file_downloads|retention_|privacy_requests)/] },
-  { key: "structure", label: "Structure", hint: "Organisations, sociétés, établissements, membres, réglages",
-    match: [/^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/, /^platform_settings$/,
-      /^(dashboard_layouts|notification|notifications)/, /^intercompany_flows$/] },
-  { key: "rh", label: "RH et planning", hint: "Salariés, contrats, planning, pointage, paie (export)",
-    match: [/^employee/, /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|staff_meals|platform_contract_trames)/,
-      /^hygiene_rule_signatures$/] },
-  { key: "haccp", label: "HACCP et hygiène", hint: "Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance",
-    match: [/^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/] },
-  { key: "achats", label: "Achats et stocks", hint: "Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques",
-    match: [/^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|recipe|set_menus|invoice_label)/] },
-  { key: "finance", label: "Finance et ventes", hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
-    match: [/^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|report_schedules)/] },
-  { key: "clients", label: "Clients et marketing", hint: "Réservations, clients, avis, réseaux, affichage, carte",
-    match: [/^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|group_booking|partner_booking|booking_|floor_|sales_challenges)/] },
-  { key: "outils", label: "Outils et automatisations", hint: "Mail, automatisations, intelligence, intégrations, documents",
-    match: [/^(mail_|email_|automation_|ai_|integration_|business_document|feedback_)/] },
+  {
+    key: "securite",
+    label: "Comptes et sécurité",
+    hint: "Connexions, appareils, journal « qui a fait quoi », conservation",
+    match: [
+      /^(users|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
+      /^audit_/,
+      /^db_/,
+      /^(sensitive_views|file_downloads|retention_|privacy_requests)/,
+    ],
+  },
+  {
+    key: "structure",
+    label: "Structure",
+    hint: "Organisations, sociétés, établissements, membres, réglages",
+    match: [
+      /^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/,
+      /^platform_settings$/,
+      /^(dashboard_layouts|notification|notifications)/,
+      /^intercompany_flows$/,
+    ],
+  },
+  {
+    key: "rh",
+    label: "RH et planning",
+    hint: "Salariés, contrats, planning, pointage, paie (export)",
+    match: [
+      /^employee/,
+      /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|staff_meals|platform_contract_trames)/,
+      /^hygiene_rule_signatures$/,
+    ],
+  },
+  {
+    key: "haccp",
+    label: "HACCP et hygiène",
+    hint: "Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance",
+    match: [
+      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/,
+    ],
+  },
+  {
+    key: "achats",
+    label: "Achats et stocks",
+    hint: "Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques",
+    match: [
+      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|recipe|set_menus|invoice_label)/,
+    ],
+  },
+  {
+    key: "finance",
+    label: "Finance et ventes",
+    hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
+    match: [
+      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|report_schedules)/,
+    ],
+  },
+  {
+    key: "clients",
+    label: "Clients et marketing",
+    hint: "Réservations, clients, avis, réseaux, affichage, carte",
+    match: [
+      /^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|group_booking|partner_booking|booking_|floor_|sales_challenges)/,
+    ],
+  },
+  {
+    key: "outils",
+    label: "Outils et automatisations",
+    hint: "Mail, automatisations, intelligence, intégrations, documents",
+    match: [/^(mail_|email_|automation_|ai_|integration_|business_document|feedback_)/],
+  },
 ];
 
 export function domainOf(table: string): DomainKey | null {
@@ -41,24 +92,68 @@ const SECRET = /(_enc$|password|_hash$|^hash$|token|secret|api_key|private_key|^
  * Données personnelles (RGPD) : affichées « •••• » dans l'aperçu. Liste large par nom de colonne : mieux vaut masquer
  * une colonne de trop qu'en montrer une de trop. Les textes libres (notes, demandes, messages) sont personnels par défaut.
  */
-const PERSONAL = new RegExp([
-  "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder|account_holder)_?name$", "^name$", "^nickname$",
-  "e?mail", "phone", "mobile", "(^|_)address", "address_line", "postal_code", "^city$", "_city$", "birth", "nationality",
-  "social_security", "(^|_)nir$", "iban", "(^|_)bic$", "work_permit", "emergency", "disability", "medical", "allergies", "family_situation",
-  "(^|_)ip$", "user_agent", "signature", "photo", "image", "selfie", "(^|_)notes?$", "comment", "message", "request$", "body$", "reason$",
-  "geo|latitude|longitude", "registry_number",
-].join("|"));
+const PERSONAL = new RegExp(
+  [
+    "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder|account_holder)_?name$",
+    "^name$",
+    "^nickname$",
+    "e?mail",
+    "phone",
+    "mobile",
+    "(^|_)address",
+    "address_line",
+    "postal_code",
+    "^city$",
+    "_city$",
+    "birth",
+    "nationality",
+    "social_security",
+    "(^|_)nir$",
+    "iban",
+    "(^|_)bic$",
+    "work_permit",
+    "emergency",
+    "disability",
+    "medical",
+    "allergies",
+    "family_situation",
+    "(^|_)ip$",
+    "user_agent",
+    "signature",
+    "photo",
+    "image",
+    "selfie",
+    "(^|_)notes?$",
+    "comment",
+    "message",
+    "request$",
+    "body$",
+    "reason$",
+    "geo|latitude|longitude",
+    "registry_number",
+  ].join("|"),
+);
 
 /** Tables où `name` désigne une chose, pas une personne (fournisseur, produit, zone…). */
-const NAME_IS_THING = /^(suppliers|purchase_items|platform_catalog_|recipes|recipe_categories|cleaning_zones|cleaning_tasks|equipment|establishments|companies|organizations|skills|sales_families|purchase_families|stock_|temperature_sensors|haccp_thermometers|floor_|reservation_tables|reservation_services|shift_templates|checklist_templates|automation_rules|menu_card|set_menus|marketing_|loyalty_programs|business_documents|product_photo_folders|establishment_groups|duerp_units|task_definitions|bank_accounts|review_platforms|weather_places|job_openings)/;
+const NAME_IS_THING =
+  /^(suppliers|purchase_items|platform_catalog_|recipes|recipe_categories|cleaning_zones|cleaning_tasks|equipment|establishments|companies|organizations|skills|sales_families|purchase_families|stock_|temperature_sensors|haccp_thermometers|floor_|reservation_tables|reservation_services|shift_templates|checklist_templates|automation_rules|menu_card|set_menus|marketing_|loyalty_programs|business_documents|product_photo_folders|establishment_groups|duerp_units|task_definitions|bank_accounts|review_platforms|weather_places|job_openings)/;
 
 /** Toujours personnel, quel que soit le suffixe ou le type (titre de séjour, santé, identité). */
-const ALWAYS_PERSONAL = /^(gender|sex|work_permit_.*|birth_.*|nationality|social_security.*|disability|medical_.*|reinforced_medical|family_situation)$/;
+const ALWAYS_PERSONAL =
+  /^(gender|sex|work_permit_.*|birth_.*|nationality|social_security.*|disability|medical_.*|reinforced_medical|family_situation)$/;
 
 export type ColumnClass = "secret" | "personnel" | "normal";
 /** Types qui ne portent jamais une donnée personnelle à eux seuls (oui/non, nombres, identifiants, horodatages). */
 // ALWAYS_PERSONAL passe avant : une date de naissance ou un titre de séjour reste personnel.
-const PLAIN_TYPES = new Set(["boolean", "integer", "bigint", "smallint", "numeric", "uuid", "timestamp with time zone"]);
+const PLAIN_TYPES = new Set([
+  "boolean",
+  "integer",
+  "bigint",
+  "smallint",
+  "numeric",
+  "uuid",
+  "timestamp with time zone",
+]);
 /**
  * Classe d'une colonne. `dataType` (information_schema) affine : un booléen « emailed » ou un compteur n'est pas personnel ;
  * une date l'est seulement pour la naissance, la santé ou le titre de séjour.
@@ -67,7 +162,11 @@ export function classifyColumn(table: string, column: string, dataType?: string)
   const c = column.toLowerCase();
   if (/_enc$/.test(c)) return "secret";
   if (ALWAYS_PERSONAL.test(c)) return "personnel";
-  if (c === "id" || /(_id|_at|_on|_count|_kind|_status|_type|_mime|_size|_required|_enabled|_mode|_format|_tokens|_last4)$/.test(c)) return "normal";
+  if (
+    c === "id" ||
+    /(_id|_at|_on|_count|_kind|_status|_type|_mime|_size|_required|_enabled|_mode|_format|_tokens|_last4)$/.test(c)
+  )
+    return "normal";
   if (SECRET.test(c)) return "secret";
   if (dataType && PLAIN_TYPES.has(dataType)) return "normal";
   if (dataType === "date") return /(birth|medical|work_permit)/.test(c) ? "personnel" : "normal";
@@ -76,8 +175,17 @@ export function classifyColumn(table: string, column: string, dataType?: string)
 }
 
 /** Colonnes numériques au nom « argent » qui n'en sont pas (pourcentages, heures, jours, coût d'API en dollars). */
-export const NOT_EUROS = ["suppliers.delivery_fee_percent", "planning_weeks.hours_budget", "ai_messages.cost_usd", "monthly_budgets.food_cost_pct",
-  "monthly_budgets.beverage_cost_pct", "monthly_budgets.labor_cost_pct", "delivery_note_scans.cost_usd", "leave_adjustments.amount", "google_posts.ai_cost_usd"];
+export const NOT_EUROS = [
+  "suppliers.delivery_fee_percent",
+  "planning_weeks.hours_budget",
+  "ai_messages.cost_usd",
+  "monthly_budgets.food_cost_pct",
+  "monthly_budgets.beverage_cost_pct",
+  "monthly_budgets.labor_cost_pct",
+  "delivery_note_scans.cost_usd",
+  "leave_adjustments.amount",
+  "google_posts.ai_cost_usd",
+];
 /** Compteurs par jour (aucune ligne « créée » par une personne). */
 export const NO_DATE_OK = ["booking_button_clicks", "review_qr_scans"];
 export const MONEY_COLUMN = "(amount|price|cost|total|_ht$|_ttc$|salary|fee|budget)";

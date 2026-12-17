@@ -10,10 +10,22 @@ export const DOCUMENT_MAX_BYTES = 4.5 * 1024 * 1024;
 const MAX_PAGES = 4;
 
 export function sniffDocumentMime(b: Uint8Array): "application/pdf" | "image/jpeg" | "image/png" | "image/webp" | null {
-  if (b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d) return "application/pdf";
+  if (b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d)
+    return "application/pdf";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
-  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  if (
+    b.length >= 12 &&
+    b[0] === 0x52 &&
+    b[1] === 0x49 &&
+    b[2] === 0x46 &&
+    b[3] === 0x46 &&
+    b[8] === 0x57 &&
+    b[9] === 0x45 &&
+    b[10] === 0x42 &&
+    b[11] === 0x50
+  )
+    return "image/webp";
   return null;
 }
 
@@ -24,7 +36,10 @@ export async function readRepairDocument(bytes: Uint8Array, mime: string): Promi
     const { getDocumentProxy, extractText } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(bytes));
     try {
-      const attachments = (await pdf.getAttachments().catch(() => null)) as Record<string, { filename?: string; content?: Uint8Array }> | null;
+      const attachments = (await pdf.getAttachments().catch(() => null)) as Record<
+        string,
+        { filename?: string; content?: Uint8Array }
+      > | null;
       for (const a of Object.values(attachments ?? {})) {
         if (!a?.content || !/\.xml$/i.test(a.filename ?? "")) continue;
         const fx = parseFacturX(new TextDecoder().decode(a.content));
@@ -36,7 +51,8 @@ export async function readRepairDocument(bytes: Uint8Array, mime: string): Promi
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
         // Une ligne par élément positionné en fin de ligne : garde « Total HT » et son montant ensemble.
-        for (const it of content.items as { str?: string; hasEOL?: boolean }[]) text += (it.str ?? "") + (it.hasEOL ? "\n" : " ");
+        for (const it of content.items as { str?: string; hasEOL?: boolean }[])
+          text += (it.str ?? "") + (it.hasEOL ? "\n" : " ");
         text += "\n";
       }
       if (!/[a-z]{3}/i.test(text)) {

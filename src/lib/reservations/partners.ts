@@ -21,14 +21,32 @@ export const partnerProvider = (p: BookingPartner) => BOOKING_PARTNERS.find((x) 
 /** État d'une réservation côté plateforme, traduit dans le vocabulaire ALTAIR. */
 export const PARTNER_STATES = ["confirmee", "en_attente", "annulee", "no_show"] as const;
 
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue").refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Date inexistante");
-const opt = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue")
+  .refine(
+    (v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v,
+    "Date inexistante",
+  );
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => v || null);
 
 /** Réservation d'une plateforme au format pivot ALTAIR. */
 export const partnerBookingSchema = z.object({
   partner: z.enum(BOOKING_PARTNERS.map((p) => p.code) as [BookingPartner, ...BookingPartner[]]),
   /** Référence de la réservation chez la plateforme : clé du rapprochement (jamais deux réservations ALTAIR pour une même référence). */
-  externalRef: z.string().trim().min(1, "Référence obligatoire").max(120).regex(/^[\w.:/#-]+$/, "Référence : lettres, chiffres et . : / # - _ seulement"),
+  externalRef: z
+    .string()
+    .trim()
+    .min(1, "Référence obligatoire")
+    .max(120)
+    .regex(/^[\w.:/#-]+$/, "Référence : lettres, chiffres et . : / # - _ seulement"),
   state: z.enum(PARTNER_STATES),
   day: isoDay,
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure HH:MM attendue"),
@@ -36,7 +54,15 @@ export const partnerBookingSchema = z.object({
   name: z.string().trim().min(1, "Nom du client obligatoire").max(80),
   firstName: opt(60),
   phone: opt(30),
-  email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(200)
+    .optional()
+    .nullable()
+    .transform((v) => v || null)
+    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
   request: opt(500),
 });
 export type PartnerBooking = z.output<typeof partnerBookingSchema>;
@@ -65,15 +91,20 @@ export type PartnerAction =
  * La plateforme fait foi pour la date, l'heure, les couverts et l'annulation ; ALTAIR garde la main sur le service en salle
  * (une table arrivée ou partie n'est jamais modifiée par une plateforme).
  */
-export function planPartnerAction(existing: LinkedReservation | null, b: Pick<PartnerBooking, "state" | "day" | "time" | "covers">): PartnerAction {
+export function planPartnerAction(
+  existing: LinkedReservation | null,
+  b: Pick<PartnerBooking, "state" | "day" | "time" | "covers">,
+): PartnerAction {
   if (!existing) {
-    if (b.state === "annulee" || b.state === "no_show") return { kind: "skip", reason: "annulée chez la plateforme avant tout import" };
+    if (b.state === "annulee" || b.state === "no_show")
+      return { kind: "skip", reason: "annulée chez la plateforme avant tout import" };
     return { kind: "create" };
   }
   const inRoom = existing.status === "arrivee" || existing.status === "terminee";
   if (b.state === "annulee") {
     if (existing.status === "annulee") return { kind: "unchanged" };
-    if (inRoom) return { kind: "skip", reason: "annulée chez la plateforme mais le client est déjà arrivé dans ALTAIR" };
+    if (inRoom)
+      return { kind: "skip", reason: "annulée chez la plateforme mais le client est déjà arrivé dans ALTAIR" };
     return { kind: "cancel" };
   }
   if (b.state === "no_show") {

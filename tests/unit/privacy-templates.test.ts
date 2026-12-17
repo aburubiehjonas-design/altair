@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import * as schema from "@/lib/db/schema";
-import { NO_DELAY_NOTE, TEMPLATES, TEMPLATE_BANNER, TREATMENTS, privacyNoticeTemplate, processingRegisterTemplate } from "@/lib/privacy/templates";
+import {
+  NO_DELAY_NOTE,
+  TEMPLATES,
+  TEMPLATE_BANNER,
+  TREATMENTS,
+  privacyNoticeTemplate,
+  processingRegisterTemplate,
+} from "@/lib/privacy/templates";
 
-const facts = { organization: "Bistrot Exemple (fictif)", establishments: ["Le Bistrot", "La Terrasse"], generatedOn: "2026-11-30" };
-const tables = new Set(Object.values(schema as Record<string, unknown>).filter((v): v is PgTable => v instanceof PgTable).map((t) => getTableConfig(t).name));
+const facts = {
+  organization: "Bistrot Exemple (fictif)",
+  establishments: ["Le Bistrot", "La Terrasse"],
+  generatedOn: "2026-11-30",
+};
+const tables = new Set(
+  Object.values(schema as Record<string, unknown>)
+    .filter((v): v is PgTable => v instanceof PgTable)
+    .map((t) => getTableConfig(t).name),
+);
 
 describe("modèles RGPD (v0.87)", () => {
   it("chaque modèle porte la mention « Modèle à valider par un professionnel » et le nom de l'organisation", () => {
@@ -19,7 +34,13 @@ describe("modèles RGPD (v0.87)", () => {
   });
   it("aucun délai ni durée inventés (aucun « N jours / mois / ans »)", () => {
     const re = /\b\d+\s*(jours?|mois|ans?)\b/i;
-    for (const text of [processingRegisterTemplate(facts), privacyNoticeTemplate(facts, "client"), privacyNoticeTemplate(facts, "salarie"), NO_DELAY_NOTE]) expect(text).not.toMatch(re);
+    for (const text of [
+      processingRegisterTemplate(facts),
+      privacyNoticeTemplate(facts, "client"),
+      privacyNoticeTemplate(facts, "salarie"),
+      NO_DELAY_NOTE,
+    ])
+      expect(text).not.toMatch(re);
   });
   it("base légale et durée de conservation laissées à compléter", () => {
     const reg = processingRegisterTemplate(facts);

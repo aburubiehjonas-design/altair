@@ -15,11 +15,17 @@
 
 export type SchoolZone = "A" | "B" | "C";
 
-export interface SchoolHoliday { label: string; from: string; to: string; zones: readonly SchoolZone[] }
+export interface SchoolHoliday {
+  label: string;
+  from: string;
+  to: string;
+  zones: readonly SchoolZone[];
+}
 
 /** Date de vérification de la table ci-dessous (recopiée des calendriers officiels publiés). */
 export const SCHOOL_CALENDAR_CHECKED_ON = "2026-12-07";
-export const SCHOOL_CALENDAR_SOURCE = "Calendrier scolaire officiel (education.gouv.fr), arrêtés 2024-2025, 2025-2026, 2026-2027 et 2027-2028 (arrêté du 21/07/2026) ; zones A, B, C. 2028-2029 et suivants : pas encore publiés au 07/12/2026.";
+export const SCHOOL_CALENDAR_SOURCE =
+  "Calendrier scolaire officiel (education.gouv.fr), arrêtés 2024-2025, 2025-2026, 2026-2027 et 2027-2028 (arrêté du 21/07/2026) ; zones A, B, C. 2028-2029 et suivants : pas encore publiés au 07/12/2026.";
 const ALL: readonly SchoolZone[] = ["A", "B", "C"];
 
 export const SCHOOL_HOLIDAYS: readonly SchoolHoliday[] = [
@@ -73,8 +79,63 @@ export const SCHOOL_HOLIDAYS: readonly SchoolHoliday[] = [
 export const SCHOOL_CALENDAR_RANGE = { from: "2024-09-01", to: "2028-08-31" } as const;
 
 /* Académies → zone (départements de métropole). Corse et outre-mer : pas de zone A/B/C. */
-const ZONE_A = ["25", "39", "70", "90", "24", "33", "40", "47", "64", "03", "15", "43", "63", "21", "58", "71", "89", "07", "26", "38", "73", "74", "19", "23", "87", "01", "42", "69", "16", "17", "79", "86"];
-const ZONE_C = ["75", "77", "93", "94", "78", "91", "92", "95", "11", "30", "34", "48", "66", "09", "12", "31", "32", "46", "65", "81", "82"];
+const ZONE_A = [
+  "25",
+  "39",
+  "70",
+  "90",
+  "24",
+  "33",
+  "40",
+  "47",
+  "64",
+  "03",
+  "15",
+  "43",
+  "63",
+  "21",
+  "58",
+  "71",
+  "89",
+  "07",
+  "26",
+  "38",
+  "73",
+  "74",
+  "19",
+  "23",
+  "87",
+  "01",
+  "42",
+  "69",
+  "16",
+  "17",
+  "79",
+  "86",
+];
+const ZONE_C = [
+  "75",
+  "77",
+  "93",
+  "94",
+  "78",
+  "91",
+  "92",
+  "95",
+  "11",
+  "30",
+  "34",
+  "48",
+  "66",
+  "09",
+  "12",
+  "31",
+  "32",
+  "46",
+  "65",
+  "81",
+  "82",
+];
 
 /** Zone scolaire d'après un code postal français ; null si inconnu, en Corse ou outre-mer. */
 export function schoolZoneOf(postalCode: string | null | undefined): SchoolZone | null {
@@ -92,10 +153,20 @@ const plus = (date: string, n: number) => iso(new Date(Date.parse(`${date}T00:00
 
 /** Dimanche de Pâques (calendrier grégorien). */
 export function easterSunday(year: number): string {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100,
+    d = Math.floor(b / 4),
+    e = b % 4;
+  const f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4),
+    k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31),
+    day = ((h + l - 7 * m + 114) % 31) + 1;
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
@@ -182,7 +253,14 @@ export function schoolHolidayOn(date: string, zone: SchoolZone): string | null |
 }
 
 /** Événement saisi par l'organisation (salon, concert, travaux, match…) avec un effet attendu facultatif. */
-export interface CalendarEvent { id?: string; establishmentId: string | null; label: string; from: string; to: string; impactPct: string | null }
+export interface CalendarEvent {
+  id?: string;
+  establishmentId: string | null;
+  label: string;
+  from: string;
+  to: string;
+  impactPct: string | null;
+}
 
 export interface DayContext {
   date: string;
@@ -193,12 +271,19 @@ export interface DayContext {
 }
 
 /** Contexte d'un jour pour un établissement (zone null = vacances inconnues). */
-export function dayContext(date: string, zone: SchoolZone | null, events: readonly CalendarEvent[], establishmentId: string): DayContext {
+export function dayContext(
+  date: string,
+  zone: SchoolZone | null,
+  events: readonly CalendarEvent[],
+  establishmentId: string,
+): DayContext {
   return {
     date,
     publicHoliday: publicHolidayOn(date),
     schoolHoliday: zone ? schoolHolidayOn(date, zone) : undefined,
-    events: events.filter((e) => (e.establishmentId === null || e.establishmentId === establishmentId) && date >= e.from && date <= e.to),
+    events: events.filter(
+      (e) => (e.establishmentId === null || e.establishmentId === establishmentId) && date >= e.from && date <= e.to,
+    ),
   };
 }
 

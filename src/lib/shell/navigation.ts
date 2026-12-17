@@ -15,29 +15,86 @@ import { isCentralPurchasingPath } from "@/lib/purchasing/central";
  * Un module absent de cette table n'est jamais proposé.
  */
 export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
-  accueil: ["dashboard.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
+  accueil: ["dashboard.view"],
+  alertes: ["dashboard.view"],
+  groupe: ["dashboard.view"],
+  rapports: ["dashboard.view"],
   intelligence: ["ai.use"],
-  finance: ["finance.view"], "mon-argent": ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "a-payer": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
-  "pre-bilan": ["finance.view"], "commissions-redevances": ["finance.view"], budget: ["finance.view"], previsions: ["finance.view"],
-  simulations: ["finance.view"], abonnements: ["finance.view"], "masse-salariale": ["finance.view"],
-  charges: ["expenses.view"], comptabilite: ["bank.view"], banque: ["bank.view"], investissements: ["investments.view"],
-  ventes: ["sales.view"], challenges: ["sales.view", "team.view"],
-  achats: ["purchases.view"], fournisseurs: ["purchases.view"], stocks: ["stock.view"], menus: ["recipes.view"],
-  rh: ["team.view"], "rh-suivi": ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
-  haccp: ["haccp.view"], service: ["tasks.view"], taches: ["tasks.view"], maintenance: ["maintenance.view"],
-  marketing: ["marketing.view"], "mes-fichiers": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], instagram: ["marketing.view"], facebook: ["marketing.view"], referencement: ["marketing.view"],
-  "reservations-google": ["marketing.view", "reservations.view"], groupes: ["marketing.view", "reservations.view"], whatsapp: ["marketing.view"],
-  reputation: ["reviews.view"], reservations: ["reservations.view"], "plan-de-salle": ["floor.view"], clientele: ["customers.view"],
-  gmail: ["mail.view"], commercial: ["quotes.view"], devis: ["quotes.view"],
-  documents: ["documents.view"], conformite: ["compliance.view"], automatisations: ["automations.manage"],
-  configuration: ["structure.manage"], integrations: ["connect.view"], administration: ["structure.view"],
+  finance: ["finance.view"],
+  "mon-argent": ["finance.view"],
+  benefice: ["finance.view"],
+  "factures-pennylane": ["finance.view"],
+  "a-payer": ["finance.view"],
+  "categories-pennylane": ["finance.view"],
+  clotures: ["finance.view"],
+  "pre-bilan": ["finance.view"],
+  "commissions-redevances": ["finance.view"],
+  budget: ["finance.view"],
+  previsions: ["finance.view"],
+  simulations: ["finance.view"],
+  abonnements: ["finance.view"],
+  "masse-salariale": ["finance.view"],
+  charges: ["expenses.view"],
+  comptabilite: ["bank.view"],
+  banque: ["bank.view"],
+  investissements: ["investments.view"],
+  ventes: ["sales.view"],
+  challenges: ["sales.view", "team.view"],
+  achats: ["purchases.view"],
+  fournisseurs: ["purchases.view"],
+  stocks: ["stock.view"],
+  menus: ["recipes.view"],
+  rh: ["team.view"],
+  "rh-suivi": ["team.view"],
+  planning: ["team.view"],
+  pointeuse: ["clock.view"],
+  haccp: ["haccp.view"],
+  service: ["tasks.view"],
+  taches: ["tasks.view"],
+  maintenance: ["maintenance.view"],
+  marketing: ["marketing.view"],
+  "mes-fichiers": ["marketing.view"],
+  studio: ["marketing.view"],
+  "reseaux-sociaux": ["marketing.view"],
+  instagram: ["marketing.view"],
+  facebook: ["marketing.view"],
+  referencement: ["marketing.view"],
+  "reservations-google": ["marketing.view", "reservations.view"],
+  groupes: ["marketing.view", "reservations.view"],
+  whatsapp: ["marketing.view"],
+  reputation: ["reviews.view"],
+  reservations: ["reservations.view"],
+  "plan-de-salle": ["floor.view"],
+  clientele: ["customers.view"],
+  gmail: ["mail.view"],
+  commercial: ["quotes.view"],
+  devis: ["quotes.view"],
+  documents: ["documents.view"],
+  conformite: ["compliance.view"],
+  automatisations: ["automations.manage"],
+  configuration: ["structure.manage"],
+  integrations: ["connect.view"],
+  administration: ["structure.view"],
 };
 
 /** Pages hors menu rattachées à une entrée du menu (entrée active quand on y est, UX-006). */
 export const MENU_ALSO: Record<string, readonly string[]> = {
   finance: ["/finance/masse-salariale", "/finance/commissions"],
   // Finance (v0.445-0.451) : Résultat, Budget et Clôtures hors menu, rangés sous Bénéfice.
-  "mon-argent": ["/finance/comptable", "/finance/benefice", "/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
+  "mon-argent": [
+    "/finance/comptable",
+    "/finance/benefice",
+    "/finance/resultat",
+    "/finance/masse-salariale",
+    "/finance/commissions",
+    "/finance/budget",
+    "/finance/previsions",
+    "/finance/simulations",
+    "/finance/abonnements",
+    "/finance/clotures",
+    "/finance/pre-bilan",
+    "/finance/categories-pennylane",
+  ],
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
   haccp: [],
@@ -59,7 +116,13 @@ export const PERSONAL_ENTRIES = [
   { href: "/moi/profil", permission: "self.view", office: true, needsEmployee: false },
   { href: "/pointeuse/borne", permission: "clock.kiosk", office: false, needsEmployee: false, kioskOnly: true },
   { href: "/profil", permission: null, office: false, needsEmployee: false, kioskOnly: true },
-] as const satisfies readonly { href: string; permission: Permission | null; office: boolean; needsEmployee: boolean; kioskOnly?: boolean }[];
+] as const satisfies readonly {
+  href: string;
+  permission: Permission | null;
+  office: boolean;
+  needsEmployee: boolean;
+  kioskOnly?: boolean;
+}[];
 
 /** Onglets du téléphone par fonction (la première trouvée accessible l'emporte, quatre à cinq onglets). */
 const TAB_SETS: Record<string, readonly string[]> = {
@@ -77,13 +140,31 @@ const TAB_SETS: Record<string, readonly string[]> = {
 
 /** Droit exigé par chaque onglet possible. */
 export const TAB_ENTRY: Record<string, Permission | null> = {
-  "/": "dashboard.view", "/alertes": "dashboard.view", "/groupe": "dashboard.view", "/rapports": "dashboard.view",
-  "/finance/resultat": "finance.view", "/banque": "bank.view", "/reservations": "reservations.view", "/service": "tasks.view",
-  "/planning": "team.view", "/equipe": "team.view", "/pointeuse": "clock.view", "/haccp": "haccp.view", "/haccp/releves": "haccp.record",
-  "/stocks": "stock.view", "/stocks/inventaires": "stock.view", "/achats/commandes": "purchases.view", "/fournisseurs": "purchases.view",
-  "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
-  "/reputation": "reviews.view", "/instagram": "marketing.view", "/clients": "customers.view",
-  "/maintenance/panne": "maintenance.report", "/pointeuse/borne": "clock.kiosk",
+  "/": "dashboard.view",
+  "/alertes": "dashboard.view",
+  "/groupe": "dashboard.view",
+  "/rapports": "dashboard.view",
+  "/finance/resultat": "finance.view",
+  "/banque": "bank.view",
+  "/reservations": "reservations.view",
+  "/service": "tasks.view",
+  "/planning": "team.view",
+  "/equipe": "team.view",
+  "/pointeuse": "clock.view",
+  "/haccp": "haccp.view",
+  "/haccp/releves": "haccp.record",
+  "/stocks": "stock.view",
+  "/stocks/inventaires": "stock.view",
+  "/achats/commandes": "purchases.view",
+  "/fournisseurs": "purchases.view",
+  "/moi": "self.view",
+  "/moi/pointer": "self.view",
+  "/moi/profil": "self.view",
+  "/reputation": "reviews.view",
+  "/instagram": "marketing.view",
+  "/clients": "customers.view",
+  "/maintenance/panne": "maintenance.report",
+  "/pointeuse/borne": "clock.kiosk",
 };
 
 /** Écrans des packs proposés en onglets quand le pilotage est masqué (complètent les onglets d'une fonction). */
@@ -104,10 +185,14 @@ export interface NavPlan {
  * `view` : packs de l'organisation et interrupteurs Finance/Pilotage (src/lib/modules/packs.ts). Absent : tout est proposé
  * (règle des droits seule).
  */
-export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null; centralPurchasing?: boolean }): NavPlan {
+export function navigationFor(
+  ctx: AccessContext,
+  opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null; centralPurchasing?: boolean },
+): NavPlan {
   const view = opts.view ?? null;
   // Fournisseurs, mercuriales, prix : réservés à l'administration ALTAIR (v0.233) ; absent = comportement d'avant.
-  const open = (href: string) => (!view || !pathHidden(href, view)) && (opts.centralPurchasing !== false || !isCentralPurchasingPath(href));
+  const open = (href: string) =>
+    (!view || !pathHidden(href, view)) && (opts.centralPurchasing !== false || !isCentralPurchasingPath(href));
   const can = (p: Permission | null) => p === null || hasPermission(ctx, p);
   const limited = !can("dashboard.view");
   // Compte « Cuisine » partagé : sans tableau de bord ni espace salarié, avec la borne. Un compte en lecture seule
@@ -116,7 +201,8 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
   const noSelf = !can("self.view");
   const personal = PERSONAL_ENTRIES.filter((e) => {
     // « Mon compte » (/profil : mot de passe, double authentification) pour tout compte sans espace salarié.
-    if ("kioskOnly" in e && e.kioskOnly) return (e.permission === null ? noSelf : kiosk) && can(e.permission) && open(e.href);
+    if ("kioskOnly" in e && e.kioskOnly)
+      return (e.permission === null ? noSelf : kiosk) && can(e.permission) && open(e.href);
     if (noSelf && e.permission === "self.view") return false;
     if (!can(e.permission) || !open(e.href)) return false;
     if (!limited) return e.office && (!e.needsEmployee || opts.hasEmployee);
@@ -129,13 +215,28 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
     // L'espace personnel n'est plus affiché dans le menu (05/12/2026) : un module qui y figure (HACCP d'un compte sans tableau
     // de bord, rôles par module v0.251) reste donc dans les modules, sinon il disparaîtrait du menu.
     .map((m) => m.slug);
-  const fn = kiosk ? "kiosque" : limited ? (can("team.view") ? "rh" : can("purchases.view") ? "achats" : noSelf ? "kiosque" : "salarie")
-    : opts.preset && opts.preset !== "perso" ? opts.preset : (ctx.role === "purchasing" ? "achats" : suggestedPreset(ctx.role));
+  const fn = kiosk
+    ? "kiosque"
+    : limited
+      ? can("team.view")
+        ? "rh"
+        : can("purchases.view")
+          ? "achats"
+          : noSelf
+            ? "kiosque"
+            : "salarie"
+      : opts.preset && opts.preset !== "perso"
+        ? opts.preset
+        : ctx.role === "purchasing"
+          ? "achats"
+          : suggestedPreset(ctx.role);
   // Accueil « / » : centre de commande, ou accueil des modules quand le pilotage est masqué (toujours ouvert).
   const pick = (set: readonly string[]) => set.filter((h) => h in TAB_ENTRY && can(TAB_ENTRY[h]!) && open(h));
   let tabs = pick(TAB_SETS[fn] ?? TAB_SETS.complet!);
   // Fonction sans assez d'onglets accessibles : complétée par les écrans du quotidien accessibles.
-  if (tabs.length < 4) for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? []), ...(view ? PACK_TABS : [])])) if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
+  if (tabs.length < 4)
+    for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? []), ...(view ? PACK_TABS : [])]))
+      if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
   return { limited, kiosk, personal, modules, tabs: tabs.slice(0, 5), search: !limited };
 }
 
@@ -143,7 +244,10 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
  * Page d'arrivée d'un compte (après connexion, logo, changement d'organisation) : le centre de commande s'il est ouvert,
  * sinon l'espace salarié, le HACCP, ou le premier onglet permis ; jamais « Accès refusé ».
  */
-export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; view?: ModuleView | null; centralPurchasing?: boolean }): string {
+export function landingFor(
+  ctx: AccessContext,
+  opts: { hasEmployee: boolean; view?: ModuleView | null; centralPurchasing?: boolean },
+): string {
   const can = (p: Permission) => hasPermission(ctx, p);
   const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
@@ -152,5 +256,10 @@ export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; vie
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
   // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Mes fichiers ».
-  return nav.tabs.find((h) => h !== "/") ?? (can("marketing.view") && open("/mes-fichiers") ? "/mes-fichiers" : null) ?? nav.personal[0] ?? "/profil";
+  return (
+    nav.tabs.find((h) => h !== "/") ??
+    (can("marketing.view") && open("/mes-fichiers") ? "/mes-fichiers" : null) ??
+    nav.personal[0] ??
+    "/profil"
+  );
 }

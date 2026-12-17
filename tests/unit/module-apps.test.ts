@@ -33,7 +33,8 @@ describe("Une application installable par module", () => {
 
   it("le script de génération et la liste des modules ont les mêmes couleurs", () => {
     const script = readFileSync(path.join(root, "scripts/generate-module-icons.mjs"), "utf8");
-    for (const app of MODULE_APPS) expect(script).toContain(`{ code: "${app.code}", color: "${app.color}", soft: "${app.soft}" }`);
+    for (const app of MODULE_APPS)
+      expect(script).toContain(`{ code: "${app.code}", color: "${app.color}", soft: "${app.soft}" }`);
   });
 
   it("la page du module annonce son manifeste et son nom sous l'icône", () => {
@@ -60,7 +61,23 @@ describe("Retour à la page demandée après connexion", () => {
   });
 
   it("refuse toute autre adresse, l'accueil et les pages de connexion", () => {
-    for (const bad of ["//exemple.com", "/\\exemple.com", "https://exemple.com", "/haccp/../x", "/", "", "/login", "/login/verification", "/tablette", "/api/pwa/haccp", "/a?b=c", "/a b", null, 42, `/${"a".repeat(250)}`]) {
+    for (const bad of [
+      "//exemple.com",
+      "/\\exemple.com",
+      "https://exemple.com",
+      "/haccp/../x",
+      "/",
+      "",
+      "/login",
+      "/login/verification",
+      "/tablette",
+      "/api/pwa/haccp",
+      "/a?b=c",
+      "/a b",
+      null,
+      42,
+      `/${"a".repeat(250)}`,
+    ]) {
       expect(safeReturnPath(bad), String(bad)).toBeNull();
     }
     expect(loginUrlFor("/")).toBe("/login");
@@ -69,8 +86,17 @@ describe("Retour à la page demandée après connexion", () => {
 
 describe("Un appairage par module sur le même téléphone (v0.253)", () => {
   it("essaie la borne, puis HACCP, puis Achats, puis l'ancien témoin, sans doublon", async () => {
-    const { tabletTokenOrder, isTabletRoot } = await import("@/lib/services/tablets");
-    expect(tabletTokenOrder([{ mode: "achats", token: "A" }, { mode: "haccp", token: "H" }, { mode: "pointeuse", token: null }], "A")).toEqual(["H", "A"]);
+    const { tabletTokenOrder, isTabletRoot } = await import("@/lib/services/account/tablets");
+    expect(
+      tabletTokenOrder(
+        [
+          { mode: "achats", token: "A" },
+          { mode: "haccp", token: "H" },
+          { mode: "pointeuse", token: null },
+        ],
+        "A",
+      ),
+    ).toEqual(["H", "A"]);
     expect(tabletTokenOrder([{ mode: "pointeuse", token: "P" }], "OLD")).toEqual(["P", "OLD"]);
     expect(tabletTokenOrder([], null)).toEqual([]);
     expect(isTabletRoot("/tablette")).toBe(true);
@@ -90,7 +116,7 @@ describe("Applis séparées sur un téléphone appairé (v0.267)", () => {
     expect(moduleAppForPath("/equipe")).toBeNull();
   });
   it("distingue les pages du module de l'appareil de celles d'un autre module", async () => {
-    const { tabletOwnsPath } = await import("@/lib/services/tablets");
+    const { tabletOwnsPath } = await import("@/lib/services/account/tablets");
     expect(tabletOwnsPath("haccp", "/haccp/appareils")).toBe(true);
     expect(tabletOwnsPath("haccp", "/mon-planning")).toBe(false);
     expect(tabletOwnsPath("achats", "/stocks")).toBe(true);

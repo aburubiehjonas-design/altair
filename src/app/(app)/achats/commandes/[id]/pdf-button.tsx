@@ -15,19 +15,30 @@ export function OrderPdfButton({ orderId, fileName }: { orderId: string; fileNam
   const href = `/achats/commandes/${orderId}/pdf?dl=1`;
   return (
     <span className="inline-flex flex-col items-start">
-      <a href={href} download={fileName} data-order-pdf aria-busy={pending || undefined} className={buttonClass("secondary", "sm")}
+      <a
+        href={href}
+        download={fileName}
+        data-order-pdf
+        aria-busy={pending || undefined}
+        className={buttonClass("secondary", "sm")}
         onClick={(e) => {
           if (!/\bAltairApp\//.test(navigator.userAgent)) return;
           e.preventDefault();
           setError(null);
           start(async () => {
             const r = await orderPdfBrowserLink(orderId).catch(() => ({ error: "Réseau indisponible : réessayez." }));
-            if ("url" in r) window.location.href = r.url; else setError(r.error);
+            if ("url" in r) window.location.href = r.url;
+            else setError(r.error);
           });
-        }}>
+        }}
+      >
         <Download className="h-4 w-4" /> {pending ? "Préparation…" : "Télécharger le bon de commande"}
       </a>
-      {error && <span role="alert" className="mt-1 text-xs text-danger">{error}</span>}
+      {error && (
+        <span role="alert" className="mt-1 text-xs text-danger">
+          {error}
+        </span>
+      )}
     </span>
   );
 }

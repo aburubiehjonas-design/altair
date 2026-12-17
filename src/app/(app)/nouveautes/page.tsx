@@ -3,11 +3,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { CURRENT_RELEASE, RELEASES, RELEASE_TIERS_PER_PAGE, formatReleaseDate, groupReleasesByTier, paginateReleaseTiers, type ReleaseNote } from "@/lib/releases";
+import {
+  CURRENT_RELEASE,
+  RELEASES,
+  RELEASE_TIERS_PER_PAGE,
+  formatReleaseDate,
+  groupReleasesByTier,
+  paginateReleaseTiers,
+  type ReleaseNote,
+} from "@/lib/releases";
 import { Badge, PageHeader } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { MarkReleasesSeen } from "@/components/shell/whats-new";
-import { markReleaseSeen } from "@/lib/services/account";
+import { markReleaseSeen } from "@/lib/services/account/account";
 
 export const metadata: Metadata = { title: "Nouveautés" };
 
@@ -34,7 +42,11 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
   const href = (n: number) => (n > 1 ? `/nouveautes?page=${n}` : "/nouveautes");
   return (
     <>
-      <PageHeader eyebrow="Mises à jour" title="Nouveautés" description="Ce qui a changé dans ALTAIR, regroupé par palier de dix versions. Chaque mise à jour du site s'ajoute ici automatiquement." />
+      <PageHeader
+        eyebrow="Mises à jour"
+        title="Nouveautés"
+        description="Ce qui a changé dans ALTAIR, regroupé par palier de dix versions. Chaque mise à jour du site s'ajoute ici automatiquement."
+      />
       <MarkReleasesSeen version={CURRENT_RELEASE.version} />
       <ol className="space-y-3" data-release-tiers>
         {tiers.map((t, ti) => (
@@ -43,8 +55,12 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
               <details open={page === 1 && ti === 0} className="group">
                 <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
                   <h2 className="text-base font-semibold text-fg">{t.label}</h2>
-                  <Badge tone="neutral">{t.releases.length} version{t.releases.length > 1 ? "s" : ""}</Badge>
-                  {page === 1 && ti === 0 && <Badge tone="success">Dernière version : v{CURRENT_RELEASE.version}</Badge>}
+                  <Badge tone="neutral">
+                    {t.releases.length} version{t.releases.length > 1 ? "s" : ""}
+                  </Badge>
+                  {page === 1 && ti === 0 && (
+                    <Badge tone="success">Dernière version : v{CURRENT_RELEASE.version}</Badge>
+                  )}
                   <span className="ml-auto text-xs text-muted">{period(t.from, t.to)}</span>
                   <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
@@ -58,13 +74,27 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
                       </div>
                       <ul className="list-disc space-y-1.5 pl-5 text-sm text-fg/90">
                         {r.highlights.map((h) => (
-                          <li key={h.text}>{h.text}{h.href && <> <Link href={h.href} className="text-accent underline-offset-2 hover:underline">Ouvrir</Link></>}</li>
+                          <li key={h.text}>
+                            {h.text}
+                            {h.href && (
+                              <>
+                                {" "}
+                                <Link href={h.href} className="text-accent underline-offset-2 hover:underline">
+                                  Ouvrir
+                                </Link>
+                              </>
+                            )}
+                          </li>
                         ))}
                       </ul>
                       {r.fixes?.length ? (
                         <>
                           <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Corrections</p>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-fg/80">{r.fixes.map((f) => <li key={f}>{f}</li>)}</ul>
+                          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-fg/80">
+                            {r.fixes.map((f) => (
+                              <li key={f}>{f}</li>
+                            ))}
+                          </ul>
                         </>
                       ) : null}
                     </li>
@@ -75,7 +105,14 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
           </li>
         ))}
       </ol>
-      <Pager page={page} pages={pages} href={href} label="Pages des nouveautés" className="mt-6" all={pages > 1 ? { href: "/nouveautes?page=tout", active: showAll, pagedHref: "/nouveautes" } : undefined} />
+      <Pager
+        page={page}
+        pages={pages}
+        href={href}
+        label="Pages des nouveautés"
+        className="mt-6"
+        all={pages > 1 ? { href: "/nouveautes?page=tout", active: showAll, pagedHref: "/nouveautes" } : undefined}
+      />
     </>
   );
 }

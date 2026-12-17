@@ -35,7 +35,8 @@ export const financingLabel = (c: string) => FINANCINGS.find((x) => x.code === c
  * tolérance administrative). Sert à proposer les factures d'achat à immobiliser ; à valider par l'expert-comptable.
  */
 export const ASSET_THRESHOLD_HT = "500";
-export const ASSET_THRESHOLD_SOURCE = "Tolérance administrative de 500 € HT pour le petit matériel (BOI-BIC-CHG-20-30-10), à valider par l'expert-comptable.";
+export const ASSET_THRESHOLD_SOURCE =
+  "Tolérance administrative de 500 € HT pour le petit matériel (BOI-BIC-CHG-20-30-10), à valider par l'expert-comptable.";
 
 const ymd = (iso: string) => [Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10))] as const;
 
@@ -45,11 +46,13 @@ export function days360(from: string, to: string): number {
   const [y1, m1, d1r] = ymd(from);
   const end = addDays(to, 1);
   const [y2, m2, d2r] = ymd(end);
-  const d1 = Math.min(d1r, 30), d2 = Math.min(d2r, 30);
+  const d1 = Math.min(d1r, 30),
+    d2 = Math.min(d2r, 30);
   return (y2 - y1) * 360 + (m2 - m1) * 30 + (d2 - d1);
 }
 
-const lastDayOfMonth = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+const lastDayOfMonth = (y: number, m: number) =>
+  `${y}-${String(m).padStart(2, "0")}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 
 /** Exercice contenant une date, pour un mois de clôture donné (12 = année civile). */
 export function fiscalYearOf(date: string, endMonth: number): { from: string; to: string } {
@@ -58,8 +61,19 @@ export function fiscalYearOf(date: string, endMonth: number): { from: string; to
   return { from: addDays(lastDayOfMonth(endYear - 1, endMonth), 1), to: lastDayOfMonth(endYear, endMonth) };
 }
 
-export interface DepreciableAsset { acquiredOn: string; amountHt: string; usefulLifeMonths: number; disposedOn?: string | null }
-export interface ScheduleRow { from: string; to: string; dotation: string; cumulated: string; netBookValue: string }
+export interface DepreciableAsset {
+  acquiredOn: string;
+  amountHt: string;
+  usefulLifeMonths: number;
+  disposedOn?: string | null;
+}
+export interface ScheduleRow {
+  from: string;
+  to: string;
+  dotation: string;
+  cumulated: string;
+  netBookValue: string;
+}
 
 /** Plan d'amortissement linéaire indicatif, un exercice par ligne, jusqu'à amortissement complet ou sortie. */
 export function depreciationSchedule(a: DepreciableAsset, fiscalYearEndMonth = 12): ScheduleRow[] {
@@ -78,7 +92,13 @@ export function depreciationSchedule(a: DepreciableAsset, fiscalYearEndMonth = 1
     let dot = isLast ? cost.sub(cumulated) : cost.mul(days360(from, to)).div(totalDays).round();
     if (cumulated.add(dot).compare(cost) > 0) dot = cost.sub(cumulated);
     cumulated = cumulated.add(dot);
-    rows.push({ from, to, dotation: dot.toFixed(), cumulated: cumulated.toFixed(), netBookValue: cost.sub(cumulated).toFixed() });
+    rows.push({
+      from,
+      to,
+      dotation: dot.toFixed(),
+      cumulated: cumulated.toFixed(),
+      netBookValue: cost.sub(cumulated).toFixed(),
+    });
     if (isLast || cumulated.equals(cost)) break;
     fy = fiscalYearOf(addDays(fy.to, 1), fiscalYearEndMonth);
   }
@@ -90,30 +110,47 @@ export function netBookValueAt(a: DepreciableAsset, date: string): string {
   if (date < a.acquiredOn) return Money.of(a.amountHt).toFixed();
   const cost = Money.of(a.amountHt);
   const days = Math.min(days360(a.acquiredOn, date), a.usefulLifeMonths * 30);
-  const dep = days >= a.usefulLifeMonths * 30 ? cost : cost.mul(days).div(a.usefulLifeMonths * 30).round();
+  const dep =
+    days >= a.usefulLifeMonths * 30
+      ? cost
+      : cost
+          .mul(days)
+          .div(a.usefulLifeMonths * 30)
+          .round();
   return cost.sub(dep).toFixed();
 }
 
 /** Dotation de l'exercice qui contient `date`. */
 export function dotationForYear(a: DepreciableAsset, date: string, fiscalYearEndMonth = 12): string {
   const fy = fiscalYearOf(date, fiscalYearEndMonth);
-  return depreciationSchedule(a, fiscalYearEndMonth).find((r) => r.from >= fy.from && r.to <= fy.to)?.dotation ?? "0.00";
+  return (
+    depreciationSchedule(a, fiscalYearEndMonth).find((r) => r.from >= fy.from && r.to <= fy.to)?.dotation ?? "0.00"
+  );
 }
 
-export interface Lease { acquiredOn: string; leaseMonthlyHt: string; leaseEndOn: string; leaseResidualHt?: string | null }
+export interface Lease {
+  acquiredOn: string;
+  leaseMonthlyHt: string;
+  leaseEndOn: string;
+  leaseResidualHt?: string | null;
+}
 
 /** Mensualités restant dues après `today` (mois entamés comptés) et engagement total restant, option d'achat comprise. */
 export function leaseRemaining(l: Lease, today: string): { months: number; remainingHt: string; ended: boolean } {
   if (today >= l.leaseEndOn) return { months: 0, remainingHt: "0.00", ended: true };
   const start = today < l.acquiredOn ? l.acquiredOn : today;
-  const [y1, m1] = ymd(start), [y2, m2, d2] = ymd(l.leaseEndOn);
+  const [y1, m1] = ymd(start),
+    [y2, m2, d2] = ymd(l.leaseEndOn);
   const [, , d1] = ymd(l.acquiredOn);
   let months = (y2 - y1) * 12 + (m2 - m1) + (d2 >= d1 ? 1 : 0);
   if (start === l.acquiredOn) months = Math.max(months, 1);
   months = Math.max(0, months);
-  const total = Money.of(l.leaseMonthlyHt).mul(months).add(Money.of(l.leaseResidualHt ?? "0"));
+  const total = Money.of(l.leaseMonthlyHt)
+    .mul(months)
+    .add(Money.of(l.leaseResidualHt ?? "0"));
   return { months, remainingHt: total.toFixed(), ended: false };
 }
 
 /** Une facture d'achat (HT) atteint-elle le seuil d'immobilisation ? */
-export const reachesAssetThreshold = (totalHt: string) => toDecimal(totalHt, "Total HT").gte(toDecimal(ASSET_THRESHOLD_HT));
+export const reachesAssetThreshold = (totalHt: string) =>
+  toDecimal(totalHt, "Total HT").gte(toDecimal(ASSET_THRESHOLD_HT));

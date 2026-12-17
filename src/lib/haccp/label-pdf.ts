@@ -5,16 +5,38 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
-import { compositionSegments, kitchenLabelKindLabel, labelDateShort, labelDateTitle, labelFormat, labelStartTitle, allergenLine, type KitchenLabelIngredient, type Segment } from "./kitchen-labels";
+import {
+  compositionSegments,
+  kitchenLabelKindLabel,
+  labelDateShort,
+  labelDateTitle,
+  labelFormat,
+  labelStartTitle,
+  allergenLine,
+  type KitchenLabelIngredient,
+  type Segment,
+} from "./kitchen-labels";
 
 export interface LabelPrint {
-  kind: string; productLabel: string; lotNumber: string; supplierLot: string | null;
+  kind: string;
+  productLabel: string;
+  lotNumber: string;
+  supplierLot: string | null;
   /** Date et heure lisibles (« 01/12/2026 14:05 »). */
-  producedAt: string; dlc: string; service: string | null; quantity: string | null;
+  producedAt: string;
+  dlc: string;
+  service: string | null;
+  quantity: string | null;
   /** Date d'origine du fabricant (entamé, décongélation) et sa nature (dlc / ddm), imprimées pour lever toute confusion. */
-  originalDlc?: string | null; originalDateKind?: string | null;
-  allergens: readonly string[]; allergenTraces: readonly string[]; ingredients: readonly KitchenLabelIngredient[];
-  storageNote: string | null; establishment: string; printedBy: string; copies: number;
+  originalDlc?: string | null;
+  originalDateKind?: string | null;
+  allergens: readonly string[];
+  allergenTraces: readonly string[];
+  ingredients: readonly KitchenLabelIngredient[];
+  storageNote: string | null;
+  establishment: string;
+  printedBy: string;
+  copies: number;
   /** Lien encodé dans le QR code (recherche du lot dans ALTAIR) ; null = pas de QR code. */
   qrUrl: string | null;
 }
@@ -25,20 +47,46 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
-  return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")]
-    .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  return (t: string) =>
+    [
+      ...t
+        .replace(/[   ]/g, " ")
+        .replace(/[‘’]/g, "'")
+        .replace(/[«»]/g, '"')
+        .replace(/[–—]/g, "-")
+        .replace(/≤/g, "<=")
+        .replace(/≥/g, ">="),
+    ]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+      .join("");
 }
 
-interface Fonts { reg: PDFFont; bold: PDFFont; clean: (t: string) => string }
+interface Fonts {
+  reg: PDFFont;
+  bold: PDFFont;
+  clean: (t: string) => string;
+}
 
 /** Texte riche (segments gras / normal) découpé en lignes ; renvoie le nombre de lignes posées (tronque avec « … » si la place manque). */
-function drawRich(page: PDFPage, f: Fonts, segs: readonly Segment[], x: number, yTop: number, width: number, size: number, maxLines: number): number {
+function drawRich(
+  page: PDFPage,
+  f: Fonts,
+  segs: readonly Segment[],
+  x: number,
+  yTop: number,
+  width: number,
+  size: number,
+  maxLines: number,
+): number {
   const words: { t: string; bold: boolean; space: boolean }[] = [];
   for (const s of segs) {
     const parts = f.clean(s.text).split(/(\s+)/);
     for (const p of parts) {
       if (!p) continue;
-      if (/^\s+$/.test(p)) { if (words.length) words[words.length - 1]!.space = true; continue; }
+      if (/^\s+$/.test(p)) {
+        if (words.length) words[words.length - 1]!.space = true;
+        continue;
+      }
       words.push({ t: p, bold: s.bold, space: false });
     }
   }
@@ -50,7 +98,13 @@ function drawRich(page: PDFPage, f: Fonts, segs: readonly Segment[], x: number, 
     const sp = f.reg.widthOfTextAtSize(" ", size);
     const cur = lines[lines.length - 1]!;
     const prevSpace = cur.length && cur[cur.length - 1]!.space ? sp : 0;
-    if (cur.length && w + prevSpace + ww > width) { lines.push([word]); w = ww; } else { cur.push(word); w += prevSpace + ww; }
+    if (cur.length && w + prevSpace + ww > width) {
+      lines.push([word]);
+      w = ww;
+    } else {
+      cur.push(word);
+      w += prevSpace + ww;
+    }
   }
   const lh = size * 1.18;
   const shown = lines.slice(0, maxLines);
@@ -78,19 +132,31 @@ function fitText(f: Fonts, text: string, font: PDFFont, size: number, width: num
 }
 
 function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: number, qr: PDFImage | null) {
-  const W = wMm * MM, H = hMm * MM, pad = 2.5 * MM, inner = W - 2 * pad;
+  const W = wMm * MM,
+    H = hMm * MM,
+    pad = 2.5 * MM,
+    inner = W - 2 * pad;
   const small = hMm < 40;
   const k = wMm >= 100 ? 1.55 : 1;
   let y = H - pad;
   const text = (t: string, size: number, bold = false, x = pad, width = inner) => {
-    page.drawText(fitText(f, t, bold ? f.bold : f.reg, size, width), { x, y: y - size, size, font: bold ? f.bold : f.reg, color: BLACK });
+    page.drawText(fitText(f, t, bold ? f.bold : f.reg, size, width), {
+      x,
+      y: y - size,
+      size,
+      font: bold ? f.bold : f.reg,
+      color: BLACK,
+    });
     y -= size * 1.25;
   };
   const dlcTitle = labelDateTitle(l.kind, l.originalDateKind);
   const madeLabel = labelStartTitle(l.kind);
   const allergens = allergenLine(l.allergens);
-  const origin = l.originalDlc ? `${l.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(l.originalDlc)}` : null;
-  const noAllergen = l.kind === "ouverture" || l.kind === "decongelation" ? "voir l'emballage d'origine" : "aucun déclaré";
+  const origin = l.originalDlc
+    ? `${l.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(l.originalDlc)}`
+    : null;
+  const noAllergen =
+    l.kind === "ouverture" || l.kind === "decongelation" ? "voir l'emballage d'origine" : "aucun déclaré";
 
   if (small) {
     // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
@@ -99,7 +165,8 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
     if (l.kind === "decongelation") text("Décongelé au froid · ne jamais recongeler", 6, true);
     else if (origin) text(origin, 6);
-    if (allergens) text(`Allergènes : ${allergens}`, 6, true); else if (l.kind !== "ouverture" && l.kind !== "decongelation") text("Allergènes : aucun déclaré", 6);
+    if (allergens) text(`Allergènes : ${allergens}`, 6, true);
+    else if (l.kind !== "ouverture" && l.kind !== "decongelation") text("Allergènes : aucun déclaré", 6);
     text(`Préparé par ${l.printedBy}`, 6);
     return;
   }
@@ -125,27 +192,88 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   if (l.ingredients.length) {
     const sz = 6 * k;
     const lines = room(sz) - 2;
-    if (lines > 0) y -= drawRich(page, f, [{ text: "Ingrédients : ", bold: true }, ...compositionSegments(l.ingredients)], pad, y, inner, sz, lines) * sz * 1.18 + 2;
+    if (lines > 0)
+      y -=
+        drawRich(
+          page,
+          f,
+          [{ text: "Ingrédients : ", bold: true }, ...compositionSegments(l.ingredients)],
+          pad,
+          y,
+          inner,
+          sz,
+          lines,
+        ) *
+          sz *
+          1.18 +
+        2;
   }
   const asz = 6.5 * k;
   const aLines = Math.max(1, Math.min(3, room(asz)));
-  y -= drawRich(page, f, [{ text: "Allergènes : ", bold: false }, { text: allergens || noAllergen, bold: !!allergens }], pad, y, inner, asz, aLines) * asz * 1.18;
-  if (l.allergenTraces.length && room(asz) > 0) y -= drawRich(page, f, [{ text: "Traces possibles : ", bold: false }, { text: allergenLine(l.allergenTraces), bold: true }], pad, y, inner, asz, 2) * asz * 1.18;
+  y -=
+    drawRich(
+      page,
+      f,
+      [
+        { text: "Allergènes : ", bold: false },
+        { text: allergens || noAllergen, bold: !!allergens },
+      ],
+      pad,
+      y,
+      inner,
+      asz,
+      aLines,
+    ) *
+    asz *
+    1.18;
+  if (l.allergenTraces.length && room(asz) > 0)
+    y -=
+      drawRich(
+        page,
+        f,
+        [
+          { text: "Traces possibles : ", bold: false },
+          { text: allergenLine(l.allergenTraces), bold: true },
+        ],
+        pad,
+        y,
+        inner,
+        asz,
+        2,
+      ) *
+      asz *
+      1.18;
   // Pied : auteur et QR code du lot.
-  page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), { x: pad, y: pad, size: 5.5 * k, font: f.reg, color: BLACK });
+  page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
+    x: pad,
+    y: pad,
+    size: 5.5 * k,
+    font: f.reg,
+    color: BLACK,
+  });
   if (qr) page.drawImage(qr, { x: W - pad - qrSize, y: pad, width: qrSize, height: qrSize });
 }
 
 export async function renderKitchenLabelsPdf(labels: readonly LabelPrint[], format: string): Promise<Uint8Array> {
   const fmt = labelFormat(format);
   const doc = await PDFDocument.create();
-  doc.setTitle(labels.length === 1 ? `Étiquette ${labels[0]!.productLabel} ${labels[0]!.lotNumber}` : `Étiquettes cuisine (${labels.length})`);
+  doc.setTitle(
+    labels.length === 1
+      ? `Étiquette ${labels[0]!.productLabel} ${labels[0]!.lotNumber}`
+      : `Étiquettes cuisine (${labels.length})`,
+  );
   doc.setAuthor("ALTAIR");
-  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const reg = await doc.embedFont(StandardFonts.Helvetica),
+    bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const f: Fonts = { reg, bold, clean: cleaner(reg) };
   const small = fmt.heightMm < 40;
   for (const l of labels) {
-    const qr = !small && l.qrUrl ? await doc.embedPng(await QRCode.toBuffer(l.qrUrl, { type: "png", margin: 0, width: 240, errorCorrectionLevel: "M" })) : null;
+    const qr =
+      !small && l.qrUrl
+        ? await doc.embedPng(
+            await QRCode.toBuffer(l.qrUrl, { type: "png", margin: 0, width: 240, errorCorrectionLevel: "M" }),
+          )
+        : null;
     for (let c = 0; c < Math.max(1, Math.min(50, l.copies)); c++) {
       const page = doc.addPage([fmt.widthMm * MM, fmt.heightMm * MM]);
       drawLabel(page, f, l, fmt.widthMm, fmt.heightMm, qr);

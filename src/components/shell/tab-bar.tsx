@@ -4,7 +4,44 @@ import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
 import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon } from "./sidebar";
-import { Settings, Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, FolderOpen, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
+import {
+  Settings,
+  Sparkles,
+  Bell,
+  Camera,
+  Boxes,
+  Briefcase,
+  ShoppingCart,
+  UtensilsCrossed,
+  CalendarCheck,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  ClipboardList,
+  Contact,
+  FileBarChart,
+  Landmark,
+  LayoutDashboard,
+  LineChart,
+  Menu,
+  Network,
+  Share2,
+  ShieldCheck,
+  Star,
+  Store,
+  Thermometer,
+  Timer,
+  Truck,
+  UserRound,
+  Users,
+  Wrench,
+  History,
+  FolderOpen,
+  Wallet,
+  FileText,
+  CalendarClock,
+  type LucideIcon,
+} from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -65,7 +102,13 @@ const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];
 export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean };
 export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null): string[] | null {
   if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  return ["/achats/catalogue", "/achats/receptions", "/achats/accueil", ...(opts.inventory ? ["/stocks/inventaires"] : []), ...(opts.recipes ? ["/menus"] : [])];
+  return [
+    "/achats/catalogue",
+    "/achats/receptions",
+    "/achats/accueil",
+    ...(opts.inventory ? ["/stocks/inventaires"] : []),
+    ...(opts.recipes ? ["/menus"] : []),
+  ];
 }
 
 /**
@@ -109,7 +152,12 @@ const REGLAGES_PREFIXES = ["/administration", "/profil", "/notifications/prefere
 export type ReglagesTabsOptions = { admin: boolean; journal: boolean };
 export function reglagesTabs(path: string, opts: ReglagesTabsOptions | null): string[] | null {
   if (!opts || !REGLAGES_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  return [...(opts.admin ? ["/administration"] : []), ...(opts.journal ? ["/administration/journal"] : []), "/profil", "/notifications/preferences"];
+  return [
+    ...(opts.admin ? ["/administration"] : []),
+    ...(opts.journal ? ["/administration/journal"] : []),
+    "/profil",
+    "/notifications/preferences",
+  ];
 }
 
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
@@ -129,33 +177,90 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null, reglages = null, haccpRecord = null, categories = [] }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null; reglages?: ReglagesTabsOptions | null; haccpRecord?: boolean | null; categories?: readonly NavCategory[] }) {
+export function TabBar({
+  tabs: baseTabs,
+  purchasing = null,
+  rh = null,
+  finance = null,
+  reglages = null,
+  haccpRecord = null,
+  categories = [],
+}: {
+  tabs: readonly string[];
+  purchasing?: PurchasingTabsOptions | null;
+  rh?: RhTabsOptions | null;
+  finance?: FinanceTabsOptions | null;
+  reglages?: ReglagesTabsOptions | null;
+  haccpRecord?: boolean | null;
+  categories?: readonly NavCategory[];
+}) {
   const path = usePathname();
   const moduleHrefs = purchasingTabs(path, purchasing);
   if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
   const cat = categoryOfPath(path, categories);
-  const marketing = cat === "marketing" ? categories.find((c) => c.code === "marketing")?.entries.slice(0, 4) ?? null : null;
-  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? reglagesTabs(path, reglages) ?? (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ?? (marketing?.length ? marketing.map((e) => e.href) : null) ?? baseTabs;
+  const marketing =
+    cat === "marketing" ? (categories.find((c) => c.code === "marketing")?.entries.slice(0, 4) ?? null) : null;
+  const hrefs =
+    rhTabs(path, rh) ??
+    financeTabs(path, finance) ??
+    reglagesTabs(path, reglages) ??
+    (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ??
+    (marketing?.length ? marketing.map((e) => e.href) : null) ??
+    baseTabs;
   const current = activeTab(path, hrefs);
   type Tab = { href: string; label: string; icon: LucideIcon | null; iconName: string | null; match: () => boolean };
   const tabs = hrefs.flatMap((href): Tab[] => {
     const m = marketing?.find((e) => e.href === href);
-    if (m) return [{ href, label: SHORT_LABELS[m.label] ?? (m.label.length > 12 ? m.label.split(" ")[0]! : m.label), iconName: m.icon, icon: null, match: () => href === current }];
+    if (m)
+      return [
+        {
+          href,
+          label: SHORT_LABELS[m.label] ?? (m.label.length > 12 ? m.label.split(" ")[0]! : m.label),
+          iconName: m.icon,
+          icon: null,
+          match: () => href === current,
+        },
+      ];
     const d = TAB_DEFS[href];
-    return d ? [{ href, icon: d.icon, iconName: null, label: tabLabel(href, hrefs).label, match: () => href === current }] : [];
+    return d
+      ? [{ href, icon: d.icon, iconName: null, label: tabLabel(href, hrefs).label, match: () => href === current }]
+      : [];
   });
-  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
+  const item =
+    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
   return (
-    <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden">
+    <nav
+      aria-label="Raccourcis"
+      className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden"
+    >
       {tabs.map((t) => {
         const active = t.match();
         return (
-          <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={`${item} relative ${active ? "text-accent" : "text-muted"}`}>
-            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}>{t.icon ? <t.icon className="h-5 w-5" aria-hidden /> : <NavIcon name={t.iconName ?? ""} className="h-5 w-5" />}</span><span className="max-w-full truncate px-0.5">{t.label}</span>
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={active ? "page" : undefined}
+            className={`${item} relative ${active ? "text-accent" : "text-muted"}`}
+          >
+            <span
+              className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}
+            >
+              {t.icon ? (
+                <t.icon className="h-5 w-5" aria-hidden />
+              ) : (
+                <NavIcon name={t.iconName ?? ""} className="h-5 w-5" />
+              )}
+            </span>
+            <span className="max-w-full truncate px-0.5">{t.label}</span>
           </Link>
         );
       })}
-      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><span className="grid h-7 w-12 place-items-center"><Menu className="h-5 w-5" aria-hidden /></span>Plus</label>
+      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}>
+        <span className="grid h-7 w-12 place-items-center">
+          <Menu className="h-5 w-5" aria-hidden />
+        </span>
+        Plus
+      </label>
     </nav>
   );
 }
@@ -163,28 +268,55 @@ export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance =
 /** Libellés courts de la barre Marketing (UX-02) : un mot lisible sous l'icône, même à 360 px. */
 const SHORT_LABELS: Record<string, string> = { "Réservations Google": "Résas", "Calendrier marketing": "Calendrier" };
 
-const MODULE_LABELS: Record<string, string> = { "/achats/catalogue": "Commande", "/achats/receptions": "Réception", "/stocks/inventaires": "Inventaire" };
+const MODULE_LABELS: Record<string, string> = {
+  "/achats/catalogue": "Commande",
+  "/achats/receptions": "Réception",
+  "/stocks/inventaires": "Inventaire",
+};
 
 /** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
 function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
-  const current = activeTab(path, hrefs) ?? (path.startsWith("/achats/commandes") ? "/achats/catalogue" : path.startsWith("/fournisseurs") || path.startsWith("/achats") ? "/achats/accueil" : null);
+  const current =
+    activeTab(path, hrefs) ??
+    (path.startsWith("/achats/commandes")
+      ? "/achats/catalogue"
+      : path.startsWith("/fournisseurs") || path.startsWith("/achats")
+        ? "/achats/accueil"
+        : null);
   // Libellés courts (audit ACHATS-002) : entiers sur un téléphone de 320 px, sans « Récepti… ».
   const label = (h: string) => MODULE_LABELS[h] ?? TAB_DEFS[h]!.label;
   return (
-    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-4xl border border-border bg-surface/95 p-1 max-[359px]:inset-x-1 max-[359px]:gap-0 max-[359px]:p-0.5 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden">
+    <nav
+      aria-label="Module Achats"
+      data-module-tabbar
+      className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-4xl border border-border bg-surface/95 p-1 max-[359px]:inset-x-1 max-[359px]:gap-0 max-[359px]:p-0.5 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden"
+    >
       {hrefs.map((href) => {
         const active = href === current;
         const Icon = TAB_DEFS[href]!.icon;
         return (
-          <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
-            {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
+          >
+            {href === "/achats/accueil" ? (
+              <AltairMark className="h-7 w-7 shrink-0" title="" />
+            ) : (
+              <Icon className="h-6 w-6 shrink-0" aria-hidden />
+            )}
             <span className="max-w-full truncate sm:px-0.5">{label(href)}</span>
           </Link>
         );
       })}
-      <label htmlFor="nav-toggle" className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation" data-module-more>
-        <Menu className="h-6 w-6 shrink-0" aria-hidden /><span className="max-w-full truncate sm:px-0.5">Plus</span>
+      <label
+        htmlFor="nav-toggle"
+        className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
+        data-module-more
+      >
+        <Menu className="h-6 w-6 shrink-0" aria-hidden />
+        <span className="max-w-full truncate sm:px-0.5">Plus</span>
       </label>
     </nav>
   );

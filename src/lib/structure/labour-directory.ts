@@ -14,19 +14,29 @@
  * - Résultats gardés en mémoire 7 jours (échec : 1 heure) pour ne pas solliciter l'annuaire à chaque affichage.
  */
 
-export const ANNUAIRE_URL = "https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records";
+export const ANNUAIRE_URL =
+  "https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records";
 
-export interface PublicOffice { name: string; address: string | null; phone: string | null }
+export interface PublicOffice {
+  name: string;
+  address: string | null;
+  phone: string | null;
+}
 export type DirectoryFetcher = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 type Obj = Record<string, unknown>;
-const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().replace(/\s+/g, " ") : typeof v === "number" ? String(v) : null);
+const str = (v: unknown) =>
+  typeof v === "string" && v.trim() ? v.trim().replace(/\s+/g, " ") : typeof v === "number" ? String(v) : null;
 /** L'API rend certains champs structurés sous forme de texte JSON : on accepte les deux formes. */
 function jsonish(v: unknown): unknown {
   if (typeof v !== "string") return v;
   const t = v.trim();
   if (!/^[[{]/.test(t)) return v;
-  try { return JSON.parse(t); } catch { return v; }
+  try {
+    return JSON.parse(t);
+  } catch {
+    return v;
+  }
 }
 const first = (v: unknown): Obj | null => {
   const x = jsonish(v);
@@ -57,10 +67,15 @@ export function parseOffice(rec: unknown): PublicOffice | null {
 }
 
 const cache = new Map<string, { at: number; value: PublicOffice | null }>();
-const TTL_OK = 7 * 24 * 3600_000, TTL_FAIL = 3600_000;
+const TTL_OK = 7 * 24 * 3600_000,
+  TTL_FAIL = 3600_000;
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "ALTAIR (logiciel de gestion de restaurant)" }, signal: AbortSignal.timeout(5000), cache: "no-store" });
+  const r = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "ALTAIR (logiciel de gestion de restaurant)" },
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+  });
   return { ok: r.ok, status: r.status, json: () => r.json() };
 };
 
@@ -74,9 +89,14 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
     const res = await fetcher(`${ANNUAIRE_URL}?${new URLSearchParams({ where, limit: "5" }).toString()}`);
     if (res.ok) {
       const body = (await res.json()) as { results?: unknown[] } | null;
-      for (const rec of Array.isArray(body?.results) ? body!.results : []) { value = parseOffice(rec); if (value) break; }
+      for (const rec of Array.isArray(body?.results) ? body!.results : []) {
+        value = parseOffice(rec);
+        if (value) break;
+      }
     }
-  } catch { value = null; }
+  } catch {
+    value = null;
+  }
   cache.set(where, { at: Date.now(), value });
   return value;
 }
@@ -84,18 +104,33 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
 const quote = (t: string) => `"${t.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim()}"`;
 
 /** Inspection du travail du département de l'établissement (DDETS ou DDETSPP), ou null. */
-export function findLabourInspection(postalCode: string | null | undefined, fetcher: DirectoryFetcher = defaultFetcher) {
+export function findLabourInspection(
+  postalCode: string | null | undefined,
+  fetcher: DirectoryFetcher = defaultFetcher,
+) {
   const dep = departmentFromPostalCode(postalCode);
   if (!dep) return Promise.resolve(null);
-  return query(`(search(pivot, "ddets") or search(pivot, "ddcspp")) and startswith(code_insee_commune, ${quote(dep)})`, fetcher);
+  return query(
+    `(search(pivot, "ddets") or search(pivot, "ddcspp")) and startswith(code_insee_commune, ${quote(dep)})`,
+    fetcher,
+  );
 }
 
 /** Service de santé au travail interentreprises dont le nom a été saisi, dans le département de l'établissement, ou null. */
-export function findOccupationalHealth(serviceName: string | null | undefined, postalCode: string | null | undefined, fetcher: DirectoryFetcher = defaultFetcher) {
+export function findOccupationalHealth(
+  serviceName: string | null | undefined,
+  postalCode: string | null | undefined,
+  fetcher: DirectoryFetcher = defaultFetcher,
+) {
   const dep = departmentFromPostalCode(postalCode);
-  const name = String(serviceName ?? "").slice(0, 80).trim();
+  const name = String(serviceName ?? "")
+    .slice(0, 80)
+    .trim();
   if (!dep || name.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return Promise.resolve(null);
-  return query(`search(pivot, "ssti") and startswith(code_insee_commune, ${quote(dep)}) and search(nom, ${quote(name)})`, fetcher);
+  return query(
+    `search(pivot, "ssti") and startswith(code_insee_commune, ${quote(dep)}) and search(nom, ${quote(name)})`,
+    fetcher,
+  );
 }
 
 /** Pour les tests : vide la mémoire des réponses. */

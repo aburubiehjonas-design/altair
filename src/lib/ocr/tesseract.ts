@@ -18,19 +18,29 @@ const TIMEOUT_MS = 90_000;
 
 function run(cmd: string, args: string[], input?: Buffer): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(cmd, args, { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" }, (err, stdout) => {
-      if (err) {
-        const code = (err as NodeJS.ErrnoException).code;
-        reject(code === "ENOENT" ? new OcrError("Lecture locale indisponible : Tesseract n'est pas installé sur ce serveur.") : new OcrError("La lecture du document a échoué : reprenez une photo plus nette."));
-        return;
-      }
-      resolve(stdout);
-    });
+    const child = execFile(
+      cmd,
+      args,
+      { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" },
+      (err, stdout) => {
+        if (err) {
+          const code = (err as NodeJS.ErrnoException).code;
+          reject(
+            code === "ENOENT"
+              ? new OcrError("Lecture locale indisponible : Tesseract n'est pas installé sur ce serveur.")
+              : new OcrError("La lecture du document a échoué : reprenez une photo plus nette."),
+          );
+          return;
+        }
+        resolve(stdout);
+      },
+    );
     if (input) child.stdin?.end(input);
   });
 }
 
-const tesseract = (file: string) => run("tesseract", [file, "stdout", "-l", "fra+eng", "--psm", "6", "-c", "preserve_interword_spaces=1"]);
+const tesseract = (file: string) =>
+  run("tesseract", [file, "stdout", "-l", "fra+eng", "--psm", "6", "-c", "preserve_interword_spaces=1"]);
 
 /** Texte d'une photo ou d'un PDF (texte du PDF s'il en contient, sinon pages converties en images puis lues). */
 export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<string> {
@@ -41,7 +51,8 @@ export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<str
   }
   const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
   try {
-    const ext = mime === "application/pdf" ? "pdf" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+    const ext =
+      mime === "application/pdf" ? "pdf" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
     const src = join(dir, `doc.${ext}`);
     await writeFile(src, bytes);
     if (mime !== "application/pdf") return await tesseract(src);
@@ -62,6 +73,10 @@ export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<str
 /** Le serveur sait-il lire localement ? (affichage des réglages ; le transport simulé compte comme disponible). */
 export async function ocrAvailable(): Promise<boolean> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") return true;
-  try { await run("tesseract", ["--version"]); return true; } catch { return false; }
+  try {
+    await run("tesseract", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
 }
-

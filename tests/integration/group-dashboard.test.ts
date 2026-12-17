@@ -2,15 +2,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { addSchedule, listSchedules, removeSchedule, runDueSchedules } from "@/lib/services/reports";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { importSalesFile } from "@/lib/services/sales";
-import { createExpense } from "@/lib/services/expenses";
-import { addReview } from "@/lib/services/reputation";
-import { saveAccount } from "@/lib/services/bank";
-import { saveBudget } from "@/lib/services/budget";
-import { getOperatingResult } from "@/lib/services/reporting";
-import { groupDashboard, summaryRecipientCandidates, weeklyGroupSummary } from "@/lib/services/group-dashboard";
+import { addSchedule, listSchedules, removeSchedule, runDueSchedules } from "@/lib/services/steering/reports";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile } from "@/lib/services/finance/sales";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { addReview } from "@/lib/services/marketing/reputation";
+import { saveAccount } from "@/lib/services/finance/bank";
+import { saveBudget } from "@/lib/services/finance/budget";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import {
+  groupDashboard,
+  summaryRecipientCandidates,
+  weeklyGroupSummary,
+} from "@/lib/services/steering/group-dashboard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -30,17 +34,61 @@ beforeAll(async () => {
   soleil = (await createEstablishment(A.ctx, { companyId: coSoleil, name: "Le Soleil d'Or", city: "Paris" })).id;
   lune = (await createEstablishment(A.ctx, { companyId: coSoleil, name: "La Lune" })).id;
   etoile = (await createEstablishment(A.ctx, { companyId: coEtoile, name: "L'Étoile" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Ailleurs" })).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Ailleurs",
+    })
+  ).id;
   // Novembre : Soleil 2 000 € HT, Lune 1 000 € HT ; octobre : Soleil 1 000 € HT. L'Étoile n'a aucune vente.
-  await importSalesFile(A.ctx, { establishmentId: soleil, fileName: "s.csv", content: sales(["2026-10-10;O1;Cuisine;1100,00;10;20", "2026-11-03;T1;Cuisine;1100,00;10;20", "2026-11-10;T2;Cuisine;1100,00;10;20"]), today: TODAY });
-  await importSalesFile(A.ctx, { establishmentId: lune, fileName: "l.csv", content: sales(["2026-11-04;L1;Cuisine;1100,00;10;10"]), today: TODAY });
-  await importSalesFile(B.ctx, { establishmentId: estB, fileName: "b.csv", content: sales(["2026-11-04;B1;Cuisine;99000,00;10;10"]), today: TODAY });
-  await createExpense(A.ctx, { establishmentId: soleil, category: "food", label: "Marchandises", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "600", vatRate: "5.5", dataStatus: "real_unvalidated" });
-  await createExpense(A.ctx, { establishmentId: lune, category: "food", label: "Marchandises", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "400", vatRate: "5.5", dataStatus: "real_unvalidated" });
+  await importSalesFile(A.ctx, {
+    establishmentId: soleil,
+    fileName: "s.csv",
+    content: sales([
+      "2026-10-10;O1;Cuisine;1100,00;10;20",
+      "2026-11-03;T1;Cuisine;1100,00;10;20",
+      "2026-11-10;T2;Cuisine;1100,00;10;20",
+    ]),
+    today: TODAY,
+  });
+  await importSalesFile(A.ctx, {
+    establishmentId: lune,
+    fileName: "l.csv",
+    content: sales(["2026-11-04;L1;Cuisine;1100,00;10;10"]),
+    today: TODAY,
+  });
+  await importSalesFile(B.ctx, {
+    establishmentId: estB,
+    fileName: "b.csv",
+    content: sales(["2026-11-04;B1;Cuisine;99000,00;10;10"]),
+    today: TODAY,
+  });
+  await createExpense(A.ctx, {
+    establishmentId: soleil,
+    category: "food",
+    label: "Marchandises",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    amountHt: "600",
+    vatRate: "5.5",
+    dataStatus: "real_unvalidated",
+  });
+  await createExpense(A.ctx, {
+    establishmentId: lune,
+    category: "food",
+    label: "Marchandises",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    amountHt: "400",
+    vatRate: "5.5",
+    dataStatus: "real_unvalidated",
+  });
   await addReview(A.ctx, { establishmentId: soleil, source: "google", reviewedOn: "2026-11-20", rating: 5 }, TODAY);
   await addReview(A.ctx, { establishmentId: lune, source: "google", reviewedOn: "2026-11-21", rating: 3 }, TODAY);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("tableau de bord groupe", () => {
   it("établissements regroupés par société, totaux par société et pour l'ensemble, repris du moteur du résultat", async () => {
@@ -91,7 +139,12 @@ describe("tableau de bord groupe", () => {
     expect(n1.previous).toEqual({ from: "2025-11-01", to: "2025-11-30" });
     expect(n1.companies[1]!.establishments[1]!.finance!.revenueHt.previous.value).toBeNull();
 
-    const manager = await groupDashboard({ ...A.ctx, role: "manager", establishmentIds: [lune] }, NOV, "precedente", TODAY);
+    const manager = await groupDashboard(
+      { ...A.ctx, role: "manager", establishmentIds: [lune] },
+      NOV,
+      "precedente",
+      TODAY,
+    );
     expect(manager.companies.flatMap((c) => c.establishments.map((e) => e.establishmentId))).toEqual([lune]);
     expect(manager.total).toBeNull();
 
@@ -100,14 +153,26 @@ describe("tableau de bord groupe", () => {
     expect(chef.companies[1]!.establishments[0]!.finance).toBeNull();
     expect(chef.total!.reviews).toBeNull();
 
-    await expect(groupDashboard({ ...A.ctx, role: "staff" }, NOV, "precedente", TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(groupDashboard({ ...A.ctx, role: "staff" }, NOV, "precedente", TODAY)).rejects.toThrow(
+      PermissionDeniedError,
+    );
     const other = await groupDashboard(B.ctx, NOV, "precedente", TODAY);
     expect(other.companies.flatMap((c) => c.establishments.map((e) => e.name))).toEqual(["Ailleurs"]);
   });
 
   it("trésorerie (somme des soldes connus) et objectif de CA du mois (module Budget)", async () => {
-    await saveAccount(A.ctx, null, { establishmentId: soleil, name: "Compte courant", openingBalance: "5000,00", openingDate: "2026-11-01" });
-    await saveAccount(A.ctx, null, { establishmentId: lune, name: "Compte courant", openingBalance: "1200,50", openingDate: "2026-11-01" });
+    await saveAccount(A.ctx, null, {
+      establishmentId: soleil,
+      name: "Compte courant",
+      openingBalance: "5000,00",
+      openingDate: "2026-11-01",
+    });
+    await saveAccount(A.ctx, null, {
+      establishmentId: lune,
+      name: "Compte courant",
+      openingBalance: "1200,50",
+      openingDate: "2026-11-01",
+    });
     await saveBudget(A.ctx, { establishmentId: soleil, month: "2026-11", revenueHt: "2500" });
     const g = await groupDashboard(A.ctx, NOV, "precedente", TODAY);
     const line = (id: string) => g.companies.flatMap((c) => c.establishments).find((e) => e.establishmentId === id)!;
@@ -128,22 +193,59 @@ describe("tableau de bord groupe", () => {
   });
 
   it("envoi programmé du résumé : jour et heure choisis, gérant autorisé, e-mail réel en file une seule fois", async () => {
-    await expect(addSchedule({ ...A.ctx, role: "chef" }, { kind: "groupe", frequency: "weekly", weekdays: [3], recipients: "a@example.com" })).rejects.toThrow(PermissionDeniedError);
-    await expect(addSchedule(A.ctx, { kind: "groupe", frequency: "weekly", weekdays: [], recipients: "a@example.com" })).rejects.toThrow(/jour d'envoi/);
+    await expect(
+      addSchedule(
+        { ...A.ctx, role: "chef" },
+        { kind: "groupe", frequency: "weekly", weekdays: [3], recipients: "a@example.com" },
+      ),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addSchedule(A.ctx, { kind: "groupe", frequency: "weekly", weekdays: [], recipients: "a@example.com" }),
+    ).rejects.toThrow(/jour d'envoi/);
     const manager = { ...A.ctx, role: "manager" as const };
     const people = await summaryRecipientCandidates(manager);
     expect(people.length).toBeGreaterThan(0);
     expect(people.every((x) => x.email.includes("@"))).toBe(true);
     expect(await summaryRecipientCandidates({ ...A.ctx, role: "chef" })).toEqual([]);
-    const [me] = await db.update(schema.users).set({ notificationPhone: "+33612345678" }).where(eq(schema.users.id, A.ctx.userId)).returning({ email: schema.users.email });
-    const sc = await addSchedule(manager, { kind: "groupe", frequency: "weekly", weekdays: [3], sendTime: "08:30", attachPdf: true, notifyInApp: false, recipients: `associe@example.com, ${me!.email}` });
-    expect(sc).toMatchObject({ kind: "groupe", name: "Résumé du groupe", establishmentId: null, attachPdf: false, weekdays: [3], sendTime: "08:30" });
+    const [me] = await db
+      .update(schema.users)
+      .set({ notificationPhone: "+33612345678" })
+      .where(eq(schema.users.id, A.ctx.userId))
+      .returning({ email: schema.users.email });
+    const sc = await addSchedule(manager, {
+      kind: "groupe",
+      frequency: "weekly",
+      weekdays: [3],
+      sendTime: "08:30",
+      attachPdf: true,
+      notifyInApp: false,
+      recipients: `associe@example.com, ${me!.email}`,
+    });
+    expect(sc).toMatchObject({
+      kind: "groupe",
+      name: "Résumé du groupe",
+      establishmentId: null,
+      attachPdf: false,
+      weekdays: [3],
+      sendTime: "08:30",
+    });
     expect((await listSchedules(manager, db, { kind: "groupe" })).map((x) => x.s.id)).toEqual([sc.id]);
     await expect(listSchedules(manager)).rejects.toThrow(PermissionDeniedError);
     await db.update(schema.memberships).set({ role: "manager" }).where(eq(schema.memberships.userId, A.ctx.userId));
-    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "groupe@example.com", senderName: "Groupe", appUrl: "http://localhost:3000" } });
-    const mails = () => db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "rapport")));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "groupe@example.com", senderName: "Groupe", appUrl: "http://localhost:3000" },
+    });
+    const mails = () =>
+      db
+        .select()
+        .from(schema.emailOutbox)
+        .where(
+          and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "rapport")),
+        );
     // Lundi 30/11 : avant le mercredi choisi, rien ; mercredi 02/12 avant 08:30, rien ; à 08:30, la semaine du 23 au 29/11 part.
     await runDueSchedules("2026-11-30", null, db, { hhmm: "09:00", isoWeekday: 1 });
     await runDueSchedules("2026-12-02", null, db, { hhmm: "08:15", isoWeekday: 3 });
@@ -152,9 +254,23 @@ describe("tableau de bord groupe", () => {
     const sent = await mails();
     expect(sent.map((m) => m.toEmail).sort()).toEqual(["associe@example.com", me!.email].sort());
     // SMS par le centre de notifications : seulement le membre destinataire qui a un numéro ; prestataire simulé, rien ne part.
-    const sms = await db.select().from(schema.notificationDeliveries).where(and(eq(schema.notificationDeliveries.organizationId, A.ctx.organizationId), eq(schema.notificationDeliveries.channel, "sms")));
+    const sms = await db
+      .select()
+      .from(schema.notificationDeliveries)
+      .where(
+        and(
+          eq(schema.notificationDeliveries.organizationId, A.ctx.organizationId),
+          eq(schema.notificationDeliveries.channel, "sms"),
+        ),
+      );
     expect(sms).toHaveLength(1);
-    expect(sms[0]).toMatchObject({ userId: A.ctx.userId, category: "resume_groupe", status: "simule", provider: "simule", target: "+33 •• •• 78" });
+    expect(sms[0]).toMatchObject({
+      userId: A.ctx.userId,
+      category: "resume_groupe",
+      status: "simule",
+      provider: "simule",
+      target: "+33 •• •• 78",
+    });
     expect(sent.every((m) => m.subject === "Résumé du groupe : du 23/11/2026 au 29/11/2026")).toBe(true);
     expect(sent[0]!.subject).toBe("Résumé du groupe : du 23/11/2026 au 29/11/2026");
     expect(sent[0]!.text).toContain("Ensemble du groupe (3 établissements)");

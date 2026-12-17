@@ -231,7 +231,7 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 - **Reproduction** : 3 factures Pennylane « alimentaire » de 3 000 € HT en février, puis 1 facture ALTAIR « alimentaire »
   de 50 € (bon de livraison du boulanger lu par OCR).
 - **Actuel** : coût des marchandises = 50,00 €. **Attendu** : 9 050,00 €, ou rapprochement pièce à pièce.
-- **Fichiers** : `src/lib/pennylane/categories.ts:200-203`, `src/lib/services/reporting.ts:127-133,182-197` (même
+- **Fichiers** : `src/lib/pennylane/categories.ts:200-203`, `src/lib/services/steering/reporting.ts:127-133,182-197` (même
   mécanisme pour les commissions de plateformes, `reporting.ts:156-160`).
 - **Preuve** : TESTÉ (`docs/audit/finance.md`, script `pure.test.ts`).
 - **Impact** : food cost, marge, bénéfice, IS et pré-bilan surestimés de plusieurs milliers d'euros par mois, sans signal.
@@ -255,7 +255,7 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 - **Description** : un plat contenant un produit dont les allergènes n'ont jamais été renseignés s'affiche « Convient »
   lorsqu'un client filtre par allergène. L'information « non déclaré » est calculée puis retirée avant l'affichage.
 - **Attendu** : « Information incomplète, demandez au personnel », et jamais « Convient » sans donnée.
-- **Fichiers** : `src/lib/services/allergen-matrix.ts:43-44,110`, `src/app/allergenes/[jeton]/filter.tsx:38,42`.
+- **Fichiers** : `src/lib/services/haccp/allergen-matrix.ts:43-44,110`, `src/app/allergenes/[jeton]/filter.tsx:38,42`.
 - **Preuve** : LU, avec démonstration dans l'annexe. **Impact** : risque vital pour un client, responsabilité du restaurant.
 - **Complexité** : S/M · **Tests** : produit sans allergènes déclarés → plat jamais « Convient ».
 

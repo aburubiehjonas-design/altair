@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getInventory, lastPrices, listItems } from "@/lib/services/stock";
-import { stockLevels } from "@/lib/services/products";
-import { lateOrders } from "@/lib/services/orders";
+import { getInventory, lastPrices, listItems } from "@/lib/services/purchasing/stock";
+import { stockLevels } from "@/lib/services/purchasing/products";
+import { lateOrders } from "@/lib/services/purchasing/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CountForm, type CountRow } from "./count-form";
@@ -17,7 +17,13 @@ export const metadata: Metadata = { title: "Inventaire" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
-export default async function InventoryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
+export default async function InventoryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ import?: string }>;
+}) {
   const s = await requirePage("stock.view");
   const { id } = await params;
   const imported = (await searchParams).import === "1";
@@ -33,17 +39,34 @@ export default async function InventoryPage({ params, searchParams }: { params: 
     const items = await listItems(s.ctx);
     zones = zoneOptions(items.map((i) => i.storageZone));
     const [prices, levels] = await Promise.all([
-      lastPrices(s.ctx, [inv.establishmentId], inv.countDate, items.map((i) => i.id)),
+      lastPrices(
+        s.ctx,
+        [inv.establishmentId],
+        inv.countDate,
+        items.map((i) => i.id),
+      ),
       stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true }),
     ]);
     late = await lateOrders(s.ctx, [inv.establishmentId]);
     const theo = new Map(levels.map((l) => [l.item.id, l.quantity]));
     // Attendu selon les ventes (stock compté − consommation théorique des ventes × fiches), seulement pour un produit couvert.
-    const expected = new Map(levels.map((l) => [l.item.id, l.theoretical?.covered && l.theoretical.quantity !== null ? l.theoretical.quantity : null]));
+    const expected = new Map(
+      levels.map((l) => [
+        l.item.id,
+        l.theoretical?.covered && l.theoretical.quantity !== null ? l.theoretical.quantity : null,
+      ]),
+    );
     const counted = new Map(lines.map((l) => [l.line.itemId, l.line.quantity]));
     rows = items.map((i) => ({
-      itemId: i.id, name: i.name, unit: i.unit, category: inventoryGroupOf(i.category), categoryLabel: inventoryGroupLabel(inventoryGroupOf(i.category)),
-      family: i.family, zone: i.storageZone, packLabel: i.packLabel, packSize: i.packSize,
+      itemId: i.id,
+      name: i.name,
+      unit: i.unit,
+      category: inventoryGroupOf(i.category),
+      categoryLabel: inventoryGroupLabel(inventoryGroupOf(i.category)),
+      family: i.family,
+      zone: i.storageZone,
+      packLabel: i.packLabel,
+      packSize: i.packSize,
       quantity: counted.get(i.id) ?? "",
       theoretical: theo.get(i.id)?.toString() ?? null,
       expected: expected.get(i.id)?.toString() ?? null,
@@ -54,79 +77,189 @@ export default async function InventoryPage({ params, searchParams }: { params: 
   }
   return (
     <>
-      <PageHeader eyebrow="Inventaire" title={`${data.establishmentName} · ${day(inv.countDate)}`} description={inv.label ?? undefined}
-        actions={<div className="flex items-center gap-3">{draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}<Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">← Inventaires</Link></div>} />
+      <PageHeader
+        eyebrow="Inventaire"
+        title={`${data.establishmentName} · ${day(inv.countDate)}`}
+        description={inv.label ?? undefined}
+        actions={
+          <div className="flex items-center gap-3">
+            {draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}
+            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">
+              ← Inventaires
+            </Link>
+          </div>
+        }
+      />
       {draft && canManage ? (
         <Card>
           <CardTitle>Comptage</CardTitle>
           <div className="mb-4 space-y-2">
             {imported && <Alert tone="success" title="Inventaire importé : vérifiez puis validez." />}
             {late.length > 0 && (
-              <Alert tone="warning" title={`${late.length} commande${late.length > 1 ? "s" : ""} pas encore réceptionnée${late.length > 1 ? "s" : ""}`}>
-                <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">Réceptionner avant de compter</Link>
+              <Alert
+                tone="warning"
+                title={`${late.length} commande${late.length > 1 ? "s" : ""} pas encore réceptionnée${late.length > 1 ? "s" : ""}`}
+              >
+                <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">
+                  Réceptionner avant de compter
+                </Link>
               </Alert>
             )}
           </div>
-          {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou déposez la mercuriale d&apos;un fournisseur) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} zones={zones} />}
+          {!rows.length ? (
+            <EmptyState
+              title="Aucun produit à compter"
+              action={
+                <Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">
+                  Créer un produit
+                </Link>
+              }
+            >
+              Créez vos produits (ou déposez la mercuriale d&apos;un fournisseur) pour pouvoir les compter.
+            </EmptyState>
+          ) : (
+            <CountForm id={inv.id} rows={rows} zones={zones} />
+          )}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
             <input type="hidden" name="id" value={inv.id} />
-            <Button type="submit" variant="ghost" size="sm">Supprimer ce brouillon</Button>
+            <Button type="submit" variant="ghost" size="sm">
+              Supprimer ce brouillon
+            </Button>
           </form>
         </Card>
       ) : (
         <Card>
-          <CardTitle hint={inv.validatedAt ? `Validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : undefined}
-            action={inv.totalValue ? <span className="num text-lead font-bold tracking-[-0.02em] text-fg">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
-          {draft && <div className="mb-4"><Alert tone="info" title="Inventaire en cours de saisie" /></div>}
-          {!lines.length ? <EmptyState title="Aucune ligne" /> : (() => {
-            const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));
-            return (
-              <>
-                <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
-                  <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
-                    <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
-                    <p className="text-xs text-muted">{lines.length} produit{lines.length > 1 ? "s" : ""}</p>
-                  </div>
-                  {t.groups.map((g) => (
-                    <div key={g.code} className="rounded-2xl border border-border bg-surface px-4 py-3" data-total={g.code}>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted">{g.label}</p>
-                      <p className="num mt-1 text-lg font-bold">{g.lines ? `${formatEUR(g.value)} HT` : "—"}</p>
-                      <p className="text-xs text-muted">{g.hint}{g.missing ? ` · ${g.missing} sans prix` : ""}</p>
+          <CardTitle
+            hint={
+              inv.validatedAt
+                ? `Validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`
+                : undefined
+            }
+            action={
+              inv.totalValue ? (
+                <span className="num text-lead font-bold tracking-[-0.02em] text-fg">
+                  {formatEUR(Money.of(inv.totalValue))} HT
+                </span>
+              ) : undefined
+            }
+          >
+            Stock compté
+          </CardTitle>
+          {draft && (
+            <div className="mb-4">
+              <Alert tone="info" title="Inventaire en cours de saisie" />
+            </div>
+          )}
+          {!lines.length ? (
+            <EmptyState title="Aucune ligne" />
+          ) : (
+            (() => {
+              const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));
+              return (
+                <>
+                  <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
+                    <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+                      <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
+                      <p className="text-xs text-muted">
+                        {lines.length} produit{lines.length > 1 ? "s" : ""}
+                      </p>
                     </div>
-                  ))}
-                </div>
-                {(() => {
-                  const z = totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
-                  return z.length > 1 || (z[0] && z[0].zone !== "Sans zone") ? (
-                    <div className="mb-5 flex flex-wrap gap-2" data-zone-totals>
-                      {z.map((x) => <span key={x.zone} className="rounded-full border border-border bg-surface px-3 py-1.5 text-meta" data-zone={x.zone}>{x.zone} <span className="num font-semibold">{x.value ? formatEUR(x.value) : "Donnée manquante"}</span></span>)}
-                    </div>
-                  ) : null;
-                })()}
-                <div className="mb-4 text-sm"><Link href={`/stocks/ratio-matiere?e=${inv.establishmentId}&fin=${inv.id}`} className="font-medium text-accent hover:underline">Ratio matière →</Link></div>
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead><tr><th>Article</th><th>Catégorie</th><th className="text-right">Quantité</th><th className="text-right">Coût unitaire HT</th><th className="text-right">Valeur HT</th></tr></thead>
-                    {t.groups.filter((g) => g.lines).map((g) => (
-                      <tbody key={g.code}>
-                        <tr className="bg-surface-2"><th colSpan={4} className="text-left text-xs font-semibold uppercase tracking-wider text-accent">{g.label}</th><th className="num text-right text-sm">{formatEUR(g.value)}</th></tr>
-                        {lines.filter((l) => inventoryGroupOf(l.category) === g.code).map((l) => (
-                          <tr key={l.line.id}>
-                            <td>{l.name}</td><td className="text-xs text-muted">{catLabel(l.category)}</td>
-                            <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}</td>
-                            <td className="num text-right">{l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}</td>
-                            <td className="num text-right">{l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
+                    {t.groups.map((g) => (
+                      <div
+                        key={g.code}
+                        className="rounded-2xl border border-border bg-surface px-4 py-3"
+                        data-total={g.code}
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted">{g.label}</p>
+                        <p className="num mt-1 text-lg font-bold">{g.lines ? `${formatEUR(g.value)} HT` : "—"}</p>
+                        <p className="text-xs text-muted">
+                          {g.hint}
+                          {g.missing ? ` · ${g.missing} sans prix` : ""}
+                        </p>
+                      </div>
                     ))}
-                  </table>
-                </div>
-              </>
-            );
-          })()}
-          <p className="mt-3 text-xs text-muted">Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.</p>
+                  </div>
+                  {(() => {
+                    const z = totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
+                    return z.length > 1 || (z[0] && z[0].zone !== "Sans zone") ? (
+                      <div className="mb-5 flex flex-wrap gap-2" data-zone-totals>
+                        {z.map((x) => (
+                          <span
+                            key={x.zone}
+                            className="rounded-full border border-border bg-surface px-3 py-1.5 text-meta"
+                            data-zone={x.zone}
+                          >
+                            {x.zone}{" "}
+                            <span className="num font-semibold">
+                              {x.value ? formatEUR(x.value) : "Donnée manquante"}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
+                  <div className="mb-4 text-sm">
+                    <Link
+                      href={`/stocks/ratio-matiere?e=${inv.establishmentId}&fin=${inv.id}`}
+                      className="font-medium text-accent hover:underline"
+                    >
+                      Ratio matière →
+                    </Link>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className={tableClass}>
+                      <thead>
+                        <tr>
+                          <th>Article</th>
+                          <th>Catégorie</th>
+                          <th className="text-right">Quantité</th>
+                          <th className="text-right">Coût unitaire HT</th>
+                          <th className="text-right">Valeur HT</th>
+                        </tr>
+                      </thead>
+                      {t.groups
+                        .filter((g) => g.lines)
+                        .map((g) => (
+                          <tbody key={g.code}>
+                            <tr className="bg-surface-2">
+                              <th
+                                colSpan={4}
+                                className="text-left text-xs font-semibold uppercase tracking-wider text-accent"
+                              >
+                                {g.label}
+                              </th>
+                              <th className="num text-right text-sm">{formatEUR(g.value)}</th>
+                            </tr>
+                            {lines
+                              .filter((l) => inventoryGroupOf(l.category) === g.code)
+                              .map((l) => (
+                                <tr key={l.line.id}>
+                                  <td>{l.name}</td>
+                                  <td className="text-xs text-muted">{catLabel(l.category)}</td>
+                                  <td className="num text-right">
+                                    {formatQuantity(l.line.quantity)} {l.unit}
+                                  </td>
+                                  <td className="num text-right">
+                                    {l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}
+                                  </td>
+                                  <td className="num text-right">
+                                    {l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        ))}
+                    </table>
+                  </div>
+                </>
+              );
+            })()
+          )}
+          <p className="mt-3 text-xs text-muted">
+            Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de
+            l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.
+          </p>
         </Card>
       )}
     </>

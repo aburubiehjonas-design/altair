@@ -7,8 +7,13 @@ import { cn } from "@/components/ui/cn";
  */
 export function ValidatedMark({ className }: { className?: string }) {
   return (
-    <span role="img" aria-label="Shift validé" title="Shift validé (heures réelles enregistrées)" data-shift-validated-mark
-      className={cn("inline-grid h-3 w-3 shrink-0 place-items-center rounded-full bg-success text-white", className)}>
+    <span
+      role="img"
+      aria-label="Shift validé"
+      title="Shift validé (heures réelles enregistrées)"
+      data-shift-validated-mark
+      className={cn("inline-grid h-3 w-3 shrink-0 place-items-center rounded-full bg-success text-white", className)}
+    >
       <Check aria-hidden className="h-2 w-2" strokeWidth={4} />
     </span>
   );

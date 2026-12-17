@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment, listReadings } from "@/lib/services/haccp";
+import { listEquipment, listReadings } from "@/lib/services/haccp/haccp";
 import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -15,7 +15,11 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des températures" };
 
-export default async function TemperaturesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function TemperaturesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
@@ -28,47 +32,148 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
     listEquipment(s.ctx, scope.establishmentIds, { includeArchived: true }),
   ]);
   const active = rows.filter((r) => !r.reading.cancelledAt);
-  const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(equipmentId ? { eq: equipmentId } : {}), ...(nc ? { nc: "1" } : {}) }).toString();
+  const qs = new URLSearchParams({
+    e: scope.selection,
+    from: scope.period.from,
+    to: scope.period.to,
+    ...(equipmentId ? { eq: equipmentId } : {}),
+    ...(nc ? { nc: "1" } : {}),
+  }).toString();
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Historique des températures"
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Historique des températures"
         description="Historique complet des relevés. Un relevé ne se modifie pas : en cas d'erreur, il est annulé avec un motif et reste visible."
-        actions={<ScopeFilter action="/haccp/temperatures" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
-      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+        actions={
+          <ScopeFilter
+            action="/haccp/temperatures"
+            establishments={scope.establishments}
+            selected={scope.selection}
+            from={scope.period.from}
+            to={scope.period.to}
+          />
+        }
+      />
+      {scope.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
       <form method="get" action="/haccp/temperatures" className="mb-4 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="e" value={scope.selection} /><input type="hidden" name="from" value={scope.period.from} /><input type="hidden" name="to" value={scope.period.to} />
+        <input type="hidden" name="e" value={scope.selection} />
+        <input type="hidden" name="from" value={scope.period.from} />
+        <input type="hidden" name="to" value={scope.period.to} />
         <div>
-          <label htmlFor="t-eq" className="mb-1 block text-xs text-muted">Équipement</label>
-          <select id="t-eq" name="eq" defaultValue={equipmentId ?? ""} className="h-9 min-w-48 rounded-btn border border-border px-3 pr-8 text-meta text-fg shadow-xs">
-            <option value="">Tous</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.name}{e.archivedAt ? " (archivé)" : ""}</option>)}
+          <label htmlFor="t-eq" className="mb-1 block text-xs text-muted">
+            Équipement
+          </label>
+          <select
+            id="t-eq"
+            name="eq"
+            defaultValue={equipmentId ?? ""}
+            className="h-9 min-w-48 rounded-btn border border-border px-3 pr-8 text-meta text-fg shadow-xs"
+          >
+            <option value="">Tous</option>
+            {eqs.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+                {e.archivedAt ? " (archivé)" : ""}
+              </option>
+            ))}
           </select>
         </div>
-        <label className="flex h-9 items-center gap-2 px-1 text-meta font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="nc" value="1" defaultChecked={nc} />Hors plage seulement</label>
-        <button type="submit" className="h-9 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Filtrer</button>
-        <a href={`/haccp/temperatures/export?${qs}`} className="ml-auto inline-flex h-9 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export CSV</a>
+        <label className="flex h-9 items-center gap-2 px-1 text-meta font-medium text-fg">
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]"
+            name="nc"
+            value="1"
+            defaultChecked={nc}
+          />
+          Hors plage seulement
+        </label>
+        <button
+          type="submit"
+          className="h-9 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+        >
+          Filtrer
+        </button>
+        <a
+          href={`/haccp/temperatures/export?${qs}`}
+          className="ml-auto inline-flex h-9 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          Export CSV
+        </a>
       </form>
       <Card>
-        <p className="mb-3 text-xs text-muted">{pluriel(active.length, "relevé")} · {active.filter((r) => !r.reading.conform).length} hors plage{rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}</p>
-        {!rows.length ? <EmptyState title="Aucun relevé sur la période">Donnée manquante : aucun relevé n&apos;a été enregistré. <Link href="/haccp/releves" className="text-accent hover:underline">Faire les relevés</Link></EmptyState> : (
+        <p className="mb-3 text-xs text-muted">
+          {pluriel(active.length, "relevé")} · {active.filter((r) => !r.reading.conform).length} hors plage
+          {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
+        </p>
+        {!rows.length ? (
+          <EmptyState title="Aucun relevé sur la période">
+            Donnée manquante : aucun relevé n&apos;a été enregistré.{" "}
+            <Link href="/haccp/releves" className="text-accent hover:underline">
+              Faire les relevés
+            </Link>
+          </EmptyState>
+        ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Date et heure</th><th>Équipement</th><th className="text-right">Température</th><th>Plage</th><th>Conformité</th><th>Fait par</th><th></th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Date et heure</th>
+                  <th>Équipement</th>
+                  <th className="text-right">Température</th>
+                  <th>Plage</th>
+                  <th>Conformité</th>
+                  <th>Fait par</th>
+                  <th></th>
+                </tr>
+              </thead>
               <tbody>
                 {rows.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
                   <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap">{fmtDateTime(r.readAt)}{scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}</td>
-                    <td>{equipmentName}<p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p></td>
-                    <td className={`num text-right font-medium ${r.conform ? "" : "text-danger"}`}>{formatTemperature(r.temperature)}</td>
+                    <td className="num whitespace-nowrap">
+                      {fmtDateTime(r.readAt)}
+                      {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
+                    </td>
+                    <td>
+                      {equipmentName}
+                      <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
+                    </td>
+                    <td className={`num text-right font-medium ${r.conform ? "" : "text-danger"}`}>
+                      {formatTemperature(r.temperature)}
+                    </td>
                     <td className="text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
                     <td>
                       {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                      {r.correctiveAction && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>}
+                      {r.correctiveAction && (
+                        <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
+                      )}
                       {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                      {r.enteredOffline && <p className="mt-1 text-xs text-warning">Saisi hors ligne (heure de l&apos;appareil), reçu le {r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>}
-                      {r.cancelledAt && <p className="mt-1 text-xs"><Badge>annulé</Badge> {r.cancelReason}</p>}
+                      {r.enteredOffline && (
+                        <p className="mt-1 text-xs text-warning">
+                          Saisi hors ligne (heure de l&apos;appareil), reçu le{" "}
+                          {r.createdAt.toLocaleString("fr-FR", {
+                            timeZone: "Europe/Paris",
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}
+                        </p>
+                      )}
+                      {r.cancelledAt && (
+                        <p className="mt-1 text-xs">
+                          <Badge>annulé</Badge> {r.cancelReason}
+                        </p>
+                      )}
                     </td>
                     <td className="text-xs">{by}</td>
-                    <td className="text-right">{canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}</td>
+                    <td className="text-right">
+                      {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                    </td>
                   </tr>
                 ))}
               </tbody>

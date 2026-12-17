@@ -15,8 +15,12 @@ describe("fiche salarié, onglet Congés", () => {
     }
   });
   it("met en rouge un solde négatif à partir de la valeur brute", () => {
-    expect(renderToStaticMarkup(createElement(Stat, { label: "Solde", v: fmtDays("-1.5"), negative: isNegative("-1.5") }))).toContain("text-danger");
-    expect(renderToStaticMarkup(createElement(Stat, { label: "Solde", v: fmtRestHours(-30), negative: -30 < 0 }))).toContain("text-danger");
+    expect(
+      renderToStaticMarkup(createElement(Stat, { label: "Solde", v: fmtDays("-1.5"), negative: isNegative("-1.5") })),
+    ).toContain("text-danger");
+    expect(
+      renderToStaticMarkup(createElement(Stat, { label: "Solde", v: fmtRestHours(-30), negative: -30 < 0 })),
+    ).toContain("text-danger");
   });
   it("isNegative attend la valeur brute, pas le libellé", () => {
     expect(() => isNegative("16 j")).toThrow();

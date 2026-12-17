@@ -1,10 +1,27 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createRoom, saveLayout } from "@/lib/services/floor-plan";
-import { assignTables, createDefaultServices, createReservation, liveFloor, seatWalkIn, setReservationStatus } from "@/lib/services/reservations";
-import { anonymizeCustomer, createCustomer, exportCustomers, mergeCustomers, possibleDuplicates, getCustomer, listCustomers, setConsent, updateCustomer } from "@/lib/services/customers";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
+import {
+  assignTables,
+  createDefaultServices,
+  createReservation,
+  liveFloor,
+  seatWalkIn,
+  setReservationStatus,
+} from "@/lib/services/reservations/reservations";
+import {
+  anonymizeCustomer,
+  createCustomer,
+  exportCustomers,
+  mergeCustomers,
+  possibleDuplicates,
+  getCustomer,
+  listCustomers,
+  setConsent,
+  updateCustomer,
+} from "@/lib/services/reservations/customers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -21,17 +38,50 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Direct SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   const room = await createRoom(A.ctx, { establishmentId: est, name: "Salle" });
-  const tb = (label: string, seats: number, x: number) => ({ kind: "table" as const, shape: "round" as const, label, seats, x, y: 200, w: 80, h: 80, rotation: 0 });
-  await saveLayout(A.ctx, room.id, { version: room.version, name: "Salle", widthCm: 1200, heightCm: 800, items: [tb("1", 2, 100), tb("2", 4, 300), tb("3", 6, 500), tb("4", 4, 700)] });
+  const tb = (label: string, seats: number, x: number) => ({
+    kind: "table" as const,
+    shape: "round" as const,
+    label,
+    seats,
+    x,
+    y: 200,
+    w: 80,
+    h: 80,
+    rotation: 0,
+  });
+  await saveLayout(A.ctx, room.id, {
+    version: room.version,
+    name: "Salle",
+    widthCm: 1200,
+    heightCm: 800,
+    items: [tb("1", 2, 100), tb("2", 4, 300), tb("3", 6, 500), tb("4", 4, 700)],
+  });
   for (const x of await db.select().from(schema.floorItems)) t[x.label!] = x.id;
   await createDefaultServices(A.ctx, est);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("service en direct", () => {
   it("états des tables : attendue, réservée plus tard, en retard, occupée, libre", async () => {
-    const r1 = await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "19:30", covers: 2, name: "Lemoine", phone: "0611111111", tableIds: [t["1"]!] });
-    await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "21:00", covers: 4, name: "Petit", tableIds: [t["2"]!] });
+    const r1 = await createReservation(A.ctx, {
+      establishmentId: est,
+      day: DAY,
+      time: "19:30",
+      covers: 2,
+      name: "Lemoine",
+      phone: "0611111111",
+      tableIds: [t["1"]!],
+    });
+    await createReservation(A.ctx, {
+      establishmentId: est,
+      day: DAY,
+      time: "21:00",
+      covers: 4,
+      name: "Petit",
+      tableIds: [t["2"]!],
+    });
     await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "19:00", covers: 3, name: "Sans table" });
     let live = await liveFloor(A.ctx, est, at("19:10"));
     const st = (l: string) => live.tables.find((x) => x.label === l)!;
@@ -50,14 +100,37 @@ describe("service en direct", () => {
   });
 
   it("client sans réservation : installé maintenant, durée raccourcie avant la réservation suivante, refus si trop court", async () => {
-    const w = await seatWalkIn(A.ctx, { establishmentId: est, tableIds: [t["2"]!], covers: 3, durationMinutes: 90 }, at("20:00"));
-    expect(w.reservation).toMatchObject({ status: "arrivee", source: "sur_place", name: "Client sans réservation", day: DAY, time: "20:00" });
+    const w = await seatWalkIn(
+      A.ctx,
+      { establishmentId: est, tableIds: [t["2"]!], covers: 3, durationMinutes: 90 },
+      at("20:00"),
+    );
+    expect(w.reservation).toMatchObject({
+      status: "arrivee",
+      source: "sur_place",
+      name: "Client sans réservation",
+      day: DAY,
+      time: "20:00",
+    });
     expect(w.reservation.endsAt.toISOString()).toBe(at("21:00").toISOString());
     expect(w.shortened).toBe(true);
-    await expect(seatWalkIn(A.ctx, { establishmentId: est, tableIds: [t["2"]!], covers: 2 }, at("20:05"))).rejects.toThrow(/déjà occupée/);
-    await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "20:30", covers: 4, name: "Bientôt", tableIds: [t["4"]!] });
-    await expect(seatWalkIn(A.ctx, { establishmentId: est, tableIds: [t["4"]!], covers: 2 }, at("20:15"))).rejects.toThrow(/moins de 20 minutes/);
-    await expect(seatWalkIn({ ...A.ctx, role: "chef" }, { establishmentId: est, tableIds: [t["3"]!], covers: 2 }, at("20:00"))).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      seatWalkIn(A.ctx, { establishmentId: est, tableIds: [t["2"]!], covers: 2 }, at("20:05")),
+    ).rejects.toThrow(/déjà occupée/);
+    await createReservation(A.ctx, {
+      establishmentId: est,
+      day: DAY,
+      time: "20:30",
+      covers: 4,
+      name: "Bientôt",
+      tableIds: [t["4"]!],
+    });
+    await expect(
+      seatWalkIn(A.ctx, { establishmentId: est, tableIds: [t["4"]!], covers: 2 }, at("20:15")),
+    ).rejects.toThrow(/moins de 20 minutes/);
+    await expect(
+      seatWalkIn({ ...A.ctx, role: "chef" }, { establishmentId: est, tableIds: [t["3"]!], covers: 2 }, at("20:00")),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 
   it("placer une réservation sans table, puis déplacer un client installé", async () => {
@@ -80,7 +153,11 @@ describe("service en direct", () => {
     expect((await liveFloor(A.ctx, est, at("20:40"))).clashes).toEqual([]);
     const late = await liveFloor(A.ctx, est, at("20:52"));
     expect(late.clashes).toHaveLength(1);
-    expect(late.clashes[0]).toMatchObject({ table: { label: "2" }, seated: { name: "Client sans réservation" }, booking: { name: "Petit", covers: 4 } });
+    expect(late.clashes[0]).toMatchObject({
+      table: { label: "2" },
+      seated: { name: "Client sans réservation" },
+      booking: { name: "Petit", covers: 4 },
+    });
     expect(late.clashes[0]!.options.map((o) => o.label)).toEqual(["3"]);
     expect(late.tables.find((x) => x.label === "2")!.clash?.name).toBe("Petit");
   });
@@ -88,22 +165,44 @@ describe("service en direct", () => {
 
 describe("fiches clients", () => {
   it("liste avec visites, non-venues, recherche et filtres", async () => {
-    const r = await createReservation(A.ctx, { establishmentId: est, day: "2026-12-06", time: "12:30", covers: 2, name: "Lemoine", phone: "06 11 11 11 11" });
+    const r = await createReservation(A.ctx, {
+      establishmentId: est,
+      day: "2026-12-06",
+      time: "12:30",
+      covers: 2,
+      name: "Lemoine",
+      phone: "06 11 11 11 11",
+    });
     await setReservationStatus(A.ctx, r.reservation.id, "no_show");
     const list = await listCustomers(A.ctx, { today: DAY });
     const lem = list.rows.find((c) => c.lastName === "Lemoine")!;
     expect(lem).toMatchObject({ bookings: 2, visits: 1, noShows: 1, lastVisit: DAY });
     expect((await listCustomers(A.ctx, { today: DAY, q: "06 11" })).rows.map((c) => c.lastName)).toEqual(["Lemoine"]);
-    expect((await listCustomers(A.ctx, { today: DAY, filter: "non_venus" })).rows.map((c) => c.lastName)).toEqual(["Lemoine"]);
+    expect((await listCustomers(A.ctx, { today: DAY, filter: "non_venus" })).rows.map((c) => c.lastName)).toEqual([
+      "Lemoine",
+    ]);
     expect((await listCustomers(B.ctx, { today: DAY })).total).toBe(0);
     await expect(listCustomers({ ...A.ctx, role: "staff" }, { today: DAY })).rejects.toThrow(PermissionDeniedError);
   });
 
   it("fiche : modification, doublon refusé, table préférée, consentement daté", async () => {
     const id = (await listCustomers(A.ctx, { today: DAY, q: "Lemoine" })).rows[0]!.id;
-    await updateCustomer(A.ctx, id, { lastName: "Lemoine", firstName: "Anne", phone: "0611111111", email: "anne@example.test", vip: true, allergies: "Arachide", preferences: "Table au calme", birthday: "1980-04-12" });
-    await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(/déjà sur la fiche de Anne Lemoine/);
-    await expect(setConsent(A.ctx, id, { email: true, sms: false, source: null })).rejects.toThrow(/comment le client a donné son accord/);
+    await updateCustomer(A.ctx, id, {
+      lastName: "Lemoine",
+      firstName: "Anne",
+      phone: "0611111111",
+      email: "anne@example.test",
+      vip: true,
+      allergies: "Arachide",
+      preferences: "Table au calme",
+      birthday: "1980-04-12",
+    });
+    await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(
+      /déjà sur la fiche de Anne Lemoine/,
+    );
+    await expect(setConsent(A.ctx, id, { email: true, sms: false, source: null })).rejects.toThrow(
+      /comment le client a donné son accord/,
+    );
     const c = await setConsent(A.ctx, id, { email: true, sms: true, source: "oral" }, new Date("2026-12-05T10:00:00Z"));
     expect(c).toMatchObject({ consentEmail: true, consentSms: true, consentSource: "oral" });
     const f = await getCustomer(A.ctx, id, DAY);
@@ -122,7 +221,13 @@ describe("fiches clients", () => {
     const out = await anonymizeCustomer(A.ctx, id);
     expect(out.reservations).toBe(2);
     const f = await getCustomer(A.ctx, id, DAY);
-    expect(f.customer).toMatchObject({ lastName: "Client anonymisé", phone: null, email: null, allergies: null, consentEmail: false });
+    expect(f.customer).toMatchObject({
+      lastName: "Client anonymisé",
+      phone: null,
+      email: null,
+      allergies: null,
+      consentEmail: false,
+    });
     expect(f.history.every((h) => h.name === "Client anonymisé" && h.phone === null)).toBe(true);
     expect(f.stats.visits).toBe(1);
     expect((await listCustomers(A.ctx, { today: DAY, q: "Lemoine" })).total).toBe(0);
@@ -132,16 +237,38 @@ describe("fiches clients", () => {
   });
 
   it("doublons et fusion de deux fiches du même client", async () => {
-    const a = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Anne", phone: "0677777771", allergies: "Arachide" });
-    const b = await createCustomer(A.ctx, { lastName: "GERARD", email: "anne.gerard@example.com", allergies: "Lactose", vip: true });
-    await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "12:30", covers: 3, name: "Gerard", email: "anne.gerard@example.com" });
+    const a = await createCustomer(A.ctx, {
+      lastName: "Gérard",
+      firstName: "Anne",
+      phone: "0677777771",
+      allergies: "Arachide",
+    });
+    const b = await createCustomer(A.ctx, {
+      lastName: "GERARD",
+      email: "anne.gerard@example.com",
+      allergies: "Lactose",
+      vip: true,
+    });
+    await createReservation(A.ctx, {
+      establishmentId: est,
+      day: DAY,
+      time: "12:30",
+      covers: 3,
+      name: "Gerard",
+      email: "anne.gerard@example.com",
+    });
     expect((await possibleDuplicates(A.ctx, a.id)).map((d) => d.id)).toContain(b.id);
     await expect(mergeCustomers(A.ctx, a.id, a.id)).rejects.toThrow(/différentes/);
     await expect(mergeCustomers(B.ctx, a.id, b.id)).rejects.toThrow(/introuvable/);
     const moved = await mergeCustomers(A.ctx, a.id, b.id);
     expect(moved.reservations).toBeGreaterThanOrEqual(1);
     const g = await getCustomer(A.ctx, a.id, DAY);
-    expect(g.customer).toMatchObject({ firstName: "Anne", phone: "+33677777771", email: "anne.gerard@example.com", vip: true });
+    expect(g.customer).toMatchObject({
+      firstName: "Anne",
+      phone: "+33677777771",
+      email: "anne.gerard@example.com",
+      vip: true,
+    });
     expect(g.customer.allergies).toContain("Arachide");
     expect(g.customer.allergies).toContain("Lactose");
     expect(g.stats.bookings).toBeGreaterThanOrEqual(1);
@@ -150,4 +277,3 @@ describe("fiches clients", () => {
     expect(log?.entityId).toBe(a.id);
   });
 });
-

@@ -16,7 +16,15 @@ export const MATIERE_GROUPS: readonly InventoryGroup[] = ["solide_alimentaire", 
 export interface FoodCostRow {
   category: string;
   covered: boolean;
-  values: { opening: Money | null; purchased: Money | null; closing: Money | null; actual: Money | null; lost: Money | null; theoretical: Money | null; unexplained: Money | null };
+  values: {
+    opening: Money | null;
+    purchased: Money | null;
+    closing: Money | null;
+    actual: Money | null;
+    lost: Money | null;
+    theoretical: Money | null;
+    unexplained: Money | null;
+  };
 }
 
 export interface FoodCostSales {
@@ -36,9 +44,14 @@ const sumOf = (xs: (Money | null)[]): Sum => {
 
 export interface GroupLine {
   group: InventoryGroup;
-  opening: Sum; purchased: Sum; closing: Sum; actual: Sum; lost: Sum;
+  opening: Sum;
+  purchased: Sum;
+  closing: Sum;
+  actual: Sum;
+  lost: Sum;
   /** Produits couverts par une fiche seulement. */
-  theoretical: Sum; unexplained: Sum;
+  theoretical: Sum;
+  unexplained: Sum;
 }
 
 /** Totaux par groupe d'inventaire (liquide, solide alimentaire, non alimentaire), valorisés au coût unitaire de l'inventaire final. */
@@ -49,9 +62,13 @@ export function foodCostByGroup(rows: readonly FoodCostRow[]): GroupLine[] {
     const cov = rs.filter((r) => r.covered);
     return {
       group,
-      opening: sumOf(rs.map((r) => r.values.opening)), purchased: sumOf(rs.map((r) => r.values.purchased)), closing: sumOf(rs.map((r) => r.values.closing)),
-      actual: sumOf(rs.map((r) => r.values.actual)), lost: sumOf(rs.map((r) => r.values.lost)),
-      theoretical: sumOf(cov.map((r) => r.values.theoretical)), unexplained: sumOf(cov.map((r) => r.values.unexplained)),
+      opening: sumOf(rs.map((r) => r.values.opening)),
+      purchased: sumOf(rs.map((r) => r.values.purchased)),
+      closing: sumOf(rs.map((r) => r.values.closing)),
+      actual: sumOf(rs.map((r) => r.values.actual)),
+      lost: sumOf(rs.map((r) => r.values.lost)),
+      theoretical: sumOf(cov.map((r) => r.values.theoretical)),
+      unexplained: sumOf(cov.map((r) => r.values.unexplained)),
     };
   });
 }
@@ -62,13 +79,40 @@ export function ratioPct(part: Money | null, revenue: Money | null): D | null {
   return part.amount.div(revenue.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
 }
 
-const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], period: Period, formula: string, sources: string[], reliability: Reliability, isDemo: boolean, warnings: string[], status: DataStatus = "estimated", lastSyncAt: string | null = null): Figure => ({
-  key, label, value, unit, status: value === null ? "missing" : status, reliability: value === null ? "none" : reliability,
-  formula, sources, period, lastSyncAt, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings, isDemo,
+const fig = (
+  key: string,
+  label: string,
+  value: string | null,
+  unit: Figure["unit"],
+  period: Period,
+  formula: string,
+  sources: string[],
+  reliability: Reliability,
+  isDemo: boolean,
+  warnings: string[],
+  status: DataStatus = "estimated",
+  lastSyncAt: string | null = null,
+): Figure => ({
+  key,
+  label,
+  value,
+  unit,
+  status: value === null ? "missing" : status,
+  reliability: value === null ? "none" : reliability,
+  formula,
+  sources,
+  period,
+  lastSyncAt,
+  computedAt: new Date().toISOString(),
+  validation: "not_validated",
+  evidence: [],
+  warnings,
+  isDemo,
 });
 
 const RANK: Reliability[] = ["high", "medium", "low", "none"];
-const weakest = (xs: Reliability[]) => xs.reduce<Reliability>((w, r) => (RANK.indexOf(r) > RANK.indexOf(w) ? r : w), "high");
+const weakest = (xs: Reliability[]) =>
+  xs.reduce<Reliability>((w, r) => (RANK.indexOf(r) > RANK.indexOf(w) ? r : w), "high");
 
 /**
  * Figures du ratio matière. `sales` = null quand l'utilisateur n'a pas le droit de voir les ventes (le chiffre d'affaires
@@ -77,7 +121,8 @@ const weakest = (xs: Reliability[]) => xs.reduce<Reliability>((w, r) => (RANK.in
 export function foodCostFigures(input: {
   rows: readonly FoodCostRow[];
   sales: FoodCostSales | null;
-  period: Period; periodDays: number;
+  period: Period;
+  periodDays: number;
   stockReliability: Reliability;
   theoreticalMissing: boolean;
   isDemo: boolean;
@@ -88,11 +133,22 @@ export function foodCostFigures(input: {
   const merge = (pick: (g: GroupLine) => Sum): Sum => {
     const xs = matiere.map(pick);
     const valued = xs.map((s) => s.value).filter((x): x is Money => x !== null);
-    return { value: valued.length ? Money.sum(valued) : null, unvalued: xs.reduce((n, s) => n + s.unvalued, 0), n: xs.reduce((n, s) => n + s.n, 0) };
+    return {
+      value: valued.length ? Money.sum(valued) : null,
+      unvalued: xs.reduce((n, s) => n + s.unvalued, 0),
+      n: xs.reduce((n, s) => n + s.n, 0),
+    };
   };
-  const actual = merge((g) => g.actual), theoretical = merge((g) => g.theoretical), lost = merge((g) => g.lost);
-  const food = groups.find((g) => g.group === "solide_alimentaire")!, drinks = groups.find((g) => g.group === "liquide")!;
-  const stockSources = ["Inventaires validés (début et fin de période)", "Réceptions et factures d'achat", "Pertes déclarées"];
+  const actual = merge((g) => g.actual),
+    theoretical = merge((g) => g.theoretical),
+    lost = merge((g) => g.lost);
+  const food = groups.find((g) => g.group === "solide_alimentaire")!,
+    drinks = groups.find((g) => g.group === "liquide")!;
+  const stockSources = [
+    "Inventaires validés (début et fin de période)",
+    "Réceptions et factures d'achat",
+    "Pertes déclarées",
+  ];
   const unvaluedWarn = (s: Sum) => (s.unvalued ? [`${s.unvalued} produit(s) sans coût connu exclu(s) du total.`] : []);
 
   const salesWarnings: string[] = [];
@@ -105,8 +161,22 @@ export function foodCostFigures(input: {
     else salesReliability = "medium";
   }
   const revenueFigure = input.sales
-    ? fig("foodcost.revenue", "Chiffre d'affaires HT", revenue?.toFixed() ?? null, "EUR", period, "Σ ventes HT de la caisse sur la période (jours après l'inventaire initial, jusqu'à l'inventaire final inclus)",
-      input.sales.sources.length ? input.sales.sources : ["Ventes de caisse (Cashpad, non branché) ou fichier de ventes importé"], salesReliability, isDemo, salesWarnings, "real_unvalidated", input.sales.lastSyncAt)
+    ? fig(
+        "foodcost.revenue",
+        "Chiffre d'affaires HT",
+        revenue?.toFixed() ?? null,
+        "EUR",
+        period,
+        "Σ ventes HT de la caisse sur la période (jours après l'inventaire initial, jusqu'à l'inventaire final inclus)",
+        input.sales.sources.length
+          ? input.sales.sources
+          : ["Ventes de caisse (Cashpad, non branché) ou fichier de ventes importé"],
+        salesReliability,
+        isDemo,
+        salesWarnings,
+        "real_unvalidated",
+        input.sales.lastSyncAt,
+      )
     : null;
 
   const rel = weakest([input.stockReliability, salesReliability]);
@@ -119,18 +189,89 @@ export function foodCostFigures(input: {
   return {
     groups,
     revenue: revenueFigure,
-    actual: fig("foodcost.actual", "Consommation matière réelle", actual.value?.toFixed() ?? null, "EUR", period,
-      "Σ alimentaire + boissons (stock initial + entrées − stock final) × coût unitaire de l'inventaire final", stockSources, input.stockReliability, isDemo, unvaluedWarn(actual)),
-    food: fig("foodcost.food", "Dont alimentaire", food.actual.value?.toFixed() ?? null, "EUR", period, "Σ solide alimentaire (stock initial + entrées − stock final) × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(food.actual)),
-    drinks: fig("foodcost.drinks", "Dont boissons", drinks.actual.value?.toFixed() ?? null, "EUR", period, "Σ liquide (stock initial + entrées − stock final) × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(drinks.actual)),
-    lost: fig("foodcost.lost", "Pertes déclarées (matière)", lost.value?.toFixed() ?? null, "EUR", period, "Σ pertes non annulées alimentaire + boissons × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(lost)),
-    actualRatio: fig("foodcost.ratio_actual", "Ratio matière réel", actualRatio?.toFixed(1) ?? null, "percent", period,
-      "Consommation matière réelle ÷ chiffre d'affaires HT × 100", ratioSources, rel, isDemo, [...noSalesRight, ...salesWarnings]),
-    theoreticalRatio: fig("foodcost.ratio_theoretical", "Ratio matière théorique", theoRatio?.toFixed(1) ?? null, "percent", period,
-      "Consommation théorique (ventes × fiches techniques, produits couverts) ÷ chiffre d'affaires HT × 100", [...ratioSources, "Ventes × fiches techniques"], weakest([rel, "medium"]), isDemo,
-      [...noSalesRight, ...(input.theoreticalMissing ? ["Aucune vente reliée à une fiche technique."] : [])],),
-    gapPts: fig("foodcost.gap_pts", "Écart réel − théorique (points)", gapPts?.toFixed(1) ?? null, "percent", period,
-      "Ratio matière réel − ratio matière théorique", ratioSources, weakest([rel, "medium"]), isDemo,
-      ["Positif = plus consommé que prévu par les fiches."]),
+    actual: fig(
+      "foodcost.actual",
+      "Consommation matière réelle",
+      actual.value?.toFixed() ?? null,
+      "EUR",
+      period,
+      "Σ alimentaire + boissons (stock initial + entrées − stock final) × coût unitaire de l'inventaire final",
+      stockSources,
+      input.stockReliability,
+      isDemo,
+      unvaluedWarn(actual),
+    ),
+    food: fig(
+      "foodcost.food",
+      "Dont alimentaire",
+      food.actual.value?.toFixed() ?? null,
+      "EUR",
+      period,
+      "Σ solide alimentaire (stock initial + entrées − stock final) × coût unitaire",
+      stockSources,
+      input.stockReliability,
+      isDemo,
+      unvaluedWarn(food.actual),
+    ),
+    drinks: fig(
+      "foodcost.drinks",
+      "Dont boissons",
+      drinks.actual.value?.toFixed() ?? null,
+      "EUR",
+      period,
+      "Σ liquide (stock initial + entrées − stock final) × coût unitaire",
+      stockSources,
+      input.stockReliability,
+      isDemo,
+      unvaluedWarn(drinks.actual),
+    ),
+    lost: fig(
+      "foodcost.lost",
+      "Pertes déclarées (matière)",
+      lost.value?.toFixed() ?? null,
+      "EUR",
+      period,
+      "Σ pertes non annulées alimentaire + boissons × coût unitaire",
+      stockSources,
+      input.stockReliability,
+      isDemo,
+      unvaluedWarn(lost),
+    ),
+    actualRatio: fig(
+      "foodcost.ratio_actual",
+      "Ratio matière réel",
+      actualRatio?.toFixed(1) ?? null,
+      "percent",
+      period,
+      "Consommation matière réelle ÷ chiffre d'affaires HT × 100",
+      ratioSources,
+      rel,
+      isDemo,
+      [...noSalesRight, ...salesWarnings],
+    ),
+    theoreticalRatio: fig(
+      "foodcost.ratio_theoretical",
+      "Ratio matière théorique",
+      theoRatio?.toFixed(1) ?? null,
+      "percent",
+      period,
+      "Consommation théorique (ventes × fiches techniques, produits couverts) ÷ chiffre d'affaires HT × 100",
+      [...ratioSources, "Ventes × fiches techniques"],
+      weakest([rel, "medium"]),
+      isDemo,
+      [...noSalesRight, ...(input.theoreticalMissing ? ["Aucune vente reliée à une fiche technique."] : [])],
+    ),
+    gapPts: fig(
+      "foodcost.gap_pts",
+      "Écart réel − théorique (points)",
+      gapPts?.toFixed(1) ?? null,
+      "percent",
+      period,
+      "Ratio matière réel − ratio matière théorique",
+      ratioSources,
+      weakest([rel, "medium"]),
+      isDemo,
+      ["Positif = plus consommé que prévu par les fiches."],
+    ),
   };
 }

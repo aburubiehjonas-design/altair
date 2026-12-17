@@ -1,10 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createProduct, updateProduct } from "@/lib/services/products";
-import { saveRecipe } from "@/lib/services/stock";
-import { allergenMatrix, getAllergenPage, haccpAllergens, publicAllergenMenu, setAllergenPage } from "@/lib/services/allergen-matrix";
-import { haccpDossier } from "@/lib/services/haccp-dossier";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
+import { saveRecipe } from "@/lib/services/purchasing/stock";
+import {
+  allergenMatrix,
+  getAllergenPage,
+  haccpAllergens,
+  publicAllergenMenu,
+  setAllergenPage,
+} from "@/lib/services/haccp/allergen-matrix";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -15,22 +21,68 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Allergenes");
   B = await makeTenant("Voisin");
-  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "All SAS" })).id, name: "Bistrot" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
-  const farine = await createProduct(A.ctx, { name: "Farine T55", unit: "kg", category: "food", allergens: ["gluten"] });
-  const beurre = await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food", allergens: ["lait"], allergenTraces: ["fruits_coque"] });
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "All SAS" })).id,
+      name: "Bistrot",
+    })
+  ).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  const farine = await createProduct(A.ctx, {
+    name: "Farine T55",
+    unit: "kg",
+    category: "food",
+    allergens: ["gluten"],
+  });
+  const beurre = await createProduct(A.ctx, {
+    name: "Beurre",
+    unit: "kg",
+    category: "food",
+    allergens: ["lait"],
+    allergenTraces: ["fruits_coque"],
+  });
   const sel = await createProduct(A.ctx, { name: "Sel", unit: "kg", category: "food" });
-  selId = sel.id; farineId = farine.id; beurreId = beurre.id;
-  const pate = await saveRecipe(A.ctx, null, { name: "Pâte brisée", course: "preparation", portions: "1", lines: [{ itemId: farine.id, quantity: "0.2", unit: "kg" }, { itemId: beurre.id, quantity: "0.1", unit: "kg" }] });
-  await saveRecipe(A.ctx, null, { name: "Tarte salée", course: "plat", portions: "6", sellingPriceTtc: "14", lines: [{ subRecipeId: pate.id, quantity: "1", unit: "portion" }, { itemId: sel.id, quantity: "0.01", unit: "kg" }] });
+  selId = sel.id;
+  farineId = farine.id;
+  beurreId = beurre.id;
+  const pate = await saveRecipe(A.ctx, null, {
+    name: "Pâte brisée",
+    course: "preparation",
+    portions: "1",
+    lines: [
+      { itemId: farine.id, quantity: "0.2", unit: "kg" },
+      { itemId: beurre.id, quantity: "0.1", unit: "kg" },
+    ],
+  });
+  await saveRecipe(A.ctx, null, {
+    name: "Tarte salée",
+    course: "plat",
+    portions: "6",
+    sellingPriceTtc: "14",
+    lines: [
+      { subRecipeId: pate.id, quantity: "1", unit: "portion" },
+      { itemId: sel.id, quantity: "0.01", unit: "kg" },
+    ],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("matrice des allergènes", () => {
   it("calcule les allergènes à travers les sous-recettes et signale les produits non renseignés", async () => {
     const { dishes } = await allergenMatrix(A.ctx);
     expect(dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
-    expect(dishes[0]).toMatchObject({ contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: ["Beurre", "Farine T55", "Sel"] });
+    expect(dishes[0]).toMatchObject({
+      contains: ["gluten", "lait"],
+      traces: ["fruits_coque"],
+      undeclared: ["Beurre", "Farine T55", "Sel"],
+    });
   });
   it("page publique : activée, lisible sans connexion, sans le détail interne ; désactivable et changeable", async () => {
     expect(await getAllergenPage(A.ctx, est)).toBeNull();
@@ -56,19 +108,43 @@ describe("matrice des allergènes", () => {
     // Un produit avec un allergène coché mais non vérifié laisse le plat « à vérifier » (la liste peut être incomplète).
     expect((await allergenMatrix(A.ctx)).dishes[0]!.undeclared).toEqual(["Beurre", "Farine T55"]);
     expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: true });
-    await updateProduct(A.ctx, farineId, { name: "Farine T55", unit: "kg", category: "food", allergens: ["gluten"], allergensVerified: true });
-    await updateProduct(A.ctx, beurreId, { name: "Beurre", unit: "kg", category: "food", allergens: ["lait"], allergenTraces: ["fruits_coque"], allergensVerified: true });
-    expect((await allergenMatrix(A.ctx)).dishes[0]).toMatchObject({ contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: [] });
+    await updateProduct(A.ctx, farineId, {
+      name: "Farine T55",
+      unit: "kg",
+      category: "food",
+      allergens: ["gluten"],
+      allergensVerified: true,
+    });
+    await updateProduct(A.ctx, beurreId, {
+      name: "Beurre",
+      unit: "kg",
+      category: "food",
+      allergens: ["lait"],
+      allergenTraces: ["fruits_coque"],
+      allergensVerified: true,
+    });
+    expect((await allergenMatrix(A.ctx)).dishes[0]).toMatchObject({
+      contains: ["gluten", "lait"],
+      traces: ["fruits_coque"],
+      undeclared: [],
+    });
     expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: false });
     // Un changement d'allergènes sans nouvelle vérification annule la vérification.
-    const c = await updateProduct(A.ctx, selId, { name: "Sel", unit: "kg", category: "food", allergenTraces: ["celeri"] });
+    const c = await updateProduct(A.ctx, selId, {
+      name: "Sel",
+      unit: "kg",
+      category: "food",
+      allergenTraces: ["celeri"],
+    });
     expect(c.allergensVerifiedAt).toBeNull();
     // Le retour à « aucun allergène » sans vérification redevient « à vérifier ».
     await updateProduct(A.ctx, selId, { name: "Sel", unit: "kg", category: "food" });
     expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: true });
   });
   it("droits et isolation", async () => {
-    await expect(setAllergenPage({ ...A.ctx, role: "staff" }, est, "activer")).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setAllergenPage({ ...A.ctx, role: "staff" }, est, "activer")).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
     await expect(setAllergenPage(B.ctx, est, "activer")).rejects.toThrow();
     expect((await allergenMatrix(B.ctx)).dishes).toHaveLength(0);
     void estB;
@@ -82,11 +158,23 @@ describe("matrice des allergènes", () => {
     expect((await haccpAllergens(B.ctx)).dishes).toHaveLength(0);
   });
   it("un plat dont la fiche n'a aucun ingrédient est signalé, jamais « sans allergène »", async () => {
-    await saveRecipe(A.ctx, null, { name: "Assiette du marché", course: "plat", portions: "1", sellingPriceTtc: "12", lines: [] });
+    await saveRecipe(A.ctx, null, {
+      name: "Assiette du marché",
+      course: "plat",
+      portions: "1",
+      sellingPriceTtc: "12",
+      lines: [],
+    });
     const d = (await haccpAllergens(A.ctx)).dishes.find((x) => x.name === "Assiette du marché")!;
-    expect(d).toMatchObject({ contains: [], traces: [], undeclared: ["Assiette du marché (fiche technique sans ingrédient)"] });
+    expect(d).toMatchObject({
+      contains: [],
+      traces: [],
+      undeclared: ["Assiette du marché (fiche technique sans ingrédient)"],
+    });
     const p = await setAllergenPage(A.ctx, est, "activer");
-    expect((await publicAllergenMenu(p!.token))?.dishes.find((x) => x.name === "Assiette du marché")).toMatchObject({ unverified: true });
+    expect((await publicAllergenMenu(p!.token))?.dishes.find((x) => x.name === "Assiette du marché")).toMatchObject({
+      unverified: true,
+    });
   });
   it("le dossier HACCP contient la rubrique allergènes et compte les plats à compléter", async () => {
     const all = (await haccpAllergens(A.ctx)).dishes;

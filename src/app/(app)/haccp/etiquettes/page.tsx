@@ -3,9 +3,16 @@ import Link from "next/link";
 import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/kitchen-labels";
-import { getHaccpDaySettings } from "@/lib/services/haccp-now";
-import { KITCHEN_LABEL_KINDS, isLabelFormat, kitchenLabelKindLabel, labelDateShort, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
+import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
+import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
+import {
+  KITCHEN_LABEL_KINDS,
+  isLabelFormat,
+  kitchenLabelKindLabel,
+  labelDateShort,
+  labelFormat,
+  type KitchenLabelKind,
+} from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -19,73 +26,193 @@ import { cancelLabelAction } from "./actions";
 export const metadata: Metadata = { title: "Étiquettes DLC" };
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const fmtOf = (f: string) => (isLabelFormat(f) ? f : "62x100");
-const parisHour = () => Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()));
+const parisHour = () =>
+  Number(
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()),
+  );
 
-export default async function LabelsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function LabelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const sp = await searchParams;
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
+  const canRecord = hasPermission(s.ctx, "haccp.record"),
+    canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const [rows, choices, preparers, daySettings] = est ? await Promise.all([listKitchenLabels(s.ctx, est.id, { search: q || null }), canRecord ? labelChoices(s.ctx) : null, canRecord ? labelPreparers(s.ctx, est.id, today) : [], getHaccpDaySettings(s.ctx, est.id)]) : [[], null, [], null];
+  const [rows, choices, preparers, daySettings] = est
+    ? await Promise.all([
+        listKitchenLabels(s.ctx, est.id, { search: q || null }),
+        canRecord ? labelChoices(s.ctx) : null,
+        canRecord ? labelPreparers(s.ctx, est.id, today) : [],
+        getHaccpDaySettings(s.ctx, est.id),
+      ])
+    : [[], null, [], null];
   // H-17 : plats témoins proposés seulement si l'établissement l'a choisi (traiteur, banquets) ; les anciens restent listés.
-  const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map((k) => k.code);
-  const kindParam = typeof sp.type === "string" && KITCHEN_LABEL_KINDS.some((k) => k.code === sp.type) ? (sp.type as KitchenLabelKind) : "production";
+  const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map(
+    (k) => k.code,
+  );
+  const kindParam =
+    typeof sp.type === "string" && KITCHEN_LABEL_KINDS.some((k) => k.code === sp.type)
+      ? (sp.type as KitchenLabelKind)
+      : "production";
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
   const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Étiquettes DLC"
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Étiquettes DLC"
         description="Touchez le produit, vérifiez, imprimez : DLC, préparateur et allergènes viennent des fiches techniques et de la base produit. Chaque étiquette a son n° de lot et alimente la traçabilité."
-        actions={<div className="flex flex-wrap items-end gap-2">
-          {canManage && <Link href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation</Link>}
-          {!s.tablet && <EstablishmentPicker action="/haccp/etiquettes" establishments={scope.establishments} selected={est?.id ?? ""} />}
-        </div>} />
-      {!est ? <EmptyState title="Aucun établissement accessible" /> : (
+        actions={
+          <div className="flex flex-wrap items-end gap-2">
+            {canManage && (
+              <Link
+                href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`}
+                className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              >
+                <Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation
+              </Link>
+            )}
+            {!s.tablet && (
+              <EstablishmentPicker
+                action="/haccp/etiquettes"
+                establishments={scope.establishments}
+                selected={est?.id ?? ""}
+              />
+            )}
+          </div>
+        }
+      />
+      {!est ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <div className="space-y-6">
           {canRecord && choices && (
             <section className="min-w-0" aria-label="Imprimer une étiquette">
-              <LabelForm kinds={kinds} establishmentId={est.id} recipes={choices.recipes} items={choices.items} canManage={canManage} today={today} preparers={preparers}
-                me={s.tablet ? null : s.user.displayName} defaultService={parisHour() < 16 ? "midi" : "soir"}
-                initialKind={fiche && kindParam === "production" ? "production" : kinds.includes(kindParam) ? kindParam : "production"} initialRecipeId={fiche} />
+              <LabelForm
+                kinds={kinds}
+                establishmentId={est.id}
+                recipes={choices.recipes}
+                items={choices.items}
+                canManage={canManage}
+                today={today}
+                preparers={preparers}
+                me={s.tablet ? null : s.user.displayName}
+                defaultService={parisHour() < 16 ? "midi" : "soir"}
+                initialKind={
+                  fiche && kindParam === "production"
+                    ? "production"
+                    : kinds.includes(kindParam)
+                      ? kindParam
+                      : "production"
+                }
+                initialRecipeId={fiche}
+              />
             </section>
           )}
           <Card className="min-w-0">
-            <CardTitle hint={q ? "3 dernières années" : "30 derniers jours"}
-              action={todayIds.length > 1 ? <ReprintButton ids={todayIds} copies={null} format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)} label={`Réimprimer celles du jour (${todayIds.length})`} className="inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline" /> : undefined}>
+            <CardTitle
+              hint={q ? "3 dernières années" : "30 derniers jours"}
+              action={
+                todayIds.length > 1 ? (
+                  <ReprintButton
+                    ids={todayIds}
+                    copies={null}
+                    format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)}
+                    label={`Réimprimer celles du jour (${todayIds.length})`}
+                    className="inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline"
+                  />
+                ) : undefined
+              }
+            >
               {q ? `Recherche « ${q} »` : "Étiquettes imprimées"}
             </CardTitle>
             <form method="get" action="/haccp/etiquettes" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
-              <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot…" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg" />
-              <button type="submit" className="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
+              <input
+                name="q"
+                defaultValue={q}
+                maxLength={60}
+                aria-label="Rechercher un produit ou un lot"
+                placeholder="Produit, n° de lot…"
+                className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg"
+              />
+              <button
+                type="submit"
+                className="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              >
+                Rechercher
+              </button>
             </form>
-            {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée"}>{q ? "Essayez un autre nom ou n° de lot." : "La première étiquette apparaîtra ici avec son lot et sa DLC."}</EmptyState> : (
-              <ul className="divide-y divide-border">{rows.map((r) => {
-                const expired = !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
-                return (
-                  <li key={r.id} className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
-                    <div className="min-w-0 flex-1 text-sm">
-                      <p className="font-medium text-fg">{r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>{expired && <Badge tone="danger" className="ml-1">DLC dépassée</Badge>}</p>
-                      <p className="text-xs text-muted">
-                        <span className="font-mono">{r.lotNumber}</span> · {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)} <strong className="text-fg">{frDay(r.dlc)}</strong>
-                        {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}{r.service && ` · ${r.service}`}{r.quantity && ` · ${r.quantity}`}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}{r.originalDlc && ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
-                      </p>
-                      {r.allergens.length > 0 && <p className="text-xs"><span className="text-muted">Allergènes </span><strong>{r.allergens.map(allergenLabel).join(", ")}</strong></p>}
-                      <p className="text-xs text-muted">{fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} × {r.copies}</p>
-                      {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
-                    </div>
-                    {!r.cancelledAt && (
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <ReprintButton ids={[r.id]} copies={1} format={fmtOf(r.format)} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
-                        {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
+            {!rows.length ? (
+              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée"}>
+                {q
+                  ? "Essayez un autre nom ou n° de lot."
+                  : "La première étiquette apparaîtra ici avec son lot et sa DLC."}
+              </EmptyState>
+            ) : (
+              <ul className="divide-y divide-border">
+                {rows.map((r) => {
+                  const expired =
+                    !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
+                  return (
+                    <li
+                      key={r.id}
+                      className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
+                    >
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-medium text-fg">
+                          {r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>
+                          {expired && (
+                            <Badge tone="danger" className="ml-1">
+                              DLC dépassée
+                            </Badge>
+                          )}
+                        </p>
+                        <p className="text-xs text-muted">
+                          <span className="font-mono">{r.lotNumber}</span> ·{" "}
+                          {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
+                          <strong className="text-fg">{frDay(r.dlc)}</strong>
+                          {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}
+                          {r.service && ` · ${r.service}`}
+                          {r.quantity && ` · ${r.quantity}`}
+                          {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
+                          {r.originalDlc &&
+                            ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
+                        </p>
+                        {r.allergens.length > 0 && (
+                          <p className="text-xs">
+                            <span className="text-muted">Allergènes </span>
+                            <strong>{r.allergens.map(allergenLabel).join(", ")}</strong>
+                          </p>
+                        )}
+                        <p className="text-xs text-muted">
+                          {fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
+                          {r.copies}
+                        </p>
+                        {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
                       </div>
-                    )}
-                  </li>
-                );
-              })}</ul>
+                      {!r.cancelledAt && (
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <ReprintButton
+                            ids={[r.id]}
+                            copies={1}
+                            format={fmtOf(r.format)}
+                            label="Réimprimer"
+                            className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                          />
+                          {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </Card>
         </div>

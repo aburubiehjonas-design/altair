@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { analyseCooling, formatMinutes, nextCheckAt, validateCoolingSettings, type CurvePoint } from "@/lib/haccp/cooling";
+import {
+  analyseCooling,
+  formatMinutes,
+  nextCheckAt,
+  validateCoolingSettings,
+  type CurvePoint,
+} from "@/lib/haccp/cooling";
 import { coolingCurveText, dangerExitText, kgText } from "@/lib/haccp/cooling-text";
 
 const t0 = new Date("2026-12-11T11:00:00Z"); // 12:00 à Paris
 const at = (min: number) => new Date(t0.getTime() + min * 60_000);
-const pt = (min: number, temp: string, kind: CurvePoint["kind"] = "point", note?: string): CurvePoint => ({ at: at(min), temp, kind, note });
+const pt = (min: number, temp: string, kind: CurvePoint["kind"] = "point", note?: string): CurvePoint => ({
+  at: at(min),
+  temp,
+  kind,
+  note,
+});
 
 describe("refroidissement rapide : courbe mesurée", () => {
   it("sortie de zone de danger = première MESURE sous la cible, jamais interpolée", () => {
@@ -27,18 +38,34 @@ describe("refroidissement rapide : courbe mesurée", () => {
     expect(never.problems).toEqual(["pas descendu sous 10 °C", "jamais mesuré sous 10 °C"]);
   });
   it("seuils plus stricts de la méthode (cellule : 3 °C en 90 min)", () => {
-    const a = analyseCooling([pt(0, "80.0", "debut"), pt(60, "8.0"), pt(85, "2.5", "fin")], { targetTemp: "3", maxMinutes: 90, finished: true });
+    const a = analyseCooling([pt(0, "80.0", "debut"), pt(60, "8.0"), pt(85, "2.5", "fin")], {
+      targetTemp: "3",
+      maxMinutes: 90,
+      finished: true,
+    });
     expect(a.dangerMinutes).toBe(85);
     expect(a.conform).toBe(true);
-    expect(analyseCooling([pt(0, "80.0", "debut"), pt(100, "2.0", "fin")], { targetTemp: "3", maxMinutes: 90, finished: true }).conform).toBe(false);
+    expect(
+      analyseCooling([pt(0, "80.0", "debut"), pt(100, "2.0", "fin")], {
+        targetTemp: "3",
+        maxMinutes: 90,
+        finished: true,
+      }).conform,
+    ).toBe(false);
   });
   it("en cours : délai dépassé signalé, départ sous 63 °C et mesures espacées en remarque", () => {
-    const run = analyseCooling([pt(0, "55.0", "debut"), pt(70, "20.0")], { finished: false, now: at(125), checkEveryMinutes: 30 });
+    const run = analyseCooling([pt(0, "55.0", "debut"), pt(70, "20.0")], {
+      finished: false,
+      now: at(125),
+      checkEveryMinutes: 30,
+    });
     expect(run.conform).toBe(false);
     expect(run.problems[0]).toMatch(/délai de 2 h dépassé/);
     expect(run.remarks.join()).toMatch(/sous 63 °C/);
     expect(run.remarks.join()).toMatch(/1 h 10 entre deux mesures/);
-    expect(analyseCooling([pt(0, "70.0", "debut"), pt(40, "30.0")], { finished: false, now: at(50) }).conform).toBe(true);
+    expect(analyseCooling([pt(0, "70.0", "debut"), pt(40, "30.0")], { finished: false, now: at(50) }).conform).toBe(
+      true,
+    );
   });
   it("rappel de la prochaine mesure, arrêté une fois sous la cible", () => {
     expect(nextCheckAt([pt(0, "70.0", "debut"), pt(30, "40.0")], 30)).toEqual(at(60));
@@ -58,11 +85,25 @@ describe("refroidissement rapide : courbe mesurée", () => {
     expect(kgText("6.00")).toBe("6");
     expect(kgText("4.50")).toBe("4,5");
     expect(kgText("10")).toBe("10");
-    const row = { coolingMethod: "cellule", coolingMethodName: "Cellule cuisine", quantityKg: "6.00", container: null, targetTemp: "10.0", maxMinutes: 120,
-      dangerMinutes: 95, dangerExitAt: at(95), status: "termine", endAt: at(95) };
+    const row = {
+      coolingMethod: "cellule",
+      coolingMethodName: "Cellule cuisine",
+      quantityKg: "6.00",
+      container: null,
+      targetTemp: "10.0",
+      maxMinutes: 120,
+      dangerMinutes: 95,
+      dangerExitAt: at(95),
+      status: "termine",
+      endAt: at(95),
+    };
     expect(dangerExitText(row)).toBe("sous 10 °C en 1 h 35 (à 13:35)");
-    expect(coolingCurveText([pt(0, "75.0", "debut"), pt(30, "40.0", "point", "passage en cellule"), pt(95, "8.0", "fin")], row))
-      .toBe("12:00 75,0 °C → 12:30 40,0 °C (passage en cellule) → 13:35 8,0 °C · sous 10 °C en 1 h 35 (à 13:35)");
+    expect(
+      coolingCurveText(
+        [pt(0, "75.0", "debut"), pt(30, "40.0", "point", "passage en cellule"), pt(95, "8.0", "fin")],
+        row,
+      ),
+    ).toBe("12:00 75,0 °C → 12:30 40,0 °C (passage en cellule) → 13:35 8,0 °C · sous 10 °C en 1 h 35 (à 13:35)");
     expect(dangerExitText({ ...row, dangerMinutes: null, dangerExitAt: null })).toBe("jamais mesuré sous 10 °C");
   });
 });

@@ -16,7 +16,10 @@ export type GroupState = (typeof GROUP_STATE_CODES)[number];
 export const GROUP_SERVICE_CODES = ["dejeuner", "diner", "autre"] as const;
 export type GroupService = (typeof GROUP_SERVICE_CODES)[number];
 
-const amount = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/, "Montant invalide").nullable();
+const amount = z
+  .string()
+  .regex(/^\d{1,9}(\.\d{1,4})?$/, "Montant invalide")
+  .nullable();
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide");
 
 export const clubGroupSchema = z.object({
@@ -46,11 +49,24 @@ export const clubGroupSchema = z.object({
   divers20: amount.default(null),
   totalTtc: amount.default(null),
   /** Arrivées échelonnées (« GRP 1 : 24 PAX, arrivée 11h45, départ 13h15 »). */
-  arrivals: z.array(z.object({ pax: z.number().int().min(0).max(2000).nullable(), arrival: hhmm.nullable(), departure: hhmm.nullable() })).max(10).default([]),
+  arrivals: z
+    .array(
+      z.object({
+        pax: z.number().int().min(0).max(2000).nullable(),
+        arrival: hhmm.nullable(),
+        departure: hhmm.nullable(),
+      }),
+    )
+    .max(10)
+    .default([]),
   info: z.string().trim().max(2000).nullable().default(null),
   billing: z.string().trim().max(300).nullable().default(null),
   /** Dernière mise à jour annoncée par le Club (« MAJ le 15/12/26 »). */
-  sourceUpdatedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  sourceUpdatedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .default(null),
   /** Motif annoncé par le Club pour une modification (« AJOUT CAFÉ, MAJ TARIF »). */
   changeNote: z.string().trim().max(300).nullable().default(null),
 });
@@ -74,9 +90,37 @@ export function parseClubAmount(raw: string | null | undefined): string | null {
 
 /** Date du Club : « 16-Dec-2026 », « 04-Fev-2027 », « 15/12/26 », « mercredi 16 décembre 2026 » → AAAA-MM-JJ. */
 const MONTHS: Record<string, number> = {
-  jan: 1, janv: 1, janvier: 1, fev: 2, feb: 2, fevr: 2, fevrier: 2, mar: 3, mars: 3, avr: 4, apr: 4, avril: 4, mai: 5, may: 5,
-  jun: 6, juin: 6, jul: 7, juil: 7, juillet: 7, aou: 8, aug: 8, aout: 8, sep: 9, sept: 9, septembre: 9, oct: 10, octobre: 10,
-  nov: 11, novembre: 11, dec: 12, decembre: 12,
+  jan: 1,
+  janv: 1,
+  janvier: 1,
+  fev: 2,
+  feb: 2,
+  fevr: 2,
+  fevrier: 2,
+  mar: 3,
+  mars: 3,
+  avr: 4,
+  apr: 4,
+  avril: 4,
+  mai: 5,
+  may: 5,
+  jun: 6,
+  juin: 6,
+  jul: 7,
+  juil: 7,
+  juillet: 7,
+  aou: 8,
+  aug: 8,
+  aout: 8,
+  sep: 9,
+  sept: 9,
+  septembre: 9,
+  oct: 10,
+  octobre: 10,
+  nov: 11,
+  novembre: 11,
+  dec: 12,
+  decembre: 12,
 };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const iso = (y: number, m: number, d: number) => {
@@ -91,7 +135,10 @@ export function parseClubDate(raw: string | null | undefined): string | null {
   let m = /(\d{1,2})[-\s]([a-z]+)\.?[-\s](\d{4})/.exec(s);
   if (m && MONTHS[m[2]!]) return iso(Number(m[3]), MONTHS[m[2]!]!, Number(m[1]));
   m = /(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/.exec(s);
-  if (m) { const y = Number(m[3]); return iso(y < 100 ? 2000 + y : y, Number(m[2]), Number(m[1])); }
+  if (m) {
+    const y = Number(m[3]);
+    return iso(y < 100 ? 2000 + y : y, Number(m[2]), Number(m[1]));
+  }
   m = /(\d{4})-(\d{2})-(\d{2})/.exec(s);
   if (m) return iso(Number(m[1]), Number(m[2]), Number(m[3]));
   return null;
@@ -101,7 +148,8 @@ export function parseClubDate(raw: string | null | undefined): string | null {
 export function parseClubTime(raw: string | null | undefined): string | null {
   const m = /(\d{1,2})\s*[hH:]\s*(\d{2})?/.exec(raw ?? "");
   if (!m) return null;
-  const h = Number(m[1]), min = Number(m[2] ?? "0");
+  const h = Number(m[1]),
+    min = Number(m[2] ?? "0");
   if (h > 23 || min > 59) return null;
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
 }
@@ -125,7 +173,12 @@ export const paidPax = (g: Pick<ClubGroup, "pax" | "freePax">) => Math.max(0, g.
  * Total TTC recalculé (payants × prix + enfants payants × prix enfant + divers), pour contrôler celui du Club.
  * null si le prix par personne manque : jamais de total inventé.
  */
-export function computedTotal(g: Pick<ClubGroup, "pax" | "freePax" | "childPax" | "childFreePax" | "pricePerPax" | "childPrice" | "divers10" | "divers20">): Money | null {
+export function computedTotal(
+  g: Pick<
+    ClubGroup,
+    "pax" | "freePax" | "childPax" | "childFreePax" | "pricePerPax" | "childPrice" | "divers10" | "divers20"
+  >,
+): Money | null {
   if (g.pricePerPax === null) return null;
   let t = Money.of(g.pricePerPax).mul(paidPax(g));
   const kids = Math.max(0, g.childPax - g.childFreePax);
@@ -143,19 +196,43 @@ export function totalMismatch(g: ClubGroup): boolean | null {
 
 /** Champs suivis d'une lecture à l'autre, avec leur libellé (historique des changements). */
 export const TRACKED_FIELDS = [
-  ["day", "Date"], ["time", "Heure"], ["service", "Service"], ["state", "État"], ["pax", "Personnes"], ["freePax", "Gratuités"],
-  ["childPax", "Enfants"], ["menuTitle", "Formule"], ["menu", "Menu"], ["pricePerPax", "Prix par personne"], ["childPrice", "Prix enfant"],
-  ["divers10", "Divers TVA 10 %"], ["divers20", "Divers TVA 20 %"], ["totalTtc", "Total TTC"], ["arrivals", "Arrivées"], ["info", "Infos"],
+  ["day", "Date"],
+  ["time", "Heure"],
+  ["service", "Service"],
+  ["state", "État"],
+  ["pax", "Personnes"],
+  ["freePax", "Gratuités"],
+  ["childPax", "Enfants"],
+  ["menuTitle", "Formule"],
+  ["menu", "Menu"],
+  ["pricePerPax", "Prix par personne"],
+  ["childPrice", "Prix enfant"],
+  ["divers10", "Divers TVA 10 %"],
+  ["divers20", "Divers TVA 20 %"],
+  ["totalTtc", "Total TTC"],
+  ["arrivals", "Arrivées"],
+  ["info", "Infos"],
 ] as const satisfies readonly (readonly [keyof ClubGroup, string])[];
 
-export interface FieldChange { field: string; label: string; before: string | null; after: string | null }
+export interface FieldChange {
+  field: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+}
 
 const show = (k: keyof ClubGroup, v: unknown): string | null => {
   if (v === null || v === undefined || v === "") return null;
-  if (k === "arrivals") return (v as ClubGroup["arrivals"]).map((a) => `${a.pax ?? "?"} pers. ${a.arrival ?? "?"}${a.departure ? `→${a.departure}` : ""}`).join(" · ") || null;
+  if (k === "arrivals")
+    return (
+      (v as ClubGroup["arrivals"])
+        .map((a) => `${a.pax ?? "?"} pers. ${a.arrival ?? "?"}${a.departure ? `→${a.departure}` : ""}`)
+        .join(" · ") || null
+    );
   if (k === "state") return stateLabel(v as GroupState);
   if (k === "service") return serviceLabel(v as GroupService) || null;
-  if (["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k)) return Money.of(v as string).toFixed();
+  if (["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k))
+    return Money.of(v as string).toFixed();
   return String(v);
 };
 
@@ -163,16 +240,24 @@ const show = (k: keyof ClubGroup, v: unknown): string | null => {
 export function diffGroups(before: ClubGroup, after: ClubGroup): FieldChange[] {
   const out: FieldChange[] = [];
   for (const [k, label] of TRACKED_FIELDS) {
-    const a = show(k, before[k]), b = show(k, after[k]);
-    const same = ["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k) && a !== null && b !== null
-      ? toDecimal(a).equals(toDecimal(b)) : a === b;
+    const a = show(k, before[k]),
+      b = show(k, after[k]);
+    const same =
+      ["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k) && a !== null && b !== null
+        ? toDecimal(a).equals(toDecimal(b))
+        : a === b;
     if (!same) out.push({ field: k, label, before: a, after: b });
   }
   return out;
 }
 
 /** Ce que la lecture change pour ALTAIR. */
-export type GroupPlan = { kind: "create" } | { kind: "update"; changes: FieldChange[] } | { kind: "cancel" } | { kind: "restore"; changes: FieldChange[] } | { kind: "unchanged" };
+export type GroupPlan =
+  | { kind: "create" }
+  | { kind: "update"; changes: FieldChange[] }
+  | { kind: "cancel" }
+  | { kind: "restore"; changes: FieldChange[] }
+  | { kind: "unchanged" };
 export function planGroup(existing: ClubGroup | null, incoming: ClubGroup): GroupPlan {
   if (!existing) return { kind: "create" };
   if (incoming.state === "annulee" && existing.state !== "annulee") return { kind: "cancel" };
@@ -182,13 +267,16 @@ export function planGroup(existing: ClubGroup | null, incoming: ClubGroup): Grou
 }
 
 /** Couverts de groupe d'un jour, par service, pour le planning (annulés exclus). */
-export function coversByDay(groups: readonly Pick<ClubGroup, "day" | "service" | "pax" | "childPax" | "state">[]): Map<string, { midi: number; soir: number; groups: number }> {
+export function coversByDay(
+  groups: readonly Pick<ClubGroup, "day" | "service" | "pax" | "childPax" | "state">[],
+): Map<string, { midi: number; soir: number; groups: number }> {
   const m = new Map<string, { midi: number; soir: number; groups: number }>();
   for (const g of groups) {
     if (g.state === "annulee") continue;
     const cur = m.get(g.day) ?? { midi: 0, soir: 0, groups: 0 };
     const n = g.pax + g.childPax;
-    if (g.service === "diner") cur.soir += n; else cur.midi += n;
+    if (g.service === "diner") cur.soir += n;
+    else cur.midi += n;
     cur.groups += 1;
     m.set(g.day, cur);
   }

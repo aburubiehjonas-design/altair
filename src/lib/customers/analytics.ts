@@ -8,7 +8,12 @@ export const ANALYSIS_DAYS = 365;
 /** Un client « habitué » a au moins ce nombre de visites honorées (même seuil que le segment de campagne). */
 export const REGULAR_VISITS = 3;
 
-export interface VisitRow { customerId: string; day: string; status: string; covers: number }
+export interface VisitRow {
+  customerId: string;
+  day: string;
+  status: string;
+  covers: number;
+}
 
 const HONORED = new Set(["arrivee", "terminee"]);
 
@@ -19,7 +24,8 @@ export function shiftDay(iso: string, days: number): string {
 
 /** Les 12 mois civils qui se terminent par le mois de `today` (AAAA-MM), du plus ancien au plus récent. */
 export function lastMonths(today: string, n = 12): string[] {
-  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  const y = Number(today.slice(0, 4)),
+    m = Number(today.slice(5, 7)) - 1;
   return Array.from({ length: n }, (_, i) => {
     const d = new Date(Date.UTC(y, m - (n - 1 - i), 1));
     return d.toISOString().slice(0, 7);
@@ -27,7 +33,12 @@ export function lastMonths(today: string, n = 12): string[] {
 }
 
 export interface CustomerStats {
-  customerId: string; visits: number; visitsInWindow: number; firstVisit: string; lastVisit: string; coversInWindow: number;
+  customerId: string;
+  visits: number;
+  visitsInWindow: number;
+  firstVisit: string;
+  lastVisit: string;
+  coversInWindow: number;
 }
 
 export interface ClientAnalysis {
@@ -50,7 +61,11 @@ export interface ClientAnalysis {
   monthly: { month: string; newClients: number; returningClients: number; visits: number }[];
 }
 
-export function analyzeClients(rows: readonly VisitRow[], today: string, opts: { topN?: number; atRiskN?: number } = {}): ClientAnalysis {
+export function analyzeClients(
+  rows: readonly VisitRow[],
+  today: string,
+  opts: { topN?: number; atRiskN?: number } = {},
+): ClientAnalysis {
   const from = shiftDay(today, -(ANALYSIS_DAYS - 1));
   const past = rows.filter((r) => r.day <= today);
   const honored = past.filter((r) => HONORED.has(r.status)).sort((a, b) => a.day.localeCompare(b.day));
@@ -62,8 +77,12 @@ export function analyzeClients(rows: readonly VisitRow[], today: string, opts: {
     per.set(r.customerId, x);
   }
   const stats: CustomerStats[] = [...per.entries()].map(([customerId, x]) => ({
-    customerId, visits: x.days.length, visitsInWindow: x.days.filter((d) => d >= from).length,
-    firstVisit: x.days[0]!, lastVisit: x.days[x.days.length - 1]!, coversInWindow: x.coversInWindow,
+    customerId,
+    visits: x.days.length,
+    visitsInWindow: x.days.filter((d) => d >= from).length,
+    firstVisit: x.days[0]!,
+    lastVisit: x.days[x.days.length - 1]!,
+    coversInWindow: x.coversInWindow,
   }));
   const active = stats.filter((s) => s.visitsInWindow > 0);
   const gapsDays: number[] = [];
@@ -91,9 +110,18 @@ export function analyzeClients(rows: readonly VisitRow[], today: string, opts: {
     honoredInWindow: inWindow.filter((r) => HONORED.has(r.status)).length,
     noShowsInWindow: inWindow.filter((r) => r.status === "no_show").length,
     coversInWindow: active.reduce((a, s) => a + s.coversInWindow, 0),
-    atRisk: stats.filter((s) => s.visits >= REGULAR_VISITS && daysBetween(s.lastVisit, today) > INACTIVE_DAYS)
-      .sort((a, b) => b.lastVisit.localeCompare(a.lastVisit) || b.visits - a.visits).slice(0, opts.atRiskN ?? 50),
-    top: [...active].sort((a, b) => b.visitsInWindow - a.visitsInWindow || b.coversInWindow - a.coversInWindow || a.customerId.localeCompare(b.customerId)).slice(0, opts.topN ?? 20),
+    atRisk: stats
+      .filter((s) => s.visits >= REGULAR_VISITS && daysBetween(s.lastVisit, today) > INACTIVE_DAYS)
+      .sort((a, b) => b.lastVisit.localeCompare(a.lastVisit) || b.visits - a.visits)
+      .slice(0, opts.atRiskN ?? 50),
+    top: [...active]
+      .sort(
+        (a, b) =>
+          b.visitsInWindow - a.visitsInWindow ||
+          b.coversInWindow - a.coversInWindow ||
+          a.customerId.localeCompare(b.customerId),
+      )
+      .slice(0, opts.topN ?? 20),
     monthly,
   };
 }

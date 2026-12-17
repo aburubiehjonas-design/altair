@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { LeaveError, addLeaveAdjustment, deleteLeaveAdjustment, saveLeaveSettings } from "@/lib/services/leave";
+import { LeaveError, addLeaveAdjustment, deleteLeaveAdjustment, saveLeaveSettings } from "@/lib/services/team/leave";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -17,20 +17,34 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   try {
-    await saveLeaveSettings(s.ctx, { establishmentId: str(f, "establishmentId"), cpUnit: str(f, "cpUnit") as "ouvrables", overtimeAsRest: f.get("overtimeAsRest") === "on" });
+    await saveLeaveSettings(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      cpUnit: str(f, "cpUnit") as "ouvrables",
+      overtimeAsRest: f.get("overtimeAsRest") === "on",
+    });
     revalidatePath("/equipe/conges");
     return { status: "success", message: "Réglages enregistrés : les compteurs sont recalculés." };
-  } catch (e) { return fail(e); }
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function addAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    await addLeaveAdjustment(s.ctx, { employeeId: id, counter: str(f, "counter"), effectiveDate: str(f, "effectiveDate"), amount: str(f, "amount"), reason: str(f, "reason") });
+    await addLeaveAdjustment(s.ctx, {
+      employeeId: id,
+      counter: str(f, "counter"),
+      effectiveDate: str(f, "effectiveDate"),
+      amount: str(f, "amount"),
+      reason: str(f, "reason"),
+    });
     revalidatePath(`/equipe/conges/${id}`);
     return { status: "success", message: "Reprise enregistrée et compteur recalculé." };
-  } catch (e) { return fail(e); }
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function deleteAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -39,5 +53,7 @@ export async function deleteAdjustmentAction(_p: FormState, f: FormData): Promis
     await deleteLeaveAdjustment(s.ctx, str(f, "id"));
     revalidatePath(`/equipe/conges/${str(f, "employeeId")}`);
     return { status: "success", message: "Ligne supprimée." };
-  } catch (e) { return fail(e); }
+  } catch (e) {
+    return fail(e);
+  }
 }

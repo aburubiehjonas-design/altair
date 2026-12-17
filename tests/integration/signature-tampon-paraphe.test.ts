@@ -1,16 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
 import {
-  HrDocumentError, deleteEmployerSignature, deleteEmployerStamp, employerSignatureInfo, generateHrDocument, saveEmployerInitials, saveEmployerSignature, saveEmployerStamp, updateEmployer,
-} from "@/lib/services/hr-documents";
-import { saveMailSettings } from "@/lib/services/mail";
-import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/signatures";
-import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/planning-signatures";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
-import { loadAccessContext } from "@/lib/services/access";
+  HrDocumentError,
+  deleteEmployerSignature,
+  deleteEmployerStamp,
+  employerSignatureInfo,
+  generateHrDocument,
+  saveEmployerInitials,
+  saveEmployerSignature,
+  saveEmployerStamp,
+  updateEmployer,
+} from "@/lib/services/team/hr-documents";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
+import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -28,24 +36,69 @@ beforeAll(async () => {
   A = await makeTenant("Tampon");
   B = await makeTenant("Ailleurs");
   const co = await createCompany(A.ctx, { legalName: "Tampon Restauration SAS", legalForm: "SAS", siren: "123456789" });
-  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Tampon Paris", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" })).id;
-  await updateEmployer(A.ctx, est, { representativeName: "Jean DUPONT", representativeTitle: "Président", siret: "123 456 789 00007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
-  await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Tampon", appPassword: "abcd efgh ijkl mnop" }, "https://altair.test");
-  emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Léa", birthName: "Martin", email: "lea@test.local",
-    birthDate: "1995-03-01", addressLine: "2 rue Fictive", postalCode: "75000", city: "Paris",
-    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,5" } })).id;
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: co.id,
+      name: "Tampon Paris",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+    })
+  ).id;
+  await updateEmployer(A.ctx, est, {
+    representativeName: "Jean DUPONT",
+    representativeTitle: "Président",
+    siret: "123 456 789 00007",
+    addressLine: "1 rue Exemple",
+    postalCode: "75000",
+    city: "Paris",
+  });
+  await saveMailSettings(
+    A.ctx,
+    { address: "resto@gmail.com", senderName: "Tampon", appPassword: "abcd efgh ijkl mnop" },
+    "https://altair.test",
+  );
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      gender: "F",
+      firstName: "Léa",
+      birthName: "Martin",
+      email: "lea@test.local",
+      birthDate: "1995-03-01",
+      addressLine: "2 rue Fictive",
+      postalCode: "75000",
+      city: "Paris",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12,5",
+      },
+    })
+  ).id;
   const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp));
   contractId = c!.id;
   const g = await grantEmployeeAccess(A.ctx, emp);
   const s = await acceptInvite(g.token!, "MotDePasse-Lea-1", META);
   empCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Signataire de l'établissement (v0.286)", () => {
   it("paraphe automatique (« DUPONT Jean » → J.D.) puis modifiable, tampon PNG ou JPEG vérifié, réservé à team.manage, isolé", async () => {
     let info = await employerSignatureInfo(A.ctx, est);
-    expect(info).toMatchObject({ dataUrl: null, stampDataUrl: null, initials: "J.D.", initialsCustom: false, representativeName: "Jean DUPONT" });
+    expect(info).toMatchObject({
+      dataUrl: null,
+      stampDataUrl: null,
+      initials: "J.D.",
+      initialsCustom: false,
+      representativeName: "Jean DUPONT",
+    });
     await expect(saveEmployerInitials(as("chef"), est, "J.D.")).rejects.toThrow(PermissionDeniedError);
     await expect(saveEmployerInitials(A.ctx, est, "J.D.<script>")).rejects.toThrow(HrDocumentError);
     await saveEmployerInitials(A.ctx, est, "JD");
@@ -56,13 +109,20 @@ describe("Signataire de l'établissement (v0.286)", () => {
 
     await expect(saveEmployerStamp(A.ctx, est, "data:image/gif;base64,R0lGODlh")).rejects.toThrow(/PNG ou JPEG/);
     await expect(saveEmployerStamp(A.ctx, est, "data:image/png;base64,QUJD")).rejects.toThrow(/PNG ou JPEG/);
-    await expect(saveEmployerStamp(A.ctx, est, `data:image/png;base64,${Buffer.alloc(310 * 1024).toString("base64")}`)).rejects.toThrow(/300 Ko/);
+    await expect(
+      saveEmployerStamp(A.ctx, est, `data:image/png;base64,${Buffer.alloc(310 * 1024).toString("base64")}`),
+    ).rejects.toThrow(/300 Ko/);
     await saveEmployerStamp(A.ctx, est, JPEG_HEAD);
     expect((await employerSignatureInfo(A.ctx, est)).stampDataUrl).toMatch(/^data:image\/jpeg;base64,/);
     await saveEmployerStamp(A.ctx, est, testPngDataUrl(200, 90));
     expect((await employerSignatureInfo(A.ctx, est)).stampDataUrl).toMatch(/^data:image\/png;base64,/);
     await expect(employerSignatureInfo(B.ctx, est)).rejects.toThrow();
-    const actions = (await db.select({ a: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.org.id))).map((r) => r.a);
+    const actions = (
+      await db
+        .select({ a: schema.auditLog.action })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.organizationId, A.org.id))
+    ).map((r) => r.a);
     expect(actions).toEqual(expect.arrayContaining(["employer.initials_set", "employer.stamp_set"]));
   });
 
@@ -71,7 +131,12 @@ describe("Signataire de l'établissement (v0.286)", () => {
     const stamped = await generateHrDocument(A.ctx, emp, "attestation", null);
     expect(stamped.bytes.length).toBeGreaterThan(bare.bytes.length);
     await saveEmployerSignature(A.ctx, est, testPngDataUrl());
-    const signed = await generateHrDocument(A.ctx, emp, "attestation", null, undefined, { sigDx: "40", sigDy: "-10", stampDx: "-500", stampDy: "abc" });
+    const signed = await generateHrDocument(A.ctx, emp, "attestation", null, undefined, {
+      sigDx: "40",
+      sigDy: "-10",
+      stampDx: "-500",
+      stampDy: "abc",
+    });
     expect(signed.bytes.length).toBeGreaterThan(stamped.bytes.length);
     await deleteEmployerSignature(A.ctx, est);
     const info = await employerSignatureInfo(A.ctx, est);
@@ -93,22 +158,42 @@ describe("Signataire de l'établissement (v0.286)", () => {
 
 describe("Mentions employeur dans Administration › établissement (v0.286)", () => {
   it("le formulaire compact garde SIRET, APE et adresse de la fiche de l'établissement", async () => {
-    await updateEmployer(A.ctx, est, { representativeName: "Jean DUPONT", representativeTitle: "Président", urssaf: "URSSAF Île-de-France" }, undefined, { keepEstablishment: true });
+    await updateEmployer(
+      A.ctx,
+      est,
+      { representativeName: "Jean DUPONT", representativeTitle: "Président", urssaf: "URSSAF Île-de-France" },
+      undefined,
+      { keepEstablishment: true },
+    );
     const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
-    expect(e).toMatchObject({ siret: "12345678900007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
+    expect(e).toMatchObject({
+      siret: "12345678900007",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+    });
   });
 });
 
 describe("Mon planning › Ma signature (v0.286)", () => {
   it("tracée une fois, paraphe automatique modifiable, refaite ; signe un document en un clic depuis son compte", async () => {
     expect(await mySignatureOnFile(empCtx)).toBeNull();
-    await expect(saveMySignature(empCtx, { drawing: null, initials: "L.M." }, META)).rejects.toThrow(PlanningSignatureError);
+    await expect(saveMySignature(empCtx, { drawing: null, initials: "L.M." }, META)).rejects.toThrow(
+      PlanningSignatureError,
+    );
     await saveMySignature(empCtx, { drawing: testPngDataUrl(), initials: "" }, META);
-    expect(await mySignatureOnFile(empCtx)).toMatchObject({ initials: "L.M.", initialsCustom: false, autoInitials: "L.M." });
+    expect(await mySignatureOnFile(empCtx)).toMatchObject({
+      initials: "L.M.",
+      initialsCustom: false,
+      autoInitials: "L.M.",
+    });
     await saveMySignature(empCtx, { drawing: null, initials: "LM" }, META);
     expect(await mySignatureOnFile(empCtx)).toMatchObject({ initials: "LM", initialsCustom: true });
     await saveMySignature(empCtx, { drawing: testPngDataUrl(150, 60), initials: "LM" }, META);
-    const [row] = await db.select().from(schema.employeeSignatures).where(eq(schema.employeeSignatures.employeeId, emp));
+    const [row] = await db
+      .select()
+      .from(schema.employeeSignatures)
+      .where(eq(schema.employeeSignatures.employeeId, emp));
     expect(row!.ip).toBe(META.ip);
 
     const { id } = await requestSignature(A.ctx, emp, "contrat", contractId);
@@ -119,7 +204,10 @@ describe("Mon planning › Ma signature (v0.286)", () => {
     expect(r!.signedName).toBe("Léa Martin");
     expect(r!.drawnSignature!.length).toBe(row!.png.length);
     await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/déjà signé/);
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "signature.sign")));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "signature.sign")));
     expect(audit!.after).toMatchObject({ via: "espace", proof: "compte" });
   });
 });

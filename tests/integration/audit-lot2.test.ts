@@ -1,15 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchases";
-import { listAuditLog, rowHistory } from "@/lib/services/audit-journal";
-import { checkOneChain, lastChainCheck, runAuditChainChecks } from "@/lib/services/audit-chain";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { listAuditLog, rowHistory } from "@/lib/services/compliance/audit-journal";
+import { checkOneChain, lastChainCheck, runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 2 Base de données (v0.462, ADR-289) : historique d'une fiche et contrôle de la chaîne chaque nuit. Données fictives. */
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-beforeAll(async () => { await resetTestDatabase(); A = await makeTenant("Alpha"); B = await makeTenant("Beta"); });
-afterAll(async () => { await pool.end(); });
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Alpha");
+  B = await makeTenant("Beta");
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("historique d'une fiche", () => {
   it("créé par, dernière modification et lien vers le journal filtré sur cette fiche", async () => {
@@ -44,13 +50,22 @@ describe("contrôle de la chaîne chaque nuit", () => {
     const C = schema.auditChainChecks;
     const [prev] = await db.select().from(C).where(eq(C.organizationId, A.ctx.organizationId));
     // Le contrôle précédent avait vu une ligne plus loin que la fin actuelle (lignes supprimées à la fin).
-    await db.insert(C).values({ organizationId: A.ctx.organizationId, checkedAt: new Date("2026-12-16T03:00:00Z"), ok: true, lines: prev!.lines + 3,
-      lastSeq: (prev!.lastSeq ?? 0) + 3, lastHash: "x".repeat(64) });
+    await db.insert(C).values({
+      organizationId: A.ctx.organizationId,
+      checkedAt: new Date("2026-12-16T03:00:00Z"),
+      ok: true,
+      lines: prev!.lines + 3,
+      lastSeq: (prev!.lastSeq ?? 0) + 3,
+      lastHash: "x".repeat(64),
+    });
     const r = await runAuditChainChecks(new Date("2026-12-17T02:30:00Z"), { hour: 3 });
     expect(r.broken).toBe(1);
     const last = await lastChainCheck(A.ctx);
     expect(last).toMatchObject({ ok: false, reason: "dernières lignes supprimées depuis le contrôle précédent" });
-    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "journal_altere")));
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "journal_altere")));
     expect(notes).toHaveLength(1);
     expect((await lastChainCheck(B.ctx))!.ok).toBe(true);
   });
@@ -58,8 +73,19 @@ describe("contrôle de la chaîne chaque nuit", () => {
   it("dernière ligne vue réécrite : échec", async () => {
     const C = schema.auditChainChecks;
     await createSupplier(B.ctx, { name: "Fournisseur Beta" });
-    const [max] = (await db.execute<{ s: string }>(sql`SELECT max(chain_seq)::text AS s FROM audit_log WHERE chain_key = ${B.ctx.organizationId}`)).rows;
-    await db.insert(C).values({ organizationId: B.ctx.organizationId, checkedAt: new Date("2026-12-18T01:00:00Z"), ok: true, lines: 1, lastSeq: Number(max!.s), lastHash: "y".repeat(64) });
+    const [max] = (
+      await db.execute<{ s: string }>(
+        sql`SELECT max(chain_seq)::text AS s FROM audit_log WHERE chain_key = ${B.ctx.organizationId}`,
+      )
+    ).rows;
+    await db.insert(C).values({
+      organizationId: B.ctx.organizationId,
+      checkedAt: new Date("2026-12-18T01:00:00Z"),
+      ok: true,
+      lines: 1,
+      lastSeq: Number(max!.s),
+      lastHash: "y".repeat(64),
+    });
     const r = await checkOneChain(B.ctx.organizationId, new Date("2026-12-18T02:00:00Z"));
     expect(r).toMatchObject({ ok: false, reason: "fin de la chaîne réécrite depuis le contrôle précédent" });
   });

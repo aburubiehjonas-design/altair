@@ -3,15 +3,24 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ReviewError, assignReview, deleteReview, saveNote, saveReply, saveSettings } from "@/lib/services/reputation";
-import { ReputationPolicyError } from "@/lib/services/reputation-policy";
+import {
+  ReviewError,
+  assignReview,
+  deleteReview,
+  saveNote,
+  saveReply,
+  saveSettings,
+} from "@/lib/services/marketing/reputation";
+import { ReputationPolicyError } from "@/lib/services/marketing/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
 import { redirect } from "next/navigation";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReviewError || e instanceof ReputationPolicyError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ZodError)
+    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ReviewError || e instanceof ReputationPolicyError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[réputation]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -19,28 +28,50 @@ const refresh = () => revalidatePath("/reputation", "layout");
 
 export async function replyAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
-  try { await saveReply(s.ctx, str(f, "id"), str(f, "reply")); } catch (e) { return fail(e); }
+  try {
+    await saveReply(s.ctx, str(f, "id"), str(f, "reply"));
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
-  return { status: "success", message: str(f, "reply").trim() ? "Réponse enregistrée comme publiée." : "Réponse retirée." };
+  return {
+    status: "success",
+    message: str(f, "reply").trim() ? "Réponse enregistrée comme publiée." : "Réponse retirée.",
+  };
 }
 
 export async function noteAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
-  try { await saveNote(s.ctx, str(f, "id"), str(f, "note")); } catch (e) { return fail(e); }
+  try {
+    await saveNote(s.ctx, str(f, "id"), str(f, "note"));
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
   return { status: "success", message: "Note interne enregistrée." };
 }
 
 export async function deleteReviewAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
-  try { await deleteReview(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await deleteReview(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
   redirect("/reputation");
 }
 
 export async function settingsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
-  try { await saveSettings(s.ctx, str(f, "establishmentId"), { reviewUrl: str(f, "reviewUrl"), signature: str(f, "signature") }); } catch (e) { return fail(e); }
+  try {
+    await saveSettings(s.ctx, str(f, "establishmentId"), {
+      reviewUrl: str(f, "reviewUrl"),
+      signature: str(f, "signature"),
+    });
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
   return { status: "success", message: "Réglages enregistrés." };
 }
@@ -51,7 +82,11 @@ export async function assignReviewAction(_p: FormState, f: FormData): Promise<Fo
   const to = str(f, "to");
   // Retrait seulement sur demande explicite : « Transmettre » sans personne choisie ne doit rien effacer.
   if (!to) return { status: "error", message: "Choisissez la personne à qui transmettre l'avis." };
-  try { await assignReview(s.ctx, str(f, "id"), to === "moi" ? s.ctx.userId : to === "retirer" ? null : to); } catch (e) { return fail(e); }
+  try {
+    await assignReview(s.ctx, str(f, "id"), to === "moi" ? s.ctx.userId : to === "retirer" ? null : to);
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
   return { status: "success", message: to === "retirer" ? "Transmission retirée." : "Avis transmis." };
 }

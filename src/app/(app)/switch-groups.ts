@@ -1,9 +1,9 @@
 import "server-only";
 import type { SwitchGroup } from "@/components/shell/org-switcher";
 import { withoutTenant } from "@/lib/db/tenant";
-import { listUserOrganizations } from "@/lib/services/access";
-import { listSwitchTargets } from "@/lib/services/platform-admin";
-import { managedGroupNames } from "@/lib/services/establishment-groups";
+import { listUserOrganizations } from "@/lib/services/core/access";
+import { listSwitchTargets } from "@/lib/services/platform/platform-admin";
+import { managedGroupNames } from "@/lib/services/account/establishment-groups";
 
 type Org = { id: string; name: string; isDemo?: boolean };
 const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.name}${o.isDemo ? " (démo)" : ""}` }));
@@ -12,7 +12,11 @@ const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.n
  * Groupes du sélecteur sous le logo (v0.307). Compte ordinaire : ses sociétés. Équipe ALTAIR : ses sociétés, puis les
  * restaurants clients ; pendant une assistance, le client ouvert en tête, puis « Mon compte » pour revenir.
  */
-export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformAdmin: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {
+export async function organizationSwitchGroups(s: {
+  orgs: readonly Org[];
+  user: { id: string; platformAdmin: boolean };
+  assistance: { adminId: string } | null;
+}): Promise<SwitchGroup[]> {
   const teamId = s.assistance?.adminId ?? (s.user.platformAdmin ? s.user.id : null);
   if (!teamId) {
     // Gérant d'un groupe d'établissements (v0.343) : le nom du groupe au-dessus de ses restaurants.
@@ -25,12 +29,21 @@ export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: 
     s.assistance ? withoutTenant(() => listUserOrganizations(teamId)) : Promise.resolve(null),
   ]);
   const shown = new Set(s.orgs.map((o) => o.id));
-  const clients = targets.filter((t) => !shown.has(t.id)).map((t) => {
-    const others = t.establishments.filter((e) => e.trim().toLowerCase() !== t.name.trim().toLowerCase());
-    return { id: t.id, label: `${t.name}${others.length ? ` · ${others.join(", ")}` : ""}${t.available ? "" : " (indisponible)"}`, disabled: !t.available };
-  });
+  const clients = targets
+    .filter((t) => !shown.has(t.id))
+    .map((t) => {
+      const others = t.establishments.filter((e) => e.trim().toLowerCase() !== t.name.trim().toLowerCase());
+      return {
+        id: t.id,
+        label: `${t.name}${others.length ? ` · ${others.join(", ")}` : ""}${t.available ? "" : " (indisponible)"}`,
+        disabled: !t.available,
+      };
+    });
   const groups: SwitchGroup[] = s.assistance
-    ? [{ label: "Restaurant ouvert", options: own(s.orgs) }, { label: "Mon compte", options: own((mine ?? []).filter((o) => !shown.has(o.id))) }]
+    ? [
+        { label: "Restaurant ouvert", options: own(s.orgs) },
+        { label: "Mon compte", options: own((mine ?? []).filter((o) => !shown.has(o.id))) },
+      ]
     : [{ label: clients.length ? "Mon compte" : null, options: own(s.orgs) }];
   if (clients.length) groups.push({ label: "Clients ALTAIR", options: clients });
   return groups.filter((g) => g.options.length);

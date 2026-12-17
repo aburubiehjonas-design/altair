@@ -6,77 +6,95 @@ import { BASE, PW, pickBrasserie, setCentralPurchasing } from "../lib.mjs";
 /** Parcours e2e › Inscription et appareils : téléphone, ordinateur, tablette, Achats et HACCP appairés. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, owner, state }) {
   let e2eSupplier = state.e2eSupplier;
-  await step("inscription publique d'un restaurant : compte créé et activé tout de suite, accueil des modules, textes juridiques", async () => {
-    // Depuis v0.201 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
-    const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
-    await sql.connect();
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", colorScheme: "dark" });
-    try {
-      await sql.query("INSERT INTO platform_settings (id, signup_open) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET signup_open = true");
-      const email = `inscription.${Date.now()}@exemple.test`;
-      const p = await ctx.newPage();
-      await p.goto(BASE + "/login");
-      await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
-      await p.waitForURL(BASE + "/inscription");
-      // v0.348 : plus de choix de modules à l'inscription (écran de choix à la première connexion), SIRET en premier.
-      assert.equal(await p.locator('input[name="packs"]').count(), 0);
-      await p.locator("#siret").waitFor();
-      await p.fill("#companyName", "SAS Essai E2E");
-      await p.fill("#establishmentName", "Bistrot E2E");
-      await p.fill("#city", "Nantes");
-      await p.fill("#firstName", "Alex");
-      await p.fill("#lastName", "Essai");
-      await p.fill("#email", email);
-      await p.fill("#password", "InscriptionE2E-2026");
-      await p.fill("#confirm", "InscriptionE2E-2026");
-      await p.getByRole("checkbox", { name: /J.accepte les/ }).check();
-      await shot(p, "29c-inscription");
-      // Temps de saisie minimum (3 secondes) : un formulaire validé plus vite est refusé.
-      await p.waitForTimeout(3200);
-      await p.getByRole("button", { name: /Créer mon compte/ }).click();
-      await p.waitForURL((u) => u.pathname === "/");
-      const row = (await sql.query("SELECT count(*)::int AS n FROM email_outbox WHERE to_email = $1", [email])).rows[0];
-      assert.equal(row.n, 0, "aucun e-mail de confirmation");
-      const [u] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email])).rows;
-      assert.equal(u.email_verification_pending, false, "compte activé");
-      await p.goto(BASE + "/login/verification");
-      assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
-      await p.goto(BASE + "/");
-      // Première connexion : écran « Quels modules voulez-vous utiliser ? », rien de coché d'avance.
-      await p.locator("[data-module-chooser]").waitFor();
-      assert.equal(await p.locator('[data-module-chooser] input[name="packs"]:checked').count(), 0);
-      await shot(p, "29d-choix-modules");
-      await p.check('[data-choose-pack="haccp"] input');
-      await p.check('[data-choose-pack="achats"] input');
-      await p.getByRole("button", { name: "Commencer avec ces modules" }).click();
-      // L'écran de choix disparaît (la CI affiche aussi Finance et Pilotage : l'accueil peut être le centre de commande).
-      await p.locator("[data-module-chooser]").waitFor({ state: "detached" });
-      const [o] = (await sql.query("SELECT o.module_packs, o.modules_chosen_at IS NOT NULL AS chosen FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN users u ON u.id = m.user_id WHERE u.email = $1", [email])).rows;
-      assert.deepEqual(o.module_packs, ["haccp", "achats"]);
-      assert.equal(o.chosen, true);
-      // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
-      await p.locator("main h1").first().waitFor();
-      assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");
-      // Aucune donnée d'une autre organisation n'est visible.
-      await p.goto(BASE + "/fournisseurs");
-      assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
-      // Textes juridiques finaux (v0.412, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
-      for (const path of ["/mentions-legales", "/cgu", "/confidentialite", "/sous-traitance"]) {
-        await p.goto(BASE + path);
-        await p.locator("[data-legal-version]").waitFor();
-        assert.equal(await p.getByText("Projet de texte").count(), 0, `${path} : plus de bandeau projet`);
-        assert.ok(await p.locator('a[href="/mentions-legales"]').count(), `${path} : lien vers les mentions légales`);
+  await step(
+    "inscription publique d'un restaurant : compte créé et activé tout de suite, accueil des modules, textes juridiques",
+    async () => {
+      // Depuis v0.201 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
+      const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await sql.connect();
+      const ctx = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        locale: "fr-FR",
+        colorScheme: "dark",
+      });
+      try {
+        await sql.query(
+          "INSERT INTO platform_settings (id, signup_open) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET signup_open = true",
+        );
+        const email = `inscription.${Date.now()}@exemple.test`;
+        const p = await ctx.newPage();
+        await p.goto(BASE + "/login");
+        await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
+        await p.waitForURL(BASE + "/inscription");
+        // v0.348 : plus de choix de modules à l'inscription (écran de choix à la première connexion), SIRET en premier.
+        assert.equal(await p.locator('input[name="packs"]').count(), 0);
+        await p.locator("#siret").waitFor();
+        await p.fill("#companyName", "SAS Essai E2E");
+        await p.fill("#establishmentName", "Bistrot E2E");
+        await p.fill("#city", "Nantes");
+        await p.fill("#firstName", "Alex");
+        await p.fill("#lastName", "Essai");
+        await p.fill("#email", email);
+        await p.fill("#password", "InscriptionE2E-2026");
+        await p.fill("#confirm", "InscriptionE2E-2026");
+        await p.getByRole("checkbox", { name: /J.accepte les/ }).check();
+        await shot(p, "29c-inscription");
+        // Temps de saisie minimum (3 secondes) : un formulaire validé plus vite est refusé.
+        await p.waitForTimeout(3200);
+        await p.getByRole("button", { name: /Créer mon compte/ }).click();
+        await p.waitForURL((u) => u.pathname === "/");
+        const row = (await sql.query("SELECT count(*)::int AS n FROM email_outbox WHERE to_email = $1", [email]))
+          .rows[0];
+        assert.equal(row.n, 0, "aucun e-mail de confirmation");
+        const [u] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email])).rows;
+        assert.equal(u.email_verification_pending, false, "compte activé");
+        await p.goto(BASE + "/login/verification");
+        assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
+        await p.goto(BASE + "/");
+        // Première connexion : écran « Quels modules voulez-vous utiliser ? », rien de coché d'avance.
+        await p.locator("[data-module-chooser]").waitFor();
+        assert.equal(await p.locator('[data-module-chooser] input[name="packs"]:checked').count(), 0);
+        await shot(p, "29d-choix-modules");
+        await p.check('[data-choose-pack="haccp"] input');
+        await p.check('[data-choose-pack="achats"] input');
+        await p.getByRole("button", { name: "Commencer avec ces modules" }).click();
+        // L'écran de choix disparaît (la CI affiche aussi Finance et Pilotage : l'accueil peut être le centre de commande).
+        await p.locator("[data-module-chooser]").waitFor({ state: "detached" });
+        const [o] = (
+          await sql.query(
+            "SELECT o.module_packs, o.modules_chosen_at IS NOT NULL AS chosen FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN users u ON u.id = m.user_id WHERE u.email = $1",
+            [email],
+          )
+        ).rows;
+        assert.deepEqual(o.module_packs, ["haccp", "achats"]);
+        assert.equal(o.chosen, true);
+        // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
+        await p.locator("main h1").first().waitFor();
+        assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");
+        // Aucune donnée d'une autre organisation n'est visible.
+        await p.goto(BASE + "/fournisseurs");
+        assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
+        // Textes juridiques finaux (v0.412, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
+        for (const path of ["/mentions-legales", "/cgu", "/confidentialite", "/sous-traitance"]) {
+          await p.goto(BASE + path);
+          await p.locator("[data-legal-version]").waitFor();
+          assert.equal(await p.getByText("Projet de texte").count(), 0, `${path} : plus de bandeau projet`);
+          assert.ok(await p.locator('a[href="/mentions-legales"]').count(), `${path} : lien vers les mentions légales`);
+        }
+      } finally {
+        await sql.end();
+        await ctx.close();
       }
-    } finally {
-      await sql.end();
-      await ctx.close();
-    }
-  });
+    },
+  );
 
   await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
     const manifest = await owner.page.request.get(BASE + "/manifest.webmanifest");
     const m = await manifest.json();
-    assert.ok(m.icons.some((i) => i.sizes === "512x512"), "icône 512 px");
+    assert.ok(
+      m.icons.some((i) => i.sizes === "512x512"),
+      "icône 512 px",
+    );
     assert.equal((await owner.page.request.get(BASE + "/brand/apple-touch-icon.png")).status(), 200);
     const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
     const p = await ctx.newPage();
@@ -88,7 +106,11 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.locator('link[rel="apple-touch-icon"]').first().waitFor({ state: "attached" });
     const tabs = p.getByRole("navigation", { name: "Raccourcis" });
     await tabs.waitFor();
-    assert.equal(await p.getByText("Installez ALTAIR sur votre iPhone").count(), 0, "encadré d'installation retiré (porteur, 05/12/2026)");
+    assert.equal(
+      await p.getByText("Installez ALTAIR sur votre iPhone").count(),
+      0,
+      "encadré d'installation retiré (porteur, 05/12/2026)",
+    );
     // Onglets de la fonction Direction (lot 7) ; l'inventaire s'ouvre depuis le menu Stocks.
     await tabs.getByRole("link", { name: "Résultat" }).waitFor();
     assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);
@@ -99,7 +121,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
     await p.fill('[aria-label="Rechercher un produit"]', "Tomates E2E");
     const plus = p.getByRole("button", { name: "Ajouter 1 — Quantité Tomates E2E" });
-    await plus.click(); await plus.click();
+    await plus.click();
+    await plus.click();
     assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "2");
     await p.getByRole("button", { name: "Retirer 1 — Quantité Tomates E2E" }).click();
     assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
@@ -132,7 +155,10 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.locator("[data-cart-supplier]").first().waitFor();
       assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");
       assert.equal(await p.locator("[data-cart-day]").count(), 0, "jours fermés tant que le bouton n'est pas touché");
-      await p.evaluate(() => { for (const el of document.querySelectorAll("[data-cart-supplier] .truncate, [data-cart-summary] li .truncate")) el.textContent = "Fournisseur au nom vraiment très long pour vérifier la largeur du téléphone"; });
+      await p.evaluate(() => {
+        for (const el of document.querySelectorAll("[data-cart-supplier] .truncate, [data-cart-summary] li .truncate"))
+          el.textContent = "Fournisseur au nom vraiment très long pour vérifier la largeur du téléphone";
+      });
       await p.locator("[data-cart-date-button]").first().click();
       await p.locator('[data-cart-day][aria-pressed="true"]').first().waitFor();
       const overflow3 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -142,33 +168,43 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await ctx.close();
   });
 
-  await step("ordinateur : module Achats (menu en sections, panier à droite, date de livraison au panier, déclarations)", async () => {
-    const p = owner.page;
-    await p.goto(BASE + "/achats/catalogue");
-    const nav = p.getByRole("navigation", { name: "Navigation principale" });
-    await nav.locator("[data-nav-section]", { hasText: "Opérations" }).first().waitFor();
-    await nav.getByRole("link", { name: "Mercuriales" }).waitFor();
-    if (await p.locator("[data-catalog]").count()) {
-      await p.locator("[data-cart-aside]").getByText("Votre panier").waitFor();
-      await p.locator("[data-supplier-filter]").click();
-      await p.locator("[data-supplier-drawer]").getByText("Fournisseurs").first().waitFor();
-      await p.locator("[data-supplier-apply]").click();
-      await p.locator("[data-add]").first().click();
-      await p.locator("[data-cart-open]").click();
-      await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
-      // v0.301 : la date est un seul bouton ; il ouvre seulement les jours livrables, la date proposée y est sélectionnée.
-      const delivery = p.locator("[data-cart-delivery]").first();
-      await delivery.locator("[data-cart-date-button]").click();
-      await delivery.locator('[data-cart-day][aria-pressed="true"][data-ok="1"]').waitFor();
-      assert.equal(await delivery.locator('[data-cart-day][data-ok="0"]').count(), 0, "aucun jour impossible proposé");
-      await shot(p, "18a-panier-ordinateur");
-      await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
-      await p.locator("[data-catalog]").waitFor();
-    }
-    await p.goto(BASE + "/stocks/pertes");
-    await p.getByRole("heading", { name: "Déclarations" }).waitFor();
-    await p.locator("[data-status-tabs]").getByRole("link", { name: /DLC dépassée/ }).waitFor();
-  });
+  await step(
+    "ordinateur : module Achats (menu en sections, panier à droite, date de livraison au panier, déclarations)",
+    async () => {
+      const p = owner.page;
+      await p.goto(BASE + "/achats/catalogue");
+      const nav = p.getByRole("navigation", { name: "Navigation principale" });
+      await nav.locator("[data-nav-section]", { hasText: "Opérations" }).first().waitFor();
+      await nav.getByRole("link", { name: "Mercuriales" }).waitFor();
+      if (await p.locator("[data-catalog]").count()) {
+        await p.locator("[data-cart-aside]").getByText("Votre panier").waitFor();
+        await p.locator("[data-supplier-filter]").click();
+        await p.locator("[data-supplier-drawer]").getByText("Fournisseurs").first().waitFor();
+        await p.locator("[data-supplier-apply]").click();
+        await p.locator("[data-add]").first().click();
+        await p.locator("[data-cart-open]").click();
+        await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
+        // v0.301 : la date est un seul bouton ; il ouvre seulement les jours livrables, la date proposée y est sélectionnée.
+        const delivery = p.locator("[data-cart-delivery]").first();
+        await delivery.locator("[data-cart-date-button]").click();
+        await delivery.locator('[data-cart-day][aria-pressed="true"][data-ok="1"]').waitFor();
+        assert.equal(
+          await delivery.locator('[data-cart-day][data-ok="0"]').count(),
+          0,
+          "aucun jour impossible proposé",
+        );
+        await shot(p, "18a-panier-ordinateur");
+        await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
+        await p.locator("[data-catalog]").waitFor();
+      }
+      await p.goto(BASE + "/stocks/pertes");
+      await p.getByRole("heading", { name: "Déclarations" }).waitFor();
+      await p
+        .locator("[data-status-tabs]")
+        .getByRole("link", { name: /DLC dépassée/ })
+        .waitFor();
+    },
+  );
 
   await step("ordinateur : importer fournisseurs et articles (aperçu, import), bon de commande PDF", async () => {
     const p = owner.page;
@@ -176,19 +212,47 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.locator("[data-suppliers-import]").click();
     await p.getByRole("heading", { name: /Importer mes fournisseurs/ }).waitFor();
     await p.setInputFiles("#cat-files", [
-      { name: "fournisseurs.csv", mimeType: "text/csv", buffer: Buffer.from("Fournisseur;E-mail des commandes;Minimum de commande\nBoisson - Cave e2e;commandes@cave-e2e.example;150\n", "utf8") },
-      { name: "articles.csv", mimeType: "text/csv", buffer: Buffer.from("Nom du fournisseur;Nom;Code article;Prix HT;Conditionnement de facturation;Statut\nBoisson - Cave e2e;Eau e2e;E2E1;12;Colis x24;enabled\n", "utf8") },
+      {
+        name: "fournisseurs.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Fournisseur;E-mail des commandes;Minimum de commande\nBoisson - Cave e2e;commandes@cave-e2e.example;150\n",
+          "utf8",
+        ),
+      },
+      {
+        name: "articles.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Nom du fournisseur;Nom;Code article;Prix HT;Conditionnement de facturation;Statut\nBoisson - Cave e2e;Eau e2e;E2E1;12;Colis x24;enabled\n",
+          "utf8",
+        ),
+      },
       // Planning fournisseurs (v0.225) : règle « A/C · 15 h », franco, cas particulier, jours de livraison.
-      { name: "planning.csv", mimeType: "text/csv", buffer: Buffer.from("Groupe;Fournisseur;Commande;Franco;Cas particulier;Lun;Mar;Mer;Jeu;Ven;Sam;Dim\nBoisson;Boisson - Cave e2e;A/C · 15 h;150,00 € HT;Commande le samedi pour le lundi e2e;LIV;LIV;;;LIV;;\n", "utf8") },
+      {
+        name: "planning.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Groupe;Fournisseur;Commande;Franco;Cas particulier;Lun;Mar;Mer;Jeu;Ven;Sam;Dim\nBoisson;Boisson - Cave e2e;A/C · 15 h;150,00 € HT;Commande le samedi pour le lundi e2e;LIV;LIV;;;LIV;;\n",
+          "utf8",
+        ),
+      },
     ]);
     await p.locator("[data-catalogue-preview]").waitFor({ timeout: 20000 });
     await p.locator("[data-catalogue-row]", { hasText: "Cave e2e" }).waitFor();
-    await p.locator("[data-catalogue-row]", { hasText: "Cave e2e" }).locator("[data-catalogue-planning]").getByText("J+2 · avant 15 h").waitFor();
+    await p
+      .locator("[data-catalogue-row]", { hasText: "Cave e2e" })
+      .locator("[data-catalogue-planning]")
+      .getByText("J+2 · avant 15 h")
+      .waitFor();
     await p.locator("[data-catalogue-import]").click();
     await p.locator("[data-catalogue-done]").waitFor({ timeout: 60000 });
     await shot(p, "18b-import-fournisseurs");
     await p.goto(BASE + "/fournisseurs?vue=planning");
-    await p.locator('[data-planning-section="boisson"] [data-planning-row="Cave e2e"]').getByText("Commande le samedi pour le lundi e2e").waitFor();
+    await p
+      .locator('[data-planning-section="boisson"] [data-planning-row="Cave e2e"]')
+      .getByText("Commande le samedi pour le lundi e2e")
+      .waitFor();
     // v0.437 (Jonas 14/12) : recherche au fil de la frappe dans Fournisseurs, comme Commander (sans Entrée, par début de mot).
     await p.goto(BASE + "/fournisseurs");
     await p.locator("main [data-live-search]").pressSequentially("cav");
@@ -209,298 +273,394 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     }
   });
 
-  await step("tablette : module Achats (accueil, catalogue et panier, historique, réceptions, planning, mercuriales), récurrentes, import d'inventaire", async () => {
-    const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local");
-    await p.fill("#password", PW);
-    await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    // Module Achats autonome (v0.196, écrans refaits en v0.203) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
-    await p.goto(BASE + "/achats/accueil");
-    await p.locator("[data-purchasing-home]").waitFor();
-    await p.getByRole("heading", { name: "Bonjour." }).waitFor();
-    await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commande" }).waitFor();
-    await shot(p, "18b-achats-accueil-tablette");
-    await p.goto(BASE + "/achats/catalogue");
-    if (await p.locator("[data-catalog]").count()) {
-      await p.locator("[data-catalog-item] img").first().waitFor(); // image du produit mise automatiquement
-      await p.getByRole("button", { name: "Affichage en grille" }).click();
-      await p.getByRole("button", { name: "Affichage en liste" }).click();
-      await p.locator("[data-add]").first().click();
-      await p.locator("[data-cart-banner]").click();
-      await p.locator("[data-cart]").getByText("Mon panier").waitFor();
-      await p.locator("[data-cart-supplier]").first().waitFor();
-      await shot(p, "18c-panier-tablette");
-      await p.getByRole("button", { name: "Brouillon" }).click();
-      await p.locator("[data-cart-done]").waitFor();
-      await p.locator("[data-cart-done]").getByText("Brouillon").first().waitFor();
-    } else await p.getByText("Aucun produit à commander").waitFor();
-    await p.goto(BASE + "/achats/commandes");
-    await p.locator("[data-status-tabs]").getByRole("link", { name: /Brouillons/ }).waitFor();
-    await shot(p, "18d-historique-commandes-tablette");
-    await p.goto(BASE + "/achats/receptions");
-    await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
-    await shot(p, "18e-receptions-tablette");
-    // v0.337 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
-    await setCentralPurchasing(false);
-    try {
-      for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif", "/achats/reglages", "/stocks/produits/nouveau"]) {
-        await p.goto(BASE + path);
-        assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0, `${path} ouvert au restaurant`);
-      }
+  await step(
+    "tablette : module Achats (accueil, catalogue et panier, historique, réceptions, planning, mercuriales), récurrentes, import d'inventaire",
+    async () => {
+      const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      // Module Achats autonome (v0.196, écrans refaits en v0.203) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
       await p.goto(BASE + "/achats/accueil");
-      assert.ok(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"]').count() > 0, "mercuriales et fournisseurs proposés au restaurant");
-      // Lot Achats 1 (v0.407) : tableau de bord des achats ouvert au restaurant, chiffres traçables, jamais de 0 inventé.
-      await p.goto(BASE + "/achats/tableau-de-bord");
-      await p.getByRole("heading", { name: "Tableau de bord des achats" }).waitFor();
-      await p.locator('[data-figure="purchases_week"]').waitFor();
-      await p.locator('[data-figure="purchases_month"]').waitFor();
-      await p.locator("[data-months]").waitFor();
-      await shot(p, "18f-tableau-de-bord-achats");
-    } finally { await setCentralPurchasing(true); }
-    assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
-    await p.goto(BASE + "/achats/demandes-de-prix");
-    await p.waitForURL(/\/achats\/commandes$/);
-    await p.goto(BASE + "/achats/commandes/recurrentes");
-    await p.getByRole("heading", { name: "Commandes récurrentes" }).waitFor();
-    // Import d'inventaire : CSV en grammes, converti en kilos dans l'aperçu ; rien n'est écrit avant la confirmation.
-    await p.goto(BASE + "/stocks/inventaires/importer");
-    await p.setInputFiles("#i-file", { name: "inventaire-e2e.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Quantité;Unité\nTomates E2E;2500;g\n", "utf8") });
-    await p.click("button:has-text('Lire le fichier')");
-    await p.locator("[data-import-preview]").waitFor();
-    await p.getByText("Unité convertie").first().waitFor();
-    await p.getByText("2,5 kg").first().waitFor();
-    await shot(p, "18h-import-inventaire");
-    await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
-    await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
-    await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
-    await p.click("button:has-text('Supprimer ce brouillon')");
-    await p.waitForURL(/\/stocks\/inventaires$/);
-    await ctx.close();
-  });
+      await p.locator("[data-purchasing-home]").waitFor();
+      await p.getByRole("heading", { name: "Bonjour." }).waitFor();
+      await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commande" }).waitFor();
+      await shot(p, "18b-achats-accueil-tablette");
+      await p.goto(BASE + "/achats/catalogue");
+      if (await p.locator("[data-catalog]").count()) {
+        await p.locator("[data-catalog-item] img").first().waitFor(); // image du produit mise automatiquement
+        await p.getByRole("button", { name: "Affichage en grille" }).click();
+        await p.getByRole("button", { name: "Affichage en liste" }).click();
+        await p.locator("[data-add]").first().click();
+        await p.locator("[data-cart-banner]").click();
+        await p.locator("[data-cart]").getByText("Mon panier").waitFor();
+        await p.locator("[data-cart-supplier]").first().waitFor();
+        await shot(p, "18c-panier-tablette");
+        await p.getByRole("button", { name: "Brouillon" }).click();
+        await p.locator("[data-cart-done]").waitFor();
+        await p.locator("[data-cart-done]").getByText("Brouillon").first().waitFor();
+      } else await p.getByText("Aucun produit à commander").waitFor();
+      await p.goto(BASE + "/achats/commandes");
+      await p
+        .locator("[data-status-tabs]")
+        .getByRole("link", { name: /Brouillons/ })
+        .waitFor();
+      await shot(p, "18d-historique-commandes-tablette");
+      await p.goto(BASE + "/achats/receptions");
+      await p
+        .locator("[data-status-tabs]")
+        .getByRole("link", { name: /À recevoir/ })
+        .waitFor();
+      await shot(p, "18e-receptions-tablette");
+      // v0.337 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
+      await setCentralPurchasing(false);
+      try {
+        for (const path of [
+          "/fournisseurs?vue=planning",
+          "/achats/mercuriales",
+          "/achats/comparatif",
+          "/achats/reglages",
+          "/stocks/produits/nouveau",
+        ]) {
+          await p.goto(BASE + path);
+          assert.equal(
+            await p.getByRole("heading", { name: "Page introuvable" }).count(),
+            0,
+            `${path} ouvert au restaurant`,
+          );
+        }
+        await p.goto(BASE + "/achats/accueil");
+        assert.ok(
+          (await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"]').count()) > 0,
+          "mercuriales et fournisseurs proposés au restaurant",
+        );
+        // Lot Achats 1 (v0.407) : tableau de bord des achats ouvert au restaurant, chiffres traçables, jamais de 0 inventé.
+        await p.goto(BASE + "/achats/tableau-de-bord");
+        await p.getByRole("heading", { name: "Tableau de bord des achats" }).waitFor();
+        await p.locator('[data-figure="purchases_week"]').waitFor();
+        await p.locator('[data-figure="purchases_month"]').waitFor();
+        await p.locator("[data-months]").waitFor();
+        await shot(p, "18f-tableau-de-bord-achats");
+      } finally {
+        await setCentralPurchasing(true);
+      }
+      assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
+      await p.goto(BASE + "/achats/demandes-de-prix");
+      await p.waitForURL(/\/achats\/commandes$/);
+      await p.goto(BASE + "/achats/commandes/recurrentes");
+      await p.getByRole("heading", { name: "Commandes récurrentes" }).waitFor();
+      // Import d'inventaire : CSV en grammes, converti en kilos dans l'aperçu ; rien n'est écrit avant la confirmation.
+      await p.goto(BASE + "/stocks/inventaires/importer");
+      await p.setInputFiles("#i-file", {
+        name: "inventaire-e2e.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Désignation;Quantité;Unité\nTomates E2E;2500;g\n", "utf8"),
+      });
+      await p.click("button:has-text('Lire le fichier')");
+      await p.locator("[data-import-preview]").waitFor();
+      await p.getByText("Unité convertie").first().waitFor();
+      await p.getByText("2,5 kg").first().waitFor();
+      await shot(p, "18h-import-inventaire");
+      await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
+      await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
+      await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
+      await p.click("button:has-text('Supprimer ce brouillon')");
+      await p.waitForURL(/\/stocks\/inventaires$/);
+      await ctx.close();
+    },
+  );
 
-  await step("téléphone : module Achats, onglets du bas du module, catalogue en cartes, réceptions par date", async () => {
-    const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    await p.goto(BASE + "/achats/catalogue");
-    const tabs = p.locator('nav[aria-label="Module Achats"]');
-    for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
-    await tabs.locator("[data-module-more]").getByText("Plus").waitFor(); // UX-02 : « Plus » ouvre le menu
-    await shot(p, "18i-commander-telephone");
-    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
-    await tabs.getByRole("link", { name: "Réception" }).click();
-    await p.waitForURL(/\/achats\/receptions/);
-    await shot(p, "18j-receptions-telephone");
-    await tabs.getByRole("link", { name: "Inventaire" }).click();
-    await p.waitForURL(/\/stocks\/inventaires/);
-    await p.locator("[data-status-tabs]").getByRole("link", { name: /Terminés/ }).waitFor();
-    await shot(p, "18k-inventaires-telephone");
-    await tabs.getByRole("link", { name: "Recettes" }).click();
-    await p.waitForURL(/\/menus/);
-    await p.locator("[data-recipe-cards]").waitFor();
-    await shot(p, "18l-recettes-telephone");
-    await tabs.getByRole("link", { name: "Achats" }).click();
-    await p.waitForURL(/\/achats\/accueil/);
-    await ctx.close();
-  });
+  await step(
+    "téléphone : module Achats, onglets du bas du module, catalogue en cartes, réceptions par date",
+    async () => {
+      const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      await p.goto(BASE + "/achats/catalogue");
+      const tabs = p.locator('nav[aria-label="Module Achats"]');
+      for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Recettes"])
+        await tabs.getByRole("link", { name }).waitFor();
+      await tabs.locator("[data-module-more]").getByText("Plus").waitFor(); // UX-02 : « Plus » ouvre le menu
+      await shot(p, "18i-commander-telephone");
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
+      await tabs.getByRole("link", { name: "Réception" }).click();
+      await p.waitForURL(/\/achats\/receptions/);
+      await shot(p, "18j-receptions-telephone");
+      await tabs.getByRole("link", { name: "Inventaire" }).click();
+      await p.waitForURL(/\/stocks\/inventaires/);
+      await p
+        .locator("[data-status-tabs]")
+        .getByRole("link", { name: /Terminés/ })
+        .waitFor();
+      await shot(p, "18k-inventaires-telephone");
+      await tabs.getByRole("link", { name: "Recettes" }).click();
+      await p.waitForURL(/\/menus/);
+      await p.locator("[data-recipe-cards]").waitFor();
+      await shot(p, "18l-recettes-telephone");
+      await tabs.getByRole("link", { name: "Achats" }).click();
+      await p.waitForURL(/\/achats\/accueil/);
+      await ctx.close();
+    },
+  );
 
-  await step("HACCP sur téléphone : tournée des températures, hors plage avec action corrective, contrôle à réception", async () => {
-    const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    await p.goto(BASE + "/haccp/releves");
-    await pickBrasserie(p);
-    // Case « Sonde connectée » (v0.328) : sans sonde reliée, le relevé reste en « Manuel » par défaut et l'option l'explique.
-    const modes = p.getByRole("radiogroup", { name: "Mode de relevé Frigo cuisine (démo)" });
-    assert.equal(await modes.getByRole("radio", { name: "Manuel" }).getAttribute("aria-checked"), "true");
-    await modes.getByRole("radio", { name: "Sonde connectée" }).click();
-    await p.getByText("Aucune sonde connectée reliée à cet équipement").first().waitFor();
-    await modes.getByRole("radio", { name: "Manuel" }).click();
-    await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
-    await p.getByText("Hors plage : que faites-vous ?").waitFor();
-    // Clavier de l'iPhone sans touche « − » : le signe est déjà dans le champ du congélateur et y reste (v0.244).
-    assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−");
-    await p.getByLabel("Température Congélateur (démo)").fill("19");
-    assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−19");
-    await p.click("button:has-text('Enregistrer les relevés')");
-    assert.equal(await p.getByText(/relevés? enregistrés?/).count(), 0, "bloqué tant que l'action corrective manque");
-    await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
-    await p.click("button:has-text('Enregistrer les relevés')");
-    await p.getByText("2 relevés enregistrés, dont 1 hors plage : action corrective ouverte et responsables prévenus.").waitFor();
-    const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
-    assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
-    await shot(p, "40-haccp-releves-mobile");
-    await p.goto(BASE + "/haccp/temperatures?e=all&nc=1");
-    await p.getByText("Hors plage", { exact: true }).first().waitFor();
-    await p.goto(BASE + "/haccp/temperatures?e=all");
-    await p.getByText("−19 °C").first().waitFor();
-    await p.goto(BASE + "/haccp/receptions/nouvelle");
-    // Réception en 2 étapes (v0.350) : fournisseur, catégories, état, puis une température par catégorie, sans produit.
-    await p.selectOption("#rc-sup", "__nouveau");
-    await p.getByLabel("Nom du nouveau fournisseur").fill("Marée fictive");
-    await p.fill("#rc-bl", "BL-E2E-1");
-    await p.click("button[aria-pressed]:has-text('Frais')");
-    await p.click("button[aria-pressed]:has-text('Sec')");
-    await p.click("button[aria-pressed]:has-text('Conforme') >> nth=0");
-    await shot(p, "41a-haccp-reception-etape1-mobile");
-    await p.click("button:has-text('Étape suivante')");
-    await p.fill("#rc-t-frais", "7");
-    await p.getByText("Trop chaud : livraison non conforme.").waitFor();
-    await p.click("button:has-text('Refuser la livraison')");
-    await p.fill("#rc-ac-2", "Produit refusé, repris par le livreur");
-    await p.check("[data-reception-done]");
-    await p.click("button[type=submit]:has-text('Valider')");
-    await p.waitForURL(/\/haccp\/receptions\/[0-9a-f-]+\?ok=1/);
-    await p.getByText("Livraison refusée").waitFor();
-    await shot(p, "41-haccp-reception-mobile");
-    await p.goto(BASE + "/haccp/laboratoire");
-    await p.getByText("Noter un passage").first().waitFor();
-    // HACCP-001 (audit v0.410) : sur téléphone, l'accueil HACCP tient en un écran (tâche du moment, modules, le reste replié).
-    await p.goto(BASE + "/haccp");
-    await p.locator("[data-module-tile]").first().waitFor();
-    assert.equal(await p.getByText("État des enregistrements").isVisible(), false, "accueil HACCP téléphone : tableau détaillé réservé à l'ordinateur");
-    assert.equal(await p.locator("nav[aria-label='Sections HACCP']").isVisible(), false, "accueil HACCP téléphone : pas d'onglets en haut");
-    await p.locator("[data-more-phone] summary").waitFor();
-    const words = await p.evaluate(() => document.querySelector("main").innerText.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length);
-    assert.ok(words <= 150, `accueil HACCP téléphone : ${words} mots (150 au plus)`);
-    await ctx.close();
-  });
-
-  await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'établissement, sans code ni salarié", async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    await p.goto(BASE + "/haccp");
-    await pickBrasserie(p);
-    await p.locator("[data-module-tile]").first().waitFor();
-    assert.equal(await p.locator("[data-module-tile]").count(), 6);
-    const est = new URL(p.url()).searchParams.get("e");
-    await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
-    await p.fill('input[name="name"]', "Téléphone cuisine (e2e)");
-    await p.click("button:has-text(\"Créer le code d'appairage\")");
-    const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
-    await shot(p, "74-haccp-appareils");
-    await ctx.close();
-
-    const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const m = await phone.newPage();
-    await m.goto(BASE + "/tablette?code=" + code);
-    await m.click("button:has-text(\"Appairer l'appareil\")");
-    // Aucun code ni nom à choisir : l'accueil HACCP s'ouvre directement.
-    await m.waitForURL(/\/haccp$/);
-    await m.locator("[data-tablet-home]").waitFor();
-    assert.equal(await m.locator("[data-module-tile]").count(), 6);
-    const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
-    await shot(m, "75-haccp-telephone-direct");
-    // Le reste d'ALTAIR reste fermé sur cet appareil.
-    await m.goto(BASE + "/equipe");
-    await m.waitForURL(/\/haccp$/);
-    await m.goto(BASE + "/tablette");
-    await m.waitForURL(/\/haccp$/);
-    await m.goto(BASE + "/haccp/appareils"); await m.waitForURL(/\/haccp$/);
-    // v0.267 : l'application d'un autre module demande sa propre connexion (icône séparée sur le même téléphone).
-    for (const other of ["/achats/accueil", "/pointeuse"]) { await m.goto(BASE + other); await m.waitForURL(new RegExp(`/login\\?suite=${encodeURIComponent(other)}$`)); }
-    if (await m.locator('a[href^="/achats"], a[href^="/pointeuse"], a[href^="/taches"], a[href^="/maintenance"], a[href="/haccp/appareils"]').count()) throw new Error("Tablette HACCP : lien vers un autre module");
-    await phone.close();
-  });
-
-  await step("Achats : une page « Tablettes et téléphones », l'appareil lié s'ouvre directement sur les achats ; l'ancienne page générale renvoie au module", async () => {
-    const ctx = await browser.newContext({ locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    await p.goto(BASE + "/tablettes");
-    await p.waitForURL(/\/haccp\/appareils/);
-    await p.goto(BASE + "/achats/appareils");
-    await pickBrasserie(p);
-    await p.fill('input[name="name"]', "Réserve (e2e)");
-    await p.click("button:has-text(\"Créer le code d'appairage\")");
-    const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
-    await ctx.close();
-
-    const tab = await browser.newContext({ ...devices["iPad Mini"], locale: "fr-FR" });
-    const m = await tab.newPage();
-    await m.goto(BASE + "/tablette?code=" + code);
-    await m.click("button:has-text(\"Appairer l'appareil\")");
-    await m.waitForURL(/\/achats\/accueil$/);
-    await m.locator('[data-tablet="achats"]').waitFor();
-    await shot(m, "75b-achats-tablette-direct");
-    await m.goto(BASE + "/equipe");
-    await m.waitForURL(/\/achats\/accueil$/);
-    await m.goto(BASE + "/haccp");
-    await m.waitForURL(/\/login\?suite=%2Fhaccp$/);
-    // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.213).
-    await m.goto(BASE + "/achats/appareils");
-    await m.waitForURL(/\/achats\/accueil$/);
-    await m.goto(BASE + "/pointeuse");
-    await m.waitForURL(/\/login\?suite=%2Fpointeuse$/);
-    await m.goto(BASE + "/achats/accueil");
-    if (await m.locator('a[href="/achats/appareils"], a[href^="/haccp"], a[href^="/pointeuse"], a[href^="/planning"], a[href^="/equipe"]').count()) throw new Error("Tablette Achats : lien vers un autre module");
-    await tab.close();
-  });
-
-  await step("même téléphone appairé en Achats puis en HACCP : chaque module garde son appairage (v0.253)", async () => {
-    const ctx = await browser.newContext({ locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    const newCode = async (url, name) => {
-      await p.goto(BASE + url);
+  await step(
+    "HACCP sur téléphone : tournée des températures, hors plage avec action corrective, contrôle à réception",
+    async () => {
+      const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      await p.goto(BASE + "/haccp/releves");
       await pickBrasserie(p);
-      await p.fill('input[name="name"]', name);
-      await p.click("button:has-text(\"Créer le code d'appairage\")");
-      return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
-    };
-    const achatsCode = await newCode("/achats/appareils", "Téléphone double Achats (e2e)");
-    const haccpCode = await newCode("/haccp/appareils", "Téléphone double HACCP (e2e)");
-    await ctx.close();
+      // Case « Sonde connectée » (v0.328) : sans sonde reliée, le relevé reste en « Manuel » par défaut et l'option l'explique.
+      const modes = p.getByRole("radiogroup", { name: "Mode de relevé Frigo cuisine (démo)" });
+      assert.equal(await modes.getByRole("radio", { name: "Manuel" }).getAttribute("aria-checked"), "true");
+      await modes.getByRole("radio", { name: "Sonde connectée" }).click();
+      await p.getByText("Aucune sonde connectée reliée à cet équipement").first().waitFor();
+      await modes.getByRole("radio", { name: "Manuel" }).click();
+      await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
+      await p.getByText("Hors plage : que faites-vous ?").waitFor();
+      // Clavier de l'iPhone sans touche « − » : le signe est déjà dans le champ du congélateur et y reste (v0.244).
+      assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−");
+      await p.getByLabel("Température Congélateur (démo)").fill("19");
+      assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−19");
+      await p.click("button:has-text('Enregistrer les relevés')");
+      assert.equal(await p.getByText(/relevés? enregistrés?/).count(), 0, "bloqué tant que l'action corrective manque");
+      await p
+        .getByLabel("Action corrective Frigo cuisine (démo)")
+        .fill("Porte mal fermée : refermée, contrôle refait 30 min après");
+      await p.click("button:has-text('Enregistrer les relevés')");
+      await p
+        .getByText("2 relevés enregistrés, dont 1 hors plage : action corrective ouverte et responsables prévenus.")
+        .waitFor();
+      const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
+      await shot(p, "40-haccp-releves-mobile");
+      await p.goto(BASE + "/haccp/temperatures?e=all&nc=1");
+      await p.getByText("Hors plage", { exact: true }).first().waitFor();
+      await p.goto(BASE + "/haccp/temperatures?e=all");
+      await p.getByText("−19 °C").first().waitFor();
+      await p.goto(BASE + "/haccp/receptions/nouvelle");
+      // Réception en 2 étapes (v0.350) : fournisseur, catégories, état, puis une température par catégorie, sans produit.
+      await p.selectOption("#rc-sup", "__nouveau");
+      await p.getByLabel("Nom du nouveau fournisseur").fill("Marée fictive");
+      await p.fill("#rc-bl", "BL-E2E-1");
+      await p.click("button[aria-pressed]:has-text('Frais')");
+      await p.click("button[aria-pressed]:has-text('Sec')");
+      await p.click("button[aria-pressed]:has-text('Conforme') >> nth=0");
+      await shot(p, "41a-haccp-reception-etape1-mobile");
+      await p.click("button:has-text('Étape suivante')");
+      await p.fill("#rc-t-frais", "7");
+      await p.getByText("Trop chaud : livraison non conforme.").waitFor();
+      await p.click("button:has-text('Refuser la livraison')");
+      await p.fill("#rc-ac-2", "Produit refusé, repris par le livreur");
+      await p.check("[data-reception-done]");
+      await p.click("button[type=submit]:has-text('Valider')");
+      await p.waitForURL(/\/haccp\/receptions\/[0-9a-f-]+\?ok=1/);
+      await p.getByText("Livraison refusée").waitFor();
+      await shot(p, "41-haccp-reception-mobile");
+      await p.goto(BASE + "/haccp/laboratoire");
+      await p.getByText("Noter un passage").first().waitFor();
+      // HACCP-001 (audit v0.410) : sur téléphone, l'accueil HACCP tient en un écran (tâche du moment, modules, le reste replié).
+      await p.goto(BASE + "/haccp");
+      await p.locator("[data-module-tile]").first().waitFor();
+      assert.equal(
+        await p.getByText("État des enregistrements").isVisible(),
+        false,
+        "accueil HACCP téléphone : tableau détaillé réservé à l'ordinateur",
+      );
+      assert.equal(
+        await p.locator("nav[aria-label='Sections HACCP']").isVisible(),
+        false,
+        "accueil HACCP téléphone : pas d'onglets en haut",
+      );
+      await p.locator("[data-more-phone] summary").waitFor();
+      const words = await p.evaluate(
+        () =>
+          document
+            .querySelector("main")
+            .innerText.split(/\s+/)
+            .filter((w) => /\p{L}|\d/u.test(w)).length,
+      );
+      assert.ok(words <= 150, `accueil HACCP téléphone : ${words} mots (150 au plus)`);
+      await ctx.close();
+    },
+  );
 
-    const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const m = await phone.newPage();
-    await m.goto(BASE + "/tablette?code=" + achatsCode);
-    await m.click("button:has-text(\"Appairer l'appareil\")");
-    await m.waitForURL(/\/achats\/accueil$/);
-    // QR code HACCP scanné ensuite : le formulaire s'affiche (avant : retour direct sur Achats).
-    await m.goto(BASE + "/tablette?code=" + haccpCode);
-    await m.click("button:has-text(\"Appairer l'appareil\")");
-    await m.waitForURL(/\/haccp$/);
-    await m.locator("[data-tablet-home]").waitFor();
-    assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
-    // v0.258 puis UX-14 (v0.475) : zoom impossible sur un appareil appairé (rendu au site dans le navigateur).
-    const vp = await m.locator('meta[name="viewport"]').getAttribute("content");
-    assert.match(vp, /maximum-scale=1/); assert.match(vp, /user-scalable=no/);
-    assert.equal(await m.evaluate(() => getComputedStyle(document.documentElement).touchAction), "manipulation");
-    // Les deux modules restent ouverts, chacun sur sa page ; le reste d'ALTAIR reste fermé.
-    await m.goto(BASE + "/achats/accueil");
-    await m.locator('[data-tablet="achats"]').waitFor();
-    await m.goto(BASE + "/haccp");
-    await m.locator("[data-tablet-home]").waitFor();
-    await m.goto(BASE + "/equipe");
-    await m.waitForURL(/\/(haccp|achats\/accueil)$/);
-    // v0.267 : sur ce même téléphone appairé, l'application Mon planning a sa propre connexion et y revient.
-    await m.goto(BASE + "/mon-planning");
-    await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
-    await m.fill("#email", "demo.direction@altair.local"); await m.fill("#password", PW); await m.click("button[type=submit]");
-    await m.waitForURL(/\/mon-planning$/);
-    await m.goto(BASE + "/haccp");
-    await m.locator("[data-tablet-home]").waitFor();
-    await m.goto(BASE + "/mon-planning");
-    await m.click('button[aria-label="Se déconnecter"]:visible');
-    await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
-    await phone.close();
-  });
+  await step(
+    "HACCP : téléphone appairé qui ouvre directement l'HACCP de l'établissement, sans code ni salarié",
+    async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      await p.goto(BASE + "/haccp");
+      await pickBrasserie(p);
+      await p.locator("[data-module-tile]").first().waitFor();
+      assert.equal(await p.locator("[data-module-tile]").count(), 6);
+      const est = new URL(p.url()).searchParams.get("e");
+      await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
+      await p.fill('input[name="name"]', "Téléphone cuisine (e2e)");
+      await p.click('button:has-text("Créer le code d\'appairage")');
+      const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+      await shot(p, "74-haccp-appareils");
+      await ctx.close();
+
+      const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+      const m = await phone.newPage();
+      await m.goto(BASE + "/tablette?code=" + code);
+      await m.click('button:has-text("Appairer l\'appareil")');
+      // Aucun code ni nom à choisir : l'accueil HACCP s'ouvre directement.
+      await m.waitForURL(/\/haccp$/);
+      await m.locator("[data-tablet-home]").waitFor();
+      assert.equal(await m.locator("[data-module-tile]").count(), 6);
+      const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
+      await shot(m, "75-haccp-telephone-direct");
+      // Le reste d'ALTAIR reste fermé sur cet appareil.
+      await m.goto(BASE + "/equipe");
+      await m.waitForURL(/\/haccp$/);
+      await m.goto(BASE + "/tablette");
+      await m.waitForURL(/\/haccp$/);
+      await m.goto(BASE + "/haccp/appareils");
+      await m.waitForURL(/\/haccp$/);
+      // v0.267 : l'application d'un autre module demande sa propre connexion (icône séparée sur le même téléphone).
+      for (const other of ["/achats/accueil", "/pointeuse"]) {
+        await m.goto(BASE + other);
+        await m.waitForURL(new RegExp(`/login\\?suite=${encodeURIComponent(other)}$`));
+      }
+      if (
+        await m
+          .locator(
+            'a[href^="/achats"], a[href^="/pointeuse"], a[href^="/taches"], a[href^="/maintenance"], a[href="/haccp/appareils"]',
+          )
+          .count()
+      )
+        throw new Error("Tablette HACCP : lien vers un autre module");
+      await phone.close();
+    },
+  );
+
+  await step(
+    "Achats : une page « Tablettes et téléphones », l'appareil lié s'ouvre directement sur les achats ; l'ancienne page générale renvoie au module",
+    async () => {
+      const ctx = await browser.newContext({ locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      await p.goto(BASE + "/tablettes");
+      await p.waitForURL(/\/haccp\/appareils/);
+      await p.goto(BASE + "/achats/appareils");
+      await pickBrasserie(p);
+      await p.fill('input[name="name"]', "Réserve (e2e)");
+      await p.click('button:has-text("Créer le code d\'appairage")');
+      const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+      await ctx.close();
+
+      const tab = await browser.newContext({ ...devices["iPad Mini"], locale: "fr-FR" });
+      const m = await tab.newPage();
+      await m.goto(BASE + "/tablette?code=" + code);
+      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.waitForURL(/\/achats\/accueil$/);
+      await m.locator('[data-tablet="achats"]').waitFor();
+      await shot(m, "75b-achats-tablette-direct");
+      await m.goto(BASE + "/equipe");
+      await m.waitForURL(/\/achats\/accueil$/);
+      await m.goto(BASE + "/haccp");
+      await m.waitForURL(/\/login\?suite=%2Fhaccp$/);
+      // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.213).
+      await m.goto(BASE + "/achats/appareils");
+      await m.waitForURL(/\/achats\/accueil$/);
+      await m.goto(BASE + "/pointeuse");
+      await m.waitForURL(/\/login\?suite=%2Fpointeuse$/);
+      await m.goto(BASE + "/achats/accueil");
+      if (
+        await m
+          .locator(
+            'a[href="/achats/appareils"], a[href^="/haccp"], a[href^="/pointeuse"], a[href^="/planning"], a[href^="/equipe"]',
+          )
+          .count()
+      )
+        throw new Error("Tablette Achats : lien vers un autre module");
+      await tab.close();
+    },
+  );
+
+  await step(
+    "même téléphone appairé en Achats puis en HACCP : chaque module garde son appairage (v0.253)",
+    async () => {
+      const ctx = await browser.newContext({ locale: "fr-FR" });
+      const p = await ctx.newPage();
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.waitForURL(BASE + "/");
+      const newCode = async (url, name) => {
+        await p.goto(BASE + url);
+        await pickBrasserie(p);
+        await p.fill('input[name="name"]', name);
+        await p.click('button:has-text("Créer le code d\'appairage")');
+        return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+      };
+      const achatsCode = await newCode("/achats/appareils", "Téléphone double Achats (e2e)");
+      const haccpCode = await newCode("/haccp/appareils", "Téléphone double HACCP (e2e)");
+      await ctx.close();
+
+      const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+      const m = await phone.newPage();
+      await m.goto(BASE + "/tablette?code=" + achatsCode);
+      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.waitForURL(/\/achats\/accueil$/);
+      // QR code HACCP scanné ensuite : le formulaire s'affiche (avant : retour direct sur Achats).
+      await m.goto(BASE + "/tablette?code=" + haccpCode);
+      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.waitForURL(/\/haccp$/);
+      await m.locator("[data-tablet-home]").waitFor();
+      assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
+      // v0.258 puis UX-14 (v0.475) : zoom impossible sur un appareil appairé (rendu au site dans le navigateur).
+      const vp = await m.locator('meta[name="viewport"]').getAttribute("content");
+      assert.match(vp, /maximum-scale=1/);
+      assert.match(vp, /user-scalable=no/);
+      assert.equal(await m.evaluate(() => getComputedStyle(document.documentElement).touchAction), "manipulation");
+      // Les deux modules restent ouverts, chacun sur sa page ; le reste d'ALTAIR reste fermé.
+      await m.goto(BASE + "/achats/accueil");
+      await m.locator('[data-tablet="achats"]').waitFor();
+      await m.goto(BASE + "/haccp");
+      await m.locator("[data-tablet-home]").waitFor();
+      await m.goto(BASE + "/equipe");
+      await m.waitForURL(/\/(haccp|achats\/accueil)$/);
+      // v0.267 : sur ce même téléphone appairé, l'application Mon planning a sa propre connexion et y revient.
+      await m.goto(BASE + "/mon-planning");
+      await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
+      await m.fill("#email", "demo.direction@altair.local");
+      await m.fill("#password", PW);
+      await m.click("button[type=submit]");
+      await m.waitForURL(/\/mon-planning$/);
+      await m.goto(BASE + "/haccp");
+      await m.locator("[data-tablet-home]").waitFor();
+      await m.goto(BASE + "/mon-planning");
+      await m.click('button[aria-label="Se déconnecter"]:visible');
+      await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
+      await phone.close();
+    },
+  );
   state.e2eSupplier = e2eSupplier;
 }

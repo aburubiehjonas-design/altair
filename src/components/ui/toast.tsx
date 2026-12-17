@@ -11,15 +11,27 @@ type Toast = { id: number; text: string };
 let current: Toast | null = null;
 let seq = 0;
 const listeners = new Set<() => void>();
-const emit = () => { for (const l of listeners) l(); };
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const emit = () => {
+  for (const l of listeners) l();
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
 
 export function showToast(text: string): void {
   current = { id: ++seq, text };
   emit();
 }
 
-const hide = (id: number) => { if (current?.id === id) { current = null; emit(); } };
+const hide = (id: number) => {
+  if (current?.id === id) {
+    current = null;
+    emit();
+  }
+};
 
 /** Vrai si l'élément est (au moins en partie) visible dans la fenêtre. */
 export function inViewport(el: Element | null): boolean {
@@ -29,21 +41,40 @@ export function inViewport(el: Element | null): boolean {
 }
 
 export function ToastHost() {
-  const t = useSyncExternalStore(subscribe, () => current, () => null);
+  const t = useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => null,
+  );
   useEffect(() => {
     if (!t) return;
     const timer = setTimeout(() => hide(t.id), 5000);
     return () => clearTimeout(timer);
   }, [t]);
   return (
-    <div role="status" aria-live="polite" data-toast-host
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-6 print:hidden">
+    <div
+      role="status"
+      aria-live="polite"
+      data-toast-host
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-6 print:hidden"
+    >
       {t && (
-        <div key={t.id} data-toast className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float">
+        <div
+          key={t.id}
+          data-toast
+          className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float"
+        >
           <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
           {/* Texte en contenu CSS : la même phrase reste une seule fois dans la page (le message à côté du bouton). */}
           <span data-toast-text={t.text} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
-          <button type="button" onClick={() => hide(t.id)} aria-label="Fermer" className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10 pointer-coarse:h-11 pointer-coarse:w-11"><X className="h-4 w-4" aria-hidden /></button>
+          <button
+            type="button"
+            onClick={() => hide(t.id)}
+            aria-label="Fermer"
+            className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10 pointer-coarse:h-11 pointer-coarse:w-11"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
         </div>
       )}
     </div>

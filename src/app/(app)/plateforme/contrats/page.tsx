@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { listTrames } from "@/lib/services/contract-trames";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { listTrames } from "@/lib/services/team/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { deleteTrameAction, uploadTramesAction } from "./actions";
@@ -26,27 +26,78 @@ export default async function PlatformContractsPage() {
       <PlatformTabs active="contrats" />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
-          <CardTitle>Trames de CDI · {done} / {rows.length} postes</CardTitle>
-          <p className="mb-3 text-sm text-muted">Sur un CDI de 35, 39 ou 42 h, ALTAIR remplit la trame du poste : zones rouges, durée, salaire, société et salarié. Sans trame, le modèle ALTAIR reste utilisé.</p>
+          <CardTitle>
+            Trames de CDI · {done} / {rows.length} postes
+          </CardTitle>
+          <p className="mb-3 text-sm text-muted">
+            Sur un CDI de 35, 39 ou 42 h, ALTAIR remplit la trame du poste : zones rouges, durée, salaire, société et
+            salarié. Sans trame, le modèle ALTAIR reste utilisé.
+          </p>
           <div className="overflow-x-auto">
             <table className={tableClass} data-trames>
-              <thead><tr><th>N°</th><th>Poste</th><th>Classification</th><th>Trame</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Poste</th>
+                  <th>Classification</th>
+                  <th>Trame</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.position} data-trame-poste={r.position}>
                     <td className="text-muted">{String(r.number).padStart(2, "0")}</td>
-                    <td><p className="font-medium">{r.position}</p><p className="text-xs text-muted">{r.pole}</p></td>
+                    <td>
+                      <p className="font-medium">{r.position}</p>
+                      <p className="text-xs text-muted">{r.pole}</p>
+                    </td>
                     <td className="text-xs">{r.expected}</td>
-                    <td>{r.trame ? (
-                      <><Badge tone="success">Déposée</Badge><p className="mt-1 text-xs text-muted">{r.trame.fileName} · {dateTimeFr(r.trame.uploadedAt)}</p>
-                        {r.trame.trameTitle !== r.position && <p className="text-xs text-muted">Intitulé de la trame : {r.trame.trameTitle}</p>}</>
-                    ) : r.builtIn ? (<><Badge tone="success">Intégrée</Badge><p className="mt-1 text-xs text-muted">{r.builtIn.fileName}</p></>) : <Badge tone="neutral">Modèle ALTAIR</Badge>}</td>
-                    <td>{(r.trame || r.builtIn) && (
-                      <div className="flex gap-1.5">
-                        <a href={`/plateforme/contrats/trame?${new URLSearchParams({ poste: r.position }).toString()}`} className={iconButton}>Word</a>
-                        {r.trame && <ActionForm action={deleteTrameAction} hidden={{ position: r.position }} submit="Retirer" pending="…" buttonClass={iconButton} className="space-y-0" confirm={`Retirer la trame déposée pour ${r.position} ?`} />}
-                      </div>
-                    )}</td>
+                    <td>
+                      {r.trame ? (
+                        <>
+                          <Badge tone="success">Déposée</Badge>
+                          <p className="mt-1 text-xs text-muted">
+                            {r.trame.fileName} · {dateTimeFr(r.trame.uploadedAt)}
+                          </p>
+                          {r.trame.trameTitle !== r.position && (
+                            <p className="text-xs text-muted">Intitulé de la trame : {r.trame.trameTitle}</p>
+                          )}
+                        </>
+                      ) : r.builtIn ? (
+                        <>
+                          <Badge tone="success">Intégrée</Badge>
+                          <p className="mt-1 text-xs text-muted">{r.builtIn.fileName}</p>
+                        </>
+                      ) : (
+                        <Badge tone="neutral">Modèle ALTAIR</Badge>
+                      )}
+                    </td>
+                    <td>
+                      {(r.trame || r.builtIn) && (
+                        <div className="flex gap-1.5">
+                          <a
+                            href={`/plateforme/contrats/trame?${new URLSearchParams({ poste: r.position }).toString()}`}
+                            className={iconButton}
+                          >
+                            Word
+                          </a>
+                          {r.trame && (
+                            <ActionForm
+                              action={deleteTrameAction}
+                              hidden={{ position: r.position }}
+                              submit="Retirer"
+                              pending="…"
+                              buttonClass={iconButton}
+                              className="space-y-0"
+                              confirm={`Retirer la trame déposée pour ${r.position} ?`}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -56,8 +107,19 @@ export default async function PlatformContractsPage() {
         <Card>
           <CardTitle>Déposer les trames</CardTitle>
           <ActionForm action={uploadTramesAction} submit="Déposer" pending="Contrôle des trames…" reset>
-            <input type="file" name="files" multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" aria-label="Zip ou fichiers Word des trames" />
-            <p className="text-xs text-muted">Les 21 trames de l&apos;avocat sont déjà intégrées. Pour une nouvelle version : le zip ou des .docx ; ALTAIR reconnaît le poste écrit à l&apos;article 2, vérifie chaque zone rouge, et la trame déposée remplace celle du poste.</p>
+            <input
+              type="file"
+              name="files"
+              multiple
+              accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="block w-full text-sm"
+              aria-label="Zip ou fichiers Word des trames"
+            />
+            <p className="text-xs text-muted">
+              Les 21 trames de l&apos;avocat sont déjà intégrées. Pour une nouvelle version : le zip ou des .docx ;
+              ALTAIR reconnaît le poste écrit à l&apos;article 2, vérifie chaque zone rouge, et la trame déposée
+              remplace celle du poste.
+            </p>
           </ActionForm>
         </Card>
       </div>

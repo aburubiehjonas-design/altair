@@ -3,38 +3,64 @@
  * ce qui a été fait sur ce qui était attendu la semaine écoulée (jours ouverts seulement), puis les jours incomplets.
  * Fonction pure : texte de l'e-mail calculé depuis la grille du Suivi (haccpDailyGrid).
  */
-import type { DailyGrid } from "@/lib/services/haccp-daily";
+import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 export type WeeklyEstablishment = { name: string; grid: DailyGrid };
 export type WeeklyLine = { label: string; done: number; expected: number | null };
 
 const DAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
-const dayLabel = (iso: string) => `${DAY[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${Number(iso.slice(8, 10))}/${iso.slice(5, 7)}`;
+const dayLabel = (iso: string) =>
+  `${DAY[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${Number(iso.slice(8, 10))}/${iso.slice(5, 7)}`;
 
 /** Totaux de la semaine : fait plafonné à l'attendu chaque jour (un relevé de trop ne compense pas un oubli). */
-export function weeklyLines(grid: DailyGrid): { lines: WeeklyLine[]; done: number; expected: number; missedDays: string[]; closedDays: number } {
+export function weeklyLines(grid: DailyGrid): {
+  lines: WeeklyLine[];
+  done: number;
+  expected: number;
+  missedDays: string[];
+  closedDays: number;
+} {
   const lines: WeeklyLine[] = [];
-  let done = 0, expected = 0;
+  let done = 0,
+    expected = 0;
   const missed = new Set<string>();
   for (const r of grid.rows) {
-    let d = 0, e = 0, any = false;
+    let d = 0,
+      e = 0,
+      any = false;
     r.cells.forEach((c, i) => {
       if (!grid.days[i]?.open) return;
-      if (c.expected === null || c.expected === 0) { d += c.done; return; }
+      if (c.expected === null || c.expected === 0) {
+        d += c.done;
+        return;
+      }
       any = true;
-      d += Math.min(c.done, c.expected); e += c.expected;
+      d += Math.min(c.done, c.expected);
+      e += c.expected;
       if (c.done < c.expected) missed.add(grid.days[i]!.day);
     });
     if (!any && d === 0) continue;
     lines.push({ label: r.label, done: d, expected: any ? e : null });
-    if (any) { done += d; expected += e; }
+    if (any) {
+      done += d;
+      expected += e;
+    }
   }
   return { lines, done, expected, missedDays: [...missed].sort(), closedDays: grid.days.filter((x) => !x.open).length };
 }
 
-export const weeklyScore = (done: number, expected: number) => (expected > 0 ? Math.floor((done * 100) / expected) : null);
+export const weeklyScore = (done: number, expected: number) =>
+  expected > 0 ? Math.floor((done * 100) / expected) : null;
 
-export function haccpWeeklyText(input: { organizationName: string; week: { from: string; to: string }; establishments: WeeklyEstablishment[]; link: string | null }, firstName = "{{prenom}}"): { subject: string; text: string } {
+export function haccpWeeklyText(
+  input: {
+    organizationName: string;
+    week: { from: string; to: string };
+    establishments: WeeklyEstablishment[];
+    link: string | null;
+  },
+  firstName = "{{prenom}}",
+): { subject: string; text: string } {
   const blocks: string[] = [];
   let worst: number | null = null;
   for (const e of input.establishments) {
@@ -42,13 +68,20 @@ export function haccpWeeklyText(input: { organizationName: string; week: { from:
     const score = weeklyScore(w.done, w.expected);
     if (score !== null) worst = worst === null ? score : Math.min(worst, score);
     const head = `${e.name} : ${score === null ? "rien d'attendu (réglages HACCP à compléter)" : score >= 100 ? "tout est fait (100 %)" : `${score} % fait`}`;
-    const lines = w.lines.map((l) => `  - ${l.label} : ${l.expected === null ? `${l.done}` : `${l.done}/${l.expected}`}`);
+    const lines = w.lines.map(
+      (l) => `  - ${l.label} : ${l.expected === null ? `${l.done}` : `${l.done}/${l.expected}`}`,
+    );
     const miss = w.missedDays.length ? [`  Jours incomplets : ${w.missedDays.map(dayLabel).join(", ")}.`] : [];
     const closed = w.closedDays ? [`  Jours fermés : ${w.closedDays}.`] : [];
     blocks.push([head, ...lines, ...miss, ...closed].join("\n"));
   }
   const period = `du ${dayLabel(input.week.from)} au ${dayLabel(input.week.to)}`;
-  const subject = worst === null ? `HACCP : votre semaine ${period}` : worst >= 100 ? `HACCP : tout est fait cette semaine` : `HACCP : ${worst} % fait la semaine dernière`;
+  const subject =
+    worst === null
+      ? `HACCP : votre semaine ${period}`
+      : worst >= 100
+        ? `HACCP : tout est fait cette semaine`
+        : `HACCP : ${worst} % fait la semaine dernière`;
   const text = [
     `Bonjour ${firstName},`,
     "",

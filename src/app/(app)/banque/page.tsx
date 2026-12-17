@@ -8,7 +8,11 @@ import { CashView } from "./cash-view";
 export const metadata: Metadata = { title: "Trésorerie" };
 
 /** Audit Finance F-01 (v0.459) : une seule Trésorerie, lue dans Pennylane (relevés importés en secours seulement). */
-export default async function TreasuryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function TreasuryPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("bank.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });

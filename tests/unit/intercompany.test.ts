@@ -35,10 +35,17 @@ describe("éliminations et encours", () => {
   ];
   it("charges et produits internes s'annulent, les dividendes réduisent la somme des résultats", () => {
     const e = eliminations(flows.slice(0, 3));
-    expect(e).toMatchObject({ internalRevenueAndCharges: "3000.00", internalDividends: "500.00", resultImpact: "-500.00", count: 3 });
+    expect(e).toMatchObject({
+      internalRevenueAndCharges: "3000.00",
+      internalDividends: "500.00",
+      resultImpact: "-500.00",
+      count: 3,
+    });
   });
   it("encours d'un prêt à une date (remboursements postérieurs ignorés)", () => {
-    expect(internalBalances(flows, "2026-11-30")).toEqual([{ nature: "pret", creditorId: "h", debtorId: "s", amount: "7500.00", negative: false }]);
+    expect(internalBalances(flows, "2026-11-30")).toEqual([
+      { nature: "pret", creditorId: "h", debtorId: "s", amount: "7500.00", negative: false },
+    ]);
     expect(internalBalances(flows, "2025-12-31")).toEqual([]);
   });
 });

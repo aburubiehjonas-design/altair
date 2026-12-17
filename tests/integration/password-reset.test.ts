@@ -2,28 +2,51 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { login } from "@/lib/services/auth";
-import { acceptInvite, inviteInfo } from "@/lib/services/employee-space";
-import { inviteMember, listMembers, memberResetLink } from "@/lib/services/members";
-import { PLATFORM_RESET_MAX_PER_ORG_HOUR, completePasswordReset, requestPasswordReset, resetInfo } from "@/lib/services/password-reset";
-import { PLATFORM_RESET_KIND, canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/mail";
+import { login } from "@/lib/services/core/auth";
+import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-space";
+import { inviteMember, listMembers, memberResetLink } from "@/lib/services/account/members";
+import {
+  PLATFORM_RESET_MAX_PER_ORG_HOUR,
+  completePasswordReset,
+  requestPasswordReset,
+  resetInfo,
+} from "@/lib/services/account/password-reset";
+import {
+  PLATFORM_RESET_KIND,
+  canResend,
+  deliverOutbox,
+  recentMails,
+  scrubExpiredLinks,
+} from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 const META = { ip: "203.0.113.50", userAgent: "vitest" };
 const PW = "UnTresBonMotDePasse-42";
 const lastToken = async (to: string) => {
-  const [m] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, to)).orderBy(desc(schema.emailOutbox.createdAt)).limit(1);
+  const [m] = await db
+    .select()
+    .from(schema.emailOutbox)
+    .where(eq(schema.emailOutbox.toEmail, to))
+    .orderBy(desc(schema.emailOutbox.createdAt))
+    .limit(1);
   return /reinitialiser#jeton=([\w-]+)/.exec(m?.text ?? "")?.[1] ?? null;
 };
 
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Reset");
-  const r = await inviteMember(A.ctx, { name: "Gérant Oublieux", email: "oubli@test.local", role: "manager", allEstablishments: true });
+  const r = await inviteMember(A.ctx, {
+    name: "Gérant Oublieux",
+    email: "oubli@test.local",
+    role: "manager",
+    allEstablishments: true,
+  });
   await acceptInvite(r.token!, PW, META);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("mot de passe oublié", () => {
   it("sans boîte d'envoi : rien n'est envoyé, réponse identique ; compte inconnu non révélé", async () => {
@@ -32,8 +55,13 @@ describe("mot de passe oublié", () => {
   });
 
   it("e-mail avec lien d'une heure, nouveau mot de passe, sessions fermées, lien à usage unique", async () => {
-    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" } });
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" },
+    });
     const before = await login("oubli@test.local", PW, META);
     expect(before.ok).toBe(true);
     const r = await requestPasswordReset("  OUBLI@test.local ", META);
@@ -71,7 +99,12 @@ describe("mot de passe oublié", () => {
     const self = (await listMembers(A.ctx)).find((x) => x.self)!;
     await expect(memberResetLink(A.ctx, self.id)).rejects.toThrow(/propre accès/);
     await expect(memberResetLink({ ...A.ctx, role: "manager" }, m.id)).rejects.toThrow();
-    const n = await inviteMember(A.ctx, { name: "Jamais", email: "jamais@test.local", role: "viewer", allEstablishments: true });
+    const n = await inviteMember(A.ctx, {
+      name: "Jamais",
+      email: "jamais@test.local",
+      role: "viewer",
+      allEstablishments: true,
+    });
     expect(n.token).toBeTruthy();
     const j = (await listMembers(A.ctx)).find((x) => x.email === "jamais@test.local")!;
     await expect(memberResetLink(A.ctx, j.id)).rejects.toThrow(/jamais connectée/);
@@ -83,19 +116,47 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
   let T: Awaited<ReturnType<typeof makeTenant>>;
   let S: Awaited<ReturnType<typeof makeTenant>>;
   let ownerEmail = "";
-  const platformRows = async () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND)).orderBy(desc(schema.emailOutbox.createdAt));
+  const platformRows = async () =>
+    db
+      .select()
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND))
+      .orderBy(desc(schema.emailOutbox.createdAt));
 
   beforeAll(async () => {
     T = await makeTenant("TEST");
     await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
-    await db.insert(schema.integrationConnections).values({ organizationId: T.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "altair.exploitant@example.com", senderName: "ALTAIR", appUrl: "https://altair.example" } });
-    await db.insert(schema.platformSettings).values({ id: 1, mailOrganizationId: T.org.id }).onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
+    await db.insert(schema.integrationConnections).values({
+      organizationId: T.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: {
+        address: "altair.exploitant@example.com",
+        senderName: "ALTAIR",
+        appUrl: "https://altair.example",
+      },
+    });
+    await db
+      .insert(schema.platformSettings)
+      .values({ id: 1, mailOrganizationId: T.org.id })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
     S = await makeTenant("Inscrit");
-    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
-    ownerEmail = (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, S.userId)))[0]!.e;
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, S.org.id));
+    ownerEmail = (
+      await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, S.userId))
+    )[0]!.e;
     // Adresse confirmée par le lien d'inscription (comme confirmSignupEmail).
-    await db.insert(schema.auditLog).values({ organizationId: S.org.id, userId: S.userId, action: "auth.email_verified", entityType: "user", entityId: S.userId });
+    await db.insert(schema.auditLog).values({
+      organizationId: S.org.id,
+      userId: S.userId,
+      action: "auth.email_verified",
+      entityType: "user",
+      entityId: S.userId,
+    });
   });
 
   it("lien envoyé par la boîte de l'organisation de test, effacé de la file après l'envoi, visible sans le lien dans ses e-mails", async () => {
@@ -108,10 +169,23 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     // Aucun nom de compte (texte choisi par un restaurant) dans un e-mail de la plateforme.
     expect(row!.text.startsWith("Bonjour,\n")).toBe(true);
     // Le lien est rattaché au restaurant, pas à l'organisation de test.
-    const [inv] = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, S.userId)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
+    const [inv] = await db
+      .select()
+      .from(schema.accountInvites)
+      .where(eq(schema.accountInvites.userId, S.userId))
+      .orderBy(desc(schema.accountInvites.createdAt))
+      .limit(1);
     expect(inv).toMatchObject({ organizationId: S.org.id, purpose: "reset" });
-    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "auth.reset_request")).orderBy(desc(schema.auditLog.createdAt)).limit(1);
-    expect(audit).toMatchObject({ organizationId: S.org.id, after: { emailed: true, via: "plateforme", mailOrganizationId: T.org.id } });
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "auth.reset_request"))
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(1);
+    expect(audit).toMatchObject({
+      organizationId: S.org.id,
+      after: { emailed: true, via: "plateforme", mailOrganizationId: T.org.id },
+    });
 
     expect((await deliverOutbox(T.org.id)).sent).toBeGreaterThanOrEqual(1);
     const [after] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, row!.id));
@@ -120,7 +194,11 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     // Équipe › E-mails de l'organisation de test : destinataire et objet seulement.
     const list = await recentMails(T.ctx);
     const shown = list.find((x) => x.id === row!.id)!;
-    expect(shown).toMatchObject({ to: ownerEmail, kind: PLATFORM_RESET_KIND, subject: "ALTAIR : choisir un nouveau mot de passe" });
+    expect(shown).toMatchObject({
+      to: ownerEmail,
+      kind: PLATFORM_RESET_KIND,
+      subject: "ALTAIR : choisir un nouveau mot de passe",
+    });
     expect(Object.keys(shown)).not.toContain("text");
 
     await completePasswordReset(token!, "MotDePasseRetrouve-2026", M);
@@ -143,7 +221,12 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
   });
 
   it("salarié ou membre créé par le restaurant (v0.376) : lien reçu dès que le compte a servi, sans aucun texte du restaurant", async () => {
-    const r = await inviteMember(S.ctx, { name: "GAGNEZ 1000 EUR sur http://evil.example", email: "salarie@ailleurs.example", role: "manager", allEstablishments: true });
+    const r = await inviteMember(S.ctx, {
+      name: "GAGNEZ 1000 EUR sur http://evil.example",
+      email: "salarie@ailleurs.example",
+      role: "manager",
+      allEstablishments: true,
+    });
     // Jamais utilisé (aucune connexion) : rien n'est envoyé par la boîte de la plateforme.
     expect(await requestPasswordReset("salarie@ailleurs.example", M)).toEqual({ ok: true, sent: false });
     await acceptInvite(r.token!, PW, M);
@@ -158,7 +241,10 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     // Organisation créée autrement que par l'inscription : le salarié est couvert aussi.
     await db.update(schema.organizations).set({ createdVia: null }).where(eq(schema.organizations.id, S.org.id));
     expect(await requestPasswordReset("salarie@ailleurs.example", M)).toMatchObject({ sent: true });
-    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, S.org.id));
   });
 
   it(`au plus ${PLATFORM_RESET_MAX_PER_ORG_HOUR} liens par heure pour un même restaurant par la boîte de la plateforme`, async () => {
@@ -171,22 +257,50 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     }
     await db.update(schema.users).set({ lastLoginAt: new Date() }).where(inArray(schema.users.email, emails));
     let sent = 0;
-    for (let k = 0; k < 3; k++) for (const e of emails) if ((await requestPasswordReset(e, { ...M, ip: `203.0.113.${70 + k}` })).sent) sent++;
-    const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, S.org.id), eq(schema.auditLog.action, "auth.reset_request"), sql`${schema.auditLog.after}->>'via' = 'plateforme'`, gt(schema.auditLog.createdAt, new Date(Date.now() - 3_600_000))));
+    for (let k = 0; k < 3; k++)
+      for (const e of emails) if ((await requestPasswordReset(e, { ...M, ip: `203.0.113.${70 + k}` })).sent) sent++;
+    const [n] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, S.org.id),
+          eq(schema.auditLog.action, "auth.reset_request"),
+          sql`${schema.auditLog.after}->>'via' = 'plateforme'`,
+          gt(schema.auditLog.createdAt, new Date(Date.now() - 3_600_000)),
+        ),
+      );
     expect(n!.n).toBe(PLATFORM_RESET_MAX_PER_ORG_HOUR);
     expect(sent).toBeLessThan(12);
   });
 
   it("le texte est aussi effacé après un échec définitif, ou 2 heures après la demande si l'e-mail n'est jamais parti ; jamais renvoyable", async () => {
-    const [failing] = await db.insert(schema.emailOutbox).values({ organizationId: T.org.id, kind: PLATFORM_RESET_KIND, toEmail: "x@refus-temporaire.invalid", subject: "s",
-      text: "https://altair.example/reinitialiser#jeton=secret-echec", attempts: 4 }).returning();
+    const [failing] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: T.org.id,
+        kind: PLATFORM_RESET_KIND,
+        toEmail: "x@refus-temporaire.invalid",
+        subject: "s",
+        text: "https://altair.example/reinitialiser#jeton=secret-echec",
+        attempts: 4,
+      })
+      .returning();
     await deliverOutbox(T.org.id);
     const [f] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, failing!.id));
     expect(f).toMatchObject({ status: "echec", text: "(lien masqué après envoi)" });
     expect(canResend(f!)).toBe(false);
-    const [stale] = await db.insert(schema.emailOutbox).values({ organizationId: T.org.id, kind: PLATFORM_RESET_KIND, toEmail: "y@test.local", subject: "s",
-      text: "https://altair.example/reinitialiser#jeton=secret-vieux", createdAt: new Date(Date.now() - 3 * 3_600_000) }).returning();
+    const [stale] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: T.org.id,
+        kind: PLATFORM_RESET_KIND,
+        toEmail: "y@test.local",
+        subject: "s",
+        text: "https://altair.example/reinitialiser#jeton=secret-vieux",
+        createdAt: new Date(Date.now() - 3 * 3_600_000),
+      })
+      .returning();
     expect(await scrubExpiredLinks()).toBeGreaterThanOrEqual(1);
     const [st] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, stale!.id));
     expect(st).toMatchObject({ status: "echec", text: "(lien masqué après envoi)" });

@@ -10,12 +10,22 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void) 
   const form = useRef<HTMLFormElement | null>(null);
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     const f = form.current;
     if (!f) return;
-    if ((state as { status?: string } | null)?.status === "success") { f.reset(); return; }
+    if ((state as { status?: string } | null)?.status === "success") {
+      f.reset();
+      return;
+    }
     // Erreur : la saisie reste, sauf les secrets (mots de passe, codes à usage unique, codes PIN, jetons d'API).
-    f.querySelectorAll<HTMLInputElement>('input[type="password"], input[autocomplete="one-time-code"], input[data-secret]').forEach((el) => { el.value = ""; });
+    f.querySelectorAll<HTMLInputElement>(
+      'input[type="password"], input[autocomplete="one-time-code"], input[data-secret]',
+    ).forEach((el) => {
+      el.value = "";
+    });
   }, [state]);
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

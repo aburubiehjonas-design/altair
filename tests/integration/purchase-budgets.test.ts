@@ -1,11 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
-import { createProduct } from "@/lib/services/products";
-import { ApprovalRequiredError, approveOrder, createOrder, rejectOrder, saveOrderDraft, sendOrRequestApproval, sendOrder } from "@/lib/services/orders";
-import { budgetBoard, pendingApprovals, saveBudgets, type PosteBudget } from "@/lib/services/purchase-budgets";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import {
+  ApprovalRequiredError,
+  approveOrder,
+  createOrder,
+  rejectOrder,
+  saveOrderDraft,
+  sendOrRequestApproval,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
+import {
+  budgetBoard,
+  pendingApprovals,
+  saveBudgets,
+  type PosteBudget,
+} from "@/lib/services/purchasing/purchase-budgets";
 import type { CostCenter } from "@/lib/purchasing/cost-centers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -19,7 +32,11 @@ async function order(ctx: AccessContext, itemId: string, amount: string, price: 
   await saveOrderDraft(ctx, o.id, { expectedDate: day, lines: [{ itemId, amount, unitPriceHt: price }] });
   return o.id;
 }
-const board = async (ctx: AccessContext = A.ctx) => Object.fromEntries((await budgetBoard(ctx, est)).postes.map((p) => [p.costCenter, p])) as Record<CostCenter, PosteBudget>;
+const board = async (ctx: AccessContext = A.ctx) =>
+  Object.fromEntries((await budgetBoard(ctx, est)).postes.map((p) => [p.costCenter, p])) as Record<
+    CostCenter,
+    PosteBudget
+  >;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -29,10 +46,30 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Budget SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Budget Paris" })).id;
   sup = (await createSupplier(A.ctx, { name: "Grossiste", email: "cde@grossiste.example" })).id;
-  beurre = (await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food", family: "Crèmerie", defaultSupplierId: sup, catalogPriceHt: "10" })).id;
-  vin = (await createProduct(A.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", family: "Boissons", defaultSupplierId: sup, catalogPriceHt: "8" })).id;
+  beurre = (
+    await createProduct(A.ctx, {
+      name: "Beurre",
+      unit: "kg",
+      category: "food",
+      family: "Crèmerie",
+      defaultSupplierId: sup,
+      catalogPriceHt: "10",
+    })
+  ).id;
+  vin = (
+    await createProduct(A.ctx, {
+      name: "Vin rouge",
+      unit: "bouteille",
+      category: "beverage",
+      family: "Boissons",
+      defaultSupplierId: sup,
+      catalogPriceHt: "8",
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Budgets par poste et commandes à valider", () => {
   it("budgets : réglés par la direction, refusés au chef, montant contrôlé", async () => {
@@ -60,7 +97,9 @@ describe("Budgets par poste et commandes à valider", () => {
     const r = await sendOrRequestApproval(chef, id);
     expect(r.sent).toBe(false);
     if (!r.sent) expect(r.reason).toMatch(/Budget cuisine de la semaine dépassé de 10,00/);
-    expect((await pendingApprovals(A.ctx, [est])).map((p) => [p.id, p.costCenter, p.totalHt])).toEqual([[id, "cuisine", "50.0000"]]);
+    expect((await pendingApprovals(A.ctx, [est])).map((p) => [p.id, p.costCenter, p.totalHt])).toEqual([
+      [id, "cuisine", "50.0000"],
+    ]);
     expect((await board()).cuisine.pendingCount).toBe(1);
     await expect(approveOrder(chef, id)).rejects.toBeInstanceOf(PermissionDeniedError);
 
@@ -75,7 +114,11 @@ describe("Budgets par poste et commandes à valider", () => {
     [o] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
     expect([o!.status, o!.approvedBy, o!.approvalRequestedAt !== null]).toEqual(["sent", A.ctx.userId, true]);
     const b = await board();
-    expect([b.cuisine.gauge.spent.toFixed(), b.cuisine.gauge.state, b.cuisine.pendingCount]).toEqual(["110.00", "depasse", 0]);
+    expect([b.cuisine.gauge.spent.toFixed(), b.cuisine.gauge.state, b.cuisine.pendingCount]).toEqual([
+      "110.00",
+      "depasse",
+      0,
+    ]);
     await expect(approveOrder(A.ctx, id)).rejects.toThrow();
   });
 

@@ -6,7 +6,8 @@ import { resetTestDatabase } from "./helpers";
 
 // SEC-006 : compte de connexion de l'application. Le contrôle des migrations de /api/health (garde-fou du déploiement)
 // doit fonctionner sous ce compte, et les opérations d'administration rester refusées.
-const USER = "altair_app_ci", PW = "test_only_app_password_0123456789";
+const USER = "altair_app_ci",
+  PW = "test_only_app_password_0123456789";
 let app: Client;
 
 beforeAll(async () => {
@@ -14,13 +15,21 @@ beforeAll(async () => {
   await ensureAppRole(pool, USER, PW);
   await ensureAppRole(pool, USER, PW); // idempotent
   const url = new URL(process.env.DATABASE_URL!);
-  url.username = USER; url.password = PW;
+  url.username = USER;
+  url.password = PW;
   app = new Client({ connectionString: url.toString() });
   await app.connect();
 });
-afterAll(async () => { await app.end(); await pool.end(); });
+afterAll(async () => {
+  await app.end();
+  await pool.end();
+});
 
-const fails = (q: string) => app.query(q).then(() => null, (e: Error) => e.message);
+const fails = (q: string) =>
+  app.query(q).then(
+    () => null,
+    (e: Error) => e.message,
+  );
 
 describe("compte de base de l'application", () => {
   it("lit le registre des migrations (contrôle de /api/health)", async () => {
@@ -30,11 +39,15 @@ describe("compte de base de l'application", () => {
   });
 
   it("ni superutilisateur, ni vidage, ni création de table ; passe sous le rôle d'isolation", async () => {
-    const { rows } = await app.query<{ su: boolean }>("SELECT rolsuper AS su FROM pg_roles WHERE rolname = current_user");
+    const { rows } = await app.query<{ su: boolean }>(
+      "SELECT rolsuper AS su FROM pg_roles WHERE rolname = current_user",
+    );
     expect(rows[0]!.su).toBe(false);
     expect(await fails("TRUNCATE audit_log")).toMatch(/permission denied|TRUNCATE interdit/);
     expect(await fails("CREATE TABLE pirate (x int)")).toMatch(/permission denied/);
-    expect(await fails("ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only")).toMatch(/must be owner|propriétaire/);
+    expect(await fails("ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only")).toMatch(
+      /must be owner|propriétaire/,
+    );
     await app.query("SET ROLE altair_tenant");
     expect((await app.query<{ u: string }>("SELECT current_user AS u")).rows[0]!.u).toBe("altair_tenant");
     await app.query("RESET ROLE");

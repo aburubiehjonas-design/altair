@@ -27,7 +27,12 @@ export function bearerToken(header: string | null | undefined): string | null {
  * Toujours si hors plage, si c'est la première, si la conformité change (retour dans la plage) ;
  * sinon une seule mesure conforme par intervalle `keepEveryMinutes`.
  */
-export function keepSensorReading(o: { conform: boolean; lastKept: { at: Date; conform: boolean } | null; at: Date; keepEveryMinutes: number }): boolean {
+export function keepSensorReading(o: {
+  conform: boolean;
+  lastKept: { at: Date; conform: boolean } | null;
+  at: Date;
+  keepEveryMinutes: number;
+}): boolean {
   if (!o.conform) return true;
   if (!o.lastKept) return true;
   if (!o.lastKept.conform) return true;
@@ -35,7 +40,12 @@ export function keepSensorReading(o: { conform: boolean; lastKept: { at: Date; c
 }
 
 /** Sonde muette : jamais vue depuis sa création, ou dernière mesure trop ancienne. */
-export function sensorSilent(lastSeenAt: Date | null, createdAt: Date, now: Date, minutes = SENSOR_SILENT_MINUTES): boolean {
+export function sensorSilent(
+  lastSeenAt: Date | null,
+  createdAt: Date,
+  now: Date,
+  minutes = SENSOR_SILENT_MINUTES,
+): boolean {
   const ref = lastSeenAt ?? createdAt;
   return now.getTime() - ref.getTime() >= minutes * 60_000;
 }
@@ -45,13 +55,21 @@ export function sensorMeasuredAt(raw: unknown, now: Date): Date {
   if (raw === undefined || raw === null || raw === "") return now;
   if (typeof raw !== "string") throw new Error("measuredAt : date ISO 8601 attendue");
   const d = new Date(raw);
-  if (Number.isNaN(d.getTime()) || !/^\d{4}-\d{2}-\d{2}T/.test(raw)) throw new Error("measuredAt : date ISO 8601 attendue");
+  if (Number.isNaN(d.getTime()) || !/^\d{4}-\d{2}-\d{2}T/.test(raw))
+    throw new Error("measuredAt : date ISO 8601 attendue");
   if (d.getTime() > now.getTime() + 5 * 60_000) throw new Error("measuredAt : date dans le futur");
   if (now.getTime() - d.getTime() > 24 * 3_600_000) throw new Error("measuredAt : mesure de plus de 24 h");
   return d;
 }
 
-export type ShiftPerson = { userId: string | null; employeeId: string; name: string; team: string; start: string; end: string };
+export type ShiftPerson = {
+  userId: string | null;
+  employeeId: string;
+  name: string;
+  team: string;
+  start: string;
+  end: string;
+};
 export type CleaningToAssign = { id: string; name: string; zone: string; frequency: string; dueBy: string | null };
 
 /** Équipe qui fait le nettoyage en priorité : la cuisine, puis la plonge ; à défaut, toute personne présente. */
@@ -63,17 +81,35 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
  * Un poste avec une heure limite va à une personne présente à cette heure si possible.
  * Aucune personne au planning : rien n'est attribué (chaque poste reste « à faire par l'équipe »).
  */
-export function assignCleaning(tasks: readonly CleaningToAssign[], people: readonly ShiftPerson[]): Map<string, ShiftPerson | null> {
+export function assignCleaning(
+  tasks: readonly CleaningToAssign[],
+  people: readonly ShiftPerson[],
+): Map<string, ShiftPerson | null> {
   const out = new Map<string, ShiftPerson | null>();
   const kitchen = people.filter((p) => CLEANING_TEAMS.some((t) => norm(p.team).includes(t)));
-  const pool = [...(kitchen.length ? kitchen : people)].sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name, "fr") || a.employeeId.localeCompare(b.employeeId));
-  if (!pool.length) { for (const t of tasks) out.set(t.id, null); return out; }
+  const pool = [...(kitchen.length ? kitchen : people)].sort(
+    (a, b) =>
+      a.start.localeCompare(b.start) || a.name.localeCompare(b.name, "fr") || a.employeeId.localeCompare(b.employeeId),
+  );
+  if (!pool.length) {
+    for (const t of tasks) out.set(t.id, null);
+    return out;
+  }
   const load = new Map(pool.map((p) => [p.employeeId, 0]));
-  const sorted = [...tasks].sort((a, b) => (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") || a.zone.localeCompare(b.zone, "fr") || a.name.localeCompare(b.name, "fr") || a.id.localeCompare(b.id));
+  const sorted = [...tasks].sort(
+    (a, b) =>
+      (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") ||
+      a.zone.localeCompare(b.zone, "fr") ||
+      a.name.localeCompare(b.name, "fr") ||
+      a.id.localeCompare(b.id),
+  );
   for (const t of sorted) {
     const present = t.dueBy ? pool.filter((p) => onShiftAt(p, t.dueBy!)) : [];
     const candidates = present.length ? present : pool;
-    const pick = candidates.reduce((best, p) => (load.get(p.employeeId)! < load.get(best.employeeId)! ? p : best), candidates[0]!);
+    const pick = candidates.reduce(
+      (best, p) => (load.get(p.employeeId)! < load.get(best.employeeId)! ? p : best),
+      candidates[0]!,
+    );
     load.set(pick.employeeId, load.get(pick.employeeId)! + 1);
     out.set(t.id, pick);
   }
@@ -101,4 +137,5 @@ export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;
 
 /** Jour précédent (AAAA-MM-JJ). */
-export const previousDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+export const previousDay = (day: string) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);

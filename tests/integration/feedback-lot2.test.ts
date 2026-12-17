@@ -1,11 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createUser } from "@/lib/services/auth";
+import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  FeedbackError, isTester, listNotifications, listTesters, pulseDue, pulseStats, recordPulse, roadmap, setFeedbackStatus, setTester, submitFeedback,
-} from "@/lib/services/feedback";
+  FeedbackError,
+  isTester,
+  listNotifications,
+  listTesters,
+  pulseDue,
+  pulseStats,
+  recordPulse,
+  roadmap,
+  setFeedbackStatus,
+  setTester,
+  submitFeedback,
+} from "@/lib/services/core/feedback";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -13,7 +23,11 @@ let B: Awaited<ReturnType<typeof makeTenant>>;
 let staff: AccessContext, cook: AccessContext, chef: AccessContext;
 
 async function member(org: string, name: string, role: Role): Promise<AccessContext> {
-  const userId = await createUser({ email: `${name.replace(/\s/g, "")}@lot2.local`, displayName: name, password: "MotDePasseTest-123" });
+  const userId = await createUser({
+    email: `${name.replace(/\s/g, "")}@lot2.local`,
+    displayName: name,
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId, organizationId: org, role });
   return { userId, organizationId: org, role, establishmentIds: null };
 }
@@ -26,7 +40,9 @@ beforeAll(async () => {
   cook = await member(A.org.id, "Marc Cuisine", "cuisine");
   chef = await member(A.org.id, "Paul Chef", "chef");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Feuille de route", () => {
   it("montre les idées prévues, en cours et livrées, jamais les problèmes ni l'autre organisation", async () => {
@@ -79,7 +95,9 @@ describe("Micro-questions après usage", () => {
     const st = await pulseStats(A.ctx);
     const h = st.find((x) => x.module === "haccp")!;
     expect(h).toMatchObject({ yes: 2, no: 1, total: 3 });
-    expect(h.comments.map((c) => c.comment)).toEqual(expect.arrayContaining(["Trop de clics pour un relevé", "Bien plus simple que le cahier"]));
+    expect(h.comments.map((c) => c.comment)).toEqual(
+      expect.arrayContaining(["Trop de clics pour un relevé", "Bien plus simple que le cahier"]),
+    );
     await expect(pulseStats(staff)).rejects.toThrow(PermissionDeniedError);
   });
 });
@@ -94,7 +112,9 @@ describe("Testeurs ALTAIR", () => {
     const list = await listTesters(A.ctx);
     expect(list.map((t) => t.name)).toEqual(["Marc Cuisine", "Paul Chef"]);
     expect(list[0]!.ideas).toBeGreaterThan(0);
-    expect((await listNotifications(A.ctx)).some((n) => n.title.includes("Marc Cuisine rejoint les Testeurs"))).toBe(true);
+    expect((await listNotifications(A.ctx)).some((n) => n.title.includes("Marc Cuisine rejoint les Testeurs"))).toBe(
+      true,
+    );
     await expect(listTesters(cook)).rejects.toThrow(PermissionDeniedError);
     expect(await listTesters(B.ctx)).toHaveLength(0);
     await setTester(chef, false);

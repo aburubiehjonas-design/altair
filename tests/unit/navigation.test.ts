@@ -47,7 +47,8 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
       const ctx = ctxOf(role);
       for (const hasEmployee of [true, false]) {
         const nav = navigationFor(ctx, { hasEmployee });
-        for (const slug of nav.modules) for (const p of MODULE_ENTRY[slug]!) expect(hasPermission(ctx, p), `${role} ${slug}`).toBe(true);
+        for (const slug of nav.modules)
+          for (const p of MODULE_ENTRY[slug]!) expect(hasPermission(ctx, p), `${role} ${slug}`).toBe(true);
         for (const href of [...nav.personal, ...nav.tabs]) {
           const p = pagePermission(href);
           if (p) expect(hasPermission(ctx, p), `${role} ${href}`).toBe(true);
@@ -84,7 +85,9 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
 
   it("espace personnel : planning et pointage seulement avec une fiche salarié reliée ; compte Cuisine avec sa borne", () => {
     expect(navigationFor(ctxOf("owner"), { hasEmployee: false }).personal).not.toContain("/moi");
-    expect(navigationFor(ctxOf("owner"), { hasEmployee: true }).personal).toEqual(expect.arrayContaining(["/moi", "/moi/pointer"]));
+    expect(navigationFor(ctxOf("owner"), { hasEmployee: true }).personal).toEqual(
+      expect.arrayContaining(["/moi", "/moi/pointer"]),
+    );
     const kiosk = navigationFor(ctxOf("cuisine"), { hasEmployee: false });
     expect(kiosk.kiosk).toBe(true);
     expect(kiosk.personal).toEqual(expect.arrayContaining(["/haccp", "/pointeuse/borne", "/profil"]));
@@ -92,9 +95,26 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   });
 
   it("onglets du téléphone selon la fonction choisie ou proposée", () => {
-    expect(navigationFor(ctxOf("controller"), { hasEmployee: false }).tabs).toEqual(["/", "/finance/resultat", "/banque", "/alertes", "/rapports"]);
-    expect(navigationFor(ctxOf("owner"), { hasEmployee: false, preset: "cuisine" }).tabs).toEqual(["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"]);
-    expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual(["/moi", "/moi/pointer", "/service", "/moi/profil"]);
+    expect(navigationFor(ctxOf("controller"), { hasEmployee: false }).tabs).toEqual([
+      "/",
+      "/finance/resultat",
+      "/banque",
+      "/alertes",
+      "/rapports",
+    ]);
+    expect(navigationFor(ctxOf("owner"), { hasEmployee: false, preset: "cuisine" }).tabs).toEqual([
+      "/",
+      "/stocks",
+      "/stocks/inventaires",
+      "/achats/commandes",
+      "/haccp",
+    ]);
+    expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual([
+      "/moi",
+      "/moi/pointer",
+      "/service",
+      "/moi/profil",
+    ]);
   });
 
   it("chaque profil métier : aucun lien vers « Accès refusé » ; le profil paie a « Mon compte » sans être une borne", () => {
@@ -102,7 +122,8 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
       const ctx: AccessContext = { ...ctxOf(p.role), permissions: new Set(profilePermissions(p)) };
       for (const hasEmployee of [true, false]) {
         const nav = navigationFor(ctx, { hasEmployee });
-        for (const slug of nav.modules) for (const x of MODULE_ENTRY[slug]!) expect(hasPermission(ctx, x), `${p.code} ${slug}`).toBe(true);
+        for (const slug of nav.modules)
+          for (const x of MODULE_ENTRY[slug]!) expect(hasPermission(ctx, x), `${p.code} ${slug}`).toBe(true);
         for (const href of [...nav.personal, ...nav.tabs]) {
           const need = pagePermission(href);
           if (need) expect(hasPermission(ctx, need), `${p.code} ${href}`).toBe(true);
@@ -110,7 +131,10 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
         expect(nav.tabs.length, p.code).toBeGreaterThanOrEqual(3);
       }
     }
-    const paie = navigationFor({ ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) }, { hasEmployee: false });
+    const paie = navigationFor(
+      { ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) },
+      { hasEmployee: false },
+    );
     expect(paie.kiosk).toBe(false);
     expect(paie.personal).toContain("/profil");
     expect(paie.personal).not.toContain("/pointeuse/borne");
@@ -120,46 +144,115 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   it("page d'arrivée de chaque rôle et de chaque profil métier : toujours une page permise", () => {
     const subjects: [string, AccessContext][] = [
       ...ROLES.map((r): [string, AccessContext] => [r, ctxOf(r)]),
-      ...JOB_PROFILES.map((p): [string, AccessContext] => [p.code, { ...ctxOf(p.role), permissions: new Set(profilePermissions(p)) }]),
+      ...JOB_PROFILES.map((p): [string, AccessContext] => [
+        p.code,
+        { ...ctxOf(p.role), permissions: new Set(profilePermissions(p)) },
+      ]),
     ];
-    for (const [name, ctx] of subjects) for (const hasEmployee of [true, false]) {
-      const to = landingFor(ctx, { hasEmployee });
-      const need = pagePermission(to);
-      expect(need, `${name} → ${to}`).not.toBeUndefined();
-      if (need) expect(hasPermission(ctx, need), `${name} → ${to}`).toBe(true);
-    }
-    expect(landingFor({ ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) }, { hasEmployee: false })).toBe("/equipe");
+    for (const [name, ctx] of subjects)
+      for (const hasEmployee of [true, false]) {
+        const to = landingFor(ctx, { hasEmployee });
+        const need = pagePermission(to);
+        expect(need, `${name} → ${to}`).not.toBeUndefined();
+        if (need) expect(hasPermission(ctx, need), `${name} → ${to}`).toBe(true);
+      }
+    expect(
+      landingFor(
+        { ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) },
+        { hasEmployee: false },
+      ),
+    ).toBe("/equipe");
   });
 
   it("compte Cuisine sans la borne : au moins trois onglets", () => {
-    const perms = new Set(profilePermissions({ code: "x", label: "x", role: "cuisine", add: [], remove: ["clock.kiosk"], hint: "" }));
-    expect(navigationFor({ ...ctxOf("cuisine"), permissions: perms }, { hasEmployee: false }).tabs.length).toBeGreaterThanOrEqual(3);
+    const perms = new Set(
+      profilePermissions({ code: "x", label: "x", role: "cuisine", add: [], remove: ["clock.kiosk"], hint: "" }),
+    );
+    expect(
+      navigationFor({ ...ctxOf("cuisine"), permissions: perms }, { hasEmployee: false }).tabs.length,
+    ).toBeGreaterThanOrEqual(3);
   });
 });
 
 describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
   it("client : Fournisseurs, Mercuriales, Meilleur prix, Réglages et fiches produit ouverts", async () => {
     const { purchasingEntries } = await import("@/lib/shell/categories");
-    const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } = await import("@/lib/purchasing/central");
+    const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } =
+      await import("@/lib/purchasing/central");
     const all = ["achats", "stocks", "menus"];
     const client = purchasingEntries(all, false).map((e) => e.href);
     // Audit Achats A-01 (14/12/2026) : 7 gestes + 2 réglages ; le reste en onglets de groupe.
-    expect(client).toEqual(["/achats/accueil", "/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/menus", "/fournisseurs", "/achats/tableau-de-bord", "/achats/appareils", "/achats/reglages"]);
+    expect(client).toEqual([
+      "/achats/accueil",
+      "/achats/catalogue",
+      "/achats/receptions",
+      "/stocks/inventaires",
+      "/menus",
+      "/fournisseurs",
+      "/achats/tableau-de-bord",
+      "/achats/appareils",
+      "/achats/reglages",
+    ]);
     const { activeEntry } = await import("@/lib/shell/categories");
-    const cats = [{ code: "achats" as const, label: "Achats", icon: "x", href: "/achats/accueil", entries: purchasingEntries(all, false) }];
-    for (const [path, href] of [["/achats/accueil", "/achats/accueil"], ["/stocks/pertes", "/stocks/inventaires"], ["/achats/mercuriales", "/fournisseurs"], ["/achats/prix/abc", "/fournisseurs"], ["/achats/prix/hausses", "/achats/tableau-de-bord"], ["/achats/controle", "/achats/tableau-de-bord"], ["/achats/commandes/1", "/achats/tableau-de-bord"]] as const)
+    const cats = [
+      {
+        code: "achats" as const,
+        label: "Achats",
+        icon: "x",
+        href: "/achats/accueil",
+        entries: purchasingEntries(all, false),
+      },
+    ];
+    for (const [path, href] of [
+      ["/achats/accueil", "/achats/accueil"],
+      ["/stocks/pertes", "/stocks/inventaires"],
+      ["/achats/mercuriales", "/fournisseurs"],
+      ["/achats/prix/abc", "/fournisseurs"],
+      ["/achats/prix/hausses", "/achats/tableau-de-bord"],
+      ["/achats/controle", "/achats/tableau-de-bord"],
+      ["/achats/commandes/1", "/achats/tableau-de-bord"],
+    ] as const)
       expect(activeEntry(path, cats)?.href, path).toBe(href);
-    for (const h of ["/achats/controle", "/fournisseurs", "/fournisseurs/123", "/fournisseurs/123/tarifs", "/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/prix/abc", "/achats/comparatif", "/achats/reglages", "/stocks/produits/1", "/stocks/produits/nouveau", "/achats/catalogue", "/achats/etablissements", "/stocks/inventaires/1", "/menus", "/stocks/pertes", "/stocks/ecarts", "/stocks/ratio-matiere", "/achats/tableau-de-bord"]) expect(isCentralPurchasingPath(h), h).toBe(false);
-    for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/seuils", "/stocks/rotation"]) expect(isCentralPurchasingPath(h), h).toBe(true);
-    expect([isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }), isCentralPurchasing({ platformAdmin: false, platformPurchasing: true })]).toEqual([false, true]);
+    for (const h of [
+      "/achats/controle",
+      "/fournisseurs",
+      "/fournisseurs/123",
+      "/fournisseurs/123/tarifs",
+      "/fournisseurs?vue=planning",
+      "/achats/mercuriales",
+      "/achats/prix/abc",
+      "/achats/comparatif",
+      "/achats/reglages",
+      "/stocks/produits/1",
+      "/stocks/produits/nouveau",
+      "/achats/catalogue",
+      "/achats/etablissements",
+      "/stocks/inventaires/1",
+      "/menus",
+      "/stocks/pertes",
+      "/stocks/ecarts",
+      "/stocks/ratio-matiere",
+      "/achats/tableau-de-bord",
+    ])
+      expect(isCentralPurchasingPath(h), h).toBe(false);
+    for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/seuils", "/stocks/rotation"])
+      expect(isCentralPurchasingPath(h), h).toBe(true);
+    expect([
+      isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }),
+      isCentralPurchasing({ platformAdmin: false, platformPurchasing: true }),
+    ]).toEqual([false, true]);
     expect(BASE_ACHATS_ACTIVE).toBe(false);
     const ctx = { role: "purchasing" } as unknown as AccessContext;
     expect(navigationFor(ctx, { hasEmployee: false, centralPurchasing: false }).tabs).not.toContain("/stocks");
   });
   it("compte ALTAIR : plus de Base Achats ni de centrale d'achat dans le menu", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
-    const achats = (o: { centralPurchasing?: boolean }) => categoriesFor([], ["achats", "stocks", "menus"], () => true, o).find((c) => c.code === "achats")!.entries.map((e) => e.href);
-    for (const h of ["/plateforme/achats", "/plateforme/commandes"]) expect(achats({ centralPurchasing: true })).not.toContain(h);
+    const achats = (o: { centralPurchasing?: boolean }) =>
+      categoriesFor([], ["achats", "stocks", "menus"], () => true, o)
+        .find((c) => c.code === "achats")!
+        .entries.map((e) => e.href);
+    for (const h of ["/plateforme/achats", "/plateforme/commandes"])
+      expect(achats({ centralPurchasing: true })).not.toContain(h);
     expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue");
   });
 
@@ -171,7 +264,19 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
 
   it("compte ALTAIR du fondateur (audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement Réglages", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
-    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "mes-fichiers", "finance", "administration"];
+    const mods = [
+      "accueil",
+      "haccp",
+      "planning",
+      "rh",
+      "pointeuse",
+      "achats",
+      "stocks",
+      "menus",
+      "mes-fichiers",
+      "finance",
+      "administration",
+    ];
     const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformConsole: true });
     expect(all.map((c) => c.code)).toEqual(["reglages"]);
     for (const h of all.flatMap((c) => c.entries.map((e) => e.href))) expect(h.startsWith("/plateforme/")).toBe(false);

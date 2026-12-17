@@ -14,7 +14,8 @@ journal, secrets) sont dans [CLAUDE.md](CLAUDE.md) : elles s'appliquent à tout 
 
 ## 2. Écrire le code
 
-- Un écran lit et écrit par un service (`src/lib/services/`), jamais par `db` directement.
+- Un écran lit et écrit par un service (`src/lib/services/<domaine>/`), jamais par `db` directement. Un nouveau
+  service va dans le dossier de son domaine et s'ajoute au tableau de `scripts/ranger-services.mjs` (un test le vérifie).
 - Un service commence par `assertPermission`, filtre `organization_id`, vérifie l'établissement (`requireEstablishment`)
   et appelle `writeAudit` pour chaque écriture.
 - Montants : `Money` / `toDecimal` (`src/lib/finance`). Une donnée absente s'affiche « Donnée manquante », jamais 0.
@@ -29,6 +30,7 @@ journal, secrets) sont dans [CLAUDE.md](CLAUDE.md) : elles s'appliquent à tout 
 ## 3. Vérifier avant de pousser
 
 ```bash
+pnpm format                    # Prettier : met en forme le code (vérifié en CI)
 pnpm typecheck && pnpm lint && pnpm lint:dead
 pnpm test                      # unitaires + intégration
 pnpm build                     # puis pnpm start et pnpm test:e2e pour un changement d'écran

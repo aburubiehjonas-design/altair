@@ -1,7 +1,14 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MODULES, MODULE_STATUSES, MODULE_STATUS_HELP, MODULE_STATUS_LABEL, isModuleStarted, visibleModules } from "@/lib/modules/registry";
+import {
+  MODULES,
+  MODULE_STATUSES,
+  MODULE_STATUS_HELP,
+  MODULE_STATUS_LABEL,
+  isModuleStarted,
+  visibleModules,
+} from "@/lib/modules/registry";
 import { CONNECTORS, CONNECTOR_FAMILIES, VERIFICATION_LABEL } from "@/lib/integrations/registry";
 
 const APP = path.resolve("src/app");
@@ -13,7 +20,9 @@ const subdirs = (dir: string) => readdirSync(dir).filter((d) => statSync(path.jo
 function hasPage(dir: string, segments: string[]): boolean {
   if (!segments.length) {
     if (existsSync(path.join(dir, "page.tsx"))) return true;
-    return subdirs(dir).filter(isGroup).some((g) => hasPage(path.join(dir, g), []));
+    return subdirs(dir)
+      .filter(isGroup)
+      .some((g) => hasPage(path.join(dir, g), []));
   }
   const [seg, ...rest] = segments as [string, ...string[]];
   for (const d of subdirs(dir)) {
@@ -45,7 +54,13 @@ describe("registre des modules", () => {
   it("chaque module a l'un des 7 statuts du cahier des charges, avec libellé et explication", () => {
     expect(MODULE_STATUSES).toHaveLength(7);
     expect(Object.values(MODULE_STATUS_LABEL)).toEqual([
-      "Non développée", "En développement", "Développée", "En attente d'accès API", "En attente de validation réglementaire", "Testée", "Opérationnelle en production",
+      "Non développée",
+      "En développement",
+      "Développée",
+      "En attente d'accès API",
+      "En attente de validation réglementaire",
+      "Testée",
+      "Opérationnelle en production",
     ]);
     for (const s of MODULE_STATUSES) expect(MODULE_STATUS_HELP[s].length).toBeGreaterThan(10);
     for (const m of MODULES) expect(MODULE_STATUSES, m.slug).toContain(m.status);
@@ -54,7 +69,8 @@ describe("registre des modules", () => {
   it("chaque lien mène à une vraie page : écran du module, ou /modules/[slug] pour un module non développé", () => {
     for (const m of MODULES) {
       expect(m.href, m.slug).toMatch(/^\//);
-      if (!isModuleStarted(m)) expect(m.href, `${m.slug} non développé : page d'information seulement`).toBe(`/modules/${m.slug}`);
+      if (!isModuleStarted(m))
+        expect(m.href, `${m.slug} non développé : page d'information seulement`).toBe(`/modules/${m.slug}`);
       else expect(m.href.startsWith("/modules/"), `${m.slug} commencé : il doit mener à son écran`).toBe(false);
       expect(hasPage(APP, segmentsOf(m.href)), `${m.slug} → ${m.href} : aucune page.tsx`).toBe(true);
     }
@@ -89,7 +105,8 @@ describe("registre des intégrations", () => {
   it("une intégration « vérifiée » a été vérifiée par un appel réel daté, et un lien de secours mène à une vraie page", () => {
     for (const c of CONNECTORS) {
       if (c.verification === "verified") expect(c.verificationNote, c.provider).toMatch(/\d{2}\/\d{2}\/\d{4}/);
-      if (c.fallbackHref) expect(hasPage(APP, segmentsOf(c.fallbackHref)), `${c.provider} → ${c.fallbackHref}`).toBe(true);
+      if (c.fallbackHref)
+        expect(hasPage(APP, segmentsOf(c.fallbackHref)), `${c.provider} → ${c.fallbackHref}`).toBe(true);
       if (c.docsUrl) expect(c.docsUrl, c.provider).toMatch(/^https:\/\//);
     }
   });
@@ -105,6 +122,7 @@ describe("Menu", () => {
     // + « Configuration guidée », retirée du site le 05/12/2026.
     expect(shown.length).toBe(MODULES.length - 3);
     // Les autres modules de Croissance restent dans le menu.
-    for (const slug of ["studio", "reseaux-sociaux", "instagram", "facebook", "reputation", "referencement"]) expect(shown).toContain(slug);
+    for (const slug of ["studio", "reseaux-sociaux", "instagram", "facebook", "reputation", "referencement"])
+      expect(shown).toContain(slug);
   });
 });

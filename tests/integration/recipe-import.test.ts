@@ -1,15 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createProduct } from "@/lib/services/products";
-import { getRecipe, listRecipes, saveRecipe } from "@/lib/services/stock";
-import { importRecipes, planRecipeImport } from "@/lib/services/recipe-import";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { getRecipe, listRecipes, saveRecipe } from "@/lib/services/purchasing/stock";
+import { importRecipes, planRecipeImport } from "@/lib/services/purchasing/recipe-import";
 import { extractRecipes } from "@/lib/imports/recipe-file";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 const table = [
-  ["Fiche", "Portions", "Prix de vente TTC", "Rendement", "Unité de rendement", "Ingrédient", "Quantité", "Unité", "Perte %"],
+  [
+    "Fiche",
+    "Portions",
+    "Prix de vente TTC",
+    "Rendement",
+    "Unité de rendement",
+    "Ingrédient",
+    "Quantité",
+    "Unité",
+    "Perte %",
+  ],
   ["Sauce citron", "4", "", "50", "cl", "Jus de citron", "20", "cl", ""],
   ["", "", "", "", "", "Sucre", "100", "g", ""],
   ["Ti-punch", "1", "8,50", "", "", "Rhum agricole", "4", "cl", ""],
@@ -25,15 +35,27 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Import SAS" });
   await createEstablishment(A.ctx, { companyId: co.id, name: "Bar" });
-  await createProduct(A.ctx, { name: "Rhum agricole blanc 70cl", unit: "bouteille", category: "beverage", catalogPriceHt: "14" });
+  await createProduct(A.ctx, {
+    name: "Rhum agricole blanc 70cl",
+    unit: "bouteille",
+    category: "beverage",
+    catalogPriceHt: "14",
+  });
   await createProduct(A.ctx, { name: "Jus de citron", unit: "L", category: "food", catalogPriceHt: "5" });
   await createProduct(A.ctx, { name: "Sucre", unit: "kg", category: "food", catalogPriceHt: "2" });
   await createProduct(A.ctx, { name: "Citron vert", unit: "pièce", category: "food", catalogPriceHt: "0.40" });
   await createProduct(A.ctx, { name: "Crème liquide", unit: "kg", category: "food", catalogPriceHt: "4" });
   const farine = await createProduct(A.ctx, { name: "Farine", unit: "kg", category: "food", catalogPriceHt: "1" });
-  await saveRecipe(A.ctx, null, { name: "Tarte", course: "dessert", portions: "8", lines: [{ itemId: farine.id, quantity: "0.2", unit: "kg" }] });
+  await saveRecipe(A.ctx, null, {
+    name: "Tarte",
+    course: "dessert",
+    portions: "8",
+    lines: [{ itemId: farine.id, quantity: "0.2", unit: "kg" }],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Import de fiches techniques (v0.325)", () => {
   it("aperçu : relie les produits (début de nom), les préparations du fichier, bloque kg ↔ L et ignore l'existant", async () => {
@@ -62,9 +84,16 @@ describe("Import de fiches techniques (v0.325)", () => {
   });
 
   it("crée les produits manquants si demandé, prix à compléter", async () => {
-    const t = [["Fiche", "Ingrédient", "Quantité", "Unité"], ["Mojito", "Menthe fraîche", "6", "g"], ["", "Eau gazeuse", "10", "cl"]];
+    const t = [
+      ["Fiche", "Ingrédient", "Quantité", "Unité"],
+      ["Mojito", "Menthe fraîche", "6", "g"],
+      ["", "Eau gazeuse", "10", "cl"],
+    ];
     const plan = await planRecipeImport(A.ctx, extractRecipes(t).recipes, true);
-    expect(plan.newProducts).toEqual([{ name: "Menthe fraîche", unit: "kg" }, { name: "Eau gazeuse", unit: "L" }]);
+    expect(plan.newProducts).toEqual([
+      { name: "Menthe fraîche", unit: "kg" },
+      { name: "Eau gazeuse", unit: "L" },
+    ]);
     const r = await importRecipes(A.ctx, extractRecipes(t).recipes, { createMissing: true });
     expect([r.created.length, r.productsCreated]).toEqual([1, 2]);
     expect((await getRecipe(A.ctx, r.created[0]!.id))!.cost.totalCost).toBeNull();

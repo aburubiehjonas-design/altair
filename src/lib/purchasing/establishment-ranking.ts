@@ -36,12 +36,15 @@ const val = (f: Figure | null | undefined) => (f && f.value !== null ? new D(f.v
  * absolue), puis nom. Un établissement sans ratio matière connu passe après ceux qui en ont un : il n'est ni premier ni dernier.
  */
 export function rankEstablishments<T extends ComparisonRow>(rows: readonly T[]): (T & { rank: number | null })[] {
-  const cmp = (a: D | null, b: D | null) => (a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a.comparedTo(b));
-  const sorted = [...rows].sort((x, y) =>
-    cmp(val(x.figures.foodCost), val(y.figures.foodCost))
-    || cmp(val(x.figures.lossRate), val(y.figures.lossRate))
-    || cmp(val(x.figures.stockGap)?.abs() ?? null, val(y.figures.stockGap)?.abs() ?? null)
-    || x.name.localeCompare(y.name, "fr"));
+  const cmp = (a: D | null, b: D | null) =>
+    a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a.comparedTo(b);
+  const sorted = [...rows].sort(
+    (x, y) =>
+      cmp(val(x.figures.foodCost), val(y.figures.foodCost)) ||
+      cmp(val(x.figures.lossRate), val(y.figures.lossRate)) ||
+      cmp(val(x.figures.stockGap)?.abs() ?? null, val(y.figures.stockGap)?.abs() ?? null) ||
+      x.name.localeCompare(y.name, "fr"),
+  );
   let n = 0;
   return sorted.map((r) => ({ ...r, rank: val(r.figures.foodCost) === null ? null : ++n }));
 }
@@ -53,7 +56,10 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
     // L'écart de stock se compare en valeur absolue : un écart négatif (moins consommé qu'attendu) n'est pas « meilleur ».
     const entries = rows.map((r) => {
       const f = r.figures[k.key];
-      return { id: r.establishmentId, figure: k.key === "stockGap" && f.value !== null ? { ...f, value: new D(f.value).abs().toFixed() } : f };
+      return {
+        id: r.establishmentId,
+        figure: k.key === "stockGap" && f.value !== null ? { ...f, value: new D(f.value).abs().toFixed() } : f,
+      };
     });
     out[k.key] = rankFlags(entries, k.lowerIsBetter);
   }
@@ -65,14 +71,32 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
  * jamais 0 %.
  */
 export function shareOfRevenue(key: string, label: string, amount: Figure, revenue: Figure): Figure {
-  const a = val(amount), r = val(revenue);
+  const a = val(amount),
+    r = val(revenue);
   const ok = a !== null && r !== null && r.gt(0);
-  const warnings = ok ? [] : [r === null || !r.gt(0) ? "Chiffre d'affaires de la période inconnu (caisse non reliée ou ventes non importées)." : `${amount.label} : donnée manquante.`];
+  const warnings = ok
+    ? []
+    : [
+        r === null || !r.gt(0)
+          ? "Chiffre d'affaires de la période inconnu (caisse non reliée ou ventes non importées)."
+          : `${amount.label} : donnée manquante.`,
+      ];
   return {
-    key, label, value: ok ? a!.times(100).div(r!).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) : null, unit: "percent",
-    status: ok ? "estimated" : "missing", reliability: ok ? (amount.reliability === "low" || revenue.reliability === "low" ? "low" : "medium") : "none",
-    formula: `${amount.label} ÷ chiffre d'affaires HT × 100`, sources: [...new Set([...amount.sources, ...revenue.sources])], period: amount.period,
-    lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings, isDemo: amount.isDemo || revenue.isDemo,
+    key,
+    label,
+    value: ok ? a!.times(100).div(r!).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) : null,
+    unit: "percent",
+    status: ok ? "estimated" : "missing",
+    reliability: ok ? (amount.reliability === "low" || revenue.reliability === "low" ? "low" : "medium") : "none",
+    formula: `${amount.label} ÷ chiffre d'affaires HT × 100`,
+    sources: [...new Set([...amount.sources, ...revenue.sources])],
+    period: amount.period,
+    lastSyncAt: null,
+    computedAt: new Date().toISOString(),
+    validation: "not_validated",
+    evidence: [],
+    warnings,
+    isDemo: amount.isDemo || revenue.isDemo,
   };
 }
 
@@ -109,7 +133,8 @@ export function figureText(f: Figure | null): string {
 
 /** Évolution d'un montant par rapport à la semaine précédente (« +12 % »), ou rien si l'une des deux manque. */
 export function weekChange(cur: Figure, prev: Figure): string {
-  const a = val(cur), b = val(prev);
+  const a = val(cur),
+    b = val(prev);
   if (a === null || b === null || b.isZero()) return "";
   const c = a.minus(b).times(100).div(b.abs()).toDecimalPlaces(0, D.ROUND_HALF_UP);
   return ` (${c.gt(0) ? "+" : ""}${c.toFixed(0)} % sur une semaine)`;
@@ -121,30 +146,47 @@ export function weekChange(cur: Figure, prev: Figure): string {
  */
 export function weeklyDigestText(d: DigestInput, firstName: string): { subject: string; text: string } {
   const lines: string[] = [];
-  lines.push(`Bonjour ${firstName},`, "", `Voici le résumé Achats de la semaine du ${day(d.week.from)} au ${day(d.week.to)} (${d.organizationName}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle (Pennylane).`);
+  lines.push(
+    `Bonjour ${firstName},`,
+    "",
+    `Voici le résumé Achats de la semaine du ${day(d.week.from)} au ${day(d.week.to)} (${d.organizationName}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle (Pennylane).`,
+  );
   lines.push("", "ACHATS DE LA SEMAINE");
   for (const e of d.establishments) {
     lines.push(`- ${e.name} : ${figureText(e.purchases)} HT${weekChange(e.purchases, e.previousPurchases)}`);
     const extra = [
       e.foodCost ? `ratio matière ${figureText(e.foodCost)}` : null,
       e.losses ? `pertes déclarées ${figureText(e.losses)}` : null,
-      e.stockGap ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)})` : ""}` : null,
+      e.stockGap
+        ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)})` : ""}`
+        : null,
     ].filter(Boolean);
     if (extra.length) lines.push(`  ${extra.join(" · ")}`);
   }
   lines.push("", "ÉCARTS DE LIVRAISON À TRAITER");
   if (!d.supplierGaps.length) lines.push("- Aucun écart non traité cette semaine.");
-  for (const g of d.supplierGaps.slice(0, 8)) lines.push(`- ${g.establishmentName} · ${g.supplierName} : ${g.summary} (${formatEUR(Money.of(g.impactHt))} HT)`);
+  for (const g of d.supplierGaps.slice(0, 8))
+    lines.push(`- ${g.establishmentName} · ${g.supplierName} : ${g.summary} (${formatEUR(Money.of(g.impactHt))} HT)`);
   if (d.supplierGaps.length > 8) lines.push(`- et ${d.supplierGaps.length - 8} autre(s).`);
   lines.push("", "HAUSSES DE PRIX AU-DESSUS DE VOTRE SEUIL");
   if (!d.priceRises.length) lines.push("- Aucune hausse au-dessus du seuil.");
-  for (const r of d.priceRises.slice(0, 8)) lines.push(`- ${r.itemName} : +${pct(r.pct)}${r.supplier ? ` chez ${r.supplier}` : ""} (${r.establishmentName})`);
+  for (const r of d.priceRises.slice(0, 8))
+    lines.push(`- ${r.itemName} : +${pct(r.pct)}${r.supplier ? ` chez ${r.supplier}` : ""} (${r.establishmentName})`);
   if (d.priceRises.length > 8) lines.push(`- et ${d.priceRises.length - 8} autre(s).`);
   lines.push("", "AVOIRS EN ATTENTE");
   if (!d.credits) lines.push("- Donnée manquante.");
   else if (!d.credits.count) lines.push("- Aucune demande d'avoir en attente.");
-  else lines.push(`- ${d.credits.count} demande${d.credits.count > 1 ? "s" : ""} en attente pour ${formatEUR(Money.of(d.credits.totalHt))} HT${d.credits.waitingOver7Days ? `, dont ${d.credits.waitingOver7Days} sans réponse depuis plus de 7 jours` : ""}.`);
-  lines.push("", `Le détail et la comparaison des établissements : ${d.link ?? "ALTAIR › Achats › Comparer les établissements"}`);
-  lines.push("", "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : ALTAIR › Notifications › Préférences › Résumé Achats du lundi.");
+  else
+    lines.push(
+      `- ${d.credits.count} demande${d.credits.count > 1 ? "s" : ""} en attente pour ${formatEUR(Money.of(d.credits.totalHt))} HT${d.credits.waitingOver7Days ? `, dont ${d.credits.waitingOver7Days} sans réponse depuis plus de 7 jours` : ""}.`,
+    );
+  lines.push(
+    "",
+    `Le détail et la comparaison des établissements : ${d.link ?? "ALTAIR › Achats › Comparer les établissements"}`,
+  );
+  lines.push(
+    "",
+    "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : ALTAIR › Notifications › Préférences › Résumé Achats du lundi.",
+  );
   return { subject: `Résumé Achats : semaine du ${day(d.week.from)}`, text: lines.join("\n") };
 }

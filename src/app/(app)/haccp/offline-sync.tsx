@@ -2,7 +2,15 @@
 import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CloudOff } from "lucide-react";
 import { recordCleaningAction, syncOfflineHaccpAction } from "./actions";
-import { OFFLINE_CHANGED_EVENT, cleaningFromForm, failedActions, pendingActions, readActions, writeActions, type OfflineAction } from "@/lib/haccp/offline-actions";
+import {
+  OFFLINE_CHANGED_EVENT,
+  cleaningFromForm,
+  failedActions,
+  pendingActions,
+  readActions,
+  writeActions,
+  type OfflineAction,
+} from "@/lib/haccp/offline-actions";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -10,7 +18,13 @@ import { pluriel } from "@/lib/format/pluriel";
  * H-12 (audit HACCP v0.429) : nettoyage et listes de contrôle validés sans réseau. La saisie est gardée sur l'appareil
  * avec son heure réelle, puis envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
  */
-const store = () => { try { return window.localStorage; } catch { return null; } };
+const store = () => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
 export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** Garde une saisie sur l'appareil ; false si le stockage est indisponible (saisie à refaire au retour du réseau). */
@@ -34,9 +48,16 @@ export function HaccpOfflineSync() {
       for (const a of readActions(store())) {
         if (a.error) continue;
         let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
-        try { r = await syncOfflineHaccpAction(a); } catch { break; }
+        try {
+          r = await syncOfflineHaccpAction(a);
+        } catch {
+          break;
+        }
         if (r.retry) break;
-        writeActions(store(), readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])));
+        writeActions(
+          store(),
+          readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
+        );
         if (r.ok) sent++;
       }
       if (sent) setNote(`${pluriel(sent, "saisie faite")} sans réseau envoyée(s).`);
@@ -52,21 +73,60 @@ export function HaccpOfflineSync() {
     window.addEventListener("online", on);
     window.addEventListener(OFFLINE_CHANGED_EVENT, on);
     const timer = window.setInterval(on, 60_000);
-    return () => { window.removeEventListener("online", on); window.removeEventListener(OFFLINE_CHANGED_EVENT, on); window.clearInterval(timer); };
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener(OFFLINE_CHANGED_EVENT, on);
+      window.clearInterval(timer);
+    };
   }, [flush]);
-  const pending = pendingActions(queue), failed = failedActions(queue);
+  const pending = pendingActions(queue),
+    failed = failedActions(queue);
   if (!pending && !failed.length && !note) return null;
-  const drop = () => { writeActions(store(), readActions(store()).filter((a) => !a.error)); setQueue(readActions(store())); };
+  const drop = () => {
+    writeActions(
+      store(),
+      readActions(store()).filter((a) => !a.error),
+    );
+    setQueue(readActions(store()));
+  };
   return (
-    <div data-haccp-offline aria-live="polite" className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}>
+    <div
+      data-haccp-offline
+      aria-live="polite"
+      className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}
+    >
       <span className="inline-flex items-center gap-2 font-medium">
         {(pending > 0 || failed.length > 0) && <CloudOff className="h-4 w-4 shrink-0" aria-hidden />}
-        {pending > 0 ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.` : failed.length ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})` : note}
+        {pending > 0
+          ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.`
+          : failed.length
+            ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})`
+            : note}
       </span>
       <span className="flex gap-2">
-        {pending > 0 && <button type="button" onClick={() => void flush()} className="min-h-11 rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs">Envoyer</button>}
-        {failed.length > 0 && <button type="button" onClick={drop} className="min-h-11 rounded-xl border border-danger/30 bg-surface px-3 font-semibold text-danger">Retirer</button>}
-        {!pending && !failed.length && <button type="button" onClick={() => setNote(null)} className="min-h-11 rounded-xl px-3 text-muted">OK</button>}
+        {pending > 0 && (
+          <button
+            type="button"
+            onClick={() => void flush()}
+            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
+          >
+            Envoyer
+          </button>
+        )}
+        {failed.length > 0 && (
+          <button
+            type="button"
+            onClick={drop}
+            className="min-h-11 rounded-xl border border-danger/30 bg-surface px-3 font-semibold text-danger"
+          >
+            Retirer
+          </button>
+        )}
+        {!pending && !failed.length && (
+          <button type="button" onClick={() => setNote(null)} className="min-h-11 rounded-xl px-3 text-muted">
+            OK
+          </button>
+        )}
       </span>
     </div>
   );
@@ -75,7 +135,17 @@ export function HaccpOfflineSync() {
 const idle: FormState = { status: "idle", message: null };
 
 /** « C'est fait » du nettoyage sur « À faire maintenant » : marche aussi sans réseau. */
-export function NowCleaningButton({ establishmentId, taskId, label, className }: { establishmentId: string; taskId: string; label: ReactNode; className: string }) {
+export function NowCleaningButton({
+  establishmentId,
+  taskId,
+  label,
+  className,
+}: {
+  establishmentId: string;
+  taskId: string;
+  label: ReactNode;
+  className: string;
+}) {
   const [s, action, pending] = useActionState(recordCleaningAction, idle);
   const [kept, setKept] = useState(false);
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -84,13 +154,24 @@ export function NowCleaningButton({ establishmentId, taskId, label, className }:
     const a = cleaningFromForm(new FormData(e.currentTarget), () => crypto.randomUUID(), new Date());
     if (a && keepOffline(a)) setKept(true);
   };
-  if (kept) return <p className="rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-semibold">Gardé sur l&apos;appareil, envoyé au retour du réseau.</p>;
+  if (kept)
+    return (
+      <p className="rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-semibold">
+        Gardé sur l&apos;appareil, envoyé au retour du réseau.
+      </p>
+    );
   return (
     <form action={action} onSubmit={submit} className="space-y-2">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="taskId" value={taskId} />
-      <button type="submit" disabled={pending} className={className}>{pending ? "Enregistrement…" : label}</button>
-      {s.status === "error" && s.message && <p role="alert" className="text-sm text-danger">{s.message}</p>}
+      <button type="submit" disabled={pending} className={className}>
+        {pending ? "Enregistrement…" : label}
+      </button>
+      {s.status === "error" && s.message && (
+        <p role="alert" className="text-sm text-danger">
+          {s.message}
+        </p>
+      )}
     </form>
   );
 }

@@ -12,7 +12,11 @@ import type { RollKind } from "@/lib/haccp/brother";
  * - « brother » : l'application gratuite Brother Smooth Print imprime directement (un geste), QL-820NWB / QL-1110NWB.
  */
 export type PrintMode = "systeme" | "brother";
-export interface PrinterSettings { mode: PrintMode; roll: RollKind; format: LabelFormat }
+export interface PrinterSettings {
+  mode: PrintMode;
+  roll: RollKind;
+  format: LabelFormat;
+}
 
 const KEY = "altair.etiquettes.imprimante";
 const OLD_FORMAT_KEY = "altair.etiquettes.format";
@@ -24,9 +28,19 @@ export function readPrinter(): PrinterSettings {
 
 function parsePrinter(rawJson: string | null, legacy: string | null): PrinterSettings {
   let raw: Partial<PrinterSettings> | null = null;
-  try { raw = JSON.parse(rawJson ?? "null") as Partial<PrinterSettings> | null; } catch { /* réglage illisible : défaut */ }
-  const format = [raw?.format, legacy].find((f): f is LabelFormat => !!f && LABEL_FORMATS.some((x) => x.code === f)) ?? DEFAULT_PRINTER.format;
-  return { mode: raw?.mode === "brother" ? "brother" : "systeme", roll: raw?.roll === "continu" ? "continu" : "prdecoupe", format };
+  try {
+    raw = JSON.parse(rawJson ?? "null") as Partial<PrinterSettings> | null;
+  } catch {
+    /* réglage illisible : défaut */
+  }
+  const format =
+    [raw?.format, legacy].find((f): f is LabelFormat => !!f && LABEL_FORMATS.some((x) => x.code === f)) ??
+    DEFAULT_PRINTER.format;
+  return {
+    mode: raw?.mode === "brother" ? "brother" : "systeme",
+    roll: raw?.roll === "continu" ? "continu" : "prdecoupe",
+    format,
+  };
 }
 
 export function usePrinter(): [PrinterSettings, (p: Partial<PrinterSettings>) => void] {
@@ -57,5 +71,8 @@ export function useRecents(): string[] {
   return useMemo(() => parseStringList(raw).slice(0, 12), [raw]);
 }
 export function pushRecent(key: string) {
-  writeStored(RECENT_KEY, JSON.stringify([key, ...parseStringList(readStored(RECENT_KEY)).filter((k) => k !== key)].slice(0, 12)));
+  writeStored(
+    RECENT_KEY,
+    JSON.stringify([key, ...parseStringList(readStored(RECENT_KEY)).filter((k) => k !== key)].slice(0, 12)),
+  );
 }

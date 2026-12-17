@@ -10,9 +10,14 @@ export type SelfCancelState =
   | { canCancel: true; deadline: Date }
   | { canCancel: false; reason: "deja_annulee" | "passee" | "desactivee" | "trop_tard"; deadline: Date | null };
 
-export function selfCancelState(r: { status: string; startsAt: Date }, settings: { enabled: boolean; minutes: number }, now: Date): SelfCancelState {
+export function selfCancelState(
+  r: { status: string; startsAt: Date },
+  settings: { enabled: boolean; minutes: number },
+  now: Date,
+): SelfCancelState {
   if (r.status === "annulee") return { canCancel: false, reason: "deja_annulee", deadline: null };
-  if (!["en_attente", "confirmee"].includes(r.status) || r.startsAt.getTime() <= now.getTime()) return { canCancel: false, reason: "passee", deadline: null };
+  if (!["en_attente", "confirmee"].includes(r.status) || r.startsAt.getTime() <= now.getTime())
+    return { canCancel: false, reason: "passee", deadline: null };
   const deadline = new Date(r.startsAt.getTime() - settings.minutes * 60_000);
   if (!settings.enabled) return { canCancel: false, reason: "desactivee", deadline };
   if (now.getTime() > deadline.getTime()) return { canCancel: false, reason: "trop_tard", deadline };
@@ -29,6 +34,10 @@ export const SELF_CANCEL_MESSAGES: Record<Exclude<SelfCancelState, { canCancel: 
 /** Lien personnel du client ; null si l'adresse publique du site n'est pas configurée (APP_URL ou ALTAIR_DOMAIN). */
 export function manageLink(token: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
   if (!token || !MANAGE_TOKEN_RE.test(token)) return null;
-  const base = env.APP_URL ? env.APP_URL.replace(/\/$/, "") : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN) ? `https://${env.ALTAIR_DOMAIN}` : null;
+  const base = env.APP_URL
+    ? env.APP_URL.replace(/\/$/, "")
+    : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
+      ? `https://${env.ALTAIR_DOMAIN}`
+      : null;
   return base ? `${base}/ma-reservation/${token}` : null;
 }

@@ -15,8 +15,17 @@ const all = (sp: SP, k: string) => (Array.isArray(sp[k]) ? sp[k]! : sp[k] ? [sp[
  * choisi, 1 = en premier ; sans rang : ordre du catalogue), « public » (filtre de confidentialité).
  */
 export function customOf(sp: SP): { indicators: string[] | null; audience: string | null } {
-  const picked = [...new Set(all(sp, "ind").map((x) => x.trim()).filter(isReportIndicator))];
-  const rank = (k: string) => { const n = Number(one(sp, `rang_${k}`)); return Number.isFinite(n) && n > 0 ? n : 1000 + REPORT_INDICATORS.findIndex((i) => i.key === k); };
+  const picked = [
+    ...new Set(
+      all(sp, "ind")
+        .map((x) => x.trim())
+        .filter(isReportIndicator),
+    ),
+  ];
+  const rank = (k: string) => {
+    const n = Number(one(sp, `rang_${k}`));
+    return Number.isFinite(n) && n > 0 ? n : 1000 + REPORT_INDICATORS.findIndex((i) => i.key === k);
+  };
   const hasRanks = picked.some((k) => one(sp, `rang_${k}`));
   const indicators = hasRanks ? [...picked].sort((a, b) => rank(a) - rank(b)) : picked;
   const pub = one(sp, "public") ?? "";
@@ -29,8 +38,16 @@ export async function reportQuery(ctx: AccessContext, sp: SP) {
   const scope = await loadScope(ctx, sp, { allowAll: true });
   const { period, preset } = resolvePeriod(one(sp, "p"), one(sp, "du"), one(sp, "au"), today);
   const custom = customOf(sp);
-  const customQs = { ...(custom.indicators ? { ind: custom.indicators.join(",") } : {}), ...(custom.audience ? { public: custom.audience } : {}) };
-  const qs = new URLSearchParams({ e: scope.selection, p: preset, ...(preset === "perso" ? { du: period.from, au: period.to } : {}), ...customQs }).toString();
+  const customQs = {
+    ...(custom.indicators ? { ind: custom.indicators.join(",") } : {}),
+    ...(custom.audience ? { public: custom.audience } : {}),
+  };
+  const qs = new URLSearchParams({
+    e: scope.selection,
+    p: preset,
+    ...(preset === "perso" ? { du: period.from, au: period.to } : {}),
+    ...customQs,
+  }).toString();
   return { today, scope, period, preset, qs, custom, customQs };
 }
 export const spOf = (url: string): SP => Object.fromEntries(new URL(url).searchParams.entries());

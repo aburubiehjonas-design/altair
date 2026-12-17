@@ -10,7 +10,17 @@ import { MENU_ALSO } from "@/lib/shell/navigation";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
-export const CATEGORY_TONES = ["espace", "pilotage", "finance", "haccp", "rh", "achats", "clients", "marketing", "reglages"] as const;
+export const CATEGORY_TONES = [
+  "espace",
+  "pilotage",
+  "finance",
+  "haccp",
+  "rh",
+  "achats",
+  "clients",
+  "marketing",
+  "reglages",
+] as const;
 export type CategoryTone = (typeof CATEGORY_TONES)[number];
 
 export interface CategoryDef {
@@ -24,18 +34,86 @@ export interface CategoryDef {
 
 export const CATEGORIES: readonly CategoryDef[] = [
   { code: "espace", label: "Mon espace", icon: "UserRound", modules: [] },
-  { code: "pilotage", label: "Pilotage", icon: "LayoutDashboard", modules: ["accueil", "alertes", "groupe", "rapports", "intelligence"] },
+  {
+    code: "pilotage",
+    label: "Pilotage",
+    icon: "LayoutDashboard",
+    modules: ["accueil", "alertes", "groupe", "rapports", "intelligence"],
+  },
   { code: "haccp", label: "HACCP", icon: "ShieldCheck", modules: ["haccp", "maintenance", "taches"] },
-  { code: "rh", label: "RH & Planning", icon: "CalendarRange", modules: ["planning", "rh", "pointeuse", "challenges", "rh-suivi"] }, // « RH » tout en bas (porteur, 10/12/2026)
+  {
+    code: "rh",
+    label: "RH & Planning",
+    icon: "CalendarRange",
+    modules: ["planning", "rh", "pointeuse", "challenges", "rh-suivi"],
+  }, // « RH » tout en bas (porteur, 10/12/2026)
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
-  { code: "finance", label: "Finance", icon: "LineChart", modules: ["mon-argent", "benefice", "factures-pennylane", "a-payer", "finance", "banque", "ventes", "comptabilite", "budget", "charges", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
-  { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "commercial", "devis", "gmail"] },
-  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["mes-fichiers", "reservations-google", "groupes", "clientele", "marketing", "studio", "reputation", "instagram", "facebook", "whatsapp", "referencement"] },
-  { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
+  {
+    code: "finance",
+    label: "Finance",
+    icon: "LineChart",
+    modules: [
+      "mon-argent",
+      "benefice",
+      "factures-pennylane",
+      "a-payer",
+      "finance",
+      "banque",
+      "ventes",
+      "comptabilite",
+      "budget",
+      "charges",
+      "clotures",
+      "investissements",
+      "categories-pennylane",
+      "pre-bilan",
+      "commissions-redevances",
+      "previsions",
+      "simulations",
+      "abonnements",
+      "masse-salariale",
+    ],
+  },
+  {
+    code: "clients",
+    label: "Salle & clients",
+    icon: "CalendarCheck",
+    modules: ["service", "reservations", "plan-de-salle", "commercial", "devis", "gmail"],
+  },
+  {
+    code: "marketing",
+    label: "Marketing",
+    icon: "Megaphone",
+    modules: [
+      "mes-fichiers",
+      "reservations-google",
+      "groupes",
+      "clientele",
+      "marketing",
+      "studio",
+      "reputation",
+      "instagram",
+      "facebook",
+      "whatsapp",
+      "referencement",
+    ],
+  },
+  {
+    code: "reglages",
+    label: "Réglages",
+    icon: "Settings",
+    modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"],
+  },
 ];
 
 const GROUP_FALLBACK: Record<ModuleDef["group"], CategoryTone> = {
-  Pilotage: "pilotage", Finance: "finance", Opérations: "achats", Équipe: "rh", Clients: "clients", Croissance: "marketing", Système: "reglages",
+  Pilotage: "pilotage",
+  Finance: "finance",
+  Opérations: "achats",
+  Équipe: "rh",
+  Clients: "clients",
+  Croissance: "marketing",
+  Système: "reglages",
 };
 
 /** Catégorie d'un module du registre. */
@@ -92,7 +170,12 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformConsole?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
+export function categoriesFor(
+  personal: readonly string[],
+  modules: readonly string[],
+  started: (slug: string) => boolean = () => true,
+  opts: { centralPurchasing?: boolean; platformConsole?: boolean; purchasingManage?: boolean } = {},
+): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
   // Compte ALTAIR du fondateur (audit admin v0.525, AD-05) : aucune page de restaurant ni de suivi des clients ; seul
@@ -107,20 +190,33 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
     } else if (c.code === ("espace" as CategoryTone)) {
       for (const href of personal) {
         const d = PERSONAL_DEFS[href];
-        if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
+        if (d && !TOOL_ENTRIES.includes(href))
+          entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
       }
     } else if (c.code === "achats" && modules.includes("achats")) {
       entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false, opts.purchasingManage !== false));
     } else {
-      const slugs = [...c.modules.filter((s) => modules.includes(s)), ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code)];
+      const slugs = [
+        ...c.modules.filter((s) => modules.includes(s)),
+        ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code),
+      ];
       for (const slug of slugs) {
         const m = bySlug.get(slug);
         if (!m) continue;
-        entries.push({ href: m.href, label: m.label, icon: m.icon, also: MENU_ALSO[slug] ?? [], slug, ...(m.href === "/" ? { exact: true } : {}), ...(started(slug) ? {} : { phase: m.phase }) });
+        entries.push({
+          href: m.href,
+          label: m.label,
+          icon: m.icon,
+          also: MENU_ALSO[slug] ?? [],
+          slug,
+          ...(m.href === "/" ? { exact: true } : {}),
+          ...(started(slug) ? {} : { phase: m.phase }),
+        });
       }
     }
     const grouped = groupEntries(c.code, entries);
-    if (grouped.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: grouped[0]!.href, entries: grouped });
+    if (grouped.length)
+      out.push({ code: c.code, label: c.label, icon: c.icon, href: grouped[0]!.href, entries: grouped });
   }
   return out;
 }
@@ -130,11 +226,17 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
  * sous une entrée, qui les montre dessous quand elle est ouverte ; une page déjà rangée dans les onglets d'une autre
  * (Référencement dans Google, Pennylane dans Trésorerie) n'a plus sa propre entrée. Aucune adresse ne change.
  */
-const NAV_GROUPS: Partial<Record<CategoryTone, readonly { label: string; icon: string; hrefs: readonly string[]; absorb?: boolean }[]>> = {
+const NAV_GROUPS: Partial<
+  Record<CategoryTone, readonly { label: string; icon: string; hrefs: readonly string[]; absorb?: boolean }[]>
+> = {
   marketing: [
     { label: "Google", icon: "Star", hrefs: ["/reputation", "/referencement"], absorb: true },
     { label: "Clients et newsletter", icon: "Contact", hrefs: ["/clients", "/marketing"] },
-    { label: "Réseaux sociaux", icon: "Share2", hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux", "/studio"] },
+    {
+      label: "Réseaux sociaux",
+      icon: "Share2",
+      hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux", "/studio"],
+    },
   ],
   finance: [{ label: "Trésorerie", icon: "Landmark", hrefs: ["/banque", "/banque/pennylane"], absorb: true }],
   achats: [{ label: "Réglages", icon: "Settings", hrefs: ["/achats/reglages", "/achats/appareils"] }],
@@ -147,9 +249,19 @@ export function groupEntries(code: CategoryTone, entries: readonly NavEntry[]): 
     if (members.length < 2) continue;
     const first = members[0]!;
     const merged: NavEntry = {
-      ...first, label: g.absorb ? first.label : g.label, icon: g.absorb ? first.icon : g.icon,
+      ...first,
+      label: g.absorb ? first.label : g.label,
+      icon: g.absorb ? first.icon : g.icon,
       also: [...new Set([...first.also, ...members.slice(1).flatMap((m) => [m.href, ...m.also])])],
-      ...(g.absorb ? {} : { children: members.map((m) => ({ href: m.href, label: m.label, ...(m.also.length ? { match: m.also } : {}) })) }),
+      ...(g.absorb
+        ? {}
+        : {
+            children: members.map((m) => ({
+              href: m.href,
+              label: m.label,
+              ...(m.also.length ? { match: m.also } : {}),
+            })),
+          }),
     };
     out = out.flatMap((e) => (e === first ? [merged] : members.includes(e) ? [] : [e]));
   }
@@ -162,25 +274,63 @@ export function groupEntries(code: CategoryTone, entries: readonly NavEntry[]): 
  */
 /** `manage` : false pour un compte en lecture seule (rôle par module « Achats · lecture », v0.251) : ni Commander ni tablettes. */
 export function purchasingEntries(modules: readonly string[], central = true, manage = true): NavEntry[] {
-  const stock = modules.includes("stocks"), recipes = modules.includes("menus");
-  const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
+  const stock = modules.includes("stocks"),
+    recipes = modules.includes("menus");
+  const e = (
+    section: string,
+    href: string,
+    label: string,
+    icon: string,
+    also: readonly string[] = [],
+    exact = false,
+  ): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
   // Restaurants (audit Achats A-01, 14/12/2026) : 17 entrées → 7 gestes du quotidien + 2 réglages. Les autres pages restent
   // ouvertes, en onglets de leur groupe (PURCHASING_GROUPS) : Inventaire, Fournisseurs et prix, Suivi.
-  if (!central) return [
-    e("Achats", "/achats/accueil", "Accueil", "LayoutGrid", [], true),
-    ...(manage ? [e("Achats", "/achats/catalogue", "Commander", "ShoppingCart", ["/achats/commandes/nouvelle"])] : []),
-    e("Achats", "/achats/receptions", "Réceptions", "Truck"),
-    ...(stock ? [e("Achats", "/stocks/inventaires", "Inventaire", "ClipboardCheck", ["/stocks/pertes", "/stocks/ratio-matiere", "/stocks/ecarts"])] : []),
-    ...(recipes ? [e("Achats", "/menus", "Recettes", "ChefHat")] : []),
-    e("Achats", "/fournisseurs", "Fournisseurs et prix", "Store", ["/achats/mercuriales", "/achats/prix", "/achats/comparatif", "/stocks/produits"]),
-    e("Achats", "/achats/tableau-de-bord", "Suivi", "LayoutDashboard", ["/achats/commandes", "/achats/commandes-groupees", "/achats/controle", "/achats/avoirs", "/achats/prix/hausses", "/achats/etablissements", "/achats/budgets"]),
-    ...(manage ? [e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone")] : []),
-    e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
-  ];
+  if (!central)
+    return [
+      e("Achats", "/achats/accueil", "Accueil", "LayoutGrid", [], true),
+      ...(manage
+        ? [e("Achats", "/achats/catalogue", "Commander", "ShoppingCart", ["/achats/commandes/nouvelle"])]
+        : []),
+      e("Achats", "/achats/receptions", "Réceptions", "Truck"),
+      ...(stock
+        ? [
+            e("Achats", "/stocks/inventaires", "Inventaire", "ClipboardCheck", [
+              "/stocks/pertes",
+              "/stocks/ratio-matiere",
+              "/stocks/ecarts",
+            ]),
+          ]
+        : []),
+      ...(recipes ? [e("Achats", "/menus", "Recettes", "ChefHat")] : []),
+      e("Achats", "/fournisseurs", "Fournisseurs et prix", "Store", [
+        "/achats/mercuriales",
+        "/achats/prix",
+        "/achats/comparatif",
+        "/stocks/produits",
+      ]),
+      e("Achats", "/achats/tableau-de-bord", "Suivi", "LayoutDashboard", [
+        "/achats/commandes",
+        "/achats/commandes-groupees",
+        "/achats/controle",
+        "/achats/avoirs",
+        "/achats/prix/hausses",
+        "/achats/etablissements",
+        "/achats/budgets",
+      ]),
+      ...(manage ? [e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone")] : []),
+      e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
+    ];
   return [
     ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
-    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2"), e("Opérations", "/stocks/ratio-matiere", "Ratio matière", "LineChart", ["/stocks/ecarts"])] : []),
+    ...(stock
+      ? [
+          e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"),
+          e("Opérations", "/stocks/pertes", "Déclarations", "Trash2"),
+          e("Opérations", "/stocks/ratio-matiere", "Ratio matière", "LineChart", ["/stocks/ecarts"]),
+        ]
+      : []),
     // Tableau de bord des achats (lot Achats 1, v0.407) : semaine, mois, N-1, fournisseurs, familles, top 10.
     e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
@@ -215,13 +365,21 @@ function matchLength(path: string, e: NavEntry): number {
  * Entrée active et catégorie de la page : la correspondance la plus longue l'emporte (« /haccp » de l'espace personnel
  * cède devant le module HACCP quand les deux existent). Aucune correspondance : null (pages de compte, recherche…).
  */
-export function activeEntry(path: string, cats: readonly NavCategory[]): { category: CategoryTone; href: string } | null {
+export function activeEntry(
+  path: string,
+  cats: readonly NavCategory[],
+): { category: CategoryTone; href: string } | null {
   let best: { category: CategoryTone; href: string; len: number } | null = null;
-  for (const c of cats) for (const e of c.entries) {
-    const len = matchLength(path, e);
-    // À longueur égale, une catégorie métier passe avant « Mon espace ».
-    if (len > 0 && (!best || len > best.len || (len === best.len && best.category === "espace" && c.code !== "espace"))) best = { category: c.code, href: e.href, len };
-  }
+  for (const c of cats)
+    for (const e of c.entries) {
+      const len = matchLength(path, e);
+      // À longueur égale, une catégorie métier passe avant « Mon espace ».
+      if (
+        len > 0 &&
+        (!best || len > best.len || (len === best.len && best.category === "espace" && c.code !== "espace"))
+      )
+        best = { category: c.code, href: e.href, len };
+    }
   return best ? { category: best.category, href: best.href } : null;
 }
 
@@ -233,5 +391,7 @@ const ACCOUNT_PAGES = ["/profil", "/notifications/preferences"];
 export function categoryOfPath(path: string, cats: readonly NavCategory[]): CategoryTone | null {
   const hit = activeEntry(path, cats)?.category ?? null;
   if (hit) return hit;
-  return ACCOUNT_PAGES.some((p) => path === p || path.startsWith(`${p}/`)) && cats.some((c) => c.code === "reglages") ? "reglages" : null;
+  return ACCOUNT_PAGES.some((p) => path === p || path.startsWith(`${p}/`)) && cats.some((c) => c.code === "reglages")
+    ? "reglages"
+    : null;
 }

@@ -25,7 +25,11 @@ export const CONTROL_ORIGIN_LABEL: Record<ControlOrigin, string> = {
 };
 
 /** Ligne de réglage (organisation ou établissement) : null = hériter. */
-export interface PurchaseControlRow { riseThresholdPct: string | null; riseWindowDays: number | null; receptionTolerancePct: string | null }
+export interface PurchaseControlRow {
+  riseThresholdPct: string | null;
+  riseWindowDays: number | null;
+  receptionTolerancePct: string | null;
+}
 
 export interface PurchaseControl {
   /** Seuil de hausse en % (chaîne décimale), comparaison stricte. */
@@ -37,16 +41,49 @@ export interface PurchaseControl {
   origin: { riseThresholdPct: ControlOrigin; riseWindowDays: ControlOrigin; receptionTolerancePct: ControlOrigin };
 }
 
-const clean = (v: string | null | undefined) => (v === null || v === undefined ? null : toDecimal(v, "seuil").toString());
+const clean = (v: string | null | undefined) =>
+  v === null || v === undefined ? null : toDecimal(v, "seuil").toString();
 
 /** Résolution champ par champ : réglage de l'établissement, sinon de l'organisation, sinon défaut du cahier des charges. */
-export function resolvePurchaseControl(org: PurchaseControlRow | null, est: PurchaseControlRow | null): PurchaseControl {
-  const pick = <T>(e: T | null | undefined, o: T | null | undefined, def: T, defOrigin: ControlOrigin): [T, ControlOrigin] =>
-    e !== null && e !== undefined ? [e, "etablissement"] : o !== null && o !== undefined ? [o, "organisation"] : [def, defOrigin];
-  const [pct, pctO] = pick(clean(est?.riseThresholdPct), clean(org?.riseThresholdPct), DEFAULT_PRICE_RISE.pct as string, "cahier_des_charges");
-  const [days, daysO] = pick(est?.riseWindowDays, org?.riseWindowDays, DEFAULT_PRICE_RISE.windowDays as number, "cahier_des_charges");
-  const [tol, tolO] = pick<string | null>(clean(est?.receptionTolerancePct), clean(org?.receptionTolerancePct), null, "defaut");
-  return { riseThresholdPct: pct, riseWindowDays: days, receptionTolerancePct: tol, origin: { riseThresholdPct: pctO, riseWindowDays: daysO, receptionTolerancePct: tolO } };
+export function resolvePurchaseControl(
+  org: PurchaseControlRow | null,
+  est: PurchaseControlRow | null,
+): PurchaseControl {
+  const pick = <T>(
+    e: T | null | undefined,
+    o: T | null | undefined,
+    def: T,
+    defOrigin: ControlOrigin,
+  ): [T, ControlOrigin] =>
+    e !== null && e !== undefined
+      ? [e, "etablissement"]
+      : o !== null && o !== undefined
+        ? [o, "organisation"]
+        : [def, defOrigin];
+  const [pct, pctO] = pick(
+    clean(est?.riseThresholdPct),
+    clean(org?.riseThresholdPct),
+    DEFAULT_PRICE_RISE.pct as string,
+    "cahier_des_charges",
+  );
+  const [days, daysO] = pick(
+    est?.riseWindowDays,
+    org?.riseWindowDays,
+    DEFAULT_PRICE_RISE.windowDays as number,
+    "cahier_des_charges",
+  );
+  const [tol, tolO] = pick<string | null>(
+    clean(est?.receptionTolerancePct),
+    clean(org?.receptionTolerancePct),
+    null,
+    "defaut",
+  );
+  return {
+    riseThresholdPct: pct,
+    riseWindowDays: days,
+    receptionTolerancePct: tol,
+    origin: { riseThresholdPct: pctO, riseWindowDays: daysO, receptionTolerancePct: tolO },
+  };
 }
 
 /** Hausse au-delà du seuil (strictement supérieure). */
@@ -58,7 +95,12 @@ export function isPriceRise(pct: DecimalInput | null, thresholdPct: DecimalInput
 export type PriceRiseStatus = "hausse_forte" | "hausse" | "baisse" | "identique" | "nouveau";
 
 /** Statut d'une variation de prix (aperçu de mercuriale) au seuil donné : remplace l'ancien seuil fixe de 20 %. */
-export function priceRiseStatus(oldPrice: string | null, newPrice: string, variation: D | null, thresholdPct: DecimalInput): PriceRiseStatus {
+export function priceRiseStatus(
+  oldPrice: string | null,
+  newPrice: string,
+  variation: D | null,
+  thresholdPct: DecimalInput,
+): PriceRiseStatus {
   if (oldPrice === null) return "nouveau";
   if (variation === null) return toDecimal(newPrice, "prix").isZero() ? "identique" : "hausse";
   if (isPriceRise(variation, thresholdPct)) return "hausse_forte";
@@ -69,7 +111,12 @@ export function priceRiseStatus(oldPrice: string | null, newPrice: string, varia
 export const fmtThreshold = (pct: DecimalInput) => toDecimal(pct, "seuil").toString().replace(".", ",");
 
 export type RisePriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
-export interface RisePoint { price: string; date: string; source: RisePriceSource; supplier?: string | null }
+export interface RisePoint {
+  price: string;
+  date: string;
+  source: RisePriceSource;
+  supplier?: string | null;
+}
 export interface RiseMeasure {
   reference: RisePoint | null;
   current: RisePoint | null;
@@ -85,22 +132,30 @@ export interface RiseMeasure {
 const fr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "date inconnue");
 
 /** Mesure d'une hausse sur la fenêtre : P0 = dernier prix au plus tard au début (à défaut, premier prix de la fenêtre), P1 = dernier prix connu. */
-export function measureRise(input: { reference: RisePoint | null; firstInWindow?: RisePoint | null; current: RisePoint | null; windowStart: string }): RiseMeasure {
+export function measureRise(input: {
+  reference: RisePoint | null;
+  firstInWindow?: RisePoint | null;
+  current: RisePoint | null;
+  windowStart: string;
+}): RiseMeasure {
   const insideRef = !input.reference && !!input.firstInWindow;
   const reference = input.reference ?? input.firstInWindow ?? null;
   const current = input.current;
   const pct = reference && current ? priceChangePct(reference.price, current.price) : null;
   const currentInWindow = !!current && current.date >= input.windowStart;
-  const method = !reference || !current
-    ? "Hausse : Donnée manquante (aucun prix de référence ou aucun prix courant)."
-    : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
+  const method =
+    !reference || !current
+      ? "Hausse : Donnée manquante (aucun prix de référence ou aucun prix courant)."
+      : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
   return { reference, current, pct, currentInWindow, referenceInsideWindow: insideRef, method };
 }
 
 /** Alerte de hausse : hausse strictement supérieure au seuil et P1 daté dans la fenêtre. */
-export const isRiseAlert = (m: RiseMeasure, thresholdPct: DecimalInput) => m.currentInWindow && isPriceRise(m.pct, thresholdPct);
+export const isRiseAlert = (m: RiseMeasure, thresholdPct: DecimalInput) =>
+  m.currentInWindow && isPriceRise(m.pct, thresholdPct);
 
-export const ANNUAL_IMPACT_DISCLAIMER = "Estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).";
+export const ANNUAL_IMPACT_DISCLAIMER =
+  "Estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).";
 const SHORT_HISTORY = "Moins de 12 mois d'historique : quantité non extrapolée.";
 
 /**
@@ -109,27 +164,53 @@ const SHORT_HISTORY = "Moins de 12 mois d'historique : quantité non extrapolée
  * hausse inconnue ou pas de hausse (aucun « gain » présenté).
  */
 export function annualRiseImpact(input: {
-  reference: string | null; current: string | null; quantity12m: DecimalInput; unit: string;
-  firstPurchaseDate: string | null; today: string; isDemo: boolean; computedAt?: string; key?: string;
+  reference: string | null;
+  current: string | null;
+  quantity12m: DecimalInput;
+  unit: string;
+  firstPurchaseDate: string | null;
+  today: string;
+  isDemo: boolean;
+  computedAt?: string;
+  key?: string;
 }): Figure {
   const period: Period = { from: addDays(input.today, -364), to: input.today };
   const q = toDecimal(input.quantity12m, "quantité 12 mois");
   const base = {
-    key: input.key ?? "purchases.annual_rise_impact", label: "Impact annuel de la hausse (à volume constant)", unit: "EUR" as const, period,
-    sources: ["Factures d'achat, réceptions et mercuriales — module ALTAIR Achats"], lastSyncAt: null, computedAt: input.computedAt ?? new Date().toISOString(),
-    validation: "not_validated" as const, evidence: [], isDemo: input.isDemo,
+    key: input.key ?? "purchases.annual_rise_impact",
+    label: "Impact annuel de la hausse (à volume constant)",
+    unit: "EUR" as const,
+    period,
+    sources: ["Factures d'achat, réceptions et mercuriales — module ALTAIR Achats"],
+    lastSyncAt: null,
+    computedAt: input.computedAt ?? new Date().toISOString(),
+    validation: "not_validated" as const,
+    evidence: [],
+    isDemo: input.isDemo,
   };
   const qty = q.toDecimalPlaces(4, D.ROUND_HALF_UP).toString().replace(".", ",");
-  const missing = (why: string): Figure => ({ ...base, value: null, status: "missing", reliability: "none", formula: "(P1 − P0) × quantité nette achetée sur 12 mois", warnings: [why, ANNUAL_IMPACT_DISCLAIMER] });
-  if (input.reference === null || input.current === null) return missing("Hausse inconnue : aucun prix de référence ou aucun prix courant.");
-  const p0 = toDecimal(input.reference, "P0"), p1 = toDecimal(input.current, "P1");
+  const missing = (why: string): Figure => ({
+    ...base,
+    value: null,
+    status: "missing",
+    reliability: "none",
+    formula: "(P1 − P0) × quantité nette achetée sur 12 mois",
+    warnings: [why, ANNUAL_IMPACT_DISCLAIMER],
+  });
+  if (input.reference === null || input.current === null)
+    return missing("Hausse inconnue : aucun prix de référence ou aucun prix courant.");
+  const p0 = toDecimal(input.reference, "P0"),
+    p1 = toDecimal(input.current, "P1");
   if (p0.isZero()) return missing("Hausse inconnue : prix de référence nul.");
   if (!p1.gt(p0)) return missing("Pas de hausse : aucun impact présenté.");
   if (q.lte(0)) return missing("Aucune quantité achetée sur les 12 derniers mois.");
   const value = Money.of(p1.minus(p0).times(q)).round();
   const long = input.firstPurchaseDate !== null && input.firstPurchaseDate <= addDays(input.today, -365);
   return {
-    ...base, value: value.toFixed(), status: "estimated", reliability: long ? "high" : "medium",
+    ...base,
+    value: value.toFixed(),
+    status: "estimated",
+    reliability: long ? "high" : "medium",
     formula: `(P1 − P0) × Q12 = (${p1.toString().replace(".", ",")} − ${p0.toString().replace(".", ",")}) € HT × ${qty} ${input.unit} achetés du ${fr(period.from)} au ${fr(period.to)}`,
     warnings: [...(long ? [] : [SHORT_HISTORY]), "À volume constant.", ANNUAL_IMPACT_DISCLAIMER],
   };

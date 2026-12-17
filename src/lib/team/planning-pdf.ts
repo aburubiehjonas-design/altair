@@ -5,14 +5,30 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
-export interface PlanningPdfShift { text: string; color: string }
-export interface PlanningPdfRow { name: string; hours: string; cells: PlanningPdfShift[][] }
-export interface PlanningPdfTeam { name: string; color: string; rows: PlanningPdfRow[] }
+export interface PlanningPdfShift {
+  text: string;
+  color: string;
+}
+export interface PlanningPdfRow {
+  name: string;
+  hours: string;
+  cells: PlanningPdfShift[][];
+}
+export interface PlanningPdfTeam {
+  name: string;
+  color: string;
+  rows: PlanningPdfRow[];
+}
 export interface PlanningPdfInput {
-  establishment: string; title: string; dayLabels: string[]; teams: PlanningPdfTeam[];
+  establishment: string;
+  title: string;
+  dayLabels: string[];
+  teams: PlanningPdfTeam[];
   /** Note du jour (livraison, événement…), une par jour, vide sinon. */
   dayNotes?: string[];
-  status: string; generatedAt: string; footer?: string;
+  status: string;
+  generatedAt: string;
+  footer?: string;
 }
 
 const hexRgb = (hex: string): RGB => {
@@ -26,8 +42,10 @@ const tint = (hex: string, a: number): RGB => {
 
 function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
-  return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-")]
-    .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  return (t: string) =>
+    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-")]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+      .join("");
 }
 
 function fit(text: string, font: PDFFont, size: number, width: number) {
@@ -44,7 +62,10 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   for (const w of text.split(" ")) {
     const next = cur ? `${cur} ${w}` : w;
     if (font.widthOfTextAtSize(next, size) <= width) cur = next;
-    else { if (cur) out.push(cur); cur = fit(w, font, size, width); }
+    else {
+      if (cur) out.push(cur);
+      cur = fit(w, font, size, width);
+    }
   }
   if (cur) out.push(cur);
   return out;
@@ -54,13 +75,21 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
   const doc = await PDFDocument.create();
   doc.setTitle(`${p.title} · ${p.establishment}`);
   doc.setAuthor("ALTAIR");
-  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const reg = await doc.embedFont(StandardFonts.Helvetica),
+    bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const clean = cleaner(reg);
-  const W = 841.89, H = 595.28, M = 28;
-  const nameW = 130, dayW = (W - 2 * M - nameW) / 7;
-  const ink = rgb(0.1, 0.1, 0.12), muted = rgb(0.42, 0.42, 0.46), line = rgb(0.82, 0.82, 0.85);
+  const W = 841.89,
+    H = 595.28,
+    M = 28;
+  const nameW = 130,
+    dayW = (W - 2 * M - nameW) / 7;
+  const ink = rgb(0.1, 0.1, 0.12),
+    muted = rgb(0.42, 0.42, 0.46),
+    line = rgb(0.82, 0.82, 0.85);
   const SH = 11; // hauteur d'une ligne de shift
-  let page: PDFPage, y = 0, pageNo = 0;
+  let page: PDFPage,
+    y = 0,
+    pageNo = 0;
 
   const header = () => {
     page = doc.addPage([W, H]);
@@ -73,7 +102,9 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
     y -= 44;
     page.drawRectangle({ x: M, y: y - 16, width: W - 2 * M, height: 16, color: rgb(0.94, 0.94, 0.95) });
     page.drawText("Salarie", { x: M + 4, y: y - 11.5, size: 8, font: bold, color: ink });
-    p.dayLabels.forEach((d, i) => page.drawText(clean(d), { x: M + nameW + i * dayW + 4, y: y - 11.5, size: 8, font: bold, color: ink }));
+    p.dayLabels.forEach((d, i) =>
+      page.drawText(clean(d), { x: M + nameW + i * dayW + 4, y: y - 11.5, size: 8, font: bold, color: ink }),
+    );
     y -= 16;
   };
   const footer = () => {
@@ -87,31 +118,67 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
     const h = Math.max(14, Math.max(...lines.map((l) => l.length)) * 9 + 5);
     page!.drawRectangle({ x: M, y: y - h, width: W - 2 * M, height: h, color: rgb(0.99, 0.97, 0.88) });
     page!.drawText("Notes", { x: M + 4, y: y - 10, size: 8, font: bold, color: ink });
-    lines.forEach((l, i) => l.forEach((t, j) => page!.drawText(t, { x: M + nameW + i * dayW + 4, y: y - 10 - j * 9, size: 7, font: reg, color: ink })));
+    lines.forEach((l, i) =>
+      l.forEach((t, j) =>
+        page!.drawText(t, { x: M + nameW + i * dayW + 4, y: y - 10 - j * 9, size: 7, font: reg, color: ink }),
+      ),
+    );
     y -= h;
   }
   for (const team of p.teams) {
-    if (y - 18 - 22 < M) { footer(); header(); }
+    if (y - 18 - 22 < M) {
+      footer();
+      header();
+    }
     // Bandeau d'équipe : la séparation salle / cuisine reste visible sur papier.
     y -= 4;
     page!.drawRectangle({ x: M, y: y - 14, width: W - 2 * M, height: 14, color: tint(team.color, 0.25) });
     page!.drawRectangle({ x: M, y: y - 14, width: 4, height: 14, color: hexRgb(team.color) });
-    page!.drawText(clean(`${team.name} · ${team.rows.length}`), { x: M + 8, y: y - 10.5, size: 9, font: bold, color: ink });
+    page!.drawText(clean(`${team.name} · ${team.rows.length}`), {
+      x: M + 8,
+      y: y - 10.5,
+      size: 9,
+      font: bold,
+      color: ink,
+    });
     y -= 14;
     for (const r of team.rows) {
       const lines = Math.max(1, ...r.cells.map((c) => c.length));
       const h = Math.max(22, lines * (SH + 2) + 6);
-      if (y - h < M + 10) { footer(); header(); }
+      if (y - h < M + 10) {
+        footer();
+        header();
+      }
       page!.drawLine({ start: { x: M, y: y - h }, end: { x: W - M, y: y - h }, thickness: 0.5, color: line });
-      page!.drawText(clean(fit(r.name, bold, 8.5, nameW - 8)), { x: M + 4, y: y - 11, size: 8.5, font: bold, color: ink });
+      page!.drawText(clean(fit(r.name, bold, 8.5, nameW - 8)), {
+        x: M + 4,
+        y: y - 11,
+        size: 8.5,
+        font: bold,
+        color: ink,
+      });
       page!.drawText(clean(r.hours), { x: M + 4, y: y - 20, size: 7, font: reg, color: muted });
       r.cells.forEach((cell, i) => {
         const x = M + nameW + i * dayW;
         page!.drawLine({ start: { x, y }, end: { x, y: y - h }, thickness: 0.5, color: line });
         cell.forEach((s, j) => {
           const top = y - 3 - j * (SH + 2);
-          page!.drawRectangle({ x: x + 2, y: top - SH, width: dayW - 4, height: SH, color: tint(s.color, 0.22), borderColor: hexRgb(s.color), borderWidth: 0.6 });
-          page!.drawText(clean(fit(s.text, reg, 7, dayW - 8)), { x: x + 4, y: top - 8, size: 7, font: reg, color: ink });
+          page!.drawRectangle({
+            x: x + 2,
+            y: top - SH,
+            width: dayW - 4,
+            height: SH,
+            color: tint(s.color, 0.22),
+            borderColor: hexRgb(s.color),
+            borderWidth: 0.6,
+          });
+          page!.drawText(clean(fit(s.text, reg, 7, dayW - 8)), {
+            x: x + 4,
+            y: top - 8,
+            size: 7,
+            font: reg,
+            color: ink,
+          });
         });
       });
       y -= h;

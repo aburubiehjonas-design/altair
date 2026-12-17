@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { HEALTH_HELP, HEALTH_LABEL, MAX_AUTO_FAILURES, connectionHealth, isValidInterval, nextSyncAfter, syncOutcome, type ConnectionState } from "@/lib/integrations/health";
+import {
+  HEALTH_HELP,
+  HEALTH_LABEL,
+  MAX_AUTO_FAILURES,
+  connectionHealth,
+  isValidInterval,
+  nextSyncAfter,
+  syncOutcome,
+  type ConnectionState,
+} from "@/lib/integrations/health";
 import { CONNECTORS, connectorAvailability } from "@/lib/integrations/registry";
 
 const now = new Date("2026-11-30T12:00:00Z");
 const h = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
-const base: ConnectionState = { status: "connected", hasSecret: true, lastSyncAt: h(1), autoSync: true, syncIntervalHours: 24, consecutiveFailures: 0 };
+const base: ConnectionState = {
+  status: "connected",
+  hasSecret: true,
+  lastSyncAt: h(1),
+  autoSync: true,
+  syncIntervalHours: 24,
+  consecutiveFailures: 0,
+};
 
 describe("santé d'une connexion", () => {
   it("jamais « en bonne santé » sans accès ni lecture réussie", () => {
@@ -26,11 +42,14 @@ describe("santé d'une connexion", () => {
   it("erreur : nouvel essai prévu, puis reprise suspendue après trop d'échecs", () => {
     expect(connectionHealth({ ...base, status: "error", consecutiveFailures: 1 }, now)).toBe("failing");
     expect(connectionHealth({ ...base, status: "error", consecutiveFailures: 0 }, now)).toBe("failing");
-    expect(connectionHealth({ ...base, status: "error", consecutiveFailures: MAX_AUTO_FAILURES }, now)).toBe("suspended");
+    expect(connectionHealth({ ...base, status: "error", consecutiveFailures: MAX_AUTO_FAILURES }, now)).toBe(
+      "suspended",
+    );
   });
 
   it("chaque état a un libellé et une explication", () => {
-    for (const k of Object.keys(HEALTH_LABEL) as (keyof typeof HEALTH_LABEL)[]) expect(HEALTH_HELP[k].length).toBeGreaterThan(20);
+    for (const k of Object.keys(HEALTH_LABEL) as (keyof typeof HEALTH_LABEL)[])
+      expect(HEALTH_HELP[k].length).toBeGreaterThan(20);
   });
 });
 
@@ -57,8 +76,38 @@ describe("calendrier de synchronisation automatique", () => {
 
 describe("catalogue du cahier des charges (§2)", () => {
   it("contient les logiciels demandés, sans en déclarer aucun vérifié hors Gmail", () => {
-    const wanted = ["cashpad", "lightspeed", "zelty", "laddition", "tiller", "square", "sumup", "innovorder", "pennylane", "bank_aggregator", "payroll_software", "einvoicing", "stripe", "accountant",
-      "google_business", "tripadvisor", "meta", "whatsapp", "tiktok", "youtube", "rednote", "gmail", "outlook", "uber_eats", "deliveroo", "just_eat", "thefork", "opentable", "zenchef", "website"];
+    const wanted = [
+      "cashpad",
+      "lightspeed",
+      "zelty",
+      "laddition",
+      "tiller",
+      "square",
+      "sumup",
+      "innovorder",
+      "pennylane",
+      "bank_aggregator",
+      "payroll_software",
+      "einvoicing",
+      "stripe",
+      "accountant",
+      "google_business",
+      "tripadvisor",
+      "meta",
+      "whatsapp",
+      "tiktok",
+      "youtube",
+      "rednote",
+      "gmail",
+      "outlook",
+      "uber_eats",
+      "deliveroo",
+      "just_eat",
+      "thefork",
+      "opentable",
+      "zenchef",
+      "website",
+    ];
     const have = new Set(CONNECTORS.map((c) => c.provider));
     for (const p of wanted) expect(have.has(p), p).toBe(true);
     expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual(["gmail"]);

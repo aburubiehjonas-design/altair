@@ -9,9 +9,25 @@
 import { unzlibSync } from "fflate";
 
 const MONTHS: Record<string, number> = {
-  janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12,
+  janvier: 1,
+  fevrier: 2,
+  mars: 3,
+  avril: 4,
+  mai: 5,
+  juin: 6,
+  juillet: 7,
+  aout: 8,
+  septembre: 9,
+  octobre: 10,
+  novembre: 11,
+  decembre: 12,
 };
-const plain = (t: string) => t.replace(/[\u2018\u2019]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const plain = (t: string) =>
+  t
+    .replace(/[\u2018\u2019]/g, "'")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 /** Texte lisible d'un PDF : chaînes littérales des flux (compressés ou non). Limité pour rester rapide. */
 export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
@@ -28,11 +44,22 @@ export function pdfText(bytes: Uint8Array, maxChars = 200_000): string {
     const header = raw.slice(Math.max(0, m.index - 300), m.index);
     let content: string;
     if (/\/FlateDecode/.test(header)) {
-      try { content = new TextDecoder("latin1").decode(unzlibSync(bytes.subarray(start, end))); } catch { re.lastIndex = end; continue; }
-    } else if (/\/Filter/.test(header)) { re.lastIndex = end; continue; } else content = raw.slice(start, end);
+      try {
+        content = new TextDecoder("latin1").decode(unzlibSync(bytes.subarray(start, end)));
+      } catch {
+        re.lastIndex = end;
+        continue;
+      }
+    } else if (/\/Filter/.test(header)) {
+      re.lastIndex = end;
+      continue;
+    } else content = raw.slice(start, end);
     re.lastIndex = end;
     const text = textOps(content);
-    if (text) { parts.push(text); total += text.length; }
+    if (text) {
+      parts.push(text);
+      total += text.length;
+    }
   }
   return parts.join("\n").slice(0, maxChars);
 }
@@ -43,7 +70,9 @@ function textOps(content: string): string {
   const out: string[] = [];
   for (const block of content.split(/\bET\b/)) {
     // Chaînes littérales (…) et hexadécimales <…> (police simple : un octet par caractère).
-    const strings = [...block.matchAll(/\((?:\\.|[^\\)])*\)|<([0-9A-Fa-f\s]+)>/g)].map((s) => (s[1] !== undefined ? hexString(s[1]) : unescapePdf(s[0].slice(1, -1))));
+    const strings = [...block.matchAll(/\((?:\\.|[^\\)])*\)|<([0-9A-Fa-f\s]+)>/g)].map((s) =>
+      s[1] !== undefined ? hexString(s[1]) : unescapePdf(s[0].slice(1, -1)),
+    );
     if (strings.length) out.push(strings.join(""));
   }
   return out.join("\n");
@@ -59,7 +88,9 @@ function hexString(h: string): string {
 function unescapePdf(s: string): string {
   return s.replace(/\\([nrtbf()\\]|[0-7]{1,3})/g, (_, c: string) => {
     if (/^[0-7]+$/.test(c)) return String.fromCharCode(parseInt(c, 8));
-    return ({ n: "\n", r: "\r", t: "\t", b: "", f: "", "(": "(", ")": ")", "\\": "\\" } as Record<string, string>)[c] ?? c;
+    return (
+      ({ n: "\n", r: "\r", t: "\t", b: "", f: "", "(": "(", ")": ")", "\\": "\\" } as Record<string, string>)[c] ?? c
+    );
   });
 }
 
@@ -74,16 +105,27 @@ const iso = (y: number, mo: number, d: number) => {
 export function findDates(text: string): { iso: string; index: number }[] {
   const t = plain(text);
   const out: { iso: string; index: number }[] = [];
-  for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g)) { const v = iso(+m[3]!, +m[2]!, +m[1]!); if (v) out.push({ iso: v, index: m.index! }); }
-  for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) { const v = iso(+m[1]!, +m[2]!, +m[3]!); if (v) out.push({ iso: v, index: m.index! }); }
-  for (const m of t.matchAll(/\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/g)) {
-    const v = iso(+m[3]!, MONTHS[m[2]!]!, +m[1]!); if (v) out.push({ iso: v, index: m.index! });
+  for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g)) {
+    const v = iso(+m[3]!, +m[2]!, +m[1]!);
+    if (v) out.push({ iso: v, index: m.index! });
+  }
+  for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
+    const v = iso(+m[1]!, +m[2]!, +m[3]!);
+    if (v) out.push({ iso: v, index: m.index! });
+  }
+  for (const m of t.matchAll(
+    /\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/g,
+  )) {
+    const v = iso(+m[3]!, MONTHS[m[2]!]!, +m[1]!);
+    if (v) out.push({ iso: v, index: m.index! });
   }
   return out.sort((a, b) => a.index - b.index);
 }
 
-const EXPIRY_WORDS = /(valable|valide|validite|jusqu'?au|jusqu'a|echeance|expir|prochaine? (?:verification|visite|controle|passage|intervention)|a renouveler|date limite|fin de (?:contrat|validite|garantie)|au plus tard|periode (?:du|de garantie) .{0,40}au)/g;
-const ISSUE_WORDS = /(fait le|etabli le|emis le|edite le|delivre le|date (?:de (?:la )?)?(?:verification|visite|controle|intervention|emission|du document|d'effet)|realise le|signe le|date :)/g;
+const EXPIRY_WORDS =
+  /(valable|valide|validite|jusqu'?au|jusqu'a|echeance|expir|prochaine? (?:verification|visite|controle|passage|intervention)|a renouveler|date limite|fin de (?:contrat|validite|garantie)|au plus tard|periode (?:du|de garantie) .{0,40}au)/g;
+const ISSUE_WORDS =
+  /(fait le|etabli le|emis le|edite le|delivre le|date (?:de (?:la )?)?(?:verification|visite|controle|intervention|emission|du document|d'effet)|realise le|signe le|date :)/g;
 
 /** Première date qui suit un mot annonciateur, dans une fenêtre courte (80 caractères). */
 function dateAfter(text: string, words: RegExp, dates: { iso: string; index: number }[]): string | null {

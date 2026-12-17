@@ -7,6 +7,9 @@ export async function GET(req: Request) {
   if (!(await routeSession())) return new Response("Non authentifié", { status: 401 });
   const v2 = new URL(req.url).searchParams.get("format") === "v2";
   return new Response("\uFEFF" + (v2 ? SALES_V2_TEMPLATE_EXAMPLE : SALES_TEMPLATE_EXAMPLE), {
-    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${v2 ? "altair-modele-ventes-v2.csv" : "altair-modele-ventes.csv"}"` },
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${v2 ? "altair-modele-ventes-v2.csv" : "altair-modele-ventes.csv"}"`,
+    },
   });
 }

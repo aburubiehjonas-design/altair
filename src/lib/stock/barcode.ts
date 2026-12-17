@@ -19,7 +19,8 @@ export function normalizeBarcode(raw: string | null | undefined): string | null 
   if (!v) return null;
   if (!/^\d+$/.test(v)) throw new BarcodeError("Code-barres : chiffres uniquement.");
   if (!LENGTHS.has(v.length)) throw new BarcodeError("Code-barres : 8, 12, 13 ou 14 chiffres (EAN, UPC, GTIN).");
-  if (gs1CheckDigit(v.slice(0, -1)) !== Number(v.at(-1))) throw new BarcodeError("Code-barres invalide : la clé de contrôle ne correspond pas (code mal lu ou mal tapé).");
+  if (gs1CheckDigit(v.slice(0, -1)) !== Number(v.at(-1)))
+    throw new BarcodeError("Code-barres invalide : la clé de contrôle ne correspond pas (code mal lu ou mal tapé).");
   // Forme unique pour un même produit : UPC-A (12) et GTIN-14 commençant par 0 ramenés à l'EAN-13 (la clé reste valable).
   if (v.length === 12) return "0" + v;
   if (v.length === 14 && v.startsWith("0")) return v.slice(1);

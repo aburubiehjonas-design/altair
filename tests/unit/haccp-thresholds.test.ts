@@ -15,6 +15,10 @@ describe("Seuils de réception : valeur et source affichées honnêtement", () =
       else expect(THRESHOLD_BASIS_LABELS[c.basis!]).toBeTruthy();
     }
     expect(cat("laitier").basis).toBe("etiquette");
-    expect(RECEPTION_CATEGORIES.filter((c) => c.basis === "arrete").map((c) => c.code).sort()).toEqual(["glace", "plat_prepare", "surgele", "viande_hachee"]);
+    expect(
+      RECEPTION_CATEGORIES.filter((c) => c.basis === "arrete")
+        .map((c) => c.code)
+        .sort(),
+    ).toEqual(["glace", "plat_prepare", "surgele", "viande_hachee"]);
   });
 });

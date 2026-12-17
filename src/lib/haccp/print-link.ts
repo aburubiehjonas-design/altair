@@ -17,30 +17,54 @@ const FALLBACK = Symbol.for("altair.print-link.secret");
 type G = typeof globalThis & { [FALLBACK]?: Buffer };
 function secret(env: Record<string, string | undefined> = process.env): Buffer {
   const hex = env.ALTAIR_ENCRYPTION_KEY ?? "";
-  if (/^[0-9a-f]{64}$/i.test(hex)) return createHmac("sha256", Buffer.from(hex, "hex")).update("altair:label-print-link:v1").digest();
+  if (/^[0-9a-f]{64}$/i.test(hex))
+    return createHmac("sha256", Buffer.from(hex, "hex")).update("altair:label-print-link:v1").digest();
   const g = globalThis as G;
   return (g[FALLBACK] ??= randomBytes(32));
 }
 
-export interface PrintLinkPayload { org: string; ids: string[]; exp: number; copies: number | null }
+export interface PrintLinkPayload {
+  org: string;
+  ids: string[];
+  exp: number;
+  copies: number | null;
+}
 
-const sign = (body: string, env?: Record<string, string | undefined>) => createHmac("sha256", secret(env)).update(body).digest("base64url");
+const sign = (body: string, env?: Record<string, string | undefined>) =>
+  createHmac("sha256", secret(env)).update(body).digest("base64url");
 
-export function createPrintToken(p: { org: string; ids: string[]; copies?: number | null }, now: Date = new Date(), env?: Record<string, string | undefined>): string {
-  const payload: PrintLinkPayload = { org: p.org, ids: p.ids.slice(0, 100), exp: now.getTime() + PRINT_LINK_TTL_MS, copies: p.copies ?? null };
+export function createPrintToken(
+  p: { org: string; ids: string[]; copies?: number | null },
+  now: Date = new Date(),
+  env?: Record<string, string | undefined>,
+): string {
+  const payload: PrintLinkPayload = {
+    org: p.org,
+    ids: p.ids.slice(0, 100),
+    exp: now.getTime() + PRINT_LINK_TTL_MS,
+    copies: p.copies ?? null,
+  };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${body}.${sign(body, env)}`;
 }
 
 /** Jeton vérifié et non expiré, sinon null. */
-export function readPrintToken(token: string, now: Date = new Date(), env?: Record<string, string | undefined>): PrintLinkPayload | null {
+export function readPrintToken(
+  token: string,
+  now: Date = new Date(),
+  env?: Record<string, string | undefined>,
+): PrintLinkPayload | null {
   const m = /^([A-Za-z0-9_-]{10,4000})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m) return null;
-  const want = Buffer.from(sign(m[1]!, env)), got = Buffer.from(m[2]!);
+  const want = Buffer.from(sign(m[1]!, env)),
+    got = Buffer.from(m[2]!);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   try {
     const p = JSON.parse(Buffer.from(m[1]!, "base64url").toString("utf8")) as PrintLinkPayload;
-    if (typeof p.org !== "string" || !Array.isArray(p.ids) || typeof p.exp !== "number" || p.exp < now.getTime()) return null;
+    if (typeof p.org !== "string" || !Array.isArray(p.ids) || typeof p.exp !== "number" || p.exp < now.getTime())
+      return null;
     return p;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

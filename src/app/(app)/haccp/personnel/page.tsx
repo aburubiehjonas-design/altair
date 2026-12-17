@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { personnelBoard } from "@/lib/services/haccp-personnel";
+import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, trainingObligationMet } from "@/lib/haccp/personnel";
 import { frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
@@ -21,12 +21,17 @@ const fmtSigned = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe
  * HACCP › Personnel (v0.387) : ce que le contrôleur demande (au moins une personne formée, l'attestation) et ce que
  * l'équipe fait (lire et signer les règles d'hygiène). Sur la tablette : la liste des noms à signer d'abord.
  */
-export default async function HaccpPersonnelPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function HaccpPersonnelPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
+  const canRecord = hasPermission(s.ctx, "haccp.record"),
+    canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
   const board = est ? await personnelBoard(s.ctx, est.id, today) : null;
   const q = est ? `?e=${est.id}` : "";
@@ -37,44 +42,97 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
   const met = st ? trainingObligationMet(st) : false;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Personnel et hygiène"
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Personnel et hygiène"
         description="Formation hygiène et règles signées."
-        actions={s.tablet ? undefined : <EstablishmentPicker action="/haccp/personnel" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est || !board || !st ? <EmptyState title="Aucun établissement accessible" /> : (
+        actions={
+          s.tablet ? undefined : (
+            <EstablishmentPicker
+              action="/haccp/personnel"
+              establishments={scope.establishments}
+              selected={est?.id ?? ""}
+            />
+          )
+        }
+      />
+      {!est || !board || !st ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <div className="space-y-6">
-          {typeof sp.signe === "string" && !signer && <Alert tone="success" title={`Merci ${sp.signe.slice(0, 80)} : règles signées.`} />}
+          {typeof sp.signe === "string" && !signer && (
+            <Alert tone="success" title={`Merci ${sp.signe.slice(0, 80)} : règles signées.`} />
+          )}
           {signer && canRecord ? (
             <Card id="signer" className="mx-auto max-w-3xl">
-              <CardTitle action={<Link href={`/haccp/personnel${q}`} className="text-sm text-accent hover:underline">Annuler</Link>}>
+              <CardTitle
+                action={
+                  <Link href={`/haccp/personnel${q}`} className="text-sm text-accent hover:underline">
+                    Annuler
+                  </Link>
+                }
+              >
                 {signer.name}
               </CardTitle>
-              <SignRulesForm establishmentId={est.id} employee={{ id: signer.employeeId, name: signer.name }} rules={HYGIENE_RULES} />
+              <SignRulesForm
+                establishmentId={est.id}
+                employee={{ id: signer.employeeId, name: signer.name }}
+                rules={HYGIENE_RULES}
+              />
             </Card>
           ) : null}
 
-          <section aria-label="État du personnel" data-personnel-tone={st.tone}
-            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/[0.06]" : st.tone === "warning" ? "border-warning/40 bg-warning/[0.06]" : "border-success/35 bg-success/[0.06]"}`}>
-            {st.tone === "success" ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden /> : <CircleAlert className={`mt-0.5 h-7 w-7 shrink-0 ${st.tone === "danger" ? "text-danger" : "text-warning"}`} aria-hidden />}
+          <section
+            aria-label="État du personnel"
+            data-personnel-tone={st.tone}
+            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/[0.06]" : st.tone === "warning" ? "border-warning/40 bg-warning/[0.06]" : "border-success/35 bg-success/[0.06]"}`}
+          >
+            {st.tone === "success" ? (
+              <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden />
+            ) : (
+              <CircleAlert
+                className={`mt-0.5 h-7 w-7 shrink-0 ${st.tone === "danger" ? "text-danger" : "text-warning"}`}
+                aria-hidden
+              />
+            )}
             <div className="min-w-0 space-y-1">
               {met ? (
                 <>
-                  <p className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug" data-obligation="remplie">
+                  <p
+                    className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug"
+                    data-obligation="remplie"
+                  >
                     Formation hygiène <Badge tone="success">Obligation remplie</Badge>
                   </p>
-                  <p className="text-sm text-muted">1 personne formée suffit. {pluriel(st.trained, "formée")} sur {st.staff}.</p>
+                  <p className="text-sm text-muted">
+                    1 personne formée suffit. {pluriel(st.trained, "formée")} sur {st.staff}.
+                  </p>
                 </>
               ) : (
                 <p className="text-lg font-semibold leading-snug" data-obligation="manquante">
-                  {st.staff === 0 ? "Aucun salarié enregistré dans cet établissement." : "Personne n'est formé à l'hygiène (1 personne minimum)."}
+                  {st.staff === 0
+                    ? "Aucun salarié enregistré dans cet établissement."
+                    : "Personne n'est formé à l'hygiène (1 personne minimum)."}
                 </p>
               )}
-              <p className="text-sm text-muted">Règles signées : {st.signed}/{st.staff}{st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}</p>
+              <p className="text-sm text-muted">
+                Règles signées : {st.signed}/{st.staff}
+                {st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}
+              </p>
             </div>
           </section>
 
           {st.renewals.length > 0 && (
-            <Alert tone={st.renewals.some((r) => r.state === "rappel_depasse") ? "danger" : "warning"} title="Recyclage à prévoir">
-              {st.renewals.map((r) => `${r.name} : ${r.state === "rappel_depasse" ? "rappel dépassé depuis le" : "rappel le"} ${frDate(r.validUntil)}`).join(" · ")}
+            <Alert
+              tone={st.renewals.some((r) => r.state === "rappel_depasse") ? "danger" : "warning"}
+              title="Recyclage à prévoir"
+            >
+              {st.renewals
+                .map(
+                  (r) =>
+                    `${r.name} : ${r.state === "rappel_depasse" ? "rappel dépassé depuis le" : "rappel le"} ${frDate(r.validUntil)}`,
+                )
+                .join(" · ")}
             </Alert>
           )}
 
@@ -84,9 +142,17 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-to-sign>
                 {st.toSign.map((p) => (
                   <li key={p.employeeId}>
-                    <Link href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${p.employeeId}#signer`} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs touch-manipulation hover:bg-surface-2">
+                    <Link
+                      href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${p.employeeId}#signer`}
+                      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs touch-manipulation hover:bg-surface-2"
+                    >
                       <PenLine className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-                      <span className="min-w-0"><span className="block font-semibold">{p.name}</span><span className="block text-xs text-muted">{p.resign ? "Règles mises à jour" : "À signer"}</span></span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{p.name}</span>
+                        <span className="block text-xs text-muted">
+                          {p.resign ? "Règles mises à jour" : "À signer"}
+                        </span>
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -96,26 +162,106 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
 
           <Card>
             <CardTitle>Équipe</CardTitle>
-            {!board.rows.length ? <EmptyState title="Aucun salarié" /> : (
+            {!board.rows.length ? (
+              <EmptyState title="Aucun salarié" />
+            ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Salarié</th><th>Formation</th><th>Attestation</th><th>Rappel</th><th>Règles</th></tr></thead>
-                  <tbody>{board.rows.map((r) => (
-                    <tr key={r.employeeId} data-staff-row={r.employeeId}>
-                      <td><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{r.team}</span></td>
-                      <td>{r.training ? <><Badge tone="success">Formé</Badge><span className="mt-1 block text-xs text-muted">{r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}</span></>
-                        : met ? <span className="text-xs text-muted">Pas obligatoire</span> : <Badge tone="neutral">Non formé</Badge>}</td>
-                      <td>{r.training?.fileTrainingId ? <a href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Voir</a>
-                        : r.training ? <span className="text-xs font-semibold text-warning">À photographier</span> : <span className="text-xs text-muted">—</span>}</td>
-                      <td>{r.training ? (canManage
-                        ? <details><summary className="cursor-pointer text-sm">{r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}</summary><div className="mt-2"><RenewalForm establishmentId={est.id} trainingId={r.training.id} validUntil={r.training.validUntil} min={r.training.doneOn ?? today} /></div></details>
-                        : <span className="text-sm">{r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}</span>) : <span className="text-xs text-muted">—</span>}</td>
-                      <td>{r.signedAt && r.signedVersion === board.version
-                        ? <a href={`/haccp/personnel/signature/${r.employeeId}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm text-success hover:underline">Signé {fmtSigned(r.signedAt)}</a>
-                        : canRecord ? <Link href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">Signer</Link>
-                        : <span className="text-xs text-warning">À signer</span>}</td>
+                  <thead>
+                    <tr>
+                      <th>Salarié</th>
+                      <th>Formation</th>
+                      <th>Attestation</th>
+                      <th>Rappel</th>
+                      <th>Règles</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {board.rows.map((r) => (
+                      <tr key={r.employeeId} data-staff-row={r.employeeId}>
+                        <td>
+                          <span className="font-medium">{r.name}</span>
+                          <span className="block text-xs text-muted">{r.team}</span>
+                        </td>
+                        <td>
+                          {r.training ? (
+                            <>
+                              <Badge tone="success">Formé</Badge>
+                              <span className="mt-1 block text-xs text-muted">
+                                {r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}
+                              </span>
+                            </>
+                          ) : met ? (
+                            <span className="text-xs text-muted">Pas obligatoire</span>
+                          ) : (
+                            <Badge tone="neutral">Non formé</Badge>
+                          )}
+                        </td>
+                        <td>
+                          {r.training?.fileTrainingId ? (
+                            <a
+                              href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="inline-flex min-h-11 items-center text-sm text-accent hover:underline"
+                            >
+                              Voir
+                            </a>
+                          ) : r.training ? (
+                            <span className="text-xs font-semibold text-warning">À photographier</span>
+                          ) : (
+                            <span className="text-xs text-muted">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {r.training ? (
+                            canManage ? (
+                              <details>
+                                <summary className="cursor-pointer text-sm">
+                                  {r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}
+                                </summary>
+                                <div className="mt-2">
+                                  <RenewalForm
+                                    establishmentId={est.id}
+                                    trainingId={r.training.id}
+                                    validUntil={r.training.validUntil}
+                                    min={r.training.doneOn ?? today}
+                                  />
+                                </div>
+                              </details>
+                            ) : (
+                              <span className="text-sm">
+                                {r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-xs text-muted">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {r.signedAt && r.signedVersion === board.version ? (
+                            <a
+                              href={`/haccp/personnel/signature/${r.employeeId}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="inline-flex min-h-11 items-center text-sm text-success hover:underline"
+                            >
+                              Signé {fmtSigned(r.signedAt)}
+                            </a>
+                          ) : canRecord ? (
+                            <Link
+                              href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`}
+                              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+                            >
+                              Signer
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-warning">À signer</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             )}
@@ -123,14 +269,29 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
 
           {canManage && board.rows.length > 0 && (
             <Card>
-              <CardTitle><span className="inline-flex items-center gap-2"><GraduationCap className="h-5 w-5 text-accent" aria-hidden />Ajouter une attestation</span></CardTitle>
-              <ProofForm establishmentId={est.id} staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))} today={today} />
+              <CardTitle>
+                <span className="inline-flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5 text-accent" aria-hidden />
+                  Ajouter une attestation
+                </span>
+              </CardTitle>
+              <ProofForm
+                establishmentId={est.id}
+                staff={board.rows.map((r) => ({ id: r.employeeId, name: r.name }))}
+                today={today}
+              />
             </Card>
           )}
 
           <Card>
             <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">{HYGIENE_RULES.map((r) => <li key={r.title}><span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span></li>)}</ol>
+            <ol className="list-decimal space-y-1 pl-5 text-sm">
+              {HYGIENE_RULES.map((r) => (
+                <li key={r.title}>
+                  <span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span>
+                </li>
+              ))}
+            </ol>
           </Card>
           <p className="text-xs text-muted">{HYGIENE_TRAINING_SOURCE}</p>
         </div>

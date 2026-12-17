@@ -3,7 +3,13 @@ import { D } from "@/lib/finance";
 import { SMIC_REFERENCE, belowSmic, smicOn, weightedWeeklyHours } from "@/lib/team/minimum-wage";
 import { hcrMinimumOn, minimumHourlyOn } from "@/lib/team/minimum-wage";
 
-const c = (o: Partial<Parameters<typeof belowSmic>[0]>) => ({ kind: "cdi", weeklyHours: "35", hourlyRateGross: null, monthlyGross: null, ...o });
+const c = (o: Partial<Parameters<typeof belowSmic>[0]>) => ({
+  kind: "cdi",
+  weeklyHours: "35",
+  hourlyRateGross: null,
+  monthlyGross: null,
+  ...o,
+});
 const ON = "2026-11-29";
 
 describe("contrôle du SMIC", () => {
@@ -21,13 +27,22 @@ describe("contrôle du SMIC", () => {
     expect(weightedWeeklyHours(new D(39)).toFixed()).toBe("39.4");
     expect(weightedWeeklyHours(new D(45)).toFixed()).toBe("47.2");
     // 39 h payées 2 000 € : 2 000 / (39,4 × 52 / 12) = 11,71 € < 12,51 € ; sur 39 h non majorées on aurait 11,83 €.
-    expect(belowSmic(c({ weeklyHours: "39", monthlyGross: "2000.00" }), null, "2026-12-01")).toEqual({ rate: "11.71", smic: "12.51" });
+    expect(belowSmic(c({ weeklyHours: "39", monthlyGross: "2000.00" }), null, "2026-12-01")).toEqual({
+      rate: "11.71",
+      smic: "12.51",
+    });
     expect(belowSmic(c({ weeklyHours: "39", monthlyGross: "2140.00" }), null, "2026-12-01")).toBeNull();
   });
   it("REG-004 : mineur contrôlé au plancher abattu (−20 % avant 17 ans, −10 % de 17 à 18 ans)", () => {
     expect(belowSmic(c({ hourlyRateGross: "10.01" }), "2010-01-01", "2026-12-01")).toBeNull(); // 16 ans : plancher 12,51 × 0,8 = 10,008 → 10,01 €
-    expect(belowSmic(c({ hourlyRateGross: "9.50" }), "2010-01-01", "2026-12-01")).toEqual({ rate: "9.50", smic: "10.01" });
-    expect(belowSmic(c({ hourlyRateGross: "11" }), "2009-06-01", "2026-12-01")).toEqual({ rate: "11.00", smic: "11.26" });
+    expect(belowSmic(c({ hourlyRateGross: "9.50" }), "2010-01-01", "2026-12-01")).toEqual({
+      rate: "9.50",
+      smic: "10.01",
+    });
+    expect(belowSmic(c({ hourlyRateGross: "11" }), "2009-06-01", "2026-12-01")).toEqual({
+      rate: "11.00",
+      smic: "11.26",
+    });
   });
   it("taux horaire saisi : signalé en dessous, pas à partir du SMIC (arrondi au centime)", () => {
     expect(belowSmic(c({ hourlyRateGross: "12.1000" }), null, ON)).toEqual({ rate: "12.10", smic: "12.31" });
@@ -43,7 +58,8 @@ describe("contrôle du SMIC", () => {
   });
   it("pas de contrôle : apprentissage, stage, dirigeant, rémunération absente", () => {
     expect(belowSmic(c({ hourlyRateGross: "10" }), "2008-11-29", ON)).toEqual({ rate: "10.00", smic: "12.31" });
-    for (const kind of ["apprentissage", "professionnalisation", "stage", "dirigeant"]) expect(belowSmic(c({ kind, hourlyRateGross: "5" }), null, ON)).toBeNull();
+    for (const kind of ["apprentissage", "professionnalisation", "stage", "dirigeant"])
+      expect(belowSmic(c({ kind, hourlyRateGross: "5" }), null, ON)).toBeNull();
     expect(belowSmic(c({}), null, ON)).toBeNull();
   });
 });
@@ -56,12 +72,27 @@ describe("bouton SMIC : SMIC ou minimum HCR, le plus élevé, à la date de déb
     expect(hcrMinimumOn("", "1", "2026-12-05")).toBeNull();
   });
   it("niveau I sous le SMIC de décembre 2026 : le SMIC s'applique", () => {
-    expect(minimumHourlyOn("I", "3", "2026-12-05")).toEqual({ hourlyGross: "12.51", smic: "12.51", hcr: "12.47", source: "smic" });
-    expect(minimumHourlyOn("I", "3", "2026-11-15")).toEqual({ hourlyGross: "12.47", smic: "12.31", hcr: "12.47", source: "hcr" });
+    expect(minimumHourlyOn("I", "3", "2026-12-05")).toEqual({
+      hourlyGross: "12.51",
+      smic: "12.51",
+      hcr: "12.47",
+      source: "smic",
+    });
+    expect(minimumHourlyOn("I", "3", "2026-11-15")).toEqual({
+      hourlyGross: "12.47",
+      smic: "12.31",
+      hcr: "12.47",
+      source: "hcr",
+    });
   });
   it("niveau au-dessus du SMIC : minimum HCR ; sans niveau : SMIC", () => {
     expect(minimumHourlyOn("III", "2", "2026-12-05")).toMatchObject({ hourlyGross: "13.81", source: "hcr" });
-    expect(minimumHourlyOn("", "", "2026-12-05")).toEqual({ hourlyGross: "12.51", smic: "12.51", hcr: null, source: "smic" });
+    expect(minimumHourlyOn("", "", "2026-12-05")).toEqual({
+      hourlyGross: "12.51",
+      smic: "12.51",
+      hcr: null,
+      source: "smic",
+    });
     expect(minimumHourlyOn(null, null, "2020-01-01")).toBeNull();
   });
 });

@@ -10,23 +10,45 @@
  */
 import { D, toDecimal } from "./decimal";
 
-export interface RateContract { rate: string; weeklyHours: string | null }
-export interface AverageRate { gross: string; loaded: string | null; contracts: number }
+export interface RateContract {
+  rate: string;
+  weeklyHours: string | null;
+}
+export interface AverageRate {
+  gross: string;
+  loaded: string | null;
+  contracts: number;
+}
 
 /** Coût horaire moyen de l'équipe (brut, et chargé si le coefficient est connu) ; null sans contrat avec taux. */
-export function averageHourlyRate(contracts: readonly RateContract[], employerChargePct: string | null): AverageRate | null {
+export function averageHourlyRate(
+  contracts: readonly RateContract[],
+  employerChargePct: string | null,
+): AverageRate | null {
   if (!contracts.length) return null;
   const fixed = contracts.filter((c) => c.weeklyHours && toDecimal(c.weeklyHours, "durée").gt(0));
   let gross: D;
   if (fixed.length) {
     const hours = fixed.reduce((t, c) => t.plus(c.weeklyHours!), new D(0));
-    gross = fixed.reduce((t, c) => t.plus(toDecimal(c.rate, "taux horaire").times(c.weeklyHours!)), new D(0)).div(hours);
+    gross = fixed
+      .reduce((t, c) => t.plus(toDecimal(c.rate, "taux horaire").times(c.weeklyHours!)), new D(0))
+      .div(hours);
   } else gross = contracts.reduce((t, c) => t.plus(toDecimal(c.rate, "taux horaire")), new D(0)).div(contracts.length);
-  const loaded = employerChargePct ? gross.times(new D(1).plus(toDecimal(employerChargePct, "coefficient").div(100))) : null;
-  return { gross: gross.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), loaded: loaded ? loaded.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null, contracts: fixed.length || contracts.length };
+  const loaded = employerChargePct
+    ? gross.times(new D(1).plus(toDecimal(employerChargePct, "coefficient").div(100)))
+    : null;
+  return {
+    gross: gross.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    loaded: loaded ? loaded.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null,
+    contracts: fixed.length || contracts.length,
+  };
 }
 
-export interface DerivedObjectives { cost: string; hours: string | null; productivity: string | null }
+export interface DerivedObjectives {
+  cost: string;
+  hours: string | null;
+  productivity: string | null;
+}
 
 /** Lit un nombre saisi (« 15 000 », « 25,5 », « 25 % ») ; null si vide ou invalide. */
 export function parseObjectiveInput(v: string | null | undefined): string | null {
@@ -35,13 +57,22 @@ export function parseObjectiveInput(v: string | null | undefined): string | null
 }
 
 /** Objectifs déduits du CA HT visé et du % de masse salariale max. Null si l'un des deux manque ou si % > 100. */
-export function objectivesFromTarget(salesHt: string | null, pct: string | null, loadedHourly: string | null): DerivedObjectives | null {
+export function objectivesFromTarget(
+  salesHt: string | null,
+  pct: string | null,
+  loadedHourly: string | null,
+): DerivedObjectives | null {
   if (!salesHt || !pct) return null;
-  const sales = toDecimal(salesHt, "CA visé"), p = toDecimal(pct, "% masse salariale");
+  const sales = toDecimal(salesHt, "CA visé"),
+    p = toDecimal(pct, "% masse salariale");
   if (!sales.gt(0) || !p.gt(0) || p.gt(100)) return null;
   const cost = sales.times(p).div(100).toDecimalPlaces(2, D.ROUND_HALF_UP);
   const rate = loadedHourly ? toDecimal(loadedHourly, "coût horaire") : null;
   const hours = rate && rate.gt(0) ? cost.div(rate).toDecimalPlaces(0, D.ROUND_DOWN) : null;
   const productivity = hours && hours.gt(0) ? sales.div(hours).toDecimalPlaces(2, D.ROUND_HALF_UP) : null;
-  return { cost: cost.toFixed(2), hours: hours && hours.gt(0) ? hours.toFixed(0) : null, productivity: productivity ? productivity.toFixed(2) : null };
+  return {
+    cost: cost.toFixed(2),
+    hours: hours && hours.gt(0) ? hours.toFixed(0) : null,
+    productivity: productivity ? productivity.toFixed(2) : null,
+  };
 }

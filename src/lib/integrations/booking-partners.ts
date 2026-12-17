@@ -17,12 +17,21 @@ export interface BookingPartnerAdapter {
   fetchBookings(opts: { today: string }): Promise<PartnerBookingInput[]>;
 }
 
-export const partnersMock = (env: Record<string, string | undefined> = process.env) => env.ALTAIR_BOOKING_PARTNERS_TRANSPORT === "mock";
+export const partnersMock = (env: Record<string, string | undefined> = process.env) =>
+  env.ALTAIR_BOOKING_PARTNERS_TRANSPORT === "mock";
 
 /** Pourquoi une plateforme ne peut pas encore être reliée (null si elle peut l'être). */
-export function partnerUnavailableReason(partner: BookingPartner, env: Record<string, string | undefined> = process.env): string | null {
+export function partnerUnavailableReason(
+  partner: BookingPartner,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
   if (partnersMock(env)) return null;
-  const who = partner === "thefork" ? "TheFork" : partner === "opentable" ? "OpenTable" : "Google (programme « Réserver avec Google »)";
+  const who =
+    partner === "thefork"
+      ? "TheFork"
+      : partner === "opentable"
+        ? "OpenTable"
+        : "Google (programme « Réserver avec Google »)";
   return `API non confirmée : l'accès partenaire de ${who} n'a pas encore été obtenu ni vérifié. Aucune connexion n'est simulée.`;
 }
 
@@ -31,14 +40,50 @@ export function mockBookings(partner: BookingPartner, today: string): PartnerBoo
   const d = (n: number) => addDays(today, n);
   const P = partner === "thefork" ? "TF" : partner === "opentable" ? "OT" : "GG";
   const base = [
-    { externalRef: `${P}-DEMO-1`, state: "confirmee" as const, day: d(2), time: "20:00", covers: 4, name: "Lefèvre", firstName: "Claire", phone: null, email: `claire.${P.toLowerCase()}@example.com`, request: "Anniversaire" },
-    { externalRef: `${P}-DEMO-2`, state: "confirmee" as const, day: d(3), time: "12:30", covers: 2, name: "Moreau", firstName: null, phone: null, email: null, request: null },
-    { externalRef: `${P}-DEMO-3`, state: "annulee" as const, day: d(2), time: "19:30", covers: 3, name: "Garnier", firstName: null, phone: null, email: null, request: null },
+    {
+      externalRef: `${P}-DEMO-1`,
+      state: "confirmee" as const,
+      day: d(2),
+      time: "20:00",
+      covers: 4,
+      name: "Lefèvre",
+      firstName: "Claire",
+      phone: null,
+      email: `claire.${P.toLowerCase()}@example.com`,
+      request: "Anniversaire",
+    },
+    {
+      externalRef: `${P}-DEMO-2`,
+      state: "confirmee" as const,
+      day: d(3),
+      time: "12:30",
+      covers: 2,
+      name: "Moreau",
+      firstName: null,
+      phone: null,
+      email: null,
+      request: null,
+    },
+    {
+      externalRef: `${P}-DEMO-3`,
+      state: "annulee" as const,
+      day: d(2),
+      time: "19:30",
+      covers: 3,
+      name: "Garnier",
+      firstName: null,
+      phone: null,
+      email: null,
+      request: null,
+    },
   ];
   return base.map((b) => ({ partner, ...b }));
 }
 
-export function partnerAdapter(partner: BookingPartner, env: Record<string, string | undefined> = process.env): BookingPartnerAdapter | null {
+export function partnerAdapter(
+  partner: BookingPartner,
+  env: Record<string, string | undefined> = process.env,
+): BookingPartnerAdapter | null {
   if (!partnersMock(env)) return null;
   return { partner, fetchBookings: async ({ today }) => mockBookings(partner, today) };
 }

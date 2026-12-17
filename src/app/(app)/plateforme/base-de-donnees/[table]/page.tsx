@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { DbExplorerError, dbTable } from "@/lib/services/db-explorer";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
@@ -14,7 +14,13 @@ import { pluriel } from "@/lib/format/pluriel";
 export const metadata: Metadata = { title: "Administration ALTAIR · Table" };
 export const dynamic = "force-dynamic";
 
-const ON_DELETE: Record<string, string> = { c: "supprimée avec", n: "vidée si suppression", r: "bloque la suppression", a: "bloque la suppression", d: "valeur par défaut" };
+const ON_DELETE: Record<string, string> = {
+  c: "supprimée avec",
+  n: "vidée si suppression",
+  r: "bloque la suppression",
+  a: "bloque la suppression",
+  d: "valeur par défaut",
+};
 
 /** Fiche d'une table (lot 4 Base de données, v0.491) : colonnes, liens, index, contrôles, aperçu masqué. Ouverture journalisée. */
 export default async function DatabaseTablePage({ params }: { params: Promise<{ table: string }> }) {
@@ -22,22 +28,49 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { table } = await params;
   let t: Awaited<ReturnType<typeof dbTable>>;
-  try { t = await dbTable(s.user.id, table); } catch (e) { if (e instanceof DbExplorerError) notFound(); throw e; }
+  try {
+    t = await dbTable(s.user.id, table);
+  } catch (e) {
+    if (e instanceof DbExplorerError) notFound();
+    throw e;
+  }
   const personal = t.columns.filter((c) => c.cls === "personnel").length;
 
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="bdd" />
-      <Link href="/plateforme/base-de-donnees#tables" className="mb-3 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"><ArrowLeft className="size-4" aria-hidden />Toutes les tables</Link>
+      <Link
+        href="/plateforme/base-de-donnees#tables"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        Toutes les tables
+      </Link>
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-table={t.name}>
         <Card>
-          <CardTitle hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
-            action={t.tenant ? (t.rls ? <Badge tone="success">Cloisonnée par restaurant</Badge> : <Badge tone="warning">Partagée, filtrée par les services</Badge>) : <Badge tone="neutral">Commune à la plateforme</Badge>}>
+          <CardTitle
+            hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
+            action={
+              t.tenant ? (
+                t.rls ? (
+                  <Badge tone="success">Cloisonnée par restaurant</Badge>
+                ) : (
+                  <Badge tone="warning">Partagée, filtrée par les services</Badge>
+                )
+              ) : (
+                <Badge tone="neutral">Commune à la plateforme</Badge>
+              )
+            }
+          >
             {t.name}
           </CardTitle>
-          <p className="text-sm text-muted">≈ {num(t.rows)} lignes · {bytes(t.bytes)} · {num(t.writes)} écritures depuis le dernier redémarrage de la base · {pluriel(personal, "colonne personnelle")}{t.triggers.length ? ` · déclencheurs : ${t.triggers.join(", ")}` : ""}</p>
+          <p className="text-sm text-muted">
+            ≈ {num(t.rows)} lignes · {bytes(t.bytes)} · {num(t.writes)} écritures depuis le dernier redémarrage de la
+            base · {pluriel(personal, "colonne personnelle")}
+            {t.triggers.length ? ` · déclencheurs : ${t.triggers.join(", ")}` : ""}
+          </p>
         </Card>
 
         <Card>
@@ -45,15 +78,39 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <caption className="sr-only">Colonnes de {t.name}</caption>
-              <thead><tr><th scope="col">Colonne</th><th scope="col">Type</th><th scope="col">Obligatoire</th><th scope="col">Lien</th><th scope="col">Remarque</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Colonne</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Obligatoire</th>
+                  <th scope="col">Lien</th>
+                  <th scope="col">Remarque</th>
+                </tr>
+              </thead>
               <tbody>
                 {t.columns.map((c) => (
                   <tr key={c.name}>
                     <td className="font-mono text-xs">{c.name}</td>
                     <td className="font-mono text-xs text-muted">{c.type}</td>
                     <td>{c.required ? "Oui" : <span className="text-muted">Non</span>}</td>
-                    <td>{c.link ? <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${c.link}`}>{c.link}</Link> : <span className="text-muted">—</span>}</td>
-                    <td>{c.cls === "personnel" ? <Badge tone="info">Donnée personnelle</Badge> : c.cls === "secret" ? <Badge tone="neutral">Secret, jamais lu</Badge> : c.hasDefault ? <span className="text-muted">valeur par défaut</span> : null}</td>
+                    <td>
+                      {c.link ? (
+                        <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${c.link}`}>
+                          {c.link}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      {c.cls === "personnel" ? (
+                        <Badge tone="info">Donnée personnelle</Badge>
+                      ) : c.cls === "secret" ? (
+                        <Badge tone="neutral">Secret, jamais lu</Badge>
+                      ) : c.hasDefault ? (
+                        <span className="text-muted">valeur par défaut</span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -65,50 +122,125 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           <Card>
             <CardTitle hint="Tables qui pointent vers celle-ci.">Tables qui en dépendent</CardTitle>
             {t.inLinks.length ? (
-              <ul className="grid gap-1 text-sm">{t.inLinks.map((l) => <li key={`${l.src}.${l.col}`}><Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.src}`}>{l.src}</Link> <span className="text-muted">par {l.col}</span></li>)}</ul>
-            ) : <p className="text-sm text-muted">Aucune.</p>}
+              <ul className="grid gap-1 text-sm">
+                {t.inLinks.map((l) => (
+                  <li key={`${l.src}.${l.col}`}>
+                    <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.src}`}>
+                      {l.src}
+                    </Link>{" "}
+                    <span className="text-muted">par {l.col}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">Aucune.</p>
+            )}
             {t.outLinks.length ? (
               <>
                 <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Liens vers d&apos;autres tables</h3>
-                <ul className="grid gap-1 text-sm">{t.outLinks.map((l) => <li key={l.col}><span className="font-mono text-xs">{l.col}</span> → <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.dst}`}>{l.dst}</Link> <span className="text-muted">({ON_DELETE[l.rule] ?? "rien"})</span></li>)}</ul>
+                <ul className="grid gap-1 text-sm">
+                  {t.outLinks.map((l) => (
+                    <li key={l.col}>
+                      <span className="font-mono text-xs">{l.col}</span> →{" "}
+                      <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.dst}`}>
+                        {l.dst}
+                      </Link>{" "}
+                      <span className="text-muted">({ON_DELETE[l.rule] ?? "rien"})</span>
+                    </li>
+                  ))}
+                </ul>
               </>
             ) : null}
           </Card>
           <Card>
             <CardTitle hint="Index (lecture rapide) et contrôles imposés par la base.">Index et contrôles</CardTitle>
             <ul className="grid gap-1.5 text-xs">
-              {t.indexes.map((i) => <li key={i.name}><span className="font-mono font-semibold">{i.name}</span> <span className="font-mono text-muted">{i.def.replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, "$1")}</span></li>)}
-              {t.checks.map((c) => <li key={c.name}><span className="font-mono font-semibold">{c.name}</span> <span className="font-mono text-muted">{c.def}</span></li>)}
+              {t.indexes.map((i) => (
+                <li key={i.name}>
+                  <span className="font-mono font-semibold">{i.name}</span>{" "}
+                  <span className="font-mono text-muted">
+                    {i.def.replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, "$1")}
+                  </span>
+                </li>
+              ))}
+              {t.checks.map((c) => (
+                <li key={c.name}>
+                  <span className="font-mono font-semibold">{c.name}</span>{" "}
+                  <span className="font-mono text-muted">{c.def}</span>
+                </li>
+              ))}
             </ul>
           </Card>
         </div>
 
         <Card>
-          <CardTitle hint="Les 20 lignes les plus récentes. Données personnelles « •••• », secrets jamais lus : la base ne renvoie que « rempli ou vide » pour ces colonnes. Textes coupés à 80 caractères.">Aperçu des lignes</CardTitle>
+          <CardTitle hint="Les 20 lignes les plus récentes. Données personnelles « •••• », secrets jamais lus : la base ne renvoie que « rempli ou vide » pour ces colonnes. Textes coupés à 80 caractères.">
+            Aperçu des lignes
+          </CardTitle>
           {t.preview.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <caption className="sr-only">Aperçu masqué de {t.name}</caption>
-                <thead><tr>{t.columns.map((c) => <th key={c.name} scope="col" className="font-mono text-xs">{c.name}</th>)}</tr></thead>
-                <tbody>{t.preview.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className="whitespace-nowrap font-mono text-xs">{v}</td>)}</tr>)}</tbody>
+                <thead>
+                  <tr>
+                    {t.columns.map((c) => (
+                      <th key={c.name} scope="col" className="font-mono text-xs">
+                        {c.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.preview.map((r, i) => (
+                    <tr key={i}>
+                      {r.map((v, j) => (
+                        <td key={j} className="whitespace-nowrap font-mono text-xs">
+                          {v}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
-          ) : <p className="text-sm text-muted">Table vide.</p>}
+          ) : (
+            <p className="text-sm text-muted">Table vide.</p>
+          )}
         </Card>
 
         <Card>
-          <CardTitle hint="Derniers événements du journal pour ce type de fiche, toutes organisations.">Qui a fait quoi sur cette table</CardTitle>
+          <CardTitle hint="Derniers événements du journal pour ce type de fiche, toutes organisations.">
+            Qui a fait quoi sur cette table
+          </CardTitle>
           {t.events.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <caption className="sr-only">Derniers événements</caption>
-                <thead><tr><th scope="col">Quand</th><th scope="col">Qui</th><th scope="col">Client</th><th scope="col">Action</th><th scope="col">Canal</th></tr></thead>
-                <tbody>{t.events.map((e, i) => (
-                  <tr key={i}><td className="whitespace-nowrap">{dateTimeFr(new Date(e.at))}</td><td>{e.who ?? "Système"}</td><td>{e.org ?? "Plateforme"}</td><td className="font-mono text-xs">{e.action}</td><td className="text-muted">{e.source ?? "—"}</td></tr>
-                ))}</tbody>
+                <thead>
+                  <tr>
+                    <th scope="col">Quand</th>
+                    <th scope="col">Qui</th>
+                    <th scope="col">Client</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Canal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.events.map((e, i) => (
+                    <tr key={i}>
+                      <td className="whitespace-nowrap">{dateTimeFr(new Date(e.at))}</td>
+                      <td>{e.who ?? "Système"}</td>
+                      <td>{e.org ?? "Plateforme"}</td>
+                      <td className="font-mono text-xs">{e.action}</td>
+                      <td className="text-muted">{e.source ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
-          ) : <p className="text-sm text-muted">Aucun événement au journal pour ce type de fiche.</p>}
+          ) : (
+            <p className="text-sm text-muted">Aucun événement au journal pour ce type de fiche.</p>
+          )}
         </Card>
       </div>
     </>

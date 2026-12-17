@@ -1,14 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { ROLES, PERMISSIONS, hasPermission, assertPermission, assertEstablishment, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import {
+  ROLES,
+  PERMISSIONS,
+  hasPermission,
+  assertPermission,
+  assertEstablishment,
+  PermissionDeniedError,
+  type AccessContext,
+} from "@/lib/auth/permissions";
 
-const ctx = (role: AccessContext["role"], est: string[] | null = null): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: est });
+const ctx = (role: AccessContext["role"], est: string[] | null = null): AccessContext => ({
+  userId: "u",
+  organizationId: "o",
+  role,
+  establishmentIds: est,
+});
 
 describe("RBAC", () => {
   it("propriétaire et admin ont toutes les permissions", () => {
-    for (const p of PERMISSIONS) { expect(hasPermission("owner", p)).toBe(true); expect(hasPermission("admin", p)).toBe(true); }
+    for (const p of PERMISSIONS) {
+      expect(hasPermission("owner", p)).toBe(true);
+      expect(hasPermission("admin", p)).toBe(true);
+    }
   });
   it("lecture seule ne peut rien modifier", () => {
-    for (const p of PERMISSIONS.filter((p) => /import|create|delete|manage/.test(p))) expect(hasPermission("viewer", p)).toBe(false);
+    for (const p of PERMISSIONS.filter((p) => /import|create|delete|manage/.test(p)))
+      expect(hasPermission("viewer", p)).toBe(false);
   });
   it("seuls owner/admin gèrent les membres et la structure", () => {
     for (const r of ROLES) {
@@ -26,7 +43,17 @@ describe("RBAC", () => {
   });
   it("le compte Cuisine ne voit que l'HACCP, les tâches, les pannes, la borne de pointage et la boîte à idées", () => {
     const allowed = PERMISSIONS.filter((p) => hasPermission("cuisine", p));
-    expect(allowed.sort()).toEqual(["clock.kiosk", "feedback.use", "haccp.record", "haccp.view", "logbook.use", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
+    expect(allowed.sort()).toEqual([
+      "clock.kiosk",
+      "feedback.use",
+      "haccp.record",
+      "haccp.view",
+      "logbook.use",
+      "maintenance.report",
+      "maintenance.view",
+      "tasks.do",
+      "tasks.view",
+    ]);
   });
   it("pointeuse : seuls direction et gérants corrigent ; un employé n'ouvre pas la borne", () => {
     expect(hasPermission("manager", "clock.manage")).toBe(true);
@@ -43,11 +70,13 @@ describe("RBAC", () => {
     expect(hasPermission("director", "investments.manage")).toBe(true);
     expect(hasPermission("accountant", "investments.view")).toBe(true);
     expect(hasPermission("accountant", "investments.manage")).toBe(false);
-    for (const r of ["manager", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "investments.view")).toBe(false);
+    for (const r of ["manager", "chef", "staff", "cuisine", "viewer"] as const)
+      expect(hasPermission(r, "investments.view")).toBe(false);
   });
   it("automatisations : réservées à la direction", () => {
     expect(hasPermission("director", "automations.manage")).toBe(true);
-    for (const r of ["manager", "accountant", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "automations.manage")).toBe(false);
+    for (const r of ["manager", "accountant", "chef", "staff", "cuisine", "viewer"] as const)
+      expect(hasPermission(r, "automations.manage")).toBe(false);
   });
   it("conformité (v0.86) : ni employé, ni cuisine, ni chef ; lecture seule et comptable en consultation", () => {
     for (const r of ["staff", "cuisine", "chef"] as const) {
@@ -58,7 +87,8 @@ describe("RBAC", () => {
       expect(hasPermission(r, "compliance.view")).toBe(true);
       expect(hasPermission(r, "compliance.manage")).toBe(false);
     }
-    for (const r of ["owner", "admin", "director", "manager"] as const) expect(hasPermission(r, "compliance.manage")).toBe(true);
+    for (const r of ["owner", "admin", "director", "manager"] as const)
+      expect(hasPermission(r, "compliance.manage")).toBe(true);
   });
   it("coffre et RGPD (v0.87) : accès restreint pour direction et comptable, registre RGPD pour la direction seulement", () => {
     for (const r of ROLES) {

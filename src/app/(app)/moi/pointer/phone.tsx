@@ -5,7 +5,12 @@ import { MapPin } from "lucide-react";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { phonePunchAction } from "../actions";
 
-const KIND_CLASS: Record<ClockKind, string> = { in: "bg-success", out: "bg-danger", break_start: "bg-warning", break_end: "bg-accent" };
+const KIND_CLASS: Record<ClockKind, string> = {
+  in: "bg-success",
+  out: "bg-danger",
+  break_start: "bg-warning",
+  break_end: "bg-accent",
+};
 
 type Pos = { lat: number; lng: number; accuracy: number };
 
@@ -22,33 +27,71 @@ function locate(): Promise<Pos | null> {
 }
 
 /** Boutons de pointage depuis le téléphone, avec contrôle de la zone quand l'établissement en a posé une. */
-export function PhonePunch({ establishmentId, next, zoneRadius }: { establishmentId: string; next: ClockKind[]; zoneRadius: number | null }) {
+export function PhonePunch({
+  establishmentId,
+  next,
+  zoneRadius,
+}: {
+  establishmentId: string;
+  next: ClockKind[];
+  zoneRadius: number | null;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [step, setStep] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
-  const punch = (kind: ClockKind) => start(async () => {
-    setResult(null);
-    let position: Pos | null = null;
-    if (zoneRadius !== null) {
-      setStep("Vérification de votre position…");
-      position = await locate();
-    }
-    setStep("Enregistrement…");
-    const r = await phonePunchAction({ establishmentId, kind, position });
-    setStep(null);
-    setResult(r);
-    if (r.ok) router.refresh();
-  });
+  const punch = (kind: ClockKind) =>
+    start(async () => {
+      setResult(null);
+      let position: Pos | null = null;
+      if (zoneRadius !== null) {
+        setStep("Vérification de votre position…");
+        position = await locate();
+      }
+      setStep("Enregistrement…");
+      const r = await phonePunchAction({ establishmentId, kind, position });
+      setStep(null);
+      setResult(r);
+      if (r.ok) router.refresh();
+    });
   return (
     <div className="mt-4 grid gap-3" data-phone-punch>
-      {zoneRadius !== null && <p className="flex items-start gap-1.5 text-xs text-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.</p>}
-      {result && <p role={result.ok ? "status" : "alert"} className={`rounded-tile border px-4 py-3 text-sm font-medium ${result.ok ? "border-success/25 bg-success/8 text-success" : "border-danger/25 bg-danger/8 text-danger"}`} data-phone-result={result.ok ? "ok" : "error"}>{result.message}</p>}
-      {step && <p role="status" className="text-sm text-muted">{step}</p>}
-      {!result?.ok && next.map((k) => (
-        <button key={k} type="button" onClick={() => punch(k)} disabled={pending} className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} touch-manipulation disabled:opacity-50`}>{CLOCK_KIND_LABEL[k]}</button>
-      ))}
-      {!next.length && <p className="text-sm text-muted">Journée terminée : plus de pointage possible aujourd&apos;hui.</p>}
+      {zoneRadius !== null && (
+        <p className="flex items-start gap-1.5 text-xs text-muted">
+          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis
+          n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.
+        </p>
+      )}
+      {result && (
+        <p
+          role={result.ok ? "status" : "alert"}
+          className={`rounded-tile border px-4 py-3 text-sm font-medium ${result.ok ? "border-success/25 bg-success/8 text-success" : "border-danger/25 bg-danger/8 text-danger"}`}
+          data-phone-result={result.ok ? "ok" : "error"}
+        >
+          {result.message}
+        </p>
+      )}
+      {step && (
+        <p role="status" className="text-sm text-muted">
+          {step}
+        </p>
+      )}
+      {!result?.ok &&
+        next.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => punch(k)}
+            disabled={pending}
+            className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} touch-manipulation disabled:opacity-50`}
+          >
+            {CLOCK_KIND_LABEL[k]}
+          </button>
+        ))}
+      {!next.length && (
+        <p className="text-sm text-muted">Journée terminée : plus de pointage possible aujourd&apos;hui.</p>
+      )}
     </div>
   );
 }

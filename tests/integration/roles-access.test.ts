@@ -1,12 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { acceptInvite, grantEmployeeAccess, setEmployeeAccessKind, revokeEmployeeAccess } from "@/lib/services/employee-space";
-import { loadAccessContext } from "@/lib/services/access";
-import { getMemberAccess, inviteMember, listMembers, resetMemberPermissions, setMemberPermissions, updateMember } from "@/lib/services/members";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import {
+  acceptInvite,
+  grantEmployeeAccess,
+  setEmployeeAccessKind,
+  revokeEmployeeAccess,
+} from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import {
+  getMemberAccess,
+  inviteMember,
+  listMembers,
+  resetMemberPermissions,
+  setMemberPermissions,
+  updateMember,
+} from "@/lib/services/account/members";
 import { hasPermission, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import { listEmployees } from "@/lib/services/team";
+import { listEmployees } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -20,7 +32,9 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Roles SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 async function member(email: string, role: "manager" | "admin" | "controller" | "purchasing" | "rh") {
   const r = await inviteMember(A.ctx, { name: email, email, role, allEstablishments: true });
@@ -50,7 +64,11 @@ describe("rôles et accès personnalisés", () => {
     expect(hasPermission(ctx, "marketing.manage")).toBe(false);
     expect(hasPermission(ctx, "team.manage")).toBe(true);
     const listed = (await listMembers(A.ctx)).find((x) => x.id === m.id)!;
-    expect(listed).toMatchObject({ customizable: true, permissionsAdded: ["bank.view"], permissionsRemoved: ["marketing.manage"] });
+    expect(listed).toMatchObject({
+      customizable: true,
+      permissionsAdded: ["bank.view"],
+      permissionsRemoved: ["marketing.manage"],
+    });
     // Changement de rôle : on garde les écarts encore utiles.
     await updateMember(A.ctx, m.id, { role: "director", allEstablishments: true });
     const after = await getMemberAccess(A.ctx, m.id);
@@ -80,8 +98,17 @@ describe("rôles et accès personnalisés", () => {
 
 describe("accès salarié : HACCP seulement, RH et planning", () => {
   it("accès RH donné par la direction, refusé à un responsable sans données sensibles", async () => {
-    const emp = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Rita", birthName: "Exemple", email: "rita@test.local" });
-    const resp = (await loadAccessContext((await listMembers(A.ctx)).find((x) => x.email === "resp2@test.local")!.userId, A.org.id))!;
+    const emp = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Rita",
+      birthName: "Exemple",
+      email: "rita@test.local",
+    });
+    const resp = (await loadAccessContext(
+      (await listMembers(A.ctx)).find((x) => x.email === "resp2@test.local")!.userId,
+      A.org.id,
+    ))!;
     const respFull = { ...resp, permissions: null };
     await expect(grantEmployeeAccess(respFull, emp.id, undefined, "rh")).rejects.toThrow(/droits que vous n'avez pas/);
     const g = await grantEmployeeAccess(A.ctx, emp.id, undefined, "rh");

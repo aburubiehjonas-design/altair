@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { PlatformAccessError, platformAccess } from "@/lib/services/platform";
-import { listSwitchTargets, startAssistance } from "@/lib/services/platform-admin";
+import { PlatformAccessError, platformAccess } from "@/lib/services/platform/platform";
+import { listSwitchTargets, startAssistance } from "@/lib/services/platform/platform-admin";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.11", userAgent: "vitest" };
@@ -17,13 +17,24 @@ beforeAll(async () => {
   await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.org.id));
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
   H = await makeTenant("Brasserie");
-  await db.update(schema.organizations).set({ modulePacks: ["haccp", "rh"] }).where(eq(schema.organizations.id, H.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["haccp", "rh"] })
+    .where(eq(schema.organizations.id, H.org.id));
   R = await makeTenant("Bistrot");
-  await db.update(schema.organizations).set({ modulePacks: ["rh"] }).where(eq(schema.organizations.id, R.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["rh"] })
+    .where(eq(schema.organizations.id, R.org.id));
   M = await makeTenant("Café");
-  await db.update(schema.organizations).set({ modulePacks: ["marketing"] }).where(eq(schema.organizations.id, M.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["marketing"] })
+    .where(eq(schema.organizations.id, M.org.id));
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
   it("super-administrateur : tous les clients avec leurs établissements, sans sa propre société", async () => {

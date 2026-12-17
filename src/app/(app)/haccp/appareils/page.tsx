@@ -8,15 +8,32 @@ import { EstablishmentPicker } from "../ui";
 export const metadata: Metadata = { title: "Tablettes et téléphones HACCP" };
 
 /** Tablettes et téléphones HACCP (v0.202) : appareils qui n'ouvrent que ce module, directement, sans code ni salarié. */
-export default async function DevicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function DevicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.manage");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Tablettes et téléphones HACCP"
-        actions={<EstablishmentPicker action="/haccp/appareils" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est ? <EmptyState title="Aucun établissement accessible" /> : <DevicesPanel ctx={s.ctx} mode="haccp" establishmentId={est.id} placeholder="Cuisine" />}
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Tablettes et téléphones HACCP"
+        actions={
+          <EstablishmentPicker
+            action="/haccp/appareils"
+            establishments={scope.establishments}
+            selected={est?.id ?? ""}
+          />
+        }
+      />
+      {!est ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
+        <DevicesPanel ctx={s.ctx} mode="haccp" establishmentId={est.id} placeholder="Cuisine" />
+      )}
     </>
   );
 }

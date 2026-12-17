@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  anonymizeReviewExcerpt, easterDay, parseAiSuggestion, pickSource, postProblems, seasonalMoments, slotsFor, spreadWeekdays, templateDraft, type PostFacts,
+  anonymizeReviewExcerpt,
+  easterDay,
+  parseAiSuggestion,
+  pickSource,
+  postProblems,
+  seasonalMoments,
+  slotsFor,
+  spreadWeekdays,
+  templateDraft,
+  type PostFacts,
 } from "@/lib/google-posts/rules";
 
 const est = { name: "Le Bistrot", city: "Lyon", today: "2026-12-01" };
@@ -21,13 +30,23 @@ describe("Actualités Google : créneaux", () => {
     expect(s[0]!.toISOString()).toBe("2026-12-01T17:30:00.000Z");
   });
   it("passages à l'heure d'été et d'hiver", () => {
-    const summer = slotsFor({ scheduleMode: "weekdays", weekdays: [7], perWeek: 1, postTime: "10:00" }, "2026-03-23", 14); // dimanches 29/03 (passage) et 05/04
+    const summer = slotsFor(
+      { scheduleMode: "weekdays", weekdays: [7], perWeek: 1, postTime: "10:00" },
+      "2026-03-23",
+      14,
+    ); // dimanches 29/03 (passage) et 05/04
     expect(summer.map((d) => d.toISOString())).toEqual(["2026-03-29T08:00:00.000Z", "2026-04-05T08:00:00.000Z"]);
-    const winter = slotsFor({ scheduleMode: "weekdays", weekdays: [7], perWeek: 1, postTime: "10:00" }, "2026-10-19", 14); // 25/10 : passage à l'heure d'hiver
+    const winter = slotsFor(
+      { scheduleMode: "weekdays", weekdays: [7], perWeek: 1, postTime: "10:00" },
+      "2026-10-19",
+      14,
+    ); // 25/10 : passage à l'heure d'hiver
     expect(winter.map((d) => d.toISOString())).toEqual(["2026-10-25T09:00:00.000Z", "2026-11-01T09:00:00.000Z"]);
   });
   it("heure invalide : aucun créneau", () => {
-    expect(slotsFor({ scheduleMode: "weekdays", weekdays: [1], perWeek: 1, postTime: "25:00" }, "2026-11-30", 7)).toEqual([]);
+    expect(
+      slotsFor({ scheduleMode: "weekdays", weekdays: [1], perWeek: 1, postTime: "25:00" }, "2026-11-30", 7),
+    ).toEqual([]);
   });
 });
 
@@ -46,9 +65,17 @@ describe("Actualités Google : contrôle", () => {
   });
   it("événement et offre : titre, dates, fin après début", () => {
     expect(postProblems({ ...ok, topicType: "EVENT" }).join()).toMatch(/Titre.*obligatoire/);
-    const ev = { ...ok, topicType: "EVENT", eventTitle: "Soirée jazz", eventStartDate: "2026-12-05", eventEndDate: "2026-12-05" };
+    const ev = {
+      ...ok,
+      topicType: "EVENT",
+      eventTitle: "Soirée jazz",
+      eventStartDate: "2026-12-05",
+      eventEndDate: "2026-12-05",
+    };
     expect(postProblems(ev)).toEqual([]);
-    expect(postProblems({ ...ev, eventStartTime: "20:00", eventEndTime: "19:00" }).join()).toMatch(/fin doit être après/);
+    expect(postProblems({ ...ev, eventStartTime: "20:00", eventEndTime: "19:00" }).join()).toMatch(
+      /fin doit être après/,
+    );
     expect(postProblems({ ...ev, eventEndDate: "2026-12-04" }).join()).toMatch(/fin doit être après/);
     expect(postProblems({ ...ev, topicType: "OFFER", offerUrl: "ftp://x" }).join()).toMatch(/offre invalide/);
   });
@@ -56,16 +83,33 @@ describe("Actualités Google : contrôle", () => {
 
 describe("Actualités Google : brouillons par modèle", () => {
   const facts: PostFacts[] = [
-    { source: "menu_du_jour", key: "v1:2026-12-01", day: "2026-12-01", dishes: ["Blanquette", "Tarte fine"], offers: ["Formule (18 €)"], visualId: "v1" },
+    {
+      source: "menu_du_jour",
+      key: "v1:2026-12-01",
+      day: "2026-12-01",
+      dishes: ["Blanquette", "Tarte fine"],
+      offers: ["Formule (18 €)"],
+      visualId: "v1",
+    },
     { source: "evenement", key: "v2", title: "Soirée jazz", when: "Vendredi 20 h", description: null, visualId: "v2" },
     { source: "horaires", key: "x1", day: "2026-12-24", closed: true, note: null },
     { source: "meilleures_ventes", key: "semaine-2026-11-30", items: ["Burger", "Frites maison", "Tiramisu"] },
-    { source: "saison", key: "fetes-2026", moment: { code: "fetes-2026", label: "les fêtes de fin d'année", day: "2026-12-24", hint: "Repas de fin d'année." } },
+    {
+      source: "saison",
+      key: "fetes-2026",
+      moment: {
+        code: "fetes-2026",
+        label: "les fêtes de fin d'année",
+        day: "2026-12-24",
+        hint: "Repas de fin d'année.",
+      },
+    },
     { source: "avis", key: "r1", rating: 5, excerpt: "Accueil adorable et plats délicieux" },
   ];
   it("déterministe, 1 500 caractères au plus, jamais vide", () => {
     for (const f of facts) {
-      const a = templateDraft(f, est), b = templateDraft(f, est);
+      const a = templateDraft(f, est),
+        b = templateDraft(f, est);
       expect(a).toEqual(b);
       expect(a.summary.length).toBeGreaterThan(10);
       expect(a.summary.length).toBeLessThanOrEqual(1500);
@@ -73,15 +117,32 @@ describe("Actualités Google : brouillons par modèle", () => {
     }
     expect(templateDraft(facts[0]!, est).summary).toMatch(/aujourd'hui[\s\S]*Blanquette\n🍰 Tarte fine/);
     expect(templateDraft(facts[2]!, est).summary).toMatch(/fermé le jeudi 24 décembre/);
-    const long = templateDraft({ ...facts[3]!, items: Array.from({ length: 400 }, (_, i) => `Plat ${i}`) } as PostFacts, est);
+    const long = templateDraft(
+      { ...facts[3]!, items: Array.from({ length: 400 }, (_, i) => `Plat ${i}`) } as PostFacts,
+      est,
+    );
     expect(long.summary.length).toBeLessThanOrEqual(1500);
   });
   it("extrait d'avis : sans nom d'auteur, sans contact, 200 caractères au plus", () => {
-    const e = anonymizeReviewExcerpt("Marie et moi avons adoré, Dupont recommande ! Écrivez à marie.dupont@mail.fr ou 06 12 34 56 78. " + "Super ".repeat(60), "Marie Dupont");
+    const e = anonymizeReviewExcerpt(
+      "Marie et moi avons adoré, Dupont recommande ! Écrivez à marie.dupont@mail.fr ou 06 12 34 56 78. " +
+        "Super ".repeat(60),
+      "Marie Dupont",
+    );
     expect(e).not.toMatch(/Marie|Dupont|@|06 12/);
     expect(e.length).toBeLessThanOrEqual(200);
     expect(anonymizeReviewExcerpt("Très bon accueil", null)).toBe("Très bon accueil");
-    expect(templateDraft({ source: "avis", key: "r", rating: 5, excerpt: anonymizeReviewExcerpt("Merci Paul pour ce repas", "Paul Martin") }, est).summary).not.toMatch(/Paul/);
+    expect(
+      templateDraft(
+        {
+          source: "avis",
+          key: "r",
+          rating: 5,
+          excerpt: anonymizeReviewExcerpt("Merci Paul pour ce repas", "Paul Martin"),
+        },
+        est,
+      ).summary,
+    ).not.toMatch(/Paul/);
   });
   it("rotation : fermeture d'abord, puis la source la moins récente", () => {
     expect(pickSource(facts, [])!.source).toBe("horaires");
@@ -92,7 +153,10 @@ describe("Actualités Google : brouillons par modèle", () => {
     expect(pickSource([], [])).toBeNull();
   });
   it("lecture de la suggestion de l'IA", () => {
-    expect(parseAiSuggestion({ texte: "Un beau texte pour Google.", raison: "Parce que." })).toEqual({ summary: "Un beau texte pour Google.", rationale: "Parce que." });
+    expect(parseAiSuggestion({ texte: "Un beau texte pour Google.", raison: "Parce que." })).toEqual({
+      summary: "Un beau texte pour Google.",
+      rationale: "Parce que.",
+    });
     expect(parseAiSuggestion({ texte: "" })).toBeNull();
     expect(parseAiSuggestion({ texte: "x".repeat(1501) })).toBeNull();
     expect(parseAiSuggestion(null)).toBeNull();

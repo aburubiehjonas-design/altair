@@ -7,7 +7,13 @@ import { familyIcon, familyKey, iconSrc, type FamilyIconMap } from "./product-im
 import { similarFamily } from "./families";
 
 /** Réglage d'une catégorie (sans l'image elle-même, servie à part). */
-export type FamilySetting = { id: string; family: string; position: number | null; icon: string | null; imageVersion: string | null };
+export type FamilySetting = {
+  id: string;
+  family: string;
+  position: number | null;
+  icon: string | null;
+  imageVersion: string | null;
+};
 /** Clé de famille (`familyKey`) → réglage du restaurant. */
 export type FamilySettings = Readonly<Record<string, FamilySetting>>;
 
@@ -22,9 +28,11 @@ export const NO_FAMILY = "Autres";
 export function orderFamilies<T extends string>(families: readonly T[], settings?: FamilySettings | null): T[] {
   const pos = (f: string) => settings?.[familyKey(f)]?.position ?? null;
   return [...families].sort((a, b) => {
-    const oa = a === NO_FAMILY ? 1 : 0, ob = b === NO_FAMILY ? 1 : 0;
+    const oa = a === NO_FAMILY ? 1 : 0,
+      ob = b === NO_FAMILY ? 1 : 0;
     if (oa !== ob) return oa - ob;
-    const pa = pos(a), pb = pos(b);
+    const pa = pos(a),
+      pb = pos(b);
     if (pa !== null && pb !== null && pa !== pb) return pa - pb;
     if (pa !== null && pb === null) return -1;
     if (pa === null && pb !== null) return 1;
@@ -33,10 +41,15 @@ export function orderFamilies<T extends string>(families: readonly T[], settings
 }
 
 /** Adresse de l'image importée pour une catégorie (la version force le navigateur à recharger une image remplacée). */
-export const familyImageUrl = (s: Pick<FamilySetting, "id" | "imageVersion">) => `/achats/mercuriales/categories/image/${s.id}?v=${encodeURIComponent(s.imageVersion ?? "")}`;
+export const familyImageUrl = (s: Pick<FamilySetting, "id" | "imageVersion">) =>
+  `/achats/mercuriales/categories/image/${s.id}?v=${encodeURIComponent(s.imageVersion ?? "")}`;
 
 /** Vignette d'une catégorie : image importée par le restaurant, sinon son icône choisie, sinon l'icône commune (plateforme ou déduite du nom). */
-export function familyVisual(family: string, settings?: FamilySettings | null, platformIcons?: FamilyIconMap | null): string {
+export function familyVisual(
+  family: string,
+  settings?: FamilySettings | null,
+  platformIcons?: FamilyIconMap | null,
+): string {
   const s = settings?.[familyKey(family)];
   if (s?.imageVersion) return familyImageUrl(s);
   if (s?.icon) return iconSrc(s.icon);
@@ -64,11 +77,24 @@ export function cleanFamilyName(raw: string | null | undefined): string | null {
  * champagne dans les catégories, consommables aussi »). Chacune a son icône ; le restaurant garde la main (renommer, supprimer).
  */
 export const CATEGORY_PRESETS = [
-  "Fruits et légumes", "Viandes et volailles", "Charcuterie", "Poissons et fruits de mer", "Crèmerie", "Boulangerie",
-  "Surgelés et glaces", "Épicerie", "Desserts", "Boissons", "Vins et champagne", "Hygiène et entretien", "Consommables",
+  "Fruits et légumes",
+  "Viandes et volailles",
+  "Charcuterie",
+  "Poissons et fruits de mer",
+  "Crèmerie",
+  "Boulangerie",
+  "Surgelés et glaces",
+  "Épicerie",
+  "Desserts",
+  "Boissons",
+  "Vins et champagne",
+  "Hygiène et entretien",
+  "Consommables",
 ] as const;
 
 /** Catégories proposées que le restaurant n'a pas encore (ni sous un nom proche : « Vins et champagnes », « consommable »). */
 export function missingCategoryPresets(existing: readonly string[]): string[] {
-  return CATEGORY_PRESETS.filter((p) => !existing.some((e) => familyKey(e) === familyKey(p)) && !similarFamily(p, existing));
+  return CATEGORY_PRESETS.filter(
+    (p) => !existing.some((e) => familyKey(e) === familyKey(p)) && !similarFamily(p, existing),
+  );
 }

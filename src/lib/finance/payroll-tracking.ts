@@ -17,7 +17,14 @@ import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
 import { eachDay } from "./period";
 import { premiumSegments } from "./shift-cost";
-import { chargeRateAt, type ChargeRateVersion, PAYROLL_ESTIMATE_DISCLAIMER, PAYROLL_SOURCES, CHARGE_RATE_SOURCE, fmtPayrollHours } from "./payroll-cost";
+import {
+  chargeRateAt,
+  type ChargeRateVersion,
+  PAYROLL_ESTIMATE_DISCLAIMER,
+  PAYROLL_SOURCES,
+  CHARGE_RATE_SOURCE,
+  fmtPayrollHours,
+} from "./payroll-cost";
 
 export interface TrackingRow {
   establishmentId: string;
@@ -37,14 +44,27 @@ export interface TrackingRow {
   /** Poste du contrat ce jour-là (v0.386, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
   position?: string | null;
 }
-export interface PlannedRow extends TrackingRow { published: boolean }
+export interface PlannedRow extends TrackingRow {
+  published: boolean;
+}
 /**
  * Élément de rémunération hors heures (FIN-PAYROLL-014) : prime saisie, ou repas pris sur place (avantage en nature,
  * repas validés × valeur du repas saisie). Montant brut, chargé avec le coefficient du jour. Compté dans le prévu et le
  * réel (jamais dans l'écart : ce n'est pas un élément du planning) ; daté d'aujourd'hui ou avant, il est réel.
  */
-export interface ExtraItem { establishmentId: string; employeeId: string; team: string; date: string; kind: "prime" | "repas"; gross: string; label?: string; position?: string | null }
-export interface ActualRow extends TrackingRow { method: "validated" | "clock" }
+export interface ExtraItem {
+  establishmentId: string;
+  employeeId: string;
+  team: string;
+  date: string;
+  kind: "prime" | "repas";
+  gross: string;
+  label?: string;
+  position?: string | null;
+}
+export interface ActualRow extends TrackingRow {
+  method: "validated" | "clock";
+}
 
 export interface PayrollTrackingInput {
   period: Period;
@@ -92,7 +112,12 @@ export interface TrackingDay {
   overThreshold: boolean;
 }
 
-export interface TrackingGroup { key: string; planned: Amounts; actual: Amounts; comparablePlanned: Amounts }
+export interface TrackingGroup {
+  key: string;
+  planned: Amounts;
+  actual: Amounts;
+  comparablePlanned: Amounts;
+}
 
 export interface PayrollTracking {
   days: TrackingDay[];
@@ -125,18 +150,31 @@ export interface PayrollTracking {
 
 /** Libellé du regroupement des heures sans poste de contrat (extra sans contrat, contrat sans poste). */
 export const NO_POSITION = "Poste non renseigné";
-export const TRACKING_NOT_INCLUDED = "Non inclus : indemnités de congés payés et absences rémunérées, primes non saisies, intérimaires.";
-export const PREMIUM_NOTE = "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
+export const TRACKING_NOT_INCLUDED =
+  "Non inclus : indemnités de congés payés et absences rémunérées, primes non saisies, intérimaires.";
+export const PREMIUM_NOTE =
+  "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 
-interface Acc { minutes: number; missing: number; gross: D; loaded: D; valued: number; noCoef: number; items: number }
+interface Acc {
+  minutes: number;
+  missing: number;
+  gross: D;
+  loaded: D;
+  valued: number;
+  noCoef: number;
+  items: number;
+}
 const acc = (): Acc => ({ minutes: 0, missing: 0, gross: new D(0), loaded: new D(0), valued: 0, noCoef: 0, items: 0 });
 const toAmounts = (a: Acc): Amounts => ({
-  minutes: a.minutes, missingRateMinutes: a.missing,
+  minutes: a.minutes,
+  missingRateMinutes: a.missing,
   gross: a.valued > 0 || a.items > 0 ? Money.of(a.gross).round().toFixed() : null,
   loaded: (a.valued > 0 || a.items > 0) && a.noCoef === 0 ? Money.of(a.loaded).round().toFixed() : null,
 });
 const ratio = (num: string | null, den: string | null) =>
-  num !== null && den !== null && new D(den).gt(0) ? new D(num).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null;
+  num !== null && den !== null && new D(den).gt(0)
+    ? new D(num).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)
+    : null;
 const mondayKey = (iso: string) => {
   const t = Date.parse(`${iso}T00:00:00Z`);
   const dow = new Date(t).getUTCDay();
@@ -158,15 +196,19 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   // semaines entamées (fournies par le service) servent seulement à situer les heures dans la semaine.
   const factor = new Map<TrackingRow, D>();
   let premiumMinutes = 0;
-  const fullPlanned = input.planned.filter((r) => r.minutes > 0), fullActual = input.actual.filter((r) => r.date <= today);
+  const fullPlanned = input.planned.filter((r) => r.minutes > 0),
+    fullActual = input.actual.filter((r) => r.date <= today);
   for (const set of [fullPlanned, fullActual] as readonly TrackingRow[][]) {
     const groups = new Map<string, TrackingRow[]>();
-    for (const r of set) if (r.contractWeeklyMinutes !== undefined && r.minutes > 0) {
-      const k = `${r.employeeId}|${mondayKey(r.date)}`;
-      groups.set(k, [...(groups.get(k) ?? []), r]);
-    }
+    for (const r of set)
+      if (r.contractWeeklyMinutes !== undefined && r.minutes > 0) {
+        const k = `${r.employeeId}|${mondayKey(r.date)}`;
+        groups.set(k, [...(groups.get(k) ?? []), r]);
+      }
     for (const rows of groups.values()) {
-      rows.sort((a, b) => (a.date === b.date ? ((a.startTime ?? "") < (b.startTime ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1));
+      rows.sort((a, b) =>
+        a.date === b.date ? ((a.startTime ?? "") < (b.startTime ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1,
+      );
       let pos = 0;
       for (const r of rows) {
         let weighted = new D(0);
@@ -181,44 +223,76 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   }
   const add = (a: Acc, r: TrackingRow) => {
     a.minutes += r.minutes;
-    if (r.rate === null) { a.missing += r.minutes; return; }
-    const g = toDecimal(r.rate, "taux horaire").times(r.minutes).div(60).times(factor.get(r) ?? 1);
+    if (r.rate === null) {
+      a.missing += r.minutes;
+      return;
+    }
+    const g = toDecimal(r.rate, "taux horaire")
+      .times(r.minutes)
+      .div(60)
+      .times(factor.get(r) ?? 1);
     a.gross = a.gross.plus(g);
     a.valued += r.minutes;
     const v = chargeRateAt(input.versions, r.establishmentId, r.date);
-    if (!v?.employerChargePct) { a.noCoef += r.minutes; return; }
-    a.loaded = a.loaded.plus(g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))));
+    if (!v?.employerChargePct) {
+      a.noCoef += r.minutes;
+      return;
+    }
+    a.loaded = a.loaded.plus(
+      g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))),
+    );
   };
 
   const extras = (input.extras ?? []).filter((x) => inWin(x.date) && new D(x.gross).gt(0));
   const addExtra = (a: Acc, x: ExtraItem) => {
     const g = toDecimal(x.gross, "montant brut");
-    a.gross = a.gross.plus(g); a.items += 1;
+    a.gross = a.gross.plus(g);
+    a.items += 1;
     const v = chargeRateAt(input.versions, x.establishmentId, x.date);
-    if (!v?.employerChargePct) { a.noCoef += 1; return; }
-    a.loaded = a.loaded.plus(g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))));
+    if (!v?.employerChargePct) {
+      a.noCoef += 1;
+      return;
+    }
+    a.loaded = a.loaded.plus(
+      g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))),
+    );
   };
 
   // Jour par jour.
   const actualKeys = new Set(actual.map((r) => `${r.employeeId}|${r.date}`));
-  const actualDates = new Set([...actual.map((r) => r.date), ...extras.filter((x) => x.date <= today).map((x) => x.date)]);
+  const actualDates = new Set([
+    ...actual.map((r) => r.date),
+    ...extras.filter((x) => x.date <= today).map((x) => x.date),
+  ]);
   const sales = input.salesByDay;
   const thresholdPct = input.threshold ? new D(input.threshold.pct) : null;
   const days: TrackingDay[] = window.map((date) => {
-    const p = acc(), a = acc();
+    const p = acc(),
+      a = acc();
     let unconfirmed = 0;
-    for (const r of planned) if (r.date === date) {
-      add(p, r);
-      if (date <= today && !actualKeys.has(`${r.employeeId}|${date}`)) unconfirmed += r.minutes;
-    }
+    for (const r of planned)
+      if (r.date === date) {
+        add(p, r);
+        if (date <= today && !actualKeys.has(`${r.employeeId}|${date}`)) unconfirmed += r.minutes;
+      }
     for (const r of actual) if (r.date === date) add(a, r);
-    for (const x of extras) if (x.date === date) { addExtra(p, x); if (date <= today) addExtra(a, x); }
+    for (const x of extras)
+      if (x.date === date) {
+        addExtra(p, x);
+        if (date <= today) addExtra(a, x);
+      }
     const pa = toAmounts(p);
     const aa = actualDates.has(date) ? toAmounts(a) : null;
     const salesHt = sales?.get(date) ?? null;
     const ratioActual = ratio(aa?.loaded ?? null, salesHt);
     return {
-      date, past: date <= today, planned: pa, actual: aa, unconfirmedMinutes: unconfirmed, salesHt, ratioActual,
+      date,
+      past: date <= today,
+      planned: pa,
+      actual: aa,
+      unconfirmedMinutes: unconfirmed,
+      salesHt,
+      ratioActual,
       ratioPlanned: ratio(pa.loaded, salesHt),
       overThreshold: !!(ratioActual && thresholdPct && new D(ratioActual).gt(thresholdPct)),
     };
@@ -227,99 +301,328 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   // Regroupements (équipe, semaine) avec un prévu « comparable » limité aux jours où le réel est connu.
   const group = (keyOf: (r: TrackingRow) => string) => {
     const m = new Map<string, { p: Acc; a: Acc; c: Acc }>();
-    const get = (k: string) => { const g = m.get(k) ?? { p: acc(), a: acc(), c: acc() }; m.set(k, g); return g; };
-    for (const r of planned) { const g = get(keyOf(r)); add(g.p, r); if (actualDates.has(r.date)) add(g.c, r); }
+    const get = (k: string) => {
+      const g = m.get(k) ?? { p: acc(), a: acc(), c: acc() };
+      m.set(k, g);
+      return g;
+    };
+    for (const r of planned) {
+      const g = get(keyOf(r));
+      add(g.p, r);
+      if (actualDates.has(r.date)) add(g.c, r);
+    }
     for (const r of actual) add(get(keyOf(r)).a, r);
-    for (const x of extras) { const g = get(keyOf(x as unknown as TrackingRow)); addExtra(g.p, x); if (x.date <= today) { addExtra(g.a, x); addExtra(g.c, x); } }
-    return [...m.entries()].map(([key, g]) => ({ key, planned: toAmounts(g.p), actual: toAmounts(g.a), comparablePlanned: toAmounts(g.c) }));
+    for (const x of extras) {
+      const g = get(keyOf(x as unknown as TrackingRow));
+      addExtra(g.p, x);
+      if (x.date <= today) {
+        addExtra(g.a, x);
+        addExtra(g.c, x);
+      }
+    }
+    return [...m.entries()].map(([key, g]) => ({
+      key,
+      planned: toAmounts(g.p),
+      actual: toAmounts(g.a),
+      comparablePlanned: toAmounts(g.c),
+    }));
   };
   const teams = group((r) => r.team || "Sans équipe").sort((x, y) => x.key.localeCompare(y.key, "fr"));
-  const positions = group((r) => r.position?.trim() || NO_POSITION).sort((x, y) => (x.key === NO_POSITION ? 1 : y.key === NO_POSITION ? -1 : x.key.localeCompare(y.key, "fr")));
-  const weeks = group((r) => mondayKey(r.date)).sort((x, y) => (x.key < y.key ? -1 : 1)).map((w) => {
-    const to = window.filter((d) => mondayKey(d) === w.key).at(-1) ?? w.key;
-    const from = window.find((d) => mondayKey(d) === w.key) ?? w.key;
-    const sd = sales ? window.filter((d) => d >= from && d <= to && sales.has(d)) : [];
-    return { ...w, from, to, salesHt: sd.length ? Money.sum(sd.map((d) => Money.of(sales!.get(d)!))).toFixed() : null };
-  });
+  const positions = group((r) => r.position?.trim() || NO_POSITION).sort((x, y) =>
+    x.key === NO_POSITION ? 1 : y.key === NO_POSITION ? -1 : x.key.localeCompare(y.key, "fr"),
+  );
+  const weeks = group((r) => mondayKey(r.date))
+    .sort((x, y) => (x.key < y.key ? -1 : 1))
+    .map((w) => {
+      const to = window.filter((d) => mondayKey(d) === w.key).at(-1) ?? w.key;
+      const from = window.find((d) => mondayKey(d) === w.key) ?? w.key;
+      const sd = sales ? window.filter((d) => d >= from && d <= to && sales.has(d)) : [];
+      return {
+        ...w,
+        from,
+        to,
+        salesHt: sd.length ? Money.sum(sd.map((d) => Money.of(sales!.get(d)!))).toFixed() : null,
+      };
+    });
 
   // Totaux.
-  const P = acc(), A = acc(), C = acc(), R = acc();
-  for (const r of planned) { add(P, r); if (actualDates.has(r.date)) add(C, r); if (r.date > today) add(R, r); }
+  const P = acc(),
+    A = acc(),
+    C = acc(),
+    R = acc();
+  for (const r of planned) {
+    add(P, r);
+    if (actualDates.has(r.date)) add(C, r);
+    if (r.date > today) add(R, r);
+  }
   for (const r of actual) add(A, r);
   const X = acc();
-  for (const x of extras) { addExtra(P, x); addExtra(X, x); if (x.date <= today) { addExtra(A, x); addExtra(C, x); } else addExtra(R, x); }
-  const pT = toAmounts(P), aT = toAmounts(A), cT = toAmounts(C), rT = toAmounts(R);
+  for (const x of extras) {
+    addExtra(P, x);
+    addExtra(X, x);
+    if (x.date <= today) {
+      addExtra(A, x);
+      addExtra(C, x);
+    } else addExtra(R, x);
+  }
+  const pT = toAmounts(P),
+    aT = toAmounts(A),
+    cT = toAmounts(C),
+    rT = toAmounts(R);
   const hasCoefficient = input.versions.some((v) => v.employerChargePct !== null);
   const draftMinutes = planned.filter((r) => !r.published).reduce((t, r) => t + r.minutes, 0);
   const unconfirmed = days.reduce((t, d) => t + d.unconfirmedMinutes, 0);
 
   const warnings: string[] = [];
-  if (P.missing + A.missing > 0) warnings.push(`${fmtPayrollHours(Math.max(P.missing, A.missing))} sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.`);
-  if (P.noCoef + A.noCoef > 0) warnings.push("Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.");
-  if (draftMinutes > 0) warnings.push(`${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.`);
-  if (unconfirmed > 0) warnings.push(`${fmtPayrollHours(unconfirmed)} planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).`);
-  if (premiumMinutes > 0) warnings.push(`${fmtPayrollHours(premiumMinutes)} réalisées avec majoration. ${PREMIUM_NOTE}`);
-  if (input.unvaluedMeals) warnings.push(`${input.unvaluedMeals} repas validé(s) non valorisé(s) : valeur du repas (avantage en nature) non renseignée dans les paramètres de masse salariale.`);
+  if (P.missing + A.missing > 0)
+    warnings.push(
+      `${fmtPayrollHours(Math.max(P.missing, A.missing))} sans taux horaire (contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : non valorisées, masse salariale sous-estimée.`,
+    );
+  if (P.noCoef + A.noCoef > 0)
+    warnings.push(
+      "Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.",
+    );
+  if (draftMinutes > 0)
+    warnings.push(
+      `${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.`,
+    );
+  if (unconfirmed > 0)
+    warnings.push(
+      `${fmtPayrollHours(unconfirmed)} planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).`,
+    );
+  if (premiumMinutes > 0)
+    warnings.push(`${fmtPayrollHours(premiumMinutes)} réalisées avec majoration. ${PREMIUM_NOTE}`);
+  if (input.unvaluedMeals)
+    warnings.push(
+      `${input.unvaluedMeals} repas validé(s) non valorisé(s) : valeur du repas (avantage en nature) non renseignée dans les paramètres de masse salariale.`,
+    );
   if (input.pendingClock > 0) warnings.push(`${input.pendingClock} pointage(s) à valider ignoré(s).`);
   if (!sales) warnings.push("Ventes non visibles avec votre rôle : ratios « Donnée manquante ».");
 
-  const relOf = (a: Acc, kind: "planned" | "actual"): Reliability => (a.valued === 0 ? "none" : a.missing > 0 || (input.pendingClock > 0 && kind === "actual") ? "low" : kind === "planned" || unconfirmed > 0 ? "medium" : "high");
-  const fig = (key: string, label: string, value: string | null, status: Figure["status"], reliability: Reliability, formula: string, extra: Partial<Figure> = {}): Figure => ({
-    ...base, key, label, value, unit: "EUR", status: value === null ? "missing" : status, reliability: value === null ? "none" : reliability, formula,
-    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE], evidence: [], warnings: [...warnings, TRACKING_NOT_INCLUDED, PAYROLL_ESTIMATE_DISCLAIMER], ...extra,
+  const relOf = (a: Acc, kind: "planned" | "actual"): Reliability =>
+    a.valued === 0
+      ? "none"
+      : a.missing > 0 || (input.pendingClock > 0 && kind === "actual")
+        ? "low"
+        : kind === "planned" || unconfirmed > 0
+          ? "medium"
+          : "high";
+  const fig = (
+    key: string,
+    label: string,
+    value: string | null,
+    status: Figure["status"],
+    reliability: Reliability,
+    formula: string,
+    extra: Partial<Figure> = {},
+  ): Figure => ({
+    ...base,
+    key,
+    label,
+    value,
+    unit: "EUR",
+    status: value === null ? "missing" : status,
+    reliability: value === null ? "none" : reliability,
+    formula,
+    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE],
+    evidence: [],
+    warnings: [...warnings, TRACKING_NOT_INCLUDED, PAYROLL_ESTIMATE_DISCLAIMER],
+    ...extra,
   });
-  const coefNote = "× (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)";
-  const plannedLoaded = fig("payroll_planned_loaded", "Masse salariale chargée prévue", pT.loaded, "forecast", relOf(P, "planned"), `Σ heures planifiées × taux horaire brut du contrat ${coefNote}`);
-  const plannedGross = fig("payroll_planned_gross", "Masse salariale brute prévue", pT.gross, "forecast", relOf(P, "planned"), "Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié");
-  const actualLoaded = fig("payroll_actual_loaded", "Masse salariale chargée réelle estimée", aT.loaded, "estimated", relOf(A, "actual"), `Σ heures validées, sinon pointées × taux horaire brut du contrat ${coefNote}`);
-  const actualGross = fig("payroll_actual_gross", "Masse salariale brute réelle estimée", aT.gross, "estimated", relOf(A, "actual"), "Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé");
-  const comparablePlannedLoaded = fig("payroll_comparable_planned", "Prévu sur les jours réalisés", cT.loaded, "forecast", relOf(C, "planned"), "Masse salariale chargée prévue, limitée aux jours où le réel est connu");
+  const coefNote =
+    "× (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par l'expert-comptable)";
+  const plannedLoaded = fig(
+    "payroll_planned_loaded",
+    "Masse salariale chargée prévue",
+    pT.loaded,
+    "forecast",
+    relOf(P, "planned"),
+    `Σ heures planifiées × taux horaire brut du contrat ${coefNote}`,
+  );
+  const plannedGross = fig(
+    "payroll_planned_gross",
+    "Masse salariale brute prévue",
+    pT.gross,
+    "forecast",
+    relOf(P, "planned"),
+    "Σ heures planifiées × taux horaire brut du contrat en vigueur le jour planifié",
+  );
+  const actualLoaded = fig(
+    "payroll_actual_loaded",
+    "Masse salariale chargée réelle estimée",
+    aT.loaded,
+    "estimated",
+    relOf(A, "actual"),
+    `Σ heures validées, sinon pointées × taux horaire brut du contrat ${coefNote}`,
+  );
+  const actualGross = fig(
+    "payroll_actual_gross",
+    "Masse salariale brute réelle estimée",
+    aT.gross,
+    "estimated",
+    relOf(A, "actual"),
+    "Σ heures validées, sinon pointées × taux horaire brut du contrat en vigueur le jour travaillé",
+  );
+  const comparablePlannedLoaded = fig(
+    "payroll_comparable_planned",
+    "Prévu sur les jours réalisés",
+    cT.loaded,
+    "forecast",
+    relOf(C, "planned"),
+    "Masse salariale chargée prévue, limitée aux jours où le réel est connu",
+  );
   const varianceValue = aT.loaded !== null && cT.loaded !== null ? new D(aT.loaded).minus(cT.loaded).toFixed(2) : null;
-  const variance = fig("payroll_variance", "Écart réel − prévu", varianceValue, "estimated", weakestRel(relOf(A, "actual"), relOf(C, "planned")),
-    "Masse salariale chargée réelle estimée − prévue, sur les mêmes jours (positif : plus cher que prévu)");
-  const projValue = aT.loaded !== null && (rT.loaded !== null || (R.minutes === 0 && R.items === 0)) ? new D(aT.loaded).plus(rT.loaded ?? "0").toFixed(2) : null;
-  const projection = fig("payroll_projection", "Projection fin de période", projValue, "forecast", weakestRel(relOf(A, "actual"), R.minutes ? "medium" : "high"),
-    "Réel estimé à date + prévu (planning) des jours restants de la période");
+  const variance = fig(
+    "payroll_variance",
+    "Écart réel − prévu",
+    varianceValue,
+    "estimated",
+    weakestRel(relOf(A, "actual"), relOf(C, "planned")),
+    "Masse salariale chargée réelle estimée − prévue, sur les mêmes jours (positif : plus cher que prévu)",
+  );
+  const projValue =
+    aT.loaded !== null && (rT.loaded !== null || (R.minutes === 0 && R.items === 0))
+      ? new D(aT.loaded).plus(rT.loaded ?? "0").toFixed(2)
+      : null;
+  const projection = fig(
+    "payroll_projection",
+    "Projection fin de période",
+    projValue,
+    "forecast",
+    weakestRel(relOf(A, "actual"), R.minutes ? "medium" : "high"),
+    "Réel estimé à date + prévu (planning) des jours restants de la période",
+  );
 
   const salesDays = sales ? window.filter((d) => sales.has(d)) : [];
   const salesValue = salesDays.length ? Money.sum(salesDays.map((d) => Money.of(sales!.get(d)!))).toFixed() : null;
   const salesHt: Figure = {
-    ...base, key: "sales_ht", label: "Chiffre d'affaires HT importé", value: salesValue, unit: "EUR", status: salesValue ? "real_unvalidated" : "missing",
-    reliability: salesValue ? "medium" : "none", formula: "Σ ventes HT importées sur les jours de la période", sources: ["Ventes importées — module ALTAIR Ventes"], evidence: [],
-    warnings: salesValue ? [`${salesDays.length} jour(s) avec des ventes sur ${window.length}.`] : [sales ? "Aucune vente importée sur la période." : "Ventes non visibles avec votre rôle."],
+    ...base,
+    key: "sales_ht",
+    label: "Chiffre d'affaires HT importé",
+    value: salesValue,
+    unit: "EUR",
+    status: salesValue ? "real_unvalidated" : "missing",
+    reliability: salesValue ? "medium" : "none",
+    formula: "Σ ventes HT importées sur les jours de la période",
+    sources: ["Ventes importées — module ALTAIR Ventes"],
+    evidence: [],
+    warnings: salesValue
+      ? [`${salesDays.length} jour(s) avec des ventes sur ${window.length}.`]
+      : [sales ? "Aucune vente importée sur la période." : "Ventes non visibles avec votre rôle."],
   };
   // Ratios sur les jours qui ont à la fois le réel chargé et le CA (sinon le ratio mélangerait des jours différents).
   const both = days.filter((d) => d.actual?.loaded != null && d.salesHt !== null);
   const sumOf = (xs: (string | null)[]) => Money.sum(xs.map((x) => Money.of(x!))).toFixed();
-  const ratioA = both.length ? ratio(sumOf(both.map((d) => d.actual!.loaded)), sumOf(both.map((d) => d.salesHt))) : null;
+  const ratioA = both.length
+    ? ratio(sumOf(both.map((d) => d.actual!.loaded)), sumOf(both.map((d) => d.salesHt)))
+    : null;
   const bothP = days.filter((d) => d.planned.loaded !== null && d.salesHt !== null);
-  const ratioP = bothP.length ? ratio(sumOf(bothP.map((d) => d.planned.loaded)), sumOf(bothP.map((d) => d.salesHt))) : null;
-  const pctFig = (key: string, label: string, value: string | null, status: Figure["status"], formula: string, n: number): Figure => ({
-    ...base, key, label, value, unit: "percent", status: value === null ? "missing" : status, reliability: value === null ? "none" : "low", formula,
-    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE, "Ventes importées — module ALTAIR Ventes"], evidence: [],
-    warnings: value === null ? ["Il faut, sur au moins un jour, la masse salariale chargée et des ventes importées."] : [`Calculé sur ${n} jour(s) qui ont les deux.`, TRACKING_NOT_INCLUDED],
+  const ratioP = bothP.length
+    ? ratio(sumOf(bothP.map((d) => d.planned.loaded)), sumOf(bothP.map((d) => d.salesHt)))
+    : null;
+  const pctFig = (
+    key: string,
+    label: string,
+    value: string | null,
+    status: Figure["status"],
+    formula: string,
+    n: number,
+  ): Figure => ({
+    ...base,
+    key,
+    label,
+    value,
+    unit: "percent",
+    status: value === null ? "missing" : status,
+    reliability: value === null ? "none" : "low",
+    formula,
+    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE, "Ventes importées — module ALTAIR Ventes"],
+    evidence: [],
+    warnings:
+      value === null
+        ? ["Il faut, sur au moins un jour, la masse salariale chargée et des ventes importées."]
+        : [`Calculé sur ${n} jour(s) qui ont les deux.`, TRACKING_NOT_INCLUDED],
   });
-  const ratioActual = pctFig("labor_ratio_actual", "Masse salariale / CA (réel)", ratioA, "estimated", "Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours qui ont les deux", both.length);
-  const ratioPlanned = pctFig("labor_ratio_planned", "Masse salariale / CA (planning)", ratioP, "forecast", "Σ masse salariale chargée prévue ÷ Σ CA HT importé × 100, jours qui ont les deux", bothP.length);
+  const ratioActual = pctFig(
+    "labor_ratio_actual",
+    "Masse salariale / CA (réel)",
+    ratioA,
+    "estimated",
+    "Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours qui ont les deux",
+    both.length,
+  );
+  const ratioPlanned = pctFig(
+    "labor_ratio_planned",
+    "Masse salariale / CA (planning)",
+    ratioP,
+    "forecast",
+    "Σ masse salariale chargée prévue ÷ Σ CA HT importé × 100, jours qui ont les deux",
+    bothP.length,
+  );
   const threshold: Figure = {
-    ...base, key: "labor_alert_pct", label: "Seuil d'alerte masse salariale / CA", value: input.threshold ? new D(input.threshold.pct).toFixed(2) : null, unit: "percent",
-    status: input.threshold ? "estimated" : "missing", reliability: input.threshold ? "medium" : "none",
+    ...base,
+    key: "labor_alert_pct",
+    label: "Seuil d'alerte masse salariale / CA",
+    value: input.threshold ? new D(input.threshold.pct).toFixed(2) : null,
+    unit: "percent",
+    status: input.threshold ? "estimated" : "missing",
+    reliability: input.threshold ? "medium" : "none",
     formula: "Seuil saisi dans les paramètres de masse salariale, sinon objectif labor cost du budget du mois",
-    sources: [input.threshold?.source === "budget" ? "Budget du mois (objectif labor cost)" : "Paramètres de masse salariale"], evidence: [],
-    warnings: input.threshold ? [] : ["Aucun seuil ni objectif labor cost au budget : aucune alerte (ALTAIR n'invente pas de seuil)."],
+    sources: [
+      input.threshold?.source === "budget" ? "Budget du mois (objectif labor cost)" : "Paramètres de masse salariale",
+    ],
+    evidence: [],
+    warnings: input.threshold
+      ? []
+      : ["Aucun seuil ni objectif labor cost au budget : aucune alerte (ALTAIR n'invente pas de seuil)."],
   };
   const xT = toAmounts(X);
-  const primes = extras.filter((x) => x.kind === "prime").length, meals = extras.filter((x) => x.kind === "repas").length;
-  const extrasFig = fig("payroll_extras", "Primes et avantages en nature", extras.length ? xT.loaded : null, "estimated", extras.length ? (X.noCoef ? "low" : "medium") : "medium",
+  const primes = extras.filter((x) => x.kind === "prime").length,
+    meals = extras.filter((x) => x.kind === "repas").length;
+  const extrasFig = fig(
+    "payroll_extras",
+    "Primes et avantages en nature",
+    extras.length ? xT.loaded : null,
+    "estimated",
+    extras.length ? (X.noCoef ? "low" : "medium") : "medium",
     `Σ primes saisies + repas validés × valeur du repas (avantage en nature), ${coefNote}`,
-    { warnings: extras.length ? [`${primes} prime(s), ${meals} service(s) avec repas.`, "Valeur du repas et traitement des primes à valider par l'expert-comptable.", PAYROLL_ESTIMATE_DISCLAIMER]
-      : ["Aucune prime saisie ni repas valorisé sur la période."] });
+    {
+      warnings: extras.length
+        ? [
+            `${primes} prime(s), ${meals} service(s) avec repas.`,
+            "Valeur du repas et traitement des primes à valider par l'expert-comptable.",
+            PAYROLL_ESTIMATE_DISCLAIMER,
+          ]
+        : ["Aucune prime saisie ni repas valorisé sur la période."],
+    },
+  );
   return {
     extras: extrasFig,
-    days, weeks, teams, positions, plannedLoaded, plannedGross, actualLoaded, actualGross, comparablePlannedLoaded, variance, projection, salesHt, ratioActual, ratioPlanned, threshold,
-    daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date), plannedMinutes: P.minutes, actualMinutes: A.minutes, draftMinutes, hasCoefficient, warnings,
+    days,
+    weeks,
+    teams,
+    positions,
+    plannedLoaded,
+    plannedGross,
+    actualLoaded,
+    actualGross,
+    comparablePlannedLoaded,
+    variance,
+    projection,
+    salesHt,
+    ratioActual,
+    ratioPlanned,
+    threshold,
+    daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date),
+    plannedMinutes: P.minutes,
+    actualMinutes: A.minutes,
+    draftMinutes,
+    hasCoefficient,
+    warnings,
   };
 }
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
-function weakestRel(a: Reliability, b: Reliability): Reliability { return RANK[a] <= RANK[b] ? a : b; }
+function weakestRel(a: Reliability, b: Reliability): Reliability {
+  return RANK[a] <= RANK[b] ? a : b;
+}

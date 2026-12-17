@@ -11,7 +11,17 @@ import { oneLineAddress, type AddressKind, type AddressSuggestion } from "@/lib/
  * - kind « municipality » : on tape la commune de naissance, ALTAIR remplit la commune et le département (et « France »).
  * La saisie à la main reste possible : sans réseau ou sans résultat, le champ reste un champ texte ordinaire.
  */
-export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid, placeholder, lookup = lookupAddressAction, oneLine = false }: {
+export function AddressField({
+  id,
+  name,
+  defaultValue,
+  kind,
+  fill = {},
+  invalid,
+  placeholder,
+  lookup = lookupAddressAction,
+  oneLine = false,
+}: {
   id: string;
   name: string;
   defaultValue: string;
@@ -40,12 +50,21 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
   const seq = useRef(0);
   const listId = useId();
   const latestDefault = useRef(defaultValue);
-  useEffect(() => { latestDefault.current = defaultValue; }, [defaultValue]);
+  useEffect(() => {
+    latestDefault.current = defaultValue;
+  }, [defaultValue]);
   // Champ piloté par React : le « reset » du formulaire (après un enregistrement réussi) ne le vide pas tout seul.
   useEffect(() => {
     const form = (document.getElementById(id) as HTMLInputElement | null)?.form;
     if (!form) return;
-    const onReset = () => setTimeout(() => { seq.current++; setValue(latestDefault.current); setTyped(false); setResults([]); setOpen(false); }, 0);
+    const onReset = () =>
+      setTimeout(() => {
+        seq.current++;
+        setValue(latestDefault.current);
+        setTyped(false);
+        setResults([]);
+        setOpen(false);
+      }, 0);
     form.addEventListener("reset", onReset);
     return () => form.removeEventListener("reset", onReset);
   }, [id]);
@@ -54,14 +73,27 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
     if (timer.current) clearTimeout(timer.current);
     if (!searching) return;
     const n = ++seq.current;
-    timer.current = setTimeout(() => start(async () => {
-      const r = await lookup(value, kind);
-      if (n !== seq.current) return;
-      if (r.ok) { setResults(r.results); setActive(-1); setOpen(true); setError(null); }
-      else { setResults([]); setError(r.error); }
-    }), 300);
-    return () => { if (timer.current) clearTimeout(timer.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    timer.current = setTimeout(
+      () =>
+        start(async () => {
+          const r = await lookup(value, kind);
+          if (n !== seq.current) return;
+          if (r.ok) {
+            setResults(r.results);
+            setActive(-1);
+            setOpen(true);
+            setError(null);
+          } else {
+            setResults([]);
+            setError(r.error);
+          }
+        }),
+      300,
+    );
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lookup et les setters sont stables ; seule la saisie relance la recherche
   }, [value, searching, kind]);
 
   const pick = (r: AddressSuggestion) => {
@@ -78,53 +110,105 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
     set(fill.department, r.department);
     set(fill.country, "France", true);
     seq.current++;
-    setTyped(false); setResults([]); setOpen(false); setActive(-1);
+    setTyped(false);
+    setResults([]);
+    setOpen(false);
+    setActive(-1);
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!open || !results.length) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % results.length); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a <= 0 ? results.length - 1 : a - 1)); }
-    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pick(results[active]!); }
-    else if (e.key === "Escape") { setOpen(false); }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a <= 0 ? results.length - 1 : a - 1));
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      pick(results[active]!);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
   };
 
   const shown = open && results.length > 0;
   return (
     <div className="relative" data-address-field={kind}>
-      <Input id={id} name={name} value={value} autoComplete="off" aria-invalid={invalid} placeholder={placeholder}
-        role="combobox" aria-autocomplete="list" aria-expanded={shown} aria-controls={listId}
+      <Input
+        id={id}
+        name={name}
+        value={value}
+        autoComplete="off"
+        aria-invalid={invalid}
+        placeholder={placeholder}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={shown}
+        aria-controls={listId}
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        onChange={(e) => { setValue(e.target.value); setTyped(e.nativeEvent.isTrusted); }}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setTyped(e.nativeEvent.isTrusted);
+        }}
         onKeyDown={onKey}
-        onFocus={() => { if (results.length) setOpen(true); }}
-        onBlur={() => setTimeout(() => setOpen(false), 150)} />
+        onFocus={() => {
+          if (results.length) setOpen(true);
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+      />
       {pending && typed && <p className="mt-1 text-xs text-muted">Recherche…</p>}
-      {error && <p className="mt-1 text-xs text-warning" role="status">{error}</p>}
-      {typed && !pending && !error && open && results.length === 0 && value.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && (
-        <p className="mt-1 text-xs text-muted">Aucune suggestion : continuez à la main.</p>
+      {error && (
+        <p className="mt-1 text-xs text-warning" role="status">
+          {error}
+        </p>
       )}
+      {typed &&
+        !pending &&
+        !error &&
+        open &&
+        results.length === 0 &&
+        value.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && (
+          <p className="mt-1 text-xs text-muted">Aucune suggestion : continuez à la main.</p>
+        )}
       {shown && (
-        <ul id={listId} role="listbox" aria-label={kind === "municipality" ? "Communes proposées" : "Adresses proposées"}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-auto rounded-xl border border-border bg-surface shadow-lg">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={kind === "municipality" ? "Communes proposées" : "Adresses proposées"}
+          className="absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-auto rounded-xl border border-border bg-surface shadow-lg"
+        >
           {results.map((r, i) => (
             <li key={`${r.label}-${i}`} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
-              <button type="button" tabIndex={-1} data-address-suggestion
-                onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}
-                className={`flex w-full items-start gap-2.5 px-3 py-2.5 text-left touch-manipulation hover:bg-surface-2 ${i === active ? "bg-surface-2" : ""}`}>
+              <button
+                type="button"
+                tabIndex={-1}
+                data-address-suggestion
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(r)}
+                className={`flex w-full items-start gap-2.5 px-3 py-2.5 text-left touch-manipulation hover:bg-surface-2 ${i === active ? "bg-surface-2" : ""}`}
+              >
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-fg">{kind === "municipality" ? r.city : (r.street ?? r.city)}</span>
+                  <span className="block truncate text-sm font-medium text-fg">
+                    {kind === "municipality" ? r.city : (r.street ?? r.city)}
+                  </span>
                   <span className="block truncate text-xs text-muted">
                     {kind === "municipality"
-                      ? [r.postalCode, r.departmentName ?? (r.department ? `Département ${r.department}` : null)].filter(Boolean).join(" · ")
-                      : [[r.postalCode, r.city].filter(Boolean).join(" "), r.departmentName].filter(Boolean).join(" · ")}
+                      ? [r.postalCode, r.departmentName ?? (r.department ? `Département ${r.department}` : null)]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : [[r.postalCode, r.city].filter(Boolean).join(" "), r.departmentName]
+                          .filter(Boolean)
+                          .join(" · ")}
                   </span>
                 </span>
               </button>
             </li>
           ))}
-          <li role="presentation" className="px-3 py-1.5 text-xs text-muted" aria-hidden>Base Adresse Nationale (IGN)</li>
+          <li role="presentation" className="px-3 py-1.5 text-xs text-muted" aria-hidden>
+            Base Adresse Nationale (IGN)
+          </li>
         </ul>
       )}
     </div>

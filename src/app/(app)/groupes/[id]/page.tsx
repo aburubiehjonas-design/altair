@@ -2,73 +2,209 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { GroupBookingError, getGroupBooking } from "@/lib/services/group-bookings";
+import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { paidPax, serviceLabel, stateLabel, totalMismatch } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Groupe" };
-const longDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
-const stamp = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+const longDay = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${iso}T12:00:00Z`));
+const stamp = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const KIND: Record<string, string> = { creation: "Reçu", modification: "Modifié par le Club", annulation: "Annulé par le Club", reprise: "Remis par le Club" };
-const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-1.5 text-sm"><span className="text-muted">{k}</span><span className="num text-right font-medium">{v}</span></div>;
+const KIND: Record<string, string> = {
+  creation: "Reçu",
+  modification: "Modifié par le Club",
+  annulation: "Annulé par le Club",
+  reprise: "Remis par le Club",
+};
+const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
+  <div className="flex justify-between gap-3 py-1.5 text-sm">
+    <span className="text-muted">{k}</span>
+    <span className="num text-right font-medium">{v}</span>
+  </div>
+);
 
 export default async function GroupePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
   if (!hasPermission(s.ctx, "reservations.view")) return <EmptyState title="Accès aux réservations non accordé" />;
   let d;
-  try { d = await getGroupBooking(s.ctx, (await params).id); } catch (e) { if (e instanceof GroupBookingError) return <EmptyState title={e.message} action={<Link href="/groupes" className="text-accent underline">Retour aux groupes</Link>} />; throw e; }
+  try {
+    d = await getGroupBooking(s.ctx, (await params).id);
+  } catch (e) {
+    if (e instanceof GroupBookingError)
+      return (
+        <EmptyState
+          title={e.message}
+          action={
+            <Link href="/groupes" className="text-accent underline">
+              Retour aux groupes
+            </Link>
+          }
+        />
+      );
+    throw e;
+  }
   const g = d.group;
   const mismatch = d.prices ? totalMismatch(g) : null;
   return (
     <>
-      <PageHeader eyebrow="Marketing › Groupes" title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
-        description={<span className="first-letter:uppercase">{longDay(g.day)} · {g.time.replace(":", " h ")} {serviceLabel(g.service)}</span>}
-        actions={<Link href="/groupes" className="text-sm text-accent underline">Tous les groupes</Link>} />
-      {g.state === "annulee" && <div className="mb-4"><Alert tone="danger" title="Groupe annulé par le Club">{d.cancelledAt ? `Annulation reçue le ${stamp(d.cancelledAt)}.` : null} Il n&apos;est plus compté au planning.</Alert></div>}
-      {g.toValidate && <div className="mb-4"><Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">Validez-la avec le bouton « OK » du site du Club.</Alert></div>}
+      <PageHeader
+        eyebrow="Marketing › Groupes"
+        title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
+        description={
+          <span className="first-letter:uppercase">
+            {longDay(g.day)} · {g.time.replace(":", " h ")} {serviceLabel(g.service)}
+          </span>
+        }
+        actions={
+          <Link href="/groupes" className="text-sm text-accent underline">
+            Tous les groupes
+          </Link>
+        }
+      />
+      {g.state === "annulee" && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Groupe annulé par le Club">
+            {d.cancelledAt ? `Annulation reçue le ${stamp(d.cancelledAt)}.` : null} Il n&apos;est plus compté au
+            planning.
+          </Alert>
+        </div>
+      )}
+      {g.toValidate && (
+        <div className="mb-4">
+          <Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">
+            Validez-la avec le bouton « OK » du site du Club.
+          </Alert>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <Card data-group-people>
-            <div className="mb-2 flex items-center gap-2"><h2 className="text-lead font-bold">Personnes</h2>
-              <Badge tone={g.state === "annulee" ? "danger" : g.state === "option" ? "info" : "success"}>{stateLabel(g.state)}</Badge></div>
+            <div className="mb-2 flex items-center gap-2">
+              <h2 className="text-lead font-bold">Personnes</h2>
+              <Badge tone={g.state === "annulee" ? "danger" : g.state === "option" ? "info" : "success"}>
+                {stateLabel(g.state)}
+              </Badge>
+            </div>
             <Row k="Adultes" v={g.pax} />
             <Row k="Dont gratuits" v={g.freePax} />
-            {(g.childPax > 0 || g.childFreePax > 0) && <><Row k="Enfants" v={g.childPax} /><Row k="Dont gratuits" v={g.childFreePax} /></>}
+            {(g.childPax > 0 || g.childFreePax > 0) && (
+              <>
+                <Row k="Enfants" v={g.childPax} />
+                <Row k="Dont gratuits" v={g.childFreePax} />
+              </>
+            )}
             {g.nationality && <Row k="Nationalité" v={g.nationality} />}
-            {g.arrivals.length > 0 && <div className="mt-3 rounded-btn bg-warning/8 px-3 py-2 text-sm"><p className="mb-1 font-semibold">Arrivée en {g.arrivals.length} créneau{g.arrivals.length > 1 ? "x" : ""}</p>
-              <ul>{g.arrivals.map((a, i) => <li key={i} className="num">Groupe {i + 1} : {a.pax ?? "?"} pers. · arrivée {a.arrival?.replace(":", " h ") ?? "?"}{a.departure && ` · départ ${a.departure.replace(":", " h ")}`}</li>)}</ul></div>}
-            {g.info && <p className="mt-3 text-sm"><b>Infos :</b> {g.info}</p>}
+            {g.arrivals.length > 0 && (
+              <div className="mt-3 rounded-btn bg-warning/8 px-3 py-2 text-sm">
+                <p className="mb-1 font-semibold">
+                  Arrivée en {g.arrivals.length} créneau{g.arrivals.length > 1 ? "x" : ""}
+                </p>
+                <ul>
+                  {g.arrivals.map((a, i) => (
+                    <li key={i} className="num">
+                      Groupe {i + 1} : {a.pax ?? "?"} pers. · arrivée {a.arrival?.replace(":", " h ") ?? "?"}
+                      {a.departure && ` · départ ${a.departure.replace(":", " h ")}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {g.info && (
+              <p className="mt-3 text-sm">
+                <b>Infos :</b> {g.info}
+              </p>
+            )}
           </Card>
           <Card data-group-menu>
             <h2 className="mb-2 text-lead font-bold">{g.menuTitle ?? "Menu"}</h2>
-            {g.menu ? <p className="whitespace-pre-line text-sm">{g.menu}</p> : <p className="text-sm text-muted">Donnée manquante</p>}
+            {g.menu ? (
+              <p className="whitespace-pre-line text-sm">{g.menu}</p>
+            ) : (
+              <p className="text-sm text-muted">Donnée manquante</p>
+            )}
           </Card>
         </div>
         <div className="min-w-0 space-y-4">
           {d.prices ? (
             <Card data-group-prices>
-              <h2 className="mb-1 text-lead font-bold">Tarif <span className="text-xs font-normal text-muted">(confidentiel, à ne jamais montrer aux clients ni aux guides)</span></h2>
+              <h2 className="mb-1 text-lead font-bold">
+                Tarif{" "}
+                <span className="text-xs font-normal text-muted">
+                  (confidentiel, à ne jamais montrer aux clients ni aux guides)
+                </span>
+              </h2>
               <Row k="Prix par personne TTC" v={eur(g.pricePerPax)} />
               {g.vat10PerPax !== null && <Row k="dont part TVA 10 %" v={eur(g.vat10PerPax)} />}
               {g.vat20PerPax !== null && <Row k="dont part TVA 20 %" v={eur(g.vat20PerPax)} />}
               <Row k="Personnes facturées" v={paidPax(g)} />
               {g.childPrice !== null && <Row k="Prix enfant" v={eur(g.childPrice)} />}
-              {(g.divers10 !== null || g.divers20 !== null) && <Row k="Divers" v={`${eur(g.divers10)} (10 %) · ${eur(g.divers20)} (20 %)`} />}
-              <div className="mt-2 border-t border-border pt-2"><Row k="Total TTC annoncé par le Club" v={<b>{eur(g.totalTtc)}</b>} /></div>
-              {mismatch && <p className="mt-2 text-xs text-warning">Le total annoncé ne correspond pas au calcul personnes facturées × prix : vérifiez avec le Club.</p>}
+              {(g.divers10 !== null || g.divers20 !== null) && (
+                <Row k="Divers" v={`${eur(g.divers10)} (10 %) · ${eur(g.divers20)} (20 %)`} />
+              )}
+              <div className="mt-2 border-t border-border pt-2">
+                <Row k="Total TTC annoncé par le Club" v={<b>{eur(g.totalTtc)}</b>} />
+              </div>
+              {mismatch && (
+                <p className="mt-2 text-xs text-warning">
+                  Le total annoncé ne correspond pas au calcul personnes facturées × prix : vérifiez avec le Club.
+                </p>
+              )}
               {g.billing && <p className="mt-2 text-xs text-muted">{g.billing}</p>}
-              {d.hasPdf && <a href={`/groupes/${d.id}/pdf`} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm text-accent underline">Voir la fiche PDF du Club</a>}
+              {d.hasPdf && (
+                <a
+                  href={`/groupes/${d.id}/pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-block text-sm text-accent underline"
+                >
+                  Voir la fiche PDF du Club
+                </a>
+              )}
             </Card>
-          ) : <Card><p className="text-sm text-muted">Tarifs réservés à la direction.</p></Card>}
+          ) : (
+            <Card>
+              <p className="text-sm text-muted">Tarifs réservés à la direction.</p>
+            </Card>
+          )}
           <Card data-group-history>
             <h2 className="mb-2 text-lead font-bold">Historique</h2>
-            <ul className="space-y-3">{d.changes.map((c, i) => (
-              <li key={i} className="text-sm"><p><b>{KIND[c.kind] ?? c.kind}</b> <span className="text-muted">· {stamp(c.at)} · {c.origin === "pdf" ? "fiche PDF" : "compte du Club"}</span></p>
-                {c.note && <p className="text-xs">Motif du Club : {c.note}</p>}
-                {c.changes.length > 0 && <ul className="mt-1 text-xs text-muted">{c.changes.map((x) => <li key={x.field}>{x.label} : <s>{x.before ?? "—"}</s> → <b className="text-fg">{x.after ?? "—"}</b></li>)}</ul>}</li>
-            ))}</ul>
+            <ul className="space-y-3">
+              {d.changes.map((c, i) => (
+                <li key={i} className="text-sm">
+                  <p>
+                    <b>{KIND[c.kind] ?? c.kind}</b>{" "}
+                    <span className="text-muted">
+                      · {stamp(c.at)} · {c.origin === "pdf" ? "fiche PDF" : "compte du Club"}
+                    </span>
+                  </p>
+                  {c.note && <p className="text-xs">Motif du Club : {c.note}</p>}
+                  {c.changes.length > 0 && (
+                    <ul className="mt-1 text-xs text-muted">
+                      {c.changes.map((x) => (
+                        <li key={x.field}>
+                          {x.label} : <s>{x.before ?? "—"}</s> → <b className="text-fg">{x.after ?? "—"}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
       </div>

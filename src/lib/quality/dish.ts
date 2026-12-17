@@ -8,7 +8,11 @@ export const DEFAULT_TOLERANCE_PCT = 5;
 export type WeightVerdict = "conforme" | "trop_leger" | "trop_lourd" | "sans_cible" | "non_pese";
 
 /** Écart en grammes et en pour mille (entiers : aucun flottant), verdict sur le grammage. */
-export function weightVerdict(weightG: number | null, targetG: number | null, tolerancePct: number | null): { verdict: WeightVerdict; deltaG: number | null; deltaPermille: number | null } {
+export function weightVerdict(
+  weightG: number | null,
+  targetG: number | null,
+  tolerancePct: number | null,
+): { verdict: WeightVerdict; deltaG: number | null; deltaPermille: number | null } {
   if (weightG === null) return { verdict: "non_pese", deltaG: null, deltaPermille: null };
   if (targetG === null) return { verdict: "sans_cible", deltaG: null, deltaPermille: null };
   const tol = tolerancePct ?? DEFAULT_TOLERANCE_PCT;
@@ -19,11 +23,25 @@ export function weightVerdict(weightG: number | null, targetG: number | null, to
   return { verdict: ok ? "conforme" : deltaG < 0 ? "trop_leger" : "trop_lourd", deltaG, deltaPermille };
 }
 
-export const VERDICT_LABEL: Record<WeightVerdict, string> = { conforme: "Grammage conforme", trop_leger: "Portion trop légère", trop_lourd: "Portion trop lourde", sans_cible: "Pas de poids cible sur la fiche", non_pese: "Non pesé" };
+export const VERDICT_LABEL: Record<WeightVerdict, string> = {
+  conforme: "Grammage conforme",
+  trop_leger: "Portion trop légère",
+  trop_lourd: "Portion trop lourde",
+  sans_cible: "Pas de poids cible sur la fiche",
+  non_pese: "Non pesé",
+};
 
 /** Contrôle conforme : dressage conforme, température conforme si contrôlée, grammage conforme si une cible et une pesée existent. */
-export function checkConform(o: { verdict: WeightVerdict; platingOk: boolean; temperatureOk: boolean | null }): boolean {
-  return o.platingOk && o.temperatureOk !== false && (o.verdict === "conforme" || o.verdict === "sans_cible" || o.verdict === "non_pese");
+export function checkConform(o: {
+  verdict: WeightVerdict;
+  platingOk: boolean;
+  temperatureOk: boolean | null;
+}): boolean {
+  return (
+    o.platingOk &&
+    o.temperatureOk !== false &&
+    (o.verdict === "conforme" || o.verdict === "sans_cible" || o.verdict === "non_pese")
+  );
 }
 
 /** Écart en texte : « +12 g (+4,0 %) ». */

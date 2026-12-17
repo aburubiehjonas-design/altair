@@ -2,9 +2,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createCustomer, getCustomer, setConsent } from "@/lib/services/customers";
-import { createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaigns, segmentCounts, sendCampaign, sendTest, unsubscribe, unsubscribeInfo, updateCampaign } from "@/lib/services/marketing";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCustomer, getCustomer, setConsent } from "@/lib/services/reservations/customers";
+import {
+  createCampaign,
+  deleteCampaign,
+  duplicateCampaign,
+  getCampaign,
+  listCampaigns,
+  segmentCounts,
+  sendCampaign,
+  sendTest,
+  unsubscribe,
+  unsubscribeInfo,
+  updateCampaign,
+} from "@/lib/services/marketing/marketing";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { GET as unsubscribeGet, POST as unsubscribePost } from "@/app/api/desabonnement/route";
@@ -13,11 +25,30 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string;
 const TODAY = "2026-11-28";
 const ids: Record<string, string> = {};
-const draft = () => ({ establishmentId: est, title: "Carte d'hiver", segment: "accord", subject: "{prénom}, notre carte d'hiver", body: "Bonjour {prénom},\n\nNouvelle carte vendredi." });
+const draft = () => ({
+  establishmentId: est,
+  title: "Carte d'hiver",
+  segment: "accord",
+  subject: "{prénom}, notre carte d'hiver",
+  body: "Bonjour {prénom},\n\nNouvelle carte vendredi.",
+});
 
 async function visit(customerId: string, day: string, status = "terminee", createdAt?: Date) {
   const at = new Date(`${day}T19:00:00Z`);
-  await db.insert(schema.reservations).values({ organizationId: A.ctx.organizationId, establishmentId: est, customerId, day, time: "20:00", startsAt: at, endsAt: new Date(at.getTime() + 7_200_000), covers: 2, status, name: "Client test", createdBy: A.ctx.userId, ...(createdAt ? { createdAt } : {}) });
+  await db.insert(schema.reservations).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    customerId,
+    day,
+    time: "20:00",
+    startsAt: at,
+    endsAt: new Date(at.getTime() + 7_200_000),
+    covers: 2,
+    status,
+    name: "Client test",
+    createdBy: A.ctx.userId,
+    ...(createdAt ? { createdAt } : {}),
+  });
 }
 
 beforeAll(async () => {
@@ -39,11 +70,22 @@ beforeAll(async () => {
   for (const d of ["2026-09-01", "2026-10-01", "2026-11-01"]) await visit(ids.habitue!, d);
   await visit(ids.ancien!, "2026-06-01");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("campagnes e-mail", () => {
   it("segments : uniquement les clients d'accord avec une adresse", async () => {
-    expect(await segmentCounts(A.ctx, est, TODAY)).toEqual({ accord: 3, vip: 1, habitues: 1, inactifs: 1, nouveaux: 0, anniversaire: 1, recompense: 0, presque: 0 });
+    expect(await segmentCounts(A.ctx, est, TODAY)).toEqual({
+      accord: 3,
+      vip: 1,
+      habitues: 1,
+      inactifs: 1,
+      nouveaux: 0,
+      anniversaire: 1,
+      recompense: 0,
+      presque: 0,
+    });
     await expect(segmentCounts(B.ctx, est, TODAY)).rejects.toThrow(PermissionDeniedError);
   });
 
@@ -66,21 +108,38 @@ describe("campagnes e-mail", () => {
     const [c] = await listCampaigns(A.ctx, "all");
     await updateCampaign(A.ctx, c!.id, draft());
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/Boîte d'envoi/);
-    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" } });
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" },
+    });
     await sendTest(A.ctx, c!.id, "moi@example.com");
     expect(await sendCampaign(A.ctx, c!.id, TODAY)).toEqual({ recipients: 3 });
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/déjà envoyée/);
     await expect(updateCampaign(A.ctx, c!.id, draft())).rejects.toThrow(/déjà envoyée/);
     await expect(deleteCampaign(A.ctx, c!.id)).rejects.toThrow(/historique/);
-    const mails = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "campagne")));
-    expect(mails.map((m) => m.toEmail).sort()).toEqual(["anniv.test@example.com", "lea.test@example.com", "marc.test@example.com"]);
+    const mails = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "campagne")));
+    expect(mails.map((m) => m.toEmail).sort()).toEqual([
+      "anniv.test@example.com",
+      "lea.test@example.com",
+      "marc.test@example.com",
+    ]);
     const lea = mails.find((m) => m.toEmail === "lea.test@example.com")!;
     expect(lea.subject).toBe("Léa, notre carte d'hiver");
     expect(mails.find((m) => m.toEmail === "anniv.test@example.com")!.text.startsWith("Bonjour,")).toBe(true);
     const token = decodeURIComponent(/desabonnement#jeton=([\w-]+)/.exec(lea.text)![1]!);
-    const recipients = await db.select().from(schema.campaignRecipients).where(eq(schema.campaignRecipients.campaignId, c!.id));
-    expect(recipients.every((r) => r.unsubscribeTokenHash !== token && r.unsubscribeTokenHash.length === 64)).toBe(true);
+    const recipients = await db
+      .select()
+      .from(schema.campaignRecipients)
+      .where(eq(schema.campaignRecipients.campaignId, c!.id));
+    expect(recipients.every((r) => r.unsubscribeTokenHash !== token && r.unsubscribeTokenHash.length === 64)).toBe(
+      true,
+    );
     // Désabonnement en un clic (en-têtes List-Unsubscribe) : seulement pour l'envoi réel.
     expect(lea.listUnsubscribe).toBe(`https://altair.example/api/desabonnement?jeton=${encodeURIComponent(token)}`);
     const testMail = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "campagne_test"));
@@ -89,9 +148,14 @@ describe("campagnes e-mail", () => {
     const get = await unsubscribeGet(new Request(marc.listUnsubscribe!));
     expect(get.status).toBe(303);
     expect(get.headers.get("location")).toMatch(/^\/desabonnement#jeton=/);
-    const post = await unsubscribePost(new Request(marc.listUnsubscribe!, { method: "POST", body: "List-Unsubscribe=One-Click" }));
+    const post = await unsubscribePost(
+      new Request(marc.listUnsubscribe!, { method: "POST", body: "List-Unsubscribe=One-Click" }),
+    );
     expect(post.status).toBe(200);
-    expect((await unsubscribePost(new Request("https://altair.example/api/desabonnement?jeton=faux", { method: "POST" }))).status).toBe(200);
+    expect(
+      (await unsubscribePost(new Request("https://altair.example/api/desabonnement?jeton=faux", { method: "POST" })))
+        .status,
+    ).toBe(200);
 
     // Résultats : une réservation de Léa prise après l'envoi compte, une réservation antérieure non.
     await visit(ids.habitue!, "2026-12-10", "confirmee", new Date(Date.now() + 60_000));
@@ -111,7 +175,10 @@ describe("campagnes e-mail", () => {
   });
 
   it("jamais d'envoi pour l'organisation de démonstration", async () => {
-    await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, A.ctx.organizationId));
+    await db
+      .update(schema.organizations)
+      .set({ isDemo: true })
+      .where(eq(schema.organizations.id, A.ctx.organizationId));
     const c = await createCampaign(A.ctx, draft());
     await expect(sendCampaign(A.ctx, c.id, TODAY)).rejects.toThrow(/démonstration/);
   });

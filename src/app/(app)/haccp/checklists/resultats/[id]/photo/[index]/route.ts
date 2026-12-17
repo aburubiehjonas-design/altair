@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readChecklistPhoto } from "@/lib/services/haccp-routines";
-import { photoHeaders } from "@/lib/services/photo-proof";
+import { readChecklistPhoto } from "@/lib/services/haccp/haccp-routines";
+import { photoHeaders } from "@/lib/services/haccp/photo-proof";
 
 /** Photo de preuve d'un point de liste de contrôle : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
@@ -13,5 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   try {
     const { data, mime } = await readChecklistPhoto(s.ctx, id, Number(index));
     return new Response(new Uint8Array(data), { headers: photoHeaders(mime) });
-  } catch { return new Response("Photo introuvable", { status: 404 }); }
+  } catch {
+    return new Response("Photo introuvable", { status: 404 });
+  }
 }

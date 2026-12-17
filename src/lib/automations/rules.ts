@@ -16,30 +16,90 @@ export type TriggerGroup = "alerte" | "commercial" | "evenement" | "finance" | "
  * `once` : signalée une seule fois par occurrence (et non chaque jour tant qu'elle dure).
  */
 export const TRIGGERS = [
-  { code: "haccp", label: "HACCP : non-conformité, relevé ou liste de contrôle à faire", source: "alerte", group: "alerte", once: false },
+  {
+    code: "haccp",
+    label: "HACCP : non-conformité, relevé ou liste de contrôle à faire",
+    source: "alerte",
+    group: "alerte",
+    once: false,
+  },
   { code: "tache", label: "Tâches en retard", source: "alerte", group: "alerte", once: false },
-  { code: "maintenance", label: "Panne signalée ou entretien en retard", source: "alerte", group: "alerte", once: false },
+  {
+    code: "maintenance",
+    label: "Panne signalée ou entretien en retard",
+    source: "alerte",
+    group: "alerte",
+    once: false,
+  },
   { code: "stock", label: "Produit sous le minimum ou en rupture", source: "alerte", group: "alerte", once: false },
-  { code: "ecart_fournisseur", label: "Écart fournisseur : bon de livraison ou facture Pennylane différent de la commande", source: "alerte", group: "alerte", once: false },
-  { code: "peremption", label: "Produit périmé ou proche de sa date limite (DLC / DDM)", source: "alerte", group: "alerte", once: false },
+  {
+    code: "ecart_fournisseur",
+    label: "Écart fournisseur : bon de livraison ou facture Pennylane différent de la commande",
+    source: "alerte",
+    group: "alerte",
+    once: false,
+  },
+  {
+    code: "peremption",
+    label: "Produit périmé ou proche de sa date limite (DLC / DDM)",
+    source: "alerte",
+    group: "alerte",
+    once: false,
+  },
   { code: "commande", label: "Commande fournisseur en retard", source: "alerte", group: "alerte", once: false },
   { code: "avoir", label: "Demande d'avoir sans réponse", source: "alerte", group: "alerte", once: false },
-  { code: "reception", label: "Écart de réception (quantité reçue ou facturée)", source: "alerte", group: "alerte", once: false },
+  {
+    code: "reception",
+    label: "Écart de réception (quantité reçue ou facturée)",
+    source: "alerte",
+    group: "alerte",
+    once: false,
+  },
   { code: "marge", label: "Marge d'un plat sous l'objectif", source: "alerte", group: "alerte", once: false },
   { code: "fiche", label: "Fiche technique au coût incomplet", source: "alerte", group: "alerte", once: false },
   { code: "document", label: "Document ou contrat à renouveler", source: "alerte", group: "alerte", once: false },
   { code: "avis", label: "Avis client négatif sans réponse", source: "alerte", group: "alerte", once: false },
   { code: "relance", label: "Relance commerciale à faire", source: "commercial", group: "commercial", once: false },
-  { code: "resa_annulee", label: "Réservation du jour ou du lendemain annulée", source: "evenement", group: "evenement", once: true },
-  { code: "groupe", label: "Nouvelle réservation de groupe (8 couverts ou plus)", source: "evenement", group: "evenement", once: true },
+  {
+    code: "resa_annulee",
+    label: "Réservation du jour ou du lendemain annulée",
+    source: "evenement",
+    group: "evenement",
+    once: true,
+  },
+  {
+    code: "groupe",
+    label: "Nouvelle réservation de groupe (8 couverts ou plus)",
+    source: "evenement",
+    group: "evenement",
+    once: true,
+  },
   { code: "devis_accepte", label: "Devis accepté par un client", source: "evenement", group: "evenement", once: true },
   // Réputation (v0.90) : avis 1 ou 2 ★ dont la règle de réponse est « alerte » ou « transmettre » (danger = alerte).
-  { code: "avis_negatif", label: "Nouvel avis 1 ou 2 étoiles (selon les règles de réponse)", source: "evenement", group: "evenement", once: true },
+  {
+    code: "avis_negatif",
+    label: "Nouvel avis 1 ou 2 étoiles (selon les règles de réponse)",
+    source: "evenement",
+    group: "evenement",
+    once: true,
+  },
   // Finances (v0.88) : « prix » garde son code (règles existantes compatibles), présenté avec les finances.
   { code: "prix", label: "Hausse de prix fournisseur", source: "alerte", group: "finance", once: false },
-  { code: "masse_salariale", label: "Masse salariale au-dessus du seuil (% du CA)", source: "alerte", group: "finance", once: false },
+  {
+    code: "masse_salariale",
+    label: "Masse salariale au-dessus du seuil (% du CA)",
+    source: "alerte",
+    group: "finance",
+    once: false,
+  },
   { code: "food_cost", label: "Food cost au-dessus de l'objectif", source: "calcul", group: "finance", once: false },
-  { code: "ecart_stock", label: "Écart de stock inexpliqué (entre deux inventaires)", source: "calcul", group: "finance", once: true },
+  {
+    code: "ecart_stock",
+    label: "Écart de stock inexpliqué (entre deux inventaires)",
+    source: "calcul",
+    group: "finance",
+    once: true,
+  },
   // Pointage (v0.88) : une fois par salarié et par journée de service.
   { code: "retard", label: "Arrivée en retard sur le shift prévu", source: "calcul", group: "pointage", once: true },
   { code: "sortie_manquante", label: "Départ non pointé", source: "calcul", group: "pointage", once: true },
@@ -50,7 +110,10 @@ export type TriggerCode = (typeof TRIGGERS)[number]["code"];
 export const TRIGGER_GROUPS: { code: TriggerGroup; label: string }[] = [
   { code: "alerte", label: "Situations à surveiller (signalées chaque jour tant qu'elles durent)" },
   { code: "commercial", label: "Commercial (signalé chaque jour tant que la relance est due)" },
-  { code: "finance", label: "Finances (signalées chaque jour tant qu'elles durent ; écart de stock : une fois par inventaire)" },
+  {
+    code: "finance",
+    label: "Finances (signalées chaque jour tant qu'elles durent ; écart de stock : une fois par inventaire)",
+  },
   { code: "evenement", label: "Événements (signalés une seule fois)" },
   { code: "pointage", label: "Pointage (signalé une seule fois)" },
 ];
@@ -79,9 +142,27 @@ export const SEVERITIES = [
 
 export const ACTIONS = [
   { code: "notify", label: "Prévenir", card: "prévenir", kind: null, triggers: null },
-  { code: "draft_purchase_order", label: "Préparer un bon de commande", card: "préparer un bon de commande (brouillon à valider)", kind: "purchase_order", triggers: ["stock"] },
-  { code: "draft_credit_request", label: "Préparer une demande d'avoir", card: "préparer une demande d'avoir (brouillon à valider)", kind: "credit_request", triggers: ["reception"] },
-  { code: "draft_maintenance_request", label: "Préparer une demande d'intervention", card: "préparer une demande d'intervention (brouillon à valider)", kind: "maintenance_request", triggers: ["maintenance"] },
+  {
+    code: "draft_purchase_order",
+    label: "Préparer un bon de commande",
+    card: "préparer un bon de commande (brouillon à valider)",
+    kind: "purchase_order",
+    triggers: ["stock"],
+  },
+  {
+    code: "draft_credit_request",
+    label: "Préparer une demande d'avoir",
+    card: "préparer une demande d'avoir (brouillon à valider)",
+    kind: "credit_request",
+    triggers: ["reception"],
+  },
+  {
+    code: "draft_maintenance_request",
+    label: "Préparer une demande d'intervention",
+    card: "préparer une demande d'intervention (brouillon à valider)",
+    kind: "maintenance_request",
+    triggers: ["maintenance"],
+  },
 ] as const;
 export type ActionCode = (typeof ACTIONS)[number]["code"];
 export type DraftAction = Exclude<ActionCode, "notify">;
@@ -96,9 +177,22 @@ export const ACTION_PERMISSION = {
   draft_credit_request: "purchases.manage",
   draft_maintenance_request: "maintenance.manage",
 } as const satisfies Record<DraftAction, string>;
-export const KIND_PERMISSION = { purchase_order: "purchases.manage", credit_request: "purchases.manage", maintenance_request: "maintenance.manage" } as const satisfies Record<DraftKind, string>;
-export const DRAFT_KIND_LABEL: Record<DraftKind, string> = { purchase_order: "Bon de commande", credit_request: "Demande d'avoir", maintenance_request: "Demande d'intervention" };
-export const DRAFT_STATUS_LABEL: Record<string, string> = { pending: "À valider", validated: "Validé", discarded: "Écarté", expired: "Expiré" };
+export const KIND_PERMISSION = {
+  purchase_order: "purchases.manage",
+  credit_request: "purchases.manage",
+  maintenance_request: "maintenance.manage",
+} as const satisfies Record<DraftKind, string>;
+export const DRAFT_KIND_LABEL: Record<DraftKind, string> = {
+  purchase_order: "Bon de commande",
+  credit_request: "Demande d'avoir",
+  maintenance_request: "Demande d'intervention",
+};
+export const DRAFT_STATUS_LABEL: Record<string, string> = {
+  pending: "À valider",
+  validated: "Validé",
+  discarded: "Écarté",
+  expired: "Expiré",
+};
 export const actionKind = (a: DraftAction): DraftKind => ACTIONS.find((x) => x.code === a)!.kind as DraftKind;
 
 /** « Prévenir » vaut pour toutes les situations ; un brouillon seulement pour la situation qui le justifie. */
@@ -114,9 +208,17 @@ export const DRAFT_EXPIRY_DAYS = 14;
 /* ───────── Seuils (paramètres) ───────── */
 
 /** Montants et pourcentages en chaînes décimales (jamais de flottant) ; minutes en entier. */
-export interface RuleParams { thresholdPct?: string; minAmountEur?: string; minutes?: number }
+export interface RuleParams {
+  thresholdPct?: string;
+  minAmountEur?: string;
+  minutes?: number;
+}
 
-type ParamSpec = { thresholdPct?: "optional"; minAmountEur?: "required"; minutes?: { default: number; min: number; max: number } };
+type ParamSpec = {
+  thresholdPct?: "optional";
+  minAmountEur?: "required";
+  minutes?: { default: number; min: number; max: number };
+};
 /**
  * Seuils par déclencheur. Les valeurs par défaut sont des réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux.
  * - masse_salariale.thresholdPct : facultatif (sinon le seuil du paramètre de masse salariale ou du budget) ;
@@ -140,7 +242,9 @@ export class RuleParamsError extends Error {}
 
 const decimalText = (v: unknown, label: string): D => {
   if (typeof v === "number") return toDecimal(v, label); // un flottant (0.1) lève : c'est voulu
-  const s = String(v ?? "").replace(/[\s €%]/g, "").replace(",", ".");
+  const s = String(v ?? "")
+    .replace(/[\s €%]/g, "")
+    .replace(",", ".");
   return toDecimal(s, label);
 };
 
@@ -156,14 +260,23 @@ export function parseRuleParams(trigger: string, raw: Record<string, unknown> | 
   const empty = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "");
   if (spec.thresholdPct && !empty(r.thresholdPct)) {
     let d: D;
-    try { d = decimalText(r.thresholdPct, "Seuil"); } catch { throw new RuleParamsError("Seuil en % invalide (ex. 32,5)."); }
+    try {
+      d = decimalText(r.thresholdPct, "Seuil");
+    } catch {
+      throw new RuleParamsError("Seuil en % invalide (ex. 32,5).");
+    }
     if (d.lte(0) || d.gt(100)) throw new RuleParamsError("Le seuil en % doit être compris entre 0 et 100.");
     out.thresholdPct = d.toDecimalPlaces(2).toFixed();
   }
   if (spec.minAmountEur) {
-    if (empty(r.minAmountEur)) throw new RuleParamsError("Indiquez le montant à partir duquel un écart de stock est signalé (en euros).");
+    if (empty(r.minAmountEur))
+      throw new RuleParamsError("Indiquez le montant à partir duquel un écart de stock est signalé (en euros).");
     let d: D;
-    try { d = decimalText(r.minAmountEur, "Montant"); } catch { throw new RuleParamsError("Montant invalide (ex. 150 ou 150,50)."); }
+    try {
+      d = decimalText(r.minAmountEur, "Montant");
+    } catch {
+      throw new RuleParamsError("Montant invalide (ex. 150 ou 150,50).");
+    }
     if (d.lt(0) || d.gt(1_000_000)) throw new RuleParamsError("Montant hors limites.");
     out.minAmountEur = d.toDecimalPlaces(2).toFixed(2);
   }
@@ -172,7 +285,8 @@ export function parseRuleParams(trigger: string, raw: Record<string, unknown> | 
     else {
       const n = typeof r.minutes === "number" ? r.minutes : Number(String(r.minutes).trim());
       if (!Number.isInteger(n)) throw new RuleParamsError("Minutes : nombre entier attendu.");
-      if (n < spec.minutes.min || n > spec.minutes.max) throw new RuleParamsError(`Minutes : entre ${spec.minutes.min} et ${spec.minutes.max}.`);
+      if (n < spec.minutes.min || n > spec.minutes.max)
+        throw new RuleParamsError(`Minutes : entre ${spec.minutes.min} et ${spec.minutes.max}.`);
       out.minutes = n;
     }
   }
@@ -180,7 +294,8 @@ export function parseRuleParams(trigger: string, raw: Record<string, unknown> | 
 }
 
 /** Minutes d'une règle de pointage (défaut ALTAIR si non renseigné). */
-export const ruleMinutes = (trigger: keyof typeof DEFAULT_MINUTES, params: RuleParams) => params.minutes ?? DEFAULT_MINUTES[trigger];
+export const ruleMinutes = (trigger: keyof typeof DEFAULT_MINUTES, params: RuleParams) =>
+  params.minutes ?? DEFAULT_MINUTES[trigger];
 
 /* ───────── Passage ───────── */
 
@@ -191,11 +306,19 @@ export const inRunWindow = (parisHour: number) => parisHour >= RUN_FROM_HOUR && 
 /** Plafond par passe et par personne : au-delà, un seul message récapitulatif. */
 export const MAX_ITEMS_PER_PASS = 10;
 
-export type Situation = { kind: string; severity: "danger" | "warning"; title: string; detail: string; href: string; /** Clé d'occurrence (déclencheurs « une fois »). */ occurrenceKey?: string };
+export type Situation = {
+  kind: string;
+  severity: "danger" | "warning";
+  title: string;
+  detail: string;
+  href: string;
+  /** Clé d'occurrence (déclencheurs « une fois »). */ occurrenceKey?: string;
+};
 
 const KEY_MAX = 300;
 /** Clé d'une situation : la même situation n'est signalée qu'une fois par jour et par personne (une fois tout court si `once`). */
-export const situationKey = (s: Pick<Situation, "kind" | "href"> & { occurrenceKey?: string }) => (s.occurrenceKey ?? `${s.kind}|${s.href}`).slice(0, KEY_MAX);
+export const situationKey = (s: Pick<Situation, "kind" | "href"> & { occurrenceKey?: string }) =>
+  (s.occurrenceKey ?? `${s.kind}|${s.href}`).slice(0, KEY_MAX);
 
 /** Situations retenues par une règle (type et gravité). */
 export function matches(rule: { trigger: string; minSeverity: string }, s: Situation): boolean {
@@ -207,9 +330,11 @@ export function matches(rule: { trigger: string; minSeverity: string }, s: Situa
 /* ───────── Clés d'occurrence (idempotence, 300 caractères au plus) ───────── */
 
 /** Bon de commande : un épisode de réapprovisionnement par produit (nouvelle entrée de stock = nouvel épisode). */
-export const stockOccurrenceKey = (establishmentId: string, itemId: string, lastInflow: string | null) => `po|${establishmentId}|${itemId}|${lastInflow ?? "initial"}`.slice(0, KEY_MAX);
+export const stockOccurrenceKey = (establishmentId: string, itemId: string, lastInflow: string | null) =>
+  `po|${establishmentId}|${itemId}|${lastInflow ?? "initial"}`.slice(0, KEY_MAX);
 /** Demande d'avoir : une commande et l'ensemble des factures liées (une facture de plus = un nouvel écart). */
-export const creditOccurrenceKey = (orderId: string, invoiceIds: string[]) => `da|${orderId}|${[...invoiceIds].sort().join(",")}`.slice(0, KEY_MAX);
+export const creditOccurrenceKey = (orderId: string, invoiceIds: string[]) =>
+  `da|${orderId}|${[...invoiceIds].sort().join(",")}`.slice(0, KEY_MAX);
 /** Demande d'intervention : une panne, ou une échéance d'entretien dépassée. */
 export const maintenanceOccurrenceKey = (o: { issueId: string } | { equipmentId: string; nextDue: string }) =>
   ("issueId" in o ? `mi|issue:${o.issueId}` : `mi|service:${o.equipmentId}|${o.nextDue}`).slice(0, KEY_MAX);
@@ -225,7 +350,12 @@ export const foodCostKey = (establishmentId: string, month: string) => `fc|${est
  * Quantité à commander : jusqu'au stock cible (toOrder) ; sinon jusqu'au minimum ; sinon null (« Donnée manquante »,
  * à saisir à la validation). Avec un conditionnement, en colis arrondis au supérieur. Jamais négative.
  */
-export function reorderAmount(r: { quantity: D | null; minStock: D | null; targetStock: D | null; packSize: string | null }): { units: D | null; amount: D | null; inPacks: boolean } {
+export function reorderAmount(r: {
+  quantity: D | null;
+  minStock: D | null;
+  targetStock: D | null;
+  packSize: string | null;
+}): { units: D | null; amount: D | null; inPacks: boolean } {
   const inPacks = !!r.packSize && new D(r.packSize).gt(0);
   if (r.quantity === null) return { units: null, amount: null, inPacks };
   const goal = r.targetStock ?? r.minStock;

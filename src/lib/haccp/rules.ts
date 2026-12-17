@@ -6,10 +6,32 @@
  */
 import { D } from "@/lib/finance";
 
-export type EquipmentKind = "refrigerateur" | "chambre_positive" | "congelateur" | "chambre_negative" | "vitrine" | "saladette" | "cellule" | "maintien_chaud" | "friteuse"
-  | "four" | "cuisson" | "lave_vaisselle" | "hotte" | "machine_cafe" | "machine_glacons" | "climatisation" | "securite" | "autre";
+export type EquipmentKind =
+  | "refrigerateur"
+  | "chambre_positive"
+  | "congelateur"
+  | "chambre_negative"
+  | "vitrine"
+  | "saladette"
+  | "cellule"
+  | "maintien_chaud"
+  | "friteuse"
+  | "four"
+  | "cuisson"
+  | "lave_vaisselle"
+  | "hotte"
+  | "machine_cafe"
+  | "machine_glacons"
+  | "climatisation"
+  | "securite"
+  | "autre";
 
-export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min: string | null; max: string | null }[] = [
+export const EQUIPMENT_KINDS: readonly {
+  code: EquipmentKind;
+  label: string;
+  min: string | null;
+  max: string | null;
+}[] = [
   { code: "refrigerateur", label: "Réfrigérateur", min: "0", max: "4" },
   { code: "chambre_positive", label: "Chambre froide positive", min: "0", max: "3" },
   { code: "congelateur", label: "Congélateur", min: null, max: "-18" },
@@ -36,14 +58,31 @@ export const equipmentKindLabel = (c: string) => EQUIPMENT_KINDS.find((k) => k.c
  * « arrêté » = arrêté du 21 décembre 2009 (annexe I) ; « référence » = valeur usuelle des guides de bonnes pratiques,
  * modifiable ; « étiquette » = la température fixée par le fabricant prime (valeur indiquée par défaut).
  */
-export type ReceptionCategory = "viande_hachee" | "poisson" | "viande" | "volaille" | "plat_prepare" | "frais" | "laitier" | "surgele" | "glace" | "ambiant" | "frais_global" | "autres";
+export type ReceptionCategory =
+  | "viande_hachee"
+  | "poisson"
+  | "viande"
+  | "volaille"
+  | "plat_prepare"
+  | "frais"
+  | "laitier"
+  | "surgele"
+  | "glace"
+  | "ambiant"
+  | "frais_global"
+  | "autres";
 export type ThresholdBasis = "arrete" | "reference" | "etiquette";
 export const THRESHOLD_BASIS_LABELS: Record<ThresholdBasis, string> = {
   arrete: "arrêté du 21 décembre 2009",
   reference: "valeur de référence des guides de bonnes pratiques",
   etiquette: "température de l'étiquette du fabricant (valeur par défaut)",
 };
-export const RECEPTION_CATEGORIES: readonly { code: ReceptionCategory; label: string; max: string | null; basis: ThresholdBasis | null }[] = [
+export const RECEPTION_CATEGORIES: readonly {
+  code: ReceptionCategory;
+  label: string;
+  max: string | null;
+  basis: ThresholdBasis | null;
+}[] = [
   { code: "viande_hachee", label: "Viande hachée, préparations de viande", max: "2", basis: "arrete" },
   { code: "poisson", label: "Poissons, crustacés, coquillages frais", max: "2", basis: "reference" },
   { code: "viande", label: "Viandes fraîches, abats", max: "4", basis: "reference" },
@@ -64,19 +103,37 @@ export const RECEPTION_CATEGORIES: readonly { code: ReceptionCategory; label: st
  * demandée à l'étape 2. Frais et surgelé : une température obligatoire pour l'ensemble ; sec : aucune ; autres : facultative.
  */
 export type ReceptionGoods = "frais" | "surgele" | "sec" | "autres";
-export const RECEPTION_GOODS: readonly { code: ReceptionGoods; label: string; tempLabel: string | null; category: ReceptionCategory | null; required: boolean }[] = [
+export const RECEPTION_GOODS: readonly {
+  code: ReceptionGoods;
+  label: string;
+  tempLabel: string | null;
+  category: ReceptionCategory | null;
+  required: boolean;
+}[] = [
   { code: "frais", label: "Frais", tempLabel: "Température produits frais", category: "frais_global", required: true },
   { code: "surgele", label: "Surgelé", tempLabel: "Température surgelés", category: "surgele", required: true },
   { code: "sec", label: "Sec", tempLabel: null, category: null, required: false },
-  { code: "autres", label: "Autres", tempLabel: "Température autres produits (facultatif)", category: "autres", required: false },
+  {
+    code: "autres",
+    label: "Autres",
+    tempLabel: "Température autres produits (facultatif)",
+    category: "autres",
+    required: false,
+  },
 ];
 export const receptionGoodsLabel = (c: string) => RECEPTION_GOODS.find((g) => g.code === c)?.label ?? c;
-export const EXTRA_CONTROL_LABELS: Record<string, string> = { frais_global: "Frais", surgele: "Surgelé", poisson: "Poisson", viande_hachee: "Viande hachée" };
+export const EXTRA_CONTROL_LABELS: Record<string, string> = {
+  frais_global: "Frais",
+  surgele: "Surgelé",
+  poisson: "Poisson",
+  viande_hachee: "Viande hachée",
+};
 /**
  * Plages conseillées selon le contenu d'une enceinte froide (le réglage par défaut d'un réfrigérateur, 0 à 4 °C, ne convient pas
  * à tout) : à appliquer équipement par équipement.
  */
-export const COLD_CONTENT_HINT = "Réglez la plage selon le contenu : viande hachée et poisson frais 0 à 2 °C, plats et préparations élaborés à l'avance 0 à 3 °C, autres produits frais 0 à 4 °C.";
+export const COLD_CONTENT_HINT =
+  "Réglez la plage selon le contenu : viande hachée et poisson frais 0 à 2 °C, plats et préparations élaborés à l'avance 0 à 3 °C, autres produits frais 0 à 4 °C.";
 export const receptionCategoryLabel = (c: string) => RECEPTION_CATEGORIES.find((k) => k.code === c)?.label ?? c;
 
 export class TemperatureInputError extends Error {}
@@ -91,7 +148,11 @@ export function parseTemperature(raw: string): string {
 }
 
 /** Conforme si min ≤ t ≤ max (bornes absentes = pas de limite). */
-export function isConform(temperature: string, min: string | null | undefined, max: string | null | undefined): boolean {
+export function isConform(
+  temperature: string,
+  min: string | null | undefined,
+  max: string | null | undefined,
+): boolean {
   const t = new D(temperature);
   if (min != null && t.lt(min)) return false;
   if (max != null && t.gt(max)) return false;
@@ -121,7 +182,12 @@ export function freshness(last: Date | null, now: Date = new Date()): Freshness 
   const days = (now.getTime() - last.getTime()) / 86_400_000;
   return days < 2 ? "ok" : days < 4 ? "late" : "overdue";
 }
-export const FRESHNESS_LABEL: Record<Freshness, string> = { ok: "À jour", late: "En retard", overdue: "Très en retard", missing: "Donnée manquante" };
+export const FRESHNESS_LABEL: Record<Freshness, string> = {
+  ok: "À jour",
+  late: "En retard",
+  overdue: "Très en retard",
+  missing: "Donnée manquante",
+};
 
 /** Une date de livraison est conforme si la DLC n'est pas dépassée à la réception. */
 export const dlcExpired = (dlc: string, onDate: string) => dlc < onDate;
@@ -168,10 +234,15 @@ export function parsePercent(raw: string): string {
   return d.toDecimalPlaces(1).toFixed(1);
 }
 
-export function oilConform(temperature: string | null, polarPct: string | null): { conform: boolean; problems: string[] } {
+export function oilConform(
+  temperature: string | null,
+  polarPct: string | null,
+): { conform: boolean; problems: string[] } {
   const problems: string[] = [];
-  if (temperature !== null && new D(temperature).gt(OIL_TEMP_MAX)) problems.push(`température au-dessus de ${OIL_TEMP_MAX} °C`);
-  if (polarPct !== null && new D(polarPct).gt(OIL_POLAR_MAX)) problems.push(`composés polaires au-dessus de ${OIL_POLAR_MAX} %`);
+  if (temperature !== null && new D(temperature).gt(OIL_TEMP_MAX))
+    problems.push(`température au-dessus de ${OIL_TEMP_MAX} °C`);
+  if (polarPct !== null && new D(polarPct).gt(OIL_POLAR_MAX))
+    problems.push(`composés polaires au-dessus de ${OIL_POLAR_MAX} %`);
   return { conform: problems.length === 0, problems };
 }
 
@@ -193,14 +264,29 @@ export const traceUsageLabel = (c: string) => TRACE_USAGES.find((u) => u.code ==
  */
 export type ProductTempKind = "refroidissement" | "remise_en_temperature" | "coeur_chaud" | "coeur_froid";
 export const PRODUCT_TEMP_KINDS: readonly { code: ProductTempKind; label: string; twoStep: boolean; rule: string }[] = [
-  { code: "refroidissement", label: "Refroidissement rapide", twoStep: true, rule: "de 63 °C à moins de 10 °C en moins de 2 h" },
-  { code: "remise_en_temperature", label: "Remise en température", twoStep: true, rule: "63 °C au moins en moins d'1 h" },
+  {
+    code: "refroidissement",
+    label: "Refroidissement rapide",
+    twoStep: true,
+    rule: "de 63 °C à moins de 10 °C en moins de 2 h",
+  },
+  {
+    code: "remise_en_temperature",
+    label: "Remise en température",
+    twoStep: true,
+    rule: "63 °C au moins en moins d'1 h",
+  },
   { code: "coeur_chaud", label: "Température à cœur (chaud)", twoStep: false, rule: "63 °C au moins" },
   { code: "coeur_froid", label: "Température à cœur (froid)", twoStep: false, rule: "3 °C au plus" },
 ];
 export const productTempKindLabel = (c: string) => PRODUCT_TEMP_KINDS.find((k) => k.code === c)?.label ?? c;
 
-export function productTempCheck(kind: ProductTempKind, startTemp: string, endTemp: string | null, minutes: number | null): { conform: boolean; problems: string[] } {
+export function productTempCheck(
+  kind: ProductTempKind,
+  startTemp: string,
+  endTemp: string | null,
+  minutes: number | null,
+): { conform: boolean; problems: string[] } {
   const p: string[] = [];
   const s = new D(startTemp);
   if (kind === "coeur_chaud" && s.lt(63)) p.push("moins de 63 °C à cœur");

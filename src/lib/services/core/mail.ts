@@ -1,0 +1,804 @@
+/**
+ * E-mails envoyés par ALTAIR depuis la boîte Gmail du porteur (lot 4, étape 6).
+ * Connexion SMTP smtp.gmail.com:465 avec un mot de passe d'application Google, saisi dans ALTAIR et chiffré (secret-box).
+ * Chaque e-mail passe par la file `email_outbox` : il est écrit avec l'action qui le provoque, puis envoyé juste après
+ * (`deliverOutbox`), avec 5 essais au plus. Rien n'est envoyé tant que la boîte n'est pas configurée et testée.
+ *
+ * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
+ */
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import nodemailer, { type Transporter } from "nodemailer";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { writeAudit } from "@/lib/services/core/audit";
+import { listHeaders } from "@/lib/mail/messages";
+import { withoutTenant } from "@/lib/db/tenant";
+import { platformMail, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { BRAND_NAME, brandedHtml } from "@/lib/mail/layout";
+import { LEGACY_HOSTS, siteUrl } from "@/lib/site/url";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export class MailError extends Error {}
+
+export const MAIL_PROVIDER = "gmail";
+const MAX_ATTEMPTS = 5;
+/** Réservation d'un e-mail pendant son envoi : passé ce délai (serveur arrêté en plein envoi), il redevient envoyable. */
+const CLAIM_MIN = 60;
+/** Attente avant le nouvel essai, selon le nombre d'essais déjà faits : 5 min, 15 min, 1 h, 4 h (5 essais sur environ 5 h 20). */
+export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
+export const nextAttempt = (attempts: number, now: Date) =>
+  new Date(now.getTime() + (RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1] ?? 5) * 60_000);
+/** Types d'e-mails qu'on ne renvoie pas à la main : un code de signature a expiré entre-temps. */
+/**
+ * Lien de nouveau mot de passe envoyé par la boîte de la plateforme pour un restaurant inscrit en ligne (password-reset.ts) :
+ * le texte (qui contient le lien) est effacé de la file dès l'envoi, dès l'échec définitif et au plus tard 2 heures après la
+ * demande (lien valable 1 heure), y compris en mode « log ». Jamais renvoyé depuis la page : la personne refait une demande.
+ */
+export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
+export const SCRUBBED_TEXT = "(lien masqué après envoi)";
+const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
+
+export interface MailConfig {
+  address: string;
+  senderName: string;
+  appUrl: string;
+  /** « plateforme » : boîte d'envoi d'ALTAIR, en secours d'un restaurant sans Gmail relié (v0.323). */
+  via?: "plateforme";
+}
+
+export const mailSettingsSchema = z.object({
+  address: z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(200),
+  senderName: z.string().trim().min(2, "Nom d'expéditeur obligatoire").max(80),
+  /** Vide : garder le mot de passe déjà enregistré. */
+  appPassword: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").replace(/\s+/g, "")),
+});
+
+/**
+ * Adresse des liens dans les e-mails (v0.346) : l'adresse enregistrée avec la boîte, sauf si c'est une ancienne adresse
+ * d'ALTAIR (altair.klencio.fr) : les liens pointent alors vers l'adresse officielle (altair.paris).
+ */
+export function mailAppUrl(stored: string | undefined | null, official: string = siteUrl()): string {
+  const v = (stored ?? "").trim();
+  if (!v) return official;
+  try {
+    return LEGACY_HOSTS.includes(new URL(v).hostname.toLowerCase()) ? official : v.replace(/\/+$/, "");
+  } catch {
+    return official;
+  }
+}
+
+/** Organisation dont la boîte est la boîte d'envoi d'ALTAIR : ses e-mails partent au nom « ALTAIR ». */
+async function platformOrgId(): Promise<string | null> {
+  try {
+    return await platformMailOrganizationId();
+  } catch {
+    return null;
+  }
+}
+
+async function connection(organizationId: string, dbx: DB | Tx) {
+  const [c] = await dbx
+    .select()
+    .from(schema.integrationConnections)
+    .where(
+      and(
+        eq(schema.integrationConnections.organizationId, organizationId),
+        eq(schema.integrationConnections.provider, MAIL_PROVIDER),
+        isNull(schema.integrationConnections.establishmentId),
+      ),
+    );
+  return c ?? null;
+}
+
+/** Réglages affichables (jamais le mot de passe). */
+export async function getMailSettings(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const c = await connection(ctx.organizationId, dbx);
+  const cfg = (c?.publicConfig ?? {}) as Partial<MailConfig>;
+  return {
+    address: cfg.address ?? "",
+    senderName: cfg.senderName ?? "",
+    appUrl: cfg.appUrl ? mailAppUrl(cfg.appUrl) : "",
+    hasPassword: !!c?.secretEnc,
+    status: c?.status ?? "not_configured",
+    verifiedAt: c?.lastSyncAt ?? null,
+    lastError: c?.lastError ?? null,
+  };
+}
+
+/** État de la boîte d'une organisation, sans contrôle de droit : réservé aux services de la plateforme (jamais le mot de passe). */
+export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defaultDb) {
+  const c = await connection(organizationId, dbx);
+  const cfg = (c?.publicConfig ?? {}) as Partial<MailConfig>;
+  return {
+    address: cfg.address ?? "",
+    senderName: cfg.senderName ?? "",
+    status: c?.status ?? "not_configured",
+    active: !!(await activeMailConfig(organizationId, dbx)),
+  };
+}
+
+/** Configuration utilisable pour envoyer, ou null : boîte non configurée, non testée ou désactivée. */
+/**
+ * Organisation suspendue par la plateforme : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
+ * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation.
+ */
+/** Organisation suspendue, ou de démonstration (aucun e-mail ne part jamais d'une démonstration). */
+async function isSuspended(organizationId: string, dbx: DB | Tx) {
+  const [o] = await dbx
+    .select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId))
+    .limit(1);
+  // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
+  if (o?.isDemo && !logTransport()) return true;
+  return !!o?.suspendedAt;
+}
+
+export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
+  const c = await connection(organizationId, dbx);
+  if (!c || c.status !== "connected" || !c.secretEnc) return null;
+  if (await isSuspended(organizationId, dbx)) return null;
+  const cfg = c.publicConfig as Partial<MailConfig>;
+  return cfg.address && cfg.senderName && cfg.appUrl
+    ? { address: cfg.address, senderName: cfg.senderName, appUrl: mailAppUrl(cfg.appUrl) }
+    : null;
+}
+
+/**
+ * Boîte ALTAIR en secours (v0.323, choix de Jonas le 11/12) : un restaurant qui n'a pas relié sa boîte Gmail envoie quand même
+ * les e-mails de son équipe (plannings, documents et périodes à signer, invitations, notifications, bons de commande) depuis la
+ * boîte d'envoi de la plateforme, au nom du restaurant (« <Restaurant> via ALTAIR »). Garde-fous : boîte de la plateforme
+ * connectée ET appartenant à l'exploitant (organisation de test), restaurant ni de démonstration ni suspendu, au plus
+ * PLATFORM_FALLBACK_PER_HOUR e-mails par heure et PLATFORM_FALLBACK_PER_DAY par jour et par restaurant, et au plus
+ * PLATFORM_FALLBACK_GLOBAL_PER_DAY envois par jour pour toute la plateforme (limite de Gmail, environ 500 par jour) : au-delà,
+ * les e-mails attendent en file. Campagnes, réservations, devis et réponses aux clients restent réservés à la boîte du restaurant.
+ */
+export const PLATFORM_FALLBACK_PER_HOUR = 40;
+export const PLATFORM_FALLBACK_PER_DAY = 150;
+export const PLATFORM_FALLBACK_GLOBAL_PER_DAY = 450;
+export const PLATFORM_FALLBACK_FOOTER = "E-mail envoyé par ALTAIR pour le compte de";
+
+async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new Date()): Promise<boolean> {
+  const o = schema.emailOutbox;
+  const [r] = await dbx
+    .select({
+      hour: sql<number>`count(*) FILTER (WHERE ${o.createdAt} > ${new Date(now.getTime() - 3_600_000)})::int`,
+      day: sql<number>`count(*)::int`,
+    })
+    .from(o)
+    .where(
+      and(
+        eq(o.organizationId, organizationId),
+        eq(o.via, "plateforme"),
+        gt(o.createdAt, new Date(now.getTime() - 86_400_000)),
+      ),
+    );
+  return (r?.hour ?? 0) < PLATFORM_FALLBACK_PER_HOUR && (r?.day ?? 0) < PLATFORM_FALLBACK_PER_DAY;
+}
+
+/** Boîte de la plateforme utilisable en secours (avec son mot de passe chiffré), ou null. */
+async function platformSender(): Promise<{ organizationId: string; cfg: MailConfig; secretEnc: string } | null> {
+  const p = await platformMail();
+  if (!p || !p.isTest) return null;
+  // Sans isolation (ADR-180) : lecture de la boîte de l'organisation de l'exploitant, depuis l'envoi d'un autre restaurant.
+  const c = await withoutTenant(() => connection(p.organizationId, defaultDb));
+  return c?.secretEnc ? { organizationId: p.organizationId, cfg: p.cfg, secretEnc: c.secretEnc } : null;
+}
+
+/**
+ * Boîte d'envoi des e-mails d'équipe : celle du restaurant si elle est active, sinon la boîte ALTAIR en secours (via « plateforme »),
+ * sinon null. À ne pas utiliser pour un e-mail adressé à la boîte du restaurant elle-même (cfg.address) : utiliser activeMailConfig.
+ */
+export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
+  const own = await activeMailConfig(organizationId, dbx);
+  if (own) return own;
+  const [org] = await dbx
+    .select({
+      name: schema.organizations.name,
+      isDemo: schema.organizations.isDemo,
+      suspendedAt: schema.organizations.suspendedAt,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId))
+    .limit(1);
+  if (!org || org.isDemo || org.suspendedAt) return null;
+  const p = await platformMail();
+  if (!p || !p.isTest || p.organizationId === organizationId) return null;
+  if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;
+  return {
+    address: p.cfg.address,
+    senderName: `${org.name} via ALTAIR`.slice(0, 80),
+    appUrl: mailAppUrl(p.cfg.appUrl),
+    via: "plateforme",
+  };
+}
+
+/** Enregistre la boîte puis la teste (connexion SMTP et e-mail de test à la boîte elle-même). */
+export async function saveMailSettings(
+  ctx: AccessContext,
+  input: z.input<typeof mailSettingsSchema>,
+  appUrl: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "connect.manage");
+  const v = mailSettingsSchema.parse(input);
+  if (!/^https?:\/\/[\w.-]+(:\d+)?$/.test(appUrl)) throw new MailError("Adresse de l'application inconnue.");
+  const existing = await connection(ctx.organizationId, dbx);
+  if (v.appPassword && !/^[a-z]{16}$/i.test(v.appPassword))
+    throw new MailError("Le mot de passe d'application Google compte 16 lettres (les espaces sont ignorés).");
+  if (!v.appPassword && !existing?.secretEnc) throw new MailError("Saisissez le mot de passe d'application Google.");
+  if (v.appPassword && !encryptionAvailable())
+    throw new MailError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+  const secretEnc = v.appPassword ? seal(v.appPassword) : existing!.secretEnc!;
+  const publicConfig: MailConfig = { address: v.address, senderName: v.senderName, appUrl };
+  const values = { status: "pending_verification" as const, publicConfig, secretEnc, lastError: null };
+  await dbx.transaction(async (tx) => {
+    if (existing)
+      await tx
+        .update(schema.integrationConnections)
+        .set(values)
+        .where(eq(schema.integrationConnections.id, existing.id));
+    else
+      await tx
+        .insert(schema.integrationConnections)
+        .values({ organizationId: ctx.organizationId, provider: MAIL_PROVIDER, ...values });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "mail.configure",
+      entityType: "integration",
+      entityId: null,
+      after: { address: v.address, senderName: v.senderName, passwordChanged: !!v.appPassword },
+    });
+  });
+  return testMail(ctx, dbx);
+}
+
+/** Vérifie la connexion à Gmail et s'envoie un e-mail de test. Le statut passe à « Connecté » ou « En erreur ». */
+export async function testMail(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+): Promise<{ ok: boolean; error: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx.organizationId, dbx);
+  if (!c?.secretEnc) throw new MailError("Aucune boîte configurée.");
+  const cfg = c.publicConfig as MailConfig;
+  try {
+    const t = transporter(cfg.address, open(c.secretEnc));
+    if (!logTransport()) await t.verify();
+    const isPlatform = (await platformOrgId()) === ctx.organizationId;
+    const name = isPlatform ? BRAND_NAME : cfg.senderName;
+    const subject = "ALTAIR : envoi d'e-mails activé";
+    const text = `Bonjour,\n\nCet e-mail confirme qu'ALTAIR peut envoyer des messages depuis ${cfg.address} : invitations, plannings, réponses aux demandes d'absence et documents à signer.\n\n${name}`;
+    await t.sendMail({
+      from: { name, address: cfg.address },
+      to: cfg.address,
+      subject,
+      text,
+      html: brandedHtml(text, { subject, sender: name, platform: isPlatform }),
+    });
+    await dbx
+      .update(schema.integrationConnections)
+      .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "mail.test",
+      entityType: "integration",
+      after: { ok: true },
+    });
+    return { ok: true, error: null };
+  } catch (e) {
+    const error = explain(e);
+    await dbx
+      .update(schema.integrationConnections)
+      .set({ status: "error", lastError: error })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "mail.test",
+      entityType: "integration",
+      after: { ok: false, error },
+    });
+    return { ok: false, error };
+  }
+}
+
+/** Arrête les envois et efface le mot de passe enregistré. */
+export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx.organizationId, dbx);
+  if (!c) return;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.integrationConnections)
+      .set({ status: "disabled", secretEnc: null, lastError: null })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await tx
+      .update(schema.emailOutbox)
+      .set({ status: "echec", lastError: "Envoi d'e-mails désactivé" })
+      .where(
+        and(eq(schema.emailOutbox.organizationId, ctx.organizationId), eq(schema.emailOutbox.status, "en_attente")),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "mail.disconnect",
+      entityType: "integration",
+    });
+  });
+}
+
+export interface OutgoingMail {
+  kind: string;
+  to: string;
+  subject: string;
+  text: string;
+  signatureRequestId?: string | null;
+  /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null;
+  /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?:
+    | string
+    | null;
+}
+
+/**
+ * Met un e-mail en file, dans la transaction de l'action qui le provoque. Sans boîte active : rien (renvoie false).
+ * L'envoi se fait ensuite avec `deliverOutbox`.
+ */
+export async function enqueueMail(
+  dbx: DB | Tx,
+  organizationId: string,
+  mail: OutgoingMail,
+  cfg?: MailConfig | null,
+): Promise<boolean> {
+  return !!(await enqueueMailId(dbx, organizationId, mail, cfg));
+}
+
+/** Comme `enqueueMail`, renvoie l'identifiant de l'e-mail en file (historique du centre de notifications), ou null. */
+export async function enqueueMailId(
+  dbx: DB | Tx,
+  organizationId: string,
+  mail: OutgoingMail,
+  cfg?: MailConfig | null,
+): Promise<string | null> {
+  const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
+  if (!active) return null;
+  // Boîte ALTAIR en secours : limite par heure et par jour vérifiée à chaque e-mail (un envoi groupé ne la dépasse pas).
+  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx))) return null;
+  const to = mail.to.trim().toLowerCase();
+  if (!z.string().email().safeParse(to).success) return null;
+  const [row] = await dbx
+    .insert(schema.emailOutbox)
+    .values({
+      organizationId,
+      kind: mail.kind,
+      toEmail: to,
+      subject: mail.subject.slice(0, 200),
+      text: mail.text,
+      signatureRequestId: mail.signatureRequestId ?? null,
+      attachmentId: mail.attachmentId ?? null,
+      listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null,
+      via: active.via ?? null,
+    })
+    .returning({ id: schema.emailOutbox.id });
+  return row?.id ?? null;
+}
+
+const logTransport = () => process.env.ALTAIR_MAIL_TRANSPORT === "log";
+
+function transporter(user: string, pass: string): Transporter {
+  if (logTransport()) return nodemailer.createTransport({ jsonTransport: true });
+  return nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user, pass },
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
+  });
+}
+
+function explain(e: unknown): string {
+  const err = e as { code?: string; responseCode?: number; message?: string };
+  if (err.code === "EAUTH" || err.responseCode === 535 || err.responseCode === 534)
+    return "Gmail refuse l'identification : vérifiez l'adresse et le mot de passe d'application (validation en deux étapes activée sur le compte Google).";
+  if (err.code === "ECONNECTION" || err.code === "ETIMEDOUT" || err.code === "ESOCKET" || err.code === "EDNS")
+    return "Impossible de joindre le serveur de Gmail depuis ALTAIR pour l'instant.";
+  if (err.responseCode === 550 || err.responseCode === 553) return "Adresse du destinataire refusée par Gmail.";
+  if (err.responseCode === 421 || err.responseCode === 454)
+    return "Gmail limite temporairement les envois : nouvel essai plus tard.";
+  return (err.message ?? "Erreur inconnue").slice(0, 300);
+}
+
+/**
+ * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
+ * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
+ * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
+ */
+export async function deliverOutbox(
+  organizationId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<{ sent: number; failed: number }> {
+  let sent = 0,
+    failed = 0;
+  let claimed: (typeof schema.emailOutbox.$inferSelect)[] = [];
+  const lease = new Date(now.getTime() + CLAIM_MIN * 60_000);
+  const done = new Set<string>();
+  try {
+    if (await isSuspended(organizationId, dbx)) return { sent, failed };
+    const c = await connection(organizationId, dbx);
+    const own =
+      c?.secretEnc && c.status === "connected"
+        ? { c, secretEnc: c.secretEnc, cfg: c.publicConfig as MailConfig }
+        : null;
+    // E-mails mis en file par la boîte ALTAIR en secours : envoyés par la boîte de la plateforme, sauf si elle a atteint sa limite du jour.
+    const plat = await platformSender();
+    const platOk =
+      !!plat &&
+      (await withoutTenant(async () => {
+        const [r] = await defaultDb
+          .select({ n: sql<number>`count(*)::int` })
+          .from(schema.emailOutbox)
+          .where(
+            and(
+              eq(schema.emailOutbox.via, "plateforme"),
+              eq(schema.emailOutbox.status, "envoye"),
+              gt(schema.emailOutbox.sentAt, new Date(now.getTime() - 86_400_000)),
+            ),
+          );
+        return (r?.n ?? 0) < PLATFORM_FALLBACK_GLOBAL_PER_DAY;
+      }));
+    if (!own && !platOk) return { sent, failed };
+    const route =
+      own && platOk ? undefined : own ? isNull(schema.emailOutbox.via) : eq(schema.emailOutbox.via, "plateforme");
+    const [org] = await dbx
+      .select({ name: schema.organizations.name })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, organizationId))
+      .limit(1);
+    // Boîte d'envoi d'ALTAIR elle-même : ses e-mails partent au nom « ALTAIR » (v0.346), quel que soit le nom saisi dans les réglages.
+    const isPlatformOrg = (await platformOrgId()) === organizationId;
+    // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
+    // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
+    const pending = await dbx.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(schema.emailOutbox)
+        .where(
+          and(
+            eq(schema.emailOutbox.organizationId, organizationId),
+            eq(schema.emailOutbox.status, "en_attente"),
+            lt(schema.emailOutbox.attempts, MAX_ATTEMPTS),
+            or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now)),
+            route,
+          ),
+        )
+        .orderBy(asc(schema.emailOutbox.createdAt))
+        .limit(50)
+        .for("update", { skipLocked: true });
+      if (rows.length)
+        await tx
+          .update(schema.emailOutbox)
+          .set({ nextAttemptAt: lease })
+          .where(
+            inArray(
+              schema.emailOutbox.id,
+              rows.map((m) => m.id),
+            ),
+          );
+      return rows;
+    });
+    if (!pending.length) return { sent, failed };
+    claimed = pending;
+    let tOwn: Transporter | null = null,
+      tPlat: Transporter | null = null;
+    const signIds = pending.map((m) => m.signatureRequestId).filter((x): x is string => !!x);
+    const docs = signIds.length
+      ? await dbx
+          .select({
+            id: schema.signatureRequests.id,
+            pdf: schema.signatureRequests.signedPdf,
+            fileName: schema.signatureRequests.fileName,
+          })
+          .from(schema.signatureRequests)
+          .where(inArray(schema.signatureRequests.id, signIds))
+      : [];
+    const attIds = [...new Set(pending.map((m) => m.attachmentId).filter((x): x is string => !!x))];
+    const atts = attIds.length
+      ? await dbx
+          .select({
+            id: schema.emailAttachments.id,
+            fileName: schema.emailAttachments.fileName,
+            content: schema.emailAttachments.content,
+            mime: schema.emailAttachments.mime,
+          })
+          .from(schema.emailAttachments)
+          .where(
+            and(
+              inArray(schema.emailAttachments.id, attIds),
+              eq(schema.emailAttachments.organizationId, organizationId),
+            ),
+          )
+      : [];
+    for (const m of pending) {
+      const doc = docs.find((d) => d.id === m.signatureRequestId);
+      const att = m.attachmentId ? atts.find((a) => a.id === m.attachmentId) : undefined;
+      // Pièce jointe purgée (envoi très tardif ou renvoi) : l'e-mail part sans elle et le dit.
+      const attachmentGone = !!m.attachmentId && !att?.content;
+      const viaPlat = m.via === "plateforme";
+      const sender = viaPlat
+        ? { address: plat!.cfg.address, senderName: `${org?.name ?? "Votre restaurant"} via ALTAIR`.slice(0, 80) }
+        : { address: own!.cfg.address, senderName: isPlatformOrg ? BRAND_NAME : own!.cfg.senderName };
+      try {
+        const t = viaPlat
+          ? (tPlat ??= transporter(plat!.cfg.address, open(plat!.secretEnc)))
+          : (tOwn ??= transporter(own!.cfg.address, open(own!.secretEnc)));
+        // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
+        if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid"))
+          throw Object.assign(new Error("simulé"), { responseCode: 421 });
+        const text =
+          (attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text) +
+          (viaPlat
+            ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${org?.name ?? "votre restaurant"}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.`
+            : "");
+        await t.sendMail({
+          from: { name: sender.senderName, address: sender.address },
+          replyTo: viaPlat ? undefined : sender.address,
+          to: m.toEmail,
+          subject: m.subject,
+          text,
+          html: brandedHtml(text, {
+            subject: m.subject,
+            sender: viaPlat ? (org?.name ?? BRAND_NAME) : sender.senderName,
+            platform: viaPlat || isPlatformOrg,
+          }),
+          headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
+          attachments:
+            m.kind === "signature_faite" && doc?.pdf
+              ? [
+                  {
+                    filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"),
+                    content: Buffer.from(doc.pdf),
+                    contentType: "application/pdf",
+                  },
+                ]
+              : att?.content
+                ? [{ filename: att.fileName, content: Buffer.from(att.content), contentType: att.mime }]
+                : undefined,
+        });
+        // Un code de signature, un lien d'invitation ou de nouveau mot de passe ne restent pas lisibles en base une fois envoyés.
+        const scrub = ALWAYS_SCRUBBED.includes(m.kind)
+          ? { text: SCRUBBED_TEXT }
+          : logTransport()
+            ? {}
+            : m.kind === "signature_code"
+              ? { subject: "Votre code de signature", text: "(code masqué après envoi)" }
+              : m.kind === "invitation" || m.kind === "inscription"
+                ? { text: SCRUBBED_TEXT }
+                : {};
+        done.add(m.id);
+        await dbx
+          .update(schema.emailOutbox)
+          .set({
+            status: "envoye",
+            sentAt: new Date(),
+            attempts: m.attempts + 1,
+            lastError: null,
+            nextAttemptAt: null,
+            ...scrub,
+          })
+          .where(eq(schema.emailOutbox.id, m.id));
+        sent++;
+      } catch (e) {
+        const attempts = m.attempts + 1;
+        done.add(m.id);
+        const final = attempts >= MAX_ATTEMPTS;
+        await dbx
+          .update(schema.emailOutbox)
+          .set({
+            attempts,
+            lastError: explain(e),
+            status: final ? "echec" : "en_attente",
+            nextAttemptAt: final ? null : nextAttempt(attempts, now),
+            ...(final && ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT } : {}),
+          })
+          .where(eq(schema.emailOutbox.id, m.id));
+        failed++;
+        if ((e as { code?: string }).code === "EAUTH") {
+          // Boîte de la plateforme refusée : on n'abîme pas l'état de la boîte du restaurant ; l'exploitant voit l'échec dans sa console.
+          if (!viaPlat && own)
+            await dbx
+              .update(schema.integrationConnections)
+              .set({ status: "error", lastError: explain(e) })
+              .where(eq(schema.integrationConnections.id, own.c.id));
+          break;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("[mail] envoi", e);
+  }
+  // E-mails réservés mais pas tentés (identification refusée, erreur imprévue) : libérés tout de suite, sans attendre la fin de la réservation.
+  for (const m of claimed.filter((x) => !done.has(x.id))) {
+    try {
+      await dbx
+        .update(schema.emailOutbox)
+        .set({ nextAttemptAt: m.nextAttemptAt })
+        .where(
+          and(
+            eq(schema.emailOutbox.id, m.id),
+            eq(schema.emailOutbox.status, "en_attente"),
+            eq(schema.emailOutbox.attempts, m.attempts),
+            eq(schema.emailOutbox.nextAttemptAt, lease),
+          ),
+        );
+    } catch (e) {
+      console.error("[mail] libération", e);
+    }
+  }
+  return { sent, failed };
+}
+
+/**
+ * Liens de nouveau mot de passe de la plateforme restés en file plus de 2 heures (boîte coupée, Gmail injoignable) : le lien
+ * a expiré, l'e-mail passe en échec et son texte est effacé. Appelé par le planificateur (deliverAllPending).
+ */
+export async function scrubExpiredLinks(dbx: DB = defaultDb, now = new Date()): Promise<number> {
+  const o = schema.emailOutbox;
+  const rows = await dbx
+    .update(o)
+    .set({
+      status: "echec",
+      text: SCRUBBED_TEXT,
+      nextAttemptAt: null,
+      lastError: "Lien expiré avant l'envoi : la personne doit refaire une demande.",
+    })
+    .where(
+      and(
+        inArray(o.kind, [...ALWAYS_SCRUBBED]),
+        eq(o.status, "en_attente"),
+        lt(o.createdAt, new Date(now.getTime() - 2 * 3_600_000)),
+      ),
+    )
+    .returning({ id: o.id });
+  return rows.length;
+}
+
+/**
+ * Pièces jointes (rapports programmés) : contenu vidé dès qu'aucun e-mail lié n'est en attente, et au plus tard 7 jours après
+ * leur création. La ligne reste (nom, taille) ; un renvoi part sans la pièce jointe, avec la mention « PDF disponible dans ALTAIR ».
+ */
+export async function purgeSentAttachments(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const a = schema.emailAttachments;
+  const rows = await dbx
+    .update(a)
+    .set({ content: null })
+    .where(
+      and(
+        sql`${a.content} IS NOT NULL`,
+        or(
+          sql`NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = ${a.id} AND o.status = 'en_attente')`,
+          lt(a.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
+        ),
+      ),
+    )
+    .returning({ id: a.id });
+  return rows.length;
+}
+
+/** Relance des e-mails restés en file (planificateur) : organisations avec des e-mails en attente de moins de 7 jours. */
+export async function deliverAllPending(
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<{ sent: number; failed: number }> {
+  const o = schema.emailOutbox;
+  await scrubExpiredLinks(dbx, now);
+  const orgs = await dbx
+    .selectDistinct({ id: o.organizationId })
+    .from(o)
+    .where(
+      and(
+        eq(o.status, "en_attente"),
+        lt(o.attempts, MAX_ATTEMPTS),
+        or(isNull(o.nextAttemptAt), lte(o.nextAttemptAt, now)),
+        sql`${o.createdAt} > now() - interval '7 days'`,
+      ),
+    );
+  let sent = 0,
+    failed = 0;
+  for (const { id } of orgs) {
+    for (let i = 0; i < 10; i++) {
+      const r = await deliverOutbox(id, dbx, now);
+      sent += r.sent;
+      failed += r.failed;
+      if (r.sent < 50) break;
+    }
+  }
+  try {
+    await purgeSentAttachments(now, dbx);
+  } catch (e) {
+    console.error("[mail] purge des pièces jointes", e);
+  }
+  return { sent, failed };
+}
+
+/**
+ * Remet en file des e-mails en échec (un seul, ou tous ceux des 7 derniers jours) puis les envoie.
+ * Refusé tant que la boîte n'est pas connectée ; les codes de signature et les e-mails de test ne sont pas renvoyés.
+ */
+export async function retryFailedMails(
+  ctx: AccessContext,
+  mailId: string | null,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  assertPermission(ctx, "connect.manage");
+  if (!(await activeMailConfig(ctx.organizationId, dbx)))
+    throw new MailError("La boîte d'envoi n'est pas connectée : enregistrez-la et testez-la d'abord.");
+  const o = schema.emailOutbox;
+  const ids = await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .update(o)
+      .set({ status: "en_attente", attempts: 0, nextAttemptAt: null, lastError: null })
+      .where(
+        and(
+          eq(o.organizationId, ctx.organizationId),
+          eq(o.status, "echec"),
+          notInArray(o.kind, NOT_RESENDABLE),
+          gt(o.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
+          mailId ? eq(o.id, mailId) : undefined,
+        ),
+      )
+      .returning({ id: o.id });
+    if (!rows.length)
+      throw new MailError(mailId ? "Cet e-mail ne peut plus être renvoyé." : "Aucun e-mail en échec à renvoyer.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "mail.retry",
+      entityType: "email_outbox",
+      entityId: mailId,
+      after: { count: rows.length },
+    });
+    return rows.map((r) => r.id);
+  });
+  const r = await deliverOutbox(ctx.organizationId, dbx, now);
+  return { requeued: ids.length, ...r };
+}
+
+/** Un e-mail en échec peut-il être renvoyé depuis la page (moins de 7 jours, type renvoyable) ? */
+export const canResend = (m: { status: string; kind: string; createdAt: Date }, now = new Date()) =>
+  m.status === "echec" && !NOT_RESENDABLE.includes(m.kind) && now.getTime() - m.createdAt.getTime() < 7 * 86_400_000;
+
+/** Derniers e-mails (page des réglages). */
+export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  return dbx
+    .select({
+      id: schema.emailOutbox.id,
+      kind: schema.emailOutbox.kind,
+      to: schema.emailOutbox.toEmail,
+      subject: schema.emailOutbox.subject,
+      status: schema.emailOutbox.status,
+      lastError: schema.emailOutbox.lastError,
+      createdAt: schema.emailOutbox.createdAt,
+      sentAt: schema.emailOutbox.sentAt,
+      attempts: schema.emailOutbox.attempts,
+      nextAttemptAt: schema.emailOutbox.nextAttemptAt,
+    })
+    .from(schema.emailOutbox)
+    .where(eq(schema.emailOutbox.organizationId, ctx.organizationId))
+    .orderBy(desc(schema.emailOutbox.createdAt))
+    .limit(30);
+}

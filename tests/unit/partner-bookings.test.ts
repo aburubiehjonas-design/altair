@@ -3,8 +3,22 @@ import { planPartnerAction } from "@/lib/reservations/partners";
 import { parsePartnerBookingsCsv, PARTNER_CSV_EXAMPLE } from "@/lib/imports/partner-bookings-csv";
 import { mockBookings, partnerAdapter, partnerUnavailableReason } from "@/lib/integrations/booking-partners";
 
-const b = (o: Partial<{ state: "confirmee" | "en_attente" | "annulee" | "no_show"; day: string; time: string; covers: number }> = {}) => ({ state: "confirmee" as const, day: "2026-12-05", time: "20:00", covers: 4, ...o });
-const ex = (status: string, o: Partial<{ day: string; time: string; covers: number }> = {}) => ({ id: "x", status, day: "2026-12-05", time: "20:00", covers: 4, ...o });
+const b = (
+  o: Partial<{
+    state: "confirmee" | "en_attente" | "annulee" | "no_show";
+    day: string;
+    time: string;
+    covers: number;
+  }> = {},
+) => ({ state: "confirmee" as const, day: "2026-12-05", time: "20:00", covers: 4, ...o });
+const ex = (status: string, o: Partial<{ day: string; time: string; covers: number }> = {}) => ({
+  id: "x",
+  status,
+  day: "2026-12-05",
+  time: "20:00",
+  covers: 4,
+  ...o,
+});
 
 describe("rapprochement des réservations des plateformes", () => {
   it("création, sauf si déjà annulée", () => {
@@ -30,19 +44,34 @@ describe("fichier de secours (format pivot)", () => {
   it("lit l'exemple", () => {
     const r = parsePartnerBookingsCsv(PARTNER_CSV_EXAMPLE);
     expect(r.errors).toEqual([]);
-    expect(r.rows.map((x) => [x.partner, x.externalRef, x.state, x.covers])).toEqual([["thefork", "TF-48213", "confirmee", 4], ["opentable", "OT-9921", "annulee", 2]]);
+    expect(r.rows.map((x) => [x.partner, x.externalRef, x.state, x.covers])).toEqual([
+      ["thefork", "TF-48213", "confirmee", 4],
+      ["opentable", "OT-9921", "annulee", 2],
+    ]);
   });
   it("accepte JJ/MM/AAAA, 20h30 et les alias d'en-têtes", () => {
-    const r = parsePartnerBookingsCsv("Plateforme,Référence,Date,Heure,Personnes,Nom\nLaFourchette,A1,05/12/2026,20h30,3,Durand\ngoogle,G-2,2026-12-06,12:00,2,Petit\n");
+    const r = parsePartnerBookingsCsv(
+      "Plateforme,Référence,Date,Heure,Personnes,Nom\nLaFourchette,A1,05/12/2026,20h30,3,Durand\ngoogle,G-2,2026-12-06,12:00,2,Petit\n",
+    );
     expect(r.errors).toEqual([]);
-    expect(r.rows[0]).toMatchObject({ partner: "thefork", day: "2026-12-05", time: "20:30", covers: 3, state: "confirmee" });
+    expect(r.rows[0]).toMatchObject({
+      partner: "thefork",
+      day: "2026-12-05",
+      time: "20:30",
+      covers: 3,
+      state: "confirmee",
+    });
     expect(r.rows[1]!.partner).toBe("google");
   });
   it("tout ou rien : une erreur refuse le fichier", () => {
-    const r = parsePartnerBookingsCsv("plateforme;reference;date;heure;couverts;nom\nthefork;A1;2026-12-05;20:00;2;Durand\nzenchef;B;2026-12-05;20:00;2;X\nthefork;A1;2026-12-05;21:00;2;Y\nthefork;C;2026-02-30;20:00;2;Z\n");
+    const r = parsePartnerBookingsCsv(
+      "plateforme;reference;date;heure;couverts;nom\nthefork;A1;2026-12-05;20:00;2;Durand\nzenchef;B;2026-12-05;20:00;2;X\nthefork;A1;2026-12-05;21:00;2;Y\nthefork;C;2026-02-30;20:00;2;Z\n",
+    );
     expect(r.rows).toEqual([]);
     expect(r.errors.map((e) => e.line)).toEqual([3, 4, 5]);
-    expect(parsePartnerBookingsCsv("plateforme;reference\nthefork;A\n").errors.some((e) => e.column === "date")).toBe(true);
+    expect(parsePartnerBookingsCsv("plateforme;reference\nthefork;A\n").errors.some((e) => e.column === "date")).toBe(
+      true,
+    );
   });
 });
 

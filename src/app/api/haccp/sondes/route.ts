@@ -1,9 +1,13 @@
 import { bearerToken } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
-import { ingestSensorReading, SensorAuthError } from "@/lib/services/haccp-sensors";
+import { ingestSensorReading, SensorAuthError } from "@/lib/services/haccp/haccp-sensors";
 
 export const dynamic = "force-dynamic";
-const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8" };
+const headers = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Type": "application/json; charset=utf-8",
+};
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
 
 /**
@@ -17,11 +21,19 @@ export async function POST(req: Request) {
   const len = Number(req.headers.get("content-length") ?? "0");
   if (len > 4096) return json(413, { error: "Corps trop volumineux." });
   let body: { temperature?: unknown; measuredAt?: unknown };
-  try { body = (await req.json()) as typeof body; } catch { return json(400, { error: "Corps JSON attendu : { \"temperature\": \"3.4\" }." }); }
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return json(400, { error: 'Corps JSON attendu : { "temperature": "3.4" }.' });
+  }
   if (!body || typeof body !== "object") return json(400, { error: "Corps JSON attendu." });
   try {
     const r = await ingestSensorReading(token, { temperature: body.temperature, measuredAt: body.measuredAt });
-    return json(r.stored ? 201 : 202, { stored: r.stored, conform: r.conform, correctiveActionOpened: !!r.correctiveActionId });
+    return json(r.stored ? 201 : 202, {
+      stored: r.stored,
+      conform: r.conform,
+      correctiveActionOpened: !!r.correctiveActionId,
+    });
   } catch (e) {
     if (e instanceof SensorAuthError) return json(401, { error: e.message });
     if (e instanceof HaccpError) return json(400, { error: e.message });

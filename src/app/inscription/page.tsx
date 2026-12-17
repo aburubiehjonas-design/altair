@@ -3,11 +3,14 @@ import Link from "next/link";
 import { requestNow } from "@/lib/request-now";
 import { redirect } from "next/navigation";
 import { currentSession, requestMeta } from "@/lib/auth/session";
-import { UNAVAILABLE_MESSAGE, formStamp, signupAvailability } from "@/lib/services/signup";
+import { UNAVAILABLE_MESSAGE, formStamp, signupAvailability } from "@/lib/services/account/signup";
 import { AuthShell } from "./shell";
 import { SignupForm } from "./signup-form";
 
-export const metadata: Metadata = { title: "Créer un compte", description: "Créez le compte ALTAIR de votre restaurant." };
+export const metadata: Metadata = {
+  title: "Créer un compte",
+  description: "Créez le compte ALTAIR de votre restaurant.",
+};
 export const dynamic = "force-dynamic";
 
 export default async function SignupPage() {
@@ -17,11 +20,15 @@ export default async function SignupPage() {
   const { ip } = await requestMeta();
   return (
     <AuthShell subtitle="Créer le compte de mon restaurant" wide>
-      {avail.open ? <SignupForm stamp={formStamp(requestNow().getTime(), ip)} /> : (
+      {avail.open ? (
+        <SignupForm stamp={formStamp(requestNow().getTime(), ip)} />
+      ) : (
         <div role="status" className="space-y-3 text-sm" data-signup-unavailable>
           <p>{UNAVAILABLE_MESSAGE[avail.reason]}</p>
           <p className="text-muted">Aucun compte n&apos;a été créé et aucune information n&apos;a été enregistrée.</p>
-          <Link href="/login" className="text-accent hover:underline">Retour à la connexion</Link>
+          <Link href="/login" className="text-accent hover:underline">
+            Retour à la connexion
+          </Link>
         </div>
       )}
     </AuthShell>

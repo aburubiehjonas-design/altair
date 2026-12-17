@@ -3,7 +3,10 @@
  * de la requête. Une variable vide compte comme absente : en production docker-compose passe `APP_URL=""` quand elle
  * n'est pas réglée, ce qui donnait des liens relatifs (« /tablette?code=… ») inutilisables dans un QR code.
  */
-export function publicOrigin(h: { get(name: string): string | null }, env: Record<string, string | undefined> = process.env): string {
+export function publicOrigin(
+  h: { get(name: string): string | null },
+  env: Record<string, string | undefined> = process.env,
+): string {
   const app = env.APP_URL?.trim().replace(/\/$/, "");
   if (app) return app;
   const domain = env.ALTAIR_DOMAIN?.trim();

@@ -2,12 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { D } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
-import { cancelLoss, recordLoss } from "@/lib/services/products";
-import { addExpiryLot } from "@/lib/services/stock-expiry";
-import { lotsSettledByLoss } from "@/lib/services/stock-expiry-auto";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { cancelLoss, recordLoss } from "@/lib/services/purchasing/products";
+import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
+import { lotsSettledByLoss } from "@/lib/services/haccp/stock-expiry-auto";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -15,7 +15,11 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, beurre: string, l1: string, l2: string, l3: string, l4: string;
 const L = schema.stockExpiryLots;
 const lot = async (id: string) => (await db.select().from(L).where(eq(L.id, id)))[0]!;
-const audits = (action: string) => db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, action), eq(schema.auditLog.organizationId, A.ctx.organizationId)));
+const audits = (action: string) =>
+  db
+    .select()
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, action), eq(schema.auditLog.organizationId, A.ctx.organizationId)));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -24,8 +28,23 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Lots SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Lots Paris" })).id;
   const sup = (await createSupplier(A.ctx, { name: "Crémerie" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F1", invoiceDate: "2026-10-28",
-    lines: [{ label: "Beurre", category: "food", quantity: "10", unit: "kg", unitPriceHt: "8.00", vatRate: "5,5", trackPrice: true }] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "F1",
+    invoiceDate: "2026-10-28",
+    lines: [
+      {
+        label: "Beurre",
+        category: "food",
+        quantity: "10",
+        unit: "kg",
+        unitPriceHt: "8.00",
+        vatRate: "5,5",
+        trackPrice: true,
+      },
+    ],
+  });
   beurre = (await listItems(A.ctx)).find((i) => i.name === "Beurre")!.id;
   const add = async (expiresOn: string, receivedOn: string, quantity: string, kind: "dlc" | "ddm" = "dlc") =>
     (await addExpiryLot(A.ctx, { establishmentId: est, itemId: beurre, kind, expiresOn, receivedOn, quantity })).id;
@@ -34,7 +53,9 @@ beforeAll(async () => {
   l3 = await add("2026-12-20", "2026-11-15", "5");
   l4 = await add("2026-12-28", "2026-11-27", "6");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Perte « péremption » : clôture automatique des lots périmés", () => {
   it("règle pure : seuls les lots périmés, du plus ancien, à hauteur de la quantité ; DDM du jour pas encore périmée", () => {
@@ -44,13 +65,23 @@ describe("Perte « péremption » : clôture automatique des lots périmés", ()
       { kind: "ddm", expiresOn: "2026-11-21", receivedOn: "2026-11-01", quantity: "9" },
     ];
     expect(lotsSettledByLoss(lots, new D("2"), "2026-11-21").map((l) => l.expiresOn)).toEqual(["2026-11-10"]);
-    expect(lotsSettledByLoss(lots, new D("5"), "2026-11-21").map((l) => l.expiresOn)).toEqual(["2026-11-10", "2026-11-20"]);
+    expect(lotsSettledByLoss(lots, new D("5"), "2026-11-21").map((l) => l.expiresOn)).toEqual([
+      "2026-11-10",
+      "2026-11-20",
+    ]);
     expect(lotsSettledByLoss(lots, new D("50"), "2026-11-21")).toHaveLength(2);
     expect(lotsSettledByLoss(lots, new D("5"), "2026-11-09")).toEqual([]);
   });
 
   it("la perte clôt les lots qu'elle solde ; son annulation les rouvre ; un autre motif ne clôt rien", async () => {
-    const loss = await recordLoss(A.ctx, { establishmentId: est, itemId: beurre, lossDate: "2026-11-21", quantity: "5", unit: "kg", reason: "peremption" });
+    const loss = await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: beurre,
+      lossDate: "2026-11-21",
+      quantity: "5",
+      unit: "kg",
+      reason: "peremption",
+    });
     expect([...loss.closedLots].sort()).toEqual([l1, l2].sort());
     expect(await lot(l1)).toMatchObject({ closedReason: "perte", lossId: loss.id });
     expect((await lot(l3)).closedAt).toBeNull();
@@ -64,7 +95,14 @@ describe("Perte « péremption » : clôture automatique des lots périmés", ()
     expect((await lot(l2)).closedAt).toBeNull();
     expect((await audits("stock.expiry_lot.reopen")).length).toBe(2);
 
-    const casse = await recordLoss(A.ctx, { establishmentId: est, itemId: beurre, lossDate: "2026-11-21", quantity: "5", unit: "kg", reason: "casse" });
+    const casse = await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: beurre,
+      lossDate: "2026-11-21",
+      quantity: "5",
+      unit: "kg",
+      reason: "casse",
+    });
     expect(casse.closedLots).toEqual([]);
     await cancelLoss(A.ctx, casse.id, "test");
   });

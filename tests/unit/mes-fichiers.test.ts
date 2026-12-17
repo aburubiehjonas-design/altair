@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { chunkCount, frSize, guessKind, isFileKind, kindLabel, searchKey, titleFromFileName, CHUNK_BYTES, MAX_FILE_BYTES } from "@/lib/fichiers/rules";
+import {
+  chunkCount,
+  frSize,
+  guessKind,
+  isFileKind,
+  kindLabel,
+  searchKey,
+  titleFromFileName,
+  CHUNK_BYTES,
+  MAX_FILE_BYTES,
+} from "@/lib/fichiers/rules";
 
 describe("Mes fichiers : règles", () => {
   it("titre tiré du nom du fichier, type deviné d'après le nom", () => {

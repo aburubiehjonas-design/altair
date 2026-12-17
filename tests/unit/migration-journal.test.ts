@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest";
  * de test neuve les applique toutes.
  */
 describe("journal des migrations", () => {
-  const entries = (JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: { idx: number; tag: string; when: number }[] }).entries;
+  const entries = (
+    JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as {
+      entries: { idx: number; tag: string; when: number }[];
+    }
+  ).entries;
 
   it("numéros consécutifs", () => {
     entries.forEach((e, i) => expect(e.idx).toBe(i));
@@ -17,7 +21,10 @@ describe("journal des migrations", () => {
   it("horodatages strictement croissants (sinon la migration est ignorée en production)", () => {
     let max = 0;
     const late: string[] = [];
-    for (const e of entries) { if (e.when <= max) late.push(e.tag); max = Math.max(max, e.when); }
+    for (const e of entries) {
+      if (e.when <= max) late.push(e.tag);
+      max = Math.max(max, e.when);
+    }
     expect(late).toEqual([]);
   });
 });

@@ -1,6 +1,14 @@
 "use client";
 import { useActionState, useState } from "react";
-import { createCompanyAction, createEstablishmentAction, createHoldingAction, deleteHoldingAction, updateCompanyAction, updateEstablishmentAction, type AdminState } from "./actions";
+import {
+  createCompanyAction,
+  createEstablishmentAction,
+  createHoldingAction,
+  deleteHoldingAction,
+  updateCompanyAction,
+  updateEstablishmentAction,
+  type AdminState,
+} from "./actions";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
@@ -12,10 +20,22 @@ import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: AdminState = { status: "idle", message: null };
 function Result({ s }: { s: AdminState }) {
-  return <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+  return (
+    <div aria-live="polite">
+      {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+    </div>
+  );
 }
 
-type CompanyValues = { legalName?: string; legalForm?: string | null; siren?: string | null; vatNumber?: string | null; representativeName?: string | null; representativeTitle?: string | null; registeredAddress?: string | null };
+type CompanyValues = {
+  legalName?: string;
+  legalForm?: string | null;
+  siren?: string | null;
+  vatNumber?: string | null;
+  representativeName?: string | null;
+  representativeTitle?: string | null;
+  registeredAddress?: string | null;
+};
 
 /** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.282). */
 function CompanyFields({ prefix, values = {} }: { prefix: string; values?: CompanyValues }) {
@@ -23,22 +43,95 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
     <>
       <div className="rounded-xl border border-accent/25 bg-accent-soft/30 p-3">
         <Label htmlFor={`${prefix}-lookup`}>SIRET ou SIREN</Label>
-        <Input id={`${prefix}-lookup`} inputMode="numeric" autoComplete="off" placeholder="Ex. 552 032 534 00646" data-siret-lookup />
-        <SiretAutofill inputId={`${prefix}-lookup`} allowSiren fill={{ legalName: `${prefix}-name`, legalForm: `${prefix}-form`, siren: `${prefix}-siren`, vatNumber: `${prefix}-vat`,
-          representativeName: `${prefix}-rep`, representativeTitle: `${prefix}-rep-title`, registeredAddress: `${prefix}-seat` }} />
+        <Input
+          id={`${prefix}-lookup`}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Ex. 552 032 534 00646"
+          data-siret-lookup
+        />
+        <SiretAutofill
+          inputId={`${prefix}-lookup`}
+          allowSiren
+          fill={{
+            legalName: `${prefix}-name`,
+            legalForm: `${prefix}-form`,
+            siren: `${prefix}-siren`,
+            vatNumber: `${prefix}-vat`,
+            representativeName: `${prefix}-rep`,
+            representativeTitle: `${prefix}-rep-title`,
+            registeredAddress: `${prefix}-seat`,
+          }}
+        />
       </div>
-      <div><Label htmlFor={`${prefix}-name`} required>Raison sociale</Label><Input id={`${prefix}-name`} name="legalName" required defaultValue={values.legalName ?? ""} /></div>
+      <div>
+        <Label htmlFor={`${prefix}-name`} required>
+          Raison sociale
+        </Label>
+        <Input id={`${prefix}-name`} name="legalName" required defaultValue={values.legalName ?? ""} />
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor={`${prefix}-form`}>Forme juridique</Label><Input id={`${prefix}-form`} name="legalForm" placeholder="SAS, SARL…" defaultValue={values.legalForm ?? ""} /></div>
-        <div><Label htmlFor={`${prefix}-siren`}>SIREN</Label><Input id={`${prefix}-siren`} name="siren" inputMode="numeric" placeholder="9 chiffres" defaultValue={values.siren ?? ""} /></div>
+        <div>
+          <Label htmlFor={`${prefix}-form`}>Forme juridique</Label>
+          <Input
+            id={`${prefix}-form`}
+            name="legalForm"
+            placeholder="SAS, SARL…"
+            defaultValue={values.legalForm ?? ""}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-siren`}>SIREN</Label>
+          <Input
+            id={`${prefix}-siren`}
+            name="siren"
+            inputMode="numeric"
+            placeholder="9 chiffres"
+            defaultValue={values.siren ?? ""}
+          />
+        </div>
       </div>
-      <div><Label htmlFor={`${prefix}-vat`}>TVA intracommunautaire</Label><Input id={`${prefix}-vat`} name="vatNumber" placeholder="Ex. FR12345678901" defaultValue={values.vatNumber ?? ""} /></div>
+      <div>
+        <Label htmlFor={`${prefix}-vat`}>TVA intracommunautaire</Label>
+        <Input
+          id={`${prefix}-vat`}
+          name="vatNumber"
+          placeholder="Ex. FR12345678901"
+          defaultValue={values.vatNumber ?? ""}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor={`${prefix}-rep`}>Représentant légal</Label><Input id={`${prefix}-rep`} name="representativeName" placeholder="Prénom NOM" defaultValue={values.representativeName ?? ""} /></div>
-        <div><Label htmlFor={`${prefix}-rep-title`}>Qualité</Label><Input id={`${prefix}-rep-title`} name="representativeTitle" placeholder="Gérant, Président…" defaultValue={values.representativeTitle ?? ""} /></div>
+        <div>
+          <Label htmlFor={`${prefix}-rep`}>Représentant légal</Label>
+          <Input
+            id={`${prefix}-rep`}
+            name="representativeName"
+            placeholder="Prénom NOM"
+            defaultValue={values.representativeName ?? ""}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-rep-title`}>Qualité</Label>
+          <Input
+            id={`${prefix}-rep-title`}
+            name="representativeTitle"
+            placeholder="Gérant, Président…"
+            defaultValue={values.representativeTitle ?? ""}
+          />
+        </div>
       </div>
-      <div><Label htmlFor={`${prefix}-seat`}>Siège social</Label><AddressField id={`${prefix}-seat`} name="registeredAddress" kind="address" oneLine defaultValue={values.registeredAddress ?? ""}
-        placeholder="Tapez l'adresse du siège : choisissez-la dans la liste" lookup={lookupStructureAddressAction} /></div>
+      <div>
+        <Label htmlFor={`${prefix}-seat`}>Siège social</Label>
+        <AddressField
+          id={`${prefix}-seat`}
+          name="registeredAddress"
+          kind="address"
+          oneLine
+          defaultValue={values.registeredAddress ?? ""}
+          placeholder="Tapez l'adresse du siège : choisissez-la dans la liste"
+          lookup={lookupStructureAddressAction}
+        />
+      </div>
     </>
   );
 }
@@ -49,8 +142,12 @@ export function CompanyForm() {
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <CompanyFields prefix="c" />
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isHolding" className="h-4 w-4 shrink-0" /> Société holding</label>
-      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>Créer la société</Button>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isHolding" className="h-4 w-4 shrink-0" /> Société holding
+      </label>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        Créer la société
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -64,7 +161,9 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
       <input type="hidden" name="companyId" value={company.id} />
       <CompanyFields prefix={`ce-${company.id.slice(0, 8)}`} values={company} />
-      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la société"}</Button>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer la société"}
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -76,19 +175,62 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
-      <div><Label htmlFor="e-co" required>Société exploitante</Label><Select id="e-co" name="companyId">{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
+      <div>
+        <Label htmlFor="e-co" required>
+          Société exploitante
+        </Label>
+        <Select id="e-co" name="companyId">
+          {companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.legalName}
+            </option>
+          ))}
+        </Select>
+      </div>
       <IdentityFields prefix="e" />
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="e-name" required>Nom</Label><Input id="e-name" name="name" required /></div>
-        <div><Label htmlFor="e-kind">Type</Label><Select id="e-kind" name="kind"><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
+        <div>
+          <Label htmlFor="e-name" required>
+            Nom
+          </Label>
+          <Input id="e-name" name="name" required />
+        </div>
+        <div>
+          <Label htmlFor="e-kind">Type</Label>
+          <Select id="e-kind" name="kind">
+            <option value="restaurant">Restaurant</option>
+            <option value="brasserie">Brasserie</option>
+            <option value="cafe">Café</option>
+            <option value="bar">Bar</option>
+            <option value="autre">Autre</option>
+          </Select>
+        </div>
       </div>
-      <div><Label htmlFor="e-addr">Adresse</Label><AddressField id="e-addr" name="addressLine" kind="address" defaultValue=""
-        fill={{ postalCode: "e-cp", city: "e-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" lookup={lookupStructureAddressAction} /></div>
+      <div>
+        <Label htmlFor="e-addr">Adresse</Label>
+        <AddressField
+          id="e-addr"
+          name="addressLine"
+          kind="address"
+          defaultValue=""
+          fill={{ postalCode: "e-cp", city: "e-city" }}
+          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          lookup={lookupStructureAddressAction}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="e-cp">Code postal</Label><Input id="e-cp" name="postalCode" /></div>
-        <div><Label htmlFor="e-city">Ville</Label><Input id="e-city" name="city" /></div>
+        <div>
+          <Label htmlFor="e-cp">Code postal</Label>
+          <Input id="e-cp" name="postalCode" />
+        </div>
+        <div>
+          <Label htmlFor="e-city">Ville</Label>
+          <Input id="e-city" name="city" />
+        </div>
       </div>
-      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>Créer l&apos;établissement</Button>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        Créer l&apos;établissement
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -101,11 +243,40 @@ export function HoldingForm({ companies }: { companies: { id: string; legalName:
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><Label htmlFor="h-p" required>Société détentrice</Label><Select id="h-p" name="parentCompanyId">{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
-        <div><Label htmlFor="h-c" required>Société détenue</Label><Select id="h-c" name="childCompanyId" defaultValue={companies[1]?.id}>{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
+        <div>
+          <Label htmlFor="h-p" required>
+            Société détentrice
+          </Label>
+          <Select id="h-p" name="parentCompanyId">
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.legalName}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="h-c" required>
+            Société détenue
+          </Label>
+          <Select id="h-c" name="childCompanyId" defaultValue={companies[1]?.id}>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.legalName}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
-      <div><Label htmlFor="h-pct" required>Pourcentage de détention</Label><Input id="h-pct" name="ownershipPct" inputMode="decimal" placeholder="Ex. 51" /></div>
-      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>Enregistrer la participation</Button>
+      <div>
+        <Label htmlFor="h-pct" required>
+          Pourcentage de détention
+        </Label>
+        <Input id="h-pct" name="ownershipPct" inputMode="decimal" placeholder="Ex. 51" />
+      </div>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        Enregistrer la participation
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -116,10 +287,20 @@ export function DeleteHoldingButton({ id, label }: { id: string; label: string }
   const [s, a, p] = useActionState(deleteHoldingAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="inline" data-delete-holding={label}
-      onSubmit={(e) => confirmSubmit(e, `Retirer la participation : ${label} ?`, aSubmit)}>
+    <form
+      action={a}
+      className="inline"
+      data-delete-holding={label}
+      onSubmit={(e) => confirmSubmit(e, `Retirer la participation : ${label} ?`, aSubmit)}
+    >
       <input type="hidden" name="holdingId" value={id} />
-      <button type="submit" disabled={p} className="ml-1.5 inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold text-danger hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50">{p ? "Retrait…" : "Retirer"}</button>
+      <button
+        type="submit"
+        disabled={p}
+        className="ml-1.5 inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold text-danger hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {p ? "Retrait…" : "Retirer"}
+      </button>
       {s.status === "error" && <Result s={s} />}
     </form>
   );
@@ -131,40 +312,87 @@ type Identity = { siret?: string | null; apeCode?: string | null; idcc?: string 
 export function IdentityFields({ prefix, values = {} }: { prefix: string; values?: Identity }) {
   const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
   const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
-  const [other, setOther] = useState(known ? "" : values.idcc ?? "");
+  const [other, setOther] = useState(known ? "" : (values.idcc ?? ""));
   return (
     <fieldset className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4" data-identity-fields>
       <legend className="float-left w-full p-0 text-sm font-semibold text-fg">Identité de l&apos;établissement</legend>
       <div className="clear-both grid gap-3 pt-1 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${prefix}-siret`}>SIRET</Label>
-          <Input id={`${prefix}-siret`} name="siret" inputMode="numeric" placeholder="14 chiffres" defaultValue={values.siret ?? ""} />
+          <Input
+            id={`${prefix}-siret`}
+            name="siret"
+            inputMode="numeric"
+            placeholder="14 chiffres"
+            defaultValue={values.siret ?? ""}
+          />
         </div>
         <div>
           <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
-          <Input id={`${prefix}-ape`} name="apeCode" placeholder="Ex. 56.10A" list={`${prefix}-ape-list`} defaultValue={values.apeCode ?? ""} />
-          <datalist id={`${prefix}-ape-list`}>{COMMON_APE.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}</datalist>
+          <Input
+            id={`${prefix}-ape`}
+            name="apeCode"
+            placeholder="Ex. 56.10A"
+            list={`${prefix}-ape-list`}
+            defaultValue={values.apeCode ?? ""}
+          />
+          <datalist id={`${prefix}-ape-list`}>
+            {COMMON_APE.map((a) => (
+              <option key={a.code} value={a.code}>
+                {a.label}
+              </option>
+            ))}
+          </datalist>
           <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
         </div>
       </div>
       <div className="-mt-2">
-        <SiretAutofill inputId={`${prefix}-siret`} onlyIfEmpty={["tradeName"]}
-          fill={{ tradeName: `${prefix}-name`, addressLine: `${prefix}-addr`, postalCode: `${prefix}-cp`, city: `${prefix}-city`, apeCode: `${prefix}-ape` }}
-          onFacts={(f) => { if (!f.idcc) return []; const k = IDCC_OPTIONS.some((o) => o.code === f.idcc); setChoice(k ? f.idcc : "autre"); if (!k) setOther(f.idcc); return ["convention collective"]; }} />
+        <SiretAutofill
+          inputId={`${prefix}-siret`}
+          onlyIfEmpty={["tradeName"]}
+          fill={{
+            tradeName: `${prefix}-name`,
+            addressLine: `${prefix}-addr`,
+            postalCode: `${prefix}-cp`,
+            city: `${prefix}-city`,
+            apeCode: `${prefix}-ape`,
+          }}
+          onFacts={(f) => {
+            if (!f.idcc) return [];
+            const k = IDCC_OPTIONS.some((o) => o.code === f.idcc);
+            setChoice(k ? f.idcc : "autre");
+            if (!k) setOther(f.idcc);
+            return ["convention collective"];
+          }}
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${prefix}-idcc`}>Convention collective</Label>
           <Select id={`${prefix}-idcc`} name="idccChoice" value={choice} onChange={(ev) => setChoice(ev.target.value)}>
             <option value="">Non renseignée</option>
-            {IDCC_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.label} (IDCC {o.code})</option>)}
+            {IDCC_OPTIONS.map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.label} (IDCC {o.code})
+              </option>
+            ))}
             <option value="autre">Autre (numéro IDCC)</option>
           </Select>
         </div>
         {choice === "autre" && (
           <div>
-            <Label htmlFor={`${prefix}-idcc-other`} required>Numéro IDCC</Label>
-            <Input id={`${prefix}-idcc-other`} name="idccOther" inputMode="numeric" maxLength={4} placeholder="4 chiffres" value={other} onChange={(ev) => setOther(ev.target.value)} />
+            <Label htmlFor={`${prefix}-idcc-other`} required>
+              Numéro IDCC
+            </Label>
+            <Input
+              id={`${prefix}-idcc-other`}
+              name="idccOther"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="4 chiffres"
+              value={other}
+              onChange={(ev) => setOther(ev.target.value)}
+            />
           </div>
         )}
       </div>
@@ -173,7 +401,16 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
   );
 }
 
-type EstablishmentValues = Identity & { id: string; name: string; kind: string; addressLine: string | null; postalCode: string | null; city: string | null; contactEmail?: string | null; contactPhone?: string | null };
+type EstablishmentValues = Identity & {
+  id: string;
+  name: string;
+  kind: string;
+  addressLine: string | null;
+  postalCode: string | null;
+  city: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+};
 
 export function EstablishmentEditForm({ establishment: e }: { establishment: EstablishmentValues }) {
   const [s, a, p] = useActionState(updateEstablishmentAction, init);
@@ -182,21 +419,59 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-establishment-edit>
       <input type="hidden" name="establishmentId" value={e.id} />
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="ee-name" required>Nom</Label><Input id="ee-name" name="name" required defaultValue={e.name} /></div>
-        <div><Label htmlFor="ee-kind">Type</Label><Select id="ee-kind" name="kind" defaultValue={e.kind}><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
+        <div>
+          <Label htmlFor="ee-name" required>
+            Nom
+          </Label>
+          <Input id="ee-name" name="name" required defaultValue={e.name} />
+        </div>
+        <div>
+          <Label htmlFor="ee-kind">Type</Label>
+          <Select id="ee-kind" name="kind" defaultValue={e.kind}>
+            <option value="restaurant">Restaurant</option>
+            <option value="brasserie">Brasserie</option>
+            <option value="cafe">Café</option>
+            <option value="bar">Bar</option>
+            <option value="autre">Autre</option>
+          </Select>
+        </div>
       </div>
-      <div><Label htmlFor="ee-addr">Adresse</Label><AddressField id="ee-addr" name="addressLine" kind="address" defaultValue={e.addressLine ?? ""}
-        fill={{ postalCode: "ee-cp", city: "ee-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" lookup={lookupStructureAddressAction} /></div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="ee-cp">Code postal</Label><Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} /></div>
-        <div><Label htmlFor="ee-city">Ville</Label><Input id="ee-city" name="city" defaultValue={e.city ?? ""} /></div>
+      <div>
+        <Label htmlFor="ee-addr">Adresse</Label>
+        <AddressField
+          id="ee-addr"
+          name="addressLine"
+          kind="address"
+          defaultValue={e.addressLine ?? ""}
+          fill={{ postalCode: "ee-cp", city: "ee-city" }}
+          placeholder="Tapez l'adresse : code postal et ville se remplissent"
+          lookup={lookupStructureAddressAction}
+        />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label><Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} /></div>
-        <div><Label htmlFor="ee-tel">Téléphone</Label><Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} /></div>
+        <div>
+          <Label htmlFor="ee-cp">Code postal</Label>
+          <Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor="ee-city">Ville</Label>
+          <Input id="ee-city" name="city" defaultValue={e.city ?? ""} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label>
+          <Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor="ee-tel">Téléphone</Label>
+          <Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} />
+        </div>
       </div>
       <IdentityFields prefix="ee" values={e} />
-      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer"}
+      </Button>
       <Result s={s} />
     </form>
   );

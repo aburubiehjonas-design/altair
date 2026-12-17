@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { buildSessions } from "@/lib/team/clock";
-import { assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, serviceMinutes, shiftRange, suggestReal } from "@/lib/team/emargement";
+import {
+  assignSessions,
+  emargementStatus,
+  initials,
+  kioskStatus,
+  offPlan,
+  realDuration,
+  serviceMinutes,
+  shiftRange,
+  suggestReal,
+} from "@/lib/team/emargement";
 
 const t = (hhmm: string, day = "2026-12-01") => new Date(`${day}T${hhmm}:00+01:00`);
-const S = (id: string, startTime: string, endTime: string, breakMinutes = 30) => ({ id, startTime, endTime, breakMinutes });
+const S = (id: string, startTime: string, endTime: string, breakMinutes = 30) => ({
+  id,
+  startTime,
+  endTime,
+  breakMinutes,
+});
 
 describe("Émargement : règles", () => {
   it("minutes de journée de service : après minuit compte après 24 h", () => {
@@ -37,7 +52,12 @@ describe("Émargement : règles", () => {
 
   it("rattache chaque période pointée au bon shift (coupure)", () => {
     const shifts = [S("m", "11:00", "15:00", 0), S("s", "18:00", "23:00", 0)];
-    const { sessions } = buildSessions([{ kind: "in", at: t("10:55") }, { kind: "out", at: t("15:05") }, { kind: "in", at: t("18:10") }, { kind: "out", at: t("23:20") }]);
+    const { sessions } = buildSessions([
+      { kind: "in", at: t("10:55") },
+      { kind: "out", at: t("15:05") },
+      { kind: "in", at: t("18:10") },
+      { kind: "out", at: t("23:20") },
+    ]);
     const r = assignSessions(shifts, sessions, t("23:30"));
     expect(r.byShift.get("m")).toHaveLength(1);
     expect(r.byShift.get("s")).toHaveLength(1);
@@ -46,9 +66,22 @@ describe("Émargement : règles", () => {
 
   it("heures réelles proposées : arrivée, départ, pause pointée ou à défaut prévue", () => {
     const shift = S("a", "11:00", "22:00", 30);
-    const noBreak = buildSessions([{ kind: "in", at: t("11:12") }, { kind: "out", at: t("22:03") }]).sessions;
-    expect(suggestReal(shift, noBreak)).toEqual({ start: "11:12", end: "22:03", breakMinutes: 30, breakClocked: false });
-    const withBreak = buildSessions([{ kind: "in", at: t("11:00") }, { kind: "break_start", at: t("15:00") }, { kind: "break_end", at: t("15:45") }, { kind: "out", at: t("22:00") }]).sessions;
+    const noBreak = buildSessions([
+      { kind: "in", at: t("11:12") },
+      { kind: "out", at: t("22:03") },
+    ]).sessions;
+    expect(suggestReal(shift, noBreak)).toEqual({
+      start: "11:12",
+      end: "22:03",
+      breakMinutes: 30,
+      breakClocked: false,
+    });
+    const withBreak = buildSessions([
+      { kind: "in", at: t("11:00") },
+      { kind: "break_start", at: t("15:00") },
+      { kind: "break_end", at: t("15:45") },
+      { kind: "out", at: t("22:00") },
+    ]).sessions;
     expect(suggestReal(shift, withBreak)).toMatchObject({ breakMinutes: 45, breakClocked: true });
     expect(suggestReal(shift, buildSessions([{ kind: "in", at: t("11:00") }]).sessions)).toBeNull();
     expect(suggestReal(shift, [])).toBeNull();

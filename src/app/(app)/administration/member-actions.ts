@@ -5,10 +5,21 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, transferOwnership, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
+import {
+  MemberError,
+  transferOwnership,
+  inviteMember,
+  memberResetLink,
+  removeMember,
+  resendInvite,
+  resetMemberPermissions,
+  applyJobProfile,
+  setMemberPermissions,
+  updateMember,
+} from "@/lib/services/account/members";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { verifyAuditChain } from "@/lib/services/audit-chain";
+import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -28,7 +39,8 @@ async function origin() {
 const scope = (f: FormData) => ({
   role: (str(f, "role") || "module") as "manager",
   moduleRoles: Object.fromEntries(MODULE_ROLES.map((d) => [d.code, str(f, `mr_${d.code}`) || "aucun"])),
-  allEstablishments: str(f, "scope") !== "restreint", establishmentIds: f.getAll("establishmentIds").map(String),
+  allEstablishments: str(f, "scope") !== "restreint",
+  establishmentIds: f.getAll("establishmentIds").map(String),
 });
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
@@ -37,17 +49,35 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
     revalidatePath("/administration");
-    if (!r.token) return { status: "success", message: r.reason === "shared_pending"
-      ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
-      : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
+    if (!r.token)
+      return {
+        status: "success",
+        message:
+          r.reason === "shared_pending"
+            ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
+            : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel.",
+      };
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    return { status: "success", message: r.emailed ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :" : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message: r.emailed
+        ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :"
+        : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
+      link: `${await origin()}/bienvenue#jeton=${r.token}`,
+      linkLabel: LINK_LABEL,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
-  try { await updateMember(s.ctx, str(f, "id"), scope(f)); } catch (e) { return fail(e); }
+  try {
+    await updateMember(s.ctx, str(f, "id"), scope(f));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/administration");
   return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
 }
@@ -58,13 +88,26 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
     const r = await resendInvite(s.ctx, str(f, "id"));
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     revalidatePath("/administration");
-    return { status: "success", message: r.emailed ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :" : "Nouveau lien (l'ancien ne fonctionne plus) :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message: r.emailed
+        ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :"
+        : "Nouveau lien (l'ancien ne fonctionne plus) :",
+      link: `${await origin()}/bienvenue#jeton=${r.token}`,
+      linkLabel: LINK_LABEL,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
-  try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await removeMember(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/administration");
   return { status: "success", message: "Membre supprimé." };
 }
@@ -72,7 +115,11 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
 /** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
 export async function transferOwnershipAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
-  try { await transferOwnership(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await transferOwnership(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   redirect("/login");
 }
 
@@ -80,8 +127,15 @@ export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormS
   const s = await requirePage("members.manage");
   try {
     const r = await memberResetLink(s.ctx, str(f, "id"));
-    return { status: "success", message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :", link: `${await origin()}/reinitialiser#jeton=${r.token}`, linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :" };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :",
+      link: `${await origin()}/reinitialiser#jeton=${r.token}`,
+      linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :",
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -90,8 +144,16 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
     revalidatePath("/administration");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
-    return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message:
+        !r.added.length && !r.removed.length
+          ? "Accès enregistrés : identiques à ceux du rôle."
+          : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function applyJobProfileAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -100,13 +162,22 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
     revalidatePath("/administration");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
-    return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function resetMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
-  try { await resetMemberPermissions(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await resetMemberPermissions(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/administration");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
   return { status: "success", message: "Accès ramenés à ceux du rôle." };
@@ -118,7 +189,15 @@ export async function verifyAuditChainAction(_p: FormState, _f: FormData): Promi
   try {
     const r = await verifyAuditChain(s.ctx);
     return r.ok
-      ? { status: "success", message: `Journal intègre : ${pluriel(r.lines, "ligne vérifiée")}, aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
-      : { status: "error", message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.` };
-  } catch (e) { return fail(e); }
+      ? {
+          status: "success",
+          message: `Journal intègre : ${pluriel(r.lines, "ligne vérifiée")}, aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}`,
+        }
+      : {
+          status: "error",
+          message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.`,
+        };
+  } catch (e) {
+    return fail(e);
+  }
 }

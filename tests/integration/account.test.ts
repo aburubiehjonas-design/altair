@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { login, getSession, THROTTLE_MAX_FAILURES } from "@/lib/services/auth";
+import { login, getSession, THROTTLE_MAX_FAILURES } from "@/lib/services/core/auth";
 import {
-  changePassword, beginTotpEnrollment, confirmTotpEnrollment, completeMfaLogin, disableTotp, regenerateRecoveryCodes, getSecurityStatus, revokeOtherSessions,
-} from "@/lib/services/account";
+  changePassword,
+  beginTotpEnrollment,
+  confirmTotpEnrollment,
+  completeMfaLogin,
+  disableTotp,
+  regenerateRecoveryCodes,
+  getSecurityStatus,
+  revokeOtherSessions,
+} from "@/lib/services/account/account";
 import { totpAt } from "@/lib/auth/totp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -20,7 +27,10 @@ beforeAll(async () => {
   T = await makeTenant("Gamma");
   email = (await db.select().from(schema.users).where(eq(schema.users.id, T.userId)))[0]!.email;
 });
-afterAll(async () => { delete process.env.ALTAIR_MFA; await pool.end(); });
+afterAll(async () => {
+  delete process.env.ALTAIR_MFA;
+  await pool.end();
+});
 
 async function sessionOf(password: string) {
   const r = await login(email, password, meta);
@@ -34,9 +44,15 @@ describe("Changement de mot de passe", () => {
     const s1 = await sessionOf(PW);
     const s2 = await sessionOf(PW);
     const keep = await sessionIdOf(s1.token);
-    await expect(changePassword(T.userId, { current: "faux", next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta)).rejects.toThrow(/actuel incorrect/);
-    await expect(changePassword(T.userId, { current: PW, next: "court", keepSessionId: keep }, meta)).rejects.toThrow(/6 caractères/);
-    await expect(changePassword(T.userId, { current: PW, next: PW, keepSessionId: keep }, meta)).rejects.toThrow(/différent/);
+    await expect(
+      changePassword(T.userId, { current: "faux", next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta),
+    ).rejects.toThrow(/actuel incorrect/);
+    await expect(changePassword(T.userId, { current: PW, next: "court", keepSessionId: keep }, meta)).rejects.toThrow(
+      /6 caractères/,
+    );
+    await expect(changePassword(T.userId, { current: PW, next: PW, keepSessionId: keep }, meta)).rejects.toThrow(
+      /différent/,
+    );
     await changePassword(T.userId, { current: PW, next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta);
     expect(await getSession(s1.token)).not.toBeNull();
     expect(await getSession(s2.token)).toBeNull();
@@ -82,7 +98,10 @@ describe("Double authentification", () => {
     const good = await completeMfaLogin(r.challengeToken, usedCode, meta);
     expect(good.ok).toBe(true);
     // Le défi est consommé : impossible de le rejouer.
-    expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({ ok: false, reason: "expired" });
+    expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({
+      ok: false,
+      reason: "expired",
+    });
   });
 
   it("refuse la réutilisation du même code TOTP", async () => {
@@ -102,9 +121,20 @@ describe("Double authentification", () => {
     const m = { ip: "198.51.100.9", userAgent: null };
     const r = await login(email, P, m);
     if (r.ok !== "mfa") throw new Error("mfa attendu");
-    const results = await Promise.all(Array.from({ length: 12 }, () => completeMfaLogin(r.challengeToken, "111111", m)));
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => completeMfaLogin(r.challengeToken, "111111", m)),
+    );
     expect(results.filter((x) => x.ok === false && x.reason === "invalid")).toHaveLength(4);
-    const fails = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.userId, T.userId), eq(schema.auditLog.action, "auth.mfa_failed"), eq(schema.auditLog.ip, "198.51.100.9")));
+    const fails = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.userId, T.userId),
+          eq(schema.auditLog.action, "auth.mfa_failed"),
+          eq(schema.auditLog.ip, "198.51.100.9"),
+        ),
+      );
     expect(fails).toHaveLength(5);
   });
 
@@ -132,8 +162,18 @@ describe("Double authentification", () => {
     await expect(disableTotp(T.userId, "faux", meta)).rejects.toThrow();
     await disableTotp(T.userId, P, meta);
     expect((await login(email, P, meta)).ok).toBe(true);
-    const actions = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, T.userId))).map((a) => a.action);
-    expect(actions).toEqual(expect.arrayContaining(["account.mfa_enabled", "auth.mfa_failed", "auth.recovery_code_used", "account.recovery_codes_regenerated", "account.mfa_disabled"]));
+    const actions = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, T.userId))).map(
+      (a) => a.action,
+    );
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        "account.mfa_enabled",
+        "auth.mfa_failed",
+        "auth.recovery_code_used",
+        "account.recovery_codes_regenerated",
+        "account.mfa_disabled",
+      ]),
+    );
   });
 });
 

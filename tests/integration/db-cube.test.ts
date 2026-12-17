@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { unzipSync, strFromU8 } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { cubeCatalog, domainOfEntity, exportCube, formatMeasure, runCube } from "@/lib/services/db-cube";
-import { DbExplorerError } from "@/lib/services/db-explorer";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { cubeCatalog, domainOfEntity, exportCube, formatMeasure, runCube } from "@/lib/services/platform/db-cube";
+import { DbExplorerError } from "@/lib/services/platform/db-explorer";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 5 Base de données (v0.493, ADR-306) : cube de données, totaux calculés par PostgreSQL. Données fictives.
@@ -18,9 +18,14 @@ beforeAll(async () => {
   admin = await makeTenant("Plateforme");
   client = await makeTenant("Brasserie");
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
-  await createEstablishment(client.ctx, { companyId: (await createCompany(client.ctx, { legalName: "Brasserie SAS" })).id, name: "Brasserie Lyon" });
+  await createEstablishment(client.ctx, {
+    companyId: (await createCompany(client.ctx, { legalName: "Brasserie SAS" })).id,
+    name: "Brasserie Lyon",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("cube de données", () => {
   it("réservé au super-administrateur", async () => {
@@ -38,11 +43,21 @@ describe("cube de données", () => {
   });
 
   it("activité du journal : domaine, filtre par client, dimensions et mesure inconnues remplacées", async () => {
-    const c = await runCube(admin.userId, { sujet: "activite", lignes: "domaine", colonnes: "canal", org: client.org.id }, db, now);
+    const c = await runCube(
+      admin.userId,
+      { sujet: "activite", lignes: "domaine", colonnes: "canal", org: client.org.id },
+      db,
+      now,
+    );
     expect(c.rowDim.key).toBe("domaine");
     expect(Number(c.total)).toBeGreaterThan(0);
     expect(formatMeasure("nombre", "12345")).toBe("12 345");
-    const bad = await runCube(admin.userId, { sujet: "inconnu", lignes: "x; drop", colonnes: "y", mesure: "z" }, db, now);
+    const bad = await runCube(
+      admin.userId,
+      { sujet: "inconnu", lignes: "x; drop", colonnes: "y", mesure: "z" },
+      db,
+      now,
+    );
     expect(bad.subject.key).toBe("activite");
     expect(bad.rowDim.key).not.toBe(bad.colDim.key);
   });
@@ -59,12 +74,20 @@ describe("cube de données", () => {
   });
 
   it("export Excel : tout le cube avec la ligne Total, export inscrit au journal", async () => {
-    const { file, name } = await exportCube(admin.userId, { sujet: "activite", lignes: "client", colonnes: "mois" }, db, now);
+    const { file, name } = await exportCube(
+      admin.userId,
+      { sujet: "activite", lignes: "client", colonnes: "mois" },
+      db,
+      now,
+    );
     expect(name).toMatch(/^altair-cube-activite-\d{4}-\d{2}-\d{2}\.xlsx$/);
     const sheet = strFromU8(unzipSync(file)["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain("Brasserie");
     expect(sheet).toContain("Total");
-    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.db_cube_export"), eq(schema.auditLog.userId, admin.userId)));
+    const log = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "platform.db_cube_export"), eq(schema.auditLog.userId, admin.userId)));
     expect(log).toHaveLength(1);
   });
 

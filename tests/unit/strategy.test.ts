@@ -1,14 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { borrowableCapital, monthlyBase, monthlyPayment, simulateHire, simulateProfitGoal, simulateSecondSite, StrategyInputError, D, type StrategyBase } from "@/lib/finance";
+import {
+  borrowableCapital,
+  monthlyBase,
+  monthlyPayment,
+  simulateHire,
+  simulateProfitGoal,
+  simulateSecondSite,
+  StrategyInputError,
+  D,
+  type StrategyBase,
+} from "@/lib/finance";
 
 /** 3 mois : 90 000 € HT, 3 000 couverts ; achats 27 000, commissions 900, salaires 30 000, loyer 9 000, autres 6 000. */
 const base: StrategyBase = {
-  period: { from: "2026-09-01", to: "2026-11-30" }, months: 3, revenueHt: "90000", covers: 3000, revenueStatus: "real_unvalidated",
+  period: { from: "2026-09-01", to: "2026-11-30" },
+  months: 3,
+  revenueHt: "90000",
+  covers: 3000,
+  revenueStatus: "real_unvalidated",
   chargesByCategory: [
-    { category: "food", amountHt: "21000" }, { category: "beverage", amountHt: "6000" }, { category: "bank_fees", amountHt: "900" },
-    { category: "payroll", amountHt: "30000" }, { category: "rent", amountHt: "9000" }, { category: "energy", amountHt: "6000" },
+    { category: "food", amountHt: "21000" },
+    { category: "beverage", amountHt: "6000" },
+    { category: "bank_fees", amountHt: "900" },
+    { category: "payroll", amountHt: "30000" },
+    { category: "rent", amountHt: "9000" },
+    { category: "energy", amountHt: "6000" },
   ],
-  employerChargePct: "42", lastSyncAt: null, isDemo: false, now: "2026-12-01T00:00:00Z",
+  employerChargePct: "42",
+  lastSyncAt: null,
+  isDemo: false,
+  now: "2026-12-01T00:00:00Z",
 };
 
 describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
@@ -47,7 +68,13 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
   });
 
   it("deuxième restaurant : résultat du site, mensualité, retour et capacité", () => {
-    const r = simulateSecondSite(base, { investmentHt: "300000", equity: "50000", loanRatePct: "4", loanYears: "7", rentHt: "2000" });
+    const r = simulateSecondSite(base, {
+      investmentHt: "300000",
+      equity: "50000",
+      loanRatePct: "4",
+      loanYears: "7",
+      rentHt: "2000",
+    });
     const f = Object.fromEntries(r.figures.map((x) => [x.key, x.value]));
     expect(f.site2_revenue).toBe("30000.00");
     // Même ratios ; charges fixes 5 000 − 3 000 de loyer + 2 000 = 4 000 → résultat 30 000 − 9 300 − 10 000 − 4 000 = 6 700.
@@ -61,7 +88,9 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     const after = r.figures.find((x) => x.key === "site2_after_loan")!;
     expect(after.label).toBe("Trésorerie mensuelle disponible après échéance");
     expect(after.warnings.join(" ")).toMatch(/pas un résultat comptable/);
-    expect(after.warnings.join(" ")).toMatch(/Hypothèses par défaut, à remplacer par les vôtres : 60 % du résultat consacré au remboursement, chiffre d'affaires égal/);
+    expect(after.warnings.join(" ")).toMatch(
+      /Hypothèses par défaut, à remplacer par les vôtres : 60 % du résultat consacré au remboursement, chiffre d'affaires égal/,
+    );
     const all = simulateSecondSite(base, { investmentHt: "300000" }).figures[0]!.warnings.join(" ");
     expect(all).toMatch(/taux de l'emprunt 4 %, durée 7 ans/);
   });

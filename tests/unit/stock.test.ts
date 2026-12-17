@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compatibleUnits, computeRecipeCost, consumption, convertQuantity, inventoryLineValue, Money } from "@/lib/finance";
+import {
+  compatibleUnits,
+  computeRecipeCost,
+  consumption,
+  convertQuantity,
+  inventoryLineValue,
+  Money,
+} from "@/lib/finance";
 
 describe("Unités", () => {
   it("convertit g → kg et cl → L sans flottant, refuse l'incompatible", () => {
@@ -15,16 +22,16 @@ describe("Unités", () => {
 
 describe("Coût d'une fiche technique", () => {
   const lines = [
-    { quantity: "180", unit: "g", itemUnit: "kg", unitPriceHt: "24.50" },   // 4,41
+    { quantity: "180", unit: "g", itemUnit: "kg", unitPriceHt: "24.50" }, // 4,41
     { quantity: "0.25", unit: "kg", itemUnit: "kg", unitPriceHt: "1.333" }, // 0,33325
-    { quantity: "2", unit: "cl", itemUnit: "L", unitPriceHt: "9.90" },      // 0,198
+    { quantity: "2", unit: "cl", itemUnit: "L", unitPriceHt: "9.90" }, // 0,198
   ];
   it("coût par portion, food cost sur le HT, coefficient et marge", () => {
     const c = computeRecipeCost(lines, "1", "22.00", "0.10");
     expect(c.totalCost!.round().toFixed()).toBe("4.94"); // 4,94125
     expect(c.sellingPriceHt!.round().toFixed()).toBe("20.00");
-    expect(c.foodCostPct!.toString()).toBe("24.7");     // 4,94125 / 20 = 24,706 %
-    expect(c.coefficient!.toString()).toBe("4.05");     // 20 / 4,94125 = 4,0475
+    expect(c.foodCostPct!.toString()).toBe("24.7"); // 4,94125 / 20 = 24,706 %
+    expect(c.coefficient!.toString()).toBe("4.05"); // 20 / 4,94125 = 4,0475
     expect(c.marginPerPortionHt!.round().toFixed()).toBe("15.06");
     expect(c.missingPrices).toBe(0);
   });
@@ -34,7 +41,12 @@ describe("Coût d'une fiche technique", () => {
     expect(c.foodCostPct).toBeNull();
   });
   it("un prix manquant rend le total indisponible (jamais 0)", () => {
-    const c = computeRecipeCost([...lines, { quantity: "1", unit: "kg", itemUnit: "kg", unitPriceHt: null }], "1", "22", "0.10");
+    const c = computeRecipeCost(
+      [...lines, { quantity: "1", unit: "kg", itemUnit: "kg", unitPriceHt: null }],
+      "1",
+      "22",
+      "0.10",
+    );
     expect(c.totalCost).toBeNull();
     expect(c.costPerPortion).toBeNull();
     expect(c.foodCostPct).toBeNull();

@@ -12,7 +12,8 @@ describe("Money — précision et arrondis", () => {
     expect(Money.of(12).toFixed()).toBe("12.00");
   });
   it("refuse les chaînes mal formées", () => {
-    for (const bad of ["", "abc", "1,2", "1e5", "12.3.4", " "]) expect(() => Money.of(bad)).toThrow(FinancialInputError);
+    for (const bad of ["", "abc", "1,2", "1e5", "12.3.4", " "])
+      expect(() => Money.of(bad)).toThrow(FinancialInputError);
   });
   it("arrondit demi vers le haut (arrondi commercial), y compris en négatif", () => {
     expect(Money.of("2.345").round().toFixed()).toBe("2.35");

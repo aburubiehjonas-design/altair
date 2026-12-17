@@ -1,0 +1,420 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
+
+export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
+  const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return o ?? null;
+}
+
+/** Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). */
+export async function listEstablishments(ctx: AccessContext, dbx: DB = defaultDb) {
+  const where =
+    ctx.establishmentIds === null
+      ? eq(schema.establishments.organizationId, ctx.organizationId)
+      : and(
+          eq(schema.establishments.organizationId, ctx.organizationId),
+          inArray(
+            schema.establishments.id,
+            ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"],
+          ),
+        );
+  return dbx
+    .select({ e: schema.establishments, companyName: schema.companies.legalName })
+    .from(schema.establishments)
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(where)
+    .orderBy(schema.establishments.name);
+}
+
+/**
+ * Sociétés visibles (audit Réglages RG-01, 16/12/2026) : un accès limité à certains établissements ne voit que les sociétés
+ * qui les exploitent, et aucune participation du groupe ; l'accès à tous les établissements voit tout.
+ */
+export async function listCompanies(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.view");
+  const all = await dbx
+    .select()
+    .from(schema.companies)
+    .where(eq(schema.companies.organizationId, ctx.organizationId))
+    .orderBy(schema.companies.legalName);
+  if (ctx.establishmentIds !== null) {
+    const mine = new Set(await scopedCompanyIds(ctx, dbx));
+    return {
+      companies: all.filter((c) => mine.has(c.id)),
+      holdings: [] as (typeof schema.companyHoldings.$inferSelect)[],
+    };
+  }
+  const holdings = await dbx
+    .select()
+    .from(schema.companyHoldings)
+    .where(eq(schema.companyHoldings.organizationId, ctx.organizationId));
+  return { companies: all, holdings };
+}
+
+/** Sociétés qui exploitent les établissements du périmètre de l'utilisateur (accès limité). */
+async function scopedCompanyIds(ctx: AccessContext, dbx: DB): Promise<string[]> {
+  if (!ctx.establishmentIds?.length) return [];
+  const rows = await dbx
+    .select({ c: schema.establishments.companyId })
+    .from(schema.establishments)
+    .where(
+      and(
+        eq(schema.establishments.organizationId, ctx.organizationId),
+        inArray(schema.establishments.id, [...ctx.establishmentIds]),
+      ),
+    );
+  return [...new Set(rows.map((r) => r.c))];
+}
+
+/** Une action sur le groupe (participations) demande l'accès à tous les établissements. */
+function assertWholeGroup(ctx: AccessContext) {
+  if (ctx.establishmentIds !== null) throw new PermissionDeniedError("structure.manage");
+}
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => v || null);
+export const companySchema = z.object({
+  legalName: z.string().trim().min(2, "Raison sociale obligatoire").max(160),
+  legalForm: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => v || null),
+  siren: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").replace(/\s/g, "") || null)
+    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
+  /** TVA intracommunautaire (v0.282, remplie depuis le SIRET). */
+  vatNumber: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase() || null)
+    .refine(
+      (v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v),
+      "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)",
+    ),
+  /** Représentant légal et siège : rangés dans les mentions employeur de la société (hrSettings). */
+  representativeName: optText(120),
+  representativeTitle: optText(80),
+  registeredAddress: optText(200),
+  isHolding: z.boolean().default(false),
+});
+
+/** Fusionne représentant et siège dans les mentions employeur existantes (un champ vidé est retiré). */
+function mergeHr(
+  prev: (typeof schema.companies.$inferSelect)["hrSettings"],
+  v: { representativeName: string | null; representativeTitle: string | null; registeredAddress: string | null },
+) {
+  const hr = { ...(prev ?? {}) } as Record<string, string | undefined>;
+  for (const [k, x] of Object.entries(v)) {
+    if (x === null) delete hr[k];
+    else hr[k] = x;
+  }
+  return hr as NonNullable<typeof prev>;
+}
+
+export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse(input);
+  const hrSettings = mergeHr(null, { representativeName, representativeTitle, registeredAddress });
+  const [c] = await dbx
+    .insert(schema.companies)
+    .values({
+      ...data,
+      hrSettings: Object.keys(hrSettings).length ? hrSettings : null,
+      organizationId: ctx.organizationId,
+    })
+    .returning();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "company.create",
+    entityType: "company",
+    entityId: c!.id,
+    after: c,
+  });
+  return c!;
+}
+
+/** Modifier la fiche d'une société (v0.282) : raison sociale, forme, SIREN, TVA, représentant, siège. Holding inchangé. */
+export async function updateCompany(
+  ctx: AccessContext,
+  companyId: string,
+  input: Omit<z.input<typeof companySchema>, "isHolding">,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "structure.manage");
+  const C = schema.companies;
+  const [prev] = await dbx
+    .select()
+    .from(C)
+    .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
+  if (!prev) throw new Error("Société introuvable.");
+  if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId))
+    throw new Error("Société introuvable.");
+  const {
+    representativeName,
+    representativeTitle,
+    registeredAddress,
+    isHolding: _h,
+    ...data
+  } = companySchema.parse({ ...input, isHolding: prev.isHolding });
+  const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
+  const [c] = await dbx
+    .update(C)
+    .set({ ...data, hrSettings })
+    .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)))
+    .returning();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "company.update",
+    entityType: "company",
+    entityId: companyId,
+    before: {
+      legalName: prev.legalName,
+      legalForm: prev.legalForm,
+      siren: prev.siren,
+      vatNumber: prev.vatNumber,
+      hrSettings: prev.hrSettings,
+    },
+    after: c,
+  });
+  return c!;
+}
+
+export const establishmentSchema = z.object({
+  companyId: z.string().uuid("Société invalide"),
+  name: z.string().trim().min(2, "Nom obligatoire").max(120),
+  kind: z.enum(["restaurant", "brasserie", "cafe", "bar", "autre"]).default("restaurant"),
+  addressLine: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => v || null),
+  postalCode: z
+    .string()
+    .trim()
+    .max(10)
+    .optional()
+    .transform((v) => v || null),
+  city: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((v) => v || null),
+  siret: siretField,
+  apeCode: apeField,
+  /** IDCC à 4 chiffres choisi par le restaurateur (à confirmer avec l'expert-comptable). */
+  idcc: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v ?? "").trim() || null)
+    .refine(
+      (v) => v === null || isValidIdcc(v),
+      "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979).",
+    ),
+  /** Coordonnées de l'établissement (v0.348) : e-mail et téléphone, saisis à l'inscription ou ici. */
+  contactEmail: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v ?? "").trim().toLowerCase() || null)
+    .refine(
+      (v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
+      "E-mail de l'établissement invalide.",
+    ),
+  contactPhone: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de l'établissement invalide."),
+});
+
+export async function createEstablishment(
+  ctx: AccessContext,
+  input: z.input<typeof establishmentSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "structure.manage");
+  const data = establishmentSchema.parse(input);
+  const [company] = await dbx
+    .select()
+    .from(schema.companies)
+    .where(and(eq(schema.companies.id, data.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
+  if (!company) throw new Error("Société introuvable dans cette organisation");
+  return dbx.transaction(async (tx) => {
+    const [e] = await tx
+      .insert(schema.establishments)
+      .values({ ...data, organizationId: ctx.organizationId })
+      .returning();
+    // Un compte limité à certains établissements voit aussitôt celui qu'il vient de créer.
+    if (ctx.establishmentIds !== null) {
+      const [m] = await tx
+        .select({ id: schema.memberships.id })
+        .from(schema.memberships)
+        .where(
+          and(eq(schema.memberships.userId, ctx.userId), eq(schema.memberships.organizationId, ctx.organizationId)),
+        );
+      if (m)
+        await tx
+          .insert(schema.membershipEstablishments)
+          .values({ membershipId: m.id, establishmentId: e!.id })
+          .onConflictDoNothing();
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "establishment.create",
+      entityType: "establishment",
+      entityId: e!.id,
+      after: e,
+    });
+    return e!;
+  });
+}
+
+export const establishmentUpdateSchema = establishmentSchema.omit({ companyId: true });
+
+/** Fiche de l'établissement : nom, type, adresse, SIRET (clé de Luhn), APE (NN.NNL) et convention collective. */
+export async function updateEstablishment(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: z.input<typeof establishmentUpdateSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "structure.manage");
+  const before = await requireEstablishment(ctx, establishmentId, dbx);
+  const data = establishmentUpdateSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    const [e] = await tx
+      .update(schema.establishments)
+      .set(data)
+      .where(and(eq(schema.establishments.id, before.id), eq(schema.establishments.organizationId, ctx.organizationId)))
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "establishment.update",
+      entityType: "establishment",
+      entityId: before.id,
+      before: {
+        name: before.name,
+        kind: before.kind,
+        addressLine: before.addressLine,
+        postalCode: before.postalCode,
+        city: before.city,
+        siret: before.siret,
+        apeCode: before.apeCode,
+        idcc: before.idcc,
+        contactEmail: before.contactEmail,
+        contactPhone: before.contactPhone,
+      },
+      after: data,
+    });
+    return e!;
+  });
+}
+
+export const holdingSchema = z
+  .object({
+    parentCompanyId: z.string().uuid(),
+    childCompanyId: z.string().uuid(),
+    ownershipPct: z
+      .string()
+      .transform((v) => v.trim().replace(",", "."))
+      .refine(
+        (v) => /^\d{1,3}(\.\d{1,4})?$/.test(v) && Number(v) > 0 && Number(v) <= 100,
+        "Pourcentage entre 0 et 100",
+      ),
+  })
+  .refine((v) => v.parentCompanyId !== v.childCompanyId, "Une société ne peut pas se détenir elle-même");
+
+export async function createHolding(ctx: AccessContext, input: z.input<typeof holdingSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  assertWholeGroup(ctx);
+  const data = holdingSchema.parse(input);
+  const owned = await dbx
+    .select({ id: schema.companies.id })
+    .from(schema.companies)
+    .where(
+      and(
+        eq(schema.companies.organizationId, ctx.organizationId),
+        inArray(schema.companies.id, [data.parentCompanyId, data.childCompanyId]),
+      ),
+    );
+  if (owned.length !== 2) throw new Error("Sociétés introuvables dans cette organisation");
+  const [h] = await dbx
+    .insert(schema.companyHoldings)
+    .values({ ...data, organizationId: ctx.organizationId })
+    .returning();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "holding.create",
+    entityType: "company_holding",
+    entityId: h!.id,
+    after: h,
+  });
+  return h!;
+}
+
+/**
+ * Retire une participation (lien holding → filiale). Aucune donnée métier n'en dépend : simple confirmation.
+ * Droit : structure.manage avec accès à tous les établissements (propriétaire, administrateur), ou super-administrateur
+ * de la plateforme ; toujours dans l'organisation courante.
+ */
+export async function deleteHolding(ctx: AccessContext, holdingId: string, dbx: DB = defaultDb) {
+  if (!(await canDeleteHolding(ctx, dbx))) {
+    assertPermission(ctx, "structure.manage");
+    throw new PermissionDeniedError("structure.manage");
+  }
+  if (!z.string().uuid().safeParse(holdingId).success)
+    throw new Error("Participation introuvable dans cette organisation");
+  return dbx.transaction(async (tx) => {
+    const H = schema.companyHoldings;
+    const [h] = await tx
+      .delete(H)
+      .where(and(eq(H.id, holdingId), eq(H.organizationId, ctx.organizationId)))
+      .returning();
+    if (!h) throw new Error("Participation introuvable dans cette organisation");
+    const names = await tx
+      .select({ id: schema.companies.id, n: schema.companies.legalName })
+      .from(schema.companies)
+      .where(
+        and(
+          eq(schema.companies.organizationId, ctx.organizationId),
+          inArray(schema.companies.id, [h.parentCompanyId, h.childCompanyId]),
+        ),
+      );
+    const name = new Map(names.map((c) => [c.id, c.n]));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "holding.delete",
+      entityType: "company_holding",
+      entityId: h.id,
+      before: { ...h, parentName: name.get(h.parentCompanyId) ?? null, childName: name.get(h.childCompanyId) ?? null },
+    });
+    return h;
+  });
+}

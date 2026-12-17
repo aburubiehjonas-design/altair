@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readTracePhoto } from "@/lib/services/haccp-trace";
+import { readTracePhoto } from "@/lib/services/haccp/haccp-trace";
 
 /** Photo d'étiquette : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -9,6 +9,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   try {
     const { data, mime } = await readTracePhoto(s.ctx, (await params).id);
-    return new Response(new Uint8Array(data), { headers: { "Content-Type": mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
-  } catch { return new Response("Photo introuvable", { status: 404 }); }
+    return new Response(new Uint8Array(data), {
+      headers: {
+        "Content-Type": mime,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+      },
+    });
+  } catch {
+    return new Response("Photo introuvable", { status: 404 });
+  }
 }

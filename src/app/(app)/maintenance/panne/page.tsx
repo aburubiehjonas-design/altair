@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { equipmentRegister } from "@/lib/services/maintenance";
+import { equipmentRegister } from "@/lib/services/compliance/maintenance";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -11,7 +11,11 @@ import { IssueForm } from "../forms";
 
 export const metadata: Metadata = { title: "Signaler une panne" };
 
-export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ReportIssuePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const sp = await searchParams;
   const s = await requirePage("maintenance.report");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
@@ -20,13 +24,40 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const canManage = hasPermission(s.ctx, "maintenance.manage");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Maintenance" title="Signaler une panne" description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin : la direction est prévenue sur la page Alertes."
-        actions={<EstablishmentPicker action="/maintenance/panne" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est ? <EmptyState title="Aucun établissement accessible" /> : !reg.length ? (
-        <EmptyState title="Aucun équipement" action={canManage ? <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>Demandez à la direction d&apos;ajouter les équipements de l&apos;établissement.</EmptyState>
+      <PageHeader
+        eyebrow="ALTAIR Maintenance"
+        title="Signaler une panne"
+        description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin : la direction est prévenue sur la page Alertes."
+        actions={
+          <EstablishmentPicker
+            action="/maintenance/panne"
+            establishments={scope.establishments}
+            selected={est?.id ?? ""}
+          />
+        }
+      />
+      {!est ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : !reg.length ? (
+        <EmptyState
+          title="Aucun équipement"
+          action={
+            canManage ? (
+              <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">
+                Ajouter les équipements
+              </Link>
+            ) : undefined
+          }
+        >
+          Demandez à la direction d&apos;ajouter les équipements de l&apos;établissement.
+        </EmptyState>
       ) : (
         <Card className="max-w-xl min-w-0">
-          <IssueForm equipment={reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location }))} severities={ISSUE_SEVERITIES} selected={typeof sp.eq === "string" ? sp.eq : undefined} />
+          <IssueForm
+            equipment={reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location }))}
+            severities={ISSUE_SEVERITIES}
+            selected={typeof sp.eq === "string" ? sp.eq : undefined}
+          />
         </Card>
       )}
     </>

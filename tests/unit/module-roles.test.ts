@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MODULE_ROLES, describeModuleRoles, moduleRolesOf, normalizeModuleRoles, permissionsForModuleRoles } from "@/lib/auth/module-roles";
+import {
+  MODULE_ROLES,
+  describeModuleRoles,
+  moduleRolesOf,
+  normalizeModuleRoles,
+  permissionsForModuleRoles,
+} from "@/lib/auth/module-roles";
 import { ROLE_PERMISSIONS, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { isReadPermission } from "@/lib/auth/job-profiles";
 import { PACK_CODES } from "@/lib/modules/packs";
@@ -8,7 +14,13 @@ import { viewFor } from "@/lib/modules/packs";
 
 const ctxFor = (added: string[]): AccessContext => {
   const s = memberSubject({ role: "module", permissionsAdded: added });
-  return { organizationId: "o", userId: "u", role: "module", establishmentIds: null, permissions: s.permissions } as unknown as AccessContext;
+  return {
+    organizationId: "o",
+    userId: "u",
+    role: "module",
+    establishmentIds: null,
+    permissions: s.permissions,
+  } as unknown as AccessContext;
 };
 
 describe("rôles par module (v0.251)", () => {
@@ -27,17 +39,28 @@ describe("rôles par module (v0.251)", () => {
 
   it("aucun rôle par module ne donne un droit de direction", () => {
     const all = permissionsForModuleRoles({ haccp: "modification", rh: "modification", achats: "modification" });
-    for (const p of ["members.manage", "structure.manage", "connect.manage", "finance.view", "dashboard.view", "bank.view"] as const) expect(all).not.toContain(p);
+    for (const p of [
+      "members.manage",
+      "structure.manage",
+      "connect.manage",
+      "finance.view",
+      "dashboard.view",
+      "bank.view",
+    ] as const)
+      expect(all).not.toContain(p);
   });
 
   it("rôle Finance (v0.445) : finances et banque, jamais l'administration du compte ni la connexion des logiciels", () => {
     const all = permissionsForModuleRoles({ finance: "modification" });
     expect(all).toEqual(expect.arrayContaining(["finance.view", "bank.view"]));
-    for (const p of ["members.manage", "structure.manage", "connect.manage", "dashboard.view"] as const) expect(all).not.toContain(p);
+    for (const p of ["members.manage", "structure.manage", "connect.manage", "dashboard.view"] as const)
+      expect(all).not.toContain(p);
   });
 
   it("valeurs inconnues ignorées, « aucun » retiré", () => {
-    expect(normalizeModuleRoles({ haccp: "lecture", rh: "aucun", achats: "tout", compta: "modification" })).toEqual({ haccp: "lecture" });
+    expect(normalizeModuleRoles({ haccp: "lecture", rh: "aucun", achats: "tout", compta: "modification" })).toEqual({
+      haccp: "lecture",
+    });
     expect(normalizeModuleRoles({ finance: "lecture" })).toEqual({ finance: "lecture" });
     expect(normalizeModuleRoles(null)).toEqual({});
   });
@@ -45,7 +68,10 @@ describe("rôles par module (v0.251)", () => {
   it("aller-retour droits ↔ niveaux, et libellés", () => {
     const roles = { haccp: "modification", achats: "lecture" } as const;
     expect(moduleRolesOf({ permissionsAdded: permissionsForModuleRoles(roles) })).toEqual(roles);
-    expect(describeModuleRoles(roles).map((r) => r.label)).toEqual(["HACCP · lecture et modification", "Achats · lecture"]);
+    expect(describeModuleRoles(roles).map((r) => r.label)).toEqual([
+      "HACCP · lecture et modification",
+      "Achats · lecture",
+    ]);
   });
 
   it("le menu ne propose que les modules donnés, et la lecture seule n'écrit pas", () => {

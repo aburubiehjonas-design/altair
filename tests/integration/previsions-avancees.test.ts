@@ -1,15 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { importSalesFile } from "@/lib/services/sales";
-import { createEmployee } from "@/lib/services/team";
-import { createShift } from "@/lib/services/planning";
-import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { calendarForecast, createForecastEvent, deleteForecastEvent, ForecastEventError, listForecastEvents } from "@/lib/services/forecast-calendar";
-import { applyAutoPlanning, autoPlanningProposal, AutoPlanningError } from "@/lib/services/auto-planning";
-import { strategyBase, strategyPeriod } from "@/lib/services/strategy";
-import { createExpense } from "@/lib/services/expenses";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile } from "@/lib/services/finance/sales";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import {
+  calendarForecast,
+  createForecastEvent,
+  deleteForecastEvent,
+  ForecastEventError,
+  listForecastEvents,
+} from "@/lib/services/finance/forecast-calendar";
+import { applyAutoPlanning, autoPlanningProposal, AutoPlanningError } from "@/lib/services/team/auto-planning";
+import { strategyBase, strategyPeriod } from "@/lib/services/finance/strategy";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { simulateHire } from "@/lib/finance";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -17,8 +23,13 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, other: string, estB: string, alice: string, bruno: string, denis: string;
-const as = (role: AccessContext["role"], establishmentIds: string[] | null = null): AccessContext => ({ ...A.ctx, role, establishmentIds });
-const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const as = (role: AccessContext["role"], establishmentIds: string[] | null = null): AccessContext => ({
+  ...A.ctx,
+  role,
+  establishmentIds,
+});
+const plus = (d: string, n: number) =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const MONDAY = "2026-12-14";
 
 beforeAll(async () => {
@@ -38,31 +49,114 @@ beforeAll(async () => {
     const ttc = holidays.has(d) ? "660,00" : vac ? "1650,00" : "1100,00";
     lines.push(`${d};T-${d};Cuisine;${ttc};10;40`);
   }
-  await importSalesFile(A.ctx, { establishmentId: est, fileName: "n-1.csv", content: lines.join("\n"), today: "2026-12-01" });
+  await importSalesFile(A.ctx, {
+    establishmentId: est,
+    fileName: "n-1.csv",
+    content: lines.join("\n"),
+    today: "2026-12-01",
+  });
   // 3 derniers mois (sept. à nov. 2026) : 99 000 € TTC = 90 000 HT, achats et charges.
-  await importSalesFile(A.ctx, { establishmentId: est, fileName: "recent.csv", content: ["date;reference;categorie;montant_ttc;taux_tva;couverts", "2026-09-15;R1;Cuisine;33000,00;10;1000", "2026-10-15;R2;Cuisine;33000,00;10;1000", "2026-11-15;R3;Cuisine;33000,00;10;1000"].join("\n"), today: "2026-12-01" });
-  await createExpense(A.ctx, { establishmentId: est, category: "food", label: "Marchandises", periodStart: "2026-09-01", periodEnd: "2026-11-30", amountHt: "27000", vatRate: "5.5", dataStatus: "real_unvalidated" });
-  await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer", periodStart: "2026-09-01", periodEnd: "2026-11-30", amountHt: "9000", vatRate: "20", dataStatus: "real_unvalidated" });
-  await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "42", minProductivityHt: "100", sourceNote: "Taux fictif" });
+  await importSalesFile(A.ctx, {
+    establishmentId: est,
+    fileName: "recent.csv",
+    content: [
+      "date;reference;categorie;montant_ttc;taux_tva;couverts",
+      "2026-09-15;R1;Cuisine;33000,00;10;1000",
+      "2026-10-15;R2;Cuisine;33000,00;10;1000",
+      "2026-11-15;R3;Cuisine;33000,00;10;1000",
+    ].join("\n"),
+    today: "2026-12-01",
+  });
+  await createExpense(A.ctx, {
+    establishmentId: est,
+    category: "food",
+    label: "Marchandises",
+    periodStart: "2026-09-01",
+    periodEnd: "2026-11-30",
+    amountHt: "27000",
+    vatRate: "5.5",
+    dataStatus: "real_unvalidated",
+  });
+  await createExpense(A.ctx, {
+    establishmentId: est,
+    category: "rent",
+    label: "Loyer",
+    periodStart: "2026-09-01",
+    periodEnd: "2026-11-30",
+    amountHt: "9000",
+    vatRate: "20",
+    dataStatus: "real_unvalidated",
+  });
+  await savePayrollParameters(A.ctx, {
+    establishmentId: est,
+    effectiveFrom: "2026-01-01",
+    employerChargePct: "42",
+    minProductivityHt: "100",
+    sourceNote: "Taux fictif",
+  });
   // Équipe et 8 semaines de planning habituel : mardi au samedi, 2 serveurs (11–15) et un cuisinier (10–15, pause 30).
-  const contract = (h: string) => ({ kind: "cdi" as const, startDate: "2026-01-01", position: "Équipier", weeklyHours: h, hourlyRateGross: "12" });
-  alice = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Alice", birthName: "Exemple", contract: contract("35") })).id;
-  bruno = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Bruno", birthName: "Exemple", contract: contract("35") })).id;
-  denis = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Denis", birthName: "Exemple", contract: contract("39") })).id;
+  const contract = (h: string) => ({
+    kind: "cdi" as const,
+    startDate: "2026-01-01",
+    position: "Équipier",
+    weeklyHours: h,
+    hourlyRateGross: "12",
+  });
+  alice = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Alice",
+      birthName: "Exemple",
+      contract: contract("35"),
+    })
+  ).id;
+  bruno = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Bruno",
+      birthName: "Exemple",
+      contract: contract("35"),
+    })
+  ).id;
+  denis = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Denis",
+      birthName: "Exemple",
+      contract: contract("39"),
+    })
+  ).id;
   for (let w = 1; w <= 8; w++) {
     for (let i = 1; i <= 5; i++) {
       const date = plus(plus(MONDAY, -7 * w), i);
       await createShift(A.ctx, { establishmentId: est, employeeId: alice, date, startTime: "11:00", endTime: "15:00" });
       await createShift(A.ctx, { establishmentId: est, employeeId: bruno, date, startTime: "11:00", endTime: "15:00" });
-      await createShift(A.ctx, { establishmentId: est, employeeId: denis, date, startTime: "10:00", endTime: "15:00", breakMinutes: 30 });
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: denis,
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        breakMinutes: 30,
+      });
     }
   }
 }, 120_000);
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("prévisions corrigées du calendrier (FIN-FORECAST-005)", () => {
   it("vacances, fériés et événement chiffré ; zone C déduite du code postal", async () => {
-    await createForecastEvent(A.ctx, { label: "Salon du chocolat", establishmentId: est, fromDay: "2026-12-16", impactPct: "+25" });
+    await createForecastEvent(A.ctx, {
+      label: "Salon du chocolat",
+      establishmentId: est,
+      fromDay: "2026-12-16",
+      impactPct: "+25",
+    });
     const f = await calendarForecast(A.ctx, [est], { from: "2026-12-14", to: "2026-12-25" });
     const day = (d: string) => f.days.find((x) => x.date === d)!;
     expect(f.effects[0]).toMatchObject({ zone: "C", vacances: { factor: "1.5000" } });
@@ -76,19 +170,48 @@ describe("prévisions corrigées du calendrier (FIN-FORECAST-005)", () => {
   });
 
   it("événements : droits, établissement, isolation, audit", async () => {
-    await expect(createForecastEvent(as("manager"), { label: "Concert", establishmentId: est, fromDay: "2026-12-18" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(createForecastEvent(B.ctx, { label: "Intrus", establishmentId: est, fromDay: "2026-12-18" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(createForecastEvent(as("director", [est]), { label: "Tous", fromDay: "2026-12-18" })).rejects.toBeInstanceOf(ForecastEventError);
-    await expect(createForecastEvent(A.ctx, { label: "Trop", establishmentId: est, fromDay: "2026-12-18", impactPct: "900" })).rejects.toThrow(/Effet attendu/);
-    await expect(createForecastEvent(A.ctx, { label: "À l'envers", establishmentId: est, fromDay: "2026-12-18", toDay: "2026-12-10" })).rejects.toThrow(/avant le début/);
-    const all = await createForecastEvent(A.ctx, { label: "Travaux de rue", fromDay: "2026-12-18", toDay: "2026-12-19", impactPct: "-30" });
-    expect((await listForecastEvents(A.ctx, [other], { from: "2026-12-01", to: "2026-12-31" })).map((e) => e.label)).toEqual(["Travaux de rue"]);
+    await expect(
+      createForecastEvent(as("manager"), { label: "Concert", establishmentId: est, fromDay: "2026-12-18" }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      createForecastEvent(B.ctx, { label: "Intrus", establishmentId: est, fromDay: "2026-12-18" }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      createForecastEvent(as("director", [est]), { label: "Tous", fromDay: "2026-12-18" }),
+    ).rejects.toBeInstanceOf(ForecastEventError);
+    await expect(
+      createForecastEvent(A.ctx, { label: "Trop", establishmentId: est, fromDay: "2026-12-18", impactPct: "900" }),
+    ).rejects.toThrow(/Effet attendu/);
+    await expect(
+      createForecastEvent(A.ctx, {
+        label: "À l'envers",
+        establishmentId: est,
+        fromDay: "2026-12-18",
+        toDay: "2026-12-10",
+      }),
+    ).rejects.toThrow(/avant le début/);
+    const all = await createForecastEvent(A.ctx, {
+      label: "Travaux de rue",
+      fromDay: "2026-12-18",
+      toDay: "2026-12-19",
+      impactPct: "-30",
+    });
+    expect(
+      (await listForecastEvents(A.ctx, [other], { from: "2026-12-01", to: "2026-12-31" })).map((e) => e.label),
+    ).toEqual(["Travaux de rue"]);
     expect(await listForecastEvents(B.ctx, [estB], { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
     await expect(deleteForecastEvent(B.ctx, all.id)).rejects.toBeInstanceOf(ForecastEventError);
     await expect(deleteForecastEvent(as("director", [est]), all.id)).rejects.toBeInstanceOf(ForecastEventError);
     await deleteForecastEvent(A.ctx, all.id);
-    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.entityType, "forecast_event")));
-    expect(logs.map((l) => l.action).sort()).toEqual(["forecast_event.create", "forecast_event.create", "forecast_event.delete"]);
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.entityType, "forecast_event")));
+    expect(logs.map((l) => l.action).sort()).toEqual([
+      "forecast_event.create",
+      "forecast_event.create",
+      "forecast_event.delete",
+    ]);
   });
 
   it("établissement sans code postal : zone inconnue, signalée", async () => {
@@ -107,14 +230,18 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(p.source[tue.date]).toBe("prevision");
     expect(tue.neededMinutes).toBe(15 * 60);
     expect(tue.proposedMinutes).toBeGreaterThan(12 * 60);
-    expect(p.shifts.filter((s) => s.date === tue.date).map((s) => s.employeeId)).toEqual(expect.arrayContaining([alice, bruno, denis]));
+    expect(p.shifts.filter((s) => s.date === tue.date).map((s) => s.employeeId)).toEqual(
+      expect.arrayContaining([alice, bruno, denis]),
+    );
     // Personne sur un jour sans habitude (lundi).
     expect(p.shifts.some((s) => s.date === "2026-12-21")).toBe(false);
   });
 
   it("droits et isolation", async () => {
     await expect(autoPlanningProposal(B.ctx, est, MONDAY)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(autoPlanningProposal(as("manager", [other]), est, MONDAY)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(autoPlanningProposal(as("manager", [other]), est, MONDAY)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
     await expect(applyAutoPlanning(as("viewer"), est, MONDAY, "all")).rejects.toBeInstanceOf(PermissionDeniedError);
     // RH : pas de droit finance → heures habituelles, signalé.
     const rh = await autoPlanningProposal(as("rh"), est, MONDAY);
@@ -122,7 +249,16 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
   });
 
   it("mois clos (FIN-004) : la proposition ne s'ajoute pas dans un mois clôturé", async () => {
-    const [closed] = await db.insert(schema.periodCloses).values({ organizationId: A.org.id, establishmentId: est, month: MONDAY.slice(0, 7), snapshot: {}, closedBy: A.userId }).returning();
+    const [closed] = await db
+      .insert(schema.periodCloses)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        month: MONDAY.slice(0, 7),
+        snapshot: {},
+        closedBy: A.userId,
+      })
+      .returning();
     try {
       await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all")).rejects.toThrow(/clôturé/);
     } finally {
@@ -137,12 +273,21 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(r.created).toBe(2);
     const all = await applyAutoPlanning(A.ctx, est, MONDAY, "all");
     expect(all.created).toBe(p.shifts.length - 2);
-    const week = await db.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, est), eq(schema.shifts.date, plus(MONDAY, 1))));
+    const week = await db
+      .select()
+      .from(schema.shifts)
+      .where(and(eq(schema.shifts.establishmentId, est), eq(schema.shifts.date, plus(MONDAY, 1))));
     expect(week.every((s) => s.note === "Proposé par ALTAIR d'après les prévisions")).toBe(true);
-    const published = await db.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, MONDAY)));
+    const published = await db
+      .select()
+      .from(schema.planningWeeks)
+      .where(and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, MONDAY)));
     expect(published.filter((w) => w.publishedAt)).toEqual([]);
     await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all")).rejects.toBeInstanceOf(AutoPlanningError);
-    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.auto_apply")));
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.auto_apply")));
     expect(logs).toHaveLength(2);
   });
 });

@@ -3,11 +3,15 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createProduct, recordLoss } from "@/lib/services/products";
-import { setPreference } from "@/lib/services/notification-center";
-import { compareEstablishments, digestEmailEnabled, runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
+import { setPreference } from "@/lib/services/core/notification-center";
+import {
+  compareEstablishments,
+  digestEmailEnabled,
+  runWeeklyPurchasingDigest,
+} from "@/lib/services/account/establishment-comparison";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Lundi 07/12/2026, 9 h à Paris (8 h UTC) : semaine écoulée du 30/11 au 06/12.
@@ -24,15 +28,67 @@ beforeAll(async () => {
   nord = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Nord" })).id;
   sud = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Sud" })).id;
   const primeur = (await createSupplier(A.ctx, { name: "Primeur Test" })).id;
-  const tomate = (await createProduct(A.ctx, { name: "Tomate", unit: "kg", category: "food", defaultSupplierId: primeur, catalogPriceHt: "2.00" })).id;
-  const line = (q: string) => [{ label: "Tomate", category: "food" as const, quantity: q, unit: "kg" as const, unitPriceHt: "2.00", vatRate: "5,5", trackPrice: true }];
-  await createInvoice(A.ctx, { establishmentId: nord, supplierId: primeur, invoiceNumber: "N1", invoiceDate: "2026-12-02", lines: line("50") });
-  await createInvoice(A.ctx, { establishmentId: nord, supplierId: primeur, invoiceNumber: "N0", invoiceDate: "2026-11-25", lines: line("40") });
-  await createInvoice(A.ctx, { establishmentId: nord, supplierId: primeur, kind: "credit_note", invoiceNumber: "AV1", invoiceDate: "2026-12-03", lines: line("5") });
-  await createInvoice(A.ctx, { establishmentId: sud, supplierId: primeur, invoiceNumber: "S1", invoiceDate: "2026-12-04", lines: line("20") });
-  await recordLoss(A.ctx, { establishmentId: sud, itemId: tomate, lossDate: "2026-12-05", quantity: "3", unit: "kg", reason: "casse" });
+  const tomate = (
+    await createProduct(A.ctx, {
+      name: "Tomate",
+      unit: "kg",
+      category: "food",
+      defaultSupplierId: primeur,
+      catalogPriceHt: "2.00",
+    })
+  ).id;
+  const line = (q: string) => [
+    {
+      label: "Tomate",
+      category: "food" as const,
+      quantity: q,
+      unit: "kg" as const,
+      unitPriceHt: "2.00",
+      vatRate: "5,5",
+      trackPrice: true,
+    },
+  ];
+  await createInvoice(A.ctx, {
+    establishmentId: nord,
+    supplierId: primeur,
+    invoiceNumber: "N1",
+    invoiceDate: "2026-12-02",
+    lines: line("50"),
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: nord,
+    supplierId: primeur,
+    invoiceNumber: "N0",
+    invoiceDate: "2026-11-25",
+    lines: line("40"),
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: nord,
+    supplierId: primeur,
+    kind: "credit_note",
+    invoiceNumber: "AV1",
+    invoiceDate: "2026-12-03",
+    lines: line("5"),
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: sud,
+    supplierId: primeur,
+    invoiceNumber: "S1",
+    invoiceDate: "2026-12-04",
+    lines: line("20"),
+  });
+  await recordLoss(A.ctx, {
+    establishmentId: sud,
+    itemId: tomate,
+    lossDate: "2026-12-05",
+    quantity: "3",
+    unit: "kg",
+    reason: "casse",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("comparer les établissements (lot 6 Achats)", () => {
   it("achats nets des avoirs, pertes valorisées, données absentes jamais à 0", async () => {
@@ -57,7 +113,9 @@ describe("comparer les établissements (lot 6 Achats)", () => {
   it("isolation : une autre organisation ne voit rien ; droit achats exigé", async () => {
     const c = await compareEstablishments(B.ctx, WEEK, "2026-12-07");
     expect(c.rows).toHaveLength(0);
-    await expect(compareEstablishments({ ...A.ctx, role: "staff" }, WEEK, "2026-12-07")).rejects.toThrow(PermissionDeniedError);
+    await expect(compareEstablishments({ ...A.ctx, role: "staff" }, WEEK, "2026-12-07")).rejects.toThrow(
+      PermissionDeniedError,
+    );
   });
 
   it("résumé du lundi : rien sans demande, puis une fois par semaine à ceux qui l'ont demandé", async () => {
@@ -66,18 +124,36 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     await setPreference(A.ctx, { category: "resume_achats", channel: "email", enabled: true });
     expect(await digestEmailEnabled(A.ctx)).toBe(true);
     // Lundi avant 8 h : pas encore.
-    expect(await runWeeklyPurchasingDigest(new Date("2026-12-07T06:00:00Z"))).toEqual({ organizations: 0, recipients: 0 });
-    await db.insert(schema.integrationConnections).values({ organizationId: A.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "resto.test@example.com", senderName: "Groupe Test", appUrl: "https://altair.example" } });
+    expect(await runWeeklyPurchasingDigest(new Date("2026-12-07T06:00:00Z"))).toEqual({
+      organizations: 0,
+      recipients: 0,
+    });
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: {
+        address: "resto.test@example.com",
+        senderName: "Groupe Test",
+        appUrl: "https://altair.example",
+      },
+    });
     expect(await runWeeklyPurchasingDigest(NOW, "https://altair.example")).toEqual({ organizations: 1, recipients: 1 });
     expect(await runWeeklyPurchasingDigest(NOW, "https://altair.example")).toEqual({ organizations: 0, recipients: 0 });
-    const mails = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "resume_achats")));
+    const mails = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "resume_achats")));
     expect(mails).toHaveLength(1);
     expect(mails[0]!.subject).toBe("Résumé Achats : semaine du 30/11/2026");
     expect(mails[0]!.text).toContain("Brasserie Nord : 90,00");
     expect(mails[0]!.text).toContain("Brasserie Sud : 40,00");
     expect(mails[0]!.text).not.toContain("{{prenom}}");
-    const [w] = await db.select().from(schema.purchasingWeeklyDigests).where(eq(schema.purchasingWeeklyDigests.organizationId, A.org.id));
+    const [w] = await db
+      .select()
+      .from(schema.purchasingWeeklyDigests)
+      .where(eq(schema.purchasingWeeklyDigests.organizationId, A.org.id));
     expect(w).toMatchObject({ weekFrom: WEEK.from, recipients: 1 });
   });
 });

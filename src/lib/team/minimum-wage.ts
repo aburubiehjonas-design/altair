@@ -23,7 +23,8 @@ export const SMIC_HISTORY: readonly { from: string; hourlyGross: string }[] = [
 
 export const SMIC_REFERENCE = {
   verifiedOn: "2026-12-05",
-  source: "service-public.gouv.fr, info.gouv.fr, DREETS et Code du travail numérique (montant en métropole, salarié majeur)",
+  source:
+    "service-public.gouv.fr, info.gouv.fr, DREETS et Code du travail numérique (montant en métropole, salarié majeur)",
 } as const;
 
 /** SMIC horaire brut en vigueur à une date (AAAA-MM-JJ) ; null avant le premier montant connu. */
@@ -42,7 +43,11 @@ export function smicOn(on: string): string | null {
  * SMIC (12,51 €) : c'est le SMIC qui s'applique (une grille n'est jamais indexée automatiquement sur le SMIC).
  * Mise à jour : ajouter une grille datée à chaque nouvel avenant étendu, sans modifier les grilles passées.
  */
-export const HCR_GRID_HISTORY: readonly { from: string; reference: string; grid: Record<string, Record<string, string>> }[] = [
+export const HCR_GRID_HISTORY: readonly {
+  from: string;
+  reference: string;
+  grid: Record<string, Record<string, string>>;
+}[] = [
   {
     from: "2026-11-01",
     reference: "avenant n° 36 du 4 juin 2026 (arrêté d'extension du 12 octobre 2026)",
@@ -57,7 +62,11 @@ export const HCR_GRID_HISTORY: readonly { from: string; reference: string; grid:
 ];
 
 /** Minimum conventionnel HCR d'un niveau et d'un échelon à une date ; null si inconnu (pas de grille, niveau ou échelon absent). */
-export function hcrMinimumOn(level: string | null | undefined, step: string | null | undefined, on: string): { hourlyGross: string; reference: string } | null {
+export function hcrMinimumOn(
+  level: string | null | undefined,
+  step: string | null | undefined,
+  on: string,
+): { hourlyGross: string; reference: string } | null {
   if (!level || !step) return null;
   let g: (typeof HCR_GRID_HISTORY)[number] | null = null;
   for (const x of HCR_GRID_HISTORY) if (x.from <= on) g = x;
@@ -69,7 +78,11 @@ export function hcrMinimumOn(level: string | null | undefined, step: string | nu
  * Taux horaire brut minimum à proposer (bouton « SMIC » du contrat) : le plus élevé du SMIC et du minimum HCR du niveau et de
  * l'échelon choisis, à la date de début du contrat. Pour un salarié majeur ; à valider par l'expert-comptable.
  */
-export function minimumHourlyOn(level: string | null | undefined, step: string | null | undefined, on: string): { hourlyGross: string; smic: string | null; hcr: string | null; source: "smic" | "hcr" } | null {
+export function minimumHourlyOn(
+  level: string | null | undefined,
+  step: string | null | undefined,
+  on: string,
+): { hourlyGross: string; smic: string | null; hcr: string | null; source: "smic" | "hcr" } | null {
   const smic = smicOn(on);
   const hcr = hcrMinimumOn(level, step, on)?.hourlyGross ?? null;
   if (!smic && !hcr) return null;
@@ -80,7 +93,12 @@ export function minimumHourlyOn(level: string | null | undefined, step: string |
 /** Contrats sans contrôle : rémunération en pourcentage du SMIC (apprentissage, professionnalisation), gratification de stage, non-salarié. */
 const NOT_CHECKED = new Set(["apprentissage", "professionnalisation", "stage", "dirigeant"]);
 
-export type WageContract = { kind: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null };
+export type WageContract = {
+  kind: string;
+  weeklyHours: string | null;
+  hourlyRateGross: string | null;
+  monthlyGross: string | null;
+};
 
 /** Âge en années révolues à une date (AAAA-MM-JJ). */
 const ageAt = (birth: string, on: string) => {
@@ -96,7 +114,10 @@ const ageAt = (birth: string, on: string) => {
  */
 export function weightedWeeklyHours(hours: D): D {
   const seg = (lo: number, hi: number) => D.max(0, D.min(hours, hi).minus(lo));
-  return seg(0, 35).plus(seg(35, 39).times("1.10")).plus(seg(39, 43).times("1.20")).plus(D.max(0, hours.minus(43)).times("1.50"));
+  return seg(0, 35)
+    .plus(seg(35, 39).times("1.10"))
+    .plus(seg(39, 43).times("1.20"))
+    .plus(D.max(0, hours.minus(43)).times("1.50"));
 }
 
 /**
@@ -106,13 +127,18 @@ export function weightedWeeklyHours(hours: D): D {
  * dans la branche : à vérifier avec l'expert-comptable). Pas de contrôle pour les contrats listés plus haut ni sans
  * rémunération saisie.
  */
-export function belowSmic(c: WageContract, birthDate: string | null, on: string): { rate: string; smic: string } | null {
+export function belowSmic(
+  c: WageContract,
+  birthDate: string | null,
+  on: string,
+): { rate: string; smic: string } | null {
   if (NOT_CHECKED.has(c.kind)) return null;
   const base = smicOn(on);
   if (!base) return null;
   let rate: D | null = null;
   if (c.hourlyRateGross && new D(c.hourlyRateGross).gt(0)) rate = new D(c.hourlyRateGross);
-  else if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0)) rate = new D(c.monthlyGross).div(weightedWeeklyHours(new D(c.weeklyHours)).times(52).div(12));
+  else if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0))
+    rate = new D(c.monthlyGross).div(weightedWeeklyHours(new D(c.weeklyHours)).times(52).div(12));
   if (!rate) return null;
   const age = birthDate ? ageAt(birthDate, on) : null;
   const factor = age !== null && age < 17 ? "0.8" : age !== null && age < 18 ? "0.9" : "1";

@@ -1,12 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { computeServerProductivity, matchEmployees, resolveServerLinks, type DetailLineInput, type LinkEmployee, type WorkedDay } from "@/lib/finance";
+import {
+  computeServerProductivity,
+  matchEmployees,
+  resolveServerLinks,
+  type DetailLineInput,
+  type LinkEmployee,
+  type WorkedDay,
+} from "@/lib/finance";
 
 // Données fictives uniquement.
 const nov = { from: "2026-11-01", to: "2026-11-30" };
 let n = 0;
 const line = (over: Partial<DetailLineInput>): DetailLineInput => ({
-  id: `l${++n}`, establishmentId: "E1", businessDate: "2026-11-02", ticketRef: "T1", amountHt: "10.00", vatRate: "0.1000", vatAmount: "1.00", amountTtc: "11.00",
-  covers: null, paymentMethod: null, status: "real_unvalidated", batchId: "b1", formatVersion: 2, ...over,
+  id: `l${++n}`,
+  establishmentId: "E1",
+  businessDate: "2026-11-02",
+  ticketRef: "T1",
+  amountHt: "10.00",
+  vatRate: "0.1000",
+  vatAmount: "1.00",
+  amountTtc: "11.00",
+  covers: null,
+  paymentMethod: null,
+  status: "real_unvalidated",
+  batchId: "b1",
+  formatVersion: 2,
+  ...over,
 });
 const staff: LinkEmployee[] = [
   { id: "julie", establishmentId: "E1", firstName: "Julie", lastName: "Martin" },
@@ -28,12 +47,19 @@ describe("Association serveur de caisse ↔ salarié (FIN-SALES-010)", () => {
   });
   it("une association enregistrée prime ; sinon automatique si un seul candidat, ambiguë sinon ; par établissement", () => {
     const servers = [
-      { establishmentId: "E1", label: "Julie" }, { establishmentId: "E2", label: "Julie" }, { establishmentId: "E1", label: "Marc" },
-      { establishmentId: "E1", label: "Léa" }, { establishmentId: "E1", label: "Caisse 2" },
+      { establishmentId: "E1", label: "Julie" },
+      { establishmentId: "E2", label: "Julie" },
+      { establishmentId: "E1", label: "Marc" },
+      { establishmentId: "E1", label: "Léa" },
+      { establishmentId: "E1", label: "Caisse 2" },
     ];
     const r = resolveServerLinks(servers, [{ establishmentId: "E1", serverKey: "lea", employeeId: null }], staff);
     expect(r.map((x) => [x.establishmentId, x.serverKey, x.employeeId, x.source])).toEqual([
-      ["E1", "julie", "julie", "auto"], ["E2", "julie", "julie-e2", "auto"], ["E1", "marc", null, "ambiguous"], ["E1", "lea", null, "manual"], ["E1", "caisse 2", null, "none"],
+      ["E1", "julie", "julie", "auto"],
+      ["E2", "julie", "julie-e2", "auto"],
+      ["E1", "marc", null, "ambiguous"],
+      ["E1", "lea", null, "manual"],
+      ["E1", "caisse 2", null, "none"],
     ]);
     expect(r[2]!.candidates).toEqual(["marc", "marc2"]);
   });
@@ -49,15 +75,30 @@ describe("CA par heure travaillée (FIN-SALES-010)", () => {
     line({ ticketRef: "T5", serverName: null, amountHt: "999.00", amountTtc: "999.00" }),
     line({ ticketRef: "T6", serverName: "Julie", businessDate: "2026-12-01", amountHt: "999.00", amountTtc: "999.00" }),
   ];
-  const links = resolveServerLinks([{ establishmentId: "E1", label: "Julie" }, { establishmentId: "E1", label: "Marc" }, { establishmentId: "E1", label: "Caisse 2" }],
-    [{ establishmentId: "E1", serverKey: "marc", employeeId: "marc" }], staff);
+  const links = resolveServerLinks(
+    [
+      { establishmentId: "E1", label: "Julie" },
+      { establishmentId: "E1", label: "Marc" },
+      { establishmentId: "E1", label: "Caisse 2" },
+    ],
+    [{ establishmentId: "E1", serverKey: "marc", employeeId: "marc" }],
+    staff,
+  );
   const days: WorkedDay[] = [
     { establishmentId: "E1", employeeId: "julie", date: "2026-11-02", minutes: 240, method: "validated" },
     { establishmentId: "E1", employeeId: "julie", date: "2026-11-03", minutes: 120, method: "planning" },
     { establishmentId: "E2", employeeId: "julie", date: "2026-11-04", minutes: 600, method: "validated" },
     { establishmentId: "E1", employeeId: "julie", date: "2026-12-01", minutes: 600, method: "validated" },
   ];
-  const rows = computeServerProductivity({ period: nov, lines, links, days, lastSyncAt: null, isDemo: false, now: "2026-11-30T00:00:00Z" });
+  const rows = computeServerProductivity({
+    period: nov,
+    lines,
+    links,
+    days,
+    lastSyncAt: null,
+    isDemo: false,
+    now: "2026-11-30T00:00:00Z",
+  });
   const by = (k: string) => rows.find((r) => r.serverKey === k)!;
 
   it("CA HT × 60 ÷ minutes, même établissement et période, sans flottant", () => {
@@ -86,7 +127,11 @@ describe("CA par heure travaillée (FIN-SALES-010)", () => {
     expect(c.minutes.warnings.join(" ")).toContain("non relié");
   });
   it("classement par CA/heure puis CA ; rang 0 sans heures ; lignes sans serveur ignorées", () => {
-    expect(rows.map((r) => [r.serverKey, r.rank])).toEqual([["julie", 1], ["marc", 0], ["caisse 2", 0]]);
+    expect(rows.map((r) => [r.serverKey, r.rank])).toEqual([
+      ["julie", 1],
+      ["marc", 0],
+      ["caisse 2", 0],
+    ]);
     expect(rows.some((r) => r.ht.value === "999.00")).toBe(false);
   });
 });

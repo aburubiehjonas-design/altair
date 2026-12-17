@@ -3,31 +3,74 @@ import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { DoubleCountDecisionError, createExpense, deleteExpense, doubleCountWarning, setDoubleCountDecision } from "@/lib/services/expenses";
+import {
+  DoubleCountDecisionError,
+  createExpense,
+  deleteExpense,
+  doubleCountWarning,
+  setDoubleCountDecision,
+} from "@/lib/services/finance/expenses";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { PeriodClosedError } from "@/lib/services/period-guard";
+import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 
-export type ExpenseFormState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string>; values: Record<string, string>; warning?: string | null };
+export type ExpenseFormState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  fieldErrors: Record<string, string>;
+  values: Record<string, string>;
+  warning?: string | null;
+};
 
 export async function createExpenseAction(_prev: ExpenseFormState, form: FormData): Promise<ExpenseFormState> {
   const s = await requirePage("expenses.create");
-  const values = Object.fromEntries(["establishmentId", "category", "label", "supplier", "periodStart", "periodEnd", "amountHt", "vatRate", "dataStatus", "recurrence", "recurrenceUntil"].map((k) => [k, String(form.get(k) ?? "")]));
+  const values = Object.fromEntries(
+    [
+      "establishmentId",
+      "category",
+      "label",
+      "supplier",
+      "periodStart",
+      "periodEnd",
+      "amountHt",
+      "vatRate",
+      "dataStatus",
+      "recurrence",
+      "recurrenceUntil",
+    ].map((k) => [k, String(form.get(k) ?? "")]),
+  );
   try {
     const row = await createExpense(s.ctx, values as never);
     const warning = await doubleCountWarning(s.ctx, row);
     revalidatePath("/", "layout");
-    return { status: "success", message: `Charge « ${values.label} » enregistrée.`, warning: warning?.message ?? null, fieldErrors: {}, values: { establishmentId: values.establishmentId ?? "", periodStart: values.periodStart ?? "", periodEnd: values.periodEnd ?? "" } };
+    return {
+      status: "success",
+      message: `Charge « ${values.label} » enregistrée.`,
+      warning: warning?.message ?? null,
+      fieldErrors: {},
+      values: {
+        establishmentId: values.establishmentId ?? "",
+        periodStart: values.periodStart ?? "",
+        periodEnd: values.periodEnd ?? "",
+      },
+    };
   } catch (e) {
     if (e instanceof ZodError) {
       const fieldErrors: Record<string, string> = {};
       for (const i of e.issues) fieldErrors[String(i.path[0] ?? "form")] ??= i.message;
       return { status: "error", message: "Le formulaire contient des erreurs.", fieldErrors, values };
     }
-    if (e instanceof FinancialInputError) return { status: "error", message: e.message, fieldErrors: { vatRate: e.message }, values };
-    if (e instanceof PermissionDeniedError || e instanceof PeriodClosedError) return { status: "error", message: e.message, fieldErrors: {}, values };
+    if (e instanceof FinancialInputError)
+      return { status: "error", message: e.message, fieldErrors: { vatRate: e.message }, values };
+    if (e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
+      return { status: "error", message: e.message, fieldErrors: {}, values };
     console.error("[charges] création", e);
-    return { status: "error", message: "Erreur technique : la charge n'a pas été enregistrée.", fieldErrors: {}, values };
+    return {
+      status: "error",
+      message: "Erreur technique : la charge n'a pas été enregistrée.",
+      fieldErrors: {},
+      values,
+    };
   }
 }
 
@@ -46,9 +89,14 @@ export async function doubleCountDecisionAction(form: FormData): Promise<void> {
     const raw = String(form.get("decision") ?? "");
     const decision = raw === "keep" || raw === "exclude" ? raw : null;
     try {
-      await setDoubleCountDecision(s.ctx, { id: String(form.get("id") ?? ""), decision, reason: String(form.get("reason") ?? "") });
+      await setDoubleCountDecision(s.ctx, {
+        id: String(form.get("id") ?? ""),
+        decision,
+        reason: String(form.get("reason") ?? ""),
+      });
     } catch (e) {
-      if (!(e instanceof DoubleCountDecisionError) && !(e instanceof PermissionDeniedError)) console.error("[charges] décision double comptage", e);
+      if (!(e instanceof DoubleCountDecisionError) && !(e instanceof PermissionDeniedError))
+        console.error("[charges] décision double comptage", e);
       throw e;
     }
     revalidatePath("/", "layout");

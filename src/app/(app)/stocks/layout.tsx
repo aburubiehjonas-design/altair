@@ -7,19 +7,28 @@ import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
 export default async function StocksLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
   // Restaurants (v0.235) : seuls les inventaires (et leur historique) leur sont ouverts, sans onglets vers le reste du stock.
-  if (!isCentralPurchasing(s.user)) return <><PurchasingGroupTabs />{children}</>;
+  if (!isCentralPurchasing(s.user))
+    return (
+      <>
+        <PurchasingGroupTabs />
+        {children}
+      </>
+    );
   return (
     <>
-      <SubNav label="Sections du stock" items={[
-        { href: "/stocks", label: "Stock", exact: true, match: ["/stocks/produits"] },
-        { href: "/stocks/inventaires", label: "Inventaires" },
-        { href: "/stocks/pertes", label: "Pertes" },
-        { href: "/stocks/dates-limites", label: "Dates limites" },
-        { href: "/stocks/transferts", label: "Transferts" },
-        { href: "/stocks/seuils", label: "Seuils de stock" },
-        { href: "/stocks/ecarts", label: "Théorique / réel" },
-        { href: "/stocks/rotation", label: "Rotation" },
-      ]} />
+      <SubNav
+        label="Sections du stock"
+        items={[
+          { href: "/stocks", label: "Stock", exact: true, match: ["/stocks/produits"] },
+          { href: "/stocks/inventaires", label: "Inventaires" },
+          { href: "/stocks/pertes", label: "Pertes" },
+          { href: "/stocks/dates-limites", label: "Dates limites" },
+          { href: "/stocks/transferts", label: "Transferts" },
+          { href: "/stocks/seuils", label: "Seuils de stock" },
+          { href: "/stocks/ecarts", label: "Théorique / réel" },
+          { href: "/stocks/rotation", label: "Rotation" },
+        ]}
+      />
       {children}
     </>
   );

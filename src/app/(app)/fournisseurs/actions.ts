@@ -1,29 +1,60 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/supplier-customer-refs";
+import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import type { FormState } from "@/components/ui/action-form";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue, type CataloguePreview, type CatalogueImportResult } from "@/lib/services/supplier-import";
+import {
+  SupplierImportError,
+  fetchSupplierLogos,
+  importCatalogue,
+  previewCatalogue,
+  readCatalogue,
+  type CataloguePreview,
+  type CatalogueImportResult,
+} from "@/lib/services/purchasing/supplier-import";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
-import { PurchaseError, setSupplierDeliveryDay, setSupplierPlanningTerms, setSuppliersFamily } from "@/lib/services/purchases";
+import {
+  PurchaseError,
+  setSupplierDeliveryDay,
+  setSupplierPlanningTerms,
+  setSuppliersFamily,
+} from "@/lib/services/purchasing/purchases";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
-import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
+import {
+  SupplierDeletionError,
+  deleteSuppliers,
+  previewSupplierDeletion,
+  type SupplierDeletionPreview,
+} from "@/lib/services/purchasing/supplier-deletion";
 import { ZodError } from "zod";
-import { DirectoryError, SupplierLogoError, saveSupplierLogo, suggestSuppliers, type SupplierSuggestion } from "@/lib/services/supplier-directory";
-import { SupplierPackageError, importSupplierPackage, previewSupplierPackage, type PackageImportResult, type PackagePreview } from "@/lib/services/supplier-package";
+import {
+  DirectoryError,
+  SupplierLogoError,
+  saveSupplierLogo,
+  suggestSuppliers,
+  type SupplierSuggestion,
+} from "@/lib/services/purchasing/supplier-directory";
+import {
+  SupplierPackageError,
+  importSupplierPackage,
+  previewSupplierPackage,
+  type PackageImportResult,
+  type PackagePreview,
+} from "@/lib/services/purchasing/supplier-package";
 import { readSupplierPackage } from "@/lib/purchasing/supplier-package";
-import { listEstablishments } from "@/lib/services/structure";
+import { listEstablishments } from "@/lib/services/account/structure";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
 
 /** Suggestions de fiche (annuaire public) pendant la saisie du nom ou du SIRET d'un fournisseur. */
 export async function lookupSupplierAction(q: string): Promise<LookupState> {
   const s = await requirePage("purchases.manage");
-  try { return { ok: true, results: await suggestSuppliers(s.ctx, String(q ?? "")) }; }
-  catch (e) {
+  try {
+    return { ok: true, results: await suggestSuppliers(s.ctx, String(q ?? "")) };
+  } catch (e) {
     if (e instanceof DirectoryError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] annuaire", e);
     return { ok: false, error: "Recherche impossible pour le moment : remplissez la fiche à la main." };
@@ -31,10 +62,17 @@ export async function lookupSupplierAction(q: string): Promise<LookupState> {
 }
 
 /** Suggestions d'adresses (IGN / Base Adresse Nationale) pendant la saisie de la fiche fournisseur. Seul le texte tapé est envoyé. */
-export async function lookupSupplierAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
+export async function lookupSupplierAddressAction(
+  q: string,
+  kind: AddressKind = "address",
+): Promise<AddressLookupState> {
   await requirePage("purchases.manage");
-  try { return { ok: true, results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address") }; }
-  catch (e) {
+  try {
+    return {
+      ok: true,
+      results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address"),
+    };
+  } catch (e) {
     if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
     console.error("[fournisseurs] adresses", e);
     return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
@@ -51,11 +89,13 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
   try {
     if (remove) await saveSupplierLogo(s.ctx, id, null);
     else {
-      if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une image (PNG, JPEG ou WebP)." };
+      if (!(file instanceof File) || !file.size)
+        return { status: "error", message: "Choisissez une image (PNG, JPEG ou WebP)." };
       await saveSupplierLogo(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
     }
   } catch (e) {
-    if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[fournisseurs] logo", e);
     return { status: "error", message: "Erreur technique : logo non enregistré." };
   }
@@ -66,7 +106,6 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
 
 /* ───────────── Import des fournisseurs et articles (v0.216) ───────────── */
 
-
 export type CatalogueState =
   | { status: "idle" }
   | { status: "error"; message: string }
@@ -74,11 +113,15 @@ export type CatalogueState =
   | { status: "done"; result: CatalogueImportResult; logos: { candidates: number; found: number } };
 
 async function filesOf(f: FormData) {
-  const list = f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).slice(0, 5);
+  const list = f
+    .getAll("files")
+    .filter((x): x is File => x instanceof File && x.size > 0)
+    .slice(0, 5);
   return Promise.all(list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })));
 }
 const importError = (e: unknown): CatalogueState => {
-  if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[fournisseurs] import", e);
   return { status: "error", message: "Erreur technique : fichier non importé." };
 };
@@ -88,8 +131,14 @@ export async function previewCatalogueAction(f: FormData): Promise<CatalogueStat
   const s = await requirePage("purchases.manage");
   try {
     const files = await filesOf(f);
-    return { status: "preview", preview: await previewCatalogue(s.ctx, readCatalogue(files)), fileNames: files.map((x) => x.name) };
-  } catch (e) { return importError(e); }
+    return {
+      status: "preview",
+      preview: await previewCatalogue(s.ctx, readCatalogue(files)),
+      fileNames: files.map((x) => x.name),
+    };
+  } catch (e) {
+    return importError(e);
+  }
 }
 
 /** Crée les fournisseurs cochés, leurs produits et leurs prix, puis cherche leurs logos. */
@@ -98,13 +147,23 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
   try {
     const files = await filesOf(f);
     const only = f.getAll("only").map(String);
-    const result = await importCatalogue(s.ctx, readCatalogue(files), { effectiveDate: todayParis(), fileName: files.map((x) => x.name).join(" + "), only, replace: f.get("replace") === "1" });
-    const logos = await fetchSupplierLogos(s.ctx, result.supplierIds).catch((e) => { console.error("[fournisseurs] logos", e); return { candidates: 0, tried: 0, found: 0 }; });
+    const result = await importCatalogue(s.ctx, readCatalogue(files), {
+      effectiveDate: todayParis(),
+      fileName: files.map((x) => x.name).join(" + "),
+      only,
+      replace: f.get("replace") === "1",
+    });
+    const logos = await fetchSupplierLogos(s.ctx, result.supplierIds).catch((e) => {
+      console.error("[fournisseurs] logos", e);
+      return { candidates: 0, tried: 0, found: 0 };
+    });
     revalidatePath("/fournisseurs", "layout");
     revalidatePath("/achats", "layout");
     revalidatePath("/stocks", "layout");
     return { status: "done", result, logos };
-  } catch (e) { return importError(e); }
+  } catch (e) {
+    return importError(e);
+  }
 }
 
 export type PackageState =
@@ -115,11 +174,13 @@ export type PackageState =
 
 async function packageOf(f: FormData) {
   const file = f.get("file");
-  if (!(file instanceof File) || !file.size) throw new SupplierPackageError("Déposez le fichier .zip exporté depuis l'autre établissement.");
+  if (!(file instanceof File) || !file.size)
+    throw new SupplierPackageError("Déposez le fichier .zip exporté depuis l'autre établissement.");
   return { name: file.name, pkg: readSupplierPackage(new Uint8Array(await file.arrayBuffer())) };
 }
 const packageError = (e: unknown): PackageState => {
-  if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[fournisseurs] import paquet", e);
   return { status: "error", message: "Erreur technique : fichier non importé." };
 };
@@ -131,7 +192,9 @@ export async function previewPackageAction(f: FormData): Promise<PackageState> {
     const { name, pkg } = await packageOf(f);
     const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
     return { status: "preview", preview: await previewSupplierPackage(s.ctx, pkg, ests), fileName: name };
-  } catch (e) { return packageError(e); }
+  } catch (e) {
+    return packageError(e);
+  }
 }
 
 /** Importe les fournisseurs cochés (fiche, planning, logo), la mercuriale si demandé et les numéros client saisis. */
@@ -143,25 +206,42 @@ export async function importPackageAction(f: FormData): Promise<PackageState> {
     const customerRefs: Record<string, string> = {};
     for (const [k, v] of f.entries()) if (k.startsWith("ref-") && typeof v === "string") customerRefs[k.slice(4)] = v;
     const est = String(f.get("establishmentId") ?? "") || null;
-    const result = await importSupplierPackage(s.ctx, pkg, { only, withMercuriale: f.get("mercuriale") === "1", establishmentId: est, customerRefs, fileName: name });
+    const result = await importSupplierPackage(s.ctx, pkg, {
+      only,
+      withMercuriale: f.get("mercuriale") === "1",
+      establishmentId: est,
+      customerRefs,
+      fileName: name,
+    });
     revalidatePath("/fournisseurs", "layout");
     revalidatePath("/achats", "layout");
     revalidatePath("/stocks", "layout");
     return { status: "done", result };
-  } catch (e) { return packageError(e); }
+  } catch (e) {
+    return packageError(e);
+  }
 }
 
 /** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.336 : le restaurant les gère lui-même). */
 export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("purchases.manage");
   const supplierId = String(f.get("supplierId") ?? "");
-  const refs = f.getAll("establishmentId").map(String).map((establishmentId) => ({ establishmentId, customerRef: String(f.get(`ref-${establishmentId}`) ?? "") }));
+  const refs = f
+    .getAll("establishmentId")
+    .map(String)
+    .map((establishmentId) => ({ establishmentId, customerRef: String(f.get(`ref-${establishmentId}`) ?? "") }));
   try {
     const r = await setSupplierCustomerRefs(s.ctx, supplierId, refs, { ip: (await requestMeta()).ip });
     revalidatePath(`/fournisseurs/${supplierId}`);
-    return { status: "success", message: r.changed ? `${r.changed} numéro${r.changed > 1 ? "s" : ""} client enregistré${r.changed > 1 ? "s" : ""}.` : "Aucun changement." };
+    return {
+      status: "success",
+      message: r.changed
+        ? `${r.changed} numéro${r.changed > 1 ? "s" : ""} client enregistré${r.changed > 1 ? "s" : ""}.`
+        : "Aucun changement.",
+    };
   } catch (e) {
-    if (e instanceof CustomerRefError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof CustomerRefError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[numeros-client]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -198,20 +278,29 @@ const deletionError = (e: unknown, what: string) => {
 /** Fenêtre de confirmation (v0.354) : ce qui sera supprimé pour les fournisseurs cochés ; rien n'est changé. */
 export async function previewSupplierDeletionAction(ids: string[]): Promise<SupplierDeletionState> {
   const s = await requirePage("purchases.manage");
-  try { return { ok: true, preview: await previewSupplierDeletion(s.ctx, (ids ?? []).map(String)) }; }
-  catch (e) { return { ok: false, error: deletionError(e, "aperçu suppression") }; }
+  try {
+    return { ok: true, preview: await previewSupplierDeletion(s.ctx, (ids ?? []).map(String)) };
+  } catch (e) {
+    return { ok: false, error: deletionError(e, "aperçu suppression") };
+  }
 }
 
 /** Supprime définitivement les fournisseurs cochés et leurs données ; l'historique passé garde leur nom. */
 export async function deleteSuppliersAction(ids: string[], expectedPrices: number): Promise<SupplierDeletedState> {
   const s = await requirePage("purchases.manage");
   try {
-    const r = await deleteSuppliers(s.ctx, (ids ?? []).map(String), { confirm: true, expectedPrices: Number(expectedPrices), ip: (await requestMeta()).ip });
+    const r = await deleteSuppliers(s.ctx, (ids ?? []).map(String), {
+      confirm: true,
+      expectedPrices: Number(expectedPrices),
+      ip: (await requestMeta()).ip,
+    });
     revalidatePath("/fournisseurs", "layout");
     revalidatePath("/achats", "layout");
     revalidatePath("/stocks", "layout");
     return { ok: true, deleted: r.deleted, keptAsName: r.keptAsName };
-  } catch (e) { return { ok: false, error: deletionError(e, "suppression") }; }
+  } catch (e) {
+    return { ok: false, error: deletionError(e, "suppression") };
+  }
 }
 
 export type FamilyChangeState = { ok: true; updated: number; family: string | null } | { ok: false; error: string };
@@ -230,12 +319,28 @@ export async function setSuppliersFamilyAction(ids: string[], family: string): P
   }
 }
 
-export type PlanningTermsState = { ok: true; minOrderHt: string | null; minOrderQuantity: string | null; minOrderUnit: string | null; leadTimeDays: number | null; orderCutoff: string | null; orderNote: string | null } | { ok: false; error: string };
+export type PlanningTermsState =
+  | {
+      ok: true;
+      minOrderHt: string | null;
+      minOrderQuantity: string | null;
+      minOrderUnit: string | null;
+      leadTimeDays: number | null;
+      orderCutoff: string | null;
+      orderNote: string | null;
+    }
+  | { ok: false; error: string };
 
 /** Planning (v0.369) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
-export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff" | "orderNote", value: string, minOrderUnit?: string): Promise<PlanningTermsState> {
+export async function savePlanningTermsAction(
+  supplierId: string,
+  field: "minOrderHt" | "leadTimeDays" | "orderCutoff" | "orderNote",
+  value: string,
+  minOrderUnit?: string,
+): Promise<PlanningTermsState> {
   const s = await requirePage("purchases.manage");
-  if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field)) return { ok: false, error: "Champ inconnu." };
+  if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field))
+    return { ok: false, error: "Champ inconnu." };
   try {
     const input: Record<string, string | null> = { [field]: String(value ?? "").trim() || null };
     // Franco (v0.429) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.

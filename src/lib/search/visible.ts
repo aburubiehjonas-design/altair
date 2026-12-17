@@ -5,9 +5,14 @@
  */
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
-import type { SearchGroup } from "@/lib/services/search";
+import type { SearchGroup } from "@/lib/services/core/search";
 
-export function openSearchGroups(groups: readonly SearchGroup[], view: ModuleView | null, central: boolean): SearchGroup[] {
-  const open = (href: string) => (!view || !pathHidden(href.split("?")[0]!, view)) && (central || !isCentralPurchasingPath(href.split("?")[0]!));
+export function openSearchGroups(
+  groups: readonly SearchGroup[],
+  view: ModuleView | null,
+  central: boolean,
+): SearchGroup[] {
+  const open = (href: string) =>
+    (!view || !pathHidden(href.split("?")[0]!, view)) && (central || !isCentralPurchasingPath(href.split("?")[0]!));
   return groups.map((g) => ({ ...g, items: g.items.filter((it) => open(it.href)) })).filter((g) => g.items.length > 0);
 }

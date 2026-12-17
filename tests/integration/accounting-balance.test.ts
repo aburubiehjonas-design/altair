@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { importSalesFile } from "@/lib/services/sales";
-import { savePennylaneToken } from "@/lib/services/pennylane";
-import { accountingView } from "@/lib/services/accounting-balance";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile } from "@/lib/services/finance/sales";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { accountingView } from "@/lib/services/finance/accounting-balance";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -12,7 +12,11 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let e1: string, e2: string, e3: string;
 const TOKEN = "pl_test_0123456789abcdefWXYZ";
-const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({ status, headers: { get: () => null }, text: async () => JSON.stringify(body) });
+const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({
+  status,
+  headers: { get: () => null },
+  text: async () => JSON.stringify(body),
+});
 const calls: string[] = [];
 const fake: Fetcher = async (url, init) => {
   const u = new URL(url);
@@ -23,10 +27,29 @@ const fake: Fetcher = async (url, init) => {
   const start = u.searchParams.get("period_start")!;
   calls.push(`${start}|${u.searchParams.get("cursor") ?? "-"}`);
   if (start.startsWith("2024")) return res(200, { has_more: false, next_cursor: null, items: [] });
-  if (start.startsWith("2025")) return res(200, { has_more: false, next_cursor: null, items: [{ number: "706000", label: "Ventes", debits: "0", credits: "9000.00" }] });
-  if (!u.searchParams.get("cursor")) return res(200, { has_more: true, next_cursor: "p2", items: [
-    { number: "706000", label: "Ventes", debits: "0.00", credits: "10000.00" }, { number: "601000", label: "Achats", debits: "3000.00", credits: "0.00" }] });
-  return res(200, { has_more: false, next_cursor: null, items: [{ number: "641000", label: "Salaires", debits: "4000.00", credits: "0.00" }, { number: "512000", label: "Banque", debits: "1", credits: "0" }] });
+  if (start.startsWith("2025"))
+    return res(200, {
+      has_more: false,
+      next_cursor: null,
+      items: [{ number: "706000", label: "Ventes", debits: "0", credits: "9000.00" }],
+    });
+  if (!u.searchParams.get("cursor"))
+    return res(200, {
+      has_more: true,
+      next_cursor: "p2",
+      items: [
+        { number: "706000", label: "Ventes", debits: "0.00", credits: "10000.00" },
+        { number: "601000", label: "Achats", debits: "3000.00", credits: "0.00" },
+      ],
+    });
+  return res(200, {
+    has_more: false,
+    next_cursor: null,
+    items: [
+      { number: "641000", label: "Salaires", debits: "4000.00", credits: "0.00" },
+      { number: "512000", label: "Banque", debits: "1", credits: "0" },
+    ],
+  });
 };
 const NOV = { from: "2026-11-01", to: "2026-11-30" };
 
@@ -40,13 +63,26 @@ beforeAll(async () => {
   e3 = (await createEstablishment(A.ctx, { companyId: co, name: "Sans Pennylane" })).id;
   await savePennylaneToken(A.ctx, e1, TOKEN, db, fake);
   await savePennylaneToken(A.ctx, e2, TOKEN, db, fake);
-  const csv = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht", "vente;2026-11-10;12:00;T1;Cuisine;10450,00;10;9500,00"].join("\n");
-  expect((await importSalesFile(A.ctx, { establishmentId: e1, fileName: "nov.csv", content: csv, today: "2026-12-01" })).ok).toBe(true);
+  const csv = [
+    "type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
+    "vente;2026-11-10;12:00;T1;Cuisine;10450,00;10;9500,00",
+  ].join("\n");
+  expect(
+    (await importSalesFile(A.ctx, { establishmentId: e1, fileName: "nov.csv", content: csv, today: "2026-12-01" })).ok,
+  ).toBe(true);
   // Audit F-09 : un établissement sans Pennylane a aussi des ventes ; elles ne doivent pas gonfler la comparaison.
-  const csv3 = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht", "vente;2026-11-12;12:00;T9;Cuisine;5500,00;10;5000,00"].join("\n");
-  expect((await importSalesFile(A.ctx, { establishmentId: e3, fileName: "nov3.csv", content: csv3, today: "2026-12-01" })).ok).toBe(true);
+  const csv3 = [
+    "type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
+    "vente;2026-11-12;12:00;T9;Cuisine;5500,00;10;5000,00",
+  ].join("\n");
+  expect(
+    (await importSalesFile(A.ctx, { establishmentId: e3, fileName: "nov3.csv", content: csv3, today: "2026-12-01" }))
+      .ok,
+  ).toBe(true);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Finance › Chiffres du comptable (SIG)", () => {
   it("une société lue une fois pour deux établissements, toutes les pages, N-1, et comparaison aux estimations", async () => {
@@ -67,7 +103,11 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
   it("sans Pennylane : rien d'inventé ; droits et isolation", async () => {
     const none = await accountingView(A.ctx, [e3], NOV, { fetcher: fake });
     expect([none.connected, none.sig]).toEqual([false, null]);
-    await expect(accountingView({ ...A.ctx, role: "director", permissions: new Set(["sales.view"] as const) }, [e1], NOV, { fetcher: fake })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      accountingView({ ...A.ctx, role: "director", permissions: new Set(["sales.view"] as const) }, [e1], NOV, {
+        fetcher: fake,
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
     await expect(accountingView(B.ctx, [e1], NOV, { fetcher: fake })).rejects.toThrow();
   });
 });

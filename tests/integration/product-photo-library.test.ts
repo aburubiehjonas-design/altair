@@ -1,12 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { setItemPhoto } from "@/lib/services/media";
-import { PlatformAccessError } from "@/lib/services/platform";
+import { setItemPhoto } from "@/lib/services/marketing/media";
+import { PlatformAccessError } from "@/lib/services/platform/platform";
 import {
-  LibraryError, addLibraryPhotos, addLibraryProduct, createLibraryFolder, deleteLibraryFolder, deleteLibraryPhoto, deleteLibraryPhotos,
-  itemDisplayPhotos, listLibrary, listLibraryFolders, missingLibraryPhotos, moveLibraryPhotos, readLibraryPhoto, renameLibraryFolder, updateLibraryPhoto,
-} from "@/lib/services/product-photo-library";
+  LibraryError,
+  addLibraryPhotos,
+  addLibraryProduct,
+  createLibraryFolder,
+  deleteLibraryFolder,
+  deleteLibraryPhoto,
+  deleteLibraryPhotos,
+  itemDisplayPhotos,
+  listLibrary,
+  listLibraryFolders,
+  missingLibraryPhotos,
+  moveLibraryPhotos,
+  readLibraryPhoto,
+  renameLibraryFolder,
+  updateLibraryPhoto,
+} from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -15,7 +28,13 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let ADMIN: Awaited<ReturnType<typeof makeTenant>>;
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
-const item = async (orgId: string, name: string) => (await db.insert(schema.purchaseItems).values({ organizationId: orgId, name, unit: "kg", category: "food" }).returning())[0]!.id;
+const item = async (orgId: string, name: string) =>
+  (
+    await db
+      .insert(schema.purchaseItems)
+      .values({ organizationId: orgId, name, unit: "kg", category: "food" })
+      .returning()
+  )[0]!.id;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -24,11 +43,15 @@ beforeAll(async () => {
   A = await makeTenant("Bistrot");
   B = await makeTenant("Brasserie");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("photothèque ALTAIR des produits (v0.366)", () => {
   it("réservée à l'administration ALTAIR ; aucun doublon (même nom ou même image)", async () => {
-    await expect(addLibraryPhotos(A.userId, [{ file: "LOT/legumes/aneth.webp", bytes: testPng(40, 40) }])).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(
+      addLibraryPhotos(A.userId, [{ file: "LOT/legumes/aneth.webp", bytes: testPng(40, 40) }]),
+    ).rejects.toBeInstanceOf(PlatformAccessError);
     const same = testPng(41, 40);
     const r = await addLibraryPhotos(ADMIN.userId, [
       { file: "LOT/legumes/aneth.webp", bytes: testPng(40, 40) },
@@ -40,19 +63,27 @@ describe("photothèque ALTAIR des produits (v0.366)", () => {
     expect(r.added).toEqual(["LOT/legumes/aneth.webp", "LOT/legumes/carottes-jaunes.webp"]);
     expect(r.duplicates.map((d) => d.file)).toEqual(["LOT/autre/carotte-jaune.webp", "LOT/autre/radis.webp"]);
     expect(r.failed).toHaveLength(1);
-    expect((await listLibrary(ADMIN.userId)).map((p) => [p.folder, p.name])).toEqual([["legumes", "aneth"], ["legumes", "carottes jaunes"]]);
+    expect((await listLibrary(ADMIN.userId)).map((p) => [p.folder, p.name])).toEqual([
+      ["legumes", "aneth"],
+      ["legumes", "carottes jaunes"],
+    ]);
   });
 
   it("chaque compte voit la photo sur ses produits de même nom ; la photo du restaurant passe avant", async () => {
-    const a1 = await item(A.org.id, "Carotte jaune bio"), a2 = await item(A.org.id, "Aneth botte"), a3 = await item(A.org.id, "Persil");
+    const a1 = await item(A.org.id, "Carotte jaune bio"),
+      a2 = await item(A.org.id, "Aneth botte"),
+      a3 = await item(A.org.id, "Persil");
     const b1 = await item(B.org.id, "Carottes jaunes");
     await setItemPhoto(A.ctx, a2, testPng(50, 50));
-    const pa = await itemDisplayPhotos(A.ctx), pb = await itemDisplayPhotos(B.ctx);
+    const pa = await itemDisplayPhotos(A.ctx),
+      pb = await itemDisplayPhotos(B.ctx);
     expect(pa.get(a1)).toMatch(/^lib:/);
     expect(pa.get(a2)).not.toMatch(/^lib:/); // photo du restaurant
     expect(pa.has(a3)).toBe(false);
     expect(pb.get(b1)).toBe(pa.get(a1));
-    expect(productImage("Carotte jaune bio", null, null, pa.get(a1))).toBe(`/produits/phototheque/${pa.get(a1)!.slice(4)}`);
+    expect(productImage("Carotte jaune bio", null, null, pa.get(a1))).toBe(
+      `/produits/phototheque/${pa.get(a1)!.slice(4)}`,
+    );
     expect((await readLibraryPhoto(pa.get(a1)!.slice(4)))!.mime).toBe("image/png");
     // Retirée de la photothèque : le produit revient à la photo automatique.
     expect(await deleteLibraryPhoto(ADMIN.userId, pa.get(a1)!.slice(4))).toBe(true);
@@ -66,7 +97,10 @@ describe("gestion de la photothèque (v0.440)", () => {
     const boissons = await createLibraryFolder(ADMIN.userId, "Boissons");
     expect(boissons).toBe("boissons");
     await expect(createLibraryFolder(ADMIN.userId, "boissons")).rejects.toBeInstanceOf(LibraryError);
-    await addLibraryPhotos(ADMIN.userId, [{ file: "LOT/epicerie/sirop-menthe.webp", bytes: testPng(60, 60) }, { file: "LOT/epicerie/sirop-grenadine.webp", bytes: testPng(61, 60) }]);
+    await addLibraryPhotos(ADMIN.userId, [
+      { file: "LOT/epicerie/sirop-menthe.webp", bytes: testPng(60, 60) },
+      { file: "LOT/epicerie/sirop-grenadine.webp", bytes: testPng(61, 60) },
+    ]);
     const ids = (await listLibrary(ADMIN.userId)).filter((p) => p.name.startsWith("sirop")).map((p) => p.id);
     expect(await moveLibraryPhotos(ADMIN.userId, ids, boissons)).toBe(2);
     await renameLibraryFolder(ADMIN.userId, boissons, "Boissons sans alcool");
@@ -81,19 +115,30 @@ describe("gestion de la photothèque (v0.440)", () => {
   it("autres noms : la photo va aussi sur ces produits ; un nom déjà pris est refusé ; la photo du restaurant reste", async () => {
     await addLibraryProduct(ADMIN.userId, { name: "Pomme de terre", folder: "legumes", bytes: testPng(70, 70) });
     const pdt = (await listLibrary(ADMIN.userId)).find((p) => p.name === "Pomme de terre")!;
-    const p1 = await item(A.org.id, "Patates grenaille 10kg"), p2 = await item(A.org.id, "Patate douce");
+    const p1 = await item(A.org.id, "Patates grenaille 10kg"),
+      p2 = await item(A.org.id, "Patate douce");
     expect((await itemDisplayPhotos(A.ctx, [p1])).has(p1)).toBe(false);
-    await updateLibraryPhoto(ADMIN.userId, pdt.id, { name: "Pomme de terre", aliases: "patate, Patates", folder: "legumes" });
+    await updateLibraryPhoto(ADMIN.userId, pdt.id, {
+      name: "Pomme de terre",
+      aliases: "patate, Patates",
+      folder: "legumes",
+    });
     expect((await itemDisplayPhotos(A.ctx, [p1])).get(p1)).toBe(`lib:${pdt.id}`);
     await setItemPhoto(A.ctx, p2, testPng(71, 71));
     expect((await itemDisplayPhotos(A.ctx, [p2])).get(p2)).not.toMatch(/^lib:/);
     const other = (await listLibrary(ADMIN.userId)).find((p) => p.name === "aneth")!;
-    await expect(updateLibraryPhoto(ADMIN.userId, other.id, { name: "aneth", aliases: "patate", folder: "legumes" })).rejects.toThrow(/déjà le nom/);
-    await expect(addLibraryProduct(ADMIN.userId, { name: "pommes de terre", folder: "", bytes: testPng(72, 72) })).rejects.toThrow(/déjà/);
+    await expect(
+      updateLibraryPhoto(ADMIN.userId, other.id, { name: "aneth", aliases: "patate", folder: "legumes" }),
+    ).rejects.toThrow(/déjà le nom/);
+    await expect(
+      addLibraryProduct(ADMIN.userId, { name: "pommes de terre", folder: "", bytes: testPng(72, 72) }),
+    ).rejects.toThrow(/déjà/);
   });
 
   it("produits sans photo de tous les comptes, les plus fréquents d'abord ; suppression en lot", async () => {
-    await item(A.org.id, "Céleri rave"); await item(B.org.id, "Celeri rave"); await item(B.org.id, "Fenouil");
+    await item(A.org.id, "Céleri rave");
+    await item(B.org.id, "Celeri rave");
+    await item(B.org.id, "Fenouil");
     await expect(missingLibraryPhotos(A.userId)).rejects.toBeInstanceOf(PlatformAccessError);
     const m = await missingLibraryPhotos(ADMIN.userId);
     expect(m.top[0]).toMatchObject({ restaurants: 2, products: 2 });

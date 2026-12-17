@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, setWeekPublished } from "@/lib/services/planning";
-import { employeeAccess, grantEmployeeAccess, myPlanningWeek, setEmployeePassword } from "@/lib/services/employee-space";
-import { login } from "@/lib/services/auth";
-import { loadAccessContext } from "@/lib/services/access";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import {
+  employeeAccess,
+  grantEmployeeAccess,
+  myPlanningWeek,
+  setEmployeePassword,
+} from "@/lib/services/team/employee-space";
+import { login } from "@/lib/services/core/auth";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -16,7 +21,13 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const ids: Record<string, string> = {};
-const contract = { kind: "cdi" as const, startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" };
+const contract = {
+  kind: "cdi" as const,
+  startDate: "2026-01-01",
+  position: "Serveur",
+  weeklyHours: "35",
+  hourlyRateGross: "12",
+};
 const MON = "2026-12-07";
 const meta = { ip: "203.0.113.9", userAgent: "test" };
 
@@ -26,36 +37,74 @@ beforeAll(async () => {
   B = await makeTenant("AutreResto");
   const co = await createCompany(A.ctx, { legalName: "Planning SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Planning Paris" })).id;
-  for (const [k, first, email] of [["eva", "Eva", "eva@test.local"], ["leo", "Léo", "leo@test.local"], ["mia", "Mia", "mia@test.local"]] as const) {
-    ids[k] = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: first, birthName: "Exemple", email, contract })).id;
+  for (const [k, first, email] of [
+    ["eva", "Eva", "eva@test.local"],
+    ["leo", "Léo", "leo@test.local"],
+    ["mia", "Mia", "mia@test.local"],
+  ] as const) {
+    ids[k] = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: first,
+        birthName: "Exemple",
+        email,
+        contract,
+      })
+    ).id;
   }
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 async function ctxOf(employeeId: string): Promise<AccessContext> {
-  const [e] = await db.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, employeeId));
+  const [e] = await db
+    .select({ userId: schema.employees.userId })
+    .from(schema.employees)
+    .where(eq(schema.employees.id, employeeId));
   return (await loadAccessContext(e!.userId!, A.org.id))!;
 }
 
 describe("Application salarié « Mon planning » : accès créé par le responsable", () => {
   it("e-mail + mot de passe choisis par le responsable : connexion immédiate, sans lien d'invitation, planning seul", async () => {
-    await expect(grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "12345")).rejects.toThrow(/6 caractères/);
+    await expect(grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "12345")).rejects.toThrow(
+      /6 caractères/,
+    );
     const r = await grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "soleil75");
     expect(r).toMatchObject({ token: null, reason: "password", passwordSet: true });
     expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(true);
     const c = await ctxOf(ids.eva!);
     expect(isPlanningOnly(c)).toBe(true);
-    for (const p of ["haccp.view", "tasks.do", "cash.count", "feedback.use", "team.view"] as const) expect(hasPermission(c, p)).toBe(false);
+    for (const p of ["haccp.view", "tasks.do", "cash.count", "feedback.use", "team.view"] as const)
+      expect(hasPermission(c, p)).toBe(false);
     const acc = await employeeAccess(A.ctx, ids.eva!);
     expect(acc.linked && acc.parts).toEqual(["planning"]);
-    const invites = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.organizationId, A.org.id));
+    const invites = await db
+      .select()
+      .from(schema.accountInvites)
+      .where(eq(schema.accountInvites.organizationId, A.org.id));
     expect(invites.filter((i) => !i.usedAt)).toHaveLength(0);
   });
 
   it("le salarié ne voit que ses propres shifts, une fois la semaine publiée", async () => {
     await grantEmployeeAccess(A.ctx, ids.leo!, undefined, ["planning"], "leo123");
-    await createShift(A.ctx, { establishmentId: est, employeeId: ids.eva!, date: MON, startTime: "10:00", endTime: "15:00", team: "Salle" });
-    await createShift(A.ctx, { establishmentId: est, employeeId: ids.leo!, date: MON, startTime: "18:00", endTime: "23:00", team: "Salle" });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ids.eva!,
+      date: MON,
+      startTime: "10:00",
+      endTime: "15:00",
+      team: "Salle",
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ids.leo!,
+      date: MON,
+      startTime: "18:00",
+      endTime: "23:00",
+      team: "Salle",
+    });
     const eva = await ctxOf(ids.eva!);
     expect((await myPlanningWeek(eva, MON)).published).toBe(false);
     await setWeekPublished(A.ctx, est, MON, true);
@@ -72,16 +121,31 @@ describe("Application salarié « Mon planning » : accès créé par le respons
     await setEmployeePassword(A.ctx, ids.eva!, "nouveau1");
     expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(false);
     expect((await login("eva@test.local", "nouveau1", meta)).ok).toBe(true);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "employee.password_set")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "employee.password_set")));
     expect(audit).toHaveLength(1);
   });
 
   it("jamais le mot de passe d'un compte d'une autre organisation, ni d'un responsable", async () => {
     // Mia a déjà un compte, créé par une autre organisation et utilisé.
-    const [u] = await db.insert(schema.users).values({ email: "mia@test.local", displayName: "Mia", passwordHash: "x", createdByOrganizationId: B.org.id, lastLoginAt: new Date() }).returning();
+    const [u] = await db
+      .insert(schema.users)
+      .values({
+        email: "mia@test.local",
+        displayName: "Mia",
+        passwordHash: "x",
+        createdByOrganizationId: B.org.id,
+        lastLoginAt: new Date(),
+      })
+      .returning();
     await db.insert(schema.memberships).values({ userId: u!.id, organizationId: B.org.id, role: "manager" });
     await expect(grantEmployeeAccess(A.ctx, ids.mia!, undefined, ["planning"], "pirate1")).rejects.toThrow();
-    const [after] = await db.select({ h: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, u!.id));
+    const [after] = await db
+      .select({ h: schema.users.passwordHash })
+      .from(schema.users)
+      .where(eq(schema.users.id, u!.id));
     expect(after!.h).toBe("x");
     // Un responsable sans le droit de gérer l'équipe ne change aucun mot de passe.
     await expect(setEmployeePassword({ ...A.ctx, role: "staff" }, ids.eva!, "autre12")).rejects.toThrow();
@@ -92,15 +156,38 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
   const pdf = (txt: string) => new TextEncoder().encode(`%PDF-1.4\n${txt}\n%%EOF`);
 
   it("le salarié voit et télécharge son contrat et ses fiches de paie, pas les documents masqués", async () => {
-    const { uploadEmployeeFile, myFiles, readEmployeeFile } = await import("@/lib/services/employee-space");
-    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "contrat", title: "Contrat CDI signé", fileName: "contrat.pdf", bytes: pdf("contrat") });
-    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "bulletin", period: "2026-11", fileName: "bp.pdf", bytes: pdf("bp") });
-    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "autre", title: "Note interne", fileName: "n.pdf", bytes: pdf("note"), visibleToEmployee: false });
-    await uploadEmployeeFile(A.ctx, ids.leo!, { category: "bulletin", period: "2026-11", fileName: "leo.pdf", bytes: pdf("leo") });
+    const { uploadEmployeeFile, myFiles, readEmployeeFile } = await import("@/lib/services/team/employee-space");
+    await uploadEmployeeFile(A.ctx, ids.eva!, {
+      category: "contrat",
+      title: "Contrat CDI signé",
+      fileName: "contrat.pdf",
+      bytes: pdf("contrat"),
+    });
+    await uploadEmployeeFile(A.ctx, ids.eva!, {
+      category: "bulletin",
+      period: "2026-11",
+      fileName: "bp.pdf",
+      bytes: pdf("bp"),
+    });
+    await uploadEmployeeFile(A.ctx, ids.eva!, {
+      category: "autre",
+      title: "Note interne",
+      fileName: "n.pdf",
+      bytes: pdf("note"),
+      visibleToEmployee: false,
+    });
+    await uploadEmployeeFile(A.ctx, ids.leo!, {
+      category: "bulletin",
+      period: "2026-11",
+      fileName: "leo.pdf",
+      bytes: pdf("leo"),
+    });
     const eva = await ctxOf(ids.eva!);
     const files = await myFiles(eva);
     expect(files.map((f) => f.category).sort()).toEqual(["bulletin", "contrat"]);
-    const got = await readEmployeeFile(eva, files.find((f) => f.category === "contrat")!.id, { disposition: "attachment" });
+    const got = await readEmployeeFile(eva, files.find((f) => f.category === "contrat")!.id, {
+      disposition: "attachment",
+    });
     expect(new TextDecoder().decode(got.data)).toContain("contrat");
     // Jamais le fichier d'un collègue.
     const leoFile = (await myFiles(await ctxOf(ids.leo!)))[0]!;
@@ -108,11 +195,20 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
   });
 
   it("le salarié envoie un arrêt maladie : sur sa fiche, lisible par la direction, notification sans le motif", async () => {
-    const { uploadMyFile, myFiles, listEmployeeFilesDetailed } = await import("@/lib/services/employee-space");
+    const { uploadMyFile, myFiles, listEmployeeFilesDetailed } = await import("@/lib/services/team/employee-space");
     const eva = await ctxOf(ids.eva!);
-    await expect(uploadMyFile(eva, { category: "bulletin", fileName: "x.pdf", bytes: pdf("x") })).rejects.toThrow(/type de document/);
-    await expect(uploadMyFile(eva, { category: "sante", fileName: "x.txt", bytes: new TextEncoder().encode("texte") })).rejects.toThrow(/Format/);
-    const id = await uploadMyFile(eva, { category: "sante", title: "Arrêt du 8 au 12", fileName: "arret.jpg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]) });
+    await expect(uploadMyFile(eva, { category: "bulletin", fileName: "x.pdf", bytes: pdf("x") })).rejects.toThrow(
+      /type de document/,
+    );
+    await expect(
+      uploadMyFile(eva, { category: "sante", fileName: "x.txt", bytes: new TextEncoder().encode("texte") }),
+    ).rejects.toThrow(/Format/);
+    const id = await uploadMyFile(eva, {
+      category: "sante",
+      title: "Arrêt du 8 au 12",
+      fileName: "arret.jpg",
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]),
+    });
     expect((await myFiles(eva)).some((f) => f.id === id)).toBe(true);
     expect((await listEmployeeFilesDetailed(A.ctx, ids.eva!)).files.some((f) => f.id === id)).toBe(true);
     // Un responsable sans données sensibles ne le voit pas (compté comme masqué).
@@ -124,7 +220,10 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
     const n = notes.find((x) => x.title.startsWith("Document déposé par Eva"));
     expect(n).toBeTruthy();
     expect(`${n!.title} ${n!.body}`).not.toMatch(/arrêt|maladie|santé/i);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.self_upload")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.self_upload")));
     expect(audit).toHaveLength(1);
   });
 });

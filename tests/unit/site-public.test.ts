@@ -7,7 +7,11 @@ import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { computeSavings, formatEuros, lineMonthly } from "@/lib/site/savings";
 import { PACKS } from "@/lib/modules/packs";
 
-const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
 const SITE_FILES = [...walk("src/app/decouvrir"), ...walk("src/components/site"), ...walk("src/lib/site")];
 const SITE_TEXT = SITE_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
 
@@ -17,7 +21,14 @@ describe("site public : calculateur d'économies", () => {
     expect(lineMonthly({ category: "planning", cents: 6800, unit: "site" }, 3, 40)).toBe(20400);
     expect(lineMonthly({ category: "pointeuse", cents: 200, unit: "employee" }, 3, 40)).toBe(8000);
     expect(lineMonthly({ category: "avis", cents: 1200, unit: "account" }, 3, 40)).toBe(1200);
-    const r = computeSavings({ restaurants: 1, employees: 10, lines: [{ category: "haccp", cents: 1999, unit: "site" }, { category: "pointeuse", cents: 200, unit: "employee" }] });
+    const r = computeSavings({
+      restaurants: 1,
+      employees: 10,
+      lines: [
+        { category: "haccp", cents: 1999, unit: "site" },
+        { category: "pointeuse", cents: 200, unit: "employee" },
+      ],
+    });
     expect(r.monthlyCents).toBe(3999);
     expect(r.yearlyCents).toBe(47988);
     expect(r.fiveYearsCents).toBe(239940);
@@ -26,7 +37,14 @@ describe("site public : calculateur d'économies", () => {
     expect(Number.isInteger(r.tenYearsCents)).toBe(true);
   });
   it("ne compte jamais deux fois le même besoin et borne les saisies", () => {
-    const r = computeSavings({ restaurants: -4, employees: Number.NaN, lines: [{ category: "haccp", cents: 1999, unit: "site" }, { category: "haccp", cents: 5500, unit: "site" }] });
+    const r = computeSavings({
+      restaurants: -4,
+      employees: Number.NaN,
+      lines: [
+        { category: "haccp", cents: 1999, unit: "site" },
+        { category: "haccp", cents: 5500, unit: "site" },
+      ],
+    });
     expect(r.lines).toHaveLength(1);
     expect(r.monthlyCents).toBe(1999);
   });
@@ -48,7 +66,10 @@ describe("site public : prix des logiciels du marché", () => {
       for (const r of c.refs) {
         expect(r.source).toMatch(/^https:\/\//);
         expect(r.conditions.length).toBeGreaterThan(5);
-        if (r.cents !== null) { expect(Number.isInteger(r.cents)).toBe(true); expect(r.cents).toBeGreaterThan(0); }
+        if (r.cents !== null) {
+          expect(Number.isInteger(r.cents)).toBe(true);
+          expect(r.cents).toBeGreaterThan(0);
+        }
       }
       expect(lowestRef(c).cents).toBe(Math.min(...pricedRefs(c).map((r) => r.cents)));
     }
@@ -63,10 +84,20 @@ describe("site public : contenu", () => {
     for (const c of COMING_SOON) expect(live).not.toContain(c.name);
   });
   it("chaque capture, icône d'application et page citée existe", () => {
-    for (const m of MODULES) for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) { expect(existsSync(join("public", s.src)), s.src).toBe(true); expect(s.alt.length).toBeGreaterThan(10); }
+    for (const m of MODULES)
+      for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) {
+        expect(existsSync(join("public", s.src)), s.src).toBe(true);
+        expect(s.alt.length).toBeGreaterThan(10);
+      }
     for (const a of APPS) expect(existsSync(join("public", a.icon)), a.icon).toBe(true);
     for (const p of ALL_SITE_PATHS) {
-      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : p.includes("/solutions/") ? "src/app/decouvrir/solutions/[slug]" : p.includes("/alternatives/") ? "src/app/decouvrir/alternatives/[slug]" : join("src/app", p);
+      const dir = p.includes("/modules/")
+        ? "src/app/decouvrir/modules/[slug]"
+        : p.includes("/solutions/")
+          ? "src/app/decouvrir/solutions/[slug]"
+          : p.includes("/alternatives/")
+            ? "src/app/decouvrir/alternatives/[slug]"
+            : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });
@@ -94,8 +125,11 @@ describe("site public : contenu", () => {
     expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("robots: { index: false, follow: false }");
     expect(readFileSync("src/app/robots.ts", "utf8")).toContain('disallow: ["/"]');
     // v0.316 : le plan du site et les fichiers d'affichage doivent rester lisibles par Google malgré « Disallow: / ».
-    for (const path of ['"/sitemap.xml"', '"/_next/static/"']) expect(readFileSync("src/app/robots.ts", "utf8")).toContain(path);
-    expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain('verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" }');
+    for (const path of ['"/sitemap.xml"', '"/_next/static/"'])
+      expect(readFileSync("src/app/robots.ts", "utf8")).toContain(path);
+    expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain(
+      'verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" }',
+    );
   });
 });
 
@@ -114,7 +148,8 @@ describe("Adresse publique du site (v0.314)", () => {
       delete process.env.APP_URL;
       expect(siteUrl()).toBe("https://altair.paris");
     } finally {
-      if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before;
+      if (before === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = before;
     }
   });
 });
@@ -145,8 +180,14 @@ describe("Situations de terrain HACCP (v0.320)", () => {
 
 describe("Chargement du site public (v0.324)", () => {
   it("aucun lien du site ne précharge d'office, les images sont mises en cache", () => {
-    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-    const files = [...walk("src/components/site"), ...walk("src/app/decouvrir")].filter((f) => f.endsWith(".tsx") && !f.endsWith("site/link.tsx"));
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : [p];
+      });
+    const files = [...walk("src/components/site"), ...walk("src/app/decouvrir")].filter(
+      (f) => f.endsWith(".tsx") && !f.endsWith("site/link.tsx"),
+    );
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toContain('from "next/link"');
     expect(readFileSync("src/components/site/link.tsx", "utf8")).toContain("prefetch={false}");
     expect(readFileSync("next.config.ts", "utf8")).toContain('source: "/site/:path*"');
@@ -154,12 +195,23 @@ describe("Chargement du site public (v0.324)", () => {
 });
 
 describe("Passage sur altair.paris (v0.342)", () => {
-  const base = { method: "GET", host: "altair.klencio.fr", pathAndQuery: "/decouvrir/tarifs?x=1", isStoreApp: false, hasSession: false };
+  const base = {
+    method: "GET",
+    host: "altair.klencio.fr",
+    pathAndQuery: "/decouvrir/tarifs?x=1",
+    isStoreApp: false,
+    hasSession: false,
+  };
 
   it("renvoie un visiteur de navigateur sans session de l'ancienne adresse vers altair.paris, chemin compris", async () => {
     const { legacyRedirect } = await import("@/lib/site/url");
     expect(legacyRedirect(base, "https://altair.paris")).toBe("https://altair.paris/decouvrir/tarifs?x=1");
-    expect(legacyRedirect({ ...base, method: "HEAD", host: "ALTAIR.klencio.fr:443", pathAndQuery: "/" }, "https://altair.paris")).toBe("https://altair.paris/");
+    expect(
+      legacyRedirect(
+        { ...base, method: "HEAD", host: "ALTAIR.klencio.fr:443", pathAndQuery: "/" },
+        "https://altair.paris",
+      ),
+    ).toBe("https://altair.paris/");
   });
 
   it("laisse sur place les applications des stores, les comptes connectés, les tablettes appairées et les envois de formulaire", async () => {

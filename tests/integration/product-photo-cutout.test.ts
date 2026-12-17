@@ -4,12 +4,23 @@ vi.mock("server-only", () => ({}));
 import { db, pool, schema } from "@/lib/db/pool";
 import { resetTestDatabase } from "./helpers";
 
-const { cutoutPendingPhotos, cutoutStats, productPhotoStore, resetCutout } = await import("@/lib/services/product-photo-store");
+const { cutoutPendingPhotos, cutoutStats, productPhotoStore, resetCutout } =
+  await import("@/lib/services/purchasing/product-photo-store");
 const credit = { author: "Auteur exemple", license: "CC BY-SA 4.0", licenseUrl: null, file: "Exemple.jpg" };
-const photo = (n: number, source = `https://upload.wikimedia.org/exemple-${n}.jpg`) => ({ data: new Uint8Array([n, n, n]), mime: "image/jpeg", source, credit });
+const photo = (n: number, source = `https://upload.wikimedia.org/exemple-${n}.jpg`) => ({
+  data: new Uint8Array([n, n, n]),
+  mime: "image/jpeg",
+  source,
+  credit,
+});
 
-beforeAll(async () => { await resetTestDatabase(); await db.delete(schema.productPhotos); });
-afterAll(async () => { await pool.end(); });
+beforeAll(async () => {
+  await resetTestDatabase();
+  await db.delete(schema.productPhotos);
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("photos de produits détourées (v0.239)", () => {
   it("détoure par lots, sert la photo détourée, garde l'originale si le produit est mal reconnu, et garde le détourage si la même photo revient", async () => {
@@ -33,7 +44,9 @@ describe("photos de produits détourées (v0.239)", () => {
     expect((await productPhotoStore.get("tomate"))!.photo!.mime).toBe("image/jpeg");
     expect((await cutoutStats()).left).toBe(1);
     // Erreurs du modèle : arrêt après trois échecs, rien d'écrit.
-    const broken = vi.fn(async () => { throw new Error("modèle"); });
+    const broken = vi.fn(async () => {
+      throw new Error("modèle");
+    });
     await productPhotoStore.put("carotte", photo(4), Date.now());
     await productPhotoStore.put("poireau", photo(5), Date.now());
     await productPhotoStore.put("radis", photo(6), Date.now());

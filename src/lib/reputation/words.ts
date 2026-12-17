@@ -4,7 +4,14 @@
  */
 
 /** Minuscules, accents retirés, apostrophes typographiques ramenées à « ' » (saisie iOS/macOS), espaces resserrés. */
-export const normalizeWord = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'").replace(/\s+/g, " ").trim();
+export const normalizeWord = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -22,7 +29,10 @@ export function findForbiddenWords(text: string | null | undefined, words: reado
     const n = normalizeWord(w);
     if (!n || seen.has(n)) continue;
     const parts = n.split(" ").map(esc).join("[^a-z0-9]+");
-    if (new RegExp(`(^|[^a-z0-9])${parts}($|[^a-z0-9])`).test(t)) { out.push(w.trim()); seen.add(n); }
+    if (new RegExp(`(^|[^a-z0-9])${parts}($|[^a-z0-9])`).test(t)) {
+      out.push(w.trim());
+      seen.add(n);
+    }
   }
   return out;
 }

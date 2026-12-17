@@ -6,14 +6,42 @@ describe("planificateur : étapes isolées", () => {
   it("une étape qui lève est journalisée avec son nom, les suivantes s'exécutent", async () => {
     const ran: string[] = [];
     const log = { error: vi.fn(), warn: vi.fn() };
-    const r = await runSchedulerSteps([
-      { name: "HACCP", run: async () => { ran.push("HACCP"); throw new Error("donnée inattendue"); } },
-      { name: "file d'e-mails", run: async () => { ran.push("mail"); } },
-      { name: "rapports programmés", run: async () => { ran.push("rapports"); throw "chaîne levée"; } },
-      { name: "sorties de salariés", run: async () => { ran.push("sorties"); } },
-    ], log);
+    const r = await runSchedulerSteps(
+      [
+        {
+          name: "HACCP",
+          run: async () => {
+            ran.push("HACCP");
+            throw new Error("donnée inattendue");
+          },
+        },
+        {
+          name: "file d'e-mails",
+          run: async () => {
+            ran.push("mail");
+          },
+        },
+        {
+          name: "rapports programmés",
+          run: async () => {
+            ran.push("rapports");
+            throw "chaîne levée";
+          },
+        },
+        {
+          name: "sorties de salariés",
+          run: async () => {
+            ran.push("sorties");
+          },
+        },
+      ],
+      log,
+    );
     expect(ran).toEqual(["HACCP", "mail", "rapports", "sorties"]);
-    expect(r.failed).toEqual([{ name: "HACCP", error: "donnée inattendue" }, { name: "rapports programmés", error: "chaîne levée" }]);
+    expect(r.failed).toEqual([
+      { name: "HACCP", error: "donnée inattendue" },
+      { name: "rapports programmés", error: "chaîne levée" },
+    ]);
     expect(log.error).toHaveBeenCalledTimes(2);
     expect(String(log.error.mock.calls[0]![0])).toMatch(/« HACCP » en échec/);
   });
@@ -22,7 +50,9 @@ describe("planificateur : étapes isolées", () => {
     const { schedulerSteps } = await import("@/lib/scheduler");
     const names = schedulerSteps(new Date()).map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(expect.arrayContaining(["HACCP", "file d'e-mails", "rapports programmés", "sorties de salariés"]));
+    expect(names).toEqual(
+      expect.arrayContaining(["HACCP", "file d'e-mails", "rapports programmés", "sorties de salariés"]),
+    );
   });
 });
 
@@ -33,8 +63,27 @@ describe("planificateur : modules masqués", () => {
     const { run, paused } = activeSchedulerSteps(schedulerSteps(new Date()));
     const names = run.map((s) => s.name);
     // v0.449 : Instagram et Facebook sont dans le menu Marketing, la publication tourne.
-    expect(paused).toEqual(expect.arrayContaining(["réservations des plateformes", "rappels de réservation", "challenges", "boîtes mail", "rapports programmés"]));
-    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "actualités Google", "réseaux sociaux", "automatisations", "données publiques"]));
+    expect(paused).toEqual(
+      expect.arrayContaining([
+        "réservations des plateformes",
+        "rappels de réservation",
+        "challenges",
+        "boîtes mail",
+        "rapports programmés",
+      ]),
+    );
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "HACCP",
+        "HACCP en retard",
+        "file d'e-mails",
+        "sorties de salariés",
+        "actualités Google",
+        "réseaux sociaux",
+        "automatisations",
+        "données publiques",
+      ]),
+    );
     expect(names.some((n) => paused.includes(n))).toBe(false);
     // Jonas 15/12/2026 : plus de rappel du matin « fournisseurs à commander ».
     expect([...names, ...paused]).not.toContain("commandes du jour");
@@ -42,7 +91,10 @@ describe("planificateur : modules masqués", () => {
 
   it("une étape reprend dès que son module est de nouveau proposé", async () => {
     const { activeSchedulerSteps } = await import("@/lib/scheduler");
-    const steps = [{ name: "a", module: "reservations", run: async () => {} }, { name: "b", run: async () => {} }];
+    const steps = [
+      { name: "a", module: "reservations", run: async () => {} },
+      { name: "b", run: async () => {} },
+    ];
     expect(activeSchedulerSteps(steps, () => false)).toMatchObject({ paused: ["a"], run: [{ name: "b" }] });
     expect(activeSchedulerSteps(steps, () => true).paused).toEqual([]);
   });

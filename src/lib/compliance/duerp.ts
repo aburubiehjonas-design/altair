@@ -9,8 +9,9 @@
  * - Grille de cotation 1 à 4 × 1 à 4 : méthode proposée par ALTAIR (pas une méthode officielle) ; priorité = produit entier.
  */
 
-export const DUERP_DISCLAIMER = "Modèle proposé par ALTAIR, à valider par un professionnel (préventeur, médecine du travail ou conseil). "
-  + "Ce n'est pas un avis juridique ; ALTAIR n'indique aucune périodicité légale de mise à jour.";
+export const DUERP_DISCLAIMER =
+  "Modèle proposé par ALTAIR, à valider par un professionnel (préventeur, médecine du travail ou conseil). " +
+  "Ce n'est pas un avis juridique ; ALTAIR n'indique aucune périodicité légale de mise à jour.";
 
 /** Familles de dangers proposées (libellés génériques de prévention, à adapter). */
 export const HAZARDS = [
@@ -35,15 +36,33 @@ export const isHazard = (c: string): c is HazardCode => HAZARDS.some((h) => h.co
 export const hazardLabel = (c: string) => HAZARDS.find((h) => h.code === c)?.label ?? c;
 
 /** Grille proposée par ALTAIR (à valider) : libellés des niveaux 1 à 4. */
-export const GRAVITY = ["Faible (sans arrêt de travail)", "Moyenne (arrêt de travail court)", "Grave (arrêt long, séquelles possibles)", "Très grave (séquelles lourdes)"] as const;
+export const GRAVITY = [
+  "Faible (sans arrêt de travail)",
+  "Moyenne (arrêt de travail court)",
+  "Grave (arrêt long, séquelles possibles)",
+  "Très grave (séquelles lourdes)",
+] as const;
 export const PROBABILITY = ["Rare", "Possible", "Fréquente", "Très fréquente"] as const;
 
 export type Priority = "a_evaluer" | "faible" | "moyenne" | "elevee";
-export const PRIORITY_LABEL: Record<Priority, string> = { a_evaluer: "À évaluer", faible: "Priorité faible", moyenne: "Priorité moyenne", elevee: "Priorité élevée" };
-export const PRIORITY_TONE: Record<Priority, "neutral" | "info" | "warning" | "danger"> = { a_evaluer: "neutral", faible: "info", moyenne: "warning", elevee: "danger" };
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  a_evaluer: "À évaluer",
+  faible: "Priorité faible",
+  moyenne: "Priorité moyenne",
+  elevee: "Priorité élevée",
+};
+export const PRIORITY_TONE: Record<Priority, "neutral" | "info" | "warning" | "danger"> = {
+  a_evaluer: "neutral",
+  faible: "info",
+  moyenne: "warning",
+  elevee: "danger",
+};
 
 /** Priorité = gravité × probabilité (entiers 1 à 4). Bornes proposées par ALTAIR : 1-3 faible, 4-8 moyenne, 9-16 élevée. */
-export function riskPriority(gravity: number | null, probability: number | null): { score: number | null; priority: Priority } {
+export function riskPriority(
+  gravity: number | null,
+  probability: number | null,
+): { score: number | null; priority: Priority } {
   if (!gravity || !probability) return { score: null, priority: "a_evaluer" };
   const score = gravity * probability;
   return { score, priority: score >= 9 ? "elevee" : score >= 4 ? "moyenne" : "faible" };
@@ -54,44 +73,73 @@ export const ACTION_STATUSES = [
   { code: "en_cours", label: "En cours" },
   { code: "faite", label: "Faite" },
 ] as const;
-export const actionStatusLabel = (c: string | null) => ACTION_STATUSES.find((s) => s.code === c)?.label ?? "Aucune action";
+export const actionStatusLabel = (c: string | null) =>
+  ACTION_STATUSES.find((s) => s.code === c)?.label ?? "Aucune action";
 
 /** Modèle restaurant : unités de travail et dangers proposés (aucune cotation, aucune mesure présumée). */
-export const DUERP_TEMPLATE: { unit: string; description: string; risks: { hazard: HazardCode; situation: string }[] }[] = [
-  { unit: "Cuisine", description: "Préparation, cuisson, dressage", risks: [
-    { hazard: "coupure", situation: "Découpe, épluchage, trancheuse, ouverture de conditionnements" },
-    { hazard: "brulure", situation: "Fours, plaques, friteuse, liquides chauds, vapeur" },
-    { hazard: "chute", situation: "Sol mouillé ou gras, déplacements rapides pendant le service" },
-    { hazard: "thermique", situation: "Chaleur près des fourneaux, entrées en chambre froide" },
-    { hazard: "incendie", situation: "Gaz, huiles chaudes, hotte et conduits encrassés" },
-    { hazard: "machines", situation: "Batteur, robot, trancheuse" },
-    { hazard: "psychosocial", situation: "Coup de feu, horaires décalés, coupures" },
-  ] },
-  { unit: "Plonge", description: "Lavage de la vaisselle et des ustensiles", risks: [
-    { hazard: "chimique", situation: "Produits de lavage et de désinfection, dosages" },
-    { hazard: "chute", situation: "Sol mouillé" },
-    { hazard: "manutention", situation: "Bacs, casiers, gestes répétitifs" },
-    { hazard: "electrique", situation: "Lave-vaisselle et prises en zone humide" },
-  ] },
-  { unit: "Salle et terrasse", description: "Accueil, service, encaissement", risks: [
-    { hazard: "chute", situation: "Escaliers, marches, encombrement, terrasse" },
-    { hazard: "manutention", situation: "Port de plateaux, mise en place, mobilier de terrasse" },
-    { hazard: "agression", situation: "Clients alcoolisés ou mécontents, encaissement" },
-    { hazard: "psychosocial", situation: "Affluence, attente des clients, horaires" },
-  ] },
-  { unit: "Bar", description: "Préparation des boissons", risks: [
-    { hazard: "coupure", situation: "Verres cassés, couteau à agrumes" },
-    { hazard: "manutention", situation: "Fûts, caisses de bouteilles" },
-    { hazard: "chimique", situation: "Gaz de tirage, nettoyage des lignes" },
-  ] },
-  { unit: "Réserve et livraisons", description: "Réception, rangement, stockage", risks: [
-    { hazard: "manutention", situation: "Colis lourds, rangement en hauteur" },
-    { hazard: "circulation", situation: "Livraisons sur la voie publique, chariots" },
-    { hazard: "thermique", situation: "Chambre froide, congélateur" },
-    { hazard: "chute", situation: "Escabeau, escaliers de cave" },
-  ] },
-  { unit: "Administration", description: "Gestion, commandes, plannings", risks: [
-    { hazard: "ecran", situation: "Travail prolongé sur écran" },
-    { hazard: "psychosocial", situation: "Charge de travail, gestion des imprévus" },
-  ] },
+export const DUERP_TEMPLATE: {
+  unit: string;
+  description: string;
+  risks: { hazard: HazardCode; situation: string }[];
+}[] = [
+  {
+    unit: "Cuisine",
+    description: "Préparation, cuisson, dressage",
+    risks: [
+      { hazard: "coupure", situation: "Découpe, épluchage, trancheuse, ouverture de conditionnements" },
+      { hazard: "brulure", situation: "Fours, plaques, friteuse, liquides chauds, vapeur" },
+      { hazard: "chute", situation: "Sol mouillé ou gras, déplacements rapides pendant le service" },
+      { hazard: "thermique", situation: "Chaleur près des fourneaux, entrées en chambre froide" },
+      { hazard: "incendie", situation: "Gaz, huiles chaudes, hotte et conduits encrassés" },
+      { hazard: "machines", situation: "Batteur, robot, trancheuse" },
+      { hazard: "psychosocial", situation: "Coup de feu, horaires décalés, coupures" },
+    ],
+  },
+  {
+    unit: "Plonge",
+    description: "Lavage de la vaisselle et des ustensiles",
+    risks: [
+      { hazard: "chimique", situation: "Produits de lavage et de désinfection, dosages" },
+      { hazard: "chute", situation: "Sol mouillé" },
+      { hazard: "manutention", situation: "Bacs, casiers, gestes répétitifs" },
+      { hazard: "electrique", situation: "Lave-vaisselle et prises en zone humide" },
+    ],
+  },
+  {
+    unit: "Salle et terrasse",
+    description: "Accueil, service, encaissement",
+    risks: [
+      { hazard: "chute", situation: "Escaliers, marches, encombrement, terrasse" },
+      { hazard: "manutention", situation: "Port de plateaux, mise en place, mobilier de terrasse" },
+      { hazard: "agression", situation: "Clients alcoolisés ou mécontents, encaissement" },
+      { hazard: "psychosocial", situation: "Affluence, attente des clients, horaires" },
+    ],
+  },
+  {
+    unit: "Bar",
+    description: "Préparation des boissons",
+    risks: [
+      { hazard: "coupure", situation: "Verres cassés, couteau à agrumes" },
+      { hazard: "manutention", situation: "Fûts, caisses de bouteilles" },
+      { hazard: "chimique", situation: "Gaz de tirage, nettoyage des lignes" },
+    ],
+  },
+  {
+    unit: "Réserve et livraisons",
+    description: "Réception, rangement, stockage",
+    risks: [
+      { hazard: "manutention", situation: "Colis lourds, rangement en hauteur" },
+      { hazard: "circulation", situation: "Livraisons sur la voie publique, chariots" },
+      { hazard: "thermique", situation: "Chambre froide, congélateur" },
+      { hazard: "chute", situation: "Escabeau, escaliers de cave" },
+    ],
+  },
+  {
+    unit: "Administration",
+    description: "Gestion, commandes, plannings",
+    risks: [
+      { hazard: "ecran", situation: "Travail prolongé sur écran" },
+      { hazard: "psychosocial", situation: "Charge de travail, gestion des imprévus" },
+    ],
+  },
 ];

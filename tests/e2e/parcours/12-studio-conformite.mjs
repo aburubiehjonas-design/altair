@@ -15,7 +15,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.locator('[data-studio-new="plat"]').click();
     await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
     await g.page.getByText(/À compléter avant l'export : le nom du plat/).waitFor();
-    assert.ok(await g.page.locator("[data-studio-download]").isDisabled(), "export bloqué tant que le plat n'a pas de nom");
+    assert.ok(
+      await g.page.locator("[data-studio-download]").isDisabled(),
+      "export bloqué tant que le plat n'a pas de nom",
+    );
     await g.page.locator("#st-name").fill("Tartare de bœuf e2e");
     await g.page.locator("#st-desc").fill("Frites maison et salade de saison");
     await g.page.locator("#st-price").fill("19,50");
@@ -28,7 +31,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const { readFileSync } = await import("node:fs");
     const png = readFileSync(file);
     assert.equal(png.subarray(1, 4).toString(), "PNG");
-    assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
+    assert.equal(png.readUInt32BE(16), 1080);
+    assert.equal(png.readUInt32BE(20), 1920);
     assert.match(await g.page.getByLabel("Légende").inputValue(), /Tartare de bœuf e2e \(19,50\s€\)/);
     await shot(g.page, "68-studio-plat");
     await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
@@ -40,66 +44,79 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.ctx.close();
   });
 
-  await step("Mes fichiers : un menu PDF rangé, retrouvé, ouvert et téléchargé ; les anciennes adresses Ma carte et Affichage y mènent", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/affichage");
-    await g.page.waitForURL(/\/mes-fichiers/);
-    const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
-    await g.page.locator("#mf-files").setInputFiles({ name: "menu-brunch-e2e.pdf", mimeType: "application/pdf", buffer: pdf });
-    await g.page.locator("[data-files-upload] button[type=submit]").click();
-    await g.page.getByText("Fichier rangé.").waitFor();
-    const file = g.page.locator("[data-file]", { hasText: "menu brunch e2e" });
-    await file.waitFor();
-    assert.match(await file.innerText(), /Menu/);
-    const [dl] = await Promise.all([g.page.waitForEvent("download"), file.locator("[data-file-download]").click()]);
-    assert.equal(dl.suggestedFilename(), "menu-brunch-e2e.pdf");
-    await g.page.locator('[data-files-kind="affiche"]').click();
-    await g.page.getByText("Aucun fichier ne correspond").waitFor();
-    await shot(g.page, "68b-mes-fichiers");
-    await g.ctx.close();
-  });
+  await step(
+    "Mes fichiers : un menu PDF rangé, retrouvé, ouvert et téléchargé ; les anciennes adresses Ma carte et Affichage y mènent",
+    async () => {
+      const g = await loginAs("demo.direction@altair.local");
+      await g.page.waitForURL(BASE + "/");
+      await g.page.goto(BASE + "/affichage");
+      await g.page.waitForURL(/\/mes-fichiers/);
+      const pdf = Buffer.from(
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+      );
+      await g.page
+        .locator("#mf-files")
+        .setInputFiles({ name: "menu-brunch-e2e.pdf", mimeType: "application/pdf", buffer: pdf });
+      await g.page.locator("[data-files-upload] button[type=submit]").click();
+      await g.page.getByText("Fichier rangé.").waitFor();
+      const file = g.page.locator("[data-file]", { hasText: "menu brunch e2e" });
+      await file.waitFor();
+      assert.match(await file.innerText(), /Menu/);
+      const [dl] = await Promise.all([g.page.waitForEvent("download"), file.locator("[data-file-download]").click()]);
+      assert.equal(dl.suggestedFilename(), "menu-brunch-e2e.pdf");
+      await g.page.locator('[data-files-kind="affiche"]').click();
+      await g.page.getByText("Aucun fichier ne correspond").waitFor();
+      await shot(g.page, "68b-mes-fichiers");
+      await g.ctx.close();
+    },
+  );
 
-  await step("réseaux sociaux : programmer un visuel du Studio, image dessinée, en attente d'accès Meta, réglages automatiques", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/studio");
-    await g.page.locator('[data-studio-new="plat"]').click();
-    await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
-    await g.page.locator("#st-name").fill("Burger social e2e");
-    await g.page.locator("#st-desc").fill("Pain brioché, cheddar affiné");
-    await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
-    await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
-    await g.page.locator("[data-schedule-visual]").click();
-    await g.page.waitForURL(/\/reseaux-sociaux\/nouveau\?visual=/);
-    assert.match(await g.page.getByLabel("Légende").inputValue(), /Burger social e2e/);
-    const when = await g.page.locator("#scheduledAt").inputValue();
-    await g.page.getByRole("button", { name: "Programmer", exact: true }).click();
-    await g.page.waitForURL(/\/instagram\?ok=1/);
-    await g.page.goto(`${BASE}/instagram?w=${when.slice(0, 10)}`);
-    await g.page.locator("[data-meta-awaiting]").waitFor();
-    const card = g.page.locator('[data-post="Burger social e2e"]');
-    await card.waitFor();
-    assert.equal(await card.getAttribute("data-post-status"), "planifie");
-    // L'image est dessinée par le navigateur puis enregistrée : la carte affiche alors la miniature.
-    await card.locator("img").waitFor({ timeout: 20_000 });
-    // v0.449 : la carte entière est le lien vers la publication.
-    await card.click();
-    await g.page.waitForURL(/\/reseaux-sociaux\/[0-9a-f-]+$/);
-    const size = await g.page.locator("[data-post-image]").evaluate(async (img) => { await img.decode(); return `${img.naturalWidth}x${img.naturalHeight}`; });
-    assert.equal(size, "1080x1080");
-    await shot(g.page, "69-reseaux-sociaux-publication");
-    // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
-    await g.page.goto(BASE + "/reseaux-sociaux/reglages");
-    await g.page.waitForURL(/\/instagram\/connexion/);
-    await g.page.locator('[data-meta-state="awaiting"]').waitFor();
-    await g.page.locator('input[name="autoMenu"]').check();
-    await g.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await g.page.getByText("Réglages enregistrés.").waitFor();
-    await g.page.goto(BASE + "/facebook/statistiques");
-    await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
-    await g.ctx.close();
-  });
+  await step(
+    "réseaux sociaux : programmer un visuel du Studio, image dessinée, en attente d'accès Meta, réglages automatiques",
+    async () => {
+      const g = await loginAs("demo.direction@altair.local");
+      await g.page.waitForURL(BASE + "/");
+      await g.page.goto(BASE + "/studio");
+      await g.page.locator('[data-studio-new="plat"]').click();
+      await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
+      await g.page.locator("#st-name").fill("Burger social e2e");
+      await g.page.locator("#st-desc").fill("Pain brioché, cheddar affiné");
+      await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
+      await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
+      await g.page.locator("[data-schedule-visual]").click();
+      await g.page.waitForURL(/\/reseaux-sociaux\/nouveau\?visual=/);
+      assert.match(await g.page.getByLabel("Légende").inputValue(), /Burger social e2e/);
+      const when = await g.page.locator("#scheduledAt").inputValue();
+      await g.page.getByRole("button", { name: "Programmer", exact: true }).click();
+      await g.page.waitForURL(/\/instagram\?ok=1/);
+      await g.page.goto(`${BASE}/instagram?w=${when.slice(0, 10)}`);
+      await g.page.locator("[data-meta-awaiting]").waitFor();
+      const card = g.page.locator('[data-post="Burger social e2e"]');
+      await card.waitFor();
+      assert.equal(await card.getAttribute("data-post-status"), "planifie");
+      // L'image est dessinée par le navigateur puis enregistrée : la carte affiche alors la miniature.
+      await card.locator("img").waitFor({ timeout: 20_000 });
+      // v0.449 : la carte entière est le lien vers la publication.
+      await card.click();
+      await g.page.waitForURL(/\/reseaux-sociaux\/[0-9a-f-]+$/);
+      const size = await g.page.locator("[data-post-image]").evaluate(async (img) => {
+        await img.decode();
+        return `${img.naturalWidth}x${img.naturalHeight}`;
+      });
+      assert.equal(size, "1080x1080");
+      await shot(g.page, "69-reseaux-sociaux-publication");
+      // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
+      await g.page.goto(BASE + "/reseaux-sociaux/reglages");
+      await g.page.waitForURL(/\/instagram\/connexion/);
+      await g.page.locator('[data-meta-state="awaiting"]').waitFor();
+      await g.page.locator('input[name="autoMenu"]').check();
+      await g.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      await g.page.getByText("Réglages enregistrés.").waitFor();
+      await g.page.goto(BASE + "/facebook/statistiques");
+      await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
+      await g.ctx.close();
+    },
+  );
 
   await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de la commission de sécurité", async () => {
     const g = await loginAs("demo.direction@altair.local");
@@ -112,7 +129,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
     await g.page.getByText("À documenter et à valider par un professionnel").first().waitFor();
     await shot(g.page, "69-sos-controle");
-    const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.click("button:has-text('Télécharger le dossier (ZIP)')")]);
+    const [dl] = await Promise.all([
+      g.page.waitForEvent("download"),
+      g.page.click("button:has-text('Télécharger le dossier (ZIP)')"),
+    ]);
     assert.match(dl.suggestedFilename(), /^altair-dossier-controle-commission_securite-.*\.zip$/);
     const zip = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
     assert.equal(zip.subarray(0, 2).toString(), "PK");
@@ -125,7 +145,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/finance/masse-salariale?p=mois");
     await g.page.locator("[data-section=payroll-tracking]").waitFor();
-    for (const k of ["payroll_planned_loaded", "payroll_actual_loaded", "payroll_variance", "payroll_projection", "labor_ratio_actual"]) await g.page.locator(`[data-figure=${k}]`).waitFor();
+    for (const k of [
+      "payroll_planned_loaded",
+      "payroll_actual_loaded",
+      "payroll_variance",
+      "payroll_projection",
+      "labor_ratio_actual",
+    ])
+      await g.page.locator(`[data-figure=${k}]`).waitFor();
     await g.page.locator("[data-section=payroll-days]").waitFor();
     await g.page.getByText("Semaine prochaine").click();
     await g.page.waitForURL(/p=semaine-suivante/);
@@ -168,7 +195,11 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.goBack();
     await g.page.locator("[data-section=servers]").waitFor();
     await pickFilter(g.page, "#d-service", { label: "Soir" }, /service=Soir/);
-    assert.equal(await g.page.locator("[data-section=products] [data-product='Formule midi']").count(), 0, "filtre service appliqué");
+    assert.equal(
+      await g.page.locator("[data-section=products] [data-product='Formule midi']").count(),
+      0,
+      "filtre service appliqué",
+    );
     await g.page.locator("a", { hasText: "Tickets" }).first().click();
     await g.page.waitForURL(/\/ventes\/tickets\?/);
     await g.page.fill("#t-q", "DEMO-CAF");
@@ -187,9 +218,16 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const fr = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10).split("-").reverse().join("/");
     const stamp = Date.now();
     const dir = mkdtempSync(path.join(tmpdir(), "altair-e2e-"));
-    const f1 = path.join(dir, "caisse-j1.csv"), f2 = path.join(dir, "caisse-j2.csv");
-    writeFileSync(f1, `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(3)} 12:10,X${stamp}-1,Plat e2e,2,"14,50",10%,Lou\n`);
-    writeFileSync(f2, `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(2)} 20:15,X${stamp}-2,Plat e2e,1,"14,50",10%,Lou\n`);
+    const f1 = path.join(dir, "caisse-j1.csv"),
+      f2 = path.join(dir, "caisse-j2.csv");
+    writeFileSync(
+      f1,
+      `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(3)} 12:10,X${stamp}-1,Plat e2e,2,"14,50",10%,Lou\n`,
+    );
+    writeFileSync(
+      f2,
+      `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(2)} 20:15,X${stamp}-2,Plat e2e,1,"14,50",10%,Lou\n`,
+    );
     await g.page.setInputFiles("#file", f1);
     await g.page.click("text=Vérifier et importer");
     await g.page.locator("[data-testid=mapping-step]").waitFor();
@@ -228,9 +266,15 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.click("button:has-text('Publier une nouvelle version')");
     await g.page.getByText("Version 1 publiée et figée.").waitFor();
     await g.page.reload();
-    await g.page.locator("[data-unit='Cuisine']").getByText(/Priorité élevée \(3×3\)/).waitFor();
+    await g.page
+      .locator("[data-unit='Cuisine']")
+      .getByText(/Priorité élevée \(3×3\)/)
+      .waitFor();
     await shot(g.page, "70-duerp");
-    const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=duerp-versions] a", { hasText: "PDF" }).first().click()]);
+    const [dl] = await Promise.all([
+      g.page.waitForEvent("download"),
+      g.page.locator("[data-testid=duerp-versions] a", { hasText: "PDF" }).first().click(),
+    ]);
     assert.match(dl.suggestedFilename(), /^duerp-v1\.pdf$/);
     const pdf = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
     assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
@@ -244,7 +288,11 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForLoadState("networkidle");
     await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
     // Prix tirés automatiquement des fiches techniques (fiche créée dans le scénario « menus »).
-    await g.page.locator("li[data-posting=prix]").getByText(/Salade E2E \d+ : 11,00/).first().waitFor();
+    await g.page
+      .locator("li[data-posting=prix]")
+      .getByText(/Salade E2E \d+ : 11,00/)
+      .first()
+      .waitFor();
     const item = g.page.locator("li[data-posting=mediation]");
     await item.locator("summary").click();
     await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
@@ -254,9 +302,15 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.reload();
     await g.page.locator("li[data-posting=mediation]").getByText("Prête", { exact: true }).waitFor();
     await shot(g.page, "71-affichages");
-    const [one] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click()]);
+    const [one] = await Promise.all([
+      g.page.waitForEvent("download"),
+      g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click(),
+    ]);
     assert.match(one.suggestedFilename(), /^affiche-mediation-A3\.pdf$/);
-    const [all] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=postings-download] a", { hasText: "Tout en A4" }).click()]);
+    const [all] = await Promise.all([
+      g.page.waitForEvent("download"),
+      g.page.locator("[data-testid=postings-download] a", { hasText: "Tout en A4" }).click(),
+    ]);
     const pdf = await import("node:fs").then((fs) => all.path().then((f) => fs.readFileSync(f)));
     assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
     const doc = await PDFDocument.load(pdf);
@@ -282,7 +336,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.goto(BASE + new URL(link).pathname + new URL(link).hash);
     await p.locator("[data-testid=share-view]").getByText("Dossier de contrôle : Commission de sécurité").waitFor();
     await shot(p, "72-lien-controleur");
-    const [dl] = await Promise.all([p.waitForEvent("download"), p.click("button:has-text('Télécharger le dossier (ZIP)')")]);
+    const [dl] = await Promise.all([
+      p.waitForEvent("download"),
+      p.click("button:has-text('Télécharger le dossier (ZIP)')"),
+    ]);
     assert.match(dl.suggestedFilename(), /^dossier-controle-commission_securite-.*\.zip$/);
     await g.page.reload();
     await g.page.waitForLoadState("networkidle");
@@ -311,7 +368,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const first = strip.locator("input[data-budget-input]").first();
     await first.fill("1234");
     await first.press("Enter");
-    await g.page.waitForFunction(() => { const i = document.querySelector("input[data-budget-input]"); return i && !i.disabled && i.value === "1234"; });
+    await g.page.waitForFunction(() => {
+      const i = document.querySelector("input[data-budget-input]");
+      return i && !i.disabled && i.value === "1234";
+    });
     await g.page.reload();
     await g.page.waitForLoadState("networkidle");
     await strip.waitFor(); // le panneau reste ouvert d'une page à l'autre
@@ -320,10 +380,16 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     // v0.375 : cases d'objectifs dans la colonne de la semaine, enregistrées à la sortie du champ.
     await strip.locator("[data-goal=maxCostPct]").fill("25");
     await strip.locator("[data-goal=maxCostPct]").press("Enter");
-    await g.page.waitForFunction(() => { const i = document.querySelector("[data-goal=maxCostPct]"); return i && !i.disabled && i.value === "25"; });
+    await g.page.waitForFunction(() => {
+      const i = document.querySelector("[data-goal=maxCostPct]");
+      return i && !i.disabled && i.value === "25";
+    });
     await strip.locator("[data-goal=maxWeeklyCost]").fill("9000");
     await strip.locator("[data-goal=maxWeeklyCost]").press("Enter");
-    await g.page.waitForFunction(() => { const i = document.querySelector("[data-goal=maxWeeklyCost]"); return i && !i.disabled && i.value === "9000"; });
+    await g.page.waitForFunction(() => {
+      const i = document.querySelector("[data-goal=maxWeeklyCost]");
+      return i && !i.disabled && i.value === "9000";
+    });
     // Objectifs au mois : totaux du mois entier dans la colonne de gauche, cases du mois.
     await strip.locator("[data-period-set=mois]").click();
     await strip.locator("[data-period=mois]").waitFor();

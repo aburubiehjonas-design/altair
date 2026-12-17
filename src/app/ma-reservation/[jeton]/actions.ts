@@ -1,6 +1,6 @@
 "use server";
 import { requestMeta } from "@/lib/auth/session";
-import { SelfServiceError, publicCancelReservation } from "@/lib/services/reservation-self-service";
+import { SelfServiceError, publicCancelReservation } from "@/lib/services/reservations/reservation-self-service";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type CancelState = { status: "idle" | "done" | "error"; message: string | null };

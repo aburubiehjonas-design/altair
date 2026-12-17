@@ -9,9 +9,11 @@ describe("Profils métier (MET-011)", () => {
     for (const p of JOB_PROFILES) {
       for (const x of [...p.add, ...p.remove]) expect(known.has(x), `${p.code} ${x}`).toBe(true);
       for (const x of p.remove) expect(ROLE_PERMISSIONS[p.role], `${p.code} retire ${x} absent du rôle`).toContain(x);
-      for (const x of p.add) expect(ROLE_PERMISSIONS[p.role], `${p.code} ajoute ${x} déjà dans le rôle`).not.toContain(x);
+      for (const x of p.add)
+        expect(ROLE_PERMISSIONS[p.role], `${p.code} ajoute ${x} déjà dans le rôle`).not.toContain(x);
       const granted = profilePermissions(p);
-      for (const x of ["members.manage", "structure.manage", "connect.manage", "audit.view"] as const) expect(granted, `${p.code}`).not.toContain(x);
+      for (const x of ["members.manage", "structure.manage", "connect.manage", "audit.view"] as const)
+        expect(granted, `${p.code}`).not.toContain(x);
     }
   });
   it("le commis ne compte pas la caisse ; le marketing ne voit pas la finance", () => {
@@ -36,7 +38,8 @@ describe("Profils métier (MET-011)", () => {
   });
   it("le marketing n'a ni achats, ni devis, ni stock ; le maître d'hôtel n'a pas la borne de pointage", () => {
     const mk = profilePermissions(JOB_PROFILES.find((p) => p.code === "marketing")!);
-    for (const x of ["purchases.view", "quotes.view", "stock.view", "recipes.view", "bank.view", "sales.view"] as const) expect(mk).not.toContain(x);
+    for (const x of ["purchases.view", "quotes.view", "stock.view", "recipes.view", "bank.view", "sales.view"] as const)
+      expect(mk).not.toContain(x);
     expect(profilePermissions(JOB_PROFILES.find((p) => p.code === "maitre_hotel")!)).not.toContain("clock.kiosk");
     // Ce que l'indication promet est vrai : le réceptionnaire n'annule pas de facture d'achat.
     const rec = JOB_PROFILES.find((p) => p.code === "receptionnaire")!;

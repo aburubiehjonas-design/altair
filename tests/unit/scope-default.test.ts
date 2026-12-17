@@ -10,12 +10,26 @@ describe("Période par défaut des écrans de comparaison (UX-002)", () => {
     expect(closedDaysPeriod("2026-12-31")).toEqual({ from: "2026-12-01", to: "2026-12-30" });
   });
   it("parseScope : jours clos seulement si demandé, période choisie respectée", () => {
-    expect(parseScope({}, ["e"], { today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: true });
-    expect(parseScope({}, ["e"], { today: "2026-12-02", closedDays: true })).toMatchObject({ period: { from: "2026-11-01", to: "2026-11-30" }, defaulted: true });
-    expect(parseScope({ from: "2026-12-01", to: "2026-12-02" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: false });
+    expect(parseScope({}, ["e"], { today: "2026-12-02" })).toMatchObject({
+      period: { from: "2026-12-01", to: "2026-12-02" },
+      defaulted: true,
+    });
+    expect(parseScope({}, ["e"], { today: "2026-12-02", closedDays: true })).toMatchObject({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      defaulted: true,
+    });
+    expect(
+      parseScope({ from: "2026-12-01", to: "2026-12-02" }, ["e"], { closedDays: true, today: "2026-12-02" }),
+    ).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: false });
   });
   it("une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos", () => {
-    expect(parseScope({ from: "2026-12-01" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, error: null });
-    expect(parseScope({ to: "2026-10-15" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-10-01", to: "2026-10-15" }, error: null });
+    expect(parseScope({ from: "2026-12-01" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({
+      period: { from: "2026-12-01", to: "2026-12-02" },
+      error: null,
+    });
+    expect(parseScope({ to: "2026-10-15" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({
+      period: { from: "2026-10-01", to: "2026-10-15" },
+      error: null,
+    });
   });
 });

@@ -16,24 +16,35 @@ const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 /** Analyse de la photo : points noir et blanc, gains de balance des blancs, gamma des tons moyens. */
 export function analyse(data: Uint8ClampedArray | Uint8Array, step = 1): RetoucheReport {
   const hist = new Uint32Array(256);
-  let r = 0, g = 0, b = 0, n = 0;
+  let r = 0,
+    g = 0,
+    b = 0,
+    n = 0;
   for (let i = 0; i < data.length; i += 4 * step) {
-    const R = data[i]!, G = data[i + 1]!, B = data[i + 2]!;
+    const R = data[i]!,
+      G = data[i + 1]!,
+      B = data[i + 2]!;
     hist[Math.round(0.2126 * R + 0.7152 * G + 0.0722 * B)]!++;
-    r += R; g += G; b += B; n++;
+    r += R;
+    g += G;
+    b += B;
+    n++;
   }
   if (!n) return { black: 0, white: 255, gains: [1, 1, 1], gamma: 1 };
   const clip = n * 0.005;
-  let black = 0, acc = 0;
+  let black = 0,
+    acc = 0;
   while (black < 255 && acc + hist[black]! <= clip) acc += hist[black++]!;
-  let white = 255; acc = 0;
+  let white = 255;
+  acc = 0;
   while (white > 0 && acc + hist[white]! <= clip) acc += hist[white--]!;
   // Étirement plafonné à × 1,6 (une photo de nuit reste une photo de nuit) : au-delà, les points noir et blanc
   // ne font qu'une partie du chemin.
   const minRange = Math.round(255 / 1.6);
   if (white - black < minRange) {
     const t = (255 - minRange) / (255 - Math.max(0, white - black));
-    black = Math.round(black * t); white = 255 - Math.round((255 - white) * t);
+    black = Math.round(black * t);
+    white = 255 - Math.round((255 - white) * t);
   }
   const avg = (r + g + b) / (3 * n);
   const gain = (c: number) => (c > 0 ? Math.min(1.1, Math.max(0.9, avg / (c / n))) : 1);
@@ -45,7 +56,12 @@ export function analyse(data: Uint8ClampedArray | Uint8Array, step = 1): Retouch
 }
 
 /** Photo retouchée (nouveau tableau). `strength` 0 à 1 : 1 = réglage normal, 0 = photo inchangée. */
-export function retouche(data: Uint8ClampedArray | Uint8Array, width: number, height: number, strength = 1): { data: Uint8ClampedArray; report: RetoucheReport } {
+export function retouche(
+  data: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  strength = 1,
+): { data: Uint8ClampedArray; report: RetoucheReport } {
   const s = Math.max(0, Math.min(1, strength));
   const report = analyse(data, data.length > 4 * 2_000_000 ? 4 : 1);
   const { black, white, gains, gamma } = report;
@@ -62,15 +78,23 @@ export function retouche(data: Uint8ClampedArray | Uint8Array, width: number, he
   const out = new Uint8ClampedArray(data.length);
   const vib = 0.18 * s;
   for (let i = 0; i < data.length; i += 4) {
-    let R = lut[0]![data[i]!]!, G = lut[1]![data[i + 1]!]!, B = lut[2]![data[i + 2]!]!;
-    const max = Math.max(R, G, B), min = Math.min(R, G, B);
+    let R = lut[0]![data[i]!]!,
+      G = lut[1]![data[i + 1]!]!,
+      B = lut[2]![data[i + 2]!]!;
+    const max = Math.max(R, G, B),
+      min = Math.min(R, G, B);
     const sat = max ? (max - min) / max : 0;
     const k = vib * (1 - sat) * (1 - sat);
     if (k > 0.001) {
       const avg = (R + G + B) / 3;
-      R = clamp255(R + (R - avg) * k); G = clamp255(G + (G - avg) * k); B = clamp255(B + (B - avg) * k);
+      R = clamp255(R + (R - avg) * k);
+      G = clamp255(G + (G - avg) * k);
+      B = clamp255(B + (B - avg) * k);
     }
-    out[i] = R; out[i + 1] = G; out[i + 2] = B; out[i + 3] = data[i + 3]!;
+    out[i] = R;
+    out[i + 1] = G;
+    out[i + 2] = B;
+    out[i + 3] = data[i + 3]!;
   }
   if (s > 0 && width >= 3 && height >= 3) sharpen(out, width, height, 0.35 * s);
   return { data: out, report };

@@ -21,23 +21,41 @@ export function KeepScroll() {
       if (saved && saved.path === window.location.pathname && Date.now() - saved.t < 15000 && saved.y > 0) {
         requestAnimationFrame(() => window.scrollTo({ top: saved.y, behavior: "instant" as ScrollBehavior }));
       }
-    } catch { /* stockage indisponible : rien à reprendre */ }
+    } catch {
+      /* stockage indisponible : rien à reprendre */
+    }
     const onSubmit = (e: Event) => {
       const f = e.target as HTMLFormElement | null;
       if (f && f.method === "get" && !e.defaultPrevented) {
-        try { sessionStorage.setItem(KEY, JSON.stringify({ path: window.location.pathname, y: window.scrollY, t: Date.now() })); } catch { /* rien */ }
+        try {
+          sessionStorage.setItem(
+            KEY,
+            JSON.stringify({ path: window.location.pathname, y: window.scrollY, t: Date.now() }),
+          );
+        } catch {
+          /* rien */
+        }
       }
     };
     document.addEventListener("submit", onSubmit);
-    const save = () => { at.current.y = window.scrollY; };
-    for (const ev of ["pointerdown", "keydown", "submit", "change"]) document.addEventListener(ev, save, { capture: true, passive: true });
-    return () => { document.removeEventListener("submit", onSubmit); for (const ev of ["pointerdown", "keydown", "submit", "change"]) document.removeEventListener(ev, save, { capture: true }); };
+    const save = () => {
+      at.current.y = window.scrollY;
+    };
+    for (const ev of ["pointerdown", "keydown", "submit", "change"])
+      document.addEventListener(ev, save, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("submit", onSubmit);
+      for (const ev of ["pointerdown", "keydown", "submit", "change"])
+        document.removeEventListener(ev, save, { capture: true });
+    };
   }, []);
   useEffect(() => {
     const prev = at.current;
     if (prev.path === path && prev.query !== query && prev.y > 0 && !window.location.hash) {
       const y = prev.y;
-      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior })));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior })),
+      );
     }
     at.current = { path, query, y: prev.y };
   }, [path, query]);

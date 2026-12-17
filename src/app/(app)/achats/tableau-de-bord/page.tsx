@@ -3,7 +3,7 @@ import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { purchaseDashboard } from "@/lib/services/purchase-dashboard";
+import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
 import { Money, formatEUR, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -15,75 +15,141 @@ export const metadata: Metadata = { title: "Tableau de bord des achats" };
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(2, 4)}`;
-const pct = (v: { toFixed: (n: number) => string } | null) => (v === null ? "—" : `${v.toFixed(1).replace(".", ",")} %`);
-const qty = (v: { toDecimalPlaces: (n: number) => { toString: () => string } }) => v.toDecimalPlaces(2).toString().replace(".", ",");
+const pct = (v: { toFixed: (n: number) => string } | null) =>
+  v === null ? "—" : `${v.toFixed(1).replace(".", ",")} %`;
+const qty = (v: { toDecimalPlaces: (n: number) => { toString: () => string } }) =>
+  v.toDecimalPlaces(2).toString().replace(".", ",");
 const day = (d: string) => d.split("-").reverse().join("/");
 /** Largeur d'une barre en % du plus grand montant (affichage seulement). */
-const width = (v: Money, max: Money) => (max.isZero() ? 0 : Math.max(2, Number(v.amount.div(max.amount).times(100).toFixed(0))));
+const width = (v: Money, max: Money) =>
+  max.isZero() ? 0 : Math.max(2, Number(v.amount.div(max.amount).times(100).toFixed(0)));
 
 /**
  * Tableau de bord des achats (lot Achats 1, porteur 13/12/2026) : ce que le restaurant a dépensé cette semaine et ce mois,
  * comparé à la semaine d'avant et au même mois N-1, où va l'argent (fournisseurs, familles, produits) et sur douze mois.
  * Ouvert à toute personne qui voit les achats (patron, directeur, chef, contrôleur en lecture).
  */
-export default async function PurchaseDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PurchaseDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const d = await purchaseDashboard(s.ctx, scope.establishmentIds, todayParis());
   const maxMonth = d.months.reduce((m, x) => (x.ht && x.ht.compare(m) > 0 ? x.ht : m), Money.zero());
-  const monthName = new Date(`${d.periods.month.from}T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
+  const monthName = new Date(`${d.periods.month.from}T12:00:00Z`)
+    .toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" })
+    .replace(/^./, (c) => c.toUpperCase());
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Achats" title="Tableau de bord des achats"
+      <PageHeader
+        eyebrow="ALTAIR Achats"
+        title="Tableau de bord des achats"
         description="Ce que vous avez reçu et payé à vos fournisseurs, d'après les commandes réceptionnées dans ALTAIR. Estimation de gestion : Pennylane reste la comptabilité officielle."
-        actions={scope.establishments.length > 1 ? (
-          <AutoForm className="flex items-end gap-2" label="Choisir l'établissement">
-            <div>
-              <label htmlFor="tb-e" className="mb-1 block text-xs text-muted">Établissement</label>
-              <Select id="tb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
-                <option value="all">Tous les établissements</option>
-                {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </Select>
-            </div>
-          </AutoForm>
-        ) : undefined} />
-      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+        actions={
+          scope.establishments.length > 1 ? (
+            <AutoForm className="flex items-end gap-2" label="Choisir l'établissement">
+              <div>
+                <label htmlFor="tb-e" className="mb-1 block text-xs text-muted">
+                  Établissement
+                </label>
+                <Select id="tb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
+                  <option value="all">Tous les établissements</option>
+                  {scope.establishments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </AutoForm>
+          ) : undefined
+        }
+      />
+      {scope.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
       {!d.firstReception && (
         <div className="mb-6">
           <Alert tone="info" title="Aucune commande réceptionnée pour le moment">
-            Les chiffres apparaissent dès la première réception validée (Réceptions, puis « Valider la réception »). Rien n&apos;est inventé : en attendant, chaque montant affiche « Donnée manquante ».
+            Les chiffres apparaissent dès la première réception validée (Réceptions, puis « Valider la réception »).
+            Rien n&apos;est inventé : en attendant, chaque montant affiche « Donnée manquante ».
           </Alert>
         </div>
       )}
 
       {/* Audit ACHATS-005 : la base de calcul reste visible, même quand la description est coupée sur téléphone. */}
-      <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted" data-purchase-basis>
-        <Truck className="h-3.5 w-3.5" aria-hidden />Calculé sur les commandes reçues
+      <p
+        className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted"
+        data-purchase-basis
+      >
+        <Truck className="h-3.5 w-3.5" aria-hidden />
+        Calculé sur les commandes reçues
       </p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-purchase-kpis>
-        <FigureCard emphasis figure={d.week} previous={d.previousWeek} previousLabel="Semaine d'avant" previous2={d.weekLastYear} previous2Label="N-1" lowerIsBetter />
+        <FigureCard
+          emphasis
+          figure={d.week}
+          previous={d.previousWeek}
+          previousLabel="Semaine d'avant"
+          previous2={d.weekLastYear}
+          previous2Label="N-1"
+          lowerIsBetter
+        />
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />
         <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
-        <Link href="/achats/receptions" className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-pending-orders>
-          <span className="flex items-center gap-2 text-meta font-medium text-muted"><Truck className="h-4 w-4" aria-hidden />En commande, pas encore reçu</span>
+        <Link
+          href="/achats/receptions"
+          className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
+          data-pending-orders
+        >
+          <span className="flex items-center gap-2 text-meta font-medium text-muted">
+            <Truck className="h-4 w-4" aria-hidden />
+            En commande, pas encore reçu
+          </span>
           <span className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">{formatEUR(d.pending.ht)}</span>
-          <span className="mt-3 text-xs text-muted">{d.pending.count ? `${d.pending.count} commande${d.pending.count > 1 ? "s" : ""} envoyée${d.pending.count > 1 ? "s" : ""}, montant commandé HT (livraison comprise)` : "Aucune commande en attente de livraison"}</span>
+          <span className="mt-3 text-xs text-muted">
+            {d.pending.count
+              ? `${d.pending.count} commande${d.pending.count > 1 ? "s" : ""} envoyée${d.pending.count > 1 ? "s" : ""}, montant commandé HT (livraison comprise)`
+              : "Aucune commande en attente de livraison"}
+          </span>
           <span className="mt-auto pt-4 text-xs font-medium text-accent">Voir les réceptions</span>
         </Link>
       </div>
 
       <Card className="mb-6">
         <CardTitle hint="HT reçu par mois, marchandises et frais de livraison">Douze derniers mois</CardTitle>
-        <div className="flex h-48 items-end gap-1.5 sm:gap-2.5" role="list" aria-label="Achats des douze derniers mois" data-months>
+        <div
+          className="flex h-48 items-end gap-1.5 sm:gap-2.5"
+          role="list"
+          aria-label="Achats des douze derniers mois"
+          data-months
+        >
           {d.months.map((m) => (
-            <div key={m.period.from} role="listitem" className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${day(m.period.from)} → ${day(m.period.to)} : ${m.ht ? formatEUR(m.ht) : "Donnée manquante"}`}>
-              <span className="num hidden text-xs text-muted sm:block">{m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}</span>
-              <div className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"} style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }} />
+            <div
+              key={m.period.from}
+              role="listitem"
+              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              title={`${day(m.period.from)} → ${day(m.period.to)} : ${m.ht ? formatEUR(m.ht) : "Donnée manquante"}`}
+            >
+              <span className="num hidden text-xs text-muted sm:block">
+                {m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}
+              </span>
+              <div
+                className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"}
+                style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }}
+              />
               <span className="text-xs text-muted">{monthLabel(m.period.from)}</span>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-muted">Le mois en cours s&apos;arrête à aujourd&apos;hui. Un tiret : ALTAIR ne recevait pas encore vos commandes ce mois-là.</p>
+        <p className="mt-3 text-xs text-muted">
+          Le mois en cours s&apos;arrête à aujourd&apos;hui. Un tiret : ALTAIR ne recevait pas encore vos commandes ce
+          mois-là.
+        </p>
       </Card>
 
       <div className="mb-6 grid gap-6 xl:grid-cols-2">
@@ -99,40 +165,67 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
 
       <Card>
         <CardTitle hint={`${monthName}, du plus cher au moins cher`}>Les 10 produits qui coûtent le plus</CardTitle>
-        {!d.top.length ? <EmptyState title="Aucune réception ce mois-ci" /> : (
+        {!d.top.length ? (
+          <EmptyState title="Aucune réception ce mois-ci" />
+        ) : (
           <>
-          {/* Téléphone : une ligne par produit, sans défilement de côté. */}
-          <ol className="divide-y divide-border sm:hidden" data-top-products-mobile>
-            {d.top.map((t, i) => (
-              <li key={t.itemId} className="flex items-start gap-3 py-3">
-                <span className="num w-5 shrink-0 text-sm text-muted">{i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <Link href={`/stocks/produits/${t.itemId}`} className="block font-medium hover:text-accent">{t.name}</Link>
-                  <span className="block text-xs text-muted">{qty(t.quantity)} {t.unit} · {t.supplierNames.join(", ")}</span>
-                  <Change previous={t.previous} change={t.change} />
-                </span>
-                <span className="shrink-0 text-right"><span className="num block font-semibold">{formatEUR(t.ht)}</span><span className="num block text-xs text-muted">{pct(monthShare(t.ht, d.month))}</span></span>
-              </li>
-            ))}
-          </ol>
-          <div className="hidden overflow-x-auto sm:block">
-            <table className={tableClass} data-top-products>
-              <thead><tr><th>#</th><th>Produit</th><th>Fournisseur</th><th className="text-right">Quantité reçue</th><th className="text-right">HT</th><th className="text-right">Part du mois</th><th className="text-right">N-1</th></tr></thead>
-              <tbody>
-                {d.top.map((t, i) => (
-                  <tr key={t.itemId}>
-                    <td className="num text-muted">{i + 1}</td>
-                    <td><Link href={`/stocks/produits/${t.itemId}`} className="font-medium hover:text-accent">{t.name}</Link></td>
-                    <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
-                    <td className="num text-right">{qty(t.quantity)} {t.unit}</td>
-                    <td className="num text-right">{formatEUR(t.ht)}</td>
-                    <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
-                    <td className="text-right"><Change previous={t.previous} change={t.change} compact /></td>
+            {/* Téléphone : une ligne par produit, sans défilement de côté. */}
+            <ol className="divide-y divide-border sm:hidden" data-top-products-mobile>
+              {d.top.map((t, i) => (
+                <li key={t.itemId} className="flex items-start gap-3 py-3">
+                  <span className="num w-5 shrink-0 text-sm text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <Link href={`/stocks/produits/${t.itemId}`} className="block font-medium hover:text-accent">
+                      {t.name}
+                    </Link>
+                    <span className="block text-xs text-muted">
+                      {qty(t.quantity)} {t.unit} · {t.supplierNames.join(", ")}
+                    </span>
+                    <Change previous={t.previous} change={t.change} />
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="num block font-semibold">{formatEUR(t.ht)}</span>
+                    <span className="num block text-xs text-muted">{pct(monthShare(t.ht, d.month))}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className={tableClass} data-top-products>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Produit</th>
+                    <th>Fournisseur</th>
+                    <th className="text-right">Quantité reçue</th>
+                    <th className="text-right">HT</th>
+                    <th className="text-right">Part du mois</th>
+                    <th className="text-right">N-1</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {d.top.map((t, i) => (
+                    <tr key={t.itemId}>
+                      <td className="num text-muted">{i + 1}</td>
+                      <td>
+                        <Link href={`/stocks/produits/${t.itemId}`} className="font-medium hover:text-accent">
+                          {t.name}
+                        </Link>
+                      </td>
+                      <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
+                      <td className="num text-right">
+                        {qty(t.quantity)} {t.unit}
+                      </td>
+                      <td className="num text-right">{formatEUR(t.ht)}</td>
+                      <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
+                      <td className="text-right">
+                        <Change previous={t.previous} change={t.change} compact />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </Card>
@@ -154,11 +247,21 @@ function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Break
       {rows.map((r) => (
         <li key={r.key}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            {hrefFor ? <Link href={hrefFor(r)} className="min-w-0 truncate font-medium hover:text-accent">{r.label}</Link> : <span className="min-w-0 truncate font-medium">{r.label}</span>}
-            <span className="num shrink-0">{formatEUR(r.ht)} <span className="text-xs text-muted">· {pct(r.share)}</span></span>
+            {hrefFor ? (
+              <Link href={hrefFor(r)} className="min-w-0 truncate font-medium hover:text-accent">
+                {r.label}
+              </Link>
+            ) : (
+              <span className="min-w-0 truncate font-medium">{r.label}</span>
+            )}
+            <span className="num shrink-0">
+              {formatEUR(r.ht)} <span className="text-xs text-muted">· {pct(r.share)}</span>
+            </span>
           </div>
           <Change previous={r.previous} change={r.change} />
-          <div className="mt-1 h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full bg-accent" style={{ width: `${width(r.ht, max)}%` }} /></div>
+          <div className="mt-1 h-2 rounded-full bg-surface-2">
+            <div className="h-2 rounded-full bg-accent" style={{ width: `${width(r.ht, max)}%` }} />
+          </div>
         </li>
       ))}
     </ul>
@@ -166,14 +269,37 @@ function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Break
 }
 
 /** « N-1 : 812,00 € · +12,4 % » : une hausse d'achat en rouge, une baisse en vert ; sans N-1 couvert, « Donnée manquante ». */
-function Change({ previous, change, compact = false }: { previous?: Money | null; change?: { isZero: () => boolean; isPositive: () => boolean; toFixed: (n: number) => string } | null; compact?: boolean }) {
+function Change({
+  previous,
+  change,
+  compact = false,
+}: {
+  previous?: Money | null;
+  change?: { isZero: () => boolean; isPositive: () => boolean; toFixed: (n: number) => string } | null;
+  compact?: boolean;
+}) {
   if (previous === undefined) return null;
   const tone = !change || change.isZero() ? "text-muted" : change.isPositive() ? "text-danger" : "text-success";
-  const pctText = change ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",")} %` : null;
-  if (compact) return <span className="num whitespace-nowrap text-xs" data-n1>{previous === null ? <span className="text-muted">Donnée manquante</span> : <>{formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}</>}</span>;
+  const pctText = change
+    ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",")} %`
+    : null;
+  if (compact)
+    return (
+      <span className="num whitespace-nowrap text-xs" data-n1>
+        {previous === null ? (
+          <span className="text-muted">Donnée manquante</span>
+        ) : (
+          <>
+            {formatEUR(previous)}
+            {pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}
+          </>
+        )}
+      </span>
+    );
   return (
     <span className="num mt-0.5 block text-xs text-muted" data-n1>
-      N-1 : {previous === null ? "Donnée manquante" : formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}
+      N-1 : {previous === null ? "Donnée manquante" : formatEUR(previous)}
+      {pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}
     </span>
   );
 }

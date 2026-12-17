@@ -29,18 +29,39 @@ export function recoDomain(id: string): RecoDomain | null {
 }
 
 export const dismissRecoSchema = z.object({
-  recoId: z.string().trim().refine((v) => recoDomain(v) !== null, "Recommandation inconnue"),
+  recoId: z
+    .string()
+    .trim()
+    .refine((v) => recoDomain(v) !== null, "Recommandation inconnue"),
   title: z.string().trim().min(1, "Recommandation inconnue").max(300),
   reason: z.string().trim().min(3, "Indiquez pourquoi la recommandation est ignorée").max(500),
-  days: z.coerce.number().int().refine((v) => (DISMISS_DAYS as readonly number[]).includes(v), "Durée invalide"),
+  days: z.coerce
+    .number()
+    .int()
+    .refine((v) => (DISMISS_DAYS as readonly number[]).includes(v), "Durée invalide"),
 });
 
 /** Statuts d'une action de la file (repris de `ai_actions.status`). */
 export type FollowStatus = "pending" | "sent" | "applied" | "done_manual" | "discarded";
-export interface FollowAction { sourceKey: string; actionId: string; status: FollowStatus; decidedAt: string | null; createdAt: string }
-export interface Dismissal { recoId: string; title: string; reason: string; until: string; by: string | null; createdAt: string }
+export interface FollowAction {
+  sourceKey: string;
+  actionId: string;
+  status: FollowStatus;
+  decidedAt: string | null;
+  createdAt: string;
+}
+export interface Dismissal {
+  recoId: string;
+  title: string;
+  reason: string;
+  until: string;
+  by: string | null;
+  createdAt: string;
+}
 
-export type FollowedReco = Recommendation & { follow?: { actionId: string; status: FollowStatus; decidedAt: string | null } };
+export type FollowedReco = Recommendation & {
+  follow?: { actionId: string; status: FollowStatus; decidedAt: string | null };
+};
 export interface SplitResult {
   /** Recommandations à traiter (une action en attente y reste, avec son lien). */
   active: FollowedReco[];
@@ -57,7 +78,12 @@ const TREATED: FollowStatus[] = ["sent", "applied", "done_manual"];
  * depuis moins de TREATED_HIDE_DAYS jours, et actives. Pour chaque recommandation, seule l'action la plus récente compte.
  * `today` : AAAA-MM-JJ (Paris).
  */
-export function splitRecommendations(items: Recommendation[], actions: FollowAction[], dismissals: Dismissal[], today: string): SplitResult {
+export function splitRecommendations(
+  items: Recommendation[],
+  actions: FollowAction[],
+  dismissals: Dismissal[],
+  today: string,
+): SplitResult {
   const latest = new Map<string, FollowAction>();
   for (const a of actions) {
     const prev = latest.get(a.sourceKey);
@@ -68,13 +94,17 @@ export function splitRecommendations(items: Recommendation[], actions: FollowAct
   const hideFrom = addDays(today, -TREATED_HIDE_DAYS);
   const byId = new Map(items.map((r) => [r.id, r]));
   const out: SplitResult = {
-    active: [], treated: [],
-    ignored: current.map((d) => ({ ...d, reco: byId.get(d.recoId) ?? null })).sort((a, b) => a.until.localeCompare(b.until)),
+    active: [],
+    treated: [],
+    ignored: current
+      .map((d) => ({ ...d, reco: byId.get(d.recoId) ?? null }))
+      .sort((a, b) => a.until.localeCompare(b.until)),
   };
   for (const r of items) {
     if (ignoredIds.has(r.id)) continue;
     const a = latest.get(r.id);
-    const follow = a && a.status !== "discarded" ? { actionId: a.actionId, status: a.status, decidedAt: a.decidedAt } : undefined;
+    const follow =
+      a && a.status !== "discarded" ? { actionId: a.actionId, status: a.status, decidedAt: a.decidedAt } : undefined;
     if (follow && TREATED.includes(follow.status) && follow.decidedAt && follow.decidedAt.slice(0, 10) >= hideFrom) {
       out.treated.push({ ...r, follow });
       continue;

@@ -15,9 +15,24 @@ export const ORDER_PDF_LINK_TTL_MS = 10 * 60_000;
 
 /** « Crèmerie / Martin » → « Crèmerie-Martin » : caractères interdits dans un nom de fichier retirés, espaces en tirets. */
 function filePart(s: string, max: number): string {
-  return s.normalize("NFC").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, " ").trim().replace(/\s+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, max);
+  return s
+    .normalize("NFC")
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, " ")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
+    .slice(0, max);
 }
-const ascii = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[Œœ]/g, (c) => (c === "Œ" ? "OE" : "oe")).replace(/[Ææ]/g, (c) => (c === "Æ" ? "AE" : "ae")).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "");
+const ascii = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[Œœ]/g, (c) => (c === "Œ" ? "OE" : "oe"))
+    .replace(/[Ææ]/g, (c) => (c === "Æ" ? "AE" : "ae"))
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "");
 
 /** Nom du fichier : « <numéro>-<Fournisseur>-<AAAA-MM-JJ>.pdf » (brouillon : « BC-brouillon-… »). */
 export function orderPdfFileName(o: { number: string | null; supplier: string; orderedOn: string }): string {
@@ -37,17 +52,35 @@ const FALLBACK = Symbol.for("altair.order-pdf-link.secret");
 type G = typeof globalThis & { [FALLBACK]?: Buffer };
 function secret(env: Record<string, string | undefined> = process.env): Buffer {
   const hex = env.ALTAIR_ENCRYPTION_KEY ?? "";
-  if (/^[0-9a-f]{64}$/i.test(hex)) return createHmac("sha256", Buffer.from(hex, "hex")).update("altair:order-pdf-link:v1").digest();
+  if (/^[0-9a-f]{64}$/i.test(hex))
+    return createHmac("sha256", Buffer.from(hex, "hex")).update("altair:order-pdf-link:v1").digest();
   const g = globalThis as G;
   return (g[FALLBACK] ??= randomBytes(32));
 }
-const sign = (body: string, env?: Record<string, string | undefined>) => createHmac("sha256", secret(env)).update(body).digest("base64url");
+const sign = (body: string, env?: Record<string, string | undefined>) =>
+  createHmac("sha256", secret(env)).update(body).digest("base64url");
 
 /** Ce que fixe le jeton : la commande, l'organisation, la personne et ses établissements (null = tous). */
-export interface OrderPdfLinkPayload { org: string; user: string; order: string; est: string[] | null; exp: number }
+export interface OrderPdfLinkPayload {
+  org: string;
+  user: string;
+  order: string;
+  est: string[] | null;
+  exp: number;
+}
 
-export function createOrderPdfToken(p: Omit<OrderPdfLinkPayload, "exp">, now: Date = new Date(), env?: Record<string, string | undefined>): string {
-  const payload: OrderPdfLinkPayload = { org: p.org, user: p.user, order: p.order, est: p.est ? p.est.slice(0, 200) : null, exp: now.getTime() + ORDER_PDF_LINK_TTL_MS };
+export function createOrderPdfToken(
+  p: Omit<OrderPdfLinkPayload, "exp">,
+  now: Date = new Date(),
+  env?: Record<string, string | undefined>,
+): string {
+  const payload: OrderPdfLinkPayload = {
+    org: p.org,
+    user: p.user,
+    order: p.order,
+    est: p.est ? p.est.slice(0, 200) : null,
+    exp: now.getTime() + ORDER_PDF_LINK_TTL_MS,
+  };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${body}.${sign(body, env)}`;
 }
@@ -55,18 +88,31 @@ export function createOrderPdfToken(p: Omit<OrderPdfLinkPayload, "exp">, now: Da
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Jeton vérifié et non expiré, sinon null. */
-export function readOrderPdfToken(token: string, now: Date = new Date(), env?: Record<string, string | undefined>): OrderPdfLinkPayload | null {
+export function readOrderPdfToken(
+  token: string,
+  now: Date = new Date(),
+  env?: Record<string, string | undefined>,
+): OrderPdfLinkPayload | null {
   const m = /^([A-Za-z0-9_-]{10,12000})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m) return null;
-  const want = Buffer.from(sign(m[1]!, env)), got = Buffer.from(m[2]!);
+  const want = Buffer.from(sign(m[1]!, env)),
+    got = Buffer.from(m[2]!);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   try {
     const p = JSON.parse(Buffer.from(m[1]!, "base64url").toString("utf8")) as OrderPdfLinkPayload;
     if (typeof p.exp !== "number" || p.exp < now.getTime()) return null;
-    if (![p.org, p.order].every((x) => typeof x === "string" && UUID.test(x)) || typeof p.user !== "string" || !/^[\w-]{1,64}$/.test(p.user)) return null;
-    if (p.est !== null && !(Array.isArray(p.est) && p.est.every((x) => typeof x === "string" && UUID.test(x)))) return null;
+    if (
+      ![p.org, p.order].every((x) => typeof x === "string" && UUID.test(x)) ||
+      typeof p.user !== "string" ||
+      !/^[\w-]{1,64}$/.test(p.user)
+    )
+      return null;
+    if (p.est !== null && !(Array.isArray(p.est) && p.est.every((x) => typeof x === "string" && UUID.test(x))))
+      return null;
     return p;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -79,5 +125,7 @@ export function browserOrigin(origin: string): string {
     const u = new URL(origin);
     if (u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.startsWith("www.")) return u.origin;
     return `${u.protocol}//www.${u.host}`;
-  } catch { return origin; }
+  } catch {
+    return origin;
+  }
 }

@@ -6,8 +6,10 @@ import { csvCell, csvTable } from "@/lib/web/csv";
 describe("ZIP : noms sûrs", () => {
   it("neutralise séparateurs, caractères interdits, remontées et contrôles", () => {
     expect(safeZipName(["..", "../../etc", "passwd"])).toBe("_/_.._etc/passwd");
-    expect(safeZipName(["/racine", "a:b*c?d\"e<f>g|h\u0001.pdf"])).toBe("_racine/a_b_c_d_e_f_g_h_.pdf");
-    expect(safeZipName(["Le Bistrot", "Contrôles", "2026-11-28 Extincteurs [abcd1234] v2.pdf"])).toBe("Le Bistrot/Contrôles/2026-11-28 Extincteurs [abcd1234] v2.pdf");
+    expect(safeZipName(["/racine", 'a:b*c?d"e<f>g|h\u0001.pdf'])).toBe("_racine/a_b_c_d_e_f_g_h_.pdf");
+    expect(safeZipName(["Le Bistrot", "Contrôles", "2026-11-28 Extincteurs [abcd1234] v2.pdf"])).toBe(
+      "Le Bistrot/Contrôles/2026-11-28 Extincteurs [abcd1234] v2.pdf",
+    );
     expect(safeZipPart("")).toBe("_");
     expect(safeZipName(["x"]).startsWith("/")).toBe(false);
   });

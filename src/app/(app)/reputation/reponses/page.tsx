@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getReputationPolicy } from "@/lib/services/reputation-policy";
-import { LEVEL_KEYS, getAutopublish } from "@/lib/services/review-autopublish";
+import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
+import { LEVEL_KEYS, getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { saveReplyRulesAction } from "../google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -25,52 +25,113 @@ const EXAMPLE: Record<string, string> = {
  * et un interrupteur « Automatique ». Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
  * (réglages déjà enregistrés conservés).
  */
-export default async function ReplyRulesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ReplyRulesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const manage = hasPermission(s.ctx, "reviews.manage");
   const raw = typeof sp.c === "string" ? sp.c : "";
-  const est = scope.establishments.find((e) => e.id === raw) ?? scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0] ?? null;
+  const est =
+    scope.establishments.find((e) => e.id === raw) ??
+    scope.establishments.find((e) => e.id === scope.selection) ??
+    scope.establishments[0] ??
+    null;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const p = await getReputationPolicy(s.ctx, est.id);
   const auto = await getAutopublish(s.ctx, est.id);
   const isDemo = !!s.org?.isDemo || auto.isDemo;
   const ready = auto.googleConnected && !!auto.location && !isDemo;
   const autoOn = ready && !auto.pausedReason && LEVEL_KEYS.some((k) => auto.levels[k].enabled);
-  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+  const tab = (on: boolean) =>
+    `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
   return (
     <>
-      <PageHeader eyebrow={`Marketing · Google · ${est.name}`} title="Règles de réponses"
-        description="Écrivez une réponse pour chaque note. C'est exactement ce texte qui est publié sous l'avis sur Google." />
+      <PageHeader
+        eyebrow={`Marketing · Google · ${est.name}`}
+        title="Règles de réponses"
+        description="Écrivez une réponse pour chaque note. C'est exactement ce texte qui est publié sous l'avis sur Google."
+      />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => <Link key={e.id} href={`/reputation/reponses?c=${e.id}`} aria-current={est.id === e.id ? "page" : undefined} className={tab(est.id === e.id)}>{e.name}</Link>)}
+          {scope.establishments.map((e) => (
+            <Link
+              key={e.id}
+              href={`/reputation/reponses?c=${e.id}`}
+              aria-current={est.id === e.id ? "page" : undefined}
+              className={tab(est.id === e.id)}
+            >
+              {e.name}
+            </Link>
+          ))}
         </nav>
       )}
-      {auto.pausedReason && <div className="mb-4"><Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} /></div>}
+      {auto.pausedReason && (
+        <div className="mb-4">
+          <Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} />
+        </div>
+      )}
       {manage ? (
-        <ActionForm action={saveReplyRulesAction} hidden={{ establishmentId: est.id, autoWas: autoOn ? "on" : "" }} submit="Valider"
-          buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+        <ActionForm
+          action={saveReplyRulesAction}
+          hidden={{ establishmentId: est.id, autoWas: autoOn ? "on" : "" }}
+          submit="Valider"
+          buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+        >
           <Card>
-            <CardTitle hint="{prenom} est remplacé par le prénom du client, {etablissement} par le nom du restaurant. Laissé vide : ALTAIR écrit la réponse lui-même.">Vos réponses par note</CardTitle>
-            <ul className="space-y-4">{LEVEL_KEYS.map((k) => (
-              <li key={k} data-level={k}>
-                <label htmlFor={`text_${k}`} className="mb-1 flex items-center gap-1 text-sm font-semibold"><Stars n={Number(k)} /> <span className="ml-1">{k} étoile{k === "1" ? "" : "s"}</span></label>
-                <textarea id={`text_${k}`} name={`text_${k}`} maxLength={1000} defaultValue={text(k)} className={area} placeholder={EXAMPLE[k]} />
-              </li>
-            ))}</ul>
+            <CardTitle hint="{prenom} est remplacé par le prénom du client, {etablissement} par le nom du restaurant. Laissé vide : ALTAIR écrit la réponse lui-même.">
+              Vos réponses par note
+            </CardTitle>
+            <ul className="space-y-4">
+              {LEVEL_KEYS.map((k) => (
+                <li key={k} data-level={k}>
+                  <label htmlFor={`text_${k}`} className="mb-1 flex items-center gap-1 text-sm font-semibold">
+                    <Stars n={Number(k)} />{" "}
+                    <span className="ml-1">
+                      {k} étoile{k === "1" ? "" : "s"}
+                    </span>
+                  </label>
+                  <textarea
+                    id={`text_${k}`}
+                    name={`text_${k}`}
+                    maxLength={1000}
+                    defaultValue={text(k)}
+                    className={area}
+                    placeholder={EXAMPLE[k]}
+                  />
+                </li>
+              ))}
+            </ul>
           </Card>
           <Card>
             <label className={`flex items-start gap-3 ${ready ? "" : "opacity-60"}`} data-auto-switch>
-              <input type="checkbox" name="auto" role="switch" defaultChecked={autoOn} disabled={!ready} className="mt-0.5 h-6 w-6 shrink-0" />
+              <input
+                type="checkbox"
+                name="auto"
+                role="switch"
+                defaultChecked={autoOn}
+                disabled={!ready}
+                className="mt-0.5 h-6 w-6 shrink-0"
+              />
               <span>
                 <span className="block text-sm font-semibold">Automatique</span>
                 <span className="block text-sm text-muted">
-                  {ready ? "Activé : chaque nouvel avis Google reçoit votre réponse de sa note dès qu'il arrive (relevé chaque minute, publication de 8 h à 22 h). Désactivé : rien n'est publié tout seul."
-                    : isDemo ? "Organisation de démonstration : rien n'est publié sur Google."
-                    : <>Reliez d&apos;abord votre fiche Google pour l&apos;activer. <Link href="/reputation/google" className="text-accent underline">Connexion Google</Link></>}
+                  {ready ? (
+                    "Activé : chaque nouvel avis Google reçoit votre réponse de sa note dès qu'il arrive (relevé chaque minute, publication de 8 h à 22 h). Désactivé : rien n'est publié tout seul."
+                  ) : isDemo ? (
+                    "Organisation de démonstration : rien n'est publié sur Google."
+                  ) : (
+                    <>
+                      Reliez d&apos;abord votre fiche Google pour l&apos;activer.{" "}
+                      <Link href="/reputation/google" className="text-accent underline">
+                        Connexion Google
+                      </Link>
+                    </>
+                  )}
                 </span>
               </span>
             </label>
@@ -79,9 +140,13 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
       ) : (
         <Card>
           <CardTitle>Réponses par note</CardTitle>
-          <ul className="space-y-3">{LEVEL_KEYS.map((k) => (
-            <li key={k} className="text-sm" data-level={k}><span className="font-semibold">{k} ★</span> : {text(k) || "réponse écrite par ALTAIR"}</li>
-          ))}</ul>
+          <ul className="space-y-3">
+            {LEVEL_KEYS.map((k) => (
+              <li key={k} className="text-sm" data-level={k}>
+                <span className="font-semibold">{k} ★</span> : {text(k) || "réponse écrite par ALTAIR"}
+              </li>
+            ))}
+          </ul>
           <p className="mt-3 text-sm">Automatique : {autoOn ? "activé" : "désactivé"}</p>
         </Card>
       )}

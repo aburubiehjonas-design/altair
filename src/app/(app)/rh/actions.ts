@@ -3,10 +3,15 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
-import { HourBankError, addHourBankCorrection, deleteHourBankAdjustment, reportHourBank } from "@/lib/services/hour-bank";
-import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/payroll-deductions";
-import { MonthCloseError, closeMonth } from "@/lib/services/month-close";
-import { EmargementError, validateMatching } from "@/lib/services/emargement";
+import {
+  HourBankError,
+  addHourBankCorrection,
+  deleteHourBankAdjustment,
+  reportHourBank,
+} from "@/lib/services/team/hour-bank";
+import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
+import { MonthCloseError, closeMonth } from "@/lib/services/finance/month-close";
+import { EmargementError, validateMatching } from "@/lib/services/team/emargement";
 import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
@@ -14,12 +19,26 @@ import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-async function run(permission: Permission, fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>, paths: string[]): Promise<FormState> {
+async function run(
+  permission: Permission,
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+  paths: string[],
+): Promise<FormState> {
   const s = await requirePage(permission);
   let message: string;
-  try { message = await fn(s.ctx); } catch (e) {
-    if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof MonthCloseError || e instanceof EmargementError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  try {
+    message = await fn(s.ctx);
+  } catch (e) {
+    if (e instanceof ZodError)
+      return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+    if (
+      e instanceof HourBankError ||
+      e instanceof PayrollDeductionError ||
+      e instanceof MonthCloseError ||
+      e instanceof EmargementError ||
+      e instanceof PermissionDeniedError
+    )
+      return { status: "error", message: e.message };
     console.error("[rh]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -35,55 +54,103 @@ const BANK = ["/rh", "/rh/bande-heures", "/planning", "/planning/bande-heures"];
 
 /** Corriger la bande d'heures : ajouter (+) ou retirer (−) des heures, motif obligatoire. */
 export async function correctBankAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.manage", async (ctx) => {
-    const minutes = hours(str(f, "hours"));
-    await addHourBankCorrection(ctx, { establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId"), minutes, date: str(f, "date") || todayParis(), reason: str(f, "reason") });
-    return "Correction enregistrée.";
-  }, BANK);
+  return run(
+    "team.manage",
+    async (ctx) => {
+      const minutes = hours(str(f, "hours"));
+      await addHourBankCorrection(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        employeeId: str(f, "employeeId"),
+        minutes,
+        date: str(f, "date") || todayParis(),
+        reason: str(f, "reason"),
+      });
+      return "Correction enregistrée.";
+    },
+    BANK,
+  );
 }
 
 /** Reporter le solde sur l'année suivante. */
 export async function reportBankAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.manage", async (ctx) => {
-    const minutes = hours(str(f, "hours")), year = Number(str(f, "year"));
-    await reportHourBank(ctx, { establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId"), year, minutes, reason: str(f, "reason") });
-    return `Report enregistré : le compteur ${year + 1} démarre avec ce solde.`;
-  }, BANK);
+  return run(
+    "team.manage",
+    async (ctx) => {
+      const minutes = hours(str(f, "hours")),
+        year = Number(str(f, "year"));
+      await reportHourBank(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        employeeId: str(f, "employeeId"),
+        year,
+        minutes,
+        reason: str(f, "reason"),
+      });
+      return `Report enregistré : le compteur ${year + 1} démarre avec ce solde.`;
+    },
+    BANK,
+  );
 }
 
 export async function deleteBankAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.manage", async (ctx) => { await deleteHourBankAdjustment(ctx, str(f, "id")); return "Ligne annulée."; }, BANK);
+  return run(
+    "team.manage",
+    async (ctx) => {
+      await deleteHourBankAdjustment(ctx, str(f, "id"));
+      return "Ligne annulée.";
+    },
+    BANK,
+  );
 }
 
 const ADV = ["/rh", "/rh/acomptes", "/pointeuse/paie"];
 export async function decideAdvanceRhAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.sensitive", async (ctx) => {
-    const ok = str(f, "accept") === "1";
-    await decideAdvance(ctx, str(f, "id"), ok, undefined, str(f, "note"));
-    return ok ? "Acompte accepté." : "Demande refusée.";
-  }, ADV);
+  return run(
+    "team.sensitive",
+    async (ctx) => {
+      const ok = str(f, "accept") === "1";
+      await decideAdvance(ctx, str(f, "id"), ok, undefined, str(f, "note"));
+      return ok ? "Acompte accepté." : "Demande refusée.";
+    },
+    ADV,
+  );
 }
 export async function markAdvancePaidAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.sensitive", async (ctx) => {
-    const undo = str(f, "undo") === "1";
-    await markAdvancePaid(ctx, str(f, "id"), undo ? null : str(f, "paidOn") || todayParis());
-    return undo ? "Versement annulé." : "Acompte marqué versé.";
-  }, ADV);
+  return run(
+    "team.sensitive",
+    async (ctx) => {
+      const undo = str(f, "undo") === "1";
+      await markAdvancePaid(ctx, str(f, "id"), undo ? null : str(f, "paidOn") || todayParis());
+      return undo ? "Versement annulé." : "Acompte marqué versé.";
+    },
+    ADV,
+  );
 }
 
 /** Fin de mois (v0.390) : enregistrer l'envoi à la comptable (nouvelle version, rien n'est verrouillé). */
 export async function closeMonthAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.sensitive", async (ctx) => {
-    const row = await closeMonth(ctx, { establishmentId: str(f, "establishmentId"), month: str(f, "month"), note: str(f, "note") });
-    return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
-  }, ["/rh/fin-de-mois"]);
+  return run(
+    "team.sensitive",
+    async (ctx) => {
+      const row = await closeMonth(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        month: str(f, "month"),
+        note: str(f, "note"),
+      });
+      return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
+    },
+    ["/rh/fin-de-mois"],
+  );
 }
 
 /** Fin de mois (audit RH R-17) : valider d'un coup les journées dont le pointage colle au planning (un quart d'heure près). */
 export async function validateMatchingAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.manage", async (ctx) => {
-    const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
-    if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
-    return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
-  }, ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"]);
+  return run(
+    "team.manage",
+    async (ctx) => {
+      const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
+      if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
+      return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
+    },
+    ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"],
+  );
 }

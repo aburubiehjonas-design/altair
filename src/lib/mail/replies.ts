@@ -20,33 +20,69 @@ export const REPLY_FIELDS = [
   { key: "signature", label: "Signature de la boîte d'envoi" },
 ] as const;
 
-export const REPLY_PRESETS: readonly { code: string; name: string; category: MailCategory; keyword: string | null; subject: string; body: string }[] = [
+export const REPLY_PRESETS: readonly {
+  code: string;
+  name: string;
+  category: MailCategory;
+  keyword: string | null;
+  subject: string;
+  body: string;
+}[] = [
   {
-    code: "reservation", name: "Demande de réservation ou de groupe", category: "reservation", keyword: null, subject: "Re: {objet}",
+    code: "reservation",
+    name: "Demande de réservation ou de groupe",
+    category: "reservation",
+    keyword: null,
+    subject: "Re: {objet}",
     body: "Bonjour {prenom},\n\nMerci pour votre message et votre intérêt pour {etablissement}. Nous avons bien reçu votre demande et revenons vers vous très rapidement avec nos disponibilités et une proposition.\n\nPour aller plus vite, pouvez-vous nous préciser la date, l'heure, le nombre de personnes et un numéro de téléphone ?\n\nBien cordialement,\n{signature}",
   },
   {
-    code: "facture", name: "Accusé de réception de facture", category: "facture", keyword: null, subject: "Re: {objet}",
+    code: "facture",
+    name: "Accusé de réception de facture",
+    category: "facture",
+    keyword: null,
+    subject: "Re: {objet}",
     body: "Bonjour {prenom},\n\nNous accusons bonne réception de votre facture. Elle est transmise à notre service comptable pour règlement selon les conditions convenues.\n\nBien cordialement,\n{signature}",
   },
   {
-    code: "devis", name: "Devis reçu", category: "devis", keyword: null, subject: "Re: {objet}",
+    code: "devis",
+    name: "Devis reçu",
+    category: "devis",
+    keyword: null,
+    subject: "Re: {objet}",
     body: "Bonjour {prenom},\n\nMerci pour votre devis, bien reçu. Nous l'étudions et revenons vers vous rapidement.\n\nBien cordialement,\n{signature}",
   },
   {
-    code: "commande", name: "Commande ou livraison", category: "commande", keyword: null, subject: "Re: {objet}",
+    code: "commande",
+    name: "Commande ou livraison",
+    category: "commande",
+    keyword: null,
+    subject: "Re: {objet}",
     body: "Bonjour {prenom},\n\nMerci pour votre message concernant la commande, bien reçu. Nous revenons vers vous si nécessaire.\n\nBien cordialement,\n{signature}",
   },
 ];
 
 /** Adresses automatiques auxquelles on ne répond jamais. */
-const AUTO_SENDER = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|ne[-_.]?pas[-_.]?repondre|mailer[-_.]?daemon|postmaster|notifications?|alerts?|bounces?|newsletters?|news|info[-_.]?noreply|automated?)([-_.+].*)?@/i;
+const AUTO_SENDER =
+  /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|ne[-_.]?pas[-_.]?repondre|mailer[-_.]?daemon|postmaster|notifications?|alerts?|bounces?|newsletters?|news|info[-_.]?noreply|automated?)([-_.+].*)?@/i;
 export const REPLY_MAX_AGE_DAYS = 7;
 
 const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export interface IncomingForReply { fromEmail: string | null; fromName: string | null; subject: string | null; bodyText: string | null; category: string; receivedAt: Date; mailbox: string }
-export interface ReplyTemplateLike { category: string; keyword: string | null; active: boolean }
+export interface IncomingForReply {
+  fromEmail: string | null;
+  fromName: string | null;
+  subject: string | null;
+  bodyText: string | null;
+  category: string;
+  receivedAt: Date;
+  mailbox: string;
+}
+export interface ReplyTemplateLike {
+  category: string;
+  keyword: string | null;
+  active: boolean;
+}
 
 /** MAIL-REPLY-001 : peut-on préparer une réponse à cet e-mail (hors modèle) ? Raison sinon. */
 export function replyBlocker(m: IncomingForReply, now: Date): string | null {
@@ -59,14 +95,18 @@ export function replyBlocker(m: IncomingForReply, now: Date): string | null {
   return null;
 }
 
-export function templateMatches(t: ReplyTemplateLike, m: Pick<IncomingForReply, "category" | "subject" | "bodyText">): boolean {
+export function templateMatches(
+  t: ReplyTemplateLike,
+  m: Pick<IncomingForReply, "category" | "subject" | "bodyText">,
+): boolean {
   if (!t.active || t.category !== m.category) return false;
   const k = norm(t.keyword).trim();
   return !k || norm(`${m.subject ?? ""} ${m.bodyText ?? ""}`).includes(k);
 }
 
 /** Prénom probable : premier mot du nom affiché s'il ressemble à un prénom, sinon « Madame, Monsieur ». */
-const COMPANY = /\b(sarl|sas|sasu|sa|eurl|sci|snc|scop|gmbh|ltd|inc|llc|group|groupe|services?|service client|compta|comptabilite|facturation|equipe|team|support|contact|restaurant|hotel|societe|ets|etablissements?)\b/i;
+const COMPANY =
+  /\b(sarl|sas|sasu|sa|eurl|sci|snc|scop|gmbh|ltd|inc|llc|group|groupe|services?|service client|compta|comptabilite|facturation|equipe|team|support|contact|restaurant|hotel|societe|ets|etablissements?)\b/i;
 
 export function firstNameOf(fromName: string | null): string {
   const clean = (fromName ?? "").replace(/["']/g, "").trim();
@@ -77,7 +117,11 @@ export function firstNameOf(fromName: string | null): string {
 }
 
 /** MAIL-REPLY-002 : texte du brouillon. */
-export function renderReply(text: string, m: Pick<IncomingForReply, "fromName" | "fromEmail" | "subject">, ctx: { establishment: string; signature: string }): string {
+export function renderReply(
+  text: string,
+  m: Pick<IncomingForReply, "fromName" | "fromEmail" | "subject">,
+  ctx: { establishment: string; signature: string },
+): string {
   const values: Record<string, string> = {
     prenom: firstNameOf(m.fromName),
     expediteur: (m.fromName ?? "").trim() || (m.fromEmail ?? ""),

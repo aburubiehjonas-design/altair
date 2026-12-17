@@ -1,0 +1,460 @@
+/**
+ * « À faire maintenant » (v0.383, lot A) : les tâches HACCP du jour dans l'ordre où l'équipe doit les faire, les heures
+ * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
+ * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
+ */
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import { cleaningDue } from "@/lib/haccp/rules";
+import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
+import { parisHHMM } from "@/lib/team/clock";
+import { writeAudit } from "@/lib/services/core/audit";
+import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+const S = schema.haccpDaySettings;
+
+/** Rappel par défaut : 30 minutes après l'heure limite. */
+export const DEFAULT_ALERT_AFTER = 30;
+export const ALERT_CHOICES = [15, 30, 60, 120] as const;
+
+export type DaySettings = {
+  readingTimes: string[];
+  alertAfterMinutes: number | null;
+  closedWeekdays: number[] | null;
+  defaultDueBy: string | null;
+  witnessSamples: boolean;
+  saved: boolean;
+};
+
+async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
+  const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
+  return r
+    ? {
+        readingTimes: normalizeTimes(r.readingTimes ?? []),
+        alertAfterMinutes: r.alertAfterMinutes,
+        closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null,
+        defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null,
+        witnessSamples: r.witnessSamples,
+        saved: true,
+      }
+    : {
+        readingTimes: [],
+        alertAfterMinutes: DEFAULT_ALERT_AFTER,
+        closedWeekdays: null,
+        defaultDueBy: null,
+        witnessSamples: false,
+        saved: false,
+      };
+}
+
+export async function getHaccpDaySettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<DaySettings> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return readSettings(dbx, establishmentId);
+}
+
+const settingsSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  readingTimes: z.array(z.string().trim()).max(4, "Quatre heures de relevé au plus."),
+  alertAfterMinutes: z.number().int().min(0).max(240).nullable(),
+  /** H-20 : heure limite des tâches sans heure ; absente = inchangée, "" = 15:00 par défaut. */
+  defaultDueBy: z.string().trim().optional(),
+});
+
+export async function saveHaccpDaySettings(
+  ctx: AccessContext,
+  input: z.input<typeof settingsSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  const data = settingsSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const typed = data.readingTimes.filter((t) => t !== "");
+  if (typed.some((t) => !isHHMM(t))) throw new HaccpError("Heure invalide : écrivez-la au format 11:00.");
+  const readingTimes = normalizeTimes(typed);
+  if (data.defaultDueBy && !isHHMM(data.defaultDueBy))
+    throw new HaccpError("Heure invalide : écrivez-la au format 15:00.");
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, data.establishmentId));
+    const values = {
+      readingTimes,
+      alertAfterMinutes: data.alertAfterMinutes,
+      ...(data.defaultDueBy === undefined ? {} : { defaultDueBy: data.defaultDueBy || null }),
+      updatedBy: ctx.userId,
+      updatedAt: new Date(),
+    };
+    const [row] = await tx
+      .insert(S)
+      .values({ establishmentId: data.establishmentId, organizationId: ctx.organizationId, ...values })
+      .onConflictDoUpdate({ target: S.establishmentId, set: values })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp_day_settings.save",
+      entityType: "haccp_day_settings",
+      entityId: data.establishmentId,
+      before: before ?? null,
+      after: row,
+    });
+    return row!;
+  });
+}
+
+/** Jours de fermeture habituels (H-06) : null rend la décision au planning. */
+export async function saveClosedWeekdays(
+  ctx: AccessContext,
+  establishmentId: string,
+  closed: number[] | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const days =
+    closed === null ? null : [...new Set(closed)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
+  if (days && days.length === 7) throw new HaccpError("Au moins un jour d'ouverture par semaine.");
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx
+      .insert(S)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        closedWeekdays: days,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { closedWeekdays: days, updatedBy: ctx.userId, updatedAt: new Date() },
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp_day_settings.closed_days",
+      entityType: "haccp_day_settings",
+      entityId: establishmentId,
+      before: before ?? null,
+      after: row,
+    });
+    return row!;
+  });
+}
+
+/** Plats témoins (H-17) : option de l'établissement (traiteur, banquets), cachée par défaut. */
+export async function saveWitnessSamples(
+  ctx: AccessContext,
+  establishmentId: string,
+  on: boolean,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx
+      .insert(S)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        witnessSamples: on,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { witnessSamples: on, updatedBy: ctx.userId, updatedAt: new Date() },
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp_day_settings.witness_samples",
+      entityType: "haccp_day_settings",
+      entityId: establishmentId,
+      before: before ?? null,
+      after: row,
+    });
+    return row!;
+  });
+}
+
+/**
+ * « On est ouvert aujourd'hui » (H-06) : n'importe quel membre de l'équipe qui enregistre l'HACCP (tablette comprise) rouvre
+ * la journée quand le planning ou les jours de fermeture la disent fermée. Vaut pour ce jour seulement.
+ */
+export async function markOpenToday(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx
+      .insert(S)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        openOn: today,
+        updatedBy: ctx.userId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({ target: S.establishmentId, set: { openOn: today, updatedBy: ctx.userId, updatedAt: now } })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp_day_settings.open_today",
+      entityType: "haccp_day_settings",
+      entityId: establishmentId,
+      before: before ?? null,
+      after: row,
+    });
+    return row!;
+  });
+}
+
+/** Lecture sans contexte d'accès : appelée après les contrôles (page) ou par le planificateur (toutes organisations). */
+async function computeNow(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  now: Date,
+  query: string,
+): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
+  const today = parisDay(now),
+    nowHHMM = parisHHMM(now);
+  const E = schema.equipment,
+    R = schema.temperatureReadings,
+    T = schema.cleaningTasks,
+    Z = schema.cleaningZones,
+    C = schema.cleaningRecords;
+  const CT = schema.checklistTemplates,
+    CR = schema.checklistRuns,
+    RC = schema.receptionControls,
+    PO = schema.purchaseOrders;
+  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl]] = await Promise.all([
+    readSettings(dbx, establishmentId),
+    openOnDay(dbx, establishmentId, today),
+    dbx
+      .select({ id: E.id, name: E.name, kind: E.kind, perDay: E.readingsPerDay })
+      .from(E)
+      .where(
+        and(
+          eq(E.organizationId, organizationId),
+          eq(E.establishmentId, establishmentId),
+          eq(E.tempTracked, true),
+          isNull(E.archivedAt),
+        ),
+      )
+      .orderBy(E.position, E.name),
+    dbx
+      .select({ id: R.equipmentId, n: sql<number>`count(*)::int` })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, organizationId),
+          eq(R.establishmentId, establishmentId),
+          isNull(R.cancelledAt),
+          sql`${dayOf(R.readAt)} = ${today}::date`,
+        ),
+      )
+      .groupBy(R.equipmentId),
+    dbx
+      .select({
+        id: T.id,
+        name: T.name,
+        zone: Z.name,
+        freq: T.frequency,
+        dueBy: T.dueBy,
+        method: T.method,
+        lastDay: sql<
+          string | null
+        >`(select max((c.done_at AT TIME ZONE 'Europe/Paris')::date)::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
+      })
+      .from(T)
+      .innerJoin(Z, eq(Z.id, T.zoneId))
+      .where(
+        and(
+          eq(T.organizationId, organizationId),
+          eq(Z.establishmentId, establishmentId),
+          isNull(T.archivedAt),
+          isNull(Z.archivedAt),
+        ),
+      )
+      .orderBy(Z.position, T.position, T.name),
+    // « checklist_templates"."id » écrit en entier : même raison que ci-dessous.
+    dbx
+      .select({
+        id: CT.id,
+        name: CT.name,
+        dueBy: CT.dueBy,
+        done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and (r.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)`,
+      })
+      .from(CT)
+      .where(and(eq(CT.organizationId, organizationId), eq(CT.establishmentId, establishmentId), isNull(CT.archivedAt)))
+      .orderBy(CT.position, CT.name),
+    // Mêmes livraisons attendues que l'accueil HACCP (v0.263) : bons envoyés ou confirmés au jour prévu, reçus au jour de réception.
+    dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(PO)
+      .where(
+        and(
+          eq(PO.organizationId, organizationId),
+          eq(PO.establishmentId, establishmentId),
+          isNull(PO.cancelledAt),
+          sql`${PO.status} IN ('sent', 'confirmed', 'received')`,
+          sql`(CASE WHEN ${PO.status} = 'received' THEN ${PO.receivedDate} ELSE ${PO.expectedDate} END) = ${today}::date`,
+        ),
+      ),
+    dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(RC)
+      .where(
+        and(
+          eq(RC.organizationId, organizationId),
+          eq(RC.establishmentId, establishmentId),
+          isNull(RC.cancelledAt),
+          sql`${dayOf(RC.receivedAt)} = ${today}::date`,
+        ),
+      ),
+  ]);
+  const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
+  const list = buildNowList({
+    nowHHMM,
+    query,
+    readingTimes: settings.readingTimes,
+    defaultDueBy: settings.defaultDueBy,
+    equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
+    cleaning: tasks
+      .filter((t) => cleaningDue(t.freq, t.lastDay, today))
+      .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method })),
+    checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),
+    deliveries: { expected: Number(deliv?.n ?? 0), controlled: Number(ctrl?.n ?? 0) },
+  });
+  // H-23 : ce qui est déjà fait aujourd'hui (écran « Tout est fait »).
+  const doneToday =
+    readings.reduce((n, r) => n + Number(r.n), 0) +
+    tasks.filter((t) => t.lastDay === today).length +
+    templates.filter((t) => Number(t.done) > 0).length +
+    Number(ctrl?.n ?? 0);
+  return { open, settings, tasks: list, nowHHMM, doneToday };
+}
+
+export type HaccpNow = {
+  open: boolean;
+  nowHHMM: string;
+  tasks: NowTask[];
+  late: number;
+  settings: DaySettings;
+  doneToday: number;
+};
+
+export async function haccpNow(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<HaccpNow> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await computeNow(dbx, ctx.organizationId, establishmentId, now, `?e=${establishmentId}`);
+  return { ...r, late: r.open ? r.tasks.filter((t) => t.state === "en_retard").length : 0 };
+}
+
+/**
+ * Passe du planificateur (toutes les 15 minutes) : pour chaque établissement ouvert aujourd'hui, les tâches HACCP dont
+ * l'heure limite est dépassée du délai choisi sont rappelées une seule fois aux responsables HACCP de l'établissement
+ * (cloche, et téléphone ou e-mail selon leurs préférences). Rien n'est enregistré à la place de l'équipe.
+ */
+export async function runHaccpLateAlerts(
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ sent: number; establishments: number }> {
+  const today = parisDay(now);
+  const E = schema.establishments,
+    A = schema.haccpLateAlerts;
+  // Colonnes écrites en entier : sur une seule table, Drizzle ne préfixe pas les colonnes (la sous-requête les confondrait).
+  // Établissements qui ont au moins un équipement suivi, un poste de nettoyage ou une liste de contrôle.
+  const ests = await dbx.select({ id: E.id, org: E.organizationId, name: E.name }).from(E).where(sql`(
+    exists (select 1 from ${schema.equipment} q where q.establishment_id = "establishments"."id" and q.temp_tracked and q.archived_at is null)
+    or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
+    or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);
+  let sent = 0,
+    touched = 0;
+  for (const e of ests) {
+    const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
+    if (!r.open) continue;
+    const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
+    if (!due.length) continue;
+    const already = new Set(
+      (
+        await dbx
+          .select({ k: A.taskKey })
+          .from(A)
+          .where(
+            and(
+              eq(A.establishmentId, e.id),
+              eq(A.day, today),
+              inArray(
+                A.taskKey,
+                due.map((t) => t.key),
+              ),
+            ),
+          )
+      ).map((x) => x.k),
+    );
+    const fresh = due.filter((t) => !already.has(t.key));
+    if (!fresh.length) continue;
+    const inserted = await dbx
+      .insert(A)
+      .values(
+        fresh.map((t) => ({
+          organizationId: e.org,
+          establishmentId: e.id,
+          day: today,
+          taskKey: t.key,
+          title: t.title,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ k: A.taskKey });
+    const keys = new Set(inserted.map((x) => x.k));
+    const items = fresh.filter((t) => keys.has(t.key));
+    if (!items.length) continue;
+    touched++;
+    const users = await membersWith(dbx, e.org, "haccp.manage", e.id);
+    const title =
+      items.length === 1
+        ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
+        : `HACCP en retard à ${e.name} : ${items.length} tâches`;
+    const body = items
+      .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
+      .join(" · ");
+    await dispatchNotification(dbx, e.org, users, {
+      category: "hygiene",
+      kind: "haccp_en_retard",
+      title,
+      body,
+      href: `/haccp?e=${e.id}`,
+    });
+    sent += items.length;
+  }
+  return { sent, establishments: touched };
+}

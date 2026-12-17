@@ -4,12 +4,22 @@
  * `many` : forme plurielle quand ajouter « s » à chaque mot ne suffit pas (« journaux », « prix »).
  */
 export function pluriel(n: number | string | bigint | null | undefined, one: string, many?: string): string {
-  const value = typeof n === "number" ? n : Number(String(n ?? "").replace(/[\s  ]/g, "").replace(",", "."));
+  const value =
+    typeof n === "number"
+      ? n
+      : Number(
+          String(n ?? "")
+            .replace(/[\s  ]/g, "")
+            .replace(",", "."),
+        );
   const plural = Number.isFinite(value) && Math.abs(value) >= 2;
   return `${n ?? 0} ${plural ? (many ?? pluralWords(one)) : one}`;
 }
 
 /** « shift validé » → « shifts validés » ; un mot qui finit déjà par s, x ou z ne change pas. */
 export function pluralWords(words: string): string {
-  return words.split(" ").map((w) => (/[sxz]$/i.test(w) || !/[a-zàâçéèêëîïôûùüÿ]$/i.test(w) ? w : `${w}s`)).join(" ");
+  return words
+    .split(" ")
+    .map((w) => (/[sxz]$/i.test(w) || !/[a-zàâçéèêëîïôûùüÿ]$/i.test(w) ? w : `${w}s`))
+    .join(" ");
 }

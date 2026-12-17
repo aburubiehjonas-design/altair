@@ -15,7 +15,8 @@ describe("Aucun numéro de version en bas des pages", () => {
     const offenders: string[] = [];
     for (const f of [...files("src/app"), ...files("src/components")]) {
       const src = readFileSync(f, "utf8");
-      for (const m of src.matchAll(/<footer[\s\S]*?<\/footer>/g)) if (/CURRENT_RELEASE|RELEASES|\bversion\b/i.test(m[0])) offenders.push(f);
+      for (const m of src.matchAll(/<footer[\s\S]*?<\/footer>/g))
+        if (/CURRENT_RELEASE|RELEASES|\bversion\b/i.test(m[0])) offenders.push(f);
       if (/footer\.tsx$/.test(f) && /CURRENT_RELEASE/.test(src)) offenders.push(f);
     }
     expect(offenders).toEqual([]);

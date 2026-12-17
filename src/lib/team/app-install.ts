@@ -6,7 +6,10 @@
 import { MODULE_APPS, type ModuleAppCode } from "@/lib/pwa/module-apps";
 import { ACCESS_PARTS, ACCESS_PART_LABEL, type AccessPart } from "./access-parts";
 
-export interface InstallApp { name: string; path: string }
+export interface InstallApp {
+  name: string;
+  path: string;
+}
 
 /** Applications à installer pour chaque accès (l'espace salarié est l'application générale ALTAIR). */
 const PART_APPS: Record<AccessPart, readonly (ModuleAppCode | "altair" | "marketing")[]> = {

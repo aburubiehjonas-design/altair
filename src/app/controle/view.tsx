@@ -3,7 +3,15 @@ import { useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { shareInfoAction, type ShareInfo } from "./actions";
 
-const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const when = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
 const day = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Dossier vu par le contrôleur : lecture seule, téléchargement du ZIP en POST (le jeton n'apparaît jamais dans une URL). */
@@ -15,8 +23,18 @@ export function InspectionShareView() {
     if (token) void shareInfoAction(token).then(setInfo);
   }, [token]);
 
-  if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
-  if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
+  if (info === undefined)
+    return (
+      <p role="status" className="text-sm text-muted">
+        Chargement du dossier…
+      </p>
+    );
+  if (!info || !token)
+    return (
+      <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">
+        Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.
+      </p>
+    );
   if (info.kind === "haccp") return <HaccpShareView info={info} token={token} />;
   if (info.kind === "rh") return <RhShareView info={info} token={token} />;
   return (
@@ -24,27 +42,56 @@ export function InspectionShareView() {
       <header className="text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.establishment}</p>
         <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle : {info.inspector}</h1>
-        <p className="mt-1 text-sm text-muted">Transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
+        <p className="mt-1 text-sm text-muted">
+          Transmis par {info.createdByName}
+          {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
+        </p>
       </header>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Pièces transmises</h2>
-        {info.documents.length === 0 && info.generated.length === 0 && <p className="mt-2 text-muted">Aucune pièce n&apos;est disponible pour cet organisme dans ALTAIR. Le dossier contient seulement un sommaire.</p>}
+        {info.documents.length === 0 && info.generated.length === 0 && (
+          <p className="mt-2 text-muted">
+            Aucune pièce n&apos;est disponible pour cet organisme dans ALTAIR. Le dossier contient seulement un
+            sommaire.
+          </p>
+        )}
         <ul className="mt-2 divide-y divide-border">
-          {info.generated.map((g) => <li key={g} className="py-2">{g}</li>)}
-          {info.documents.map((d, i) => <li key={i} className="py-2"><span className="font-medium">{d.title}</span><span className="block text-xs text-muted">{d.category}{d.expiresOn ? ` · échéance ${day(d.expiresOn)}` : ""}</span></li>)}
+          {info.generated.map((g) => (
+            <li key={g} className="py-2">
+              {g}
+            </li>
+          ))}
+          {info.documents.map((d, i) => (
+            <li key={i} className="py-2">
+              <span className="font-medium">{d.title}</span>
+              <span className="block text-xs text-muted">
+                {d.category}
+                {d.expiresOn ? ` · échéance ${day(d.expiresOn)}` : ""}
+              </span>
+            </li>
+          ))}
         </ul>
         <form method="post" action="/controle/dossier" className="mt-4">
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
+          <button
+            type="submit"
+            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Télécharger le dossier (ZIP)
+          </button>
         </form>
       </section>
-      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">
+        Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation
+        de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.
+      </p>
     </div>
   );
 }
 
 const n = (v: number) => v.toLocaleString("fr-FR");
-const mins = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
+const mins = (m: number) =>
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 
 /** Accès contrôleur HACCP : synthèse de la période en lecture seule et dossier HACCP scellé (PDF, demandé en POST). */
 function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "haccp" }>; token: string }) {
@@ -53,43 +100,110 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
       <header className="text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-muted">Contrôle d&apos;hygiène · lecture seule</p>
         <h1 className="mt-2 text-2xl font-semibold">Dossier HACCP · {info.establishment}</h1>
-        <p className="mt-1 text-sm text-muted">Relevés du {day(info.from)} au {day(info.to)} · transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
+        <p className="mt-1 text-sm text-muted">
+          Relevés du {day(info.from)} au {day(info.to)} · transmis par {info.createdByName}
+          {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
+        </p>
       </header>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Synthèse de la période</h2>
         <table className="mt-2 w-full text-sm">
-          <thead><tr className="text-left text-xs text-muted"><th className="py-1.5 font-medium">Enregistrements</th><th className="py-1.5 text-right font-medium">Nombre</th><th className="py-1.5 text-right font-medium">Non conformes</th></tr></thead>
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-1.5 font-medium">Enregistrements</th>
+              <th className="py-1.5 text-right font-medium">Nombre</th>
+              <th className="py-1.5 text-right font-medium">Non conformes</th>
+            </tr>
+          </thead>
           <tbody className="divide-y divide-border">
             {info.counts.map((c) => (
-              <tr key={c.label}><td className="py-2">{c.label}</td><td className="num py-2 text-right">{c.total ? n(c.total) : "Donnée manquante"}</td><td className="num py-2 text-right">{c.nonConform === null || !c.total ? "-" : n(c.nonConform)}</td></tr>
+              <tr key={c.label}>
+                <td className="py-2">{c.label}</td>
+                <td className="num py-2 text-right">{c.total ? n(c.total) : "Donnée manquante"}</td>
+                <td className="num py-2 text-right">{c.nonConform === null || !c.total ? "-" : n(c.nonConform)}</td>
+              </tr>
             ))}
-            <tr><td className="py-2">Actions correctives</td><td className="num py-2 text-right">{n(info.corrective.total)}</td>
-              <td className="py-2 text-right">{info.corrective.open ? <span className="font-semibold text-danger">{n(info.corrective.open)} à traiter</span> : info.corrective.total ? "toutes traitées" : "-"}</td></tr>
+            <tr>
+              <td className="py-2">Actions correctives</td>
+              <td className="num py-2 text-right">{n(info.corrective.total)}</td>
+              <td className="py-2 text-right">
+                {info.corrective.open ? (
+                  <span className="font-semibold text-danger">{n(info.corrective.open)} à traiter</span>
+                ) : info.corrective.total ? (
+                  "toutes traitées"
+                ) : (
+                  "-"
+                )}
+              </td>
+            </tr>
           </tbody>
         </table>
         <div className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3" data-testid="haccp-share-cooling">
-          <h3 className="text-sm font-semibold">Refroidissement rapide : en combien de temps le produit a quitté la zone de danger ?</h3>
-          {info.cooling.done === 0 ? <p className="mt-1 text-xs text-muted">Aucun refroidissement terminé sur la période : donnée manquante.</p> : (
+          <h3 className="text-sm font-semibold">
+            Refroidissement rapide : en combien de temps le produit a quitté la zone de danger ?
+          </h3>
+          {info.cooling.done === 0 ? (
+            <p className="mt-1 text-xs text-muted">Aucun refroidissement terminé sur la période : donnée manquante.</p>
+          ) : (
             <p className="mt-1 text-xs leading-relaxed">
-              {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé{info.cooling.done > 1 ? "s" : ""}
-              {info.cooling.medianMinutes !== null && <> · durée médiane <strong>{mins(info.cooling.medianMinutes)}</strong></>}
-              {info.cooling.maxMinutes !== null && <> · la plus longue <strong>{mins(info.cooling.maxMinutes)}</strong></>}
-              {" · "}{info.cooling.late ? <span className="font-semibold text-danger">{n(info.cooling.late)} hors délai ou jamais mesuré sous la cible (action corrective au dossier)</span> : "tous dans le délai"}.
-              <span className="block text-muted">Mesures réelles horodatées (départ, points intermédiaires, fin) : le détail heure par heure est dans le PDF.</span>
+              {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé
+              {info.cooling.done > 1 ? "s" : ""}
+              {info.cooling.medianMinutes !== null && (
+                <>
+                  {" "}
+                  · durée médiane <strong>{mins(info.cooling.medianMinutes)}</strong>
+                </>
+              )}
+              {info.cooling.maxMinutes !== null && (
+                <>
+                  {" "}
+                  · la plus longue <strong>{mins(info.cooling.maxMinutes)}</strong>
+                </>
+              )}
+              {" · "}
+              {info.cooling.late ? (
+                <span className="font-semibold text-danger">
+                  {n(info.cooling.late)} hors délai ou jamais mesuré sous la cible (action corrective au dossier)
+                </span>
+              ) : (
+                "tous dans le délai"
+              )}
+              .
+              <span className="block text-muted">
+                Mesures réelles horodatées (départ, points intermédiaires, fin) : le détail heure par heure est dans le
+                PDF.
+              </span>
             </p>
           )}
         </div>
         <form method="post" action="/controle/haccp" className="mt-4">
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger le dossier HACCP (PDF scellé)</button>
+          <button
+            type="submit"
+            className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+          >
+            Télécharger le dossier HACCP (PDF scellé)
+          </button>
         </form>
         <form method="post" action="/controle/pms" className="mt-2">
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent">Télécharger le plan de maîtrise sanitaire (PDF)</button>
+          <button
+            type="submit"
+            className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"
+          >
+            Télécharger le plan de maîtrise sanitaire (PDF)
+          </button>
         </form>
-        <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action
+          corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et
+          reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
+        </p>
       </section>
-      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">
+        Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation
+        de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.
+      </p>
     </div>
   );
 }
@@ -101,30 +215,55 @@ function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>
       <header className="text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.inspector} · lecture seule</p>
         <h1 className="mt-2 text-2xl font-semibold">Dossier du personnel · {info.establishment}</h1>
-        <p className="mt-1 text-sm text-muted">Période : {info.period} · transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
+        <p className="mt-1 text-sm text-muted">
+          Période : {info.period} · transmis par {info.createdByName}
+          {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
+        </p>
       </header>
       <form method="post" action="/controle/rh">
         <input type="hidden" name="token" value={token} />
-        <button type="submit" className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger tout le dossier (ZIP)</button>
+        <button
+          type="submit"
+          className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
+        >
+          Télécharger tout le dossier (ZIP)
+        </button>
       </form>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Pièces du dossier</h2>
         <ul className="mt-2 divide-y divide-border">
-          {info.pieces.map((p) => <li key={p.label} className="flex justify-between gap-3 py-2"><span>{p.label}</span><span className="shrink-0 text-muted">{p.ready} salarié{p.ready > 1 ? "s" : ""}</span></li>)}
+          {info.pieces.map((p) => (
+            <li key={p.label} className="flex justify-between gap-3 py-2">
+              <span>{p.label}</span>
+              <span className="shrink-0 text-muted">
+                {p.ready} salarié{p.ready > 1 ? "s" : ""}
+              </span>
+            </li>
+          ))}
         </ul>
       </section>
       <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Personnel présent sur la période ({info.employees.length})</h2>
-        {info.employees.length === 0 ? <p className="mt-2 text-muted">Aucun salarié sous contrat sur la période.</p> : (
+        {info.employees.length === 0 ? (
+          <p className="mt-2 text-muted">Aucun salarié sous contrat sur la période.</p>
+        ) : (
           <ul className="mt-2 divide-y divide-border">
             {info.employees.map((e, i) => (
-              <li key={i} className="py-2"><span className="font-medium">{e.name}</span>
-                <span className="block text-xs text-muted">{e.position} · {e.contract} · entré le {day(e.hiredOn)}{e.leftOn ? ` · sorti le ${day(e.leftOn)}` : ""}</span></li>
+              <li key={i} className="py-2">
+                <span className="font-medium">{e.name}</span>
+                <span className="block text-xs text-muted">
+                  {e.position} · {e.contract} · entré le {day(e.hiredOn)}
+                  {e.leftOn ? ` · sorti le ${day(e.leftOn)}` : ""}
+                </span>
+              </li>
             ))}
           </ul>
         )}
       </section>
-      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">
+        Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation
+        de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.
+      </p>
     </div>
   );
 }
