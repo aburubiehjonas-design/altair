@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.540.0",
+    date: "2026-12-17",
+    title: "Finance : relier Pennylane pas à pas",
+    highlights: [
+      { text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.", href: "/banque/pennylane" },
+    ],
+  },
+  {
     version: "0.537.0",
     date: "2026-12-17",
     title: "Confidentialité : ce qu'ALTAIR fait des données Google",

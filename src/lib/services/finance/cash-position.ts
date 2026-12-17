@@ -266,7 +266,7 @@ export async function cashPosition(
     balanceSource = "releves";
     balanceWarnings.push(
       connected
-        ? "Secours : soldes non lus dans Pennylane (droit « bank_accounts:readonly » manquant ?), solde calculé sur les relevés importés."
+        ? "Secours : soldes non lus dans Pennylane (case « Comptes bancaires » non cochée dans le token ?), solde calculé sur les relevés importés."
         : "Secours : solde calculé sur les relevés importés à la main.",
     );
     for (const a of altairAccounts)
