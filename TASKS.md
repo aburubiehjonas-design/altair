@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit complet lot 7 (finitions, v0.550) : IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 07, 08.
+- [x] Audit complet lot 7 (finitions, v0.550) : SITE-07 (12 caractères), IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 07, 08.
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
 - [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).

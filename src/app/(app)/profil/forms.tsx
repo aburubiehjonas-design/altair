@@ -54,12 +54,12 @@ export function PasswordForm() {
           type="password"
           autoComplete="new-password"
           required
-          minLength={6}
+          minLength={12}
           aria-describedby="pw-hint"
         />
       </div>
       <p id="pw-hint" className="text-xs text-muted">
-        Au moins 6 caractères. Plus il est long, plus il est sûr.
+        Au moins 12 caractères. Plus il est long, plus il est sûr.
       </p>
       <div>
         <Label htmlFor="pw-conf" required>

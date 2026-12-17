@@ -18,8 +18,12 @@ function envInt(name: string, fallback: number): number {
 }
 export const MAX_FAILED_LOGINS = envInt("ALTAIR_LOGIN_MAX_FAILURES", 5);
 export const LOCK_MINUTES = envInt("ALTAIR_LOGIN_LOCK_MINUTES", 15);
-/** Décision du porteur (05/12/2026) : 6 caractères minimum, sans autre règle de composition (ADR-205, K-320). */
-export const MIN_PASSWORD_LENGTH = 6;
+/**
+ * 12 caractères minimum, sans autre règle de composition : choix du porteur du 17/12/2026 (audit SITE-07, CNIL délibération
+ * 2022-100, mot de passe seul pour se connecter), qui remplace les 6 caractères du 05/12/2026 (ADR-205). Les mots de passe
+ * déjà enregistrés restent valables : la règle vaut à la création et au changement.
+ */
+export const MIN_PASSWORD_LENGTH = 12;
 
 // Paramètres argon2id (OWASP Password Storage Cheat Sheet : m=19 MiB, t=2, p=1 minimum).
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
@@ -35,7 +39,7 @@ export function validatePasswordPolicy(pw: string): string | null {
 /**
  * Refuse les mots de passe trop courants (v0.412, audit SEC-001, CNIL délibération 2022-100) : liste des plus utilisés,
  * un seul caractère répété (« aaaaaa ») et les suites simples (« 123456789 », « abcdef », « 987654 »). La longueur minimale
- * reste celle choisie par le porteur (6 caractères).
+ * est celle choisie par le porteur (12 caractères depuis le 17/12/2026).
  */
 export function isTooCommon(pw: string): boolean {
   const p = pw.toLowerCase();

@@ -67,9 +67,9 @@ export function WelcomeForm() {
       </div>
       <div>
         <Label htmlFor="password" required>
-          Mot de passe (6 caractères minimum)
+          Mot de passe (12 caractères minimum)
         </Label>
-        <Input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" />
+        <Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" />
       </div>
       <div>
         <Label htmlFor="confirm" required>

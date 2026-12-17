@@ -53,7 +53,7 @@ export default async function InstallGuidePage() {
                     Équipe
                   </Link>
                   , fiche du salarié, onglet « Planification et accès », case « Mon planning », et il choisit le mot de
-                  passe du salarié (6 caractères au moins).{" "}
+                  passe du salarié (12 caractères au moins).{" "}
                 </>
               ) : (
                 <>Votre responsable ouvre votre accès depuis votre fiche salarié et vous donne votre mot de passe. </>

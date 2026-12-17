@@ -65,7 +65,7 @@ export function SetupForm() {
       </div>
       <div>
         <Label htmlFor="password" required>
-          Mot de passe (6 caractères minimum)
+          Mot de passe (12 caractères minimum)
         </Label>
         <Input id="password" name="password" type="password" required autoComplete="new-password" />
       </div>

@@ -1,7 +1,7 @@
 # Sécurité
 
 ## 1. En place (Phase 1)
-- Mots de passe : argon2id (m = 19 Mio, t = 2, p = 1), 6 caractères minimum sans autre règle (décision du porteur, 05/12/2026, ADR-205), jamais stockés en clair.
+- Mots de passe : argon2id (m = 19 Mio, t = 2, p = 1), 12 caractères minimum sans autre règle (décision du porteur du 17/12/2026, CNIL 2022-100 ; 6 caractères avant), jamais stockés en clair.
 - Temps de réponse égalisé pour les e-mails inconnus (pas d'énumération de comptes).
 - Connexion protégée à plusieurs niveaux (audit sécurité du 17/12/2026) : verrou par couple (identifiant, adresse IP), blocage de l'adresse IP tous identifiants confondus (changer d'identifiant ne remet rien à zéro), protection du compte visé depuis plusieurs adresses IP (seul un appareil déjà utilisé passe, ou le lien « Mot de passe oublié »), enlisement des réponses qui ralentit chaque nouvel essai, alertes au titulaire du compte et au fondateur. Un seul et même message pour toutes ces situations ; les seuils ne sont pas publiés et se règlent sur le serveur (`ALTAIR_LOGIN_*`). Chaque échec, verrouillage et connexion est journalisé.
 - L'adresse IP vient de `X-Forwarded-For`, réécrit par Nginx avec `$remote_addr` ; l'application lit le dernier élément de l'en-tête (non falsifiable par le client).
@@ -43,7 +43,7 @@ Tout rôle peut être restreint à une liste d'établissements.
 
 ## 3. Audit de cybersécurité du 17/12/2026 (v0.532 → v0.542)
 Rapport : https://claude.ai/artifact/8QtR9zX1LgNvioMbgMvrq5. Trois lots livrés : appli (v0.536), serveur (v0.538), domaine, base et dossier (v0.542).
-Choix assumés du porteur, à connaître pour un contrôle : mot de passe de 6 caractères minimum, pas de double authentification pour les restaurants, inscription sans confirmation par e-mail, dépôt GitHub public (le code, les scripts de déploiement et ce document sont lisibles ; aucun secret ni aucune donnée réelle dedans, vérifié sur tout l'historique avec gitleaks et trufflehog), assistance « Se connecter » du fondateur (2 h, bandeau, journal), mot de passe de « Mon planning » fixé par le responsable.
+Choix assumés du porteur, à connaître pour un contrôle : pas de double authentification pour les restaurants, inscription sans confirmation par e-mail, dépôt GitHub public (le code, les scripts de déploiement et ce document sont lisibles ; aucun secret ni aucune donnée réelle dedans, vérifié sur tout l'historique avec gitleaks et trufflehog), assistance « Se connecter » du fondateur (2 h, bandeau, journal), mot de passe de « Mon planning » fixé par le responsable.
 Merci de ne pas lancer d'attaque qui pourrait abîmer les données ou la disponibilité du site en production : une copie locale se monte avec `scripts/seed-demo.ts`.
 
 ## Base de données : cloisonnement et garde de nuit (v0.497, ADR-308)

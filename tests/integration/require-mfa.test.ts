@@ -29,11 +29,12 @@ describe("double authentification retirée partout (DEC-2FA-OFF, décision du po
     expect(mfaSetupRequired(null, "owner", true, true)).toBe(false);
   });
 
-  it("mot de passe : 6 caractères minimum (05/12/2026), mais les plus courants refusés (audit SEC-001, v0.412)", () => {
-    expect(validatePasswordPolicy("abcde")).toMatch(/6 caractères/);
-    for (const pw of ["123456", "abcdef", "azerty", "Password", "motdepasse", "aaaaaa", "987654", "123456789"])
+  it("mot de passe : 12 caractères minimum (17/12/2026, SITE-07), mais les plus courants refusés (audit SEC-001, v0.412)", () => {
+    for (const pw of ["abcde", "soleil75", "Brasserie"]) expect(validatePasswordPolicy(pw)).toMatch(/12 caractères/);
+    for (const pw of ["abcdefghijkl", "aaaaaaaaaaaa", "zyxwvutsrqpo"])
       expect(validatePasswordPolicy(pw)).toMatch(/trop facile/);
-    for (const pw of ["soleil75", "Brasserie", "chef2026", "kq7wz2"]) expect(validatePasswordPolicy(pw)).toBeNull();
+    for (const pw of ["soleil75-paris", "Brasserie2026", "chef-du-soleil", "kq7wz2-mp4x9t"])
+      expect(validatePasswordPolicy(pw)).toBeNull();
   });
 
   it("connexion : aucun code demandé, même pour un compte qui avait activé la double authentification", async () => {

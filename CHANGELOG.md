@@ -9,6 +9,7 @@
 - **A11Y-02** : lien « Aller au contenu », premier arrêt du clavier dans l'application.
 - **A11Y-04** : la zone de réponse à un avis a un nom pour les lecteurs d'écran.
 - **TXT-03**, **TXT-04**, **TXT-06** à **TXT-08** : titre d'onglet en français, « Fiches techniques » partout (« Fiches » dans la barre du bas), « Clients », « Borne », « Notifications » pour le réglage des notifications.
+- **SITE-07** (carte de Jonas, 17/12) : 12 caractères minimum pour tout nouveau mot de passe, au lieu de 6 ; les comptes existants ne changent pas. ADR-320.
 - Aucune migration. K-569.
 
 ## [0.546.0] — 17/12/2026 — Audit complet, lot 3 : HACCP sans fausses alertes
