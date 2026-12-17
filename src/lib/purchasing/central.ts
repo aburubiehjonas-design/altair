@@ -23,7 +23,29 @@ export const CLIENT_HIDDEN_PATHS = ["/achats/factures", "/stocks"] as const;
  * Pages ouvertes aux restaurants sous un préfixe masqué. Ratio matière, théorique / réel et pertes rouverts en v0.393
  * (lot 4 Achats, choisi par le porteur le 13/12/2026 : inventaire de fin de mois, ratio matière réel, écarts).
  */
-const CLIENT_OPEN_PATHS = ["/stocks/inventaires", "/stocks/ratio-matiere", "/stocks/ecarts", "/stocks/pertes"] as const;
+const CLIENT_OPEN_PATHS = [
+  "/stocks/inventaires",
+  "/stocks/ratio-matiere",
+  "/stocks/ecarts",
+  "/stocks/pertes",
+  // Dates limites rouvertes en v0.539 (audit du 17/12/2026, ACH-01) : chaque réception crée des lots DLC, l'alerte de
+  // péremption et l'action corrective HACCP envoient le restaurant ici pour clore ses lots.
+  "/stocks/dates-limites",
+] as const;
+
+/**
+ * Page où conduire un restaurant qui ouvre une page réservée à l'administration ALTAIR (v0.539, ACH-02) : la page la plus
+ * proche qu'il peut ouvrir, avec « ?reservee=1 » pour l'expliquer, au lieu de « Page introuvable ».
+ */
+export function reservedPageFallback(href: string): string {
+  const path = href.split(/[?#]/)[0]!;
+  const target = under(path, "/achats/factures")
+    ? "/achats/avoirs"
+    : under(path, "/stocks")
+      ? "/stocks/inventaires"
+      : "/achats/accueil";
+  return `${target}?reservee=1`;
+}
 /** Pages masquées seulement à l'adresse exacte (« /achats » est le tableau de bord, pas ses sous-pages). */
 const CLIENT_HIDDEN_EXACT = ["/achats"] as const;
 

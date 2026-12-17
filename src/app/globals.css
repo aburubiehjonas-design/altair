@@ -403,6 +403,9 @@ html { touch-action: manipulation; }
 /* Applications des stores sur téléphone (v0.365) : le bouton « Restaurant » du bandeau choisit déjà l'établissement ; le
    sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. */
 @media (max-width: 639px) { [data-store-app] .establishment-picker { display: none; } }
+/* Application des stores : lien vers un autre module retiré (bouton) ou laissé en texte (phrase), v0.539 (APP-04). */
+a[data-hors-appli="masque"] { display: none !important; }
+a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decoration: none; }
 
 /* HACCP (H-03, audit v0.429) : phrase d'en-tête sur une ligne à l'ordinateur, aucune sur téléphone et tablette ;
    pas de surtitre « ALTAIR HACCP » sur la tablette appairée. */

@@ -251,7 +251,7 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
 
 /**
  * Chemins hors du registre rattachés à un pack ou à un côté (pages personnelles, sous-pages d'un autre module).
- * Le plus long préfixe trouvé l'emporte sur les chemins des modules.
+ * Le plus long préfixe trouvé l'emporte sur les chemins des modules, et à longueur égale aussi (MKT-02, v0.541).
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   // Logo de la charte du Studio : repris par la carte d'avis et les images des réseaux sociaux.
@@ -310,7 +310,7 @@ export function pathHidden(path: string, view: ModuleView): boolean {
     if (!best || m.href.length > best.len) best = { len: m.href.length, visible: moduleVisible(m.slug, view) };
   }
   for (const e of EXTRA_OWNERS) {
-    if (!under(path, e.prefix) || (best && e.prefix.length <= best.len)) continue;
+    if (!under(path, e.prefix) || (best && e.prefix.length < best.len)) continue;
     const visible = isPackCode(e.owner) ? view.packs.includes(e.owner) : view.sides[e.owner];
     best = { len: e.prefix.length, visible };
   }

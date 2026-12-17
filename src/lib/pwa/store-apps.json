@@ -32,7 +32,21 @@
       "shortName": "Marketing",
       "bundleId": "fr.ajm.altair.marketing",
       "startUrl": "/mes-fichiers",
-      "paths": ["/mes-fichiers", "/marketing", "/studio", "/reseaux-sociaux", "/reputation", "/referencement", "/media"],
+      "paths": [
+        "/mes-fichiers",
+        "/marketing",
+        "/studio",
+        "/reseaux-sociaux",
+        "/reputation",
+        "/referencement",
+        "/instagram",
+        "/facebook",
+        "/reservations-google",
+        "/groupes",
+        "/clients",
+        "/whatsapp",
+        "/connect/google_account"
+      ],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
       "camera": "Prendre en photo un plat ou la salle pour un post ou une actualité Google.",
@@ -63,5 +77,5 @@
       "summary": "Commandes fournisseurs, réceptions, inventaires et fiches techniques."
     }
   ],
-  "common": ["/login", "/assistance", "/hors-application", "/profil", "/notifications", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/mentions-legales", "/sous-traitance", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/media", "/produits/photo"]
+  "common": ["/login", "/assistance", "/hors-application", "/profil", "/notifications", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/mentions-legales", "/sous-traitance", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/fichiers", "/media", "/produits/photo", "/produits/credits"]
 }

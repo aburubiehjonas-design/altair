@@ -12,6 +12,8 @@ import {
   getCustomer,
   possibleDuplicates,
 } from "@/lib/services/reservations/customers";
+import { reservationsOpen } from "@/lib/reservations/links";
+import { viewOf } from "@/lib/modules/packs";
 import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -38,6 +40,36 @@ const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", mont
 const btn =
   "inline-flex h-12 items-center justify-center rounded-btn px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
+/** Ligne de l'historique : lien vers la réservation seulement quand le module Réservations est ouvert. */
+function ReservationRow({
+  h,
+}: {
+  h: {
+    day: string;
+    time: string;
+    covers: number;
+    tables: (string | number)[];
+    status: Parameters<typeof statusLabel>[0];
+    source: Parameters<typeof sourceLabel>[0];
+    request: string | null;
+  };
+}) {
+  return (
+    <>
+      <span className="w-40 text-muted first-letter:uppercase">
+        {fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}
+      </span>
+      <Badge tone="neutral">{h.covers} couv.</Badge>
+      {h.tables.length > 0 && <Badge tone="accent">T. {h.tables.join(" + ")}</Badge>}
+      <Badge tone={statusTone(h.status) as Tone}>{statusLabel(h.status)}</Badge>
+      <span className="text-xs text-muted">
+        {sourceLabel(h.source)}
+        {h.request ? ` · ${h.request}` : ""}
+      </span>
+    </>
+  );
+}
+
 export default async function CustomerPage({
   params,
   searchParams,
@@ -46,6 +78,8 @@ export default async function CustomerPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("customers.view");
+  // Réservations hors des packs (masquées) : ni bouton ni lien vers une page fermée (MKT-04, v0.541).
+  const resOpen = reservationsOpen(viewOf(s.org));
   const { id } = await params;
   const sp = await searchParams;
   const today = todayParis();
@@ -100,10 +134,11 @@ export default async function CustomerPage({
           </span>
         }
         actions={
-          (!c.anonymizedAt && (hasPermission(s.ctx, "reservations.manage") || hasPermission(s.ctx, "quotes.manage"))) ||
+          (!c.anonymizedAt &&
+            ((resOpen && hasPermission(s.ctx, "reservations.manage")) || hasPermission(s.ctx, "quotes.manage"))) ||
           canPrivacyExport ? (
             <div className="flex flex-wrap items-start gap-2">
-              {!c.anonymizedAt && hasPermission(s.ctx, "reservations.manage") && (
+              {!c.anonymizedAt && resOpen && hasPermission(s.ctx, "reservations.manage") && (
                 <Link
                   href={`/reservations/nouvelle?client=${c.id}`}
                   className={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
@@ -214,21 +249,18 @@ export default async function CustomerPage({
               <ul className="divide-y divide-border">
                 {g.history.map((h) => (
                   <li key={h.id}>
-                    <Link
-                      href={`/reservations/${h.id}`}
-                      className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
-                    >
-                      <span className="w-40 text-muted first-letter:uppercase">
-                        {fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}
-                      </span>
-                      <Badge tone="neutral">{h.covers} couv.</Badge>
-                      {h.tables.length > 0 && <Badge tone="accent">T. {h.tables.join(" + ")}</Badge>}
-                      <Badge tone={statusTone(h.status) as Tone}>{statusLabel(h.status)}</Badge>
-                      <span className="text-xs text-muted">
-                        {sourceLabel(h.source)}
-                        {h.request ? ` · ${h.request}` : ""}
-                      </span>
-                    </Link>
+                    {resOpen ? (
+                      <Link
+                        href={`/reservations/${h.id}`}
+                        className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent"
+                      >
+                        <ReservationRow h={h} />
+                      </Link>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+                        <ReservationRow h={h} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
