@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.527.0",
+    date: "2026-12-17",
+    title: "Un journal qui se lit",
+    highlights: [
+      {
+        text: "Le journal dit en mots ce qui s'est passé (« Commande fournisseur envoyée », « Fournisseur : modification · Modifié : franco ») et nomme le salarié, le fournisseur ou le restaurant concerné.",
+        href: "/administration/journal",
+      },
+      { text: "Un bouton par module (HACCP, Achats, RH et Planning, Pointeuse…) pour ne voir que ses événements." },
+      { text: "Sur téléphone, le journal se lit en cartes, sans tableau à faire glisser." },
+      { text: "Les codes techniques restent disponibles, repliés sous « Détail technique »." },
+    ],
+  },
+  {
     version: "0.526.0",
     date: "2026-12-17",
     title: "Un vrai menu Réglages",

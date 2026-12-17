@@ -158,9 +158,25 @@ export function reglagesTabs(path: string, opts: ReglagesTabsOptions | null): st
   return [...(opts.admin ? ["/administration"] : []), ...second, "/profil", "/notifications/preferences"];
 }
 
+/** Pages de Réglages qui ne sont pas « Restaurants » : l'onglet Restaurants ne s'y allume pas (lot 3 Réglages). */
+const NOT_RESTAURANTS = [
+  "/administration/journal",
+  "/administration/modules",
+  "/administration/membres",
+  "/administration/donnees",
+  "/administration/fermer",
+];
+
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
-  const hits = tabs.filter((h) => path === h || (h !== "/" && h !== "/moi" && path.startsWith(`${h}/`)));
+  const hits = tabs.filter(
+    (h) =>
+      path === h ||
+      (h !== "/" &&
+        h !== "/moi" &&
+        path.startsWith(`${h}/`) &&
+        !(h === "/administration" && NOT_RESTAURANTS.some((p) => path === p || path.startsWith(`${p}/`)))),
+  );
   return hits.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
