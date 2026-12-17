@@ -1,0 +1,131 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { Money, formatEUR, addDays } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ledgerEntryLines, listJournals, listLedgerEntries } from "@/lib/services/finance/accounting-ledger";
+import { loadScope } from "../../../scope-data";
+
+export const metadata: Metadata = { title: "Écritures" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const field = "h-10 rounded-lg border border-border bg-surface px-2 text-sm text-fg";
+
+/** Écritures comptables lues dans Pennylane (lot 5), avec leurs lignes. Lecture seule. */
+export default async function EntriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const today = todayParis();
+  const from = ISO.test(one(sp.du)) ? one(sp.du) : addDays(today, -30);
+  const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
+  const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
+  const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
+  const [journals, listed] = await Promise.all([
+    listJournals(s.ctx, est).catch(() => null),
+    listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
+      (value) => ({ value, error: false }),
+      () => ({ value: null, error: true }),
+    ),
+  ]);
+  const list = listed.value;
+  const error = listed.error;
+  const lines = open ? await ledgerEntryLines(s.ctx, est, open).catch(() => null) : null;
+  const jname = new Map((journals ?? []).map((j) => [j.id, j.code]));
+  const href = (o: Record<string, string>) =>
+    `/finance/comptable/ecritures?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, du: from, au: to, j: journal, ...o }).filter(([, v]) => v)))}`;
+  return (
+    <>
+      <PageHeader eyebrow="Finance" title="Écritures" description="La comptabilité lue dans Pennylane." />
+      <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="e" value={est} />
+        <input name="du" type="date" defaultValue={from} aria-label="Du" className={field} />
+        <input name="au" type="date" defaultValue={to} aria-label="Au" className={field} />
+        <select name="j" defaultValue={journal} aria-label="Journal" className={field}>
+          <option value="">Tous les journaux</option>
+          {(journals ?? []).map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.code} · {j.label}
+            </option>
+          ))}
+        </select>
+        <button className="h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold">Afficher</button>
+      </form>
+      {list === null ? (
+        <EmptyState title={error ? "Pennylane n'a pas répondu" : "Pennylane n'est pas relié"}>
+          {error ? "Le token doit avoir « Écritures comptables » et « Journaux » en lecture." : null}
+        </EmptyState>
+      ) : list.entries.length ? (
+        <Card className="p-0">
+          <ul className="divide-y divide-border/70">
+            {list.entries.map((e) => (
+              <li key={e.id}>
+                <Link
+                  href={href({ voir: open === e.id ? "" : e.id, c: one(sp.c) })}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2"
+                  data-entry={e.id}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-fg">{e.label || "Écriture"}</p>
+                    <p className="text-xs text-muted">
+                      {day(e.date)}
+                      {e.journalId && jname.get(e.journalId) ? ` · ${jname.get(e.journalId)}` : ""}
+                      {e.pieceNumber ? ` · ${e.pieceNumber}` : ""}
+                    </p>
+                  </div>
+                  <span className="text-xs text-accent">{open === e.id ? "Fermer" : "Détail"}</span>
+                </Link>
+                {open === e.id && lines && (
+                  <table className="mx-4 mb-3 w-[calc(100%-2rem)] text-sm" data-lines>
+                    <thead>
+                      <tr className="text-left text-xs text-muted">
+                        <th className="py-1 font-medium">Compte</th>
+                        <th className="py-1 font-medium">Libellé</th>
+                        <th className="py-1 text-right font-medium">Débit</th>
+                        <th className="py-1 text-right font-medium">Crédit</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.map((l, i) => (
+                        <tr key={i} className="border-t border-border/60">
+                          <td className="num py-1.5">{l.account ?? "—"}</td>
+                          <td className="py-1.5">{l.label}</td>
+                          <td className="num py-1.5 text-right">
+                            {Money.of(l.debit).isZero() ? "" : formatEUR(Money.of(l.debit))}
+                          </td>
+                          <td className="num py-1.5 text-right">
+                            {Money.of(l.credit).isZero() ? "" : formatEUR(Money.of(l.credit))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <EmptyState title="Aucune écriture sur la période" />
+      )}
+      {list?.next && (
+        <div className="mt-4 flex justify-end">
+          <Link
+            href={href({ c: list.next })}
+            className="h-10 rounded-lg border border-border px-4 py-2 text-sm font-semibold"
+          >
+            Suivantes
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}

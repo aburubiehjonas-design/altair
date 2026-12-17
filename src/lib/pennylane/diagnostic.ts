@@ -178,23 +178,30 @@ export const TOKEN_SCOPES: readonly string[] = READ_SCOPES.map((x) =>
  */
 export const TOKEN_GUIDE_FR = {
   /** Cases carrées (une seule colonne). */
-  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux"],
+  // v0.544 : exports FEC et grand livre (Finance › Exports) ; libellés exacts à relire sur l'écran Pennylane.
+  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux", "Export FEC", "Export grand livre"],
   readOnly: [
     "Abonnements de facturation",
-    "Clients",
     "Comptes bancaires",
     "Comptes comptables",
     "Devis",
     "Documents commerciaux",
     "Écritures comptables",
-    "Factures client",
     "Journaux",
     "Mandats clients",
     "Produits",
-    "Transactions",
   ],
   // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
-  readWrite: ["Catégories", "Demandes d'achat", "Factures fournisseurs", "Fournisseurs"],
+  // v0.544 : « Transactions » et « Factures client » en écriture (banque, ventes) ; « Clients » pour créer un client.
+  readWrite: [
+    "Catégories",
+    "Clients",
+    "Demandes d'achat",
+    "Factures client",
+    "Factures fournisseurs",
+    "Fournisseurs",
+    "Transactions",
+  ],
   afnorReadOnly: ["AFNOR Flows"],
 } as const;
 

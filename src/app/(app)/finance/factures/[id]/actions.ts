@@ -4,13 +4,18 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import {
+  categorizeInPennylane,
   linkOrderInPennylane,
   markPaidInPennylane,
   markToBePaidInPennylane,
   matchTransactionInPennylane,
+  unmatchTransactionInPennylane,
   updateInvoiceInPennylane,
+  validateAccountingInPennylane,
 } from "@/lib/services/finance/pennylane-write";
 import { orderForPennylane } from "@/lib/services/finance/invoice-detail";
+import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
+import { getInvoiceEstablishment } from "@/lib/services/finance/invoice-detail";
 
 /** Chaque geste : un clic d'une personne, une seule écriture dans Pennylane, puis retour sur la facture avec un code fixe. */
 async function run(
@@ -73,4 +78,22 @@ export async function linkOrderAction(f: FormData): Promise<void> {
     const order = await orderForPennylane(s.ctx, orderId, s.org?.name ?? "ALTAIR");
     return linkOrderInPennylane(s.ctx, id, order);
   });
+}
+
+export async function unmatchAction(f: FormData): Promise<void> {
+  await run(f, "defait", (id, s) => unmatchTransactionInPennylane(s.ctx, id, String(f.get("transaction") ?? "")));
+}
+
+export async function categoryAction(f: FormData): Promise<void> {
+  await run(f, "categorie", async (id, s) => {
+    const est = await getInvoiceEstablishment(s.ctx, id);
+    const list = est ? await pennylaneCategories(s.ctx, est) : null;
+    const cat = list?.find((c) => c.id === String(f.get("category") ?? ""));
+    if (!cat) throw new PennylaneError("Catégorie inconnue.", 422);
+    return categorizeInPennylane(s.ctx, id, cat);
+  });
+}
+
+export async function validateAction(f: FormData): Promise<void> {
+  await run(f, "validee", (id, s) => validateAccountingInPennylane(s.ctx, id));
 }

@@ -1,0 +1,203 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import {
+  createCustomerInPennylane,
+  createCustomerInvoiceInPennylane,
+  customerInvoiceAction,
+  saleTotals,
+} from "@/lib/services/finance/pennylane-write";
+import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
+import { clearPennylaneLists, pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
+import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
+import { saleState } from "@/app/(app)/finance/factures/clients/state";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Lot 4 « Pennylane dans ALTAIR » : ventes (factures client). Aucun réseau.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const TOKEN = "pl_test_0123456789abcdefWXYZ";
+const calls: { method: string; path: string; body: unknown }[] = [];
+const res = (status: number, body = ""): Awaited<ReturnType<Fetcher>> => ({
+  status,
+  headers: { get: () => null },
+  text: async () => body,
+});
+const list = (items: unknown[]) => JSON.stringify({ items, has_more: false, next_cursor: null });
+const fake: Fetcher = async (url, init) => {
+  const path = new URL(url).pathname.replace(/^.*\/v2/, "");
+  if (path === "/me")
+    return res(200, JSON.stringify({ user: { first_name: "T" }, company: { id: 3, name: "Bistrot SAS" } }));
+  if (init.method === "GET" || !init.method) {
+    if (path === "/customers")
+      return res(
+        200,
+        list([
+          { id: 9, name: "Traiteur SA", customer_type: "company", emails: ["a@b.example"] },
+          { id: 8, first_name: "Léa", last_name: "Martin", customer_type: "individual", emails: [] },
+        ]),
+      );
+    return res(200, list([]));
+  }
+  calls.push({ method: init.method, path, body: init.body ? JSON.parse(String(init.body)) : null });
+  if (path === "/customers") return res(201, JSON.stringify({ id: 651 }));
+  if (path === "/customer_invoices") return res(201, JSON.stringify({ id: 7101, status: "draft", draft: true }));
+  if (path.endsWith("/finalize")) return res(200, JSON.stringify({ id: 7101, invoice_number: "F-2026-12" }));
+  return res(204);
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  clearPennylaneLists();
+  A = await makeTenant("Ventes");
+  B = await makeTenant("Voisin");
+  const co = (await createCompany(A.ctx, { legalName: "Bistrot SAS" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: co, name: "Bistrot" })).id;
+  await savePennylaneToken(A.ctx, est, TOKEN, db, fake);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
+  it("totaux au centime, ligne par ligne", () => {
+    const t = saleTotals([
+      { label: "Menu", quantity: "3", unitPriceHt: "33.33", vatRate: "0.1" },
+      { label: "Vin", quantity: "2", unitPriceHt: "25", vatRate: "0.2" },
+    ]);
+    expect([t.ht.toFixed(), t.tax.toFixed(), t.ttc.toFixed()]).toEqual(["149.99", "20.00", "169.99"]);
+  });
+
+  it("clients lus en direct (entreprise et particulier) ; nouveau client avec adresse", async () => {
+    expect((await pennylaneCustomers(A.ctx, est, db, fake))!.map((c) => c.name)).toEqual(["Léa Martin", "Traiteur SA"]);
+    calls.length = 0;
+    await expect(
+      createCustomerInPennylane(
+        A.ctx,
+        est,
+        {
+          type: "company",
+          name: "X",
+          firstName: null,
+          lastName: null,
+          email: null,
+          address: { address: "", postalCode: "75001", city: "Paris" },
+        },
+        db,
+        fake,
+      ),
+    ).rejects.toThrow(/Adresse/);
+    expect(
+      await createCustomerInPennylane(
+        A.ctx,
+        est,
+        {
+          type: "individual",
+          name: "",
+          firstName: "Paul",
+          lastName: "Durand",
+          email: "p@d.example",
+          address: { address: "2 rue Haute", postalCode: "75002", city: "Paris" },
+        },
+        db,
+        fake,
+      ),
+    ).toBe("651");
+    expect(calls[0]!.body).toEqual({
+      customer_type: "individual",
+      first_name: "Paul",
+      last_name: "Durand",
+      emails: ["p@d.example"],
+      billing_address: { address: "2 rue Haute", postal_code: "75002", city: "Paris", country_alpha2: "FR" },
+    });
+  });
+
+  it("brouillon, finaliser, envoyer une seule fois, payée", async () => {
+    calls.length = 0;
+    const id = await createCustomerInvoiceInPennylane(
+      A.ctx,
+      est,
+      {
+        customerId: "9",
+        customerName: "Traiteur SA",
+        date: "2026-12-17",
+        deadline: "2027-01-16",
+        label: "Privatisation",
+        draft: true,
+        lines: [
+          { label: "Menu groupe", quantity: "20", unitPriceHt: "45,00", vatRate: "0.1" },
+          { label: "", quantity: "", unitPriceHt: "", vatRate: "0.1" },
+        ],
+      },
+      db,
+      fake,
+    );
+    expect(calls[0]!.body).toMatchObject({
+      customer_id: 9,
+      draft: true,
+      invoice_lines: [
+        { label: "Menu groupe", quantity: 20, raw_currency_unit_price: "45.00", unit: "piece", vat_rate: "FR_100" },
+      ],
+    });
+    let [r] = await listCustomerInvoices(A.ctx, [est], db);
+    expect([r!.id, r!.amount, saleState(r!)]).toEqual([id, "990.0000", "brouillon"]);
+    await expect(customerInvoiceAction(A.ctx, id, "send", db, fake)).rejects.toThrow(/Finalisez/);
+    await customerInvoiceAction(A.ctx, id, "finalize", db, fake);
+    await customerInvoiceAction(A.ctx, id, "send", db, fake);
+    await expect(customerInvoiceAction(A.ctx, id, "send", db, fake)).rejects.toThrow(/déjà envoyée/);
+    await customerInvoiceAction(A.ctx, id, "paid", db, fake);
+    expect(calls.slice(1).map((c) => `${c.method} ${c.path}`)).toEqual([
+      "PUT /customer_invoices/7101/finalize",
+      "POST /customer_invoices/7101/send_by_email",
+      "PUT /customer_invoices/7101/mark_as_paid",
+    ]);
+    [r] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, id));
+    expect([r!.number, r!.paymentStatus, saleState(r!)]).toEqual(["F-2026-12", "paid", "payee"]);
+    await expect(customerInvoiceAction(B.ctx, id, "paid", db, fake)).rejects.toThrow(PennylaneError);
+    expect(await listCustomerInvoices(B.ctx, [est], db)).toEqual([]);
+    const acts = (await db.select().from(schema.auditLog)).map((a) => a.action);
+    expect(acts).toEqual(
+      expect.arrayContaining([
+        "pennylane.customer.create",
+        "pennylane.customer_invoice.create",
+        "pennylane.customer_invoice.finalize",
+        "pennylane.customer_invoice.send",
+        "pennylane.customer_invoice.paid",
+      ]),
+    );
+  });
+
+  it("refuse une ligne incomplète ou une échéance avant la date", async () => {
+    const base = { customerId: "9", customerName: "T", label: null, draft: true };
+    await expect(
+      createCustomerInvoiceInPennylane(
+        A.ctx,
+        est,
+        {
+          ...base,
+          date: "2026-12-17",
+          deadline: "2026-12-01",
+          lines: [{ label: "a", quantity: "1", unitPriceHt: "1", vatRate: "0.1" }],
+        },
+        db,
+        fake,
+      ),
+    ).rejects.toThrow(/Date/);
+    await expect(
+      createCustomerInvoiceInPennylane(
+        A.ctx,
+        est,
+        {
+          ...base,
+          date: "2026-12-17",
+          deadline: "2026-12-31",
+          lines: [{ label: "a", quantity: "x", unitPriceHt: "1", vatRate: "0.1" }],
+        },
+        db,
+        fake,
+      ),
+    ).rejects.toThrow(/Ligne/);
+  });
+});

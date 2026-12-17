@@ -13,6 +13,7 @@ import { open } from "@/lib/auth/secret-box";
 import { PennylaneError, pennylanePut, pennylaneUpload, pennylaneWrite, type Fetcher } from "@/lib/pennylane/client";
 import { D, Money, fromHT } from "@/lib/finance";
 import { connection } from "@/lib/services/finance/pennylane";
+import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 
@@ -475,4 +476,673 @@ async function markReadOnly(connId: string, readOnly: boolean, dbx: DB) {
       publicConfig: sql`coalesce(${C.publicConfig}, '{}'::jsonb) || jsonb_build_object('readOnlyToken', ${readOnly}::boolean)`,
     })
     .where(eq(C.id, connId));
+}
+
+/* ───────── Lot 2 Pennylane dans ALTAIR : fournisseurs, suite (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
+
+async function write(
+  connId: string,
+  token: string,
+  method: "PUT" | "POST" | "DELETE",
+  path: string,
+  body: Record<string, unknown> | unknown[] | null,
+  dbx: DB,
+  fetcher?: Fetcher,
+) {
+  try {
+    return await pennylaneWrite(token, method, path, body, fetcher);
+  } catch (e) {
+    if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
+    throw e;
+  }
+}
+
+/** Ranger la facture dans une catégorie Pennylane (PUT …/categories, poids 1 : toute la facture). */
+export async function categorizeInPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  category: { id: string; label: string; groupId: string | null },
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(category.id)) throw new PennylaneError("Catégorie inconnue.", 422);
+  const { r, token, connId } = await target(ctx, recordId, dbx);
+  await write(
+    connId,
+    token,
+    "PUT",
+    `/supplier_invoices/${r.externalId}/categories`,
+    [{ id: Number(category.id), weight: "1" }],
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  const next = [{ id: category.id, label: category.label.slice(0, 150), weight: "1", groupId: category.groupId }];
+  await dbx
+    .update(R)
+    .set({ categories: next })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.invoice.categorize",
+    entityType: "pennylane_record",
+    entityId: r.id,
+    establishmentId: r.establishmentId,
+    before: { categories: r.categories ?? null },
+    after: { number: r.number, categories: next },
+  });
+}
+
+/** Valider la comptabilité de la facture (PUT …/validate_accounting : état « complete »). */
+export async function validateAccountingInPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  const { r, token, connId } = await target(ctx, recordId, dbx);
+  await write(connId, token, "PUT", `/supplier_invoices/${r.externalId}/validate_accounting`, null, dbx, fetcher);
+  const R = schema.pennylaneRecords;
+  await dbx
+    .update(R)
+    .set({ raw: sql`jsonb_set(${R.raw}, '{accounting_status}', '"complete"'::jsonb)` })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.invoice.validate_accounting",
+    entityType: "pennylane_record",
+    entityId: r.id,
+    establishmentId: r.establishmentId,
+    before: { accountingStatus: (r.raw as Record<string, unknown>).accounting_status ?? null },
+    after: { number: r.number, accountingStatus: "complete" },
+  });
+}
+
+/** Défaire un rapprochement bancaire (DELETE …/matched_transactions/{id}). */
+export async function unmatchTransactionInPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  transactionExternalId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(transactionExternalId)) throw new PennylaneError("Paiement introuvable.");
+  const { r, token, connId } = await target(ctx, recordId, dbx);
+  await write(
+    connId,
+    token,
+    "DELETE",
+    `/supplier_invoices/${r.externalId}/matched_transactions/${transactionExternalId}`,
+    null,
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  await dbx
+    .update(R)
+    .set({
+      raw: sql`jsonb_set(${R.raw}, '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${transactionExternalId}::text)`,
+    })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.invoice.unmatch_transaction",
+    entityType: "pennylane_record",
+    entityId: r.id,
+    establishmentId: r.establishmentId,
+    before: { transaction: transactionExternalId },
+    after: { number: r.number },
+  });
+}
+
+export interface NewSupplier {
+  name: string;
+  siret: string | null;
+  vatNumber: string | null;
+  email: string | null;
+  address: { address: string; postalCode: string; city: string } | null;
+}
+
+/** Établissement relié à Pennylane : jeton déchiffré (droit « pennylane.write », établissement contrôlé). */
+async function establishmentTarget(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  assertPermission(ctx, "pennylane.write");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled")
+    throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  return { token: open(c.secretEnc), connId: c.id };
+}
+
+/** Créer un fournisseur dans Pennylane (POST /suppliers, scope suppliers:all) ; rend son identifiant Pennylane. */
+export async function createSupplierInPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  s: NewSupplier,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  const name = s.name.trim().slice(0, 200);
+  if (!name) throw new PennylaneError("Nom du fournisseur obligatoire.", 422);
+  const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
+  const siret = s.siret?.replace(/\s/g, "") ?? "";
+  const body: Record<string, unknown> = { name };
+  if (/^\d{14}$/.test(siret)) body.establishment_no = siret;
+  if (s.vatNumber?.trim()) body.vat_number = s.vatNumber.trim();
+  if (s.email?.trim()) body.emails = [s.email.trim()];
+  if (s.address) body.postal_address = { ...s.address, postal_code: s.address.postalCode, country_alpha2: "FR" };
+  if (body.postal_address) delete (body.postal_address as Record<string, unknown>).postalCode;
+  const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
+  const id = String(j?.id ?? "");
+  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
+  clearPennylaneLists();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.supplier.create",
+    entityType: "establishment",
+    entityId: establishmentId,
+    establishmentId,
+    before: null,
+    after: { supplier: name, pennylaneId: id },
+  });
+  return id;
+}
+
+export interface NewInvoice {
+  file: { bytes: Uint8Array; name: string; type: string };
+  supplierId: string;
+  supplierName: string;
+  number: string | null;
+  date: string;
+  deadline: string;
+  amountTtc: string;
+  vatRate: string;
+}
+
+/**
+ * Déposer une facture fournisseur dans Pennylane depuis ALTAIR (photo ou PDF) : fichier envoyé (POST /file_attachments),
+ * puis facture importée sur une ligne au taux choisi (POST /supplier_invoices/import). Elle apparaît tout de suite
+ * dans Finance › Factures, et la synchronisation suivante relit sa version Pennylane.
+ */
+export async function importInvoiceToPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  inv: NewInvoice,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  if (!/^\d+$/.test(inv.supplierId)) throw new PennylaneError("Fournisseur inconnu.", 422);
+  if (!ISO_DAY.test(inv.date) || !ISO_DAY.test(inv.deadline)) throw new PennylaneError("Date invalide.", 422);
+  const code = pennylaneVatCode(inv.vatRate);
+  if (!code) throw new PennylaneError("Taux de TVA inconnu.", 422);
+  if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim())) throw new PennylaneError("Montant invalide.", 422);
+  const ttc = Money.of(inv.amountTtc.trim().replace(",", "."));
+  if (ttc.isZero() || ttc.isNegative()) throw new PennylaneError("Montant invalide.", 422);
+  const rate = new D(inv.vatRate).toFixed(4);
+  // TTC saisi → HT et TVA (arrondis au centime, TVA = TTC − HT).
+  const ht = ttc.div(new D(1).plus(rate)).round();
+  const tax = ttc.sub(ht);
+  const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
+  const fileId = await (async () => {
+    try {
+      return await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);
+    } catch (e) {
+      if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
+      throw e;
+    }
+  })();
+  const body: Record<string, unknown> = {
+    file_attachment_id: fileId,
+    supplier_id: Number(inv.supplierId),
+    date: inv.date,
+    deadline: inv.deadline,
+    currency_amount_before_tax: ht.toFixed(),
+    currency_amount: ttc.toFixed(),
+    currency_tax: tax.toFixed(),
+    invoice_lines: [{ currency_amount: ttc.toFixed(), currency_tax: tax.toFixed(), vat_rate: code }],
+  };
+  if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
+  const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
+  const id = String(j?.id ?? "");
+  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+  const R = schema.pennylaneRecords;
+  const [row] = await dbx
+    .insert(R)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      kind: "supplier_invoice",
+      externalId: id,
+      number: inv.number?.trim() || null,
+      thirdParty: inv.supplierName.slice(0, 150),
+      date: inv.date,
+      dueDate: inv.deadline,
+      amount: ttc.toFixed(),
+      remaining: ttc.toFixed(),
+      paymentStatus: "unpaid",
+      currency: "EUR",
+      tax: tax.toFixed(),
+      raw: { ...(j ?? {}), supplier: { id: Number(inv.supplierId) }, altair_imported: true },
+    })
+    .onConflictDoNothing()
+    .returning({ id: R.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.invoice.import",
+    entityType: "pennylane_record",
+    entityId: row?.id ?? null,
+    establishmentId,
+    before: null,
+    after: { supplier: inv.supplierName, number: inv.number, amountTtc: ttc.toFixed(), pennylaneId: id },
+  });
+  return row?.id ?? id;
+}
+
+/* ───────── Lot 3 Pennylane dans ALTAIR : banque (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
+
+/** Opération bancaire Pennylane de l'organisation, établissement contrôlé, jeton déchiffré. */
+async function txTarget(ctx: AccessContext, recordId: string, dbx: DB) {
+  assertPermission(ctx, "pennylane.write");
+  const R = schema.pennylaneRecords;
+  const [t] = await dbx
+    .select()
+    .from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "transaction")));
+  if (!t) throw new PennylaneError("Opération bancaire introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  if (!/^\d+$/.test(t.externalId)) throw new PennylaneError("Cette opération n'a pas d'identifiant Pennylane.");
+  const c = await connection(ctx, t.establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled")
+    throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  return { t, token: open(c.secretEnc), connId: c.id };
+}
+
+/** Classer une opération bancaire (PUT /transactions/{id}/categories, toute l'opération ; scope transactions:all). */
+export async function categorizeTransactionInPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  category: { id: string; label: string; groupId: string | null },
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(category.id)) throw new PennylaneError("Catégorie inconnue.", 422);
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  await write(
+    connId,
+    token,
+    "PUT",
+    `/transactions/${t.externalId}/categories`,
+    [{ id: Number(category.id), weight: "1" }],
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  const next = [{ id: category.id, label: category.label.slice(0, 150), weight: "1", groupId: category.groupId }];
+  await dbx
+    .update(R)
+    .set({ categories: next })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.categorize",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: { categories: t.categories ?? null },
+    after: { label: t.label, categories: next },
+  });
+}
+
+/** Justifier une opération par une facture (fournisseur pour une sortie, client pour une entrée). */
+export async function matchInvoiceToTransaction(
+  ctx: AccessContext,
+  recordId: string,
+  invoiceRecordId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  const R = schema.pennylaneRecords;
+  const [inv] = await dbx
+    .select()
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.id, invoiceRecordId),
+        eq(R.establishmentId, t.establishmentId),
+      ),
+    );
+  if (!inv || !["supplier_invoice", "customer_invoice"].includes(inv.kind) || !/^\d+$/.test(inv.externalId))
+    throw new PennylaneError("Facture introuvable.");
+  const base = inv.kind === "supplier_invoice" ? "supplier_invoices" : "customer_invoices";
+  await write(
+    connId,
+    token,
+    "POST",
+    `/${base}/${inv.externalId}/matched_transactions`,
+    { transaction_id: Number(t.externalId) },
+    dbx,
+    fetcher,
+  );
+  await dbx
+    .update(R)
+    .set({
+      raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
+    })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, inv.id)));
+  await dbx
+    .update(R)
+    .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.match_invoice",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: null,
+    after: { transaction: t.externalId, invoice: inv.externalId, kind: inv.kind, number: inv.number },
+  });
+}
+
+/** Défaire la justification d'une opération (DELETE /{supplier|customer}_invoices/{id}/matched_transactions/{tx}). */
+export async function unmatchInvoiceFromTransaction(
+  ctx: AccessContext,
+  recordId: string,
+  invoice: { type: "supplier" | "customer"; id: string },
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(invoice.id)) throw new PennylaneError("Facture introuvable.");
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  const base = invoice.type === "supplier" ? "supplier_invoices" : "customer_invoices";
+  await write(
+    connId,
+    token,
+    "DELETE",
+    `/${base}/${invoice.id}/matched_transactions/${t.externalId}`,
+    null,
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  await dbx
+    .update(R)
+    .set({
+      raw: sql`jsonb_set(${R.raw}, '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${t.externalId}::text)`,
+    })
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, t.establishmentId),
+        eq(R.kind, `${invoice.type}_invoice`),
+        eq(R.externalId, invoice.id),
+      ),
+    );
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.unmatch_invoice",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: { invoice: invoice.id, type: invoice.type },
+    after: { transaction: t.externalId },
+  });
+}
+
+/* ───────── Lot 4 Pennylane dans ALTAIR : ventes (factures client, lu le 17/12/2026 sur pennylane.readme.io) ───────── */
+
+export interface NewCustomer {
+  type: "company" | "individual";
+  name: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  address: { address: string; postalCode: string; city: string };
+}
+
+/** Créer un client dans Pennylane (POST /customers, scope customers:all) ; rend son identifiant Pennylane. */
+export async function createCustomerInPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  c: NewCustomer,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  const a = c.address;
+  if (!a.address.trim() || !/^\d{5}$/.test(a.postalCode.trim()) || !a.city.trim())
+    throw new PennylaneError("Adresse du client incomplète.", 422);
+  const body: Record<string, unknown> = {
+    customer_type: c.type,
+    billing_address: {
+      address: a.address.trim().slice(0, 200),
+      postal_code: a.postalCode.trim(),
+      city: a.city.trim().slice(0, 100),
+      country_alpha2: "FR",
+    },
+  };
+  if (c.type === "company") {
+    const name = c.name.trim().slice(0, 200);
+    if (!name) throw new PennylaneError("Nom du client obligatoire.", 422);
+    body.name = name;
+  } else {
+    const first = c.firstName?.trim().slice(0, 100) ?? "",
+      last = c.lastName?.trim().slice(0, 100) ?? "";
+    if (!first || !last) throw new PennylaneError("Prénom et nom du client obligatoires.", 422);
+    body.first_name = first;
+    body.last_name = last;
+  }
+  if (c.email?.trim()) body.emails = [c.email.trim()];
+  const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
+  const j = await write(connId, token, "POST", "/customers", body, dbx, fetcher);
+  const id = String(j?.id ?? "");
+  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le client.");
+  clearPennylaneLists();
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.customer.create",
+    entityType: "establishment",
+    entityId: establishmentId,
+    establishmentId,
+    before: null,
+    after: { customer: body.name ?? `${body.first_name} ${body.last_name}`, pennylaneId: id },
+  });
+  return id;
+}
+
+export interface SaleLine {
+  label: string;
+  quantity: string;
+  unitPriceHt: string;
+  vatRate: string;
+}
+export interface NewCustomerInvoice {
+  customerId: string;
+  customerName: string;
+  date: string;
+  deadline: string;
+  label: string | null;
+  lines: SaleLine[];
+  /** true : brouillon (modifiable dans Pennylane) ; false : facture finalisée, numérotée. */
+  draft: boolean;
+}
+
+/** Totaux HT, TVA, TTC d'une facture client, au centime, ligne par ligne (Money, jamais de flottant). */
+export function saleTotals(lines: SaleLine[]) {
+  let ht = Money.zero(),
+    tax = Money.zero();
+  for (const l of lines) {
+    const lineHt = Money.of(l.unitPriceHt).mul(l.quantity).round();
+    ht = ht.add(lineHt);
+    tax = tax.add(lineHt.mul(l.vatRate).round());
+  }
+  return { ht, tax, ttc: ht.add(tax) };
+}
+
+const QTY = /^\d{1,6}([.,]\d{1,3})?$/;
+const PRICE = /^\d{1,7}([.,]\d{1,2})?$/;
+
+/** Facturer un client depuis ALTAIR (POST /customer_invoices) : brouillon ou facture finalisée, lignes libres. */
+export async function createCustomerInvoiceInPennylane(
+  ctx: AccessContext,
+  establishmentId: string,
+  inv: NewCustomerInvoice,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<string> {
+  if (!/^\d+$/.test(inv.customerId)) throw new PennylaneError("Client inconnu.", 422);
+  if (!ISO_DAY.test(inv.date) || !ISO_DAY.test(inv.deadline) || inv.deadline < inv.date)
+    throw new PennylaneError("Date invalide.", 422);
+  const lines = inv.lines
+    .map((l) => ({
+      label: l.label.trim().slice(0, 200),
+      quantity: l.quantity.trim().replace(",", "."),
+      unitPriceHt: l.unitPriceHt.trim().replace(",", "."),
+      vatRate: l.vatRate,
+    }))
+    .filter((l) => l.label || l.quantity || l.unitPriceHt);
+  if (!lines.length || lines.length > 50) throw new PennylaneError("Ajoutez au moins une ligne.", 422);
+  for (const l of lines) {
+    if (!l.label || !QTY.test(l.quantity) || !PRICE.test(l.unitPriceHt) || !pennylaneVatCode(l.vatRate))
+      throw new PennylaneError("Ligne incomplète.", 422);
+    if (Money.of(l.quantity).isZero()) throw new PennylaneError("Ligne incomplète.", 422);
+  }
+  const t = saleTotals(lines);
+  const body: Record<string, unknown> = {
+    date: inv.date,
+    deadline: inv.deadline,
+    customer_id: Number(inv.customerId),
+    draft: inv.draft,
+    invoice_lines: lines.map((l) => ({
+      label: l.label,
+      quantity: Number(l.quantity),
+      raw_currency_unit_price: l.unitPriceHt,
+      unit: "piece",
+      vat_rate: pennylaneVatCode(l.vatRate),
+    })),
+  };
+  if (inv.label?.trim()) body.label = inv.label.trim().slice(0, 2000);
+  const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
+  const j = (await write(connId, token, "POST", "/customer_invoices", body, dbx, fetcher)) as Record<
+    string,
+    unknown
+  > | null;
+  const id = String(j?.id ?? "");
+  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+  const R = schema.pennylaneRecords;
+  const [row] = await dbx
+    .insert(R)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      kind: "customer_invoice",
+      externalId: id,
+      number: typeof j?.invoice_number === "string" ? j.invoice_number : null,
+      label: inv.label?.trim() || null,
+      thirdParty: inv.customerName.slice(0, 150),
+      date: inv.date,
+      dueDate: inv.deadline,
+      amount: t.ttc.toFixed(),
+      remaining: inv.draft ? null : t.ttc.toFixed(),
+      paymentStatus: inv.draft ? "unknown" : "unpaid",
+      currency: "EUR",
+      tax: t.tax.toFixed(),
+      raw: { ...(j ?? {}), draft: inv.draft, customer: { id: Number(inv.customerId) }, altair_created: true },
+    })
+    .onConflictDoNothing()
+    .returning({ id: R.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.customer_invoice.create",
+    entityType: "pennylane_record",
+    entityId: row?.id ?? null,
+    establishmentId,
+    before: null,
+    after: { customer: inv.customerName, ttc: t.ttc.toFixed(), draft: inv.draft, pennylaneId: id },
+  });
+  return row?.id ?? id;
+}
+
+/** Facture client de l'organisation, établissement contrôlé, jeton déchiffré. */
+async function saleTarget(ctx: AccessContext, recordId: string, dbx: DB) {
+  assertPermission(ctx, "pennylane.write");
+  const R = schema.pennylaneRecords;
+  const [r] = await dbx
+    .select()
+    .from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "customer_invoice")));
+  if (!r) throw new PennylaneError("Facture client introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (!/^\d+$/.test(r.externalId)) throw new PennylaneError("Cette facture n'a pas d'identifiant Pennylane.");
+  const c = await connection(ctx, r.establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled")
+    throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  return { r, token: open(c.secretEnc), connId: c.id };
+}
+
+export type SaleAction = "finalize" | "send" | "paid";
+
+/**
+ * Geste sur une facture client : finaliser (PUT …/finalize), envoyer par e-mail au client (POST …/send_by_email,
+ * adresses du client dans Pennylane ; refusé si déjà envoyée), marquer payée (PUT …/mark_as_paid).
+ */
+export async function customerInvoiceAction(
+  ctx: AccessContext,
+  recordId: string,
+  action: SaleAction,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  const { r, token, connId } = await saleTarget(ctx, recordId, dbx);
+  const raw = r.raw as Record<string, unknown>;
+  const R = schema.pennylaneRecords;
+  const base = `/customer_invoices/${r.externalId}`;
+  let patch: Partial<typeof R.$inferInsert> = {};
+  if (action === "finalize") {
+    if (raw.draft !== true && raw.status !== "draft") throw new PennylaneError("Facture déjà finalisée.", 422);
+    const j = (await write(connId, token, "PUT", `${base}/finalize`, null, dbx, fetcher)) as Record<
+      string,
+      unknown
+    > | null;
+    patch = {
+      number: typeof j?.invoice_number === "string" ? j.invoice_number : r.number,
+      paymentStatus: "unpaid",
+      remaining: r.amount,
+      raw: { ...raw, ...(j ?? {}), draft: false, status: "upcoming" },
+    };
+  } else if (action === "send") {
+    if (raw.draft === true || raw.status === "draft") throw new PennylaneError("Finalisez la facture avant.", 422);
+    if (raw.email_status === "sent" || raw.email_status === "opened")
+      throw new PennylaneError("Facture déjà envoyée.", 422);
+    await write(connId, token, "POST", `${base}/send_by_email`, {}, dbx, fetcher);
+    patch = { raw: { ...raw, email_status: "sent" } };
+  } else {
+    if (raw.draft === true || raw.status === "draft") throw new PennylaneError("Finalisez la facture avant.", 422);
+    await write(connId, token, "PUT", `${base}/mark_as_paid`, null, dbx, fetcher);
+    patch = { paymentStatus: "paid", remaining: "0.0000", raw: { ...raw, paid: true, status: "paid" } };
+  }
+  await dbx
+    .update(R)
+    .set(patch)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: `pennylane.customer_invoice.${action}`,
+    entityType: "pennylane_record",
+    entityId: r.id,
+    establishmentId: r.establishmentId,
+    before: { status: raw.status ?? null, paymentStatus: r.paymentStatus },
+    after: { number: patch.number ?? r.number, customer: r.thirdParty },
+  });
 }

@@ -8,7 +8,16 @@ import { Money, formatEUR } from "@/lib/finance";
 import { INVOICE_STATE_LABELS } from "@/lib/services/finance/invoice-board";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { editAction, linkOrderAction, matchAction, payStatusAction } from "./actions";
+import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
+import {
+  categoryAction,
+  editAction,
+  linkOrderAction,
+  matchAction,
+  payStatusAction,
+  unmatchAction,
+  validateAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Facture" };
 
@@ -20,12 +29,23 @@ const PAY: Record<string, { label: string; tone: "success" | "warning" | "neutra
   partial: { label: "Payée en partie", tone: "warning" },
   unknown: { label: "Paiement inconnu", tone: "neutral" },
 };
+const ACCOUNTING: Record<string, { label: string; tone: "success" | "warning" | "neutral" }> = {
+  complete: { label: "Validée", tone: "success" },
+  entry: { label: "À valider", tone: "warning" },
+  validation_needed: { label: "À valider", tone: "warning" },
+  draft: { label: "Brouillon", tone: "neutral" },
+  archived: { label: "Archivée", tone: "neutral" },
+};
 /** Résultat d'un geste (codes fixes : aucun texte venu de l'adresse n'est affiché). */
 const PL: Record<string, { ok: boolean; text: string }> = {
+  deposee: { ok: true, text: "Facture déposée dans Pennylane." },
   modifiee: { ok: true, text: "Facture modifiée dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   a_payer: { ok: true, text: "Facture remise à payer dans Pennylane." },
   rapprochee: { ok: true, text: "Paiement rapproché dans Pennylane." },
+  defait: { ok: true, text: "Rapprochement défait dans Pennylane." },
+  categorie: { ok: true, text: "Catégorie enregistrée dans Pennylane." },
+  validee: { ok: true, text: "Comptabilité validée dans Pennylane." },
   commande_reliee: { ok: true, text: "Commande envoyée et reliée à la facture dans Pennylane." },
   deja_reliee: { ok: false, text: "Cette commande est déjà reliée dans Pennylane." },
   tva: { ok: false, text: "Un produit de la commande n'a pas de TVA : choisissez-la dans le produit, puis réessayez." },
@@ -68,6 +88,8 @@ export default async function InvoicePage({
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const file = `/finance/factures/${r.id}/fichier`;
   const hidden = <input type="hidden" name="id" value={r.id} />;
+  const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(() => null) : null;
+  const acc = d.accountingStatus ? (ACCOUNTING[d.accountingStatus] ?? null) : null;
 
   return (
     <>
@@ -182,9 +204,23 @@ export default async function InvoicePage({
           <Card data-section="invoice-bank">
             <CardTitle>Paiement en banque</CardTitle>
             {d.matched.map((t) => (
-              <Line key={t.externalId} label={`${day(t.date)} · ${t.label ?? ""}`}>
-                <span className="text-success">Rapproché</span>
-              </Line>
+              <div
+                key={t.externalId}
+                className="flex items-center justify-between gap-3 py-1.5 text-sm"
+                data-matched={t.externalId}
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-fg">{t.label ?? "Paiement"}</p>
+                  <p className="text-xs text-success">Rapproché · {day(t.date)}</p>
+                </div>
+                {write && (
+                  <form action={unmatchAction}>
+                    {hidden}
+                    <input type="hidden" name="transaction" value={t.externalId} />
+                    <button className={btn}>Défaire</button>
+                  </form>
+                )}
+              </div>
             ))}
             {d.candidates.length
               ? d.candidates.map((t) => (
@@ -209,6 +245,46 @@ export default async function InvoicePage({
                   </div>
                 ))
               : !d.matched.length && <p className="text-sm text-muted">Aucun paiement trouvé en banque.</p>}
+          </Card>
+
+          <Card data-section="invoice-accounting">
+            <CardTitle>Comptabilité</CardTitle>
+            <Line label="Catégorie">
+              {d.categories.length ? d.categories.map((c) => c.label).join(", ") : "Aucune"}
+            </Line>
+            {acc && (
+              <Line label="État">
+                <Badge tone={acc.tone}>{acc.label}</Badge>
+              </Line>
+            )}
+            {write && cats && cats.length > 0 && (
+              <form action={categoryAction} className="mt-3 flex gap-2">
+                {hidden}
+                <select
+                  name="category"
+                  aria-label="Catégorie"
+                  defaultValue={d.categories[0]?.id ?? ""}
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
+                  required
+                >
+                  <option value="" disabled>
+                    Choisir…
+                  </option>
+                  {cats.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <button className={btn}>Ranger</button>
+              </form>
+            )}
+            {write && d.accountingStatus !== "complete" && d.accountingStatus !== "archived" && (
+              <form action={validateAction} className="mt-2">
+                {hidden}
+                <button className={primary}>Valider la comptabilité</button>
+              </form>
+            )}
           </Card>
 
           {write && (

@@ -15,6 +15,7 @@ export default async function BankLayout({ children }: { children: ReactNode }) 
   const items = pennylane
     ? [
         { href: "/banque", label: "Trésorerie", exact: true },
+        { href: "/banque/mouvements", label: "Opérations" },
         { href: "/banque/previsions", label: "Flux prévus" },
         { href: "/banque/pennylane", label: "Pennylane" },
       ]

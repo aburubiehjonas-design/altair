@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
+import { loadScope } from "../../../scope-data";
+import { exportAction } from "./actions";
+
+export const metadata: Metadata = { title: "Exports comptables" };
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
+const NAMES: Record<ExportKind, string> = { fec: "FEC", gl: "Grand livre" };
+const PL: Record<string, string> = {
+  droit: "Le token Pennylane n'a pas le droit d'export : recréez-le avec les cases de la page Finance › Pennylane.",
+  periode: "Période invalide.",
+  erreur: "Pennylane n'a pas répondu, réessayez.",
+};
+
+/** Exports comptables préparés par Pennylane (lot 5) : FEC (texte) et grand livre (Excel), sur une période. */
+export default async function ExportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const today = todayParis();
+  const from = ISO.test(one(sp.du)) ? one(sp.du) : `${today.slice(0, 4)}-01-01`;
+  const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
+  const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
+  const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";
+  const st = id ? await exportStatus(s.ctx, est, kind, id).catch(() => null) : null;
+  const pl = PL[one(sp.pl)] ?? null;
+  const self = `/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to, k: kind, id })}`;
+  return (
+    <>
+      <PageHeader eyebrow="Finance" title="Exports" description="Préparés par Pennylane." />
+      {pl && (
+        <div className="mb-4">
+          <Alert tone="warning" title={pl} />
+        </div>
+      )}
+      {id && (
+        <Card className="mb-4 max-w-xl" data-export={st?.status ?? "inconnu"}>
+          <p className="text-sm font-semibold text-fg">{NAMES[kind]}</p>
+          {st?.status === "ready" ? (
+            <a
+              href={`/finance/comptable/exports/telecharger?${new URLSearchParams({ e: est, k: kind, id })}`}
+              className="mt-3 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white"
+            >
+              Télécharger
+            </a>
+          ) : st?.status === "error" ? (
+            <p className="mt-1 text-sm text-warning">Pennylane n'a pas pu préparer l'export.</p>
+          ) : (
+            <p className="mt-1 text-sm text-muted">
+              En préparation…{" "}
+              <Link href={self} className="text-accent hover:underline">
+                Actualiser
+              </Link>
+            </p>
+          )}
+        </Card>
+      )}
+      <Card className="max-w-xl">
+        <form action={exportAction} className="space-y-3">
+          <input type="hidden" name="e" value={est} />
+          <div className="grid grid-cols-2 gap-3">
+            <input name="du" type="date" defaultValue={from} aria-label="Du" required className={field} />
+            <input name="au" type="date" defaultValue={to} aria-label="Au" required className={field} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              name="kind"
+              value="fec"
+              className="h-11 flex-1 rounded-lg bg-accent px-4 text-sm font-semibold text-white"
+            >
+              Préparer le FEC
+            </button>
+            <button
+              name="kind"
+              value="gl"
+              className="h-11 flex-1 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-fg"
+            >
+              Préparer le grand livre
+            </button>
+          </div>
+        </form>
+      </Card>
+    </>
+  );
+}

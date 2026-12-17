@@ -1,0 +1,144 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
+import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
+import { Money, formatEUR } from "@/lib/finance";
+import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { saleAction } from "./actions";
+import { saleState, SALE_STATES } from "./state";
+
+export const metadata: Metadata = { title: "Factures client" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+/** Résultat d'un geste (codes fixes : aucun texte venu de l'adresse n'est affiché). */
+const PL: Record<string, { ok: boolean; text: string }> = {
+  creee: { ok: true, text: "Brouillon créé dans Pennylane." },
+  creee_finalisee: { ok: true, text: "Facture créée et finalisée dans Pennylane." },
+  finalisee: { ok: true, text: "Facture finalisée dans Pennylane." },
+  envoyee: { ok: true, text: "Facture envoyée au client par Pennylane." },
+  payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
+  deja_envoyee: { ok: false, text: "Cette facture a déjà été envoyée." },
+  pas_pret: { ok: false, text: "Pennylane prépare encore le PDF : réessayez dans quelques minutes." },
+  droit: {
+    ok: false,
+    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  },
+  refusee: { ok: false, text: "Pennylane refuse ce changement." },
+  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+};
+const btn =
+  "h-9 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg hover:border-border-strong hover:bg-surface-2";
+
+/** Ventes facturées dans Pennylane (lot 4 « Pennylane dans ALTAIR ») : factures client, gestes d'un clic. */
+export default async function SalesInvoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const write = hasPermission(s.ctx, "pennylane.write");
+  const rows = await listCustomerInvoices(s.ctx, scope.establishmentIds);
+  // Nom du client lu dans Pennylane quand la facture ne le porte pas (la liste ne donne que customer.id).
+  const names = new Map<string, string>();
+  for (const e of new Set(rows.filter((r) => !r.thirdParty).map((r) => r.establishmentId)))
+    for (const c of (await pennylaneCustomers(s.ctx, e).catch(() => null)) ?? []) names.set(`${e}:${c.id}`, c.name);
+  const who = (r: (typeof rows)[number]) => {
+    const cid = ((r.raw as Record<string, unknown>).customer as { id?: unknown } | null)?.id;
+    return r.thirdParty ?? (cid != null ? names.get(`${r.establishmentId}:${String(cid)}`) : undefined) ?? "Client";
+  };
+  const due = rows
+    .filter((r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial")
+    .reduce((a, r) => a.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero());
+  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  return (
+    <>
+      <PageHeader
+        eyebrow="Finance"
+        title="Factures client"
+        description={`À encaisser : ${formatEUR(due)}`}
+        actions={
+          write && (
+            <Link
+              href={`/finance/factures/clients/nouvelle${scope.establishmentIds.length === 1 ? `?e=${scope.establishmentIds[0]}` : ""}`}
+              className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
+            >
+              Nouvelle facture
+            </Link>
+          )
+        }
+      />
+      {pl && (
+        <div className="mb-4" aria-live="polite">
+          <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
+        </div>
+      )}
+      {rows.length ? (
+        <Card className="p-0">
+          <ul className="divide-y divide-border/70">
+            {rows.map((r) => {
+              const st = SALE_STATES[saleState(r)];
+              const raw = r.raw as Record<string, unknown>;
+              const hidden = <input type="hidden" name="id" value={r.id} />;
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-sale={r.id}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-fg">{who(r)}</p>
+                    <p className="truncate text-xs text-muted">
+                      {r.number ? `${r.number} · ` : ""}
+                      {day(r.date)}
+                      {r.label ? ` · ${r.label}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                    <span className="num w-24 text-right text-sm font-semibold">
+                      {r.amount ? formatEUR(Money.of(r.amount)) : "Donnée manquante"}
+                    </span>
+                    {write && saleState(r) === "brouillon" && (
+                      <form action={saleAction}>
+                        {hidden}
+                        <input type="hidden" name="action" value="finalize" />
+                        <button className={btn}>Finaliser</button>
+                      </form>
+                    )}
+                    {write &&
+                      saleState(r) !== "brouillon" &&
+                      raw.email_status !== "sent" &&
+                      raw.email_status !== "opened" && (
+                        <details className="relative">
+                          <summary className={`${btn} inline-flex cursor-pointer items-center`}>Envoyer</summary>
+                          <form
+                            action={saleAction}
+                            className="absolute right-0 z-10 mt-1 w-60 rounded-lg border border-border bg-surface p-3 shadow-md"
+                          >
+                            {hidden}
+                            <input type="hidden" name="action" value="send" />
+                            <input type="hidden" name="confirm" value="1" />
+                            <p className="mb-2 text-xs text-muted">Pennylane envoie la facture à l'e-mail du client.</p>
+                            <button className={`${btn} w-full`}>Confirmer l'envoi</button>
+                          </form>
+                        </details>
+                      )}
+                    {write && (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") && (
+                      <form action={saleAction}>
+                        {hidden}
+                        <input type="hidden" name="action" value="paid" />
+                        <button className={btn}>Payée</button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : (
+        <EmptyState title="Aucune facture client" />
+      )}
+    </>
+  );
+}

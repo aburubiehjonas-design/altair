@@ -59,7 +59,7 @@ export class PennylaneError extends Error {
 
 export type Fetcher = (
   url: string,
-  init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST"; body?: string | FormData },
+  init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST" | "DELETE"; body?: string | FormData },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
@@ -121,9 +121,9 @@ export async function pennylanePut(
  */
 export async function pennylaneWrite(
   token: string,
-  method: "PUT" | "POST",
+  method: "PUT" | "POST" | "DELETE",
   path: string,
-  body: Record<string, unknown> | FormData,
+  body: Record<string, unknown> | unknown[] | FormData | null,
   fetcher: Fetcher = defaultFetcher(),
 ): Promise<Record<string, unknown> | null> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -134,9 +134,9 @@ export async function pennylaneWrite(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(isForm || body === null ? {} : { "Content-Type": "application/json" }),
       },
-      body: isForm ? (body as FormData) : JSON.stringify(body),
+      ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
     throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
@@ -168,9 +168,10 @@ export async function pennylaneUpload(
   bytes: Uint8Array,
   filename: string,
   fetcher: Fetcher = defaultFetcher(),
+  type = "application/pdf",
 ): Promise<number> {
   const form = new FormData();
-  form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), filename);
+  form.append("file", new Blob([bytes as BlobPart], { type }), filename);
   form.append("filename", filename.slice(0, 255));
   const j = await pennylaneWrite(token, "POST", "/file_attachments", form, fetcher);
   const id = Number(j?.id);
@@ -580,6 +581,33 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         ],
       },
     };
+  if (path === "/suppliers")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, name: "Primeurs Démo" },
+          { id: 2, name: "Boucherie Démo" },
+          { id: 3, name: "Boissons Démo" },
+        ],
+      },
+    };
+  if (path === "/categories")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 500, label: "Non catégorisé", category_group: { id: 50 }, direction: null },
+          { id: 501, label: "Food", category_group: { id: 50 }, direction: null },
+          { id: 502, label: "Beverage", category_group: { id: 50 }, direction: null },
+          { id: 503, label: "Entretien", category_group: { id: 50 }, direction: null },
+        ],
+      },
+    };
   if (/^\/suppliers\/\d+$/.test(path)) {
     const names: Record<string, string> = { "1": "Primeurs Démo", "2": "Boucherie Démo", "3": "Boissons Démo" };
     const id = path.split("/")[2]!;
@@ -796,6 +824,80 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         ],
       },
     };
+  if (path === "/journals")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 11, code: "HA", label: "Achats", type: "purchase" },
+          { id: 12, code: "VT", label: "Ventes", type: "sale" },
+          { id: 13, code: "BQ", label: "Banque", type: "bank" },
+        ],
+      },
+    };
+  if (path === "/ledger_entries")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 9501, date: iso(2), label: "Boucherie Démo - PL-F-002", piece_number: "PL-F-002", journal: { id: 11 } },
+          { id: 9502, date: iso(3), label: "Remise CB du jour", piece_number: null, journal: { id: 13 } },
+          {
+            id: 9503,
+            date: iso(12),
+            label: "Privatisation démo - PL-C-001",
+            piece_number: "PL-C-001",
+            journal: { id: 12 },
+          },
+        ],
+      },
+    };
+  if (/^\/ledger_entries\/\d+\/ledger_entry_lines$/.test(path))
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, label: "Viandes", debit: "1136.36", credit: "0.00", ledger_account: { id: 1, number: "601000" } },
+          {
+            id: 2,
+            label: "TVA déductible",
+            debit: "113.64",
+            credit: "0.00",
+            ledger_account: { id: 2, number: "445660" },
+          },
+          {
+            id: 3,
+            label: "Boucherie Démo",
+            debit: "0.00",
+            credit: "1250.00",
+            ledger_account: { id: 3, number: "401BOUCH" },
+          },
+        ],
+      },
+    };
+  if (/^\/exports\/(fecs|general_ledgers)\/\d+$/.test(path))
+    return {
+      status: 200,
+      body: { id: 8801, status: "ready", file_url: "https://files.pennylane.example/export-demo.txt" },
+    };
+  if (path === "/customers")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, name: "Société Événements Démo", customer_type: "company", emails: ["compta@evenements.example"] },
+          { id: 2, name: "Marie Démo", customer_type: "individual", emails: [] },
+        ],
+      },
+    };
   if (path === "/customer_invoices")
     return {
       status: 200,
@@ -840,6 +942,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
             date: iso(8),
             label: "PRLV SEPA BOUCHERIE DEMO",
             amount: "-1250.00",
+            attachment_required: true,
             bank_account: { id: 31 },
             supplier: { id: 2 },
             categories: [],
@@ -857,12 +960,15 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
             date: iso(12),
             label: "VIR LOYER SCI DEMO",
             amount: "-3200.00",
+            attachment_required: true,
             bank_account: { id: 31 },
             categories: [],
           },
         ],
       },
     };
+  if (/^\/transactions\/\d+\/matched_invoices$/.test(path))
+    return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
   if (path === "/bank_accounts")
     return {
       status: 200,
@@ -880,16 +986,50 @@ function defaultFetcher(): Fetcher {
     return async (url, init) => {
       const u = new URL(url);
       // Écritures en mode fictif : jamais de réseau, acceptées telles quelles.
-      if (init.method === "PUT" || init.method === "POST") {
+      if (init.method === "PUT" || init.method === "POST" || init.method === "DELETE") {
         const path = u.pathname;
-        const empty = /\/(payment_status|linked_purchase_requests|matched_transactions)$/.test(path);
+        const empty =
+          init.method === "DELETE" ||
+          /\/(payment_status|linked_purchase_requests|matched_transactions|send_by_email|mark_as_paid)$/.test(path);
+        const today = new Date().toISOString().slice(0, 10);
         const body = /\/file_attachments$/.test(path)
           ? { id: 7001, filename: "bon.pdf" }
           : /\/purchase_requests\/imports$/.test(path)
             ? { id: 8001, status: "approved", linked_invoices: [] }
-            : {};
+            : /\/supplier_invoices\/import$/.test(path)
+              ? {
+                  id: 9101,
+                  invoice_number: "DEPOT-1",
+                  label: "Facture déposée depuis ALTAIR",
+                  date: today,
+                  deadline: today,
+                  currency: "EUR",
+                  amount: "120.00",
+                  currency_amount_before_tax: "100.00",
+                  payment_status: "to_be_paid",
+                  remaining_amount_with_tax: "120.00",
+                  accounting_status: "draft",
+                  supplier: { id: 1 },
+                }
+              : /\/suppliers$/.test(path)
+                ? { id: 601, name: "Nouveau fournisseur" }
+                : /\/customers$/.test(path)
+                  ? { id: 651, name: "Nouveau client" }
+                  : /\/customer_invoices$/.test(path)
+                    ? { id: 7101, invoice_number: null, status: "draft", draft: true, date: today, deadline: today }
+                    : /\/exports\/(fecs|general_ledgers)$/.test(path)
+                      ? { id: 8801, status: "pending" }
+                      : /\/customer_invoices\/\d+\/finalize$/.test(path)
+                        ? { id: 7101, invoice_number: "F-DEMO-0002", status: "upcoming", draft: false }
+                        : /\/categories$/.test(path)
+                          ? []
+                          : {};
         return {
-          status: empty ? 204 : /\/(file_attachments|imports)$/.test(path) ? 201 : 200,
+          status: empty
+            ? 204
+            : /\/(file_attachments|imports|import|suppliers|customers|customer_invoices)$/.test(path)
+              ? 201
+              : 200,
           headers: { get: () => null },
           text: async () => (empty ? "" : JSON.stringify(body)),
         };

@@ -24,6 +24,7 @@ import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runClockAutoApply } from "@/lib/services/team/clock";
 import { runAutoSyncs } from "@/lib/services/account/connect";
+import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { runContextSync } from "@/lib/services/steering/context-data";
 import { runWeatherSync } from "@/lib/services/steering/weather";
 import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
@@ -593,6 +594,27 @@ export async function googleReviewsTick(now = new Date()) {
   }
 }
 
+/** Verrou PostgreSQL de la boucle des changements Pennylane (lot 6 « Pennylane dans ALTAIR », v0.544). */
+const PENNYLANE_CHANGES_LOCK_KEY = 74_102_028;
+let pennylaneRunning = false;
+/** Pennylane en temps réel : changements relus toutes les 5 minutes, Pennylane relu seulement si une pièce a changé. */
+async function pennylaneChangesTick(now = new Date()) {
+  if (pennylaneRunning) return;
+  pennylaneRunning = true;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, PENNYLANE_CHANGES_LOCK_KEY);
+    if (!lock) return;
+    const r = await runPennylaneChanges(now);
+    if (r.synced) info(`Pennylane : ${r.synced} connexion(s) relue(s) après un changement`);
+  } catch (e) {
+    console.error("[planificateur] changements Pennylane", e);
+  } finally {
+    pennylaneRunning = false;
+    if (lock) await lock.release();
+  }
+}
+
 /**
  * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis
  * Google (toutes les minutes). Un seul par processus.
@@ -603,5 +625,6 @@ export function startScheduler() {
   g.__altairScheduler = setInterval(() => void tick(), 15 * 60_000);
   g.__altairScheduler.unref();
   setInterval(() => void googleReviewsTick(), 60_000).unref();
+  setInterval(() => void pennylaneChangesTick(), CHANGES_EVERY_MS).unref();
   console.info("[planificateur] démarré");
 }

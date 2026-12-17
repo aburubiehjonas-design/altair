@@ -17,6 +17,37 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.544.0",
+    date: "2026-12-17",
+    title: "Pennylane dans ALTAIR : fournisseurs, banque, ventes, comptabilité et temps réel",
+    highlights: [
+      {
+        text: "Factures : « Déposer une facture » envoie un PDF ou une photo dans Pennylane, avec le fournisseur, le montant et la TVA.",
+        href: "/finance/factures/deposer",
+      },
+      {
+        text: "Sur une facture : la ranger dans une catégorie, valider sa comptabilité ou défaire un rapprochement, d'un clic.",
+        href: "/finance/factures",
+      },
+      {
+        text: "Trésorerie › Opérations : les paiements à justifier, justifiés d'un clic par la bonne facture ou par un justificatif déposé.",
+        href: "/banque/mouvements",
+      },
+      {
+        text: "Factures › Clients : facturer un client depuis ALTAIR, finaliser, envoyer par Pennylane, marquer payée.",
+        href: "/finance/factures/clients",
+      },
+      {
+        text: "Mon argent › Écritures et Exports : les écritures de Pennylane, le FEC et le grand livre en un clic.",
+        href: "/finance/comptable/ecritures",
+      },
+      {
+        text: "Pennylane relu toutes les 5 minutes quand une facture ou une opération change.",
+        href: "/banque/pennylane",
+      },
+    ],
+  },
+  {
     version: "0.543.0",
     date: "2026-12-17",
     title: "Les 5 applications ALTAIR sont sur l'App Store",
