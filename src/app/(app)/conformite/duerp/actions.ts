@@ -25,6 +25,7 @@ function fail(e: unknown): FormState {
 }
 const ok = (message: string): FormState => {
   revalidatePath("/conformite/duerp");
+  revalidatePath("/rh/duerp");
   return { status: "success", message };
 };
 

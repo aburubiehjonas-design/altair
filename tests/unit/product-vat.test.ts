@@ -86,3 +86,14 @@ describe("frais de livraison (v0.300)", () => {
     expect(feeForm(null).mode).toBe("none");
   });
 });
+
+// Audit 60 métiers A-33 (v0.556) : « rose » d'un sirop ou d'un poivre n'est pas du vin.
+describe("TVA proposée : rosé", () => {
+  it("vin rosé à 20 %, sirop et poivre de rose à 5,5 %", () => {
+    expect(suggestProductVat("beverage", "Côtes de Provence rosé 75 cl")).toBe("0.2000");
+    expect(suggestProductVat("beverage", "Rosé Tavel")).toBe("0.2000");
+    expect(suggestProductVat("beverage", "Sirop de rose 70 cl")).toBe("0.0550");
+    expect(suggestProductVat("beverage", "Eau de rose")).toBe("0.0550");
+    expect(suggestProductVat("beverage", "Thé rose et litchi")).toBe("0.0550");
+  });
+});

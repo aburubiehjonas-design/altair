@@ -1,7 +1,8 @@
 /**
  * DPAE en un clic (v0.137) : la déclaration est préparée depuis la fiche salarié et le contrat initial, sans ressaisie,
  * puis rangée dans le dossier du salarié ; l'accusé de réception déposé est classé dans le dossier et la DPAE passe
- * à « enregistrée ». Aucun envoi à l'URSSAF : le connecteur « API DPAE » n'est pas habilité (src/lib/integrations/dpae.ts).
+ * à « enregistrée ». L'envoi réel à l'URSSAF passe par le connecteur « API DPAE » (src/lib/integrations/dpae.ts), verrouillé
+ * tant que le porteur ne l'a pas ouvert (audit 60 métiers A-36).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";

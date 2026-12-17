@@ -12,6 +12,7 @@ export type RhTab =
   | "fin"
   | "controle"
   | "affichages"
+  | "duerp"
   | "presence"
   | "conges"
   | "bande"
@@ -29,12 +30,14 @@ const TABS: {
   payroll?: boolean;
   manage?: boolean;
   clock?: boolean;
+  compliance?: boolean;
 }[] = [
   { key: "surveiller", href: "/rh", label: "À faire" },
   { key: "fin", href: "/rh/fin-de-mois", label: "Fin de mois", clock: true },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "controle", href: "/rh/controle", label: "Contrôle URSSAF" },
   { key: "affichages", href: "/rh/affichages", label: "Affichage obligatoire" },
+  { key: "duerp", href: "/rh/duerp", label: "DUERP", compliance: true },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },
@@ -49,7 +52,7 @@ const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
   { key: "mois", label: "Fin de mois", keys: ["fin", "presence", "bulletins", "acomptes"] },
   { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
-  { key: "controle", label: "Contrôle", keys: ["controle", "affichages"] },
+  { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "duerp"] },
   { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
 ];
 
@@ -85,7 +88,8 @@ export async function RhShell({
       (!t.sensitive || sensitive) &&
       (!t.payroll || rhPayrollVisible(ctx)) &&
       (!t.manage || manage) &&
-      (!t.clock || canReadPayroll(ctx)),
+      (!t.clock || canReadPayroll(ctx)) &&
+      (!t.compliance || hasPermission(ctx, "compliance.view")),
   );
   const groups = GROUPS.map((g) => ({
     ...g,
