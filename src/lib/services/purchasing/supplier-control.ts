@@ -215,20 +215,40 @@ export async function scanDeliveryNote(
   const cap = new D(((c?.publicConfig ?? {}) as Partial<AiBudgetConfig>).monthlyCapUsd ?? "20");
   const useAi =
     !!c?.secretEnc && c.status === "connected" && new D(await aiMonthSpend(ctx.organizationId, now, dbx)).lt(cap);
-  const engine: "ocr" | "ia" = useAi ? "ia" : "ocr";
+  let engine: "ocr" | "ia" = useAi ? "ia" : "ocr";
 
   let status: "lu" | "echec" = "lu",
     error: string | null = null,
     extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia" }) | null,
     cost = "0";
+  const readLocally = async () => {
+    const names = (await expectedLines(ctx, o, "commande", dbx)).flatMap((e) => [e.name, ...(e.aliases ?? [])]);
+    return { ...parseDeliveryNoteText(await ocrDocument(bytes, mime), names), engine: "ocr" as const };
+  };
   try {
     if (useAi) {
-      const r = await readDeliveryNote(open(c!.secretEnc!), { bytes, mime });
-      extracted = { ...r.note, engine };
-      cost = r.costUsd;
+      try {
+        const r = await readDeliveryNote(open(c!.secretEnc!), { bytes, mime });
+        extracted = { ...r.note, engine };
+        cost = r.costUsd;
+      } catch (e) {
+        if (!(e instanceof AiProviderError)) throw e;
+        if (e.code === "auth")
+          await dbx
+            .update(schema.integrationConnections)
+            .set({ status: "error", lastError: e.message })
+            .where(
+              and(
+                eq(schema.integrationConnections.id, c!.id),
+                eq(schema.integrationConnections.organizationId, ctx.organizationId),
+              ),
+            );
+        // IA indisponible (clé refusée, refus, réseau) : la lecture locale prend le relais (audit IA-02).
+        engine = "ocr";
+        extracted = await readLocally();
+      }
     } else {
-      const names = (await expectedLines(ctx, o, "commande", dbx)).flatMap((e) => [e.name, ...(e.aliases ?? [])]);
-      extracted = { ...parseDeliveryNoteText(await ocrDocument(bytes, mime), names), engine };
+      extracted = await readLocally();
     }
     if (!extracted.lines.length) {
       status = "echec";
@@ -238,11 +258,6 @@ export async function scanDeliveryNote(
     status = "echec";
     error = e instanceof AiProviderError || e instanceof OcrError ? e.message : "Erreur technique pendant la lecture.";
     if (!(e instanceof AiProviderError) && !(e instanceof OcrError)) console.error("[bon de livraison]", e);
-    if (e instanceof AiProviderError && e.code === "auth")
-      await dbx
-        .update(schema.integrationConnections)
-        .set({ status: "error", lastError: e.message })
-        .where(eq(schema.integrationConnections.id, c!.id));
   }
   const scan = await dbx.transaction(async (tx) => {
     const [row] = await tx
