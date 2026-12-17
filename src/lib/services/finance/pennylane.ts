@@ -345,17 +345,20 @@ export async function syncSupplierNames(
       if (e instanceof PennylaneError && (e.status === 401 || e.status === 403)) break;
     }
   }
-  for (const [id, name] of Object.entries(names)) {
-    if (!ids.includes(id)) continue;
+  // FIN-21 : une seule mise à jour pour tous les fournisseurs (et non une par fournisseur).
+  const map = Object.fromEntries(Object.entries(names).filter(([id]) => ids.includes(id)));
+  if (Object.keys(map).length) {
+    const json = JSON.stringify(map);
+    const name = sql`(${json}::jsonb ->> (${R.raw}->'supplier'->>'id'))`;
     await dbx
       .update(R)
-      .set({ thirdParty: name })
+      .set({ thirdParty: sql`${name}` })
       .where(
         and(
           eq(R.organizationId, organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "supplier_invoice"),
-          sql`${R.raw}->'supplier'->>'id' = ${id}`,
+          sql`${name} IS NOT NULL`,
           sql`${R.thirdParty} IS DISTINCT FROM ${name}`,
         ),
       );

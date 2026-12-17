@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -256,6 +257,7 @@ export default async function MyMoneyPage({
   const error = !canSales ? "Ces chiffres partent des ventes : il faut aussi le droit « Ventes »." : null;
   if (canSales && !scope.error)
     data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
+  const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
   const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
 
   const q = (over: Record<string, string>) =>
@@ -304,6 +306,22 @@ export default async function MyMoneyPage({
         </div>
       )}
       {error && <Alert tone="warning" title={error} />}
+      {/* FIN-02 : sans fichier de caisse, le CA saisi par le comptable dans Pennylane reste visible (balance 706/707). */}
+      {cur && !cur.cards.find((c) => c.key === "revenue")?.amount.value && pennylaneOn && (
+        <div className="mb-4" data-section="revenue-from-accounting">
+          <Alert tone="info" title="Aucune vente de caisse sur la période">
+            Importez votre fichier de caisse pour le détail par jour et par heure. En attendant, le chiffre
+            d&apos;affaires saisi par votre comptable dans Pennylane est dans{" "}
+            <Link
+              href={`/finance/comptable?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}
+              className="font-semibold text-accent hover:underline"
+            >
+              Chiffres du comptable
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
 
       {cur && (
         <>
