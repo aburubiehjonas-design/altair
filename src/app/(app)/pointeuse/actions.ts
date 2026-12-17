@@ -90,8 +90,7 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
 
 /* Borne : réponses structurées pour l'écran tactile. */
 export type KioskResult =
-  | { ok: true; firstName: string; kind: ClockKind; time: string }
-  | { ok: false; message: string };
+  { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
 
 export async function kioskPunchAction(input: {
   establishmentId: string;

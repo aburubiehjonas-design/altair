@@ -21,13 +21,7 @@ import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purc
 export class InventoryImportError extends Error {}
 
 export type ImportStatus =
-  | "ok"
-  | "converti"
-  | "a_creer"
-  | "non_reconnu"
-  | "quantite_illisible"
-  | "unite_incompatible"
-  | "doublon";
+  "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";
 
 export interface ImportPreviewRow {
   line: number;

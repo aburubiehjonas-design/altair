@@ -20,14 +20,7 @@ export class PriceImportError extends Error {}
 
 export type PriceBasis = "unit" | "pack";
 export type PreviewStatus =
-  | "hausse_forte"
-  | "hausse"
-  | "baisse"
-  | "identique"
-  | "nouveau"
-  | "non_reconnu"
-  | "prix_illisible"
-  | "sans_colis";
+  "hausse_forte" | "hausse" | "baisse" | "identique" | "nouveau" | "non_reconnu" | "prix_illisible" | "sans_colis";
 export interface PreviewLine {
   line: number;
   ref: string | null;

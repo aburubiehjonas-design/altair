@@ -36,7 +36,12 @@ describe("pièces de l'établissement : liste (v0.155)", () => {
     expect(slotState(s, { hasFile: true, due: "soon" })).toBe("bientot");
     expect(slotState(s, { hasFile: true, due: "expired" })).toBe("echu");
     expect(slotState(s, { hasFile: false, due: "ok" })).toBe("sans_fichier");
-    expect(slotState(CHECKLIST_SLOTS.find((x) => x.generated)!, null)).toBe("genere");
+    expect(
+      slotState(
+        CHECKLIST_SLOTS.find((x) => x.generated)!,
+        null,
+      ),
+    ).toBe("genere");
   });
 });
 

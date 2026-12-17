@@ -326,10 +326,7 @@ export const DATE_STATE_LABEL: Record<DateState, string> = {
 };
 
 export type DpaeState =
-  | "enregistree"
-  | "non_concernee_declaree"
-  | "non_enregistree_contrat_commence"
-  | "non_enregistree_a_venir";
+  "enregistree" | "non_concernee_declaree" | "non_enregistree_contrat_commence" | "non_enregistree_a_venir";
 export const DPAE_STATE_LABEL: Record<DpaeState, string> = {
   enregistree: "DPAE enregistrée",
   non_concernee_declaree: "Non concerné (déclaré par l'établissement)",

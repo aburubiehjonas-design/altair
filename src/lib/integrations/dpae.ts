@@ -32,8 +32,7 @@ export const DPAE_API = {
 } as const;
 
 export type DpaeTransportStatus =
-  | { mode: "preparation"; reason: string }
-  | { mode: "api"; test: boolean; reason: string };
+  { mode: "preparation"; reason: string } | { mode: "api"; test: boolean; reason: string };
 
 export interface DpaeCredentials {
   siret: string;

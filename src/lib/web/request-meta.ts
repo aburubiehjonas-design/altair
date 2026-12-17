@@ -23,8 +23,7 @@ export function markAssistanceRequest(): void {
 export function currentRequestMeta(): RequestMeta {
   try {
     const s = workUnitAsyncStorage.getStore() as
-      | { type?: string; headers?: { get(name: string): string | null } }
-      | undefined;
+      { type?: string; headers?: { get(name: string): string | null } } | undefined;
     if (!s || s.type !== "request") return { inRequest: false, ip: null, userAgent: null };
     const h = s.headers;
     const ip = h?.get("x-forwarded-for")?.split(",")[0]?.trim() || h?.get("x-real-ip")?.trim() || null;

@@ -141,7 +141,9 @@ const canvas = (size, background, inner) =>
       .png(),
   );
 // iPhone : plein cadre, sans transparence (Apple refuse une icône transparente).
-await (await canvas(1024, app.color, 0.92))
+await (
+  await canvas(1024, app.color, 0.92)
+)
   .flatten({ background: app.color })
   .toFile(path.join(assets, "icon-only.png"));
 // Android : icône adaptative (avant-plan dans la zone sûre, fond de la couleur du module).

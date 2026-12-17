@@ -388,14 +388,12 @@ async function findPaid(
         )
     )
       .filter((t) => t.amount && t.date && Money.of(t.amount).isNegative() && !usedTx.has(t.id))
-      .map(
-        (t): BankDebit => ({
-          id: t.id,
-          date: t.date!,
-          amount: Money.of(t.amount!).negate(),
-          label: `${t.label ?? ""} ${t.third ?? ""}`,
-        }),
-      );
+      .map((t): BankDebit => ({
+        id: t.id,
+        date: t.date!,
+        amount: Money.of(t.amount!).negate(),
+        label: `${t.label ?? ""} ${t.third ?? ""}`,
+      }));
     const fresh = invoices.filter(
       (i) => !known.has(i.id) && i.amount && !Money.of(i.amount).isNegative() && !Money.of(i.amount).isZero(),
     );

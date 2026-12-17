@@ -346,8 +346,7 @@ export interface OutgoingMail {
   signatureRequestId?: string | null;
   /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null;
   /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?:
-    | string
-    | null;
+    string | null;
 }
 
 /**

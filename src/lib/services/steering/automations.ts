@@ -547,15 +547,13 @@ export async function previewRule(
         name: "Brouillons qui seraient préparés",
         dryRun: true,
         notes: p.note ? [p.note] : [],
-        items: p.items.map(
-          (x): Situation => ({
-            kind: x.kind,
-            severity: "warning",
-            title: x.title,
-            detail: x.summary,
-            href: "/automatisations/brouillons",
-          }),
-        ),
+        items: p.items.map((x): Situation => ({
+          kind: x.kind,
+          severity: "warning",
+          title: x.title,
+          detail: x.summary,
+          href: "/automatisations/brouillons",
+        })),
       },
     ];
   }
