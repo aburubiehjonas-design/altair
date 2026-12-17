@@ -3,6 +3,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
+  PLATFORM_FALLBACK_NEW_DAYS,
+  PLATFORM_FALLBACK_NEW_PER_DAY,
   PLATFORM_FALLBACK_PER_DAY,
   PLATFORM_FALLBACK_PER_HOUR,
   canResend,
@@ -103,8 +105,9 @@ export default async function MailSettingsPage() {
               <Alert tone="info" title="En attendant, ALTAIR envoie pour vous.">
                 Sans boîte Gmail reliée, les plannings, documents et périodes à signer, invitations et bons de commande
                 partent de la boîte d&apos;envoi ALTAIR, au nom du restaurant (« via ALTAIR »), dans la limite de{" "}
-                {PLATFORM_FALLBACK_PER_HOUR} e-mails par heure et {PLATFORM_FALLBACK_PER_DAY} par jour. Les salariés ne
-                peuvent pas y répondre : reliez votre boîte pour qu&apos;ils puissent vous écrire directement.
+                {PLATFORM_FALLBACK_PER_HOUR} e-mails par heure et {PLATFORM_FALLBACK_PER_DAY} par jour (
+                {PLATFORM_FALLBACK_NEW_PER_DAY} par jour les {PLATFORM_FALLBACK_NEW_DAYS} premiers jours). Les salariés
+                ne peuvent pas y répondre : reliez votre boîte pour qu&apos;ils puissent vous écrire directement.
               </Alert>
             </div>
           )}

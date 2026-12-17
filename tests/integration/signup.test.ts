@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { hashPassword, isThrottled, login, recordFailure } from "@/lib/services/core/auth";
+import { hashPassword, isThrottled, login, recordFailure, THROTTLE_MAX_FAILURES } from "@/lib/services/core/auth";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import {
@@ -382,7 +382,7 @@ describe("inscription : protections contre les abus", () => {
     expect((r as { error: string }).error).toMatch(/Trop de demandes/);
     expect(await db.select().from(schema.users).where(eq(schema.users.email, "ip-trop@test.local"))).toHaveLength(0);
     expect(await isThrottled(META.ip)).toBe(false);
-    for (let i = 0; i < 20; i++) await recordFailure(META.ip, "login");
+    for (let i = 0; i < THROTTLE_MAX_FAILURES; i++) await recordFailure(META.ip, "login");
     expect(await isThrottled(META.ip)).toBe(true);
   });
 });

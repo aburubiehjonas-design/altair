@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 export const DOMAINES = {
   core: "audit audit-chain scope access auth notification-center mail mailbox file-downloads sync-journal search alerts feedback",
   account:
-    "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
+    "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   haccp:
     "allergen-matrix haccp haccp-access haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-history haccp-inspector-share haccp-lot-search haccp-now haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-service-plan haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly incidents kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
   purchasing:

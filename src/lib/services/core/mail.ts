@@ -165,7 +165,48 @@ export const PLATFORM_FALLBACK_PER_DAY = 150;
 export const PLATFORM_FALLBACK_GLOBAL_PER_DAY = 450;
 export const PLATFORM_FALLBACK_FOOTER = "E-mail envoyé par ALTAIR pour le compte de";
 
+/**
+ * Restaurant inscrit depuis moins de PLATFORM_FALLBACK_NEW_DAYS jours (audit sécurité S-03, v0.533) : l'inscription est ouverte sans
+ * vérification de l'adresse, un compte créé pour envoyer de l'hameçonnage au nom d'ALTAIR n'a donc qu'un petit quota. Au-delà,
+ * le quota normal s'applique ; un restaurant pressé relie sa propre boîte Gmail (aucune limite d'ALTAIR).
+ */
+export const PLATFORM_FALLBACK_NEW_DAYS = 7;
+export const PLATFORM_FALLBACK_NEW_PER_HOUR = 5;
+export const PLATFORM_FALLBACK_NEW_PER_DAY = 10;
+
+/** Quota de la boîte ALTAIR en secours selon l'ancienneté du restaurant. Règle pure. */
+export function fallbackLimits(orgCreatedAt: Date | null, now = new Date()): { hour: number; day: number } {
+  const young = !orgCreatedAt || now.getTime() - orgCreatedAt.getTime() < PLATFORM_FALLBACK_NEW_DAYS * 86_400_000;
+  return young
+    ? { hour: PLATFORM_FALLBACK_NEW_PER_HOUR, day: PLATFORM_FALLBACK_NEW_PER_DAY }
+    : { hour: PLATFORM_FALLBACK_PER_HOUR, day: PLATFORM_FALLBACK_PER_DAY };
+}
+
+/**
+ * Nom du restaurant dans l'expéditeur « <nom> via ALTAIR » (S-03) : ni adresse e-mail, ni lien, ni caractère qui imite une
+ * adresse ou un en-tête ; 40 caractères au plus. Un nom vide devient « Votre restaurant ». Règle pure.
+ */
+export function senderLabel(name: string): string {
+  const clean = name
+    .normalize("NFKC")
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/\S+@\S+/g, "")
+    .replace(/\b(?:https?:\/\/|www\.)\S*/gi, "")
+    .replace(/[<>"@:;,\\/|[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40)
+    .trim();
+  return clean || "Votre restaurant";
+}
+
 async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new Date()): Promise<boolean> {
+  const [org] = await dbx
+    .select({ createdAt: schema.organizations.createdAt })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId))
+    .limit(1);
+  const limit = fallbackLimits(org?.createdAt ?? null, now);
   const o = schema.emailOutbox;
   const [r] = await dbx
     .select({
@@ -180,7 +221,7 @@ async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new
         gt(o.createdAt, new Date(now.getTime() - 86_400_000)),
       ),
     );
-  return (r?.hour ?? 0) < PLATFORM_FALLBACK_PER_HOUR && (r?.day ?? 0) < PLATFORM_FALLBACK_PER_DAY;
+  return (r?.hour ?? 0) < limit.hour && (r?.day ?? 0) < limit.day;
 }
 
 /** Boîte de la plateforme utilisable en secours (avec son mot de passe chiffré), ou null. */
@@ -214,7 +255,7 @@ export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defa
   if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;
   return {
     address: p.cfg.address,
-    senderName: `${org.name} via ALTAIR`.slice(0, 80),
+    senderName: `${senderLabel(org.name)} via ALTAIR`,
     appUrl: mailAppUrl(p.cfg.appUrl),
     via: "plateforme",
   };
@@ -549,7 +590,7 @@ export async function deliverOutbox(
         const text =
           (attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text) +
           (viaPlat
-            ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${org?.name ?? "votre restaurant"}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.`
+            ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${senderLabel(org?.name ?? "")}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.`
             : "");
         await t.sendMail({
           from: { name: sender.senderName, address: sender.address },
