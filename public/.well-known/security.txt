@@ -1,0 +1,6 @@
+# Signaler une faille de sécurité d'ALTAIR (RFC 9116). Merci de ne pas tester sur les données des restaurants.
+Contact: mailto:aburubiehaltair@gmail.com
+Expires: 2027-12-17T00:00:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://altair.paris/.well-known/security.txt
+Policy: https://github.com/aburubiehjonas-design/altair/blob/main/SECURITY.md

@@ -14,6 +14,21 @@
 - **Corrigé** : relire Pennylane gardait mal les liens posés par ALTAIR (rapprochements, commande reliée, v0.540) ; les clés `altair_*` survivent maintenant à chaque relecture.
 - Toujours sur un clic (droit « pennylane.write »), une seule écriture, journalisée. Tests : `tests/integration/pennylane-suppliers.test.ts`. Limites : K-562.
 
+## [0.543.0] — 17/12/2026 — Site : les 5 applications sur l'App Store
+
+### Modifié
+- **Liens App Store** sur le site public (accueil, partie Applications, pied de page, FAQ) : les 5 applications sont acceptées par Apple (« Prête pour la distribution », 17/12/2026). `src/lib/site/stores.ts` : `APPLE_APP_IDS` (identifiants App Store Connect), adresse `https://apps.apple.com/fr/app/id<identifiant>`. Bouton texte « Disponible sur l'App Store » (pas de badge officiel déposé).
+- Test : `tests/unit/site-stores.test.ts`. Aucune migration.
+
+
+## [0.542.0] — 17/12/2026 — Sécurité, lot 3 : domaine, base et dossier pour l'expert
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 3, le dernier ; carte de Jonas : « Les 3 lots, un par un »)
+- **S-13** : HSTS 2 ans, sous-domaines compris (sans « preload ») ; ne vise que l'adresse servie, jamais Klencio.
+- **S-11** : `SECURITY.md` remis à jour (double authentification réservée à l'admin plateforme, inscription sans confirmation, serveur vérifié, choix assumés du porteur, consignes pour l'expert) ; `/.well-known/security.txt` (RFC 9116) pour signaler une faille.
+- **RH-12** (audit global) : double clic sur « Envoyer la DPAE » : un seul envoi à l'URSSAF (verrou par contrat), l'autre clic est refusé.
+- **S-08** : cloisonnement mesuré (260 tables sur 293), K-284 précisé. **S-18**, **S-20** documentés comme choix assumés. DMARC, CAA et DNSSEC à poser par le porteur chez OVH.
+- Tests : `tests/integration/dpae-api-test.test.ts` (double envoi). Aucune migration. K-561.
 ## [0.541.0] — 17/12/2026 — Audit complet, lot 1 : applis et impasses
 
 ### Corrigé (audit complet du 17/12/2026, lot 1 ; carte de Jonas : « Les 7 lots, un par un »)
@@ -37,11 +52,13 @@
 - Guide du token : « Fichiers » coché et « Demandes d'achat » en « Lecture et écriture ».
 - Tests : `tests/integration/pennylane-invoice-actions.test.ts`, `tests/unit/invoice-frame.test.ts`. Limites : K-559.
 
+
 ## [0.539.0] — 17/12/2026 — Finance : créer son token Pennylane, pas à pas
 
 ### Modifié (Jonas, 17/12/2026 16:43 : « change pour que les clients se retrouvent, comment activer la clé Pennylane »)
 - **Finance › Pennylane** (`/banque/pennylane`) : le guide de création du token reprend mot pour mot la page Pennylane en français (« Générez un nouveau Token API ») : les autorisations choisies par Jonas le 17/12 : Balance générale et Exercices fiscaux cochés, « Lecture seule » sur les autres données (clients, banque, comptes, écritures, factures client, journaux, transactions…), « Lecture et écriture » sur Catégories, Factures fournisseurs et Fournisseurs, AFNOR Flows en lecture seule, rien en API V1, validité la plus longue. Le contrôle « Ce que Pennylane envoie » nomme la case à cocher en français. Fini les noms techniques (`supplier_invoices:all`…).
 - `TOKEN_GUIDE_FR`, `SCOPE_LABELS_FR` et `scopeHintFr()` dans `src/lib/pennylane/diagnostic.ts` ; test dans `tests/unit/pennylane-diagnostic.test.ts`.
+
 
 ## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
 
