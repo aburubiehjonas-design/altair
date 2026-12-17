@@ -28,7 +28,7 @@ export function invitationMail(o: {
 }) {
   return {
     subject: `${o.organization} : votre accès à l'espace salarié`,
-    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié de ${o.organization} : planning, documents, bulletins de paie, demandes d'absence et messages.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié de ${o.organization} : planning, documents, bulletins de paie et demandes d'absence.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
