@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.539.0] — 17/12/2026 — Audit complet, lot 1 : applis et impasses
+
+### Corrigé (audit complet du 17/12/2026, lot 1 ; carte de Jonas : « Les 7 lots, un par un »)
+- **APP-02** : un salarié « planning seul » n'est plus bloqué dans l'appli POINTEUSE : il y arrive sur le pointage par téléphone (`/moi/pointer`) au lieu d'être renvoyé vers « Mon planning », hors de l'appli.
+- **APP-01** : les documents du salarié (`/fichiers` : fiches de paie, contrats, DPAE) s'ouvrent dans toutes les applis des stores ; `/produits/credits` aussi.
+- **MKT-05** : l'appli MARKETING ouvre toutes les pages du pack Marketing (Instagram, Facebook, réservations Google, groupes, clients, WhatsApp) ; un test vérifie que chaque module d'un pack s'ouvre dans l'appli du même module.
+- **APP-04** : dans une appli des stores, un lien vers une page hors de l'appli est masqué (ou laissé en texte dans une phrase) au lieu de mener à une impasse.
+- **UI-01** : au téléphone, la barre du bas HACCP s'affiche dès que l'accueil n'est pas déjà le HACCP (plus de raccourcis « Résultat », « Inventaire » pour un compte HACCP + autres modules).
+- **ACH-01/02** : une page Achats réservée à l'administration ALTAIR renvoie vers la page la plus proche du compte (Avoirs, Inventaires ou Accueil Achats) avec un message, au lieu de « Page introuvable » ; « Dates limites » est ouverte aux restaurants (onglet Inventaire).
+- **APP-05** : un téléphone déconnecté (ou appairé en tablette) ne reçoit plus les notifications du compte quitté : son jeton est oublié (journalisé).
+
 ## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)

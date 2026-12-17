@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.539.0",
+    date: "2026-12-17",
+    title: "Applis : plus d'impasses",
+    highlights: [
+      { text: "Dans l'appli POINTEUSE, un salarié qui n'a que son planning arrive directement sur son pointage." },
+      { text: "Les fiches de paie et documents du salarié s'ouvrent dans toutes les applis ALTAIR." },
+      { text: "Un lien qui sortirait de l'appli est masqué : plus de page sans issue." },
+      { text: "Au téléphone, la barre du bas du HACCP garde ses propres raccourcis." },
+      {
+        text: "Une page d'Achats réservée à l'administration vous amène à la page la plus proche. « Dates limites » est ouverte à tous les restaurants.",
+        href: "/stocks/dates-limites",
+      },
+      { text: "Un téléphone déconnecté ne reçoit plus les notifications du compte qu'il a quitté." },
+    ],
+  },
+  {
     version: "0.536.0",
     date: "2026-12-17",
     title: "Connexion encore mieux protégée",
