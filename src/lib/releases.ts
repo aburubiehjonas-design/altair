@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.531.0",
+    date: "2026-12-17",
+    title: "Le lien d'un gérant de groupe marche",
+    highlights: [
+      {
+        text: "Le gérant ajouté à un groupe d'établissements (Admin ALTAIR › Groupes) peut enfin choisir son mot de passe avec son lien : il n'a plus « Ce lien n'est plus valable ».",
+      },
+    ],
+  },
+  {
     version: "0.530.0",
     date: "2026-12-17",
     title: "Le lien de l'espace salarié marche à tous les coups",
