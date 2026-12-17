@@ -164,4 +164,5 @@ export const RETENTION_RULE_KEYS = [
   "marketing",
   "telechargements",
   "emails",
+  "photos_haccp",
 ] as const;

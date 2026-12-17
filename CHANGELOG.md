@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.553.0] — 18/12/2026 — Audit 60 métiers, lot 3 : HACCP prêt pour l'inspecteur
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 3 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-10** : la tablette HACCP partagée ne peut plus ouvrir les attestations de formation ni les signatures des salariés, même par leur adresse directe (refus 403) ; la liste « formé / signé » reste visible.
+- **A-17** : boutons de la page Sondes à 44 px de haut et texte lisible, comme le reste du HACCP.
+- **A-38** : nouvelle durée de conservation « Photos HACCP (réception, nettoyage) » : 3 ans, préavis de 30 jours comme les autres ; le relevé reste. Migration 0251.
+- **A-07** : déjà couvert depuis la v0.546 (HACCP-05 : poisson et viande hachée d'une commande demandent leur propre température, 2 °C).
+- Migration 0251. K-572.
+
 ## [0.552.0] — 18/12/2026 — Audit 60 métiers, lot 2 : arrivée de 20 restaurants
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 2 ; Jonas, 18/12 : « Lance tout les lots… tu met direct tout en ligne »)

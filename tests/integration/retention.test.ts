@@ -168,6 +168,30 @@ describe("durées de conservation", () => {
     await expect(pool.query(`DELETE FROM clock_events WHERE employee_id = $1`, [e])).rejects.toThrow(/jamais supprimé/);
   });
 
+  it("photos HACCP (A-38) : photo de réception de plus de 3 ans effacée, le relevé reste", async () => {
+    const ids: string[] = [];
+    for (const d of [4 * 365, 10]) {
+      const [c] = await q<{ id: string }>(
+        `INSERT INTO reception_controls (organization_id, establishment_id, supplier_name, conform, decision, recorded_by)
+        VALUES ($1, $2, 'Marée fictive', true, 'accepte', $3) RETURNING id`,
+        [A.ctx.organizationId, est, A.userId],
+      );
+      await q(
+        `INSERT INTO reception_control_photos (control_id, organization_id, data, mime, size, created_at) VALUES ($1, $2, '\\x00', 'image/jpeg', 1, $3)`,
+        [c!.id, A.ctx.organizationId, ago(d)],
+      );
+      ids.push(c!.id);
+    }
+    await runRetentionRule(A.ctx.organizationId, "photos_haccp", NOW);
+    expect(
+      (await runRetentionRule(A.ctx.organizationId, "photos_haccp", new Date(NOW.getTime() + 31 * 86_400_000))).applied,
+    ).toBe(1);
+    expect(await q(`SELECT control_id FROM reception_control_photos WHERE control_id = ANY($1)`, [ids])).toEqual([
+      { control_id: ids[1] },
+    ]);
+    expect(await q(`SELECT 1 FROM reception_controls WHERE id = ANY($1)`, [ids])).toHaveLength(2);
+  });
+
   it("passe de la nuit : une fois par jour, rien avant 2 h, traces techniques effacées ; écran de synthèse", async () => {
     expect(await runRetention(NOW, { hour: 1 })).toEqual({
       organizations: 0,

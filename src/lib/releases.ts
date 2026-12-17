@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.553.0",
+    date: "2026-12-18",
+    title: "HACCP : tablette plus discrète",
+    highlights: [
+      { text: "La tablette de cuisine ne montre plus les attestations ni les signatures des salariés." },
+      { text: "Boutons plus grands sur la page Sondes." },
+      { text: "Les photos de réception et de nettoyage sont gardées 3 ans, puis effacées." },
+    ],
+  },
+  {
     version: "0.552.0",
     date: "2026-12-18",
     title: "Inscription plus courte",
