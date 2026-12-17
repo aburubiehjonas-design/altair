@@ -17,6 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.547.0",
+    date: "2026-12-17",
+    title: "Finance : des chiffres sans faux pas",
+    highlights: [
+      { text: "La lecture Pennylane longue continue toute seule, sans erreur ni double lecture." },
+      { text: "Pas d'impôt affiché sur une période en perte, et « Perte de … » écrit comme tel." },
+      { text: "Mots français partout : coût nourriture, coût boissons, coût du personnel." },
+      { text: "Les factures Pennylane sans TVA sont signalées dans la trésorerie prévue." },
+      {
+        text: "Sans fichier de caisse, Mon argent vous mène au chiffre d'affaires de votre comptable.",
+        href: "/finance/mon-argent",
+      },
+    ],
+  },
+  {
     version: "0.544.0",
     date: "2026-12-17",
     title: "Pennylane dans ALTAIR : fournisseurs, banque, ventes, comptabilité et temps réel",

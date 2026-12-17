@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## [0.547.0] — 17/12/2026 — Audit complet, lot 4 : Finance et Pennylane
+
+### Corrigé (audit complet du 17/12/2026, lot 4 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)
+- **FIN-02** : sans fichier de caisse, Mon argent renvoie vers le chiffre d'affaires saisi par le comptable (Chiffres du comptable).
+- **FIN-03** : une lecture Pennylane manuelle de plus de 40 s continue en arrière-plan (plus d'erreur technique) ; jamais deux lectures en même temps pour un établissement.
+- **FIN-04** : une liste de plus de 5 000 pièces ne force plus une relecture complète à chaque fois.
+- **FIN-07** : « Plat chaud », « Jus de viande », « Café gourmand », « Le bar à huîtres » restent en nourriture.
+- **FIN-08** : pas d'impôt estimé sur une tranche en perte (avec la mention).
+- **FIN-09** : la formule du bénéfice après impôt suit les réglages d'impôt de la société.
+- **FIN-10**, **FIN-22** : « Perte de … avant impôt » ; « autant qu'en 2025 » quand l'écart est nul.
+- **FIN-11** : « Coût nourriture », « Coût boissons », « Coût du personnel », « Coûts principaux » au lieu de l'anglais.
+- **FIN-12** : TVA estimée : les factures Pennylane sans TVA lue sont signalées (jamais comptées 0 en silence).
+- **FIN-13** : boutons affichés selon les droits de la personne (droits ajoutés ou retirés compris), plus seulement selon le rôle.
+- **FIN-14** : fichier de caisse ou relevé de plus de 5 Mo refusé clairement dans le navigateur ; envois jusqu'à 6 Mo acceptés par le serveur.
+- **FIN-15** : « Ventes détaillées » trop volumineuses : filtres gardés, raccourcis « 7 derniers jours » et « un établissement ».
+- **FIN-16** : météo et hôtels de Paris affichés seulement pour des restaurants d'Île-de-France.
+- **FIN-17**, **FIN-21** : entrée de Finance et noms des fournisseurs en une requête.
+- **FIN-18** : surtitres harmonisés, « fichier de caisse simple » au lieu de « v1 ».
+- **FIN-20** : un montant illisible de la balance comptable n'est plus lu comme 0.
+- Aucune migration. K-566.
+
 ## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 à 6 : fournisseurs, banque, ventes, comptabilité, temps réel
 
 ### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)

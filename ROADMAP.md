@@ -1,5 +1,6 @@
 # Feuille de route
 
+**17/12/2026 (v0.547)** : Audit complet lot 4 sur 7, Finance et Pennylane : lecture Pennylane sans délai dépassé ni doublon, impôt nul sur une perte, phrases et mots français dans Mon argent, TVA manquante signalée, imports lourds refusés clairement.
 **17/12/2026 (v0.541)** : Audit complet lot 1 sur 7, applis et impasses : salarié « planning seul » dans la POINTEUSE, documents dans toutes les applis, liens hors appli masqués, barre HACCP au téléphone, pages Achats réservées redirigées, notifications oubliées à la déconnexion.
 **17/12/2026 (v0.535)** : Groupes du Club, menu, tarif, TVA et créneaux recopiés depuis la fiche PDF du Club.
 **17/12/2026 (v0.532)** : Admin ALTAIR lot 3 sur 3, ranger : accueil du fondateur en chiffres, cinq onglets, groupe depuis la fiche client, sélecteur « Aider un restaurant » avec recherche. Audit de l'espace administrateur terminé.
