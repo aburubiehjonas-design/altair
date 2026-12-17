@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.535.0] — 17/12/2026 — Confidentialité : données reçues de Google
+
+### Ajouté (validation de l'application Google d'ALTAIR demandée par Jonas le 17/12)
+- Section « 4. Données reçues de Google » sur `/confidentialite` (ancre `#donnees-google`) : droits demandés (openid, email, profile, business.manage), ce qu'ALTAIR lit et en fait, ce qu'il ne fait jamais, jetons chiffrés, déconnexion qui révoque l'accès et efface les avis lus, et la déclaration exigée par Google (« Google API Services User Data Policy, including the Limited Use requirements »). Sections suivantes renumérotées. Aucune migration.
+
 ## [0.534.0] — 17/12/2026 — Gérant de groupe en Administrateur
 
 ### Modifié (choix de Jonas du 17/12 : « sur le rôle il y a écrit Directeur, faut que ce soit écrit Administration »)

@@ -85,8 +85,48 @@ export default function PrivacyPage() {
           </li>
         </ul>
       </section>
+      <section id="donnees-google">
+        <h2>4. Données reçues de Google</h2>
+        <p>
+          Si le restaurant relie son compte Google (bouton « Relier Google »), ALTAIR demande seulement : son adresse
+          e-mail et son nom (openid, email, profile), et la gestion de sa fiche d&apos;établissement Google
+          (business.manage).
+        </p>
+        <ul>
+          <li>
+            <strong>Ce qu&apos;ALTAIR lit</strong> : les fiches d&apos;établissement du compte, leurs informations
+            (nom, adresse, horaires, téléphone, site, description, menu), les avis des clients et leurs réponses, les
+            actualités publiées et les statistiques de la fiche.
+          </li>
+          <li>
+            <strong>Ce qu&apos;ALTAIR en fait</strong> : les afficher au restaurant dans son espace Marketing, préparer
+            des réponses aux avis, et modifier la fiche, répondre à un avis ou publier une actualité uniquement quand une
+            personne du restaurant le valide (ou a activé elle-même la publication automatique).
+          </li>
+          <li>
+            <strong>Ce qu&apos;ALTAIR ne fait jamais</strong> : vendre ou transmettre ces données, s&apos;en servir pour
+            de la publicité, les utiliser pour entraîner une intelligence artificielle, ou les laisser lire par une
+            personne, sauf accord du restaurant pour l&apos;aider, raison de sécurité ou obligation légale.
+          </li>
+          <li>
+            <strong>Conservation</strong> : les jetons d&apos;accès Google sont chiffrés. En cliquant sur « Déconnecter
+            Google », l&apos;accès est retiré chez Google et les données reçues de Google sont supprimées d&apos;ALTAIR.
+            Vous pouvez aussi retirer l&apos;accès depuis votre compte Google (myaccount.google.com/permissions).
+          </li>
+        </ul>
+        <p lang="en">
+          ALTAIR&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            className="text-accent hover:underline"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
+      </section>
       <section>
-        <h2>4. Combien de temps</h2>
+        <h2>5. Combien de temps</h2>
         <ul>
           <li>Session de connexion : 12 heures. Tentatives de connexion refusées : environ 1 jour.</li>
           <li>
@@ -104,7 +144,7 @@ export default function PrivacyPage() {
         </ul>
       </section>
       <section>
-        <h2>5. Sécurité</h2>
+        <h2>6. Sécurité</h2>
         <p>
           Connexion chiffrée (HTTPS), mots de passe protégés (argon2id), blocage après plusieurs erreurs, données
           sensibles chiffrées, données de chaque restaurant isolées, journal des actions, sauvegardes quotidiennes.
@@ -112,7 +152,7 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2>6. Vos droits</h2>
+        <h2>7. Vos droits</h2>
         <p>
           Accès, correction, suppression, limitation, opposition et portabilité. Salariés et clients d&apos;un
           restaurant : adressez-vous d&apos;abord au restaurant. Sinon :{" "}
