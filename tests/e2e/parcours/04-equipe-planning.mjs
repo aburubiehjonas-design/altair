@@ -305,7 +305,9 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     const p = owner.page;
     // v0.285 : les mentions employeur sont sur la fiche de l'établissement (Administration) ; l'ancienne adresse y renvoie.
     await p.goto(BASE + "/equipe/employeur");
-    await p.waitForURL(/\/administration\/etablissements\//);
+    await p.waitForURL(/\/administration\/etablissements\/.*onglet=employeur/);
+    // Fiche en 3 onglets (audit Réglages RG-13) : Identité, Employeur, Signature.
+    await p.locator('[data-fiche-tabs] [data-tab="identite"]').click();
     const estForm = p.locator("[data-establishment-edit]");
     await estForm.locator("#ee-siret").fill("123 456 789 00007");
     await estForm.locator("#ee-addr").fill("1 rue de l'Exemple");
@@ -314,6 +316,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await estForm.getByRole("button", { name: "Enregistrer" }).click();
     await p.getByText("Fiche de l'établissement enregistrée.").waitFor();
     await p.waitForLoadState("networkidle");
+    await p.locator('[data-fiche-tabs] [data-tab="employeur"]').click();
     const emForm = p.locator("#mentions-employeur");
     await emForm.locator("#em-representativeName").fill("Direction Démo");
     await emForm.locator("#em-representativeTitle").fill("Gérant");
@@ -324,6 +327,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
     // La page se réaffiche après l'enregistrement des mentions (nouveau nom du représentant) : un tracé fait pendant ce
     // réaffichage était perdu sur la CI. On attend la page stable, et on retrace au plus 3 fois si l'envoi n'aboutit pas.
+    await p.locator('[data-fiche-tabs] [data-tab="signature"]').click();
     const saved = p.getByText(/Signature enregistrée : elle sera apposée/);
     for (let attempt = 1; ; attempt++) {
       await p.waitForLoadState("networkidle");

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.526.0",
+    date: "2026-12-17",
+    title: "Un vrai menu Réglages",
+    highlights: [
+      { text: "Réglages a maintenant 6 entrées : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules, Journal et données.", href: "/administration" },
+      { text: "Nouvelle page « Réglages des modules » : les heures HACCP, les équipements, les seuils d'achat, la borne et les tablettes de chaque module, au même endroit.", href: "/administration/modules" },
+      { text: "Mes restaurants tient sur un écran : créer une société ou un restaurant se fait avec un bouton « + », et la suppression est rangée à part, en bas de la fiche." },
+      { text: "Chaque membre a un seul écran d'accès : ses modules et ses restaurants en haut, le réglage fin replié dessous.", href: "/administration/membres" },
+      { text: "La fiche d'un restaurant est en 3 onglets (Identité, Employeur, Signature) avec un point orange sur ce qu'il reste à compléter." },
+    ],
+  },
+  {
     version: "0.523.0",
     date: "2026-12-17",
     title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",

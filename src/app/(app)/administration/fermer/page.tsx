@@ -23,7 +23,7 @@ export default async function CloseAccountPage() {
       <>
         <PageHeader eyebrow="Administration" title="Fermer mon compte" />
         <Alert tone="warning" title={s.org.isTest ? "Compte de test interne : il ne se ferme pas." : "Seul le propriétaire du compte peut le fermer."} />
-        <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour</Link></p>
+        <p className="mt-4 text-sm"><Link href="/administration/journal" className="underline">Retour</Link></p>
       </>
     );
   }
@@ -63,7 +63,7 @@ export default async function CloseAccountPage() {
           ) : <p className="text-sm text-muted" data-archive-needed>Téléchargez d&apos;abord l&apos;archive (étape 1).</p>}
         </Card>
       </div>
-      <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour</Link></p>
+      <p className="mt-4 text-sm"><Link href="/administration/journal" className="underline">Retour</Link></p>
     </>
   );
 }

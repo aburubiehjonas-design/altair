@@ -26,7 +26,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
       <>
         <PageHeader eyebrow="Administration" title="Supprimer un établissement" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
-        <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>
+        <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à Mes restaurants</Link></p>
       </>
     );
   }
@@ -67,7 +67,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.</Alert>
           ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />}
-          <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>
+          <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à Mes restaurants</Link></p>
         </Card>
       </div>
     </>

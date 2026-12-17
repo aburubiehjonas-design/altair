@@ -85,10 +85,12 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
   await step("rôles : le propriétaire ajoute puis retire la banque au gérant", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/administration");
-    await g.page.locator('[data-member="demo.gerant@altair.local"] [data-custom-access]').click();
+    // Audit Réglages lot 2 : un seul écran d'accès par personne, le réglage fin replié dessous.
+    await g.page.goto(BASE + "/administration/membres");
+    await g.page.locator('[data-member="demo.gerant@altair.local"] [data-manage-access]').click();
     await g.page.waitForURL(/\/administration\/membres\//);
     await g.page.waitForLoadState("networkidle");
+    if ((await g.page.locator("[data-fine-access]").getAttribute("open")) === null) await g.page.locator("[data-custom-access]").click();
     const box = g.page.locator('[data-permission="bank.view"] input');
     assert.equal(await box.isChecked(), false);
     await box.check();

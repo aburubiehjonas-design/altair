@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { Circle, type LucideIcon, Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench } from "lucide-react";
+import { Circle, type LucideIcon, Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, History, SlidersHorizontal, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, categoryOfPath, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
 import { SubPagesList, useSubPageLevels } from "./sub-pages";
 import { pluriel } from "@/lib/format/pluriel";
 
-export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench };
+export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, History, SlidersHorizontal, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench };
 
 export function NavIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   const C = NAV_ICONS[name] ?? Circle;

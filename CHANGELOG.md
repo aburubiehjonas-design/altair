@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.526.0] — 17/12/2026 — Réglages, lot 2 de l'audit : un vrai module Réglages
+
+### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-09 Menu Réglages en 6 entrées** : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules (« Réglages des modules »), Journal et données (`reglagesEntries` dans `src/lib/shell/categories.ts`, selon les droits `members.manage` et `audit.view`). Aucune adresse ne change.
+- **RG-09b Réglages des modules** (`/administration/modules`) : une carte par module ouvert (HACCP, Achats, Planning, Pointeuse) avec les liens vers ses réglages existants, selon les droits (`src/lib/shell/module-settings.ts`). Les tablettes restent une page par module (choix de la v0.202).
+- **RG-10 Pages courtes** : Administration devient « Mes restaurants » (sociétés et établissements seulement, 950 px au lieu de 3 909 px sur ordinateur) ; « Nouvelle société », « Nouvel établissement », « Nouvelle participation » derrière un bouton « + » ; suppression d'une société en bas de « Modifier la société », d'un établissement en bas de sa fiche, dans une zone à part. Les membres ont leur page `/administration/membres` ; « Mes données » passe dans Journal et données.
+- **RG-11 Un seul Mon compte** : la page `/profil` s'appelle « Mon compte » ; la carte en double en bas d'Administration est retirée.
+- **RG-12 Un seul écran d'accès par personne** (`/administration/membres/[id]`) : rôles par module et établissements en haut, « Réglage fin » replié dessous (propriétaire, modules ouverts, nombre de différences avec le rôle ; ouvert s'il y en a), transfert de direction et suppression dans une zone à part. Dans la liste, un seul bouton « Gérer l'accès » ; l'invitation est derrière « + Inviter un membre ».
+- **RG-13 Fiche établissement en 3 onglets** (Identité, Employeur, Signature ; `?onglet=`), un point orange sur l'onglet à compléter. Les liens « Compléter les mentions employeur » ouvrent l'onglet Employeur.
+- **RG-17** : « Ouvrir l'Équipe » sous l'invitation, pour l'accès d'un salarié.
+- Téléphone : barre du bas Réglages = Restaurants, Accès, Mon compte, Alertes (Journal à la place d'Accès sans gestion des membres).
+- Aucune migration. Tests : `tests/unit/reglages-lot2.test.ts` ; parcours e2e Pilotage, Équipe, RH mis à jour (invitation, accès d'un membre, onglets de la fiche). Limites : K-552.
+
 ## [0.523.0] — 17/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
 
 ### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)

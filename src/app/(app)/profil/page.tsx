@@ -11,7 +11,7 @@ import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from 
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 
-export const metadata: Metadata = { title: "Mon profil" };
+export const metadata: Metadata = { title: "Mon compte" };
 
 const fmt = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(d) : "Jamais");
 
@@ -33,7 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader eyebrow="Compte" title="Mon profil" description={mfaOn ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."} />
+      <PageHeader eyebrow="Réglages" title="Mon compte" description={mfaOn ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."} />
       {mfaOn && forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">{adminMfa ? <>Le compte administrateur ALTAIR est protégé par un code à 6 chiffres à chaque connexion. Activez-la</> : <>Votre organisation l&apos;impose aux comptes de direction. Activez-la</>} ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
       {mfaOn && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {pluriel(st.recoveryCodesRemaining, "code")}. Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid items-start gap-6 xl:grid-cols-2">

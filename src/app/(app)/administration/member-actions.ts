@@ -36,7 +36,7 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("members.manage");
   try {
     const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"
       ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
       : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
@@ -48,7 +48,7 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
   try { await updateMember(s.ctx, str(f, "id"), scope(f)); } catch (e) { return fail(e); }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
   return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
 }
 
@@ -57,7 +57,7 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await resendInvite(s.ctx, str(f, "id"));
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     return { status: "success", message: r.emailed ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :" : "Nouveau lien (l'ancien ne fonctionne plus) :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
   } catch (e) { return fail(e); }
 }
@@ -65,7 +65,9 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
 export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
   try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
+  // Depuis la fiche du membre (audit Réglages RG-12, lot 2) : retour à la liste, la fiche n'existe plus.
+  if (str(f, "from") === "fiche") redirect("/administration/membres?supprime=1");
   return { status: "success", message: "Membre supprimé." };
 }
 
@@ -88,7 +90,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
   const s = await requirePage("members.manage");
   try {
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
   } catch (e) { return fail(e); }
@@ -98,7 +100,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
   const s = await requirePage("members.manage");
   try {
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
   } catch (e) { return fail(e); }
@@ -107,7 +109,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
 export async function resetMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("members.manage");
   try { await resetMemberPermissions(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
   return { status: "success", message: "Accès ramenés à ceux du rôle." };
 }

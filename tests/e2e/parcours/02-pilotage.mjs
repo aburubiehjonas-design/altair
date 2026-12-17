@@ -93,6 +93,9 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
     await p.goto(BASE + "/administration");
     await p.getByText("Holding Démo SAS").first().waitFor();
+    // Audit Réglages lot 2 (v0.526) : les membres ont leur page « Équipe et accès », l'invitation derrière « + ».
+    await p.goto(BASE + "/administration/membres");
+    await p.locator("[data-invite-open]").click();
     const inv = p.locator("[data-invite]");
     await inv.locator("#inv-name").fill("Claire Comptable");
     await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
@@ -104,7 +107,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
     await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
     // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
-    await p.goto(BASE + "/administration");
+    await p.goto(BASE + "/administration/membres");
+    await p.locator("[data-invite-open]").click();
     const inv2 = p.locator("[data-invite]");
     await inv2.locator("#inv-name").fill("Karim Modules");
     await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
@@ -120,8 +124,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
     // Journal, consultations sensibles et fichiers téléchargés retirés de la page (05/12) ; le journal reste à sa page.
     assert.equal(await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(), 0, "plus de journaux sur l'administration");
-    await p.locator("[data-audit-journal-link]").click();
-    await p.waitForURL(/\/administration\/journal/);
+    await p.goto(BASE + "/administration/journal");
+    await p.locator("[data-export-all]").waitFor();
     await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
     // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
     await p.goto(BASE + "/boite-mail/boites");

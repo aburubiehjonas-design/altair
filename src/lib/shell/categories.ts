@@ -92,7 +92,7 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformPoles?: readonly string[] | null; platformAdmin?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformPoles?: readonly string[] | null; platformAdmin?: boolean; purchasingManage?: boolean; reglages?: ReglagesAccess } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
   // Compte ALTAIR (v0.330) : aucune page de restaurant à lui ; chaque catégorie de module montre tous les comptes clients.
@@ -115,6 +115,8 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
       for (const slug of slugs) {
         const m = bySlug.get(slug);
         if (!m) continue;
+        // Audit Réglages RG-09 (lot 2) : Administration devient le vrai menu Réglages, en entrées claires.
+        if (slug === "administration" && c.code === "reglages") { entries.push(...reglagesEntries(opts.reglages ?? { members: false, journal: false })); continue; }
         entries.push({ href: m.href, label: m.label, icon: m.icon, also: MENU_ALSO[slug] ?? [], slug, ...(m.href === "/" ? { exact: true } : {}), ...(started(slug) ? {} : { phase: m.phase }) });
       }
     }
@@ -122,6 +124,25 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
     if (grouped.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: grouped[0]!.href, entries: grouped });
   }
   return out;
+}
+
+/** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */
+export type ReglagesAccess = { members: boolean; journal: boolean };
+
+/**
+ * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026) : Mon compte, Mes restaurants, Équipe et accès, Notifications,
+ * Réglages des modules, Journal et données. Aucune adresse ne change ; la page « Réglages des modules » renvoie vers les
+ * réglages de chaque module (les tablettes restent une page par module, choix du porteur en v0.202).
+ */
+export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
+  return [
+    { href: "/profil", label: "Mon compte", icon: "UserRound", also: [] },
+    { href: "/administration", label: "Mes restaurants", icon: "Store", also: [] },
+    ...(a.members ? [{ href: "/administration/membres", label: "Équipe et accès", icon: "Users", also: [] }] : []),
+    { href: "/notifications/preferences", label: "Notifications", icon: "Bell", also: [] },
+    { href: "/administration/modules", label: "Modules", icon: "SlidersHorizontal", also: [] },
+    ...(a.journal ? [{ href: "/administration/journal", label: "Journal et données", icon: "History", also: ["/administration/donnees", "/administration/fermer"] }] : []),
+  ];
 }
 
 /**

@@ -70,7 +70,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
   // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
   // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
-  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage"), reglages: { members: hasPermission(s.ctx, "members.manage"), journal: hasPermission(s.ctx, "audit.view") } });
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = storeApp
@@ -178,7 +178,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
         finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
-        reglages={!storeApp ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") } : null}
+        reglages={!storeApp ? { admin: hasPermission(s.ctx, "structure.view"), members: hasPermission(s.ctx, "members.manage"), journal: hasPermission(s.ctx, "audit.view") } : null}
         haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />
     </div>
   );

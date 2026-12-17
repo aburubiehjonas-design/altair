@@ -46,7 +46,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   const pending = signatures.filter((s) => !s.fileId && s.status !== "signe" && (!type || signatureFileCategory(s.kind) === type) && (!q || s.title.toLowerCase().includes(q)));
   const usedTypes = new Set(others.map((f) => f.category)).size;
   // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
-  const mentions = `/administration/etablissements/${e.establishmentId}#mentions-employeur`;
+  const mentions = `/administration/etablissements/${e.establishmentId}?onglet=employeur`;
   const fixOf = (m: string, contractId: string | null) => {
     const label = m.replace(/\s*\(Administration › établissement\)/, "");
     if (/Durée hebdomadaire|Rémunération du contrat/.test(m)) return { label, href: contractId ? `/equipe/${e.id}?onglet=contrats&fenetre=corriger&contrat=${contractId}` : `/equipe/${e.id}?onglet=contrats` };
