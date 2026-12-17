@@ -7,7 +7,9 @@
  * « site_fournisseur_logo ») ; sans réponse, les initiales restent et le logo peut toujours être déposé à la main.
  */
 import { lookup } from "node:dns/promises";
+import { request } from "node:https";
 import { isIP } from "node:net";
+import { Readable } from "node:stream";
 
 export const PUBLIC_MAIL_DOMAINS = new Set([
   "gmail.com",
@@ -103,22 +105,74 @@ const PRIVATE_V4 = [
   /^22[4-9]\./,
   /^2[3-5]\d\./,
 ];
-/** Refuse toute adresse interne (le serveur ne doit pas être utilisé pour joindre son propre réseau). */
-export async function isPublicHost(
+const isPublicAddress = (a: string) =>
+  isIP(a) === 4
+    ? !PRIVATE_V4.some((r) => r.test(a))
+    : isIP(a) === 6 && !/^(::1?$|::$|f[cd]|fe[89ab]|::ffff:|64:ff9b:|2001:db8)/i.test(a);
+
+/**
+ * Adresses publiques de l'hôte, ou [] si l'une d'elles est interne (le serveur ne doit pas être utilisé pour joindre son propre
+ * réseau). La connexion se fait ensuite sur l'adresse vérifiée (pinnedGet) : un DNS qui changerait de réponse entre la
+ * vérification et la connexion ne mène pas ailleurs (audit sécurité S-16).
+ */
+export async function publicAddresses(
   host: string,
   resolve: (h: string) => Promise<string[]> = async (h) => (await lookup(h, { all: true })).map((a) => a.address),
-): Promise<boolean> {
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || isIP(host))
-    return false;
+): Promise<string[]> {
+  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || isIP(host)) return [];
   try {
     const addrs = await resolve(host);
-    return (
-      addrs.length > 0 &&
-      addrs.every((a) => (isIP(a) === 4 ? !PRIVATE_V4.some((r) => r.test(a)) : !/^(::1?|f[cd]|fe80|::ffff:)/i.test(a)))
-    );
+    return addrs.length > 0 && addrs.every(isPublicAddress) ? addrs : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+/** Refuse toute adresse interne (voir publicAddresses). */
+export async function isPublicHost(host: string, resolve?: (h: string) => Promise<string[]>): Promise<boolean> {
+  return (await publicAddresses(host, resolve)).length > 0;
+}
+
+/**
+ * GET https sans suivre de redirection, connecté à l'adresse IP vérifiée publique (le certificat reste contrôlé pour le nom
+ * d'hôte). Lève une erreur si l'hôte n'a pas d'adresse publique.
+ */
+export async function pinnedGet(url: string, init: RequestInit): Promise<Response> {
+  const u = new URL(url);
+  if (u.protocol !== "https:") throw new Error("https seulement");
+  const [address] = await publicAddresses(u.hostname);
+  if (!address) throw new Error("adresse refusée");
+  const family = isIP(address);
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((v, k) => (headers[k] = v));
+  return new Promise<Response>((resolve, reject) => {
+    const req = request(
+      {
+        host: u.hostname,
+        servername: u.hostname,
+        port: u.port ? Number(u.port) : 443,
+        path: `${u.pathname}${u.search}`,
+        method: "GET",
+        headers,
+        signal: init.signal ?? undefined,
+        lookup: ((_h: string, o: { all?: boolean }, cb: (...a: unknown[]) => void) =>
+          o?.all ? cb(null, [{ address, family }]) : cb(null, address, family)) as never,
+      },
+      (res) => {
+        const h = new Headers();
+        for (const [k, v] of Object.entries(res.headers))
+          if (v !== undefined) h.set(k, Array.isArray(v) ? v.join(", ") : String(v));
+        const status = res.statusCode ?? 502;
+        const empty = status === 204 || status === 304 || (status >= 300 && status < 400);
+        if (empty) res.resume();
+        resolve(
+          new Response(empty ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>), { status, headers: h }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
@@ -196,7 +250,7 @@ export async function fetchSiteLogo(
     accept: (b: Uint8Array) => boolean;
   },
 ): Promise<Uint8Array | null> {
-  const fetcher = opts.fetcher ?? ((u, i) => fetch(u, i));
+  const fetcher = opts.fetcher ?? pinnedGet;
   const hostOk = opts.hostOk ?? ((h) => isPublicHost(h));
   const tried = new Set<string>();
   for (const home of [`https://www.${domain}/`, `https://${domain}/`]) {

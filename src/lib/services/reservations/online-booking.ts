@@ -1,3 +1,4 @@
+import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 /**
  * Réservation en ligne : page publique /reserver/<jeton> (désactivée par défaut, ouverte par la direction).
  * Le client voit seulement les heures disponibles (jamais les capacités ni les autres réservations), choisit et laisse
@@ -327,8 +328,20 @@ export async function publicBook(
   );
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
-  const email = d.consentEmail && !!d.email,
-    whatsapp = d.consentWhatsapp;
+  // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
+  // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
+  const [fiche] = reservation.customerId
+    ? await dbx
+        .select({ email: schema.customers.email, phone: schema.customers.phone })
+        .from(schema.customers)
+        .where(
+          and(eq(schema.customers.id, reservation.customerId), eq(schema.customers.organizationId, p.s.organizationId)),
+        )
+    : [];
+  const sameEmail = !!fiche?.email && normalizeEmailLikeDb(fiche.email) === normalizeEmailLikeDb(d.email);
+  const samePhone = !!fiche?.phone && normalizePhoneLikeDb(fiche.phone) === normalizePhoneLikeDb(d.phone);
+  const email = d.consentEmail && !!d.email && sameEmail,
+    whatsapp = d.consentWhatsapp && samePhone;
   if ((email || whatsapp) && reservation.customerId) {
     await dbx
       .update(schema.customers)

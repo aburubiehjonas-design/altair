@@ -50,7 +50,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
 
   await step("mot de passe erroné refusé avec message", async () => {
     const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
-    await page.getByText("Identifiant ou mot de passe incorrect.").waitFor();
+    await page.getByText("Identifiant ou mot de passe incorrect, ou trop d").waitFor();
     await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
     await page.waitForURL(BASE + "/mot-de-passe-oublie");
     await page.locator("#email").fill("personne@exemple.invalid");
