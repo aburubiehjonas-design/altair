@@ -26,6 +26,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.537.0",
+    date: "2026-12-17",
+    title: "Confidentialité : ce qu'ALTAIR fait des données Google",
+    highlights: [
+      {
+        text: "La politique de confidentialité explique ce qu'ALTAIR lit sur votre fiche Google quand vous la reliez, ce qu'il en fait, et ce qu'il ne fait jamais (ni revente, ni publicité). C'est ce que Google demande pour valider l'application ALTAIR.",
+        href: "/confidentialite#donnees-google",
+      },
+    ],
+  },
+  {
     version: "0.536.0",
     date: "2026-12-17",
     title: "Connexion encore mieux protégée",
