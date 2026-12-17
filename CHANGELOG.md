@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.552.0] — 18/12/2026 — Audit 60 métiers, lot 2 : arrivée de 20 restaurants
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 2 ; Jonas, 18/12 : « Lance tout les lots… tu met direct tout en ligne »)
+- **A-03** (partiel) : un restaurant inscrit depuis moins de 7 jours peut envoyer 20 e-mails par heure et 60 par jour par la boîte ALTAIR (au lieu de 5 et 10) : une équipe de 20 reçoit ses invitations le premier jour. La limite de 450 par jour pour toute la plateforme (Gmail) reste : un service d'envoi depuis altair.paris demande un compte que seul le porteur peut ouvrir.
+- **A-23** : l'inscription ne montre plus que les champs obligatoires ; les informations facultatives de la société, le code APE et la convention collective sont repliées (toujours remplies par le SIRET).
+- **A-27** : la page Assistance explique pourquoi les stores affichent l'éditeur « KLENCIO » (compte développeur d'AJM).
+- Aucune migration. K-571.
+
 ## [0.551.0] — 18/12/2026 — Audit 60 métiers, lot 1 : exploitation
 
 ### Corrigé (audit « 60 métiers et 25 concurrents » du 17/12/2026, lot 1 ; Jonas, 18/12 : « commence »)

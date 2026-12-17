@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.552.0",
+    date: "2026-12-18",
+    title: "Inscription plus courte",
+    highlights: [
+      { text: "L'inscription ne montre que l'essentiel : le reste se remplit avec le SIRET." },
+      { text: "Un nouveau restaurant peut inviter toute son équipe dès le premier jour." },
+    ],
+  },
+  {
     version: "0.551.0",
     date: "2026-12-18",
     title: "Sécurité : moins de détails publics",
