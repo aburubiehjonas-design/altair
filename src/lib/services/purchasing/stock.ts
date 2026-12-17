@@ -871,7 +871,14 @@ export async function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = def
         .where(eq(schema.recipeLines.organizationId, ctx.organizationId))
         .orderBy(asc(schema.recipeLines.position))
     : [];
-  return recipes.map((r) => ({ recipe: r, lines: lines.filter((l) => l.recipeId === r.id) }));
+  // HACCP-10 : lignes regroupées en une passe (plus de filtre par fiche, coût linéaire).
+  const byRecipe = new Map<string, (typeof lines)[number][]>();
+  for (const l of lines) {
+    const list = byRecipe.get(l.recipeId);
+    if (list) list.push(l);
+    else byRecipe.set(l.recipeId, [l]);
+  }
+  return recipes.map((r) => ({ recipe: r, lines: byRecipe.get(r.id) ?? [] }));
 }
 const loadRecipeGraph = loadRecipeGraphUnchecked;
 

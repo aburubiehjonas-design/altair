@@ -111,12 +111,14 @@ export default async function SensorsPage({
               <Download className="h-4 w-4" aria-hidden />
               Exporter les relevés (CSV)
             </a>
-            <Link
-              href={`/haccp/dossier?e=${est.id}`}
-              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-            >
-              Dossier HACCP en PDF
-            </Link>
+            {!s.tablet && (
+              <Link
+                href={`/haccp/dossier?e=${est.id}`}
+                className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              >
+                Dossier HACCP en PDF
+              </Link>
+            )}
             <Link
               href="/notifications/preferences"
               className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"

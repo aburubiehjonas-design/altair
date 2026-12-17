@@ -1,4 +1,5 @@
 "use client";
+import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { useActionState, useState } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
@@ -104,6 +105,7 @@ export function ChecklistFillForm({
                 capture="environment"
                 aria-label={`Photo : ${label}`}
                 className="max-w-40 text-xs"
+                onChange={(e) => void shrinkInputPhoto(e.currentTarget)}
               />
             </label>
             {answers[i] === "non" && (
