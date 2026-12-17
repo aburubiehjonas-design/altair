@@ -29,6 +29,7 @@ import {
   type FieldChange,
 } from "@/lib/groups/club";
 import { Money } from "@/lib/finance";
+import { readClubSheet, SHEET_FIELDS, type ClubSheet } from "@/lib/groups/club-pdf";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -118,6 +119,23 @@ export interface GroupApplySummary {
 }
 
 /**
+ * Complète une lecture du planning du Club avec la fiche PDF : la fiche reçue à cette lecture l'emporte ; sinon les
+ * champs de la fiche déjà lue sont gardés (le planning du Club ne les donne pas, ce n'est pas un changement).
+ */
+function withSheet(read: ClubGroup, before: ClubGroup | null, sheet: ClubSheet | null): ClubGroup {
+  const merged: Record<string, unknown> = { ...read };
+  for (const k of SHEET_FIELDS) {
+    if (sheet && k in sheet) merged[k] = sheet[k];
+    else {
+      const v = read[k];
+      const empty = v === null || v === 0 || (Array.isArray(v) && v.length === 0);
+      if (empty && before) merged[k] = before[k];
+    }
+  }
+  return clubGroupSchema.parse(merged);
+}
+
+/**
  * Verse une lecture du Club (compte ou fiche PDF) dans ALTAIR. Idempotent : relire la même chose ne change rien.
  * Les fiches PDF éventuelles sont rangées sur le groupe de même référence.
  */
@@ -132,6 +150,13 @@ export async function applyClubGroups(
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const out: GroupApplySummary = { created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: [] };
+  // Fiches PDF reçues : menu, tarif, TVA, divers, infos lus dedans (une fiche illisible ne bloque rien).
+  const sheets = new Map<string, ClubSheet>();
+  for (const f of input.pdfs ?? []) {
+    if (f.bytes.byteLength > 5 * 1024 * 1024) continue;
+    const sheet = await readClubSheet(f.bytes);
+    if (sheet) sheets.set(f.externalRef, sheet);
+  }
   for (const raw of input.groups) {
     const p = clubGroupSchema.safeParse(raw);
     if (!p.success) {
@@ -141,7 +166,7 @@ export async function applyClubGroups(
       });
       continue;
     }
-    const g = p.data;
+    const read = p.data;
     await dbx.transaction(async (tx) => {
       const [ex] = await tx
         .select()
@@ -151,11 +176,21 @@ export async function applyClubGroups(
             eq(G.organizationId, ctx.organizationId),
             eq(G.establishmentId, establishmentId),
             eq(G.source, CLUB_PROVIDER),
-            eq(G.externalRef, g.externalRef),
+            eq(G.externalRef, read.externalRef),
           ),
         )
         .for("update");
-      const plan = planGroup(ex ? toPivot(ex) : null, g);
+      let before = ex ? toPivot(ex) : null;
+      // Fiche déjà gardée mais jamais lue (groupes reçus avant la lecture des fiches) : lue une fois, sans historique.
+      if (ex?.pdf && before && before.menuTitle === null && before.menu === null && before.pricePerPax === null) {
+        const old = await readClubSheet(ex.pdf);
+        if (old) {
+          before = clubGroupSchema.parse({ ...before, ...old });
+          await tx.update(G).set(columns(before)).where(eq(G.id, ex.id));
+        }
+      }
+      const g = withSheet(read, before, sheets.get(read.externalRef) ?? null);
+      const plan = planGroup(before, g);
       if (plan.kind === "unchanged") {
         await tx.update(G).set({ lastSeenAt: now }).where(eq(G.id, ex!.id));
         out.unchanged++;

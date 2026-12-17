@@ -1723,6 +1723,13 @@
       "when": 1797499565740,
       "tag": "0247_retrait_poles_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1797514661804,
+      "tag": "0248_gerants_groupe_admin",
+      "breakpoints": true
     }
   ]
 }

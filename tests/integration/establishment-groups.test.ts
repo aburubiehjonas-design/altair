@@ -75,8 +75,8 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     gerant = u!.id;
     const mx = await membership(gerant, X.org.id),
       my = await membership(gerant, Y.org.id);
-    expect(mx).toMatchObject({ role: "director", allEstablishments: false, viaGroup: true });
-    expect(my).toMatchObject({ role: "director", allEstablishments: false, viaGroup: true });
+    expect(mx).toMatchObject({ role: "admin", allEstablishments: false, viaGroup: true });
+    expect(my).toMatchObject({ role: "admin", allEstablishments: false, viaGroup: true });
     expect(await linked(mx!.id)).toEqual([x1]);
     expect((await loadAccessContext(gerant, X.org.id))?.establishmentIds).toEqual([x1]);
     const [g] = await listEstablishmentGroups(A.userId);
@@ -94,6 +94,15 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     await setGroupEstablishments(A.userId, groupId, [x1, x2, y1], META);
   });
 
+  it("un gérant ajouté en Directeur (avant la v0.534) repasse Administrateur au prochain recalcul", async () => {
+    const mx = await membership(gerant, X.org.id);
+    await db.update(schema.memberships).set({ role: "director" }).where(eq(schema.memberships.id, mx!.id));
+    await setGroupEstablishments(A.userId, groupId, [x1, x2, y1], META);
+    expect(await membership(gerant, X.org.id)).toMatchObject({ role: "admin", viaGroup: true });
+    const ids = (await loadAccessContext(gerant, X.org.id))?.establishmentIds ?? [];
+    expect([...ids].sort()).toEqual([x1, x2].sort());
+  });
+
   it("un accès donné par le restaurant lui-même n'est jamais touché par le groupe", async () => {
     const r = await addGroupManager(
       A.userId,
@@ -107,7 +116,7 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     );
     expect(r.created).toBe(false);
     expect(await membership(Y.userId, Y.org.id)).toMatchObject({ role: "owner", viaGroup: false });
-    expect(await membership(Y.userId, X.org.id)).toMatchObject({ role: "director", viaGroup: true });
+    expect(await membership(Y.userId, X.org.id)).toMatchObject({ role: "admin", viaGroup: true });
     await removeGroupManager(A.userId, groupId, Y.userId, META);
     expect(await membership(Y.userId, X.org.id)).toBeUndefined();
     expect(await membership(Y.userId, Y.org.id)).toMatchObject({ role: "owner" });

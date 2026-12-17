@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.535.0",
+    date: "2026-12-17",
+    title: "Groupes du Club : le menu et la TVA dans ALTAIR",
+    highlights: [
+      {
+        text: "Fiche du groupe : la formule, le menu plat par plat, les infos et les créneaux d'arrivée sont recopiés depuis la fiche PDF du Club. La direction voit aussi le prix, la TVA 10 % et 20 % et le montant HT.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.534.0",
+    date: "2026-12-17",
+    title: "Le gérant d'un groupe devient Administrateur",
+    highlights: [
+      {
+        text: "Le gérant d'un groupe d'établissements a le rôle Administrateur (et non plus Directeur) dans chaque restaurant coché du groupe : il gère aussi les équipes, les accès et les réglages, toujours limité aux établissements du groupe. Les gérants déjà ajoutés passent Administrateur tout seuls.",
+      },
+    ],
+  },
+  {
     version: "0.532.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : un espace rangé pour le fondateur",
