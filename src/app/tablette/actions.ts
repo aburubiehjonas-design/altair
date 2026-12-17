@@ -9,8 +9,10 @@ import {
   setTabletCookie,
   tabletCookieName,
   TABLET_COOKIE,
+  takePushDeviceCookie,
 } from "@/lib/auth/session";
-import { logout } from "@/lib/services/core/auth";
+import { getSession, logout } from "@/lib/services/core/auth";
+import { forgetNativeDevice } from "@/lib/services/core/notification-center";
 import {
   TABLET_HOME,
   TABLET_MODES,
@@ -37,7 +39,11 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
   }
   // Aucun compte de gérant ne reste ouvert sur la tablette.
   const session = await readSessionToken();
+  const pushDevice = await takePushDeviceCookie();
   if (session) {
+    // Le téléphone devient un appareil partagé : le jeton de notification du compte fermé est oublié (APP-05).
+    const current = pushDevice ? await getSession(session) : null;
+    if (current) await forgetNativeDevice(pushDevice!, current.user.id);
     await logout(session);
     await clearSessionCookie();
   }

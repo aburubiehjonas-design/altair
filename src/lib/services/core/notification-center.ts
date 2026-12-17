@@ -675,6 +675,32 @@ export async function removePushSubscription(ctx: AccessContext, id: string, dbx
   });
 }
 
+/**
+ * Jeton de notification d'une application des stores oublié à la déconnexion ou à l'appairage du téléphone en tablette
+ * (APP-05, v0.539) : le téléphone ne doit plus recevoir les notifications du compte qui l'a quitté. Seule la ligne de ce
+ * téléphone (témoin posé à l'enregistrement du jeton) et de cette personne est retirée ; aucune erreur si elle n'existe plus.
+ */
+export async function forgetNativeDevice(id: string, userId: string, dbx: DB = defaultDb): Promise<boolean> {
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(userId)) return false;
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .delete(S)
+      .where(and(eq(S.id, id), eq(S.userId, userId)))
+      .returning({ id: S.id, organizationId: S.organizationId, label: S.label });
+    if (!r) return false;
+    await writeAudit(tx, {
+      organizationId: r.organizationId,
+      userId,
+      action: "notification.device_remove",
+      entityType: "push_subscription",
+      entityId: r.id,
+      before: { label: r.label },
+      after: { motif: "deconnexion" },
+    });
+    return true;
+  });
+}
+
 /** Notification d'essai envoyée à soi-même sur tous ses canaux activés. */
 export async function sendTestNotification(ctx: AccessContext, dbx: DB = defaultDb) {
   const r = await dbx.transaction(async (tx) => {

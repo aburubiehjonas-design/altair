@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getSession, login, logout } from "@/lib/services/core/auth";
+import { forgetNativeDevice } from "@/lib/services/core/notification-center";
 import { endAssistance } from "@/lib/services/platform/platform-admin";
 import { completeMfaLogin } from "@/lib/services/account/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform/platform";
@@ -19,6 +20,7 @@ import {
   setDeviceCookie,
   setMfaCookie,
   setSessionCookie,
+  takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/account/login-devices";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
@@ -164,6 +166,12 @@ export async function cancelMfaAction() {
  */
 export async function logoutAction(form?: FormData) {
   const token = await readSessionToken();
+  // Téléphone qui quitte le compte : plus aucune notification de ce compte (APP-05).
+  const pushDevice = await takePushDeviceCookie();
+  if (token && pushDevice) {
+    const current = await getSession(token);
+    if (current) await forgetNativeDevice(pushDevice, current.user.id);
+  }
   if (token) {
     const admin = await endAssistance(token, { ip: (await requestMeta()).ip });
     if (admin) {

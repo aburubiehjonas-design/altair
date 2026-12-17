@@ -137,7 +137,7 @@ export const FILE_SYNC_MAX = 40;
 /** Téléchargement d'un fichier de facture : octets, ou null si refusé ou trop lourd. */
 export type FileFetcher = (url: string) => Promise<Uint8Array | null>;
 
-function defaultFileFetcher(): FileFetcher {
+export function defaultFileFetcher(): FileFetcher {
   if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") return mockInvoiceFile;
   return async (url) => {
     // Les liens Pennylane peuvent rediriger vers un stockage : chaque saut est revérifié (3 au plus).

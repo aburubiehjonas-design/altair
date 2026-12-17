@@ -144,10 +144,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
         await p.goto(BASE + "/achats/mercuriales");
         await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
         // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
+        // v0.539 (ACH-01/02) : plus de « Page introuvable » : la page la plus proche du compte, avec un message.
         for (const path of ["/stocks", "/stocks/seuils"]) {
           await p.goto(BASE + path);
-          await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+          await p.waitForURL(BASE + "/stocks/inventaires?reservee=1");
+          await p.getByText("Cette page est réservée à l'administration ALTAIR.").waitFor();
         }
+        await p.goto(BASE + "/achats/factures/nouvelle");
+        await p.waitForURL(BASE + "/achats/avoirs?reservee=1");
         // v0.297 : « /achats » (tableau de bord, page de départ des icônes installées avant) conduit un restaurant à l'accueil du module.
         await p.goto(BASE + "/achats");
         await p.waitForURL(BASE + "/achats/accueil");

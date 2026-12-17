@@ -8,6 +8,7 @@ import { inviteMember } from "@/lib/services/account/members";
 import {
   NotificationError,
   deliverPendingPush,
+  forgetNativeDevice,
   dispatchNotification,
   getPreferences,
   listDeliveries,
@@ -253,8 +254,19 @@ describe("centre de notifications", () => {
     ]);
     expect(sentNativeLog[0]!.payload).toMatchObject({ title: "Relevé en retard", href: "/haccp", tag: "hygiene" });
     // Téléphone partagé : le jeton passe au gérant qui se connecte ensuite.
-    await saveNativePushSubscription(A.ctx, { platform: "android", token: fcm, app: "planning" });
+    const shared = await saveNativePushSubscription(A.ctx, { platform: "android", token: fcm, app: "planning" });
     expect((await getPreferences(staff)).devices).toHaveLength(1);
+    // Déconnexion du gérant sur ce téléphone (APP-05) : son jeton est oublié, jamais celui d'une autre personne.
+    expect(await forgetNativeDevice(shared, staff.userId)).toBe(false);
+    expect(await forgetNativeDevice(shared, A.ctx.userId)).toBe(true);
+    expect(await forgetNativeDevice(shared, A.ctx.userId)).toBe(false);
+    expect(await forgetNativeDevice("pas-un-id", A.ctx.userId)).toBe(false);
+    expect((await getPreferences(A.ctx)).devices).toHaveLength(0);
+    const [trace] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, shared), eq(schema.auditLog.action, "notification.device_remove")));
+    expect(trace!.userId).toBe(A.ctx.userId);
     await db.delete(schema.pushSubscriptions);
   });
 

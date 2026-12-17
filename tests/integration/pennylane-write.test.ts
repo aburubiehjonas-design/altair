@@ -24,7 +24,7 @@ const fake: Fetcher = async (url, init) => {
   if (path === "/me")
     return res(200, JSON.stringify({ user: { first_name: "T" }, company: { id: 3, name: "Bistrot SAS" } }));
   if (init.method === "PUT") {
-    puts.push({ path, body: JSON.parse(init.body!) });
+    puts.push({ path, body: JSON.parse(String(init.body)) });
     return res(answer, answer === 200 ? "{}" : "");
   }
   return res(403);
