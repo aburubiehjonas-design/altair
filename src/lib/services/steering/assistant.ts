@@ -154,7 +154,7 @@ const TOOLS: AiTool[] = [
   {
     name: "rapport_de_gestion",
     description:
-      "Chiffres d'une période calculés par ALTAIR : ventes HT/TTC, couverts, panier moyen, charges, résultat estimé, marge, food cost, labor cost, prime cost (comparés à la période précédente), trésorerie, devis, échéances. Chaque valeur porte son statut (réelle, estimée, prévisionnelle, manquante). Période d'un an au plus.",
+      "Chiffres d'une période calculés par ALTAIR : ventes HT/TTC, couverts, panier moyen, charges, résultat estimé, marge, coût nourriture, coût du personnel, prime cost (comparés à la période précédente), trésorerie, devis, échéances. Chaque valeur porte son statut (réelle, estimée, prévisionnelle, manquante). Période d'un an au plus.",
     strict: true,
     input_schema: {
       type: "object",
@@ -273,7 +273,7 @@ const TOOLS: AiTool[] = [
   {
     name: "budget_du_mois",
     description:
-      "Objectifs du mois (budget saisi par la direction) comparés au réalisé estimé à date : CA HT, couverts, charges, food cost, beverage cost, labor cost ; taux d'atteinte, écart en points, jours écoulés et restants. Mois au format AAAA-MM, pas après le mois en cours.",
+      "Objectifs du mois (budget saisi par la direction) comparés au réalisé estimé à date : CA HT, couverts, charges, coût nourriture, coût boissons, coût du personnel ; taux d'atteinte, écart en points, jours écoulés et restants. Mois au format AAAA-MM, pas après le mois en cours.",
     strict: true,
     input_schema: {
       type: "object",

@@ -567,14 +567,16 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     unit: "percent",
     status: input.threshold ? "estimated" : "missing",
     reliability: input.threshold ? "medium" : "none",
-    formula: "Seuil saisi dans les paramètres de masse salariale, sinon objectif labor cost du budget du mois",
+    formula: "Seuil saisi dans les paramètres de masse salariale, sinon objectif coût du personnel du budget du mois",
     sources: [
-      input.threshold?.source === "budget" ? "Budget du mois (objectif labor cost)" : "Paramètres de masse salariale",
+      input.threshold?.source === "budget"
+        ? "Budget du mois (objectif coût du personnel)"
+        : "Paramètres de masse salariale",
     ],
     evidence: [],
     warnings: input.threshold
       ? []
-      : ["Aucun seuil ni objectif labor cost au budget : aucune alerte (ALTAIR n'invente pas de seuil)."],
+      : ["Aucun seuil ni objectif coût du personnel au budget : aucune alerte (ALTAIR n'invente pas de seuil)."],
   };
   const xT = toAmounts(X);
   const primes = extras.filter((x) => x.kind === "prime").length,

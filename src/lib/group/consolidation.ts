@@ -21,7 +21,7 @@ export const FINANCE_KPIS = [
   { key: "averageTicketTtc", short: "Ticket moyen", lowerIsBetter: false },
   { key: "grossMarginRate", short: "Marge brute", lowerIsBetter: false },
   { key: "operatingMargin", short: "Marge opérationnelle", lowerIsBetter: false },
-  { key: "foodCostRatio", short: "Food cost", lowerIsBetter: true },
+  { key: "foodCostRatio", short: "Coût nourriture", lowerIsBetter: true },
   { key: "laborCostRatio", short: "Masse salariale / CA", lowerIsBetter: true },
 ] as const;
 export type FinanceKpi = (typeof FINANCE_KPIS)[number]["key"];

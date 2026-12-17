@@ -92,7 +92,13 @@ export const TRIGGERS = [
     group: "finance",
     once: false,
   },
-  { code: "food_cost", label: "Food cost au-dessus de l'objectif", source: "calcul", group: "finance", once: false },
+  {
+    code: "food_cost",
+    label: "Coût nourriture au-dessus de l'objectif",
+    source: "calcul",
+    group: "finance",
+    once: false,
+  },
   {
     code: "ecart_stock",
     label: "Écart de stock inexpliqué (entre deux inventaires)",

@@ -176,8 +176,8 @@ function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, prevTota
     value,
     status: value === null ? "missing" : total.profitAfterTax.status,
     reliability: value === null ? "none" : total.profitAfterTax.reliability,
-    formula:
-      "Bénéfice avant impôt − impôt sur les sociétés estimé (taux de l'exercice : 15 % jusqu'à 42 500 €, puis 25 %)",
+    // FIN-09 : la formule suit les réglages réels de la société (taux personnalisés, société non soumise à l'IS).
+    formula: `Bénéfice avant impôt − ${total.tax.formula.charAt(0).toLowerCase()}${total.tax.formula.slice(1)}`,
   };
   const sh =
     value !== null && revenue?.value && !Money.of(revenue.value).isZero()
@@ -209,13 +209,16 @@ function briefOf(
   if (ca?.value) {
     const d = caPrev ? profitDelta(ca, caPrev) : null;
     out.push(
-      `Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})` : ""}.`,
+      `Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? (Money.of(d.amount).isZero() ? `, autant qu'en ${prev.label}` : `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})`) : ""}.`,
     );
   }
   const pr = card(cur, "profit")?.amount;
   if (pr?.value)
     out.push(
-      `Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`,
+      // FIN-10 : une perte s'écrit comme une perte.
+      Money.of(pr.value).isNegative()
+        ? `Perte de ${eur(Money.of(pr.value).negate().toFixed())} avant impôt.`
+        : `Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`,
     );
   const costs = ["payroll", "purchases"].map((k) => card(cur, k)).filter((c) => c?.share?.value);
   const top = costs.sort((a, b) => Number(b!.share!.value) - Number(a!.share!.value))[0];
@@ -224,7 +227,8 @@ function briefOf(
       `Votre plus gros poste : ${top.amount.label.toLowerCase()}, ${top.share!.value!.replace(".", ",")} % du CA.`,
     );
   const food = card(cur, "food");
-  if (food?.share?.value) out.push(`Food cost : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
+  if (food?.share?.value)
+    out.push(`Coût nourriture : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
   return out.slice(0, 4);
 }
 

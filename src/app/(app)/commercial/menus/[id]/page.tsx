@@ -62,7 +62,7 @@ export default async function EditSetMenuPage({ params }: { params: Promise<{ id
               </p>
             </div>
             <div>
-              <p className="text-xs text-muted">Food cost (meilleur / pire cas)</p>
+              <p className="text-xs text-muted">Coût nourriture (meilleur / pire cas)</p>
               <p className="num text-lg font-semibold">
                 {c.costing.foodCostWorstPct && !c.costing.priceHt.isZero() ? (
                   <Badge tone={new D(c.costing.foodCostWorstPct).gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>

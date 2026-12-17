@@ -63,9 +63,9 @@ export const budgetSchema = z.object({
     .refine((v) => v === null || /^\d{1,7}$/.test(v), "Couverts : nombre entier")
     .transform((v) => (v === null ? null : Number(v))),
   chargesHt: amount("Charges HT"),
-  foodCostPct: pct("Food cost"),
-  beverageCostPct: pct("Beverage cost"),
-  laborCostPct: pct("Labor cost"),
+  foodCostPct: pct("Coût nourriture"),
+  beverageCostPct: pct("Coût boissons"),
+  laborCostPct: pct("Coût du personnel"),
 });
 export type BudgetInput = z.input<typeof budgetSchema>;
 
@@ -297,9 +297,9 @@ export async function budgetVsActual(
     volume("revenueHt", "Chiffre d'affaires HT", "EUR", r.revenueHt, false),
     volume("covers", "Couverts", "count", r.covers, false),
     volume("chargesHt", "Charges d'exploitation HT", "EUR", r.chargesHt, true),
-    ratio("foodCostPct", "Food cost", r.foodCostRatio),
-    ratio("beverageCostPct", "Beverage cost", r.beverageCostRatio),
-    ratio("laborCostPct", "Labor cost", r.laborCostRatio),
+    ratio("foodCostPct", "Coût nourriture", r.foodCostRatio),
+    ratio("beverageCostPct", "Coût boissons", r.beverageCostRatio),
+    ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
   return {
     month,

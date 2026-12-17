@@ -48,7 +48,7 @@ export const REPORT_INDICATORS: readonly ReportIndicator[] = [
   },
   {
     key: "foodCostRatio",
-    label: "Food cost (%)",
+    label: "Coût nourriture (%)",
     section: "resultat",
     sensitive: true,
     numeric: true,
@@ -64,7 +64,7 @@ export const REPORT_INDICATORS: readonly ReportIndicator[] = [
   },
   {
     key: "primeCostRatio",
-    label: "Prime cost (%)",
+    label: "Coûts principaux (%)",
     section: "resultat",
     sensitive: true,
     numeric: true,

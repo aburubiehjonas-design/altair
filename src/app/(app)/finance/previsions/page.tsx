@@ -61,7 +61,7 @@ const LEVERS: { key: keyof SimulationLevers; param: string; label: string; hint:
   {
     key: "foodCostPct",
     param: "f",
-    label: "Food cost visé (%)",
+    label: "Coût nourriture visé (%)",
     hint: "aliments + boissons ÷ CA HT",
     placeholder: "inchangé",
   },
@@ -551,7 +551,7 @@ export default async function PrevisionsPage({
         </div>
         <p className="mt-2 text-xs text-muted">
           Hypothèses : une hausse de prix ne change pas le coût matière ; une hausse de couverts l&apos;augmente en
-          proportion ; un food cost visé remplace ce calcul. Simulation de gestion, pas un résultat comptable.
+          proportion ; un coût nourriture visé remplace ce calcul. Simulation de gestion, pas un résultat comptable.
         </p>
       </Card>
     </>

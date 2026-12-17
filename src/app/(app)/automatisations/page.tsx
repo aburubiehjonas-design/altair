@@ -152,7 +152,8 @@ function RuleFields({
               placeholder="Ex. 32,5"
             />
             <p className="mt-1 text-xs text-muted">
-              Masse salariale (sinon le seuil de la paie ou du budget) ; food cost (sinon l&apos;objectif du budget).
+              Masse salariale (sinon le seuil de la paie ou du budget) ; coût nourriture (sinon l&apos;objectif du
+              budget).
             </p>
           </div>
           <div className="min-w-0">
