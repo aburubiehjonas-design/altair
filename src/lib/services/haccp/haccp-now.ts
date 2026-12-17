@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { cleaningDue } from "@/lib/haccp/rules";
+import { cleaningDueNow } from "@/lib/haccp/rules";
 import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
 import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
 import { parisHHMM } from "@/lib/team/clock";
@@ -324,7 +324,8 @@ async function computeNow(
     CR = schema.checklistRuns,
     RC = schema.receptionControls,
     PO = schema.purchaseOrders;
-  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl]] = await Promise.all([
+  const SH = schema.shifts;
+  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl], [evening]] = await Promise.all([
     readSettings(dbx, establishmentId),
     openOnDay(dbx, establishmentId, today),
     dbx
@@ -359,9 +360,9 @@ async function computeNow(
         freq: T.frequency,
         dueBy: T.dueBy,
         method: T.method,
-        lastDay: sql<
+        lastAt: sql<
           string | null
-        >`(select max((c.done_at AT TIME ZONE 'Europe/Paris')::date)::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
+        >`(select to_char(max(c.done_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD HH24:MI') from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
       })
       .from(T)
       .innerJoin(Z, eq(Z.id, T.zoneId))
@@ -409,6 +410,18 @@ async function computeNow(
           sql`${dayOf(RC.receivedAt)} = ${today}::date`,
         ),
       ),
+    // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).
+    dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(SH)
+      .where(
+        and(
+          eq(SH.organizationId, organizationId),
+          eq(SH.establishmentId, establishmentId),
+          eq(SH.date, today),
+          sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
+        ),
+      ),
   ]);
   const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
   const list = buildNowList({
@@ -418,7 +431,7 @@ async function computeNow(
     defaultDueBy: settings.defaultDueBy,
     equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
     cleaning: tasks
-      .filter((t) => cleaningDue(t.freq, t.lastDay, today))
+      .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, Number(evening?.n ?? 0) > 0))
       .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method })),
     checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),
     deliveries: { expected: Number(deliv?.n ?? 0), controlled: Number(ctrl?.n ?? 0) },
@@ -426,7 +439,7 @@ async function computeNow(
   // H-23 : ce qui est déjà fait aujourd'hui (écran « Tout est fait »).
   const doneToday =
     readings.reduce((n, r) => n + Number(r.n), 0) +
-    tasks.filter((t) => t.lastDay === today).length +
+    tasks.filter((t) => t.lastAt?.slice(0, 10) === today).length +
     templates.filter((t) => Number(t.done) > 0).length +
     Number(ctrl?.n ?? 0);
   return { open, settings, tasks: list, nowHHMM, doneToday };

@@ -212,6 +212,31 @@ export function cleaningDue(frequency: string, lastDay: string | null, today: st
 }
 
 /**
+ * « Après chaque service » (HACCP-03, v0.546) : un passage pour le midi et un pour le soir. Un passage fait avant
+ * `SERVICE_SPLIT` couvre le midi ; s'il y a un service du soir (quelqu'un au planning après 18 h), un nouveau passage est
+ * demandé à partir de `SERVICE_SPLIT`. `lastAt` : dernier passage « AAAA-MM-JJ HH:MM » à Paris.
+ */
+export const SERVICE_SPLIT = "17:00";
+export function cleaningDueNow(
+  frequency: string,
+  lastAt: string | null,
+  today: string,
+  nowHHMM: string,
+  eveningService: boolean,
+): boolean {
+  const lastDay = lastAt ? lastAt.slice(0, 10) : null;
+  if (
+    frequency === "service" &&
+    eveningService &&
+    nowHHMM >= SERVICE_SPLIT &&
+    lastDay === today &&
+    lastAt!.slice(11, 16) < SERVICE_SPLIT
+  )
+    return true;
+  return cleaningDue(frequency, lastDay, today);
+}
+
+/**
  * Huile de friture : composés polaires ≤ 25 % (limite réglementaire de dégradation des huiles), température de friture ≤ 180 °C
  * (recommandation des services de contrôle, pas un seuil fixé par un texte).
  */
