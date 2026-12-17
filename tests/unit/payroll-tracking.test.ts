@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { computePayrollTracking, type ActualRow, type ChargeRateVersion, type PlannedRow } from "@/lib/finance";
+import {
+  computePayrollEstimate,
+  computePayrollTracking,
+  type ActualRow,
+  type ChargeRateVersion,
+  type PlannedRow,
+} from "@/lib/finance";
 
 // Données fictives uniquement.
 const E = "est-a";
@@ -46,6 +52,8 @@ const run = (
     salesByDay: new Map(),
     threshold: null,
     pendingClock: 0,
+    // Montants ci-dessous hors provision de congés payés (testée à part, FIN-06).
+    paidLeavePct: "0",
     isDemo: false,
     now,
     ...extra,
@@ -215,16 +223,81 @@ describe("FIN-PAYROLL-014 : primes et avantages en nature", () => {
     const t = run([pl("2026-11-02", 420)], [ac("2026-11-02", 420)], {
       extras: [x("2026-11-02", "9", "repas"), x("2026-11-06", "100")],
     });
-    // Lundi : 84 + 9 = 93 × 1,4 = 130,20 ; vendredi (à venir) : prime 140 au prévu seulement.
-    expect(t.actualLoaded.value).toBe("130.20");
-    expect(t.plannedLoaded.value).toBe("270.20");
+    // Lundi : 84 × 1,4 = 117,60 + repas : cotisations patronales seules (9 × 0,4 = 3,60, FIN-06) = 121,20 ;
+    // vendredi (à venir) : prime 140 au prévu seulement.
+    expect(t.actualLoaded.value).toBe("121.20");
+    expect(t.actualGross.value).toBe("84.00");
+    expect(t.plannedLoaded.value).toBe("261.20");
     expect(t.variance.value).toBe("0.00");
-    expect(t.projection.value).toBe("270.20");
-    expect(t.extras.value).toBe("152.60");
+    expect(t.projection.value).toBe("261.20");
+    expect(t.extras.value).toBe("143.60");
     expect(t.days.find((d) => d.date === "2026-11-06")!.planned).toMatchObject({ minutes: 0, loaded: "140.00" });
     const raw = run([], [], { versions: [], extras: [x("2026-11-02", "100")] });
     expect(raw.extras.value).toBeNull();
     expect(raw.actualGross.value).toBe("100.00");
     expect(run([], []).extras.value).toBeNull();
+  });
+});
+
+describe("FIN-06 : une seule masse salariale", () => {
+  it("le réel de Masse salariale égale la masse salariale estimée de Mon argent et Bénéfice (congés payés, primes, repas)", () => {
+    const days = ["2026-11-02", "2026-11-03"].flatMap((date) =>
+      ["eva", "max"].map((employeeId) => ({ date, employeeId })),
+    );
+    const extras = [
+      {
+        establishmentId: E,
+        employeeId: "eva",
+        team: "Salle",
+        date: "2026-11-02",
+        kind: "prime" as const,
+        gross: "100",
+      },
+      { establishmentId: E, employeeId: "max", team: "Salle", date: "2026-11-03", kind: "repas" as const, gross: "9" },
+    ];
+    const t = computePayrollTracking({
+      period: { from: "2026-11-02", to: "2026-11-03" },
+      today,
+      planned: [],
+      actual: days.map((d) => ac(d.date, 420, { employeeId: d.employeeId })),
+      versions: [v("2026-01-01", "40")],
+      salesByDay: new Map(),
+      threshold: null,
+      pendingClock: 0,
+      extras,
+      isDemo: false,
+      now,
+    });
+    const e = computePayrollEstimate({
+      period: { from: "2026-11-02", to: "2026-11-03" },
+      establishmentIds: [E],
+      days: days.map((d) => ({
+        establishmentId: E,
+        employeeId: d.employeeId,
+        date: d.date,
+        minutes: 420,
+        method: "validated" as const,
+        rate: "12",
+        rateMethod: "hourly" as const,
+        contractWeeklyMinutes: null,
+      })),
+      bonuses: extras.map((x) => ({
+        establishmentId: E,
+        employeeId: x.employeeId,
+        date: x.date,
+        amountGross: x.gross,
+        kind: x.kind,
+      })),
+      versions: [v("2026-01-01", "40")],
+      payrollCharges: [],
+      notes: [],
+      withDetail: false,
+      isDemo: false,
+      now,
+    });
+    // 28 h × 12 = 336 + prime 100 = 436 ; + 10 % de congés payés = 479,60 ; × 1,4 = 671,44 ; + repas 9 × 0,4 = 3,60.
+    expect(t.actualLoaded.value).toBe("675.04");
+    expect(e.loadedHt.value).toBe(t.actualLoaded.value);
+    expect(t.actualLoaded.warnings.join(" ")).toMatch(/provision de congés payés de 10 %/);
   });
 });

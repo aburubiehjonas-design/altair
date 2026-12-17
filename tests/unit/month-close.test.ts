@@ -78,6 +78,20 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     expect(c[3]!.detail).toContain("Max le 30/11");
     expect(c[3]!.href).toBe("/equipe/x?onglet=contrats");
   });
+  it("une arrivée sans départ bloque l'envoi (RH-16)", () => {
+    const c = monthChecks({
+      ...base,
+      incompleteClock: [
+        { name: "Eva", days: ["2026-11-12", "2026-11-14"] },
+        { name: "Léo", days: [] },
+      ],
+    });
+    expect(c.map((x) => x.key)).toEqual(["pointage-incomplet"]);
+    expect(c[0]!.severity).toBe("rouge");
+    expect(c[0]!.detail).toContain("Eva (12/11, 14/11)");
+    expect(c[0]!.detail).not.toContain("Léo");
+    expect(c[0]!.href).toBe("/pointeuse/emargement?e=e1");
+  });
 });
 
 describe("fin de mois : dates", () => {

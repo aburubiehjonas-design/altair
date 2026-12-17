@@ -10,7 +10,16 @@ import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { buildSessions, parisHHMM, serviceDay, allowedNext, type ClockKind, type ClockSession } from "@/lib/team/clock";
+import {
+  buildSessions,
+  parisHHMM,
+  serviceDay,
+  allowedNext,
+  punchDayCandidates,
+  resolvePunchDay,
+  type ClockKind,
+  type ClockSession,
+} from "@/lib/team/clock";
 import {
   assignSessions,
   emargementStatus,
@@ -95,7 +104,7 @@ export async function kioskBoard(
         and(
           eq(schema.clockEvents.organizationId, ctx.organizationId),
           eq(schema.clockEvents.establishmentId, establishmentId),
-          eq(schema.clockEvents.day, day),
+          inArray(schema.clockEvents.day, [...new Set([day, ...punchDayCandidates(now)])]),
           ne(schema.clockEvents.status, "annule"),
         ),
       )
@@ -104,7 +113,13 @@ export async function kioskBoard(
   const cards: KioskCard[] = [];
   for (const p of staff) {
     const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const ev = events.filter((e) => e.employeeId === p.id);
+    const all = events.filter((e) => e.employeeId === p.id);
+    // RH-05 : service de nuit encore ouvert depuis la veille → la borne propose la pause ou le départ, pas l'arrivée.
+    const myDay = resolvePunchDay(now, null, (d) => {
+      const l = all.filter((e) => e.day === d).at(-1);
+      return l ? { kind: l.kind as ClockKind, at: l.at } : null;
+    });
+    const ev = all.filter((e) => e.day === myDay);
     const last = ev[ev.length - 1] ?? null;
     const { sessions } = buildSessions(ev.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
     const firstIn = ev.find((e) => e.kind === "in");

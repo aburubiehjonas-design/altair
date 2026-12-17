@@ -8,6 +8,13 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
+const SIG = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
+
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, staff: AccessContext, other: AccessContext;
@@ -87,24 +94,37 @@ describe("pointage par QR code", () => {
 
   it("pointe le salarié du compte connecté, source « qr », enchaînement imposé", async () => {
     const { token } = (await kioskQrToken(A.ctx, est, NOW))!;
-    await expect(punchQr(other, { establishmentId: est, token, kind: "in" }, NOW)).rejects.toThrow(
+    await expect(punchQr(other, { establishmentId: est, token, kind: "in" }, NOW, db, SIG)).rejects.toThrow(
       /aucune fiche salarié/,
     );
-    await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, NOW)).rejects.toThrow(/ne suit pas/);
-    const r = await punchQr(staff, { establishmentId: est, token, kind: "in" }, NOW);
+    await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, NOW, db, SIG)).rejects.toThrow(
+      /ne suit pas/,
+    );
+    // RH-08 (v0.542) : sans signature, refusé.
+    await expect(punchQr(staff, { establishmentId: est, token, kind: "in" }, NOW)).rejects.toThrow(
+      /Signature obligatoire/,
+    );
+    const r = await punchQr(staff, { establishmentId: est, token, kind: "in" }, NOW, db, SIG);
+    const [sig] = await db
+      .select()
+      .from(schema.clockEventSignatures)
+      .where(eq(schema.clockEventSignatures.eventId, r.id));
+    expect(sig?.mime).toBe("image/png");
     expect(r).toMatchObject({ firstName: "Eva", kind: "in", time: "10:00" });
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
     expect(ev).toMatchObject({ source: "qr", status: "ok", createdBy: staff.userId });
-    await expect(punchQr(staff, { establishmentId: est, token, kind: "break_start" }, later(20))).rejects.toThrow(
-      /moins d'une minute/,
-    );
+    await expect(
+      punchQr(staff, { establishmentId: est, token, kind: "break_start" }, later(20), db, SIG),
+    ).rejects.toThrow(/moins d'une minute/);
     expect(await qrPunchInfo(staff, est, token, later(20))).toMatchObject({ state: "present", since: "10:00" });
   });
 
   it("désactivé : plus aucun pointage par QR code", async () => {
     const { token } = (await kioskQrToken(A.ctx, est, later(90)))!;
     await setQrEnabled(A.ctx, est, false);
-    await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, later(95))).rejects.toThrow(/pas activé/);
+    await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, later(95), db, SIG)).rejects.toThrow(
+      /pas activé/,
+    );
     expect(await kioskQrToken(A.ctx, est, later(95))).toBeNull();
   });
 });

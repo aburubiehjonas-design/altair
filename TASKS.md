@@ -14,7 +14,8 @@
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
 - [x] Audit complet lot 1 (applis et impasses, v0.541) : APP-01/02/04/05, MKT-05, UI-01, ACH-01/02.
-- [ ] Audit complet lots 2 à 7 (paie juste, HACCP sans fausses alertes, Finance/Pennylane, Marketing et site, exploitation, finitions), un par un avec la carte de Jonas.
+- [x] Audit complet lot 2 (paie juste, v0.545) : RH-01 à 08, RH-13 à 16, FIN-06.
+- [ ] Audit complet lots 3 à 7 (HACCP sans fausses alertes, Finance/Pennylane, Marketing et site, exploitation, finitions), un par un avec la carte de Jonas.
 - [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.535).
 - [ ] Groupes du Club : dépôt manuel d'une fiche PDF en secours ; confirmer la lecture des créneaux d'arrivée sur une vraie fiche qui en a.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).

@@ -53,6 +53,7 @@ export default async function PayrollPage({
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
+  const incomplete = p?.rows.reduce((t, r) => t + r.incompleteDays.length, 0) ?? 0;
   return (
     <>
       <PageHeader
@@ -102,7 +103,7 @@ export default async function PayrollPage({
         <div className="space-y-4">
           <p className="text-sm text-muted">
             {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines
-            dont le lundi tombe dans le mois).
+            dont le lundi tombe dans le mois). Absences : mois civil.
           </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">
@@ -114,7 +115,7 @@ export default async function PayrollPage({
               .
             </Alert>
           )}
-          {(planned > 0 || pending > 0) && (
+          {(planned > 0 || pending > 0 || incomplete > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
               {planned > 0 && (
                 <>
@@ -128,7 +129,17 @@ export default async function PayrollPage({
                   <Link href="/pointeuse" className="underline">
                     Aujourd&apos;hui
                   </Link>{" "}
-                  (non comptés).
+                  (non comptés).{" "}
+                </>
+              )}
+              {incomplete > 0 && (
+                <>
+                  {pluriel(incomplete, "journée")} avec une arrivée pointée sans départ (heures non comptées) : à
+                  corriger dans{" "}
+                  <Link href="/pointeuse/emargement" className="underline">
+                    Émargement
+                  </Link>
+                  .
                 </>
               )}
             </Alert>
@@ -222,7 +233,14 @@ export default async function PayrollPage({
                         <td className="num text-right">{hh(r.split.comp25)}</td>
                         <td className="num text-right">{hh(r.split.ot10)}</td>
                         <td className="num text-right">{hh(r.split.ot20)}</td>
-                        <td className="num text-right">{hh(r.split.ot50)}</td>
+                        <td className="num text-right">
+                          {hh(r.split.ot50)}
+                          {r.restMin > 0 && (
+                            <span className="block text-xs font-normal text-muted">
+                              + {hh(r.restMin)} converties en repos
+                            </span>
+                          )}
+                        </td>
                         <td className="num text-right">{r.meals || "—"}</td>
                         <td className="text-xs">
                           {Object.entries(r.absences)

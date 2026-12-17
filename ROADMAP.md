@@ -1,5 +1,6 @@
 # Feuille de route
 
+**17/12/2026 (v0.545)** : Audit complet lot 2 sur 7, paie juste : repos compensateur au-delà du contrat, heures sup converties en repos sorties des heures payées, absences au mois civil, services de nuit sur une journée, signature gardée hors ligne et exigée au QR code et au téléphone, alertes du planning sur tous les restaurants, arrivée sans départ signalée avant l'envoi, une seule masse salariale.
 **17/12/2026 (v0.541)** : Audit complet lot 1 sur 7, applis et impasses : salarié « planning seul » dans la POINTEUSE, documents dans toutes les applis, liens hors appli masqués, barre HACCP au téléphone, pages Achats réservées redirigées, notifications oubliées à la déconnexion.
 **17/12/2026 (v0.535)** : Groupes du Club, menu, tarif, TVA et créneaux recopiés depuis la fiche PDF du Club.
 **17/12/2026 (v0.532)** : Admin ALTAIR lot 3 sur 3, ranger : accueil du fondateur en chiffres, cinq onglets, groupe depuis la fiche client, sélecteur « Aider un restaurant » avec recherche. Audit de l'espace administrateur terminé.

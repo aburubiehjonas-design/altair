@@ -109,20 +109,21 @@ afterAll(async () => {
 describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
   it("prévu, réel, écart, projection, ratio et jours au-dessus du seuil", async () => {
     const t = await getPayrollTracking(A.ctx, est, week, today);
-    // Prévu : Eva 14 h × 12 + Max 14 h × 15 = 378 brut ; × 1,4 = 529,20.
-    expect(t.plannedGross.value).toBe("378.00");
-    expect(t.plannedLoaded.value).toBe("529.20");
-    // Réel : Eva 8 h × 12 = 96 + Max 7 h 30 × 15 = 112,50 → 208,50 ; × 1,4 = 291,90.
-    expect(t.actualLoaded.value).toBe("291.90");
-    // Prévu sur lundi et mardi : (84 + 105) × 1,4 = 264,60 → écart 27,30.
-    expect(t.variance.value).toBe("27.30");
-    // Projection : 291,90 + jeudi (105 × 1,4 = 147) = 438,90.
-    expect(t.projection.value).toBe("438.90");
-    // Lundi : 134,40 ÷ 400 = 33,6 % (> 25 %) ; mardi : 157,50 ÷ 1 000 = 15,75 %.
-    expect(t.days[0]!.ratioActual).toBe("33.60");
-    expect(t.days[1]!.ratioActual).toBe("15.75");
+    // Montants avec la provision de congés payés de 10 % (FIN-06, même calcul que Mon argent et Bénéfice).
+    // Prévu : (Eva 14 h × 12 + Max 14 h × 15 = 378) × 1,1 = 415,80 brut ; × 1,4 = 582,12.
+    expect(t.plannedGross.value).toBe("415.80");
+    expect(t.plannedLoaded.value).toBe("582.12");
+    // Réel : (Eva 8 h × 12 = 96 + Max 7 h 30 × 15 = 112,50) × 1,1 = 229,35 ; × 1,4 = 321,09.
+    expect(t.actualLoaded.value).toBe("321.09");
+    // Prévu sur lundi et mardi : (84 + 105) × 1,1 × 1,4 = 291,06 → écart 30,03.
+    expect(t.variance.value).toBe("30.03");
+    // Projection : 321,09 + jeudi (105 × 1,1 × 1,4 = 161,70) = 482,79.
+    expect(t.projection.value).toBe("482.79");
+    // Lundi : 147,84 ÷ 400 = 36,96 % (> 25 %) ; mardi : 173,25 ÷ 1 000 = 17,33 %.
+    expect(t.days[0]!.ratioActual).toBe("36.96");
+    expect(t.days[1]!.ratioActual).toBe("17.33");
     expect(t.daysOverThreshold).toEqual(["2026-11-02"]);
-    expect(t.ratioActual.value).toBe("20.85"); // 291,90 ÷ 1 400
+    expect(t.ratioActual.value).toBe("22.94"); // 321,09 ÷ 1 400
     expect(t.threshold).toMatchObject({ value: "25.00", sources: ["Paramètres de masse salariale"] });
     expect(t.teams.map((x) => x.key)).toEqual(["Cuisine", "Salle"]);
     expect(t.days[2]).toMatchObject({ date: "2026-11-04", actual: null, unconfirmedMinutes: 420 });
@@ -130,7 +131,7 @@ describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
 
   it("lecture seule : totaux sans détail ; sans droit Finance, autre établissement ou autre organisation : refus", async () => {
     const v = await getPayrollTracking(as("viewer"), est, week, today);
-    expect(v.actualLoaded.value).toBe("291.90");
+    expect(v.actualLoaded.value).toBe("321.09");
     expect(v.withDetail).toBe(false);
     expect(v.days).toEqual([]);
     expect(v.teams).toEqual([]);

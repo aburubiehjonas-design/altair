@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { PDFDocument } from "pdf-lib";
-import { BASE, PW, pickBrasserie, acceptNextConfirm, pickFilter } from "../lib.mjs";
+import { BASE, PW, pickBrasserie, acceptNextConfirm, pickFilter, signPad } from "../lib.mjs";
 
 /** Parcours e2e › Service, RH et mobile : service du jour, rôles, groupe, congés, application salarié, notifications, registres, 320 px. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs, state }) {
@@ -258,6 +258,8 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
       await spot.getByText(/zone de 150 m/).waitFor();
       const button = spot.locator("[data-phone-punch] button").first();
       const kind = (await button.textContent())?.trim();
+      // v0.542 (RH-08) : signature au doigt avant de pointer.
+      await signPad(m, "Signez pour pointer", spot);
       await button.click();
       await spot
         .locator('[data-phone-result="error"]')

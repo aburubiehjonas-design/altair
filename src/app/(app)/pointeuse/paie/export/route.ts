@@ -45,6 +45,8 @@ export async function GET(req: Request) {
     "Dont complémentaires +25 %",
     "Heures validées ou pointées des mêmes semaines dans les autres établissements de la société",
     "Heures seulement planifiées dans les autres établissements (non comptées dans le seuil)",
+    // v0.542 (RH-02) : heures sup converties en repos (réglage des congés), absentes des colonnes Sup. payées.
+    "Heures sup converties en repos (non payées)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -69,6 +71,7 @@ export async function GET(req: Request) {
       decimalHours(r.split.comp25),
       r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewhereMin),
       r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
+      decimalHours(r.restMin),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

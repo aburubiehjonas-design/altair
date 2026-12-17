@@ -116,3 +116,15 @@ export async function fillFilter(page, selector, value, urlPattern) {
   await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
   await page.waitForURL(urlPattern);
 }
+
+/** Trace une signature au doigt dans un SignaturePad (cadre `role="img"` au nom donné). */
+export async function signPad(page, name = "Signez pour pointer", scope = page) {
+  const pad = scope.getByRole("img", { name });
+  await pad.waitFor();
+  const b = await pad.boundingBox();
+  await page.mouse.move(b.x + 30, b.y + b.height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 120, b.y + b.height * 0.3, { steps: 8 });
+  await page.mouse.move(b.x + 220, b.y + b.height * 0.7, { steps: 8 });
+  await page.mouse.up();
+}

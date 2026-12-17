@@ -17,6 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.545.0",
+    date: "2026-12-17",
+    title: "Paie : des heures justes",
+    highlights: [
+      {
+        text: "Les heures sup converties en repos ne sont plus payées en plus, et le repos se calcule au-delà du contrat.",
+      },
+      { text: "Un service de nuit, de 22 h à 6 h, reste sur une seule journée à la pointeuse." },
+      { text: "La signature est demandée partout pour pointer : borne, QR code, téléphone, même hors connexion." },
+      {
+        text: "Une arrivée pointée sans départ est signalée avant l'envoi de la paie.",
+        href: "/pointeuse/paie",
+      },
+      { text: "Le planning vous alerte aussi quand un salarié travaille dans un autre de vos restaurants." },
+      { text: "Masse salariale, Mon argent et Bénéfice donnent maintenant le même montant (congés payés compris)." },
+    ],
+  },
+  {
     version: "0.541.0",
     date: "2026-12-17",
     title: "Applis : plus d'impasses",
