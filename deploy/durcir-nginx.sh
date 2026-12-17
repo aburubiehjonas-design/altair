@@ -43,9 +43,10 @@ limit_req_zone $altair_cle_connexion zone=altair_connexion:10m rate=10r/m;
 CONF
   for f in "${SITES[@]}"; do
     sed -i "/$MARK/d" "$f"
-    # Après chaque « client_max_body_size » (une fois par bloc server créé par ALTAIR).
+    # Version cachée dans CHAQUE bloc server (redirections comprises), juste après son server_name.
+    sed -i "/^[[:space:]]*server_name[[:space:]]/a\\
+    server_tokens off; $MARK" "$f"
     sed -i "/client_max_body_size/a\\
-    server_tokens off; $MARK\\
     limit_req zone=altair_general burst=200 nodelay; $MARK\\
     limit_req zone=altair_connexion burst=10 nodelay; $MARK\\
     limit_req_status 429; $MARK" "$f"
