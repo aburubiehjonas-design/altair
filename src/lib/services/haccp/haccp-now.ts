@@ -3,6 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
+import { parisDayIs } from "@/lib/db/paris-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -18,7 +19,6 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 const S = schema.haccpDaySettings;
 
 /** Rappel par défaut : 30 minutes après l'heure limite. */
@@ -348,7 +348,7 @@ async function computeNow(
           eq(R.organizationId, organizationId),
           eq(R.establishmentId, establishmentId),
           isNull(R.cancelledAt),
-          sql`${dayOf(R.readAt)} = ${today}::date`,
+          parisDayIs(R.readAt, today),
         ),
       )
       .groupBy(R.equipmentId),
@@ -407,7 +407,7 @@ async function computeNow(
           eq(RC.organizationId, organizationId),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          sql`${dayOf(RC.receivedAt)} = ${today}::date`,
+          parisDayIs(RC.receivedAt, today),
         ),
       ),
     // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).

@@ -5,6 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -157,9 +158,7 @@ export async function listCorrectiveActions(
         eq(CA.organizationId, ctx.organizationId),
         inArray(CA.establishmentId, establishmentIds),
         opts.status === "closes" ? isNotNull(CA.closedAt) : opts.status === "toutes" ? undefined : isNull(CA.closedAt),
-        opts.period
-          ? sql`${dayOf(CA.detectedAt)} BETWEEN ${opts.period.from}::date AND ${opts.period.to}::date`
-          : undefined,
+        opts.period ? parisDayBetween(CA.detectedAt, opts.period.from, opts.period.to) : undefined,
       ),
     )
     .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt))

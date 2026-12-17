@@ -2366,6 +2366,8 @@ export const emailOutbox = pgTable("email_outbox", {
   createdAt: createdAt(),
 }, (t) => [
   index("email_outbox_pending_idx").on(t.organizationId, t.status),
+  // File du planificateur (toutes organisations) : seulement les e-mails en attente, par date (audit OPS-07).
+  index("email_outbox_queue_idx").on(t.createdAt).where(sql`${t.status} = 'en_attente'`),
   check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
   check("email_outbox_via_ck", sql`${t.via} IS NULL OR ${t.via} = 'plateforme'`),
 ]);

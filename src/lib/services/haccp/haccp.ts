@@ -3,6 +3,7 @@
  * Règles : un relevé n'est jamais inventé ni modifié (spec §20) ; l'heure est celle de l'enregistrement ;
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
+import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -484,7 +485,7 @@ export async function listReadings(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(r.readAt, period.from, period.to),
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
         opts.nonConformOnly ? eq(r.conform, false) : undefined,
         // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
@@ -526,7 +527,7 @@ export async function sensorReadingsByDay(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(r.readAt, period.from, period.to),
         sql`${r.sensorId} IS NOT NULL AND ${r.conform} AND ${r.cancelledAt} IS NULL AND ${r.correctiveAction} IS NULL`,
       ),
     )
@@ -557,7 +558,7 @@ export async function todayRound(
   const counts = await dbx
     .select({ id: r.equipmentId, n: sql<number>`count(*)::int` })
     .from(r)
-    .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), sql`${dayOf(r.readAt)} = ${today}::date`))
+    .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), parisDayIs(r.readAt, today)))
     .groupBy(r.equipmentId);
   const last = await dbx
     .selectDistinctOn([r.equipmentId], {
@@ -1144,7 +1145,7 @@ export async function listReceptionControls(
       and(
         eq(c.organizationId, ctx.organizationId),
         inArray(c.establishmentId, establishmentIds),
-        sql`${dayOf(c.receivedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(c.receivedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(c.receivedAt))
