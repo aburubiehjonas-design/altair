@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 2 ; carte de Jonas : « Les 3 lots, un par un » ; serveur lu en lecture seule le 17/12 avec son accord)
+- **S-04 / S-12** : `deploy/durcir-nginx.sh` (à lancer une fois avec l'accord du porteur) : version de Nginx cachée et limites de débit par IP sur les seuls sites ALTAIR (30 requêtes/s avec réserve, 10 envois/min sur connexion, inscription, mot de passe, tablette, signature, contrôleur), réponse 429. Klencio non touché.
+- **Seuils de connexion secrets** : `deploy.sh` tire une fois au hasard, dans des plages sûres, les seuils `ALTAIR_LOGIN_*` et les garde dans `.env` (lus par l'application, absents du dépôt public).
+- **S-05** : toutes les actions GitHub épinglées par empreinte de commit (Dependabot les met à jour).
+- **S-09** : serveur vérifié (SSH par clé, pare-feu, fail2ban, mises à jour automatiques, Docker sans root, `.env` en 600).
+- **S-01** : retrait des 2 anciennes clés de déploiement à faire sur le serveur avec l'accord du porteur. **S-06** gardé (voir K-558).
+- Aucune migration. ADR-315, K-558.
+
 ## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)
