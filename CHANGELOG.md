@@ -18,6 +18,35 @@
 - **FIN-06** : une seule masse salariale : Masse salariale compte la provision de congés payés de 10 % et les repas par leurs seules cotisations patronales, comme Mon argent et Bénéfice (test qui compare les deux moteurs).
 - Aucune migration. ADR-317, K-564.
 
+## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 à 6 : fournisseurs, banque, ventes, comptabilité, temps réel
+
+### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)
+- **Finance › Factures › Déposer une facture** (`/finance/factures/deposer`) : PDF ou photo (5 Mo au plus, type reconnu aux premiers octets), fournisseur Pennylane (ou nouveau fournisseur créé dans Pennylane, `POST /suppliers`), montant TTC, TVA, date, échéance, numéro. Le fichier part dans Pennylane (`POST /file_attachments`) et la facture est importée sur une ligne (`POST /supplier_invoices/import`, HT et TVA calculés au centime depuis le TTC) ; elle s'ouvre aussitôt dans ALTAIR.
+- **Une facture › Comptabilité** : catégorie Pennylane lue en direct (`GET /categories`, dépenses seulement, gardée 10 minutes) et **Ranger** (`PUT …/categories`, toute la facture) ; **Valider la comptabilité** (`PUT …/validate_accounting`) ; état Brouillon / À valider / Validée.
+- **Paiement en banque** : **Défaire** un rapprochement (`DELETE …/matched_transactions/{id}`).
+- **Finance › Trésorerie › Opérations** (`/banque/mouvements`, lot 3) : les opérations bancaires lues dans Pennylane, « À justifier » d'abord (`attachment_required`), recherche, 50 par page. Une opération (`/banque/mouvements/[id]`) : factures déjà reliées lues en direct (`GET /transactions/{id}/matched_invoices`) avec **Défaire** ; factures candidates au même montant (fournisseur pour une sortie, client pour une entrée, à 2 % près, 90 jours avant à 10 jours après) avec **Justifier** (`POST /{supplier|customer}_invoices/{id}/matched_transactions`) ; **Ajouter le justificatif** : le dépôt de facture reprend montant et date, puis relie la facture à l'opération ; **Ranger** dans une catégorie Pennylane (`PUT /transactions/{id}/categories`). Tests : `tests/integration/pennylane-bank.test.ts`.
+- **Finance › Factures › Clients** (`/finance/factures/clients`, lot 4) : factures client lues dans Pennylane (Brouillon, À encaisser, En retard, Payée ; total à encaisser), nom du client lu en direct (`GET /customers`). **Nouvelle facture** : client Pennylane ou nouveau client (entreprise ou particulier, adresse, `POST /customers`), date, échéance, objet, jusqu'à 5 lignes (quantité, prix HT, TVA), totaux au centime ligne par ligne ; **Enregistrer en brouillon** ou **Créer et finaliser** (`POST /customer_invoices`). Gestes : **Finaliser** (`PUT …/finalize`), **Envoyer** au client par Pennylane, après confirmation et une seule fois (`POST …/send_by_email`, refusé si déjà envoyée), **Payée** (`PUT …/mark_as_paid`). Tests : `tests/integration/pennylane-sales.test.ts`.
+- **Finance › Mon argent › Écritures** (`/finance/comptable/ecritures`, lot 5) : écritures comptables lues en direct dans Pennylane (`GET /ledger_entries`, filtre période et journal, 50 par page), lignes au clic (compte, libellé, débit, crédit ; `GET /ledger_entries/{id}/ledger_entry_lines`), journaux (`GET /journals`). **Exports** (`/finance/comptable/exports`) : « Préparer le FEC » ou « le grand livre » sur une période (`POST /exports/fecs|general_ledgers`), puis « Télécharger » (lien Pennylane de 30 minutes, relu à chaque clic). ALTAIR ne passe aucune écriture comptable. Tests : `tests/integration/pennylane-accounting.test.ts`.
+- **Temps réel** (lot 6) : quand la relecture automatique est active, ALTAIR regarde toutes les 5 minutes le journal des changements de Pennylane (`GET /changelogs/supplier_invoices|customer_invoices|transactions`, depuis la dernière lecture) et ne relit Pennylane que si une facture ou une opération a changé. Les webhooks Pennylane ne couvrent que 3 événements (facturation électronique, fichiers) : non utilisés. Tests : `tests/integration/pennylane-changes.test.ts`.
+- Guide du token : « Transactions », « Factures client » et « Clients » passent en « Lecture et écriture » ; cases « Export FEC » et « Export grand livre ».
+- **Corrigé** : relire Pennylane gardait mal les liens posés par ALTAIR (rapprochements, commande reliée, v0.540) ; les clés `altair_*` survivent maintenant à chaque relecture.
+- Toujours sur un clic (droit « pennylane.write »), une seule écriture, journalisée. Tests : `tests/integration/pennylane-suppliers.test.ts`. Limites : K-562.
+
+## [0.543.0] — 17/12/2026 — Site : les 5 applications sur l'App Store
+
+### Modifié
+- **Liens App Store** sur le site public (accueil, partie Applications, pied de page, FAQ) : les 5 applications sont acceptées par Apple (« Prête pour la distribution », 17/12/2026). `src/lib/site/stores.ts` : `APPLE_APP_IDS` (identifiants App Store Connect), adresse `https://apps.apple.com/fr/app/id<identifiant>`. Bouton texte « Disponible sur l'App Store » (pas de badge officiel déposé).
+- Test : `tests/unit/site-stores.test.ts`. Aucune migration.
+
+
+## [0.542.0] — 17/12/2026 — Sécurité, lot 3 : domaine, base et dossier pour l'expert
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 3, le dernier ; carte de Jonas : « Les 3 lots, un par un »)
+- **S-13** : HSTS 2 ans, sous-domaines compris (sans « preload ») ; ne vise que l'adresse servie, jamais Klencio.
+- **S-11** : `SECURITY.md` remis à jour (double authentification réservée à l'admin plateforme, inscription sans confirmation, serveur vérifié, choix assumés du porteur, consignes pour l'expert) ; `/.well-known/security.txt` (RFC 9116) pour signaler une faille.
+- **RH-12** (audit global) : double clic sur « Envoyer la DPAE » : un seul envoi à l'URSSAF (verrou par contrat), l'autre clic est refusé.
+- **S-08** : cloisonnement mesuré (260 tables sur 293), K-284 précisé. **S-18**, **S-20** documentés comme choix assumés. DMARC, CAA et DNSSEC à poser par le porteur chez OVH.
+- Tests : `tests/integration/dpae-api-test.test.ts` (double envoi). Aucune migration. K-561.
 ## [0.541.0] — 17/12/2026 — Audit complet, lot 1 : applis et impasses
 
 ### Corrigé (audit complet du 17/12/2026, lot 1 ; carte de Jonas : « Les 7 lots, un par un »)
@@ -41,11 +70,13 @@
 - Guide du token : « Fichiers » coché et « Demandes d'achat » en « Lecture et écriture ».
 - Tests : `tests/integration/pennylane-invoice-actions.test.ts`, `tests/unit/invoice-frame.test.ts`. Limites : K-559.
 
+
 ## [0.539.0] — 17/12/2026 — Finance : créer son token Pennylane, pas à pas
 
 ### Modifié (Jonas, 17/12/2026 16:43 : « change pour que les clients se retrouvent, comment activer la clé Pennylane »)
 - **Finance › Pennylane** (`/banque/pennylane`) : le guide de création du token reprend mot pour mot la page Pennylane en français (« Générez un nouveau Token API ») : les autorisations choisies par Jonas le 17/12 : Balance générale et Exercices fiscaux cochés, « Lecture seule » sur les autres données (clients, banque, comptes, écritures, factures client, journaux, transactions…), « Lecture et écriture » sur Catégories, Factures fournisseurs et Fournisseurs, AFNOR Flows en lecture seule, rien en API V1, validité la plus longue. Le contrôle « Ce que Pennylane envoie » nomme la case à cocher en français. Fini les noms techniques (`supplier_invoices:all`…).
 - `TOKEN_GUIDE_FR`, `SCOPE_LABELS_FR` et `scopeHintFr()` dans `src/lib/pennylane/diagnostic.ts` ; test dans `tests/unit/pennylane-diagnostic.test.ts`.
+
 
 ## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
 

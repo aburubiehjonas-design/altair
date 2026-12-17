@@ -75,7 +75,7 @@ describe("guide du jeton en français", () => {
     const all = [...TOKEN_GUIDE_FR.checkboxes, ...TOKEN_GUIDE_FR.readOnly, ...TOKEN_GUIDE_FR.readWrite] as string[];
     expect(TOKEN_SCOPES.every((x) => all.includes(SCOPE_LABELS_FR[x]!))).toBe(true);
     expect(TOKEN_GUIDE_FR.readWrite).toContain("Factures fournisseurs");
-    expect(scopeHintFr("customer_invoices:readonly")).toBe("« Factures client » (Lecture seule)");
+    expect(scopeHintFr("customer_invoices:readonly")).toBe("« Factures client » (Lecture et écriture)");
     expect(scopeHintFr("suppliers:readonly")).toBe("« Fournisseurs » (Lecture et écriture)");
   });
 });

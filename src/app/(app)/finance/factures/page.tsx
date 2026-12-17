@@ -76,6 +76,7 @@ function Tile({
 /** Une facture : fournisseur, numéro, montant, commande reliée et état, sur une ligne (empilée sur téléphone). */
 /** Résultat d'une écriture dans Pennylane (codes fixes : aucun texte venu de l'adresse n'est affiché). */
 const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  deposee: { ok: true, text: "Facture déposée dans Pennylane." },
   contestee: { ok: true, text: "Facture contestée dans Pennylane." },
   refusee_doublon: { ok: true, text: "Facture refusée dans Pennylane (en double)." },
   retiree: { ok: true, text: "Contestation retirée dans Pennylane." },
@@ -282,14 +283,24 @@ export default async function InvoicesPage({
         title="Factures"
         description="Chaque facture Pennylane reliée à sa commande."
         actions={
-          <ScopeFilter
-            action="/finance/factures"
-            establishments={scope.establishments}
-            selected={scope.selection}
-            from={scope.period.from}
-            to={scope.period.to}
-            hidden={filter ? { voir: filter } : undefined}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPermission(s.ctx, "pennylane.write") && (
+              <Link
+                href="/finance/factures/deposer"
+                className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
+              >
+                Déposer une facture
+              </Link>
+            )}
+            <ScopeFilter
+              action="/finance/factures"
+              establishments={scope.establishments}
+              selected={scope.selection}
+              from={scope.period.from}
+              to={scope.period.to}
+              hidden={filter ? { voir: filter } : undefined}
+            />
+          </div>
         }
       />
       {scope.error && (

@@ -28,6 +28,8 @@ const NO_PERMISSION: Record<string, string> = {
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
+  "pennylane-changes.ts":
+    "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",
   "planning-notices.ts": "tâche planifiée et suite d'une publication déjà gardée dans planning.ts",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
   "product-photos.ts": "cache en mémoire des photos publiques",
