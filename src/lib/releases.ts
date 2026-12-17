@@ -19,7 +19,7 @@ export const RELEASES = [
   {
     version: "0.544.0",
     date: "2026-12-17",
-    title: "Pennylane dans ALTAIR : fournisseurs, banque et ventes",
+    title: "Pennylane dans ALTAIR : fournisseurs, banque, ventes et comptabilité",
     highlights: [
       {
         text: "Factures : « Déposer une facture » envoie un PDF ou une photo dans Pennylane, avec le fournisseur, le montant et la TVA.",
@@ -36,6 +36,10 @@ export const RELEASES = [
       {
         text: "Factures › Clients : facturer un client depuis ALTAIR, finaliser, envoyer par Pennylane, marquer payée.",
         href: "/finance/factures/clients",
+      },
+      {
+        text: "Mon argent › Écritures et Exports : les écritures de Pennylane, le FEC et le grand livre en un clic.",
+        href: "/finance/comptable/ecritures",
       },
     ],
   },

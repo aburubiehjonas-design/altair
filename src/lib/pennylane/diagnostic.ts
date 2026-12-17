@@ -178,7 +178,8 @@ export const TOKEN_SCOPES: readonly string[] = READ_SCOPES.map((x) =>
  */
 export const TOKEN_GUIDE_FR = {
   /** Cases carrées (une seule colonne). */
-  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux"],
+  // v0.544 : exports FEC et grand livre (Finance › Exports) ; libellés exacts à relire sur l'écran Pennylane.
+  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux", "Export FEC", "Export grand livre"],
   readOnly: [
     "Abonnements de facturation",
     "Comptes bancaires",

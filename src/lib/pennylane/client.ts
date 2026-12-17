@@ -824,6 +824,68 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         ],
       },
     };
+  if (path === "/journals")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 11, code: "HA", label: "Achats", type: "purchase" },
+          { id: 12, code: "VT", label: "Ventes", type: "sale" },
+          { id: 13, code: "BQ", label: "Banque", type: "bank" },
+        ],
+      },
+    };
+  if (path === "/ledger_entries")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 9501, date: iso(2), label: "Boucherie Démo - PL-F-002", piece_number: "PL-F-002", journal: { id: 11 } },
+          { id: 9502, date: iso(3), label: "Remise CB du jour", piece_number: null, journal: { id: 13 } },
+          {
+            id: 9503,
+            date: iso(12),
+            label: "Privatisation démo - PL-C-001",
+            piece_number: "PL-C-001",
+            journal: { id: 12 },
+          },
+        ],
+      },
+    };
+  if (/^\/ledger_entries\/\d+\/ledger_entry_lines$/.test(path))
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, label: "Viandes", debit: "1136.36", credit: "0.00", ledger_account: { id: 1, number: "601000" } },
+          {
+            id: 2,
+            label: "TVA déductible",
+            debit: "113.64",
+            credit: "0.00",
+            ledger_account: { id: 2, number: "445660" },
+          },
+          {
+            id: 3,
+            label: "Boucherie Démo",
+            debit: "0.00",
+            credit: "1250.00",
+            ledger_account: { id: 3, number: "401BOUCH" },
+          },
+        ],
+      },
+    };
+  if (/^\/exports\/(fecs|general_ledgers)\/\d+$/.test(path))
+    return {
+      status: 200,
+      body: { id: 8801, status: "ready", file_url: "https://files.pennylane.example/export-demo.txt" },
+    };
   if (path === "/customers")
     return {
       status: 200,
@@ -955,11 +1017,13 @@ function defaultFetcher(): Fetcher {
                   ? { id: 651, name: "Nouveau client" }
                   : /\/customer_invoices$/.test(path)
                     ? { id: 7101, invoice_number: null, status: "draft", draft: true, date: today, deadline: today }
-                    : /\/customer_invoices\/\d+\/finalize$/.test(path)
-                      ? { id: 7101, invoice_number: "F-DEMO-0002", status: "upcoming", draft: false }
-                      : /\/categories$/.test(path)
-                        ? []
-                        : {};
+                    : /\/exports\/(fecs|general_ledgers)$/.test(path)
+                      ? { id: 8801, status: "pending" }
+                      : /\/customer_invoices\/\d+\/finalize$/.test(path)
+                        ? { id: 7101, invoice_number: "F-DEMO-0002", status: "upcoming", draft: false }
+                        : /\/categories$/.test(path)
+                          ? []
+                          : {};
         return {
           status: empty
             ? 204

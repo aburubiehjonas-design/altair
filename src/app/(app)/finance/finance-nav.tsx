@@ -13,7 +13,9 @@ const SECTIONS = [
   ],
   [
     { href: "/finance/mon-argent", label: "Mon argent" },
-    { href: "/finance/comptable", label: "Chiffres du comptable" },
+    { href: "/finance/comptable", label: "Chiffres du comptable", exact: true },
+    { href: "/finance/comptable/ecritures", label: "Écritures" },
+    { href: "/finance/comptable/exports", label: "Exports" },
     { href: "/finance/benefice", label: "Bénéfice" },
     { href: "/finance/resultat", label: "Résultat" },
     { href: "/finance/masse-salariale", label: "Masse salariale" },
