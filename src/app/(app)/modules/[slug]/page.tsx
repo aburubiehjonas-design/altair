@@ -18,10 +18,25 @@ export default async function ModulePage({ params }: { params: Promise<{ slug: s
     <>
       <PageHeader eyebrow={`Module · Phase ${m.phase}`} title={m.label} description={m.summary} />
       <Card className="max-w-2xl">
-        <div className="flex items-center gap-2"><Badge tone="neutral" title={MODULE_STATUS_HELP[m.status]}>{MODULE_STATUS_LABEL[m.status]}</Badge><span className="text-xs text-muted">Cahier des charges §{m.specSection}</span></div>
-        <p className="mt-3 text-sm text-muted">Ce module n&apos;est pas encore développé. Il n&apos;affiche volontairement aucune donnée ni aucune action, afin de ne jamais présenter comme opérationnelle une fonctionnalité qui ne l&apos;est pas.</p>
-        <p className="mt-2 text-sm text-muted">Sa conception détaillée figure dans <code className="text-fg">docs/modules/</code> et sa planification dans <code className="text-fg">ROADMAP.md</code>.</p>
-        <p className="mt-3 text-sm"><Link href="/modules" className="text-accent hover:underline">Voir l&apos;état de tous les modules</Link></p>
+        <div className="flex items-center gap-2">
+          <Badge tone="neutral" title={MODULE_STATUS_HELP[m.status]}>
+            {MODULE_STATUS_LABEL[m.status]}
+          </Badge>
+          <span className="text-xs text-muted">Cahier des charges §{m.specSection}</span>
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          Ce module n&apos;est pas encore développé. Il n&apos;affiche volontairement aucune donnée ni aucune action,
+          afin de ne jamais présenter comme opérationnelle une fonctionnalité qui ne l&apos;est pas.
+        </p>
+        <p className="mt-2 text-sm text-muted">
+          Sa conception détaillée figure dans <code className="text-fg">docs/modules/</code> et sa planification dans{" "}
+          <code className="text-fg">ROADMAP.md</code>.
+        </p>
+        <p className="mt-3 text-sm">
+          <Link href="/modules" className="text-accent hover:underline">
+            Voir l&apos;état de tous les modules
+          </Link>
+        </p>
       </Card>
     </>
   );

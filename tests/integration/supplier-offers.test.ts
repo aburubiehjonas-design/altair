@@ -1,11 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createProduct } from "@/lib/services/products";
-import { archiveOffer, listOffers, offerComparison, offersOverview, saveOffer, setOfferHidden, supplierComparison } from "@/lib/services/supplier-offers";
-import { setSupplierArchived } from "@/lib/services/purchases";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import {
+  archiveOffer,
+  listOffers,
+  offerComparison,
+  offersOverview,
+  saveOffer,
+  setOfferHidden,
+  supplierComparison,
+} from "@/lib/services/purchasing/supplier-offers";
+import { setSupplierArchived } from "@/lib/services/purchasing/purchases";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -25,16 +33,50 @@ beforeAll(async () => {
   s3 = (await createSupplier(A.ctx, { name: "Épicerie" })).id;
   farine = (await createProduct(A.ctx, { name: "Farine T55", unit: "kg", category: "food" })).id;
   oeufs = (await createProduct(A.ctx, { name: "Œufs", unit: "pièce", category: "food" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: s2, invoiceNumber: "F1", invoiceDate: "2026-11-10",
-    lines: [{ label: "Farine T55", category: "food", quantity: "10", unit: "kg", unitPriceHt: "1.00", vatRate: "5,5", trackPrice: true }] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: s2,
+    invoiceNumber: "F1",
+    invoiceDate: "2026-11-10",
+    lines: [
+      {
+        label: "Farine T55",
+        category: "food",
+        quantity: "10",
+        unit: "kg",
+        unitPriceHt: "1.00",
+        vatRate: "5,5",
+        trackPrice: true,
+      },
+    ],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
   let sack: string;
   it("compare au kg : sac de 25 kg à 20 € = 0,80 €/kg, meilleure offre ; unité incompatible signalée", async () => {
-    sack = (await saveOffer(A.ctx, { itemId: farine, supplierId: s1, supplierRef: "SAC25", label: "Sac 25 kg", priceHt: "20,00", contentQuantity: "25", contentUnit: "kg", priceDate: "2026-11-01" })).id;
-    await saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "0,95", contentQuantity: "1000", contentUnit: "g" });
+    sack = (
+      await saveOffer(A.ctx, {
+        itemId: farine,
+        supplierId: s1,
+        supplierRef: "SAC25",
+        label: "Sac 25 kg",
+        priceHt: "20,00",
+        contentQuantity: "25",
+        contentUnit: "kg",
+        priceDate: "2026-11-01",
+      })
+    ).id;
+    await saveOffer(A.ctx, {
+      itemId: farine,
+      supplierId: s2,
+      priceHt: "0,95",
+      contentQuantity: "1000",
+      contentUnit: "g",
+    });
     await saveOffer(A.ctx, { itemId: farine, supplierId: s3, priceHt: "3", contentQuantity: "1", contentUnit: "L" });
     const c = (await offerComparison(A.ctx, farine))!;
     expect(c.base.label).toBe("par kg");
@@ -49,22 +91,68 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
   });
 
   it("une offre active par produit, fournisseur et référence ; mise à jour et archivage audités", async () => {
-    await expect(saveOffer(A.ctx, { itemId: farine, supplierId: s1, supplierRef: "sac25", priceHt: "19", contentQuantity: "25", contentUnit: "kg" })).rejects.toThrow(/déjà une offre active/);
-    await saveOffer(A.ctx, { id: sack, itemId: farine, supplierId: s1, supplierRef: "SAC25", priceHt: "18,50", contentQuantity: "25", contentUnit: "kg" });
+    await expect(
+      saveOffer(A.ctx, {
+        itemId: farine,
+        supplierId: s1,
+        supplierRef: "sac25",
+        priceHt: "19",
+        contentQuantity: "25",
+        contentUnit: "kg",
+      }),
+    ).rejects.toThrow(/déjà une offre active/);
+    await saveOffer(A.ctx, {
+      id: sack,
+      itemId: farine,
+      supplierId: s1,
+      supplierRef: "SAC25",
+      priceHt: "18,50",
+      contentQuantity: "25",
+      contentUnit: "kg",
+    });
     expect((await offerComparison(A.ctx, farine))!.best!.toFixed(2)).toBe("0.74");
     await archiveOffer(A.ctx, sack);
     await expect(archiveOffer(A.ctx, sack)).rejects.toThrow(/déjà archivée/);
-    expect((await listOffers(A.ctx, { itemId: farine })).map((o) => o.supplierName).sort()).toEqual(["Grossiste", "Épicerie"]);
+    expect((await listOffers(A.ctx, { itemId: farine })).map((o) => o.supplierName).sort()).toEqual([
+      "Grossiste",
+      "Épicerie",
+    ]);
     expect(await listOffers(A.ctx, { itemId: farine, includeArchived: true })).toHaveLength(3);
     // Archivée : une nouvelle offre avec la même référence est possible.
-    await saveOffer(A.ctx, { itemId: farine, supplierId: s1, supplierRef: "SAC25", priceHt: "21", contentQuantity: "25", contentUnit: "kg" });
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, sack)));
-    expect(audit.map((a) => a.action).sort()).toEqual(["supplier_offer.archive", "supplier_offer.create", "supplier_offer.update"]);
+    await saveOffer(A.ctx, {
+      itemId: farine,
+      supplierId: s1,
+      supplierRef: "SAC25",
+      priceHt: "21",
+      contentQuantity: "25",
+      contentUnit: "kg",
+    });
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, sack)));
+    expect(audit.map((a) => a.action).sort()).toEqual([
+      "supplier_offer.archive",
+      "supplier_offer.create",
+      "supplier_offer.update",
+    ]);
   });
 
   it("à l'unité pour un produit à la pièce ; sans achat : économie « Donnée manquante »", async () => {
-    await saveOffer(A.ctx, { itemId: oeufs, supplierId: s1, priceHt: "7,20", contentQuantity: "30", contentUnit: "pièce" });
-    await saveOffer(A.ctx, { itemId: oeufs, supplierId: s2, priceHt: "2,70", contentQuantity: "12", contentUnit: "pièce" });
+    await saveOffer(A.ctx, {
+      itemId: oeufs,
+      supplierId: s1,
+      priceHt: "7,20",
+      contentQuantity: "30",
+      contentUnit: "pièce",
+    });
+    await saveOffer(A.ctx, {
+      itemId: oeufs,
+      supplierId: s2,
+      priceHt: "2,70",
+      contentQuantity: "12",
+      contentUnit: "pièce",
+    });
     const c = (await offerComparison(A.ctx, oeufs))!;
     expect([c.base.label, c.best!.toFixed(3)]).toEqual(["par pièce", "0.225"]);
     expect(c.lastPaid).toBeNull();
@@ -72,28 +160,78 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
   });
 
   it("contrôles : saisie, organisation, droits", async () => {
-    await expect(saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "0", contentUnit: "kg" })).rejects.toThrow(/supérieur à 0/);
-    await expect(saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1abc", contentUnit: "kg" })).rejects.toThrow(/Contenu invalide/);
-    await expect(saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "abc", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(/Prix HT invalide/);
+    await expect(
+      saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "0", contentUnit: "kg" }),
+    ).rejects.toThrow(/supérieur à 0/);
+    await expect(
+      saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1abc", contentUnit: "kg" }),
+    ).rejects.toThrow(/Contenu invalide/);
+    await expect(
+      saveOffer(A.ctx, { itemId: farine, supplierId: s2, priceHt: "abc", contentQuantity: "1", contentUnit: "kg" }),
+    ).rejects.toThrow(/Prix HT invalide/);
     const foreign = (await createSupplier(B.ctx, { name: "Pirate" })).id;
-    await expect(saveOffer(A.ctx, { itemId: farine, supplierId: foreign, priceHt: "1", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(/Fournisseur introuvable/);
-    await expect(saveOffer(B.ctx, { itemId: farine, supplierId: foreign, priceHt: "1", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(/Produit introuvable/);
+    await expect(
+      saveOffer(A.ctx, { itemId: farine, supplierId: foreign, priceHt: "1", contentQuantity: "1", contentUnit: "kg" }),
+    ).rejects.toThrow(/Fournisseur introuvable/);
+    await expect(
+      saveOffer(B.ctx, { itemId: farine, supplierId: foreign, priceHt: "1", contentQuantity: "1", contentUnit: "kg" }),
+    ).rejects.toThrow(/Produit introuvable/);
     expect(await offerComparison(B.ctx, farine)).toBeNull();
     expect(await listOffers(B.ctx, { itemId: farine })).toEqual([]);
     const viewer: AccessContext = { ...A.ctx, role: "viewer" };
     expect((await listOffers(viewer, { supplierId: s1 })).length).toBeGreaterThan(0);
-    await expect(saveOffer(viewer, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      saveOffer(viewer, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1", contentUnit: "kg" }),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 
   it("fiche produit (v0.357) : conditionnement modifié sur place, gardé quand le champ n'est pas envoyé, vidé quand il est vide", async () => {
-    const id = (await saveOffer(A.ctx, { itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,80", contentQuantity: "6", contentUnit: "pièce", packLabel: "Boîte de 6" })).id;
-    const pack = async () => (await listOffers(A.ctx, { itemId: oeufs })).find((o) => o.offer.id === id)!.offer.packLabel;
+    const id = (
+      await saveOffer(A.ctx, {
+        itemId: oeufs,
+        supplierId: s3,
+        supplierRef: "OEU6",
+        priceHt: "1,80",
+        contentQuantity: "6",
+        contentUnit: "pièce",
+        packLabel: "Boîte de 6",
+      })
+    ).id;
+    const pack = async () =>
+      (await listOffers(A.ctx, { itemId: oeufs })).find((o) => o.offer.id === id)!.offer.packLabel;
     expect(await pack()).toBe("Boîte de 6");
-    await saveOffer(A.ctx, { id, itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,90", contentQuantity: "6", contentUnit: "pièce" });
+    await saveOffer(A.ctx, {
+      id,
+      itemId: oeufs,
+      supplierId: s3,
+      supplierRef: "OEU6",
+      priceHt: "1,90",
+      contentQuantity: "6",
+      contentUnit: "pièce",
+    });
     expect(await pack()).toBe("Boîte de 6");
-    await saveOffer(A.ctx, { id, itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,90", contentQuantity: "6", contentUnit: "pièce", packLabel: "" });
+    await saveOffer(A.ctx, {
+      id,
+      itemId: oeufs,
+      supplierId: s3,
+      supplierRef: "OEU6",
+      priceHt: "1,90",
+      contentQuantity: "6",
+      contentUnit: "pièce",
+      packLabel: "",
+    });
     expect(await pack()).toBeNull();
-    await expect(saveOffer(B.ctx, { id, itemId: oeufs, supplierId: s3, priceHt: "1", contentQuantity: "6", contentUnit: "pièce", packLabel: "X" })).rejects.toThrow(/introuvable/);
+    await expect(
+      saveOffer(B.ctx, {
+        id,
+        itemId: oeufs,
+        supplierId: s3,
+        priceHt: "1",
+        contentQuantity: "6",
+        contentUnit: "pièce",
+        packLabel: "X",
+      }),
+    ).rejects.toThrow(/introuvable/);
   });
 });
 
@@ -103,52 +241,155 @@ describe("Comparatif fournisseurs (v0.366) : offres commandables, contenance, é
     const co = await createCompany(C.ctx, { legalName: "Comparatif SAS" });
     const e1 = (await createEstablishment(C.ctx, { companyId: co.id, name: "Bastille" })).id;
     const e2 = (await createEstablishment(C.ctx, { companyId: co.id, name: "Nation" })).id;
-    const X = (await createSupplier(C.ctx, { name: "Grossiste X", minOrderHt: "150", orderCutoff: "14:00", deliveryDays: [2, 4] })).id;
+    const X = (
+      await createSupplier(C.ctx, {
+        name: "Grossiste X",
+        minOrderHt: "150",
+        orderCutoff: "14:00",
+        deliveryDays: [2, 4],
+      })
+    ).id;
     const Y = (await createSupplier(C.ctx, { name: "Épicerie Y" })).id;
     const Z = (await createSupplier(C.ctx, { name: "Ancien Z" })).id;
     const W = (await createSupplier(C.ctx, { name: "Huilerie W" })).id;
     const huile = (await createProduct(C.ctx, { name: "Huile tournesol", unit: "L", category: "food" })).id;
-    const vin = (await createProduct(C.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", netQuantity: "75", netUnit: "cl" })).id;
+    const vin = (
+      await createProduct(C.ctx, {
+        name: "Vin rouge",
+        unit: "bouteille",
+        category: "beverage",
+        netQuantity: "75",
+        netUnit: "cl",
+      })
+    ).id;
     const beurre = (await createProduct(C.ctx, { name: "Beurre", unit: "kg", category: "food" })).id;
     await saveOffer(C.ctx, { itemId: huile, supplierId: X, priceHt: "22", contentQuantity: "10", contentUnit: "L" });
     await saveOffer(C.ctx, { itemId: huile, supplierId: W, priceHt: "20", contentQuantity: "10", contentUnit: "L" });
-    const hidden = (await saveOffer(C.ctx, { itemId: huile, supplierId: Y, priceHt: "19", contentQuantity: "10", contentUnit: "L" })).id;
+    const hidden = (
+      await saveOffer(C.ctx, { itemId: huile, supplierId: Y, priceHt: "19", contentQuantity: "10", contentUnit: "L" })
+    ).id;
     await setOfferHidden(C.ctx, hidden, true);
     await saveOffer(C.ctx, { itemId: huile, supplierId: Z, priceHt: "15", contentQuantity: "10", contentUnit: "L" });
     await setSupplierArchived(C.ctx, Z, true);
     // Vin : 6 bouteilles de 75 cl à 27 € (6 €/L) contre un carton de 4,5 L à 28,80 € (6,40 €/L).
-    await saveOffer(C.ctx, { itemId: vin, supplierId: X, priceHt: "27", contentQuantity: "6", contentUnit: "bouteille" });
+    await saveOffer(C.ctx, {
+      itemId: vin,
+      supplierId: X,
+      priceHt: "27",
+      contentQuantity: "6",
+      contentUnit: "bouteille",
+    });
     await saveOffer(C.ctx, { itemId: vin, supplierId: Y, priceHt: "28,80", contentQuantity: "4.5", contentUnit: "L" });
     // Beurre : deux références du même fournisseur, rien à comparer.
-    await saveOffer(C.ctx, { itemId: beurre, supplierId: X, supplierRef: "B1", priceHt: "8", contentQuantity: "1", contentUnit: "kg" });
-    await saveOffer(C.ctx, { itemId: beurre, supplierId: X, supplierRef: "B2", priceHt: "9", contentQuantity: "1", contentUnit: "kg" });
+    await saveOffer(C.ctx, {
+      itemId: beurre,
+      supplierId: X,
+      supplierRef: "B1",
+      priceHt: "8",
+      contentQuantity: "1",
+      contentUnit: "kg",
+    });
+    await saveOffer(C.ctx, {
+      itemId: beurre,
+      supplierId: X,
+      supplierRef: "B2",
+      priceHt: "9",
+      contentQuantity: "1",
+      contentUnit: "kg",
+    });
     const t = todayParis();
-    await createInvoice(C.ctx, { establishmentId: e1, supplierId: X, invoiceNumber: "C1", invoiceDate: addDays(t, -20),
-      lines: [{ label: "Huile tournesol", category: "food", quantity: "10", unit: "L", unitPriceHt: "2.50", vatRate: "5,5", trackPrice: true }] });
-    await createInvoice(C.ctx, { establishmentId: e2, supplierId: X, invoiceNumber: "C2", invoiceDate: addDays(t, -10),
-      lines: [{ label: "Huile tournesol", category: "food", quantity: "20", unit: "L", unitPriceHt: "2.10", vatRate: "5,5", trackPrice: true }] });
+    await createInvoice(C.ctx, {
+      establishmentId: e1,
+      supplierId: X,
+      invoiceNumber: "C1",
+      invoiceDate: addDays(t, -20),
+      lines: [
+        {
+          label: "Huile tournesol",
+          category: "food",
+          quantity: "10",
+          unit: "L",
+          unitPriceHt: "2.50",
+          vatRate: "5,5",
+          trackPrice: true,
+        },
+      ],
+    });
+    await createInvoice(C.ctx, {
+      establishmentId: e2,
+      supplierId: X,
+      invoiceNumber: "C2",
+      invoiceDate: addDays(t, -10),
+      lines: [
+        {
+          label: "Huile tournesol",
+          category: "food",
+          quantity: "20",
+          unit: "L",
+          unitPriceHt: "2.10",
+          vatRate: "5,5",
+          trackPrice: true,
+        },
+      ],
+    });
 
     // Fiche produit : la meilleure offre est W (2,00 €/L), jamais l'offre masquée ni le fournisseur archivé.
     const h = (await offerComparison(C.ctx, huile))!;
     expect(h.best!.toFixed(2)).toBe("2.00");
-    expect(h.rows.filter((r) => r.offer.excluded).map((r) => r.offer.excluded).sort()).toEqual(["fournisseur archivé", "masquée"]);
+    expect(
+      h.rows
+        .filter((r) => r.offer.excluded)
+        .map((r) => r.offer.excluded)
+        .sort(),
+    ).toEqual(["fournisseur archivé", "masquée"]);
     expect((await offersOverview(C.ctx)).map((x) => x.item.name)).toEqual(["Huile tournesol", "Vin rouge"]);
 
     const a = await supplierComparison(C.ctx, [e1]);
     const p = (n: string) => a.products.find((x) => x.item.name === n)!;
     expect(p("Huile tournesol").best!.supplierName).toBe("Huilerie W");
-    expect([p("Huile tournesol").second!.supplierName, p("Huile tournesol").second!.gapPct!.toString()]).toEqual(["Grossiste X", "10"]);
+    expect([p("Huile tournesol").second!.supplierName, p("Huile tournesol").second!.gapPct!.toString()]).toEqual([
+      "Grossiste X",
+      "10",
+    ]);
     // Bastille a payé 2,50 €/L sur 10 L : (2,50 − 2,00) × 10 = 5,00 €.
-    expect([p("Huile tournesol").lastPaid!.normalized!.toFixed(2), p("Huile tournesol").paidGapPct!.toString(), p("Huile tournesol").saving.value]).toEqual(["2.50", "25", "5.00"]);
-    expect([p("Vin rouge").base.label, p("Vin rouge").best!.supplierName, p("Vin rouge").best!.normalized.toString(), p("Vin rouge").second!.normalized.toString()]).toEqual(["par L", "Grossiste X", "6", "6.4"]);
+    expect([
+      p("Huile tournesol").lastPaid!.normalized!.toFixed(2),
+      p("Huile tournesol").paidGapPct!.toString(),
+      p("Huile tournesol").saving.value,
+    ]).toEqual(["2.50", "25", "5.00"]);
+    expect([
+      p("Vin rouge").base.label,
+      p("Vin rouge").best!.supplierName,
+      p("Vin rouge").best!.normalized.toString(),
+      p("Vin rouge").second!.normalized.toString(),
+    ]).toEqual(["par L", "Grossiste X", "6", "6.4"]);
     const x = a.suppliers.find((r) => r.supplier.name === "Grossiste X")!;
-    expect([x.references, x.compared, x.cheapest, x.avgGapPct!.toString(), x.saving.toFixed(), x.supplier.minOrderHt, x.supplier.orderCutoff, x.supplier.deliveryDays]).toEqual([4, 2, 1, "5", "5.00", "150.0000", "14:00", [2, 4]]);
+    expect([
+      x.references,
+      x.compared,
+      x.cheapest,
+      x.avgGapPct!.toString(),
+      x.saving.toFixed(),
+      x.supplier.minOrderHt,
+      x.supplier.orderCutoff,
+      x.supplier.deliveryDays,
+    ]).toEqual([4, 2, 1, "5", "5.00", "150.0000", "14:00", [2, 4]]);
     expect(a.suppliers.map((r) => r.supplier.name)).not.toContain("Ancien Z");
-    expect([a.kpis.comparable, a.kpis.withPaid, a.kpis.atBest, a.kpis.totalSaving.value, a.kpis.totalSaving.status, a.kpis.stale]).toEqual([2, 1, 0, "5.00", "estimated", 0]);
+    expect([
+      a.kpis.comparable,
+      a.kpis.withPaid,
+      a.kpis.atBest,
+      a.kpis.totalSaving.value,
+      a.kpis.totalSaving.status,
+      a.kpis.stale,
+    ]).toEqual([2, 1, 0, "5.00", "estimated", 0]);
 
     // Nation : son propre prix payé (2,10 €/L sur 20 L) → 2,00 € ; rien de Bastille.
     const b = await supplierComparison(C.ctx, [e2]);
-    expect([b.products.find((x) => x.item.name === "Huile tournesol")!.lastPaid!.normalized!.toFixed(2), b.kpis.totalSaving.value]).toEqual(["2.10", "2.00"]);
+    expect([
+      b.products.find((x) => x.item.name === "Huile tournesol")!.lastPaid!.normalized!.toFixed(2),
+      b.kpis.totalSaving.value,
+    ]).toEqual(["2.10", "2.00"]);
     // Autre organisation : rien.
     expect((await supplierComparison(B.ctx, [])).products).toEqual([]);
   });

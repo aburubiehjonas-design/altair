@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRange, formatTemperature, freshness, isConform, parseTemperature } from "@/lib/haccp/rules";
-import { receptionLineCheck } from "@/lib/services/haccp";
+import { receptionLineCheck } from "@/lib/services/haccp/haccp";
 
 describe("températures HACCP", () => {
   it("lit les saisies courantes", () => {
@@ -33,11 +33,36 @@ describe("températures HACCP", () => {
     expect(freshness(new Date("2026-11-24T11:00:00Z"), now)).toBe("overdue");
   });
   it("réception : seuils par catégorie et DLC", () => {
-    expect(receptionLineCheck({ category: "viande_hachee", temperature: "2.0", dlc: null, packagingOk: true, labelOk: true }, "2026-11-28").conform).toBe(true);
-    expect(receptionLineCheck({ category: "viande_hachee", temperature: "2.1", dlc: null, packagingOk: true, labelOk: true }, "2026-11-28").problems).toEqual(["température trop élevée"]);
-    expect(receptionLineCheck({ category: "surgele", temperature: "-15.0", dlc: null, packagingOk: true, labelOk: true }, "2026-11-28").conform).toBe(false);
-    expect(receptionLineCheck({ category: "ambiant", temperature: null, dlc: "2026-11-27", packagingOk: false, labelOk: true }, "2026-11-28").problems).toEqual(["DLC dépassée", "emballage abîmé"]);
-    expect(receptionLineCheck({ category: "laitier", temperature: null, dlc: "2026-11-28", packagingOk: true, labelOk: true }, "2026-11-28").problems).toEqual(["température manquante"]);
+    expect(
+      receptionLineCheck(
+        { category: "viande_hachee", temperature: "2.0", dlc: null, packagingOk: true, labelOk: true },
+        "2026-11-28",
+      ).conform,
+    ).toBe(true);
+    expect(
+      receptionLineCheck(
+        { category: "viande_hachee", temperature: "2.1", dlc: null, packagingOk: true, labelOk: true },
+        "2026-11-28",
+      ).problems,
+    ).toEqual(["température trop élevée"]);
+    expect(
+      receptionLineCheck(
+        { category: "surgele", temperature: "-15.0", dlc: null, packagingOk: true, labelOk: true },
+        "2026-11-28",
+      ).conform,
+    ).toBe(false);
+    expect(
+      receptionLineCheck(
+        { category: "ambiant", temperature: null, dlc: "2026-11-27", packagingOk: false, labelOk: true },
+        "2026-11-28",
+      ).problems,
+    ).toEqual(["DLC dépassée", "emballage abîmé"]);
+    expect(
+      receptionLineCheck(
+        { category: "laitier", temperature: null, dlc: "2026-11-28", packagingOk: true, labelOk: true },
+        "2026-11-28",
+      ).problems,
+    ).toEqual(["température manquante"]);
   });
 });
 
@@ -82,8 +107,30 @@ describe("tableau PDF", () => {
   it("rend un tableau sur plusieurs pages avec en-tête répété", async () => {
     const { renderPdf } = await import("@/lib/documents/pdf");
     const { PDFDocument } = await import("pdf-lib");
-    const rows = Array.from({ length: 120 }, (_, i) => [`28/11/2026 ${i}`, "Chambre froide positive", "−2,5 °C", "≤ 4 °C", "Conforme"]);
-    const bytes = await renderPdf([{ kind: "title", text: "Dossier" }, { kind: "table", columns: [{ label: "Date", width: 2 }, { label: "Équipement", width: 3 }, { label: "T°", width: 1, align: "right" }, { label: "Plage", width: 1 }, { label: "Résultat", width: 2 }], rows }], { title: "t", author: "a" });
+    const rows = Array.from({ length: 120 }, (_, i) => [
+      `28/11/2026 ${i}`,
+      "Chambre froide positive",
+      "−2,5 °C",
+      "≤ 4 °C",
+      "Conforme",
+    ]);
+    const bytes = await renderPdf(
+      [
+        { kind: "title", text: "Dossier" },
+        {
+          kind: "table",
+          columns: [
+            { label: "Date", width: 2 },
+            { label: "Équipement", width: 3 },
+            { label: "T°", width: 1, align: "right" },
+            { label: "Plage", width: 1 },
+            { label: "Résultat", width: 2 },
+          ],
+          rows,
+        },
+      ],
+      { title: "t", author: "a" },
+    );
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
   });
 });

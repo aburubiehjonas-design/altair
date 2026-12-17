@@ -6,21 +6,51 @@ import { Store } from "lucide-react";
  * Choix de l'établissement HACCP en un geste (H-05, audit HACCP v0.429) : il s'applique dès qu'on le change, sans bouton
  * « Afficher ». Sans JavaScript, le bouton reste proposé.
  */
-export function EstablishmentSelect({ action, establishments, selected }: { action: string; establishments: { id: string; name: string }[]; selected: string }) {
+export function EstablishmentSelect({
+  action,
+  establishments,
+  selected,
+}: {
+  action: string;
+  establishments: { id: string; name: string }[];
+  selected: string;
+}) {
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} method="get" action={action} className="establishment-picker flex items-center" data-establishment-picker>
+    <form
+      ref={form}
+      method="get"
+      action={action}
+      className="establishment-picker flex items-center"
+      data-establishment-picker
+    >
       {/* Choix fait ici : retenu pour tous les modules (UX-10, lot 2c), pas seulement pour cette page. */}
       <input type="hidden" name="choix" value="1" />
       <label className="flex min-h-11 min-w-0 max-w-[80vw] items-center gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Établissement</span>
-        <select id="h-e" name="e" defaultValue={selected} onChange={() => form.current?.requestSubmit()}
-          className="h-10 min-w-0 flex-1 truncate border-0 bg-transparent pr-7 text-sm font-semibold text-fg focus:ring-0">
-          {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        <select
+          id="h-e"
+          name="e"
+          defaultValue={selected}
+          onChange={() => form.current?.requestSubmit()}
+          className="h-10 min-w-0 flex-1 truncate border-0 bg-transparent pr-7 text-sm font-semibold text-fg focus:ring-0"
+        >
+          {establishments.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
         </select>
       </label>
-      <noscript><button type="submit" className="ml-2 h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold">Afficher</button></noscript>
+      <noscript>
+        <button
+          type="submit"
+          className="ml-2 h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold"
+        >
+          Afficher
+        </button>
+      </noscript>
     </form>
   );
 }

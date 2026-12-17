@@ -14,7 +14,8 @@ describe("site public : boutiques d'applications", () => {
   it("Google Play publié (14/12/2026) : un lien officiel par application, d'après son identifiant", () => {
     const play = STORES.find((s) => s.id === "google-play")!;
     expect(storeLive(play)).toBe(true);
-    for (const a of STORE_APPS) expect(play.appUrl!(a.bundleId)).toBe(`https://play.google.com/store/apps/details?id=${a.bundleId}&hl=fr`);
+    for (const a of STORE_APPS)
+      expect(play.appUrl!(a.bundleId)).toBe(`https://play.google.com/store/apps/details?id=${a.bundleId}&hl=fr`);
   });
 
   it("n'utilise un badge officiel que pour une boutique publiée, et le fichier existe", () => {
@@ -23,7 +24,8 @@ describe("site public : boutiques d'applications", () => {
         expect(storeLive(s), `${s.name} : badge officiel sans application publiée`).toBe(true);
         expect(existsSync(join("public", s.badge))).toBe(true);
       }
-      if (s.appUrl) expect(s.appUrl("fr.ajm.altair.haccp")).toMatch(/^https:\/\/(apps\.apple\.com|play\.google\.com)\//);
+      if (s.appUrl)
+        expect(s.appUrl("fr.ajm.altair.haccp")).toMatch(/^https:\/\/(apps\.apple\.com|play\.google\.com)\//);
     }
   });
 

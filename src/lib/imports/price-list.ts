@@ -23,13 +23,21 @@ export interface PriceListRow {
   price: string | null;
   rawPrice: string;
 }
-export interface PriceList { rows: PriceListRow[]; headerLine: number; columns: { ref: string | null; name: string | null; price: string; unit: string | null } }
+export interface PriceList {
+  rows: PriceListRow[];
+  headerLine: number;
+  columns: { ref: string | null; name: string | null; price: string; unit: string | null };
+}
 
 /* ───────────── Lecture du fichier ───────────── */
 
 export function decodeText(bytes: Uint8Array): string {
   let text: string;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { text = new TextDecoder("windows-1252").decode(bytes); }
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes);
+  }
   return text.replace(/^﻿/, "");
 }
 
@@ -37,7 +45,10 @@ export function decodeText(bytes: Uint8Array): string {
 export function readTable(fileName: string, bytes: Uint8Array): string[][] {
   if (bytes.byteLength > MAX_PRICE_LIST_BYTES) throw new PriceListError("Fichier trop volumineux (5 Mo maximum).");
   if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes);
-  if (/\.xls$/i.test(fileName)) throw new PriceListError("Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.");
+  if (/\.xls$/i.test(fileName))
+    throw new PriceListError(
+      "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.",
+    );
   if (/\.(csv|txt)$/i.test(fileName)) {
     const text = decodeText(bytes).replace(/(\r?\n)+$/, "");
     const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text) });
@@ -53,18 +64,27 @@ export function readTable(fileName: string, bytes: Uint8Array): string[][] {
  */
 export function guessDelimiter(text: string): string {
   const lines = text.split(/\r?\n/).slice(0, 30);
-  let best = ";", bestN = -1;
+  let best = ";",
+    bestN = -1;
   for (const d of [";", "\t", "|", ","]) {
     const n = lines.filter((l) => l.includes(d)).length;
-    if (n > bestN) { best = d; bestN = n; }
+    if (n > bestN) {
+      best = d;
+      bestN = n;
+    }
   }
   return best;
 }
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const unescapeXml = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
-  e[0] === "#" ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : XML_ENTITIES[e.toLowerCase()] ?? _);
-const texts = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1] ?? "")).join("");
+const unescapeXml = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+    e[0] === "#"
+      ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
+      : (XML_ENTITIES[e.toLowerCase()] ?? _),
+  );
+const texts = (xml: string) =>
+  [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1] ?? "")).join("");
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1] ?? null;
 function colIndex(ref: string): number {
   const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -83,18 +103,33 @@ export function readXlsx(bytes: Uint8Array): string[][] {
 /** Toutes les feuilles d'un .xlsx, dans l'ordre du classeur, avec leur nom (export en plusieurs onglets, v0.216). */
 export function readXlsxSheets(bytes: Uint8Array): { name: string; rows: string[][] }[] {
   let files: Record<string, Uint8Array>;
-  try { files = unzipSync(bytes, { filter: (f) => f.name.startsWith("xl/") && f.name.endsWith(".xml") || f.name.endsWith(".rels") }); }
-  catch { throw new PriceListError("Fichier Excel illisible (archive .xlsx invalide)."); }
+  try {
+    files = unzipSync(bytes, {
+      filter: (f) => (f.name.startsWith("xl/") && f.name.endsWith(".xml")) || f.name.endsWith(".rels"),
+    });
+  } catch {
+    throw new PriceListError("Fichier Excel illisible (archive .xlsx invalide).");
+  }
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
-  const wb = read("xl/workbook.xml"), rels = read("xl/_rels/workbook.xml.rels");
+  const wb = read("xl/workbook.xml"),
+    rels = read("xl/_rels/workbook.xml.rels");
   const relList = rels ? [...rels.matchAll(/<Relationship\b([^>]*)\/?>/g)].map((m) => m[1] ?? "") : [];
-  const sheets = wb ? [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => {
-    const a = m[1] ?? "", rid = /\br:id="([^"]+)"/.exec(a)?.[1];
-    const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
-    return { name: unescapeXml(attr(a, "name") ?? ""), path: target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null };
-  }) : [];
-  if (!sheets.length || sheets.every((x) => !x.path)) sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
-  const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1] ?? ""));
+  const sheets = wb
+    ? [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => {
+        const a = m[1] ?? "",
+          rid = /\br:id="([^"]+)"/.exec(a)?.[1];
+        const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
+        return {
+          name: unescapeXml(attr(a, "name") ?? ""),
+          path: target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null,
+        };
+      })
+    : [];
+  if (!sheets.length || sheets.every((x) => !x.path))
+    sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
+  const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+    texts(m[1] ?? ""),
+  );
   const out: { name: string; rows: string[][] }[] = [];
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
@@ -110,11 +145,13 @@ function sheetRows(sheet: string, shared: string[]): string[][] {
     const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);
     const cells: string[] = [];
     for (const cm of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const a = cm[1] ?? "", body = cm[2] ?? "";
-      const ref = attr(a, "r"), t = attr(a, "t");
+      const a = cm[1] ?? "",
+        body = cm[2] ?? "";
+      const ref = attr(a, "r"),
+        t = attr(a, "t");
       const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
       let value = "";
-      if (t === "s") value = v !== undefined ? shared[Number(v)] ?? "" : "";
+      if (t === "s") value = v !== undefined ? (shared[Number(v)] ?? "") : "";
       else if (t === "inlineStr") value = texts(body);
       else if (v !== undefined) value = unescapeXml(v);
       cells[ref ? colIndex(ref) : cells.length] = value;
@@ -128,11 +165,18 @@ function sheetRows(sheet: string, shared: string[]): string[][] {
 
 /* ───────────── Interprétation ───────────── */
 
-export const normalizeLabel = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim();
+export const normalizeLabel = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9%]+/g, " ")
+    .trim();
 
 type Col = "ref" | "name" | "price" | "unit";
 function classify(header: string): { col: Col; score: number } | null {
-  const h = normalizeLabel(header), w = h.split(" ");
+  const h = normalizeLabel(header),
+    w = h.split(" ");
   if (!h) return null;
   if (/\b(prix|tarif|pu|cout)\b/.test(h) || h === "p u ht" || h === "ht") {
     let score = 1;
@@ -143,16 +187,25 @@ function classify(header: string): { col: Col; score: number } | null {
     return { col: "price", score };
   }
   if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x))) return { col: "ref", score: 1 };
-  if (w.some((x) => ["designation", "libelle", "produit", "produits", "article", "articles", "description", "nom"].includes(x))) return { col: "name", score: 1 };
+  if (
+    w.some((x) =>
+      ["designation", "libelle", "produit", "produits", "article", "articles", "description", "nom"].includes(x),
+    )
+  )
+    return { col: "name", score: 1 };
   if (w.some((x) => ["unite", "unites", "uv", "uc"].includes(x))) return { col: "unit", score: 1 };
   return null;
 }
 
 /** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */
 export function parsePriceCell(raw: string): string | null {
-  let s = raw.trim().replace(/[\s  €]/g, "").replace(/(HT|EUR)$/i, "");
+  let s = raw
+    .trim()
+    .replace(/[\s  €]/g, "")
+    .replace(/(HT|EUR)$/i, "");
   if (!s) return null;
-  if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  if (s.includes(",") && s.includes("."))
+    s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else s = s.replace(",", ".");
   if (!/^\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) return null;
   const d = new D(s).toDecimalPlaces(6, D.ROUND_HALF_UP);
@@ -173,16 +226,25 @@ export function extractPriceRows(table: string[][]): PriceList {
     const rows: PriceListRow[] = [];
     for (let j = i + 1; j < table.length; j++) {
       const row = table[j] ?? [];
-      const ref = at(row, "ref"), name = at(row, "name"), rawPrice = at(row, "price") ?? "";
+      const ref = at(row, "ref"),
+        name = at(row, "name"),
+        rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
       rows.push({ line: j + 1, ref, name, unit: at(row, "unit"), price: parsePriceCell(rawPrice), rawPrice });
-      if (rows.length > MAX_PRICE_LIST_ROWS) throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
+      if (rows.length > MAX_PRICE_LIST_ROWS)
+        throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
     }
     if (!rows.length) throw new PriceListError("Aucune ligne de prix sous l'en-tête.");
     const label = (k: Col) => (found[k] ? (cells[found[k]!.idx] ?? "").trim() : null);
-    return { rows, headerLine: i + 1, columns: { ref: label("ref"), name: label("name"), price: label("price")!, unit: label("unit") } };
+    return {
+      rows,
+      headerLine: i + 1,
+      columns: { ref: label("ref"), name: label("name"), price: label("price")!, unit: label("unit") },
+    };
   }
-  throw new PriceListError("En-tête introuvable : le fichier doit contenir une colonne « Prix » (ou « Tarif ») et une colonne « Désignation » ou « Référence ».");
+  throw new PriceListError(
+    "En-tête introuvable : le fichier doit contenir une colonne « Prix » (ou « Tarif ») et une colonne « Désignation » ou « Référence ».",
+  );
 }
 
 /** Variation en % (arrondie à 0,1) ; null sans ancien prix ou ancien prix nul. */

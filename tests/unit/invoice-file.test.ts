@@ -45,13 +45,22 @@ describe("Finance lot 1 : lignes lues dans le fichier de la facture", () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([595, 842]);
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    ["Designation Qte PU HT Montant HT", "Eau minerale 1L 24 bt 0,85 20,40", "Jus d'orange 1L 12 bt 2,10 25,20", "Frais de port 12,00", "Total HT 57,60"]
-      .forEach((t, i) => page.drawText(t, { x: 40, y: 800 - i * 20, size: 11, font }));
+    [
+      "Designation Qte PU HT Montant HT",
+      "Eau minerale 1L 24 bt 0,85 20,40",
+      "Jus d'orange 1L 12 bt 2,10 25,20",
+      "Frais de port 12,00",
+      "Total HT 57,60",
+    ].forEach((t, i) => page.drawText(t, { x: 40, y: 800 - i * 20, size: 11, font }));
     const r = await readInvoiceFile(await doc.save());
     expect(r.source).toBe("pdf_texte");
-    expect(r.lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt])).toEqual([["24", "0.85", "20.4"], ["12", "2.1", "25.2"]]);
+    expect(r.lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt])).toEqual([
+      ["24", "0.85", "20.4"],
+      ["12", "2.1", "25.2"],
+    ]);
     expect(r.deliveryFeeHt).toBe("12");
-    const blank = await PDFDocument.create(); blank.addPage([595, 842]);
+    const blank = await PDFDocument.create();
+    blank.addPage([595, 842]);
     expect((await readInvoiceFile(await blank.save())).source).toBe("illisible");
     expect((await readInvoiceFile(new TextEncoder().encode("pas un pdf"))).source).toBe("illisible");
   });

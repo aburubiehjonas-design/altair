@@ -5,7 +5,11 @@
  */
 import type { NavCategory } from "./categories";
 
-export interface QuickPage { href: string; label: string; group: string }
+export interface QuickPage {
+  href: string;
+  label: string;
+  group: string;
+}
 
 /** Minuscules, sans accents ni espaces doubles : « Équipe » se trouve avec « equipe ». */
 export const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -19,10 +23,12 @@ export function flattenPages(categories: readonly NavCategory[]): QuickPage[] {
     seen.add(href);
     out.push({ href, label, group });
   };
-  for (const c of categories) for (const e of c.entries) {
-    add(e.href, e.label, c.label);
-    for (const ch of e.children ?? []) add(ch.href, ch.label === e.label ? `${e.label} · vue d'ensemble` : ch.label, `${c.label} › ${e.label}`);
-  }
+  for (const c of categories)
+    for (const e of c.entries) {
+      add(e.href, e.label, c.label);
+      for (const ch of e.children ?? [])
+        add(ch.href, ch.label === e.label ? `${e.label} · vue d'ensemble` : ch.label, `${c.label} › ${e.label}`);
+    }
   return out;
 }
 
@@ -30,9 +36,16 @@ export function flattenPages(categories: readonly NavCategory[]): QuickPage[] {
 export function matchPages(pages: readonly QuickPage[], query: string, limit = 6): QuickPage[] {
   const words = fold(query).split(" ").filter(Boolean);
   if (!words.length) return [];
-  const hits = pages.filter((p) => { const hay = fold(`${p.label} ${p.group}`); return words.every((w) => hay.includes(w)); });
+  const hits = pages.filter((p) => {
+    const hay = fold(`${p.label} ${p.group}`);
+    return words.every((w) => hay.includes(w));
+  });
   const starts = (p: QuickPage) => (fold(p.label).startsWith(words[0]!) ? 0 : 1);
-  return hits.map((p, i) => ({ p, i })).sort((a, b) => starts(a.p) - starts(b.p) || a.i - b.i).slice(0, limit).map((x) => x.p);
+  return hits
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => starts(a.p) - starts(b.p) || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.p);
 }
 
 /** Page du menu qui correspond à une adresse (le préfixe le plus long), null pour l'accueil ou une page hors menu. */
@@ -56,7 +69,10 @@ export function pushRecent(list: readonly string[], href: string, max = 8): stri
 /** « Vos pages » : les `n` dernières pages encore présentes dans le menu de la personne (droits retirés : la page disparaît). */
 export function recentPages(list: readonly string[], pages: readonly QuickPage[], n = 4): QuickPage[] {
   const byHref = new Map(pages.map((p) => [p.href, p]));
-  return list.map((h) => byHref.get(h)).filter((p): p is QuickPage => !!p).slice(0, n);
+  return list
+    .map((h) => byHref.get(h))
+    .filter((p): p is QuickPage => !!p)
+    .slice(0, n);
 }
 
 /** Raccourci « G puis lettre » : la catégorie du menu visée (null si la personne n'a pas ce module). */

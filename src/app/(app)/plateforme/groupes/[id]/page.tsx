@@ -3,11 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/establishment-groups";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/account/establishment-groups";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { addGroupManagerAction, deleteGroupAction, removeGroupManagerAction, renameGroupAction, setGroupEstablishmentsAction } from "../actions";
+import {
+  addGroupManagerAction,
+  deleteGroupAction,
+  removeGroupManagerAction,
+  renameGroupAction,
+  setGroupEstablishmentsAction,
+} from "../actions";
 import { PlatformTabs, dateTimeFr, iconButton } from "../../tabs";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Groupe d'établissements" };
@@ -26,25 +32,65 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const inGroup = new Set(g.establishments.map((e) => e.id));
   // Établissement déjà dans un autre groupe : signalé (il peut appartenir à plusieurs groupes).
   const elsewhere = new Map<string, string[]>();
-  for (const o of groups) if (o.id !== g.id) for (const e of o.establishments) elsewhere.set(e.id, [...(elsewhere.get(e.id) ?? []), o.name]);
+  for (const o of groups)
+    if (o.id !== g.id) for (const e of o.establishments) elsewhere.set(e.id, [...(elsewhere.get(e.id) ?? []), o.name]);
   const orgName = new Map(clients.map((c) => [c.id, c.name]));
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="groupes" />
-      <Link href="/plateforme/groupes" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent"><ArrowLeft className="h-4 w-4" aria-hidden />Groupes</Link>
+      <Link
+        href="/plateforme/groupes"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Groupes
+      </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <ActionForm action={renameGroupAction} hidden={{ groupId: g.id }} submit="Renommer" pending="…" buttonClass={iconButton} className="flex items-end gap-2 space-y-0">
-          <div><Label htmlFor="grp-rename">Nom du groupe</Label><Input id="grp-rename" name="name" defaultValue={g.name} required minLength={2} maxLength={120} className="w-72 font-display text-lg font-semibold" /></div>
+        <ActionForm
+          action={renameGroupAction}
+          hidden={{ groupId: g.id }}
+          submit="Renommer"
+          pending="…"
+          buttonClass={iconButton}
+          className="flex items-end gap-2 space-y-0"
+        >
+          <div>
+            <Label htmlFor="grp-rename">Nom du groupe</Label>
+            <Input
+              id="grp-rename"
+              name="name"
+              defaultValue={g.name}
+              required
+              minLength={2}
+              maxLength={120}
+              className="w-72 font-display text-lg font-semibold"
+            />
+          </div>
         </ActionForm>
-        <ActionForm action={deleteGroupAction} hidden={{ groupId: g.id }} submit="Supprimer le groupe" pending="…" buttonClass={`${iconButton} hover:border-danger hover:text-danger`}
-          confirm={`Supprimer « ${g.name} » ? Ses gérants perdent les accès venus de ce groupe. Les établissements et leurs données restent.`} />
+        <ActionForm
+          action={deleteGroupAction}
+          hidden={{ groupId: g.id }}
+          submit="Supprimer le groupe"
+          pending="…"
+          buttonClass={`${iconButton} hover:border-danger hover:text-danger`}
+          confirm={`Supprimer « ${g.name} » ? Ses gérants perdent les accès venus de ce groupe. Les établissements et leurs données restent.`}
+        />
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Card>
-          <CardTitle hint="Cochez les établissements du groupe, même s'ils sont dans des comptes clients différents.">Établissements</CardTitle>
-          {clients.length === 0 ? <EmptyState title="Aucun établissement client" /> : (
-            <ActionForm action={setGroupEstablishmentsAction} hidden={{ groupId: g.id }} submit="Enregistrer les établissements" pending="Enregistrement…">
+          <CardTitle hint="Cochez les établissements du groupe, même s'ils sont dans des comptes clients différents.">
+            Établissements
+          </CardTitle>
+          {clients.length === 0 ? (
+            <EmptyState title="Aucun établissement client" />
+          ) : (
+            <ActionForm
+              action={setGroupEstablishmentsAction}
+              hidden={{ groupId: g.id }}
+              submit="Enregistrer les établissements"
+              pending="Enregistrement…"
+            >
               <div className="grid gap-3 sm:grid-cols-2" data-groupe-etablissements>
                 {clients.map((c) => (
                   <fieldset key={c.id} className="rounded-xl border border-border p-3">
@@ -52,9 +98,19 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                     <div className="space-y-1.5">
                       {c.establishments.map((e) => (
                         <label key={e.id} className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={inGroup.has(e.id)} className={check} />
+                          <input
+                            type="checkbox"
+                            name="establishmentIds"
+                            value={e.id}
+                            defaultChecked={inGroup.has(e.id)}
+                            className={check}
+                          />
                           <span>{e.name}</span>
-                          {elsewhere.has(e.id) && <Badge tone="neutral" title="Aussi dans ces groupes">{elsewhere.get(e.id)!.join(", ")}</Badge>}
+                          {elsewhere.has(e.id) && (
+                            <Badge tone="neutral" title="Aussi dans ces groupes">
+                              {elsewhere.get(e.id)!.join(", ")}
+                            </Badge>
+                          )}
                         </label>
                       ))}
                     </div>
@@ -66,18 +122,34 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         </Card>
         <div className="space-y-6">
           <Card>
-            <CardTitle hint="Un seul identifiant pour tous les établissements du groupe, en Directeur.">Gérants</CardTitle>
-            {g.managers.length === 0 ? <p className="text-sm text-muted">Aucun gérant pour l&apos;instant.</p> : (
+            <CardTitle hint="Un seul identifiant pour tous les établissements du groupe, en Directeur.">
+              Gérants
+            </CardTitle>
+            {g.managers.length === 0 ? (
+              <p className="text-sm text-muted">Aucun gérant pour l&apos;instant.</p>
+            ) : (
               <ul className="divide-y divide-border" data-groupe-gerants>
                 {g.managers.map((m) => (
                   <li key={m.userId} className="flex items-start justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="font-medium">{m.displayName}</p><p className="truncate text-xs text-muted">{m.email}</p>
+                      <p className="font-medium">{m.displayName}</p>
+                      <p className="truncate text-xs text-muted">{m.email}</p>
                       <p className="text-xs text-muted">Dernière connexion : {dateTimeFr(m.lastLoginAt)}</p>
-                      {m.ownAccess.length > 0 && <p className="mt-1 text-xs text-muted">Accès propre chez {m.ownAccess.map((o) => orgName.get(o) ?? "un client").join(", ")} : inchangé par le groupe.</p>}
+                      {m.ownAccess.length > 0 && (
+                        <p className="mt-1 text-xs text-muted">
+                          Accès propre chez {m.ownAccess.map((o) => orgName.get(o) ?? "un client").join(", ")} :
+                          inchangé par le groupe.
+                        </p>
+                      )}
                     </div>
-                    <ActionForm action={removeGroupManagerAction} hidden={{ groupId: g.id, userId: m.userId }} submit="Retirer" pending="…" buttonClass={iconButton}
-                      confirm={`Retirer ${m.displayName} du groupe ? Ses accès venus de ce groupe sont fermés.`} />
+                    <ActionForm
+                      action={removeGroupManagerAction}
+                      hidden={{ groupId: g.id, userId: m.userId }}
+                      submit="Retirer"
+                      pending="…"
+                      buttonClass={iconButton}
+                      confirm={`Retirer ${m.displayName} du groupe ? Ses accès venus de ce groupe sont fermés.`}
+                    />
                   </li>
                 ))}
               </ul>
@@ -85,10 +157,28 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           </Card>
           <Card>
             <CardTitle>Ajouter un gérant</CardTitle>
-            {g.establishments.length === 0 ? <p className="text-sm text-muted">Cochez d&apos;abord au moins un établissement.</p> : (
-              <ActionForm action={addGroupManagerAction} hidden={{ groupId: g.id }} submit="Ajouter" pending="Ajout…" reset>
-                <div><Label htmlFor="gm-name" required>Nom</Label><Input id="gm-name" name="name" required minLength={2} maxLength={120} /></div>
-                <div><Label htmlFor="gm-email" required>E-mail</Label><Input id="gm-email" name="email" type="email" required maxLength={200} /></div>
+            {g.establishments.length === 0 ? (
+              <p className="text-sm text-muted">Cochez d&apos;abord au moins un établissement.</p>
+            ) : (
+              <ActionForm
+                action={addGroupManagerAction}
+                hidden={{ groupId: g.id }}
+                submit="Ajouter"
+                pending="Ajout…"
+                reset
+              >
+                <div>
+                  <Label htmlFor="gm-name" required>
+                    Nom
+                  </Label>
+                  <Input id="gm-name" name="name" required minLength={2} maxLength={120} />
+                </div>
+                <div>
+                  <Label htmlFor="gm-email" required>
+                    E-mail
+                  </Label>
+                  <Input id="gm-email" name="email" type="email" required maxLength={200} />
+                </div>
               </ActionForm>
             )}
           </Card>

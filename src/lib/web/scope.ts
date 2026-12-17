@@ -1,6 +1,11 @@
 import { assertPeriod, daysInPeriod, type Period } from "@/lib/finance";
 
-const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 export function todayParis(now = new Date()): string {
   return PARIS_DAY.format(now);
 }
@@ -14,7 +19,8 @@ export const MAX_PERIOD_DAYS = 366 * 3;
 export function closedDaysPeriod(today: string): Period {
   const [y, m, d] = today.split("-").map(Number) as [number, number, number];
   if (d <= 5) {
-    const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    const py = m === 1 ? y - 1 : y,
+      pm = m === 1 ? 12 : m - 1;
     const last = new Date(Date.UTC(py, pm, 0)).getUTCDate();
     const mm = String(pm).padStart(2, "0");
     return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, "0")}` };
@@ -26,13 +32,18 @@ export function closedDaysPeriod(today: string): Period {
  * Lit e/from/to depuis l'URL avec valeurs par défaut sûres : mois en cours jusqu'à aujourd'hui, ou jours clos seulement
  * (`closedDays`, écrans qui comparent des périodes).
  */
-export function parseScope(sp: Record<string, string | string[] | undefined>, establishmentIds: string[], opts: { closedDays?: boolean; today?: string } = {}): { selection: string; period: Period; error: string | null; defaulted: boolean } {
+export function parseScope(
+  sp: Record<string, string | string[] | undefined>,
+  establishmentIds: string[],
+  opts: { closedDays?: boolean; today?: string } = {},
+): { selection: string; period: Period; error: string | null; defaulted: boolean } {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
   const today = opts.today ?? todayParis();
   const def: Period = opts.closedDays ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
   const defaulted = !one("from") && !one("to");
   // Une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos (du 1er du mois de « to », ou jusqu'à aujourd'hui).
-  const from = one("from"), to = one("to");
+  const from = one("from"),
+    to = one("to");
   let period: Period = defaulted ? def : { from: from || `${to.slice(0, 8)}01`, to: to || today };
   let error: string | null = null;
   try {
@@ -43,7 +54,7 @@ export function parseScope(sp: Record<string, string | string[] | undefined>, es
     period = def;
   }
   const raw = one("e");
-  const fallback = establishmentIds.length > 1 ? "all" : establishmentIds[0] ?? "all";
+  const fallback = establishmentIds.length > 1 ? "all" : (establishmentIds[0] ?? "all");
   const selection = raw === "all" || establishmentIds.includes(raw) ? raw : fallback;
   return { selection, period, error, defaulted };
 }

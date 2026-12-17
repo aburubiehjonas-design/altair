@@ -7,8 +7,12 @@ import { makeTenant, resetTestDatabase } from "./helpers";
  * Règles de rangement de la base (v0.461, ADR-288, migration 0238). Une nouvelle table ou colonne qui ne les respecte pas
  * fait échouer ce test : la base reste homogène sans relecture manuelle.
  */
-beforeAll(async () => { await resetTestDatabase(); });
-afterAll(async () => { await pool.end(); });
+beforeAll(async () => {
+  await resetTestDatabase();
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 const q = async <T>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[];
 
@@ -51,18 +55,41 @@ describe("règles de la base", () => {
   });
 
   it("les listes fermées et formats d'heure sont imposés par la base", async () => {
-    const rows = await q<{ conname: string }>(`SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`);
+    const rows = await q<{ conname: string }>(
+      `SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`,
+    );
     const names = new Set(rows.map((r) => r.conname));
-    for (const ck of ["establishments_kind_ck", "equipment_kind_ck", "clock_qr_settings_photo_mode_ck", "planning_absences_kind_ck",
-      "absence_requests_kind_ck", "job_openings_contract_kind_ck", "candidates_source_ck", "reservations_source_ck", "leads_source_ck",
-      "leads_event_kind_ck", "quotes_event_kind_ck", "lead_activities_kind_ck", "customers_consent_source_ck", "purchase_items_unit_ck",
-      "supplier_offer_prices_content_unit_ck", "price_request_lines_unit_ck", "platform_catalog_items_unit_ck",
-      "platform_catalog_offers_content_unit_ck", "recipes_yield_unit_ck", "recipe_versions_yield_unit_ck", "quotes_event_time_ck",
-      "reservation_waitlist_offered_time_ck"]) expect(names, ck).toContain(ck);
+    for (const ck of [
+      "establishments_kind_ck",
+      "equipment_kind_ck",
+      "clock_qr_settings_photo_mode_ck",
+      "planning_absences_kind_ck",
+      "absence_requests_kind_ck",
+      "job_openings_contract_kind_ck",
+      "candidates_source_ck",
+      "reservations_source_ck",
+      "leads_source_ck",
+      "leads_event_kind_ck",
+      "quotes_event_kind_ck",
+      "lead_activities_kind_ck",
+      "customers_consent_source_ck",
+      "purchase_items_unit_ck",
+      "supplier_offer_prices_content_unit_ck",
+      "price_request_lines_unit_ck",
+      "platform_catalog_items_unit_ck",
+      "platform_catalog_offers_content_unit_ck",
+      "recipes_yield_unit_ck",
+      "recipe_versions_yield_unit_ck",
+      "quotes_event_time_ck",
+      "reservation_waitlist_offered_time_ck",
+    ])
+      expect(names, ck).toContain(ck);
   });
 
   it("les tables mortes ont disparu", async () => {
-    const rows = await q<{ t: string }>(`SELECT relname AS t FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname IN ('haccp_access_codes', 'shift_swaps')`);
+    const rows = await q<{ t: string }>(
+      `SELECT relname AS t FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname IN ('haccp_access_codes', 'shift_swaps')`,
+    );
     expect(rows).toEqual([]);
   });
 
@@ -71,11 +98,18 @@ describe("règles de la base", () => {
     const org = { id: t.ctx.organizationId };
     const [s] = await q<{ email: string; phone: string }>(
       `INSERT INTO suppliers (organization_id, name, email, phone, created_by) VALUES ($1, 'Fournisseur', '  Commandes@Exemple.FR ', '06.12.34.56.78', $2) RETURNING email, phone`,
-      [org.id, t.ctx.userId]);
+      [org.id, t.ctx.userId],
+    );
     expect(s).toEqual({ email: "commandes@exemple.fr", phone: "+33612345678" });
-    const [u] = await q<{ phone: string }>(`UPDATE suppliers SET phone = '+44 20 7946 0958' WHERE organization_id = $1 RETURNING phone`, [org.id]);
+    const [u] = await q<{ phone: string }>(
+      `UPDATE suppliers SET phone = '+44 20 7946 0958' WHERE organization_id = $1 RETURNING phone`,
+      [org.id],
+    );
     expect(u!.phone).toBe("+442079460958");
-    const [k] = await q<{ phone: string }>(`UPDATE suppliers SET phone = 'standard' WHERE organization_id = $1 RETURNING phone`, [org.id]);
+    const [k] = await q<{ phone: string }>(
+      `UPDATE suppliers SET phone = 'standard' WHERE organization_id = $1 RETURNING phone`,
+      [org.id],
+    );
     expect(k!.phone).toBe("standard");
   });
 });

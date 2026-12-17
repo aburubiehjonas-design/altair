@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { budgetBoard, canSetBudgets } from "@/lib/services/purchase-budgets";
+import { budgetBoard, canSetBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { budgetViews } from "@/components/purchasing/budget-views";
 import { BudgetBar } from "@/components/purchasing/budget-bar";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -16,7 +16,11 @@ export const metadata: Metadata = { title: "Budgets" };
  * Budgets d'achat de la semaine par poste (v0.401) : quatre montants par établissement, rien d'autre.
  * Au-delà, la commande d'une personne qui ne peut pas valider attend un responsable (accueil Achats, un clic).
  */
-export default async function BudgetsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function BudgetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canEdit = canSetBudgets(s.ctx);
@@ -34,16 +38,35 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
             <Card key={b.establishmentId} data-budgets={b.establishmentId}>
               {boards.length > 1 && <h2 className="mb-3 font-semibold">{name.get(b.establishmentId)}</h2>}
               {canEdit ? (
-                <ActionForm action={saveBudgetsAction} submit="Enregistrer" hidden={{ establishmentId: b.establishmentId }}>
+                <ActionForm
+                  action={saveBudgetsAction}
+                  submit="Enregistrer"
+                  hidden={{ establishmentId: b.establishmentId }}
+                >
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {COST_CENTERS.map((c) => (
-                      <div key={c}><Label htmlFor={`${b.establishmentId}-${c}`}>{COST_CENTER_LABELS[c]}</Label>
-                        <Input id={`${b.establishmentId}-${c}`} name={c} inputMode="decimal" placeholder="Aucun" defaultValue={fr(views.find((v) => v.costCenter === c)?.budget ?? null)} data-budget-input={c} /></div>
+                      <div key={c}>
+                        <Label htmlFor={`${b.establishmentId}-${c}`}>{COST_CENTER_LABELS[c]}</Label>
+                        <Input
+                          id={`${b.establishmentId}-${c}`}
+                          name={c}
+                          inputMode="decimal"
+                          placeholder="Aucun"
+                          defaultValue={fr(views.find((v) => v.costCenter === c)?.budget ?? null)}
+                          data-budget-input={c}
+                        />
+                      </div>
                     ))}
                   </div>
                 </ActionForm>
               ) : null}
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{views.filter((v) => v.budget).map((v) => <BudgetBar key={v.costCenter} b={v} />)}</div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {views
+                  .filter((v) => v.budget)
+                  .map((v) => (
+                    <BudgetBar key={v.costCenter} b={v} />
+                  ))}
+              </div>
             </Card>
           );
         })}

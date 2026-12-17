@@ -7,22 +7,44 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { uploadMedia } from "@/lib/services/media";
-import { generateGooglePostDrafts, googlePhotoLibrary, saveGooglePostSettings } from "@/lib/services/google-posts";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { uploadMedia } from "@/lib/services/marketing/media";
+import {
+  generateGooglePostDrafts,
+  googlePhotoLibrary,
+  saveGooglePostSettings,
+} from "@/lib/services/marketing/google-posts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const G = schema.googlePosts, M = schema.mediaAssets;
+const G = schema.googlePosts,
+  M = schema.mediaAssets;
 const T = new Date("2026-12-01T08:00:00Z");
-const SETTINGS = { enabled: true, scheduleMode: "weekdays" as const, weekdays: [1, 2, 3, 4, 5, 6, 7], perWeek: 2, postTime: "20:00", leadHours: 12,
-  srcMenu: false, srcEvents: false, srcHours: false, srcBestSellers: false, srcSeasonal: false, srcReviews: true, srcPhotos: true, reviewMinRating: 5,
-  defaultCtaType: "CALL", defaultCtaUrl: null, language: "fr" as const };
+const SETTINGS = {
+  enabled: true,
+  scheduleMode: "weekdays" as const,
+  weekdays: [1, 2, 3, 4, 5, 6, 7],
+  perWeek: 2,
+  postTime: "20:00",
+  leadHours: 12,
+  srcMenu: false,
+  srcEvents: false,
+  srcHours: false,
+  srcBestSellers: false,
+  srcSeasonal: false,
+  srcReviews: true,
+  srcPhotos: true,
+  reviewMinRating: 5,
+  defaultCtaType: "CALL",
+  defaultCtaUrl: null,
+  language: "fr" as const,
+};
 const runOn = (day: string) => new Date(`${day}T05:05:00Z`); // 6 h 05 à Paris
 
 async function picture(color: string, mime: "png" | "webp" = "png", size = 400) {
   const c = createCanvas(size, size);
   const g = c.getContext("2d");
-  g.fillStyle = color; g.fillRect(0, 0, size, size);
+  g.fillStyle = color;
+  g.fillRect(0, 0, size, size);
   return new Uint8Array(mime === "png" ? await c.encode("png") : await c.encode("webp", 90));
 }
 
@@ -30,10 +52,17 @@ let A: Awaited<ReturnType<typeof makeTenant>>, est: string;
 const ids: Record<string, string> = {};
 
 beforeAll(async () => {
-  vi.stubGlobal("fetch", () => { throw new Error("Appel réseau réel interdit dans les tests"); });
+  vi.stubGlobal("fetch", () => {
+    throw new Error("Appel réseau réel interdit dans les tests");
+  });
   await resetTestDatabase();
   A = await makeTenant("Photos");
-  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Photos SAS" })).id, name: "Le Patio" })).id;
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Photos SAS" })).id,
+      name: "Le Patio",
+    })
+  ).id;
   const list: [string, string, Uint8Array][] = [
     ["burger", "Burger maison", await picture("#c0392b")],
     ["img1", "IMG_0001", await picture("#27ae60")],
@@ -42,26 +71,45 @@ beforeAll(async () => {
   ];
   for (const [i, [k, title, bytes]] of list.entries()) {
     ids[k] = (await uploadMedia(A.ctx, { bytes, title, establishmentId: est })).id;
-    await db.update(M).set({ createdAt: new Date(T.getTime() - (10 - i) * 3_600_000) }).where(eq(M.id, ids[k]!));
+    await db
+      .update(M)
+      .set({ createdAt: new Date(T.getTime() - (10 - i) * 3_600_000) })
+      .where(eq(M.id, ids[k]!));
   }
   // Photo de produit du catalogue d'achats : jamais publiée sur Google.
   const prod = await uploadMedia(A.ctx, { bytes: await picture("#f1c40f"), title: "Farine T55", establishmentId: est });
-  await db.update(M).set({ source: "produit", createdAt: new Date(T.getTime() - 20 * 3_600_000) }).where(eq(M.id, prod.id));
+  await db
+    .update(M)
+    .set({ source: "produit", createdAt: new Date(T.getTime() - 20 * 3_600_000) })
+    .where(eq(M.id, prod.id));
   ids.produit = prod.id;
   for (let n = 0; n < 6; n++) {
-    await db.insert(schema.reviews).values({ organizationId: A.ctx.organizationId, establishmentId: est, source: "google", reviewedOn: "2026-11-30", rating: 5,
-      author: `Client ${n}`, text: `Repas parfait numéro ${n}, service souriant et plats généreux, nous reviendrons !`, fingerprint: `ph-${n}`, createdBy: A.userId,
-      createdAt: new Date(T.getTime() - 3_600_000) });
+    await db.insert(schema.reviews).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      source: "google",
+      reviewedOn: "2026-11-30",
+      rating: 5,
+      author: `Client ${n}`,
+      text: `Repas parfait numéro ${n}, service souriant et plats généreux, nous reviendrons !`,
+      fingerprint: `ph-${n}`,
+      createdBy: A.userId,
+      createdAt: new Date(T.getTime() - 3_600_000),
+    });
   }
 });
-afterAll(async () => { vi.unstubAllGlobals(); await pool.end(); });
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await pool.end();
+});
 
-const byDay = async () => (await db.select().from(G).where(eq(G.establishmentId, est)).orderBy(asc(G.scheduledFor)));
+const byDay = async () => await db.select().from(G).where(eq(G.establishmentId, est)).orderBy(asc(G.scheduledFor));
 
 describe("photos des actualités Google", () => {
   it("rotation sans doublon : sujet « photo » d'abord, photo sans titre en texte général (v0.374), images jointes, WebP converti, trop petite et produit écartés", async () => {
     await saveGooglePostSettings(A.ctx, est, SETTINGS, T);
-    for (const day of ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]) expect(await generateGooglePostDrafts(runOn(day))).toBe(1);
+    for (const day of ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"])
+      expect(await generateGooglePostDrafts(runOn(day))).toBe(1);
     const p = await byDay();
     expect(p.map((x) => x.source)).toEqual(["photo", "avis", "photo", "avis"]);
     expect(p[0]).toMatchObject({ photoMediaId: ids.burger, sourceKey: ids.burger, imageMime: "image/png" });

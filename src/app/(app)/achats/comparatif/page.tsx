@@ -2,15 +2,24 @@ import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { supplierComparison } from "@/lib/services/supplier-offers";
-import { suppliersWithLogo } from "@/lib/services/supplier-directory";
+import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
+import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { FigureInline } from "@/components/finance/figure";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Pager } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
-import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  Select,
+  buttonClass,
+  tableClass,
+} from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -29,34 +38,66 @@ const ago = (iso: string, today: string) => {
   return n <= 0 ? "aujourd'hui" : n === 1 ? "hier" : `il y a ${n} j`;
 };
 
-type FeeSupplier = { deliveryFeeMode: string; deliveryFeeFixed: string | null; deliveryFeePercent: string | null; deliveryFeeTiers: { from: string; fee: string }[] | null };
+type FeeSupplier = {
+  deliveryFeeMode: string;
+  deliveryFeeFixed: string | null;
+  deliveryFeePercent: string | null;
+  deliveryFeeTiers: { from: string; fee: string }[] | null;
+};
 /** Frais de livraison en clair. Mode « none » : aucun frais renseigné sur la fiche (jamais présenté comme « offerts »). */
 function feeText(s: FeeSupplier) {
-  if (s.deliveryFeeMode === "fixed") return s.deliveryFeeFixed ? (new D(s.deliveryFeeFixed).isZero() ? "Offerts" : `${formatEUR(Money.of(s.deliveryFeeFixed))} par livraison`) : null;
-  if (s.deliveryFeeMode === "percent") return s.deliveryFeePercent ? `${new D(s.deliveryFeePercent).times(100).toDecimalPlaces(2).toString().replace(".", ",")} % de la commande` : null;
+  if (s.deliveryFeeMode === "fixed")
+    return s.deliveryFeeFixed
+      ? new D(s.deliveryFeeFixed).isZero()
+        ? "Offerts"
+        : `${formatEUR(Money.of(s.deliveryFeeFixed))} par livraison`
+      : null;
+  if (s.deliveryFeeMode === "percent")
+    return s.deliveryFeePercent
+      ? `${new D(s.deliveryFeePercent).times(100).toDecimalPlaces(2).toString().replace(".", ",")} % de la commande`
+      : null;
   if (s.deliveryFeeMode === "tiers") {
     const t = s.deliveryFeeTiers ?? [];
-    if (t.length === 2 && new D(t[0]!.from).isZero() && new D(t[0]!.fee).gt(0) && new D(t[1]!.fee).isZero()) return `${eur0(new D(t[0]!.fee))} sous ${eur0(new D(t[1]!.from))}, puis offerts`;
+    if (t.length === 2 && new D(t[0]!.from).isZero() && new D(t[0]!.fee).gt(0) && new D(t[1]!.fee).isZero())
+      return `${eur0(new D(t[0]!.fee))} sous ${eur0(new D(t[1]!.from))}, puis offerts`;
     return t.length ? `${t.length} paliers` : null;
   }
   return "Aucuns frais";
 }
 
-export default async function OffersComparisonPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function OffersComparisonPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const [data, logos] = await Promise.all([supplierComparison(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx)]);
+  const [data, logos] = await Promise.all([
+    supplierComparison(s.ctx, scope.establishmentIds),
+    suppliersWithLogo(s.ctx),
+  ]);
   const vue = sp.vue === "produits" ? "produits" : "fournisseurs";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const famille = typeof sp.famille === "string" ? sp.famille : "";
-  const families = [...new Set(data.products.map((p) => p.item.family).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, "fr"));
-  const norm = (v: string) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const families = [...new Set(data.products.map((p) => p.item.family).filter((f): f is string => !!f))].sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+  const norm = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase();
   const products = data.products
     .filter((p) => (!famille || p.item.family === famille) && (!q || norm(p.item.name).includes(norm(q))))
     .sort((a, b) => {
-      const sa = a.saving.value ? new D(a.saving.value) : new D(-1), sb = b.saving.value ? new D(b.saving.value) : new D(-1);
-      return sb.comparedTo(sa) || (b.paidGapPct ?? new D(-1)).comparedTo(a.paidGapPct ?? new D(-1)) || a.item.name.localeCompare(b.item.name, "fr");
+      const sa = a.saving.value ? new D(a.saving.value) : new D(-1),
+        sb = b.saving.value ? new D(b.saving.value) : new D(-1);
+      return (
+        sb.comparedTo(sa) ||
+        (b.paidGapPct ?? new D(-1)).comparedTo(a.paidGapPct ?? new D(-1)) ||
+        a.item.name.localeCompare(b.item.name, "fr")
+      );
     });
   const pages = Math.max(1, Math.ceil(products.length / PAGE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
@@ -74,43 +115,88 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Achats" title="Comparatif fournisseurs"
-        description="Prix de vos mercuriales comparés au kg, au litre ou à la pièce. Les économies sont une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable." />
+      <PageHeader
+        eyebrow="ALTAIR Achats"
+        title="Comparatif fournisseurs"
+        description="Prix de vos mercuriales comparés au kg, au litre ou à la pièce. Les économies sont une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable."
+      />
 
       {scope.establishments.length > 1 && (
         <AutoForm className="mb-4 flex flex-wrap items-center gap-2" label="Établissement">
           {vue !== "fournisseurs" && <input type="hidden" name="vue" value={vue} />}
           <Select name="e" defaultValue={scope.selection} className="h-9 w-auto text-meta" aria-label="Établissement">
             <option value="all">Tous les établissements</option>
-            {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {scope.establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
           </Select>
         </AutoForm>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-comparatif-kpis>
         <Kpi label="Produits comparables" value={String(k.comparable)} hint="vendus par au moins 2 fournisseurs" />
-        <Kpi label="Achetés au meilleur prix" value={k.withPaid ? `${Math.round((k.atBest / k.withPaid) * 100)} %` : null}
-          hint={k.withPaid ? `${k.atBest} sur ${k.withPaid}, d'après le dernier prix payé` : "aucun achat de ces produits"} />
-        <Kpi label="Économies possibles sur 12 mois" estimate value={k.totalSaving.value === null ? null : eur0(new D(k.totalSaving.value))}
-          hint="en achetant chaque produit au meilleur prix" title={[k.totalSaving.formula, ...k.totalSaving.warnings].join(" · ")} />
-        <Kpi label="Mercuriales à mettre à jour" value={String(k.stale)} tone={k.stale ? "warning" : undefined} hint="plus de 30 jours sans nouveau prix" />
+        <Kpi
+          label="Achetés au meilleur prix"
+          value={k.withPaid ? `${Math.round((k.atBest / k.withPaid) * 100)} %` : null}
+          hint={
+            k.withPaid ? `${k.atBest} sur ${k.withPaid}, d'après le dernier prix payé` : "aucun achat de ces produits"
+          }
+        />
+        <Kpi
+          label="Économies possibles sur 12 mois"
+          estimate
+          value={k.totalSaving.value === null ? null : eur0(new D(k.totalSaving.value))}
+          hint="en achetant chaque produit au meilleur prix"
+          title={[k.totalSaving.formula, ...k.totalSaving.warnings].join(" · ")}
+        />
+        <Kpi
+          label="Mercuriales à mettre à jour"
+          value={String(k.stale)}
+          tone={k.stale ? "warning" : undefined}
+          hint="plus de 30 jours sans nouveau prix"
+        />
       </div>
 
-      <StatusTabs label="Vue du comparatif" active={vue} items={[
-        { key: "fournisseurs", label: "Par fournisseur", count: data.suppliers.length, href: href({ vue: "fournisseurs" }) },
-        { key: "produits", label: "Par produit", count: data.products.length, href: href({ vue: "produits" }) },
-      ]} />
+      <StatusTabs
+        label="Vue du comparatif"
+        active={vue}
+        items={[
+          {
+            key: "fournisseurs",
+            label: "Par fournisseur",
+            count: data.suppliers.length,
+            href: href({ vue: "fournisseurs" }),
+          },
+          { key: "produits", label: "Par produit", count: data.products.length, href: href({ vue: "produits" }) },
+        ]}
+      />
 
       {vue === "fournisseurs" ? (
         <Card>
-          {!data.suppliers.length ? <EmptyState title="Aucune mercuriale">Importez la mercuriale de chaque fournisseur pour comparer leurs prix.</EmptyState> : (
+          {!data.suppliers.length ? (
+            <EmptyState title="Aucune mercuriale">
+              Importez la mercuriale de chaque fournisseur pour comparer leurs prix.
+            </EmptyState>
+          ) : (
             <>
               <div className="overflow-x-auto">
                 <table className={tableClass} data-comparatif-fournisseurs>
-                  <thead><tr>
-                    <th>Fournisseur</th><th className="text-right">Références</th><th>Le moins cher sur</th><th className="text-right">Écart moyen</th>
-                    <th>Frais de livraison</th><th className="text-right">Franco</th><th>Jours de livraison</th><th className="text-center">Heure limite</th><th>Mercuriale</th><th className="text-right">Économies possibles</th>
-                  </tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Fournisseur</th>
+                      <th className="text-right">Références</th>
+                      <th>Le moins cher sur</th>
+                      <th className="text-right">Écart moyen</th>
+                      <th>Frais de livraison</th>
+                      <th className="text-right">Franco</th>
+                      <th>Jours de livraison</th>
+                      <th className="text-center">Heure limite</th>
+                      <th>Mercuriale</th>
+                      <th className="text-right">Économies possibles</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {data.suppliers.map((r) => {
                       const sup = r.supplier;
@@ -118,32 +204,97 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
                       const share = r.compared ? Math.round((r.cheapest / r.compared) * 100) : 0;
                       return (
                         <tr key={sup.id} data-supplier-row={sup.name}>
-                          <td><Link href={`/fournisseurs/${sup.id}`} className="flex items-center gap-2.5 hover:text-accent">
-                            <SupplierAvatar id={sup.id} name={sup.name} logo={logos.get(sup.id)} size="sm" />
-                            <span><span className="block font-semibold">{sup.name}</span>{sup.family && <span className="block text-xs text-muted">{sup.family}</span>}</span>
-                          </Link></td>
+                          <td>
+                            <Link
+                              href={`/fournisseurs/${sup.id}`}
+                              className="flex items-center gap-2.5 hover:text-accent"
+                            >
+                              <SupplierAvatar id={sup.id} name={sup.name} logo={logos.get(sup.id)} size="sm" />
+                              <span>
+                                <span className="block font-semibold">{sup.name}</span>
+                                {sup.family && <span className="block text-xs text-muted">{sup.family}</span>}
+                              </span>
+                            </Link>
+                          </td>
                           <td className="num text-right">{r.references}</td>
-                          <td>{r.compared ? (
-                            <span className="flex items-center gap-2" title={`Meilleur prix sur ${r.cheapest} des ${r.compared} produits qu'un autre fournisseur vend aussi`}>
-                              <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-success" style={{ width: `${share}%` }} /></span>
-                              <span className="num whitespace-nowrap">{r.cheapest} / {r.compared}</span>
-                            </span>
-                          ) : <span className="text-xs text-muted">Aucun produit en concurrence</span>}</td>
-                          <td className={cn("num text-right font-semibold", r.avgGapPct?.gt(0) ? "text-danger" : "text-success")}>{r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}</td>
+                          <td>
+                            {r.compared ? (
+                              <span
+                                className="flex items-center gap-2"
+                                title={`Meilleur prix sur ${r.cheapest} des ${r.compared} produits qu'un autre fournisseur vend aussi`}
+                              >
+                                <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2">
+                                  <span
+                                    className="block h-full rounded-full bg-success"
+                                    style={{ width: `${share}%` }}
+                                  />
+                                </span>
+                                <span className="num whitespace-nowrap">
+                                  {r.cheapest} / {r.compared}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-xs text-muted">Aucun produit en concurrence</span>
+                            )}
+                          </td>
+                          <td
+                            className={cn(
+                              "num text-right font-semibold",
+                              r.avgGapPct?.gt(0) ? "text-danger" : "text-success",
+                            )}
+                          >
+                            {r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}
+                          </td>
                           <td className="text-meta">{fee ?? missing}</td>
                           <td className="num text-right">{sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : missing}</td>
-                          <td><span className="flex gap-0.5" aria-label={sup.deliveryDays.length ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}` : "Tous les jours"}>
-                            {DAYS.map((d, i) => {
-                              const on = !sup.deliveryDays.length || sup.deliveryDays.includes(i + 1);
-                              return <span key={i} className={cn("grid h-5 w-5 place-items-center rounded text-xs font-semibold", on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted/50")}>{d}</span>;
-                            })}
-                          </span></td>
+                          <td>
+                            <span
+                              className="flex gap-0.5"
+                              aria-label={
+                                sup.deliveryDays.length
+                                  ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}`
+                                  : "Tous les jours"
+                              }
+                            >
+                              {DAYS.map((d, i) => {
+                                const on = !sup.deliveryDays.length || sup.deliveryDays.includes(i + 1);
+                                return (
+                                  <span
+                                    key={i}
+                                    className={cn(
+                                      "grid h-5 w-5 place-items-center rounded text-xs font-semibold",
+                                      on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted/50",
+                                    )}
+                                  >
+                                    {d}
+                                  </span>
+                                );
+                              })}
+                            </span>
+                          </td>
                           <td className="num text-center">{sup.orderCutoff ?? missing}</td>
-                          <td>{r.lastPriceDate
-                            ? <Badge tone={r.stale ? "warning" : "success"} title={`Dernier prix reçu le ${day(r.lastPriceDate)}`}>{ago(r.lastPriceDate, data.today)}</Badge>
-                            : missing}</td>
-                          <td className="num text-right font-semibold" title={r.savingProducts ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation` : undefined}>
-                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}</td>
+                          <td>
+                            {r.lastPriceDate ? (
+                              <Badge
+                                tone={r.stale ? "warning" : "success"}
+                                title={`Dernier prix reçu le ${day(r.lastPriceDate)}`}
+                              >
+                                {ago(r.lastPriceDate, data.today)}
+                              </Badge>
+                            ) : (
+                              missing
+                            )}
+                          </td>
+                          <td
+                            className="num text-right font-semibold"
+                            title={
+                              r.savingProducts
+                                ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
+                                : undefined
+                            }
+                          >
+                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
+                          </td>
                         </tr>
                       );
                     })}
@@ -151,10 +302,31 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
                 </table>
               </div>
               <dl className="mt-4 grid gap-x-8 gap-y-1.5 border-t border-border pt-3 text-xs text-muted sm:grid-cols-2">
-                <div><dt className="inline font-semibold text-fg">Le moins cher sur</dt> <dd className="inline">: produits où il a le meilleur prix, parmi ceux qu&apos;un autre fournisseur vend aussi.</dd></div>
-                <div><dt className="inline font-semibold text-fg">Écart moyen</dt> <dd className="inline">: de combien il est plus cher que le meilleur prix, en moyenne sur ces produits (0 % = toujours le moins cher).</dd></div>
-                <div><dt className="inline font-semibold text-fg">Économies possibles</dt> <dd className="inline">: (dernier prix payé chez lui − meilleur prix ailleurs) × quantité achetée sur 12 mois. Estimation.</dd></div>
-                <div><dt className="inline font-semibold text-fg">Mercuriale</dt> <dd className="inline">: date du dernier prix reçu. Orange au-delà de 30 jours : le comparatif peut être faux.</dd></div>
+                <div>
+                  <dt className="inline font-semibold text-fg">Le moins cher sur</dt>{" "}
+                  <dd className="inline">
+                    : produits où il a le meilleur prix, parmi ceux qu&apos;un autre fournisseur vend aussi.
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-fg">Écart moyen</dt>{" "}
+                  <dd className="inline">
+                    : de combien il est plus cher que le meilleur prix, en moyenne sur ces produits (0 % = toujours le
+                    moins cher).
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-fg">Économies possibles</dt>{" "}
+                  <dd className="inline">
+                    : (dernier prix payé chez lui − meilleur prix ailleurs) × quantité achetée sur 12 mois. Estimation.
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-fg">Mercuriale</dt>{" "}
+                  <dd className="inline">
+                    : date du dernier prix reçu. Orange au-delà de 30 jours : le comparatif peut être faux.
+                  </dd>
+                </div>
               </dl>
             </>
           )}
@@ -164,47 +336,154 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
           <form method="get" className="mb-3 flex flex-wrap items-center gap-2">
             <input type="hidden" name="vue" value="produits" />
             {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-            <Input name="q" defaultValue={q} placeholder="Rechercher un produit" className="h-9 w-56 text-meta" aria-label="Rechercher un produit" />
+            <Input
+              name="q"
+              defaultValue={q}
+              placeholder="Rechercher un produit"
+              className="h-9 w-56 text-meta"
+              aria-label="Rechercher un produit"
+            />
             {families.length > 0 && (
               <Select name="famille" defaultValue={famille} className="h-9 w-auto text-meta" aria-label="Famille">
                 <option value="">Toutes les familles</option>
-                {families.map((f) => <option key={f} value={f}>{f}</option>)}
+                {families.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
               </Select>
             )}
             <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
-            <span className="ml-auto text-xs text-muted">{pluriel(products.length, "produit")} · les plus grosses économies d&apos;abord</span>
+            <span className="ml-auto text-xs text-muted">
+              {pluriel(products.length, "produit")} · les plus grosses économies d&apos;abord
+            </span>
           </form>
-          {!products.length ? <EmptyState title={data.products.length ? "Aucun produit pour ce filtre" : "Aucun produit vendu par deux fournisseurs"}>Importez la mercuriale de chaque fournisseur : un produit proposé par deux fournisseurs apparaît ici.</EmptyState> : (
+          {!products.length ? (
+            <EmptyState
+              title={
+                data.products.length ? "Aucun produit pour ce filtre" : "Aucun produit vendu par deux fournisseurs"
+              }
+            >
+              Importez la mercuriale de chaque fournisseur : un produit proposé par deux fournisseurs apparaît ici.
+            </EmptyState>
+          ) : (
             <>
               <div className="overflow-x-auto">
                 <table className={tableClass} data-comparatif-produits>
-                  <thead><tr><th>Produit</th><th>Meilleur prix</th><th>2e offre</th><th>Vous payez</th><th className="text-right">Écart</th><th className="text-right">Acheté sur 12 mois</th><th className="text-right">Économie possible</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Produit</th>
+                      <th>Meilleur prix</th>
+                      <th>2e offre</th>
+                      <th>Vous payez</th>
+                      <th className="text-right">Écart</th>
+                      <th className="text-right">Acheté sur 12 mois</th>
+                      <th className="text-right">Économie possible</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {products.slice((page - 1) * PAGE, page * PAGE).map((p) => (
                       <tr key={p.item.id} data-product-row={p.item.name}>
                         <td>
-                          <Link href={`/achats/prix/${p.item.id}`} className="font-semibold hover:text-accent">{p.item.name}</Link>
+                          <Link href={`/achats/prix/${p.item.id}`} className="font-semibold hover:text-accent">
+                            {p.item.name}
+                          </Link>
                           <details className="text-xs text-muted">
-                            <summary className="cursor-pointer">{p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}{p.base.content ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})` : ""} · {p.prices.length} fournisseurs</summary>
-                            <ul className="mt-1 space-y-0.5">{p.prices.map((x) => <li key={x.supplierId} className="num">{x.supplierName} : {unitPrice(x.normalized)} {p.base.label}{x.gapPct && !x.gapPct.isZero() ? ` (${pct(x.gapPct)})` : ""}</li>)}</ul>
-                            {p.incomparable > 0 && <p className="mt-1 text-warning">{pluriel(p.incomparable, "offre")} non comparable(s) : unité ou contenu à préciser.</p>}
+                            <summary className="cursor-pointer">
+                              {p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}
+                              {p.base.content
+                                ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})`
+                                : ""}{" "}
+                              · {p.prices.length} fournisseurs
+                            </summary>
+                            <ul className="mt-1 space-y-0.5">
+                              {p.prices.map((x) => (
+                                <li key={x.supplierId} className="num">
+                                  {x.supplierName} : {unitPrice(x.normalized)} {p.base.label}
+                                  {x.gapPct && !x.gapPct.isZero() ? ` (${pct(x.gapPct)})` : ""}
+                                </li>
+                              ))}
+                            </ul>
+                            {p.incomparable > 0 && (
+                              <p className="mt-1 text-warning">
+                                {pluriel(p.incomparable, "offre")} non comparable(s) : unité ou contenu à préciser.
+                              </p>
+                            )}
                           </details>
                         </td>
-                        <td><span className="num font-semibold text-success">{unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}</span><span className="block text-xs text-muted">{p.best!.supplierName}</span></td>
-                        <td>{p.second ? <><span className="num">{unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}</span><span className="block text-xs text-muted">{p.second.supplierName}{p.second.gapPct && !p.second.gapPct.isZero() ? ` · ${pct(p.second.gapPct)}` : " · même prix"}</span></> : "—"}</td>
-                        <td>{p.lastPaid?.normalized
-                          ? <><span className="num">{unitPrice(p.lastPaid.normalized)} {p.base.label.replace("par ", "/ ")}</span><span className="block text-xs text-muted">{p.lastPaid.supplier}, le {day(p.lastPaid.date)}</span></>
-                          : p.lastPaid ? <span className="text-xs text-muted" title="Unité du prix payé impossible à comparer">Donnée manquante</span> : <span className="text-xs text-muted">Jamais acheté</span>}</td>
-                        <td className={cn("num text-right font-semibold", p.paidGapPct?.gt(0) ? "text-danger" : "text-success")}>{p.paidGapPct === null ? "—" : p.paidGapPct.gt(0) ? pct(p.paidGapPct) : "0 %"}</td>
-                        <td className="num text-right">{p.quantity12mInBase && p.quantity12mInBase.gt(0) ? `${formatQuantity(p.quantity12mInBase.toDecimalPlaces(p.quantity12mInBase.gte(10) ? 0 : 1, D.ROUND_HALF_UP))} ${p.base.unit}` : "—"}</td>
-                        <td className="text-right font-semibold"><FigureInline figure={p.saving} /></td>
+                        <td>
+                          <span className="num font-semibold text-success">
+                            {unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}
+                          </span>
+                          <span className="block text-xs text-muted">{p.best!.supplierName}</span>
+                        </td>
+                        <td>
+                          {p.second ? (
+                            <>
+                              <span className="num">
+                                {unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}
+                              </span>
+                              <span className="block text-xs text-muted">
+                                {p.second.supplierName}
+                                {p.second.gapPct && !p.second.gapPct.isZero()
+                                  ? ` · ${pct(p.second.gapPct)}`
+                                  : " · même prix"}
+                              </span>
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td>
+                          {p.lastPaid?.normalized ? (
+                            <>
+                              <span className="num">
+                                {unitPrice(p.lastPaid.normalized)} {p.base.label.replace("par ", "/ ")}
+                              </span>
+                              <span className="block text-xs text-muted">
+                                {p.lastPaid.supplier}, le {day(p.lastPaid.date)}
+                              </span>
+                            </>
+                          ) : p.lastPaid ? (
+                            <span className="text-xs text-muted" title="Unité du prix payé impossible à comparer">
+                              Donnée manquante
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted">Jamais acheté</span>
+                          )}
+                        </td>
+                        <td
+                          className={cn(
+                            "num text-right font-semibold",
+                            p.paidGapPct?.gt(0) ? "text-danger" : "text-success",
+                          )}
+                        >
+                          {p.paidGapPct === null ? "—" : p.paidGapPct.gt(0) ? pct(p.paidGapPct) : "0 %"}
+                        </td>
+                        <td className="num text-right">
+                          {p.quantity12mInBase && p.quantity12mInBase.gt(0)
+                            ? `${formatQuantity(p.quantity12mInBase.toDecimalPlaces(p.quantity12mInBase.gte(10) ? 0 : 1, D.ROUND_HALF_UP))} ${p.base.unit}`
+                            : "—"}
+                        </td>
+                        <td className="text-right font-semibold">
+                          <FigureInline figure={p.saving} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <Pager className="mt-4" page={page} pages={pages} href={(n) => href({ page: n })} label="Pages des produits" />
-              <p className="mt-3 border-t border-border pt-3 text-xs text-muted">Prix HT. Les offres masquées, les fournisseurs archivés et les produits vendus par un seul fournisseur sont exclus. Unité impossible à comparer : « Donnée manquante », jamais 0.</p>
+              <Pager
+                className="mt-4"
+                page={page}
+                pages={pages}
+                href={(n) => href({ page: n })}
+                label="Pages des produits"
+              />
+              <p className="mt-3 border-t border-border pt-3 text-xs text-muted">
+                Prix HT. Les offres masquées, les fournisseurs archivés et les produits vendus par un seul fournisseur
+                sont exclus. Unité impossible à comparer : « Donnée manquante », jamais 0.
+              </p>
             </>
           )}
         </Card>
@@ -213,11 +492,30 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
   );
 }
 
-function Kpi({ label, value, hint, estimate, tone, title }: { label: string; value: string | null; hint: string; estimate?: boolean; tone?: "warning"; title?: string }) {
+function Kpi({
+  label,
+  value,
+  hint,
+  estimate,
+  tone,
+  title,
+}: {
+  label: string;
+  value: string | null;
+  hint: string;
+  estimate?: boolean;
+  tone?: "warning";
+  title?: string;
+}) {
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs" title={title}>
-      <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">{label}{estimate && <Badge tone="warning">estimation</Badge>}</p>
-      <p className={cn("num mt-1 text-2xl font-bold", tone === "warning" && "text-warning")}>{value ?? <span className="text-base font-normal text-muted">Donnée manquante</span>}</p>
+      <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+        {label}
+        {estimate && <Badge tone="warning">estimation</Badge>}
+      </p>
+      <p className={cn("num mt-1 text-2xl font-bold", tone === "warning" && "text-warning")}>
+        {value ?? <span className="text-base font-normal text-muted">Donnée manquante</span>}
+      </p>
       <p className="mt-0.5 text-xs text-muted">{hint}</p>
     </div>
   );

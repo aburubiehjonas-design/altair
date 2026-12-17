@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { bindTenant, currentTenant, withTenant, withoutTenant } from "@/lib/db/tenant";
-import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
+import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -19,18 +19,34 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Alpha");
   B = await makeTenant("Beta");
-  estA = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Alpha SAS" })).id, name: "Alpha" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Beta SAS" })).id, name: "Beta" })).id;
+  estA = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Alpha SAS" })).id,
+      name: "Alpha",
+    })
+  ).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Beta SAS" })).id,
+      name: "Beta",
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 /** Refus de la base (code 42501 « new row violates row-level security policy »), enveloppé par Drizzle. */
 async function deniedByRls(p: Promise<unknown>) {
-  const e = await p.then(() => null, (x: unknown) => x as { cause?: { code?: string; message?: string } });
+  const e = await p.then(
+    () => null,
+    (x: unknown) => x as { cause?: { code?: string; message?: string } },
+  );
   expect(e?.cause?.code).toBe("42501");
   expect(e?.cause?.message).toMatch(/row-level security/);
 }
-const allEstablishments = () => db.select({ id: schema.establishments.id, org: schema.establishments.organizationId }).from(schema.establishments);
+const allEstablishments = () =>
+  db.select({ id: schema.establishments.id, org: schema.establishments.organizationId }).from(schema.establishments);
 
 describe("isolation des restaurants dans la base (RLS)", () => {
   it("chaque table qui porte organization_id est protégée, sauf les tables communes listées", async () => {
@@ -59,22 +75,41 @@ describe("isolation des restaurants dans la base (RLS)", () => {
     const rowsB = await withTenant(B.org.id, () => allEstablishments());
     expect(rowsB.map((r) => r.id)).toEqual([estB]);
     // Jointures et sous-requêtes aussi.
-    const n = await withTenant(A.org.id, () => db.select({ n: sql<number>`(select count(*)::int from companies)` }).from(schema.organizations).limit(1));
+    const n = await withTenant(A.org.id, () =>
+      db
+        .select({ n: sql<number>`(select count(*)::int from companies)` })
+        .from(schema.organizations)
+        .limit(1),
+    );
     expect(n[0]!.n).toBe(1);
   });
 
   it("organisation liée : impossible de modifier, d'effacer ou de créer chez une autre", async () => {
-    const upd = await withTenant(A.org.id, () => db.update(schema.establishments).set({ name: "Piraté" }).where(eq(schema.establishments.id, estB)).returning());
+    const upd = await withTenant(A.org.id, () =>
+      db.update(schema.establishments).set({ name: "Piraté" }).where(eq(schema.establishments.id, estB)).returning(),
+    );
     expect(upd).toEqual([]);
-    const del = await withTenant(A.org.id, () => db.delete(schema.establishments).where(eq(schema.establishments.id, estB)).returning());
+    const del = await withTenant(A.org.id, () =>
+      db.delete(schema.establishments).where(eq(schema.establishments.id, estB)).returning(),
+    );
     expect(del).toEqual([]);
     const [b] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, estB));
     expect(b!.name).toBe("Beta");
     // Écrire une ligne au nom de B depuis A : refusé par la base (row-level security).
-    const companyB = (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, B.org.id)))[0]!;
-    await deniedByRls(withTenant(A.org.id, () => db.insert(schema.establishments).values({ organizationId: B.org.id, companyId: companyB.id, name: "Intrus" })));
+    const companyB = (
+      await db.select().from(schema.companies).where(eq(schema.companies.organizationId, B.org.id))
+    )[0]!;
+    await deniedByRls(
+      withTenant(A.org.id, () =>
+        db.insert(schema.establishments).values({ organizationId: B.org.id, companyId: companyB.id, name: "Intrus" }),
+      ),
+    );
     // Déplacer sa propre ligne vers B : refusé aussi.
-    await deniedByRls(withTenant(A.org.id, () => db.update(schema.establishments).set({ organizationId: B.org.id }).where(eq(schema.establishments.id, estA))));
+    await deniedByRls(
+      withTenant(A.org.id, () =>
+        db.update(schema.establishments).set({ organizationId: B.org.id }).where(eq(schema.establishments.id, estA)),
+      ),
+    );
   });
 
   it("les services fonctionnent normalement sous isolation (lecture, écriture, transaction)", async () => {
@@ -82,7 +117,9 @@ describe("isolation des restaurants dans la base (RLS)", () => {
     expect(list.map((r) => r.e.id)).toEqual([estA]);
     const s = await withTenant(A.org.id, () => createSupplier(A.ctx, { name: "Primeur RLS" }));
     expect(s.organizationId).toBe(A.org.id);
-    const tx = await withTenant(A.org.id, () => db.transaction(async (t) => (await t.select().from(schema.suppliers)).map((r) => r.organizationId)));
+    const tx = await withTenant(A.org.id, () =>
+      db.transaction(async (t) => (await t.select().from(schema.suppliers)).map((r) => r.organizationId)),
+    );
     expect(new Set(tx)).toEqual(new Set([A.org.id]));
   });
 
@@ -96,23 +133,29 @@ describe("isolation des restaurants dans la base (RLS)", () => {
   });
 
   it("en parallèle, deux organisations ne se mélangent pas", async () => {
-    const runs = await Promise.all(Array.from({ length: 20 }, (_, i) => {
-      const org = i % 2 ? A.org.id : B.org.id;
-      return withTenant(org, async () => ({ org, seen: (await allEstablishments()).map((r) => r.org) }));
-    }));
+    const runs = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => {
+        const org = i % 2 ? A.org.id : B.org.id;
+        return withTenant(org, async () => ({ org, seen: (await allEstablishments()).map((r) => r.org) }));
+      }),
+    );
     for (const r of runs) expect(new Set(r.seen)).toEqual(new Set([r.org]));
   });
 
   it("bindTenant (session) suit la suite de l'exécution ; withoutTenant lève l'isolation pour la plateforme", async () => {
-    const seen = await new Promise<string[]>((resolve, reject) => setImmediate(async () => {
-      try {
-        bindTenant(B.org.id);
-        await new Promise((r) => setTimeout(r, 1));
-        const own = (await allEstablishments()).map((r) => r.id);
-        const all = await withoutTenant(async () => (await allEstablishments()).map((r) => r.id));
-        resolve([...own, "|", ...all]);
-      } catch (e) { reject(e); }
-    }));
+    const seen = await new Promise<string[]>((resolve, reject) =>
+      setImmediate(async () => {
+        try {
+          bindTenant(B.org.id);
+          await new Promise((r) => setTimeout(r, 1));
+          const own = (await allEstablishments()).map((r) => r.id);
+          const all = await withoutTenant(async () => (await allEstablishments()).map((r) => r.id));
+          resolve([...own, "|", ...all]);
+        } catch (e) {
+          reject(e);
+        }
+      }),
+    );
     const [own, all] = [seen.slice(0, seen.indexOf("|")), seen.slice(seen.indexOf("|") + 1)];
     expect(own).toEqual([estB]);
     expect(all).toEqual(expect.arrayContaining([estA, estB]));
@@ -121,7 +164,9 @@ describe("isolation des restaurants dans la base (RLS)", () => {
   });
 
   it("tables communes : la liste des organisations d'un compte reste lisible sous isolation", async () => {
-    const m = await withTenant(A.org.id, () => db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, B.org.id)));
+    const m = await withTenant(A.org.id, () =>
+      db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, B.org.id)),
+    );
     expect(m.length).toBe(1);
   });
 
@@ -130,7 +175,9 @@ describe("isolation des restaurants dans la base (RLS)", () => {
     try {
       const rows = await withTenant(A.org.id, () => allEstablishments());
       expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining([estA, estB]));
-    } finally { delete process.env.ALTAIR_RLS; }
+    } finally {
+      delete process.env.ALTAIR_RLS;
+    }
   });
 
   it("identifiant d'organisation invalide refusé", async () => {

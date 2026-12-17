@@ -4,7 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
-import { globalSearch, type SearchGroup } from "@/lib/services/search";
+import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 

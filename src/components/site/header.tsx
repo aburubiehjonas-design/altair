@@ -10,7 +10,11 @@ import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 import { SiteIcon } from "./icons";
 
 type MenuId = "ecosysteme" | "solutions" | "comparer";
-const MENUS: { id: MenuId; label: string }[] = [{ id: "ecosysteme", label: "Écosystème" }, { id: "solutions", label: "Solutions" }, { id: "comparer", label: "Comparer" }];
+const MENUS: { id: MenuId; label: string }[] = [
+  { id: "ecosysteme", label: "Écosystème" },
+  { id: "solutions", label: "Solutions" },
+  { id: "comparer", label: "Comparer" },
+];
 
 /**
  * En-tête du site public : barre de verre fixe et « mega menu » de l'écosystème. Clavier : Échap referme, les panneaux
@@ -24,44 +28,113 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Changement de page : menus refermés.
-  if (useChanged(pathname)) { setOpen(null); setDrawer(false); }
+  if (useChanged(pathname)) {
+    setOpen(null);
+    setDrawer(false);
+  }
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); setDrawer(false); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(null);
+        setDrawer(false);
+      }
+    };
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
-    window.addEventListener("keydown", onKey); window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("scroll", onScroll); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
-  useEffect(() => { document.body.style.overflow = drawer ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [drawer]);
+  useEffect(() => {
+    document.body.style.overflow = drawer ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [drawer]);
 
-  const hoverOpen = (id: MenuId) => { if (closeTimer.current) clearTimeout(closeTimer.current); setOpen(id); };
-  const hoverClose = () => { closeTimer.current = setTimeout(() => setOpen(null), 160); };
-  const cta = signupOpen ? { href: "/inscription", label: "Inscription gratuite" } : { href: "/login", label: "Connexion" };
+  const hoverOpen = (id: MenuId) => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(id);
+  };
+  const hoverClose = () => {
+    closeTimer.current = setTimeout(() => setOpen(null), 160);
+  };
+  const cta = signupOpen
+    ? { href: "/inscription", label: "Inscription gratuite" }
+    : { href: "/login", label: "Connexion" };
   const solid = scrolled || open !== null || drawer;
 
   return (
     <header className="ink fixed inset-x-0 top-0 z-50" onMouseLeave={hoverClose}>
       {/* Le flou est porté par un calque à part : posé sur l'en-tête, il enfermerait le tiroir « fixed » dans ses 64 px. */}
-      <div aria-hidden className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`} />
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
+      />
       <div className="st-wrap relative flex h-16 items-center gap-4">
-        <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="shrink-0"><AltairWordmark /></Link>
-        <nav aria-label="Navigation principale" className="ml-2 hidden min-w-0 items-center gap-0 whitespace-nowrap xl:flex">
+        <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="shrink-0">
+          <AltairWordmark />
+        </Link>
+        <nav
+          aria-label="Navigation principale"
+          className="ml-2 hidden min-w-0 items-center gap-0 whitespace-nowrap xl:flex"
+        >
           {MENUS.map((m) => (
-            <button key={m.id} type="button" aria-expanded={open === m.id} aria-controls={`menu-${m.id}`} onMouseEnter={() => hoverOpen(m.id)} onFocus={() => hoverOpen(m.id)} onClick={() => setOpen(open === m.id ? null : m.id)}
-              className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}>
-              {m.label}<ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open === m.id ? "rotate-180" : ""}`} aria-hidden />
+            <button
+              key={m.id}
+              type="button"
+              aria-expanded={open === m.id}
+              aria-controls={`menu-${m.id}`}
+              onMouseEnter={() => hoverOpen(m.id)}
+              onFocus={() => hoverOpen(m.id)}
+              onClick={() => setOpen(open === m.id ? null : m.id)}
+              className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
+            >
+              {m.label}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${open === m.id ? "rotate-180" : ""}`}
+                aria-hidden
+              />
             </button>
           ))}
           {/* « FAQ » n'est plus dans la barre (v0.512) : avec elle, le menu tenait à 22 px de « Connexion » et le passait dessous
               selon le rendu des polices. Elle reste dans le tiroir et le pied de page. */}
           {[PAGES.demonstration, PAGES.securite, PAGES.pourquoi].map((p) => (
-            <Link key={p.href} href={p.href} onMouseEnter={hoverClose} aria-current={pathname === p.href ? "page" : undefined} className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white">{p.label}</Link>
+            <Link
+              key={p.href}
+              href={p.href}
+              onMouseEnter={hoverClose}
+              aria-current={pathname === p.href ? "page" : undefined}
+              className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white"
+            >
+              {p.label}
+            </Link>
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {signupOpen && <Link href="/login" className="hidden h-10 items-center rounded-full px-3 text-sm font-semibold text-white/85 hover:bg-white/8 hover:text-white sm:inline-flex">Connexion</Link>}
-          <span className="hidden sm:block"><Link href={cta.href} className="st-btn st-btn-sm st-btn-red">{cta.label}</Link></span>
-          <button type="button" aria-label={drawer ? "Fermer le menu" : "Ouvrir le menu"} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} className="grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/10 xl:hidden">
+          {signupOpen && (
+            <Link
+              href="/login"
+              className="hidden h-10 items-center rounded-full px-3 text-sm font-semibold text-white/85 hover:bg-white/8 hover:text-white sm:inline-flex"
+            >
+              Connexion
+            </Link>
+          )}
+          <span className="hidden sm:block">
+            <Link href={cta.href} className="st-btn st-btn-sm st-btn-red">
+              {cta.label}
+            </Link>
+          </span>
+          <button
+            type="button"
+            aria-label={drawer ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={drawer}
+            onClick={() => setDrawer(!drawer)}
+            className="grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/10 xl:hidden"
+          >
             {drawer ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
           </button>
         </div>
@@ -69,7 +142,11 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
 
       {/* Mega menu (ordinateur) */}
       {open && (
-        <div id={`menu-${open}`} className="st-menu-in absolute inset-x-0 top-full hidden border-b border-white/10 bg-night xl:block" onMouseEnter={() => hoverOpen(open)}>
+        <div
+          id={`menu-${open}`}
+          className="st-menu-in absolute inset-x-0 top-full hidden border-b border-white/10 bg-night xl:block"
+          onMouseEnter={() => hoverOpen(open)}
+        >
           <div className="st-wrap py-8">
             {open === "ecosysteme" && (
               <div className="grid grid-cols-[1.5fr_1fr] gap-10">
@@ -78,26 +155,59 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
                   <ul className="mt-4 grid grid-cols-2 gap-2">
                     {MODULES.map((m) => (
                       <li key={m.slug}>
-                        <Link href={`/decouvrir/modules/${m.slug}`} className="st-spot group flex items-start gap-3.5 rounded-2xl p-3.5 hover:bg-white/7">
-                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: m.color }}><SiteIcon name={m.icon} className="h-5 w-5" /></span>
-                          <span><span className="block font-display text-body font-semibold text-white">{m.name}</span><span className="mt-0.5 block text-meta leading-snug text-white/60">{m.tagline}</span></span>
+                        <Link
+                          href={`/decouvrir/modules/${m.slug}`}
+                          className="st-spot group flex items-start gap-3.5 rounded-2xl p-3.5 hover:bg-white/7"
+                        >
+                          <span
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+                            style={{ background: m.color }}
+                          >
+                            <SiteIcon name={m.icon} className="h-5 w-5" />
+                          </span>
+                          <span>
+                            <span className="block font-display text-body font-semibold text-white">{m.name}</span>
+                            <span className="mt-0.5 block text-meta leading-snug text-white/60">{m.tagline}</span>
+                          </span>
                         </Link>
                       </li>
                     ))}
-                    <li><Link href={PAGES.ecosysteme.href} className="flex h-full items-center gap-2 rounded-2xl border border-white/12 p-3.5 text-sm font-semibold text-white hover:bg-white/7">Voir tout l&apos;écosystème<ArrowRight className="h-4 w-4" aria-hidden /></Link></li>
+                    <li>
+                      <Link
+                        href={PAGES.ecosysteme.href}
+                        className="flex h-full items-center gap-2 rounded-2xl border border-white/12 p-3.5 text-sm font-semibold text-white hover:bg-white/7"
+                      >
+                        Voir tout l&apos;écosystème
+                        <ArrowRight className="h-4 w-4" aria-hidden />
+                      </Link>
+                    </li>
                   </ul>
                 </div>
                 <div className="rounded-3xl border border-white/10 bg-white/4 p-6">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Bientôt</p>
                   <ul className="mt-4 flex flex-wrap gap-2">
-                    {COMING_SOON.map((c) => <li key={c.name} className="rounded-full border border-white/12 px-3 py-1.5 text-meta text-white/75">{c.name}</li>)}
+                    {COMING_SOON.map((c) => (
+                      <li
+                        key={c.name}
+                        className="rounded-full border border-white/12 px-3 py-1.5 text-meta text-white/75"
+                      >
+                        {c.name}
+                      </li>
+                    ))}
                   </ul>
-                  <p className="mt-5 text-meta leading-relaxed text-white/55">ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans rien payer.</p>
+                  <p className="mt-5 text-meta leading-relaxed text-white/55">
+                    ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans
+                    rien payer.
+                  </p>
                 </div>
               </div>
             )}
-            {open === "solutions" && <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />}
-            {open === "comparer" && <MenuCards items={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />}
+            {open === "solutions" && (
+              <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
+            )}
+            {open === "comparer" && (
+              <MenuCards items={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />
+            )}
           </div>
         </div>
       )}
@@ -106,13 +216,28 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
       {drawer && (
         <div className="st-menu-in fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-night-2 xl:hidden">
           <nav aria-label="Menu" className="st-wrap flex flex-col gap-7 py-7">
-            <DrawerGroup title="Écosystème" links={[...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })), PAGES.ecosysteme]} />
+            <DrawerGroup
+              title="Écosystème"
+              links={[
+                ...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })),
+                PAGES.ecosysteme,
+              ]}
+            />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup title="Comparer" links={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />
+            <DrawerGroup
+              title="Comparer"
+              links={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]}
+            />
             <DrawerGroup title="En savoir plus" links={[PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
-              <Link href={cta.href} className="st-btn st-btn-red">{cta.label}</Link>
-              {signupOpen && <Link href="/login" className="st-btn border border-white/20 text-white">Connexion</Link>}
+              <Link href={cta.href} className="st-btn st-btn-red">
+                {cta.label}
+              </Link>
+              {signupOpen && (
+                <Link href="/login" className="st-btn border border-white/20 text-white">
+                  Connexion
+                </Link>
+              )}
             </div>
           </nav>
         </div>
@@ -126,8 +251,17 @@ function MenuCards({ items }: { items: readonly { href: string; label: string; h
     <ul className="grid grid-cols-3 gap-3">
       {items.map((p) => (
         <li key={p.href}>
-          <Link href={p.href} className="st-spot group block rounded-3xl border border-white/10 bg-white/4 p-6 hover:bg-white/8">
-            <span className="flex items-center justify-between font-display text-lg font-semibold text-white">{p.label}<ArrowRight className="h-4 w-4 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" aria-hidden /></span>
+          <Link
+            href={p.href}
+            className="st-spot group block rounded-3xl border border-white/10 bg-white/4 p-6 hover:bg-white/8"
+          >
+            <span className="flex items-center justify-between font-display text-lg font-semibold text-white">
+              {p.label}
+              <ArrowRight
+                className="h-4 w-4 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+                aria-hidden
+              />
+            </span>
             <span className="mt-1.5 block text-sm text-white/60">{p.hint}</span>
           </Link>
         </li>
@@ -141,7 +275,17 @@ function DrawerGroup({ title, links }: { title: string; links: readonly { href: 
     <div>
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{title}</p>
       <ul className="mt-2">
-        {links.map((l) => <li key={l.href}><Link href={l.href} className="flex items-center justify-between border-b border-white/8 py-3.5 font-display text-xl font-semibold text-white">{l.label}<ArrowRight className="h-4 w-4 text-white/40" aria-hidden /></Link></li>)}
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link
+              href={l.href}
+              className="flex items-center justify-between border-b border-white/8 py-3.5 font-display text-xl font-semibold text-white"
+            >
+              {l.label}
+              <ArrowRight className="h-4 w-4 text-white/40" aria-hidden />
+            </Link>
+          </li>
+        ))}
       </ul>
     </div>
   );

@@ -47,11 +47,11 @@ export async function activateNativePush(): Promise<string> {
   const p = plugin();
   if (!p) return "Cette version de l'application ne reçoit pas encore de notifications.";
   const { receive } = await p.push.requestPermissions();
-  if (receive !== "granted") return "Notifications refusées : autorisez-les pour cette application dans les réglages du téléphone.";
+  if (receive !== "granted")
+    return "Notifications refusées : autorisez-les pour cette application dans les réglages du téléphone.";
   await p.push.register();
   return "Ce téléphone recevra les notifications.";
 }
-
 
 export function AppPushBridge() {
   const [ask, setAsk] = useState(false);
@@ -65,23 +65,44 @@ export function AppPushBridge() {
     const handles: Promise<{ remove: () => Promise<void> }>[] = [
       p.push.addListener("registration", (t) => {
         const token = (t as { value?: string }).value;
-        if (token) void saveNativePushAction({ platform: p.platform, token }).then((r) => { if (r.status === "error") setMsg(r.message); });
+        if (token)
+          void saveNativePushAction({ platform: p.platform, token }).then((r) => {
+            if (r.status === "error") setMsg(r.message);
+          });
       }),
       p.push.addListener("pushNotificationActionPerformed", (a) => {
-        const href = safeNotificationHref((a as { notification?: { data?: { href?: unknown } } }).notification?.data?.href);
+        const href = safeNotificationHref(
+          (a as { notification?: { data?: { href?: unknown } } }).notification?.data?.href,
+        );
         if (href) window.location.assign(href);
       }),
     ];
-    void p.push.checkPermissions().then(({ receive }) => {
-      if (receive === "granted") return p.push.register();
-      let asked = false;
-      try { asked = window.localStorage.getItem(ASKED) === "1"; } catch { /* stockage indisponible */ }
-      if (receive !== "denied" && !asked) setAsk(true);
-    }).catch(() => undefined);
-    return () => { for (const h of handles) void h.then((x) => x.remove()).catch(() => undefined); };
+    void p.push
+      .checkPermissions()
+      .then(({ receive }) => {
+        if (receive === "granted") return p.push.register();
+        let asked = false;
+        try {
+          asked = window.localStorage.getItem(ASKED) === "1";
+        } catch {
+          /* stockage indisponible */
+        }
+        if (receive !== "denied" && !asked) setAsk(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      for (const h of handles) void h.then((x) => x.remove()).catch(() => undefined);
+    };
   }, []);
 
-  const later = () => { try { window.localStorage.setItem(ASKED, "1"); } catch { /* rien */ } setAsk(false); };
+  const later = () => {
+    try {
+      window.localStorage.setItem(ASKED, "1");
+    } catch {
+      /* rien */
+    }
+    setAsk(false);
+  };
   const enable = async () => {
     const p = ref.current;
     later();
@@ -97,19 +118,51 @@ export function AppPushBridge() {
 
   if (!ask && !msg) return null;
   return (
-    <div role="status" className="print:hidden mb-4 flex items-start gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm">
+    <div
+      role="status"
+      className="print:hidden mb-4 flex items-start gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm"
+    >
       <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
       <div className="flex-1">
-        {ask ? <>
-          <p className="font-semibold">Recevoir les alertes sur ce téléphone ?</p>
-          <p className="mt-0.5 text-muted">Par exemple un relevé HACCP en retard ou votre planning modifié, même application fermée. Vous choisissez les sujets dans Notifications.</p>
-          <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => void enable()} className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong">Activer</button>
-            <button type="button" onClick={later} className="inline-flex h-10 items-center rounded-xl px-3 text-sm text-muted hover:text-fg">Plus tard</button>
-          </div>
-        </> : <p>{msg}</p>}
+        {ask ? (
+          <>
+            <p className="font-semibold">Recevoir les alertes sur ce téléphone ?</p>
+            <p className="mt-0.5 text-muted">
+              Par exemple un relevé HACCP en retard ou votre planning modifié, même application fermée. Vous choisissez
+              les sujets dans Notifications.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => void enable()}
+                className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
+              >
+                Activer
+              </button>
+              <button
+                type="button"
+                onClick={later}
+                className="inline-flex h-10 items-center rounded-xl px-3 text-sm text-muted hover:text-fg"
+              >
+                Plus tard
+              </button>
+            </div>
+          </>
+        ) : (
+          <p>{msg}</p>
+        )}
       </div>
-      <button type="button" onClick={() => { later(); setMsg(null); }} aria-label="Masquer" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><X className="h-4 w-4" /></button>
+      <button
+        type="button"
+        onClick={() => {
+          later();
+          setMsg(null);
+        }}
+        aria-label="Masquer"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"
+      >
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 }

@@ -16,10 +16,17 @@ export interface Line {
   cents: number;
   unit: PriceUnit;
 }
-export interface Inputs { restaurants: number; employees: number; lines: Line[]; }
+export interface Inputs {
+  restaurants: number;
+  employees: number;
+  lines: Line[];
+}
 export interface Result {
   lines: { category: CategoryId; label: string; monthlyCents: number }[];
-  monthlyCents: number; yearlyCents: number; fiveYearsCents: number; tenYearsCents: number;
+  monthlyCents: number;
+  yearlyCents: number;
+  fiveYearsCents: number;
+  tenYearsCents: number;
   /** ALTAIR : 0 € d'abonnement logiciel (promesse du porteur). */
   altairCents: 0;
 }
@@ -43,15 +50,28 @@ export function computeSavings(input: Inputs): Result {
   const lines = input.lines
     // Une catégorie ne compte qu'une fois : pas de double comptage d'un même besoin.
     .filter((l) => (seen.has(l.category) ? false : (seen.add(l.category), true)))
-    .map((l) => ({ category: l.category, label: CATEGORIES.find((c) => c.id === l.category)?.label ?? l.category, monthlyCents: lineMonthly(l, restaurants, employees) }));
+    .map((l) => ({
+      category: l.category,
+      label: CATEGORIES.find((c) => c.id === l.category)?.label ?? l.category,
+      monthlyCents: lineMonthly(l, restaurants, employees),
+    }));
   const monthlyCents = lines.reduce((s, l) => s + l.monthlyCents, 0);
-  return { lines, monthlyCents, yearlyCents: monthlyCents * 12, fiveYearsCents: monthlyCents * 60, tenYearsCents: monthlyCents * 120, altairCents: 0 };
+  return {
+    lines,
+    monthlyCents,
+    yearlyCents: monthlyCents * 12,
+    fiveYearsCents: monthlyCents * 60,
+    tenYearsCents: monthlyCents * 120,
+    altairCents: 0,
+  };
 }
 
 /** « 1 234 € » ou « 19,99 € » : écriture française à partir de centimes entiers, sans passer par un flottant. */
 export function formatEuros(cents: number, opts: { decimals?: boolean } = {}): string {
-  const neg = cents < 0; const abs = Math.abs(Math.trunc(cents));
-  const euros = Math.trunc(abs / 100); const rest = abs % 100;
+  const neg = cents < 0;
+  const abs = Math.abs(Math.trunc(cents));
+  const euros = Math.trunc(abs / 100);
+  const rest = abs % 100;
   const grouped = String(euros).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   const dec = opts.decimals ?? rest !== 0;
   return `${neg ? "−" : ""}${grouped}${dec ? "," + String(rest).padStart(2, "0") : ""} €`;

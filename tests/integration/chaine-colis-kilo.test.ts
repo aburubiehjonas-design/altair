@@ -1,11 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
-import { createProduct, stockLevels } from "@/lib/services/products";
-import { applyPriceList, previewPriceList } from "@/lib/services/price-import";
-import { createOrder, getOrder, orderCatalog, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/orders";
-import { createInventory, getInventory, getRecipe, saveInventoryCounts, saveRecipe, validateInventory } from "@/lib/services/stock";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct, stockLevels } from "@/lib/services/purchasing/products";
+import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
+import {
+  createOrder,
+  getOrder,
+  orderCatalog,
+  receiveOrder,
+  saveOrderDraft,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
+import {
+  createInventory,
+  getInventory,
+  getRecipe,
+  saveInventoryCounts,
+  saveRecipe,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -25,10 +39,31 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Chaîne SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Chaîne Paris" })).id;
   sup = (await createSupplier(A.ctx, { name: "Crèmerie Fictive" })).id;
-  beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", packLabel: "Carton", packSize: "5", defaultSupplierId: sup, supplierRef: "B05" })).id;
-  creme = (await createProduct(A.ctx, { name: "Crème liquide", unit: "L", category: "food", packLabel: "Pack", packSize: "6", defaultSupplierId: sup })).id;
+  beurre = (
+    await createProduct(A.ctx, {
+      name: "Beurre doux",
+      unit: "kg",
+      category: "food",
+      packLabel: "Carton",
+      packSize: "5",
+      defaultSupplierId: sup,
+      supplierRef: "B05",
+    })
+  ).id;
+  creme = (
+    await createProduct(A.ctx, {
+      name: "Crème liquide",
+      unit: "L",
+      category: "food",
+      packLabel: "Pack",
+      packSize: "6",
+      defaultSupplierId: sup,
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
   let po: string;
@@ -36,8 +71,16 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
   it("mercuriale au colis : prix ramené au kilo et au litre, offre gardée au prix du carton", async () => {
     const rows = csv("Réf;Désignation;Prix HT\nB05;Beurre doux;40,00\n;Crème liquide;10,20\n");
     const p = await previewPriceList(A.ctx, sup, rows, "pack");
-    expect(p.map((l) => [l.item?.name, l.filePrice, l.newPrice, l.status])).toEqual([["Beurre doux", "40", "8", "nouveau"], ["Crème liquide", "10.2", "1.7", "nouveau"]]);
-    const r = await applyPriceList(A.ctx, sup, { fileName: "cartons.csv", effectiveDate: "2026-11-02", basis: "pack", lines: p.map((l) => ({ itemId: l.item!.id, priceHt: l.newPrice!, offerPriceHt: l.filePrice, ref: l.ref })) });
+    expect(p.map((l) => [l.item?.name, l.filePrice, l.newPrice, l.status])).toEqual([
+      ["Beurre doux", "40", "8", "nouveau"],
+      ["Crème liquide", "10.2", "1.7", "nouveau"],
+    ]);
+    const r = await applyPriceList(A.ctx, sup, {
+      fileName: "cartons.csv",
+      effectiveDate: "2026-11-02",
+      basis: "pack",
+      lines: p.map((l) => ({ itemId: l.item!.id, priceHt: l.newPrice!, offerPriceHt: l.filePrice, ref: l.ref })),
+    });
     expect(r.applied).toBe(2);
   });
 
@@ -46,7 +89,13 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
     const cat = await orderCatalog(A.ctx, po);
     expect(cat.find((c) => c.itemId === beurre)!.price).toMatchObject({ price: "8.000000", source: "offre" });
     expect(cat.find((c) => c.itemId === creme)!.price).toMatchObject({ price: "1.700000", source: "offre" });
-    const d = await saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-05", lines: [{ itemId: beurre, amount: "2", unitPriceHt: "8" }, { itemId: creme, amount: "1", unitPriceHt: "1,70" }] });
+    const d = await saveOrderDraft(A.ctx, po, {
+      expectedDate: "2026-11-05",
+      lines: [
+        { itemId: beurre, amount: "2", unitPriceHt: "8" },
+        { itemId: creme, amount: "1", unitPriceHt: "1,70" },
+      ],
+    });
     expect(d.linesHt.toFixed()).toBe("90.20"); // 10 kg × 8 + 6 L × 1,70
     const o = (await getOrder(A.ctx, po))!;
     const l = o.lines.find((x) => x.line.itemId === beurre)!.line;
@@ -56,7 +105,14 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
 
   it("réception au kilo : prix au kilo", async () => {
     const o = (await getOrder(A.ctx, po))!;
-    const total = await receiveOrder(A.ctx, po, { receivedDate: "2026-11-05", lines: o.lines.map((x) => ({ lineId: x.line.id, receivedQuantity: x.line.quantity, receivedUnitPriceHt: x.line.unitPriceHt! })) });
+    const total = await receiveOrder(A.ctx, po, {
+      receivedDate: "2026-11-05",
+      lines: o.lines.map((x) => ({
+        lineId: x.line.id,
+        receivedQuantity: x.line.quantity,
+        receivedUnitPriceHt: x.line.unitPriceHt!,
+      })),
+    });
     expect(total.toFixed()).toBe("90.20");
     const lvl = (await stockLevels(A.ctx, est, { asOf: "2026-11-05" })).find((r) => r.item.id === beurre)!;
     expect([lvl.price!.price, lvl.price!.source]).toEqual(["8.000000", "reception"]); // sans inventaire de départ, pas de quantité théorique
@@ -64,20 +120,35 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
 
   it("inventaire au kilo et fiche technique en grammes : mêmes 8 € le kilo", async () => {
     const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-30" })).id;
-    await saveInventoryCounts(A.ctx, inv, [{ itemId: beurre, quantity: "7,5" }, { itemId: creme, quantity: "2" }]);
+    await saveInventoryCounts(A.ctx, inv, [
+      { itemId: beurre, quantity: "7,5" },
+      { itemId: creme, quantity: "2" },
+    ]);
     await validateInventory(A.ctx, inv);
     const v = (await getInventory(A.ctx, inv))!;
     expect(v.inv.totalValue).toBe("63.4000"); // 7,5 × 8 + 2 × 1,70
     expect(v.lines.find((x) => x.line.itemId === beurre)!.line.value).toBe("60.0000");
-    const r = await saveRecipe(A.ctx, null, { name: "Beurre blanc", course: "preparation", portions: "1", lines: [{ itemId: beurre, quantity: "250", unit: "g" }] });
+    const r = await saveRecipe(A.ctx, null, {
+      name: "Beurre blanc",
+      course: "preparation",
+      portions: "1",
+      lines: [{ itemId: beurre, quantity: "250", unit: "g" }],
+    });
     expect((await getRecipe(A.ctx, r.id))!.cost.totalCost!.toFixed()).toBe("2.00");
   });
 
   it("mercuriale en photo : les mêmes lignes passent par le même aperçu", async () => {
-    const text = "CRÈMERIE FICTIVE — Tarifs novembre\nRéf  Désignation  Cond.  Prix HT\nB05  Beurre doux  carton 5 kg  40,00 €\nCRE6 Crème liquide  pack 6 L  10,20\nTotal page 50,20\n";
+    const text =
+      "CRÈMERIE FICTIVE — Tarifs novembre\nRéf  Désignation  Cond.  Prix HT\nB05  Beurre doux  carton 5 kg  40,00 €\nCRE6 Crème liquide  pack 6 L  10,20\nTotal page 50,20\n";
     const rows = priceRowsFromText(text).rows;
-    expect(rows.map((r) => [r.ref, r.name, r.price])).toEqual([["B05", "Beurre doux carton", "40.00"], ["CRE6", "Crème liquide pack", "10.20"]]);
+    expect(rows.map((r) => [r.ref, r.name, r.price])).toEqual([
+      ["B05", "Beurre doux carton", "40.00"],
+      ["CRE6", "Crème liquide pack", "10.20"],
+    ]);
     const p = await previewPriceList(A.ctx, sup, rows, "pack");
-    expect(p.map((l) => [l.item?.name ?? null, l.newPrice])).toEqual([["Beurre doux", "8"], [null, "10.20"]]);
+    expect(p.map((l) => [l.item?.name ?? null, l.newPrice])).toEqual([
+      ["Beurre doux", "8"],
+      [null, "10.20"],
+    ]);
   });
 });

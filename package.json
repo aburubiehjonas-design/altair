@@ -26,7 +26,9 @@
     "test:a11y": "node tests/e2e/a11y.mjs",
     "lint:dead": "knip --no-progress",
     "code:map": "tsx scripts/code-map.ts",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -72,6 +74,7 @@
     "eslint-config-next": "16.4.6",
     "knip": "6.56.0",
     "playwright": "1.63.0",
+    "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "tsx": "^4",
     "typescript": "5.9.3",

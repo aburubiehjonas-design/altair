@@ -1,8 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { ReviewError, addReview, deleteReview, getReview, getSettings, importReviews, listReviews, saveNote, saveReply, saveSettings } from "@/lib/services/reputation";
-import { listAlerts } from "@/lib/services/alerts";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  ReviewError,
+  addReview,
+  deleteReview,
+  getReview,
+  getSettings,
+  importReviews,
+  listReviews,
+  saveNote,
+  saveReply,
+  saveSettings,
+} from "@/lib/services/marketing/reputation";
+import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -20,17 +31,51 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Avis SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("réputation", () => {
   it("saisie : note, date, doublon refusé, droits", async () => {
-    const r = await addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 2, author: "Marie Test", text: "Service lent" }, TODAY);
+    const r = await addReview(
+      A.ctx,
+      {
+        establishmentId: est,
+        source: "google",
+        reviewedOn: "2026-11-25",
+        rating: 2,
+        author: "Marie Test",
+        text: "Service lent",
+      },
+      TODAY,
+    );
     expect(r).toMatchObject({ rating: 2, repliedAt: null });
-    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 2, author: "Marie Test", text: "Service lent" }, TODAY)).rejects.toThrow(/déjà/);
-    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-12-25", rating: 5 }, TODAY)).rejects.toThrow(/futur/);
-    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 6 }, TODAY)).rejects.toThrow(/Note/);
-    await expect(addReview(as("viewer"), { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY)).rejects.toThrow(PermissionDeniedError);
-    await expect(addReview(B.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addReview(
+        A.ctx,
+        {
+          establishmentId: est,
+          source: "google",
+          reviewedOn: "2026-11-25",
+          rating: 2,
+          author: "Marie Test",
+          text: "Service lent",
+        },
+        TODAY,
+      ),
+    ).rejects.toThrow(/déjà/);
+    await expect(
+      addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-12-25", rating: 5 }, TODAY),
+    ).rejects.toThrow(/futur/);
+    await expect(
+      addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 6 }, TODAY),
+    ).rejects.toThrow(/Note/);
+    await expect(
+      addReview(as("viewer"), { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addReview(B.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY),
+    ).rejects.toThrow(PermissionDeniedError);
     await expect(getReview(B.ctx, r.id)).rejects.toThrow(ReviewError);
     expect((await listReviews(as("viewer"), { selection: est }, TODAY)).rows).toHaveLength(1);
   });
@@ -65,10 +110,28 @@ describe("réputation", () => {
     const th = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
     expect(th.rows.map((r) => r.author)).toEqual(["Marie Test"]);
     expect(th.rows[0]!.themes).toEqual(["service", "attente"]);
-    expect(th.themes).toMatchObject({ analysed: 3, themes: [{ code: "service", negative: 1 }, { code: "attente", negative: 1 }] });
+    expect(th.themes).toMatchObject({
+      analysed: 3,
+      themes: [
+        { code: "service", negative: 1 },
+        { code: "attente", negative: 1 },
+      ],
+    });
     expect((await listReviews(A.ctx, { selection: est, theme: "inconnu" }, TODAY)).rows).toHaveLength(3);
     await deleteReview(A.ctx, rows[0]!.id);
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
-    expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(["review.create", "review.reply", "review.note", "review.import", "review.delete", "review.settings"]));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
+    expect(audit.map((x) => x.action)).toEqual(
+      expect.arrayContaining([
+        "review.create",
+        "review.reply",
+        "review.note",
+        "review.import",
+        "review.delete",
+        "review.settings",
+      ]),
+    );
   });
 });

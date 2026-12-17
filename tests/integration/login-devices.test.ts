@@ -2,30 +2,58 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { MAX_DEVICES_PER_USER, deviceLabel, forgetKnownDevice, listKnownDevices, noteLoginDevice } from "@/lib/services/login-devices";
+import {
+  MAX_DEVICES_PER_USER,
+  deviceLabel,
+  forgetKnownDevice,
+  listKnownDevices,
+  noteLoginDevice,
+} from "@/lib/services/account/login-devices";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement (P0 §24, ADR-181).
 let A: Awaited<ReturnType<typeof makeTenant>>;
-const PC = { ip: "203.0.113.10", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
-const PHONE = { ip: "198.51.100.7", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" };
+const PC = {
+  ip: "203.0.113.10",
+  userAgent:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+};
+const PHONE = {
+  ip: "198.51.100.7",
+  userAgent:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+};
 
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Appareils");
-  await db.insert(schema.integrationConnections).values({ organizationId: A.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-    publicConfig: { address: "boite@example.com", senderName: "Le Soleil d'Or", appUrl: "https://altair.example" } });
+  await db.insert(schema.integrationConnections).values({
+    organizationId: A.org.id,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "boite@example.com", senderName: "Le Soleil d'Or", appUrl: "https://altair.example" },
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
-const alerts = () => db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "connexion_nouvel_appareil")));
-const mails = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "connexion_nouvel_appareil"));
+const alerts = () =>
+  db
+    .select()
+    .from(schema.notifications)
+    .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "connexion_nouvel_appareil")));
+const mails = () =>
+  db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "connexion_nouvel_appareil"));
 
 describe("alerte de connexion depuis un nouvel appareil", () => {
   it("nom lisible de l'appareil", () => {
     expect(deviceLabel(PC.userAgent)).toBe("Chrome sur Windows");
     expect(deviceLabel(PHONE.userAgent)).toBe("Safari sur iPhone");
-    expect(deviceLabel("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Gecko/20100101 Firefox/133.0")).toBe("Firefox sur Mac");
+    expect(deviceLabel("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Gecko/20100101 Firefox/133.0")).toBe(
+      "Firefox sur Mac",
+    );
     expect(deviceLabel("Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36 Edg/131.0")).toBe("Edge sur Windows");
     expect(deviceLabel(null)).toBe("Appareil inconnu");
   });
@@ -64,7 +92,10 @@ describe("alerte de connexion depuis un nouvel appareil", () => {
     expect(m.text).toContain("20:30"); // heure de Paris
     expect(m.text).toContain("https://altair.example/profil");
     expect(m.text).not.toContain("mot de passe :"); // jamais de mot de passe demandé
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.userId, A.userId), eq(schema.auditLog.action, "auth.new_device")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.userId, A.userId), eq(schema.auditLog.action, "auth.new_device")));
     expect(audit.length).toBeGreaterThan(0);
   });
 
@@ -92,7 +123,8 @@ describe("alerte de connexion depuis un nouvel appareil", () => {
   });
 
   it(`au plus ${MAX_DEVICES_PER_USER} appareils gardés par compte`, async () => {
-    for (let i = 0; i < MAX_DEVICES_PER_USER + 3; i++) await noteLoginDevice(A.userId, null, { ip: null, userAgent: `Robot-${i}` });
+    for (let i = 0; i < MAX_DEVICES_PER_USER + 3; i++)
+      await noteLoginDevice(A.userId, null, { ip: null, userAgent: `Robot-${i}` });
     expect((await listKnownDevices(A.userId, null)).length).toBe(MAX_DEVICES_PER_USER);
   });
 });

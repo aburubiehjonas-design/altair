@@ -1,20 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { VARIABLE_FIELDS, defaultCloseMonth, diffVariables, monthBounds, monthChecks, type VariableRow } from "@/lib/team/month-close";
+import {
+  VARIABLE_FIELDS,
+  defaultCloseMonth,
+  diffVariables,
+  monthBounds,
+  monthChecks,
+  type VariableRow,
+} from "@/lib/team/month-close";
 
 const blank = () => Object.fromEntries(VARIABLE_FIELDS.map((f) => [f.key, ""])) as VariableRow["values"];
-const row = (id: string, name: string, v: Partial<VariableRow["values"]>): VariableRow => ({ employeeId: id, name, team: "Salle", values: { ...blank(), ...v } });
+const row = (id: string, name: string, v: Partial<VariableRow["values"]>): VariableRow => ({
+  employeeId: id,
+  name,
+  team: "Salle",
+  values: { ...blank(), ...v },
+});
 
 describe("fin de mois : comparaison avec la version envoyée", () => {
   it("liste chaque variable modifiée, ajoutée ou disparue", () => {
-    const sent = [row("a", "Eva Exemple", { heures: "151,67", repas: "10" }), row("b", "Max Fictif", { heures: "80,00" })];
-    const now = [row("a", "Eva Exemple", { heures: "155,00", repas: "10", acompte: "200,00 €" }), row("c", "Zoé Test", { mouvement: "Entrée le 20/11" })];
+    const sent = [
+      row("a", "Eva Exemple", { heures: "151,67", repas: "10" }),
+      row("b", "Max Fictif", { heures: "80,00" }),
+    ];
+    const now = [
+      row("a", "Eva Exemple", { heures: "155,00", repas: "10", acompte: "200,00 €" }),
+      row("c", "Zoé Test", { mouvement: "Entrée le 20/11" }),
+    ];
     const all = diffVariables(sent, now, true);
     expect(all.map((c) => `${c.name}:${c.field}:${c.before}>${c.after}`)).toEqual([
-      "Eva Exemple:heures:151,67>155,00", "Eva Exemple:acompte:>200,00 €", "Max Fictif:heures:80,00>", "Zoé Test:mouvement:>Entrée le 20/11",
+      "Eva Exemple:heures:151,67>155,00",
+      "Eva Exemple:acompte:>200,00 €",
+      "Max Fictif:heures:80,00>",
+      "Zoé Test:mouvement:>Entrée le 20/11",
     ]);
   });
   it("sans accès aux données sensibles, les montants ne sont ni comparés ni montrés", () => {
-    const sent = [row("a", "Eva", { acompte: "100,00 €" })], now = [row("a", "Eva", { acompte: "200,00 €" })];
+    const sent = [row("a", "Eva", { acompte: "100,00 €" })],
+      now = [row("a", "Eva", { acompte: "200,00 €" })];
     expect(diffVariables(sent, now, false)).toEqual([]);
     expect(diffVariables(sent, now, true)).toHaveLength(1);
   });
@@ -25,10 +47,30 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
 });
 
 describe("fin de mois : contrôle avant l'envoi", () => {
-  const base = { establishmentId: "e1", plannedOnly: [], pendingClock: 0, noShows: [], withoutContract: [], withoutHours: [], pendingAdvances: 0, sickness: [], entriesWithoutDpae: [], exits: [] };
+  const base = {
+    establishmentId: "e1",
+    plannedOnly: [],
+    pendingClock: 0,
+    noShows: [],
+    withoutContract: [],
+    withoutHours: [],
+    pendingAdvances: 0,
+    sickness: [],
+    entriesWithoutDpae: [],
+    exits: [],
+  };
   it("rien à signaler", () => expect(monthChecks(base)).toEqual([]));
   it("rouge d'abord, puis orange, puis bleu, avec un lien utile", () => {
-    const c = monthChecks({ ...base, exits: [{ id: "x", name: "Max", date: "2026-11-30" }], pendingAdvances: 2, plannedOnly: [{ name: "Eva", days: 3 }, { name: "Léo", days: 0 }], sickness: [{ name: "Max", days: 1.5 }] });
+    const c = monthChecks({
+      ...base,
+      exits: [{ id: "x", name: "Max", date: "2026-11-30" }],
+      pendingAdvances: 2,
+      plannedOnly: [
+        { name: "Eva", days: 3 },
+        { name: "Léo", days: 0 },
+      ],
+      sickness: [{ name: "Max", days: 1.5 }],
+    });
     expect(c.map((x) => x.key)).toEqual(["planning", "acomptes", "arrets", "sorties"]);
     expect(c[0]!.detail).toContain("3 journées");
     expect(c[0]!.detail).not.toContain("Léo");

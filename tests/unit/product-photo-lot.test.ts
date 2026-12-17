@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { fileProductName, isLotImage, matchPhotoLot, nameWords, type LotItem } from "@/lib/services/product-photo-lot-rules";
+import {
+  fileProductName,
+  isLotImage,
+  matchPhotoLot,
+  nameWords,
+  type LotItem,
+} from "@/lib/services/purchasing/product-photo-lot-rules";
 
 // Noms de produits fictifs (aucune donnée réelle de restaurant).
 const item = (id: string, name: string, photo: LotItem["photo"] = "aucune"): LotItem => ({ id, name, photo });
@@ -25,9 +31,22 @@ describe("photos de produits en lot : lecture des noms (v0.353)", () => {
 });
 
 describe("photos de produits en lot : rapprochement (v0.353)", () => {
-  const files = ["ALTAIR/legumes/carotte.webp", "ALTAIR/legumes/carotte-jaune.webp", "ALTAIR/legumes/carotte-violette.webp", "ALTAIR/legumes/basilic.webp", "ALTAIR/charcuterie/jambon-sec.webp", "ALTAIR/legumes/aneth.webp"];
+  const files = [
+    "ALTAIR/legumes/carotte.webp",
+    "ALTAIR/legumes/carotte-jaune.webp",
+    "ALTAIR/legumes/carotte-violette.webp",
+    "ALTAIR/legumes/basilic.webp",
+    "ALTAIR/charcuterie/jambon-sec.webp",
+    "ALTAIR/legumes/aneth.webp",
+  ];
   it("chaque image va sur le produit le plus proche, jamais sur un voisin", () => {
-    const r = matchPhotoLot(files, [item("1", "Carottes"), item("2", "Carotte jaune bio 5 kg"), item("3", "Carottes violettes"), item("4", "Basilic botte"), item("5", "Jambon blanc")]);
+    const r = matchPhotoLot(files, [
+      item("1", "Carottes"),
+      item("2", "Carotte jaune bio 5 kg"),
+      item("3", "Carottes violettes"),
+      item("4", "Basilic botte"),
+      item("5", "Jambon blanc"),
+    ]);
     const by = Object.fromEntries(r.map((m) => [fileProductName(m.file), m]));
     expect(by["carotte"]).toMatchObject({ status: "place", itemId: "1" });
     expect(by["carotte jaune"]).toMatchObject({ status: "place", itemId: "2" });
@@ -40,8 +59,15 @@ describe("photos de produits en lot : rapprochement (v0.353)", () => {
     const items = [item("1", "Basilic", "restaurant"), item("2", "Aneth", "lot")];
     const r = matchPhotoLot(files, items);
     expect(r.find((m) => m.file.endsWith("basilic.webp"))).toMatchObject({ status: "photo_restaurant", itemId: "1" });
-    expect(r.find((m) => m.file.endsWith("aneth.webp"))).toMatchObject({ status: "place", itemId: "2", replaces: "lot" });
-    expect(matchPhotoLot(files, items, true).find((m) => m.file.endsWith("basilic.webp"))).toMatchObject({ status: "place", replaces: "restaurant" });
+    expect(r.find((m) => m.file.endsWith("aneth.webp"))).toMatchObject({
+      status: "place",
+      itemId: "2",
+      replaces: "lot",
+    });
+    expect(matchPhotoLot(files, items, true).find((m) => m.file.endsWith("basilic.webp"))).toMatchObject({
+      status: "place",
+      replaces: "restaurant",
+    });
   });
   it("plusieurs produits aussi proches : rien n'est posé, les choix sont rendus", () => {
     const r = matchPhotoLot(["A/avocat.webp"], [item("1", "Avocat Hass"), item("2", "Avocat Ettinger")]);
@@ -52,13 +78,21 @@ describe("photos de produits en lot : rapprochement (v0.353)", () => {
     expect(r.map((m) => m.status)).toEqual(["place", "doublon"]);
   });
   it("doublons jamais posés : même image deux fois, ou image déjà sur le produit (v0.358)", () => {
-    const h = "a".repeat(64), k = "b".repeat(64);
-    const r = matchPhotoLot(["A/aneth.webp", "A/basilic.webp", "A/carotte.webp"], [item("1", "Aneth"), item("2", "Basilic"), { ...item("3", "Carotte", "lot"), photoSha: k }], false,
-      { "A/aneth.webp": h, "A/basilic.webp": h, "A/carotte.webp": k });
+    const h = "a".repeat(64),
+      k = "b".repeat(64);
+    const r = matchPhotoLot(
+      ["A/aneth.webp", "A/basilic.webp", "A/carotte.webp"],
+      [item("1", "Aneth"), item("2", "Basilic"), { ...item("3", "Carotte", "lot"), photoSha: k }],
+      false,
+      { "A/aneth.webp": h, "A/basilic.webp": h, "A/carotte.webp": k },
+    );
     expect(r.map((m) => m.status)).toEqual(["place", "doublon", "deja_en_place"]);
   });
   it("deux formats du même article ne sont pas des doublons (v0.363)", () => {
-    const r = matchPhotoLot(["A/sac-sous-vide-200x300.webp", "A/sac-sous-vide-300x400.webp"], [item("1", "Sac sous vide 200x300"), item("2", "Sac sous vide 300x400")]);
+    const r = matchPhotoLot(
+      ["A/sac-sous-vide-200x300.webp", "A/sac-sous-vide-300x400.webp"],
+      [item("1", "Sac sous vide 200x300"), item("2", "Sac sous vide 300x400")],
+    );
     expect(r.map((m) => m.status === "place" && m.itemId)).toEqual(["1", "2"]);
   });
 });

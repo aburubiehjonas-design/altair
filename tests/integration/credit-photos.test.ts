@@ -1,9 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
-import { addCreditPhoto, closeCreditRequest, createCreditRequest, listCreditPhotos, readCreditPhoto, removeCreditPhoto } from "@/lib/services/credit-requests";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import {
+  addCreditPhoto,
+  closeCreditRequest,
+  createCreditRequest,
+  listCreditPhotos,
+  readCreditPhoto,
+  removeCreditPhoto,
+} from "@/lib/services/finance/credit-requests";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -19,18 +26,31 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Photo SAS" });
   const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Photo Paris" })).id;
   const sup = (await createSupplier(A.ctx, { name: "Primeur Dupont" })).id;
-  id = (await createCreditRequest(A.ctx, { establishmentId: est, supplierId: sup, requestDate: "2026-11-22",
-    lines: [{ label: "Tomates", unit: "kg", reason: "abime", quantity: "2", unitPriceHt: "3,20" }] })).id;
+  id = (
+    await createCreditRequest(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      requestDate: "2026-11-22",
+      lines: [{ label: "Tomates", unit: "kg", reason: "abime", quantity: "2", unitPriceHt: "3,20" }],
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Photos d'une demande d'avoir", () => {
   it("ajoute, liste, lit et retire une photo ; trace dans le journal", async () => {
     const p = await addCreditPhoto(A.ctx, id, JPEG);
-    expect((await listCreditPhotos(A.ctx, id)).map((x) => [x.id, x.mime, x.size])).toEqual([[p.id, "image/jpeg", JPEG.length]]);
+    expect((await listCreditPhotos(A.ctx, id)).map((x) => [x.id, x.mime, x.size])).toEqual([
+      [p.id, "image/jpeg", JPEG.length],
+    ]);
     const f = await readCreditPhoto(A.ctx, p.id);
     expect([f.mime, f.data.length]).toEqual(["image/jpeg", JPEG.length]);
-    const audit = await db.select({ action: schema.auditLog.action }).from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, id)));
+    const audit = await db
+      .select({ action: schema.auditLog.action })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, id)));
     expect(audit.map((a) => a.action)).toContain("credit_request.photo_add");
     await removeCreditPhoto(A.ctx, p.id);
     expect(await listCreditPhotos(A.ctx, id)).toEqual([]);

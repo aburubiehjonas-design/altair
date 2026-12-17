@@ -6,7 +6,8 @@ const iso = (x: Date) => x.toISOString().slice(0, 10);
 export const addDaysIso = (s: string, n: number) => iso(new Date(d(s).getTime() + n * 86_400_000));
 
 export const monthOf = (day: string): Period => {
-  const y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7)) - 1;
+  const y = Number(day.slice(0, 4)),
+    m = Number(day.slice(5, 7)) - 1;
   return { from: iso(new Date(Date.UTC(y, m, 1))), to: iso(new Date(Date.UTC(y, m + 1, 0))) };
 };
 /** Semaine du lundi au dimanche contenant `day`. */
@@ -24,8 +25,17 @@ export const isoWeekdayOf = (day: string) => ((d(day).getUTCDay() + 6) % 7) + 1;
  * au plus `lookbackDays` jours (rattrapage, `catchUp`). Période envoyée : la veille de l'occurrence. null si aucun jour coché
  * dans la fenêtre. Une seule occurrence, la plus récente : les plus anciennes ne sont jamais renvoyées.
  */
-export function dailyOccurrence(today: string, hhmm: string, sendTime: string, weekdays: readonly number[], lookbackDays = 7): { occurrence: string; period: Period; catchUp: boolean } | null {
-  const at = (occurrence: string, catchUp: boolean) => { const y = addDaysIso(occurrence, -1); return { occurrence, period: { from: y, to: y }, catchUp }; };
+export function dailyOccurrence(
+  today: string,
+  hhmm: string,
+  sendTime: string,
+  weekdays: readonly number[],
+  lookbackDays = 7,
+): { occurrence: string; period: Period; catchUp: boolean } | null {
+  const at = (occurrence: string, catchUp: boolean) => {
+    const y = addDaysIso(occurrence, -1);
+    return { occurrence, period: { from: y, to: y }, catchUp };
+  };
   if (weekdays.includes(isoWeekdayOf(today)) && hhmm >= sendTime) return at(today, false);
   for (let j = 1; j <= lookbackDays; j++) {
     const day = addDaysIso(today, -j);
@@ -52,7 +62,8 @@ export function previousPeriod(p: Period): Period {
 export function sameYearsBack(p: Period, years: number): Period {
   if (!Number.isInteger(years) || years < 1) throw new Error("Nombre d'années invalide");
   const back = (s: string) => {
-    const y = Number(s.slice(0, 4)) - years, md = s.slice(5);
+    const y = Number(s.slice(0, 4)) - years,
+      md = s.slice(5);
     const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     return `${String(y).padStart(4, "0")}-${md === "02-29" && !leap ? "02-28" : md}`;
   };
@@ -65,25 +76,49 @@ export function sameYearsBack(p: Period, years: number): Period {
 export const sameLastYear = (p: Period): Period => sameYearsBack(p, 1);
 
 export const PRESETS = [
-  { code: "mois-dernier", label: "Mois dernier" }, { code: "mois", label: "Ce mois-ci" },
-  { code: "semaine-derniere", label: "Semaine dernière" }, { code: "semaine", label: "Cette semaine" },
+  { code: "mois-dernier", label: "Mois dernier" },
+  { code: "mois", label: "Ce mois-ci" },
+  { code: "semaine-derniere", label: "Semaine dernière" },
+  { code: "semaine", label: "Cette semaine" },
 ] as const;
 
-export function resolvePeriod(preset: string | undefined, from: string | undefined, to: string | undefined, today: string): { period: Period; preset: string } {
+export function resolvePeriod(
+  preset: string | undefined,
+  from: string | undefined,
+  to: string | undefined,
+  today: string,
+): { period: Period; preset: string } {
   const ok = (s: string | undefined) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d(s).getTime());
   if (preset === "perso" && ok(from) && ok(to) && from! <= to! && to! <= today) {
     const days = (d(to!).getTime() - d(from!).getTime()) / 86_400_000;
     if (days <= 366) return { period: { from: from!, to: to! }, preset: "perso" };
   }
   switch (preset) {
-    case "mois": return { period: { from: monthOf(today).from, to: today }, preset };
-    case "semaine": return { period: { from: weekOf(today).from, to: today }, preset };
-    case "semaine-derniere": return { period: lastWeek(today), preset };
-    default: return { period: lastMonth(today), preset: "mois-dernier" };
+    case "mois":
+      return { period: { from: monthOf(today).from, to: today }, preset };
+    case "semaine":
+      return { period: { from: weekOf(today).from, to: today }, preset };
+    case "semaine-derniere":
+      return { period: lastWeek(today), preset };
+    default:
+      return { period: lastMonth(today), preset: "mois-dernier" };
   }
 }
 
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTHS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 export function periodLabel(p: Period): string {
   const m = monthOf(p.from);
   if (m.from === p.from && m.to === p.to) return `${MONTHS[Number(p.from.slice(5, 7)) - 1]} ${p.from.slice(0, 4)}`;
@@ -98,6 +133,7 @@ export const csvCell = (v: string | number | null | undefined) => {
   const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s) ? `'${s}` : s;
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-export const csvDoc = (head: string[], rows: (string | number | null)[][]) => "﻿" + [head.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\r\n");
+export const csvDoc = (head: string[], rows: (string | number | null)[][]) =>
+  "﻿" + [head.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\r\n");
 /** Montant décimal « 1234.5000 » → « 1234,50 » (format Excel français). */
 export const csvAmount = (v: string | null) => (v === null ? "" : Money.of(v).toFixed().replace(".", ","));

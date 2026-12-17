@@ -3,19 +3,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { LAST_COMPANY_MESSAGE, previewCompanyDeletion, type CompanyDeletionPreview } from "@/lib/services/company-deletion";
+import {
+  LAST_COMPANY_MESSAGE,
+  previewCompanyDeletion,
+  type CompanyDeletionPreview,
+} from "@/lib/services/account/company-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
 import { ArchiveStep } from "@/components/admin/archive-step";
-import { recentExportAt } from "@/lib/services/export-archive-gate";
-import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
+import { recentExportAt } from "@/lib/services/account/export-archive-gate";
+import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Supprimer une société" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const fr = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null);
+const fr = (d: Date | null) =>
+  d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null;
 
 export default async function DeleteCompanyPage({ params }: { params: Promise<{ id: string }> }) {
   // Pas de permission de rôle ici : le super-administrateur de la plateforme peut supprimer quel que soit son rôle, dans une organisation de test seulement (canDeleteStructure).
@@ -27,48 +32,100 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
       <>
         <PageHeader eyebrow="Administration" title="Supprimer une société" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
-        <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à Mes restaurants</Link></p>
+        <p className="mt-4 text-sm">
+          <Link href="/administration" className="underline">
+            Retour à Mes restaurants
+          </Link>
+        </p>
       </>
     );
   }
   let p: CompanyDeletionPreview;
-  try { p = await previewCompanyDeletion(s.ctx, id); } catch (e) { if (e instanceof PermissionDeniedError) notFound(); throw e; }
+  try {
+    p = await previewCompanyDeletion(s.ctx, id);
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) notFound();
+    throw e;
+  }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
   return (
     <>
-      <PageHeader eyebrow="Administration" title={`Supprimer la société « ${p.company.legalName} »`}
-        description="La suppression est définitive : la société, ses établissements et toutes leurs données sont effacés, rien ne pourra être récupéré ensuite." />
+      <PageHeader
+        eyebrow="Administration"
+        title={`Supprimer la société « ${p.company.legalName} »`}
+        description="La suppression est définitive : la société, ses établissements et toutes leurs données sont effacés, rien ne pourra être récupéré ensuite."
+      />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
           <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
           <ul className="space-y-3 text-sm">
             <li data-deletion-company>
-              <p className="font-medium">Société « {p.company.legalName} »{p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}</p>
+              <p className="font-medium">
+                Société « {p.company.legalName} »
+                {p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}
+              </p>
             </li>
             <li data-deletion-establishments={p.establishments.length}>
-              <p className="font-medium">{p.establishments.length === 0 ? "Aucun établissement rattaché" : `${pluriel(p.establishments.length, "établissement")}`}</p>
-              {p.establishments.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-8 text-xs text-muted">{p.establishments.map((e) => <li key={e.id}>{e.name}</li>)}</ul>}
+              <p className="font-medium">
+                {p.establishments.length === 0
+                  ? "Aucun établissement rattaché"
+                  : `${pluriel(p.establishments.length, "établissement")}`}
+              </p>
+              {p.establishments.length > 0 && (
+                <ul className="mt-1 list-disc space-y-0.5 pl-8 text-xs text-muted">
+                  {p.establishments.map((e) => (
+                    <li key={e.id}>{e.name}</li>
+                  ))}
+                </ul>
+              )}
             </li>
             {p.holdings.length > 0 && (
               <li data-deletion-holdings>
                 <p className="font-medium">Participations ({p.holdings.length})</p>
-                <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">{p.holdings.map((h, i) => <li key={i}>{h.direction === "détient" ? <>détient <span className="num">{h.pct} %</span> de {h.otherName}</> : <>détenue à <span className="num">{h.pct} %</span> par {h.otherName}</>}</li>)}</ul>
-              </li>
-            )}
-            {p.groups.filter((g) => g.key !== "structure").map((g) => (
-              <li key={g.key} data-deletion-group={g.key}>
-                <p className="font-medium">{g.label} <span className="num text-muted">({g.total})</span></p>
                 <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
-                  {g.items.map((i) => <li key={i.table}><span className="num">{i.count}</span> {i.label}</li>)}
+                  {p.holdings.map((h, i) => (
+                    <li key={i}>
+                      {h.direction === "détient" ? (
+                        <>
+                          détient <span className="num">{h.pct} %</span> de {h.otherName}
+                        </>
+                      ) : (
+                        <>
+                          détenue à <span className="num">{h.pct} %</span> par {h.otherName}
+                        </>
+                      )}
+                    </li>
+                  ))}
                 </ul>
               </li>
-            ))}
+            )}
+            {p.groups
+              .filter((g) => g.key !== "structure")
+              .map((g) => (
+                <li key={g.key} data-deletion-group={g.key}>
+                  <p className="font-medium">
+                    {g.label} <span className="num text-muted">({g.total})</span>
+                  </p>
+                  <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
+                    {g.items.map((i) => (
+                      <li key={i.table}>
+                        <span className="num">{i.count}</span> {i.label}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
           </ul>
           <p className="mt-3 text-xs text-muted">
-            Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions (Pennylane…) et leurs clés.
-            {p.accessesRemoved > 0 ? ` ${p.accessesRemoved} accès de membres à ces établissements seront retirés ; les comptes restent actifs.` : " Les comptes des membres restent actifs."}
-            {p.membersLosingAllAccess > 0 ? ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.` : ""}
-            {" "}Le journal d&apos;audit est conservé.
+            Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions
+            (Pennylane…) et leurs clés.
+            {p.accessesRemoved > 0
+              ? ` ${p.accessesRemoved} accès de membres à ces établissements seront retirés ; les comptes restent actifs.`
+              : " Les comptes des membres restent actifs."}
+            {p.membersLosingAllAccess > 0
+              ? ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.`
+              : ""}{" "}
+            Le journal d&apos;audit est conservé.
           </p>
         </Card>
         <Card data-archive-card>
@@ -77,11 +134,28 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>2. Confirmer la suppression</CardTitle>
-          {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title={LAST_COMPANY_MESSAGE} /></div>}
+          {p.isLast && (
+            <div className="mb-3" data-deletion-last>
+              <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
+            </div>
+          )}
           {p.blockers.length > 0 ? (
-            <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.</Alert>
-          ) : <DeleteCompanyForm id={p.company.id} name={p.company.legalName} establishments={p.establishments.length} archived={!!archivedAt} />}
-          <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à Mes restaurants</Link></p>
+            <Alert tone="danger" title="Suppression impossible pour le moment.">
+              Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
+            </Alert>
+          ) : (
+            <DeleteCompanyForm
+              id={p.company.id}
+              name={p.company.legalName}
+              establishments={p.establishments.length}
+              archived={!!archivedAt}
+            />
+          )}
+          <p className="mt-4 text-sm">
+            <Link href="/administration" className="underline">
+              Annuler et revenir à Mes restaurants
+            </Link>
+          </p>
         </Card>
       </div>
     </>

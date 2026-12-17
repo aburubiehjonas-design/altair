@@ -11,8 +11,14 @@ export default async function NewRecipePage() {
   const opts = await recipeFormOptions(s.ctx);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Menus" title="Nouvelle fiche technique" description="Indiquez les quantités pour la recette entière et le nombre de portions qu'elle produit. Une préparation (fond, sauce, pâte) peut ensuite servir d'ingrédient à d'autres fiches." />
-      <Card><RecipeForm {...opts} initial={EMPTY_RECIPE} /></Card>
+      <PageHeader
+        eyebrow="ALTAIR Menus"
+        title="Nouvelle fiche technique"
+        description="Indiquez les quantités pour la recette entière et le nombre de portions qu'elle produit. Une préparation (fond, sauce, pâte) peut ensuite servir d'ingrédient à d'autres fiches."
+      />
+      <Card>
+        <RecipeForm {...opts} initial={EMPTY_RECIPE} />
+      </Card>
     </>
   );
 }

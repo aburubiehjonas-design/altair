@@ -22,11 +22,19 @@ export const HEALTH_HELP: Record<Health, string> = {
   never_synced: "L'accès est enregistré mais aucune lecture n'a encore réussi.",
   healthy: "La dernière lecture a réussi et elle est récente.",
   stale: "La dernière lecture réussie est trop ancienne : lancez une synchronisation.",
-  failing: "La dernière lecture a échoué. ALTAIR réessaiera automatiquement, avec un délai qui s'allonge à chaque échec.",
-  suspended: "Après 6 échecs consécutifs, la synchronisation automatique est suspendue : corrigez l'accès puis relancez à la main.",
+  failing:
+    "La dernière lecture a échoué. ALTAIR réessaiera automatiquement, avec un délai qui s'allonge à chaque échec.",
+  suspended:
+    "Après 6 échecs consécutifs, la synchronisation automatique est suspendue : corrigez l'accès puis relancez à la main.",
 };
 export const HEALTH_TONE: Record<Health, "success" | "warning" | "danger" | "neutral"> = {
-  not_configured: "neutral", disabled: "neutral", never_synced: "warning", healthy: "success", stale: "warning", failing: "danger", suspended: "danger",
+  not_configured: "neutral",
+  disabled: "neutral",
+  never_synced: "warning",
+  healthy: "success",
+  stale: "warning",
+  failing: "danger",
+  suspended: "danger",
 };
 
 /** Nombre d'échecs consécutifs au-delà duquel la synchronisation automatique s'arrête (plus de nouvel essai). */
@@ -65,7 +73,12 @@ export function connectionHealth(c: ConnectionState | null, now: Date): Health {
  * Succès (complet ou partiel) : maintenant + intervalle. Échec : 15 min, 30 min, 1 h, 2 h… (plafonné à l'intervalle),
  * puis null (suspendue) à partir de MAX_AUTO_FAILURES échecs consécutifs. Sans synchronisation automatique : null.
  */
-export function nextSyncAfter(now: Date, autoSync: boolean, intervalHours: number, failuresAfterRun: number): Date | null {
+export function nextSyncAfter(
+  now: Date,
+  autoSync: boolean,
+  intervalHours: number,
+  failuresAfterRun: number,
+): Date | null {
   if (!autoSync) return null;
   if (failuresAfterRun <= 0) return new Date(now.getTime() + intervalHours * HOUR);
   if (failuresAfterRun >= MAX_AUTO_FAILURES) return null;

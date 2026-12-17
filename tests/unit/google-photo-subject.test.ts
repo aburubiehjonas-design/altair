@@ -1,16 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { cleanKeywords, displayName, foodEmoji, photoSubject, pickSource, placeName, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
+import {
+  cleanKeywords,
+  displayName,
+  foodEmoji,
+  photoSubject,
+  pickSource,
+  placeName,
+  templateDraft,
+  type PostFacts,
+} from "@/lib/google-posts/rules";
 
 describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("vrai nom gardé, noms de fichiers d'appareil écartés", () => {
     expect(photoSubject("Burger maison")).toBe("Burger maison");
     expect(photoSubject("terrasse_au_soleil.jpg")).toBe("terrasse au soleil");
     expect(photoSubject("Photo du brunch 2")).toBe("Photo du brunch 2");
-    for (const t of ["Unnamed (1)", "unnamed", "Untitled", "Sans titre (3)", "téléchargement (2).jpg", "IMG_7896 (2).jpg", "image (4)", "Copie de IMG_1234", "IMG_1234", "IMG_20261201_120000.jpg", "DSC0042", "PXL_20250101_101010", "photo 3", "Capture d’écran 2026-12-01", "1234", "", "ab", null]) expect(photoSubject(t)).toBeNull();
+    for (const t of [
+      "Unnamed (1)",
+      "unnamed",
+      "Untitled",
+      "Sans titre (3)",
+      "téléchargement (2).jpg",
+      "IMG_7896 (2).jpg",
+      "image (4)",
+      "Copie de IMG_1234",
+      "IMG_1234",
+      "IMG_20261201_120000.jpg",
+      "DSC0042",
+      "PXL_20250101_101010",
+      "photo 3",
+      "Capture d’écran 2026-12-01",
+      "1234",
+      "",
+      "ab",
+      null,
+    ])
+      expect(photoSubject(t)).toBeNull();
   });
   it("brouillon par modèle et rotation", () => {
     const f: PostFacts = { source: "photo", key: "m1", title: "burger maison", mediaId: "m1" };
-    expect(templateDraft(f, { name: "Le Patio", city: "Paris", today: "2026-12-01" }).summary).toMatch(/^🍔 Burger maison : à découvrir dès maintenant chez Le Patio, votre restaurant à Paris !/);
+    expect(templateDraft(f, { name: "Le Patio", city: "Paris", today: "2026-12-01" }).summary).toMatch(
+      /^🍔 Burger maison : à découvrir dès maintenant chez Le Patio, votre restaurant à Paris !/,
+    );
     const avis: PostFacts = { source: "avis", key: "r", rating: 5, excerpt: "Excellent repas, merci !" };
     expect(pickSource([avis, f], [])?.source).toBe("photo");
     expect(pickSource([avis, f], ["photo"])?.source).toBe("avis");
@@ -18,8 +49,21 @@ describe("titre de photo utilisable comme sujet (v0.280)", () => {
 });
 
 describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom bien écrit, lieu, mots-clés, émojis", () => {
-  const e = { name: "LE SOLEIL D'OR", city: "PARIS", postalCode: "75011", style: "brasserie", today: "2026-12-12",
-    keywords: ["restaurant paris 11", "le soleil d'or", "Restaurant Paris 11", "brasserie oberkampf", "pâtes fraîches paris", "ab"] };
+  const e = {
+    name: "LE SOLEIL D'OR",
+    city: "PARIS",
+    postalCode: "75011",
+    style: "brasserie",
+    today: "2026-12-12",
+    keywords: [
+      "restaurant paris 11",
+      "le soleil d'or",
+      "Restaurant Paris 11",
+      "brasserie oberkampf",
+      "pâtes fraîches paris",
+      "ab",
+    ],
+  };
   it("nom en capitales remis en forme, arrondissement, mots-dièse", () => {
     expect(displayName("LE SOLEIL D'OR")).toBe("Le Soleil d'Or");
     expect(displayName("L'ATELIER DU MARCHÉ")).toBe("L'Atelier du Marché");
@@ -28,7 +72,11 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
     expect(placeName("PARIS", "75116")).toBe("Paris 16e");
     expect(placeName("Lyon", "69003")).toBe("Lyon 3e");
     expect(placeName("Nantes", "44000")).toBe("Nantes");
-    expect(cleanKeywords(e.keywords, "Le Soleil d'Or")).toEqual(["restaurant paris 11", "brasserie oberkampf", "pâtes fraîches paris"]);
+    expect(cleanKeywords(e.keywords, "Le Soleil d'Or")).toEqual([
+      "restaurant paris 11",
+      "brasserie oberkampf",
+      "pâtes fraîches paris",
+    ]);
     expect(foodEmoji("Spaghetti à la tomate")).toBe("🍝");
     expect(foodEmoji("Bavette frites")).toBe("🥩");
     expect(foodEmoji("Assiette du chef")).toBeNull();
@@ -46,8 +94,24 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
   it("chaque source : émojis, lieu, sans faute d'accord, 1 500 caractères au plus", () => {
     const facts: PostFacts[] = [
       { source: "photo", key: "m2", title: "Spaghetti à la tomate", mediaId: "m2" },
-      { source: "menu_du_jour", key: "v1", day: "2026-12-12", dishes: ["Velouté de potimarron", "Bavette frites"], offers: [], visualId: null },
-      { source: "saison", key: "fetes-2026", moment: { code: "fetes-2026", label: "les fêtes de fin d'année", day: "2026-12-24", hint: "Repas de fin d'année." } },
+      {
+        source: "menu_du_jour",
+        key: "v1",
+        day: "2026-12-12",
+        dishes: ["Velouté de potimarron", "Bavette frites"],
+        offers: [],
+        visualId: null,
+      },
+      {
+        source: "saison",
+        key: "fetes-2026",
+        moment: {
+          code: "fetes-2026",
+          label: "les fêtes de fin d'année",
+          day: "2026-12-24",
+          hint: "Repas de fin d'année.",
+        },
+      },
       { source: "meilleures_ventes", key: "s", items: ["Burger", "Tiramisu"] },
       { source: "avis", key: "r", rating: 5, excerpt: "Excellent repas" },
     ];
@@ -57,6 +121,9 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
     expect(out[2]).toMatch(/^🎄 Les fêtes de fin d'année approchent !/);
     expect(out[3]).toMatch(/🍔 Burger\n🍰 Tiramisu/);
     expect(out[4]).toMatch(/^⭐⭐⭐⭐⭐/);
-    for (const s of out) { expect(s.length).toBeLessThanOrEqual(1500); expect(s).not.toMatch(/ {2}| \n|\n{3}/); }
+    for (const s of out) {
+      expect(s.length).toBeLessThanOrEqual(1500);
+      expect(s).not.toMatch(/ {2}| \n|\n{3}/);
+    }
   });
 });

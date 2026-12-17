@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSetupToken, setupTokenConfigured, slugify } from "@/lib/services/setup";
+import { checkSetupToken, setupTokenConfigured, slugify } from "@/lib/services/account/setup";
 
 const token = "x".repeat(40);
 describe("Jeton d'installation", () => {
@@ -15,5 +15,7 @@ describe("Jeton d'installation", () => {
     expect(checkSetupToken(token + "y", env)).toBe(false);
     expect(checkSetupToken("", env)).toBe(false);
   });
-  it("slug sans accents", () => { expect(slugify("Groupe AJM — Soleil d'Or")).toBe("groupe-ajm-soleil-d-or"); });
+  it("slug sans accents", () => {
+    expect(slugify("Groupe AJM — Soleil d'Or")).toBe("groupe-ajm-soleil-d-or");
+  });
 });

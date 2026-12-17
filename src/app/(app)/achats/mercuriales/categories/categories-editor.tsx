@@ -7,7 +7,15 @@ import { ProductThumb } from "@/components/purchasing/module-header";
 import { IconPicker } from "@/components/ui/icon-picker";
 import { Alert } from "@/components/ui/primitives";
 import { FAMILY_IMAGE_SIZE, NO_FAMILY, moveFamily } from "@/lib/purchasing/family-settings";
-import { createFamilyAction, deleteFamilyAction, renameFamilyAction, saveFamilyOrderAction, setFamilyIconAction, setFamilyImageAction, type FamilyActionResult } from "./actions";
+import {
+  createFamilyAction,
+  deleteFamilyAction,
+  renameFamilyAction,
+  saveFamilyOrderAction,
+  setFamilyIconAction,
+  setFamilyImageAction,
+  type FamilyActionResult,
+} from "./actions";
 
 type Row = { family: string; count: number; visual: string; icon: string; custom: boolean };
 
@@ -19,7 +27,8 @@ export async function toIconImage(file: File, size = FAMILY_IMAGE_SIZE): Promise
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
-  canvas.width = size; canvas.height = size;
+  canvas.width = size;
+  canvas.height = size;
   const g = canvas.getContext("2d");
   if (!g) throw new Error("canvas");
   g.imageSmoothingQuality = "high";
@@ -32,7 +41,15 @@ export async function toIconImage(file: File, size = FAMILY_IMAGE_SIZE): Promise
   return blob;
 }
 
-export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[]; icons: readonly string[]; suggestions?: { family: string; visual: string }[] }) {
+export function CategoriesEditor({
+  rows,
+  icons,
+  suggestions = [],
+}: {
+  rows: Row[];
+  icons: readonly string[];
+  suggestions?: { family: string; visual: string }[];
+}) {
   const router = useRouter();
   const [order, setOrder] = useState(rows);
   const [editing, setEditing] = useState<string | null>(null);
@@ -64,23 +81,38 @@ export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[
   const add = () => {
     const n = adding.trim();
     if (!n) return;
-    start(async () => { const r = await createFamilyAction(n); if (r.ok) setAdding(""); done(r); });
+    start(async () => {
+      const r = await createFamilyAction(n);
+      if (r.ok) setAdding("");
+      done(r);
+    });
   };
   // v0.419 : catégories proposées (Vins et champagne, Consommables…) ajoutées en un clic, avec leur icône.
   const addPreset = (n: string) => start(async () => done(await createFamilyAction(n)));
-  const askRemove = (r: Row) => { setRemoving(r.family); setTarget(r.count ? "" : NO_FAMILY); };
+  const askRemove = (r: Row) => {
+    setRemoving(r.family);
+    setTarget(r.count ? "" : NO_FAMILY);
+  };
   const remove = (family: string) => {
     if (!target) return;
     setRemoving(null);
     start(async () => done(await deleteFamilyAction(family, target)));
   };
-  const pickImage = (family: string) => { fileFor.current = family; fileInput.current?.click(); };
+  const pickImage = (family: string) => {
+    fileFor.current = family;
+    fileInput.current?.click();
+  };
   const onFile = async (file: File | undefined) => {
     const family = fileFor.current;
     if (fileInput.current) fileInput.current.value = "";
     if (!file || !family) return;
     let blob: Blob;
-    try { blob = await toIconImage(file); } catch { setMsg({ tone: "danger", text: "Image illisible : choisissez un fichier PNG, JPEG ou WebP." }); return; }
+    try {
+      blob = await toIconImage(file);
+    } catch {
+      setMsg({ tone: "danger", text: "Image illisible : choisissez un fichier PNG, JPEG ou WebP." });
+      return;
+    }
     const f = new FormData();
     f.set("family", family);
     f.set("image", new File([blob], `categorie.${blob.type === "image/webp" ? "webp" : "png"}`, { type: blob.type }));
@@ -89,85 +121,258 @@ export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[
 
   return (
     <div aria-busy={pending} data-categories-editor>
-      {msg && <div className="mb-4"><Alert tone={msg.tone} title={msg.text} /></div>}
-      <form className="mb-4 flex max-w-md items-center gap-2" onSubmit={(e) => { e.preventDefault(); add(); }} data-add-category>
-        <input value={adding} onChange={(e) => setAdding(e.target.value)} maxLength={60} placeholder="Nouvelle catégorie (ex. Épicerie fine)" aria-label="Nom de la nouvelle catégorie"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm" />
-        <button type="submit" disabled={pending || !adding.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50 touch-manipulation">
-          <Plus className="h-4 w-4" /> Ajouter</button>
+      {msg && (
+        <div className="mb-4">
+          <Alert tone={msg.tone} title={msg.text} />
+        </div>
+      )}
+      <form
+        className="mb-4 flex max-w-md items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+        data-add-category
+      >
+        <input
+          value={adding}
+          onChange={(e) => setAdding(e.target.value)}
+          maxLength={60}
+          placeholder="Nouvelle catégorie (ex. Épicerie fine)"
+          aria-label="Nom de la nouvelle catégorie"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={pending || !adding.trim()}
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50 touch-manipulation"
+        >
+          <Plus className="h-4 w-4" /> Ajouter
+        </button>
       </form>
       {suggestions.length > 0 && (
         <div className="mb-5" data-category-suggestions>
           <p className="mb-2 text-xs font-medium text-muted">Catégories proposées : un clic pour l&apos;ajouter</p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((sg) => (
-              <button key={sg.family} type="button" disabled={pending} onClick={() => addPreset(sg.family)} data-category-suggestion={sg.family}
-                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation">
-                <ProductThumb src={sg.visual} size="sm" /><Plus className="h-3.5 w-3.5 text-muted" aria-hidden />{sg.family}
+              <button
+                key={sg.family}
+                type="button"
+                disabled={pending}
+                onClick={() => addPreset(sg.family)}
+                data-category-suggestion={sg.family}
+                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation"
+              >
+                <ProductThumb src={sg.visual} size="sm" />
+                <Plus className="h-3.5 w-3.5 text-muted" aria-hidden />
+                {sg.family}
               </button>
             ))}
           </div>
         </div>
       )}
-      <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3" aria-label="Catégories, de gauche à droite">
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <ol
+        className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3"
+        aria-label="Catégories, de gauche à droite"
+      >
         {order.map((r, i) => (
-          <li key={r.family} className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-3 shadow-xs" data-category={r.family}>
+          <li
+            key={r.family}
+            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-3 shadow-xs"
+            data-category={r.family}
+          >
             <div className="flex w-full items-center justify-between">
-              <button type="button" onClick={() => move(i, -1)} disabled={pending || i === 0} aria-label={`Déplacer ${r.family} à gauche`}
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"><ChevronLeft className="h-5 w-5" /></button>
+              <button
+                type="button"
+                onClick={() => move(i, -1)}
+                disabled={pending || i === 0}
+                aria-label={`Déplacer ${r.family} à gauche`}
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
               <ProductThumb src={r.visual} size="md" />
-              <button type="button" onClick={() => move(i, 1)} disabled={pending || i === order.length - 1} aria-label={`Déplacer ${r.family} à droite`}
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"><ChevronRight className="h-5 w-5" /></button>
+              <button
+                type="button"
+                onClick={() => move(i, 1)}
+                disabled={pending || i === order.length - 1}
+                aria-label={`Déplacer ${r.family} à droite`}
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
             </div>
             {editing === r.family ? (
-              <form className="flex w-full items-center gap-1" onSubmit={(e) => { e.preventDefault(); rename(r.family); }}>
-                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={`Nouveau nom de ${r.family}`}
-                  onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm" />
-                <button type="submit" aria-label="Enregistrer le nom" className="grid h-9 w-9 place-items-center rounded-lg bg-accent text-white"><Check className="h-4 w-4" /></button>
-                <button type="button" aria-label="Annuler" onClick={() => setEditing(null)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2"><X className="h-4 w-4" /></button>
+              <form
+                className="flex w-full items-center gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  rename(r.family);
+                }}
+              >
+                <input
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={60}
+                  aria-label={`Nouveau nom de ${r.family}`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setEditing(null);
+                  }}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  aria-label="Enregistrer le nom"
+                  className="grid h-9 w-9 place-items-center rounded-lg bg-accent text-white"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Annuler"
+                  onClick={() => setEditing(null)}
+                  className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </form>
             ) : (
-              <p className="w-full truncate text-center text-sm font-semibold" title={r.family}>{r.family} <span className="num text-xs font-normal text-muted">{r.count}</span></p>
+              <p className="w-full truncate text-center text-sm font-semibold" title={r.family}>
+                {r.family} <span className="num text-xs font-normal text-muted">{r.count}</span>
+              </p>
             )}
             <div className="flex items-center gap-1">
-              <button type="button" disabled={pending} onClick={() => { setName(r.family); setEditing(r.family); }} aria-label={`Renommer ${r.family}`} title="Renommer"
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"><Pencil className="h-4 w-4" /></button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setName(r.family);
+                  setEditing(r.family);
+                }}
+                aria-label={`Renommer ${r.family}`}
+                title="Renommer"
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
               <div className="[&_button[aria-expanded]]:h-10 [&_button[aria-expanded]]:w-10 [&_button[aria-expanded]_img]:h-6 [&_button[aria-expanded]_img]:w-6">
-                <IconPicker icons={icons} value={r.icon} label={`Changer l'icône de ${r.family}`} disabled={pending}
-                  onChange={(icon) => start(async () => done(await setFamilyIconAction(r.family, icon)))} />
+                <IconPicker
+                  icons={icons}
+                  value={r.icon}
+                  label={`Changer l'icône de ${r.family}`}
+                  disabled={pending}
+                  onChange={(icon) => start(async () => done(await setFamilyIconAction(r.family, icon)))}
+                />
               </div>
-              <button type="button" disabled={pending} onClick={() => pickImage(r.family)} aria-label={`Importer une image pour ${r.family}`} title="Importer une image"
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation" data-import-image><ImagePlus className="h-4 w-4" /></button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => pickImage(r.family)}
+                aria-label={`Importer une image pour ${r.family}`}
+                title="Importer une image"
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"
+                data-import-image
+              >
+                <ImagePlus className="h-4 w-4" />
+              </button>
               {r.custom && (
-                <button type="button" disabled={pending} onClick={() => start(async () => done(await setFamilyIconAction(r.family, "")))} aria-label={`Revenir à l'icône automatique pour ${r.family}`} title="Icône automatique"
-                  className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"><RotateCcw className="h-4 w-4" /></button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => start(async () => done(await setFamilyIconAction(r.family, "")))}
+                  aria-label={`Revenir à l'icône automatique pour ${r.family}`}
+                  title="Icône automatique"
+                  className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
               )}
-              <button type="button" disabled={pending} onClick={() => askRemove(r)} aria-label={`Supprimer ${r.family}`} title="Supprimer"
-                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-danger/10 hover:text-danger touch-manipulation" data-delete-category><Trash2 className="h-4 w-4" /></button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => askRemove(r)}
+                aria-label={`Supprimer ${r.family}`}
+                title="Supprimer"
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-danger/10 hover:text-danger touch-manipulation"
+                data-delete-category
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             </div>
             {removing === r.family && (
-              <form className="w-full space-y-2 rounded-xl border border-danger/30 bg-danger/5 p-2 text-sm" onSubmit={(e) => { e.preventDefault(); remove(r.family); }} data-delete-panel>
-                {r.count > 0 ? <>
-                  <label htmlFor={`move-${i}`} className="block font-medium">Déplacer {r.count === 1 ? "son produit" : `ses ${r.count} produits`} vers :</label>
-                  <select id={`move-${i}`} value={target} onChange={(e) => setTarget(e.target.value)} required
-                    className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm">
-                    <option value="" disabled>Choisir une catégorie</option>
-                    {order.filter((o) => o.family !== r.family).map((o) => <option key={o.family} value={o.family}>{o.family}</option>)}
-                    <option value={NO_FAMILY}>{NO_FAMILY} (sans catégorie)</option>
-                  </select>
-                </> : <p>Catégorie vide : aucun produit à déplacer.</p>}
+              <form
+                className="w-full space-y-2 rounded-xl border border-danger/30 bg-danger/5 p-2 text-sm"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  remove(r.family);
+                }}
+                data-delete-panel
+              >
+                {r.count > 0 ? (
+                  <>
+                    <label htmlFor={`move-${i}`} className="block font-medium">
+                      Déplacer {r.count === 1 ? "son produit" : `ses ${r.count} produits`} vers :
+                    </label>
+                    <select
+                      id={`move-${i}`}
+                      value={target}
+                      onChange={(e) => setTarget(e.target.value)}
+                      required
+                      className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm"
+                    >
+                      <option value="" disabled>
+                        Choisir une catégorie
+                      </option>
+                      {order
+                        .filter((o) => o.family !== r.family)
+                        .map((o) => (
+                          <option key={o.family} value={o.family}>
+                            {o.family}
+                          </option>
+                        ))}
+                      <option value={NO_FAMILY}>{NO_FAMILY} (sans catégorie)</option>
+                    </select>
+                  </>
+                ) : (
+                  <p>Catégorie vide : aucun produit à déplacer.</p>
+                )}
                 <div className="flex gap-1">
-                  <button type="submit" disabled={!target} className="h-9 flex-1 rounded-lg bg-danger px-2 text-sm font-semibold text-white disabled:opacity-50">Supprimer</button>
-                  <button type="button" onClick={() => setRemoving(null)} className="h-9 rounded-lg px-2 text-sm text-muted hover:bg-surface-2">Annuler</button>
+                  <button
+                    type="submit"
+                    disabled={!target}
+                    className="h-9 flex-1 rounded-lg bg-danger px-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    Supprimer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRemoving(null)}
+                    className="h-9 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                  >
+                    Annuler
+                  </button>
                 </div>
               </form>
             )}
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-xs text-muted">Renommer une catégorie renomme aussi la famille de tous ses produits. Supprimer une catégorie déplace ses produits dans celle que vous choisissez : aucun produit n&apos;est perdu. Une catégorie vide apparaît dans Commander et Mercuriales dès qu&apos;un produit y est rangé. Une image importée est recadrée en carré et réduite à la taille d&apos;une icône.</p>
+      <p className="mt-4 text-xs text-muted">
+        Renommer une catégorie renomme aussi la famille de tous ses produits. Supprimer une catégorie déplace ses
+        produits dans celle que vous choisissez : aucun produit n&apos;est perdu. Une catégorie vide apparaît dans
+        Commander et Mercuriales dès qu&apos;un produit y est rangé. Une image importée est recadrée en carré et réduite
+        à la taille d&apos;une icône.
+      </p>
     </div>
   );
 }

@@ -31,46 +31,74 @@ export interface PackDef {
 
 export const PACKS: readonly PackDef[] = [
   {
-    code: "haccp", label: "HACCP", dashboard: "/haccp",
-    pitch: "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes sur tablette ou téléphone ; dossier HACCP prêt pour un contrôle.",
+    code: "haccp",
+    label: "HACCP",
+    dashboard: "/haccp",
+    pitch:
+      "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes sur tablette ou téléphone ; dossier HACCP prêt pour un contrôle.",
     replaces: "Application HACCP sur tablette, registres papier",
     modules: ["haccp", "maintenance"],
     shortcuts: [
-      { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" }, { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
-      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" }
+      { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" },
+      { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
+      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" },
     ],
   },
   {
-    code: "rh", label: "RH & Planning", dashboard: "/planning",
+    code: "rh",
+    label: "RH & Planning",
+    dashboard: "/planning",
     pitch: "Planning de l'équipe, pointeuse avec photo et signature, émargement, contrats, congés et documents RH.",
     replaces: "Logiciel de planning et de pointage",
     modules: ["rh", "rh-suivi", "planning", "pointeuse"],
     shortcuts: [
-      { href: "/planning", label: "Planning", permission: "team.view" }, { href: "/pointeuse", label: "Pointeuse", permission: "clock.view" },
-      { href: "/equipe", label: "Équipe", permission: "team.view" }, { href: "/equipe/conges", label: "Congés", permission: "team.view" },
+      { href: "/planning", label: "Planning", permission: "team.view" },
+      { href: "/pointeuse", label: "Pointeuse", permission: "clock.view" },
+      { href: "/equipe", label: "Équipe", permission: "team.view" },
+      { href: "/equipe/conges", label: "Congés", permission: "team.view" },
       { href: "/rh", label: "RH", permission: "team.view" },
     ],
   },
   {
-    code: "achats", label: "Achats", dashboard: "/achats",
-    pitch: "Commandes fournisseurs, réceptions, factures et avoirs, stocks et inventaires, fiches techniques et coût matière.",
+    code: "achats",
+    label: "Achats",
+    dashboard: "/achats",
+    pitch:
+      "Commandes fournisseurs, réceptions, factures et avoirs, stocks et inventaires, fiches techniques et coût matière.",
     replaces: "Logiciel de commandes, de stocks et de fiches techniques",
     modules: ["achats", "fournisseurs", "stocks", "menus"],
     shortcuts: [
-      { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
-      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/stocks/inventaires", label: "Inventaires", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
+      { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" },
+      { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
+      { href: "/stocks", label: "Stocks", permission: "stock.view" },
+      { href: "/stocks/inventaires", label: "Inventaires", permission: "stock.view" },
+      { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
     ],
   },
   {
     // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.523
     // (demande du porteur : ALTAIR ne remplace pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis.
-    code: "marketing", label: "Marketing", dashboard: "/mes-fichiers",
-    pitch: "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
+    code: "marketing",
+    label: "Marketing",
+    dashboard: "/mes-fichiers",
+    pitch:
+      "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
     replaces: "Outil d'avis et de référencement, dossiers de fichiers éparpillés",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
     // Réservations Google, Clients, Newsletter et WhatsApp (v0.447) ; Instagram et Facebook (v0.449) sous Google, les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
-    modules: ["mes-fichiers", "reputation", "instagram", "facebook", "referencement", "reservations-google", "groupes", "clientele", "marketing", "whatsapp"],
+    modules: [
+      "mes-fichiers",
+      "reputation",
+      "instagram",
+      "facebook",
+      "referencement",
+      "reservations-google",
+      "groupes",
+      "clientele",
+      "marketing",
+      "whatsapp",
+    ],
     shortcuts: [
       { href: "/mes-fichiers", label: "Mes fichiers", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
@@ -79,13 +107,37 @@ export const PACKS: readonly PackDef[] = [
   {
     // Finance avec Pennylane (v0.445, demande du porteur du 14/12/2026) : Pennylane seule source comptable et bancaire,
     // tout relié aux commandes, bons de livraison et factures. Le Pilotage (centre de commande, rapports, groupe) reste masqué.
-    code: "finance", label: "Finance", dashboard: "/finance",
-    pitch: "Vos factures Pennylane reliées à vos commandes, ce qu'il faut payer, votre trésorerie et votre bénéfice, sans rien saisir.",
+    code: "finance",
+    label: "Finance",
+    dashboard: "/finance",
+    pitch:
+      "Vos factures Pennylane reliées à vos commandes, ce qu'il faut payer, votre trésorerie et votre bénéfice, sans rien saisir.",
     replaces: "Tableurs de gestion, contrôle des factures à la main",
-    modules: ["finance", "mon-argent", "benefice", "factures-pennylane", "a-payer", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
+    modules: [
+      "finance",
+      "mon-argent",
+      "benefice",
+      "factures-pennylane",
+      "a-payer",
+      "budget",
+      "charges",
+      "ventes",
+      "banque",
+      "comptabilite",
+      "clotures",
+      "categories-pennylane",
+      "pre-bilan",
+      "commissions-redevances",
+      "previsions",
+      "simulations",
+      "abonnements",
+      "masse-salariale",
+    ],
     shortcuts: [
-      { href: "/finance/mon-argent", label: "Mon argent", permission: "finance.view" }, { href: "/finance/factures", label: "Factures", permission: "finance.view" },
-      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" },
+      { href: "/finance/mon-argent", label: "Mon argent", permission: "finance.view" },
+      { href: "/finance/factures", label: "Factures", permission: "finance.view" },
+      { href: "/banque", label: "Trésorerie", permission: "bank.view" },
+      { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" },
     ],
   },
 ];
@@ -104,7 +156,14 @@ export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";
  * Modules masqués à la demande du porteur (05/12/2026), quel que soit le pack ou le socle : Automatisations,
  * Conformité, Documents, Maintenance, Intégrations, Configuration guidée. Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
  */
-export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration"];
+export const SECONDARY_MODULES: readonly string[] = [
+  "automatisations",
+  "conformite",
+  "documents",
+  "maintenance",
+  "integrations",
+  "configuration",
+];
 
 /**
  * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
@@ -115,16 +174,22 @@ export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conform
  * La variable d'environnement ALTAIR_SIDES_VISIBLE (« finance-pilotage,autres-modules ») les affiche sans changer le code :
  * utilisée par le parcours de bout en bout de la CI, qui vérifie aussi les pages masquées.
  */
-const FORCED = (typeof process !== "undefined" ? process.env.ALTAIR_SIDES_VISIBLE ?? "" : "").split(",").map((x) => x.trim());
+const FORCED = (typeof process !== "undefined" ? (process.env.ALTAIR_SIDES_VISIBLE ?? "") : "")
+  .split(",")
+  .map((x) => x.trim());
 export const SIDES: Record<Side, boolean> = {
   "finance-pilotage": false || FORCED.includes("finance-pilotage"),
   "autres-modules": false || FORCED.includes("autres-modules"),
   "outils-secondaires": false || FORCED.includes("outils-secondaires"),
 };
 
-export const PACK_LABEL: Record<PackCode, string> = Object.fromEntries(PACKS.map((p) => [p.code, p.label])) as Record<PackCode, string>;
+export const PACK_LABEL: Record<PackCode, string> = Object.fromEntries(PACKS.map((p) => [p.code, p.label])) as Record<
+  PackCode,
+  string
+>;
 
-export const isPackCode = (v: unknown): v is PackCode => typeof v === "string" && (PACK_CODES as readonly string[]).includes(v);
+export const isPackCode = (v: unknown): v is PackCode =>
+  typeof v === "string" && (PACK_CODES as readonly string[]).includes(v);
 
 /** Packs d'une organisation : valeurs inconnues ignorées ; liste vide ou absente = tous les packs (comptes d'avant v0.194). */
 export function normalizePacks(v: unknown): PackCode[] {
@@ -140,9 +205,14 @@ export interface ModuleView {
   core?: boolean;
 }
 
-export const viewFor = (packs: unknown, sides: Readonly<Record<Side, boolean>> = SIDES, core = true): ModuleView => ({ packs: normalizePacks(packs), sides, core });
+export const viewFor = (packs: unknown, sides: Readonly<Record<Side, boolean>> = SIDES, core = true): ModuleView => ({
+  packs: normalizePacks(packs),
+  sides,
+  core,
+});
 /** Vue de l'organisation ouverte (assistance d'un pôle : sans l'Administration du client). */
-export const viewOf = (org: { modulePacks: unknown; assistanceRestricted?: boolean }): ModuleView => viewFor(org.modulePacks, SIDES, !org.assistanceRestricted);
+export const viewOf = (org: { modulePacks: unknown; assistanceRestricted?: boolean }): ModuleView =>
+  viewFor(org.modulePacks, SIDES, !org.assistanceRestricted);
 
 /** Pack d'un module (null : hors packs). */
 export const packOf = (slug: string): PackCode | null => PACKS.find((p) => p.modules.includes(slug))?.code ?? null;
@@ -174,7 +244,13 @@ export const moduleOfferedAnywhere = (slug: string, sides: Readonly<Record<Side,
   moduleVisible(slug, viewFor(PACK_CODES, sides));
 
 /** Onglets « développement de l'équipe » masqués avec les outils secondaires (demande du porteur, 05/12/2026). */
-export const TEAM_DEVELOPMENT_PATHS: readonly string[] = ["/equipe/recrutement", "/equipe/integration", "/equipe/formations", "/equipe/entretiens", "/equipe/competences"];
+export const TEAM_DEVELOPMENT_PATHS: readonly string[] = [
+  "/equipe/recrutement",
+  "/equipe/integration",
+  "/equipe/formations",
+  "/equipe/entretiens",
+  "/equipe/competences",
+];
 /** Les onglets de développement de l'équipe sont-ils affichés ? */
 export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"];
 
@@ -189,10 +265,13 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/connect/google_account", owner: "marketing" },
   // Réseaux sociaux (v0.449) : détail d'une publication et image, ouverts depuis Instagram et Facebook.
   { prefix: "/reseaux-sociaux", owner: "marketing" },
-  { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
+  { prefix: "/moi/pointer", owner: "rh" },
+  { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
-  { prefix: "/finance", owner: "finance" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
-  { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
+  { prefix: "/finance", owner: "finance" },
+  { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
+  { prefix: "/intelligence", owner: "finance-pilotage" },
+  { prefix: "/moi", owner: "rh" },
   { prefix: "/maintenance/panne", owner: "outils-secondaires" },
   // Développement de l'équipe masqué à la demande du porteur (05/12/2026) : recrutement, intégration des nouveaux,
   // formations, entretiens et compétences. Données gardées ; réactivable avec le côté « outils-secondaires ».
@@ -201,12 +280,27 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/pointeuse/telephone", owner: "outils-secondaires" },
   // « Menus » masqué à la demande du porteur (05/12/2026) : la carte (rentabilité, ventes ↔ fiches) suit le côté Finance et Pilotage ;
   // les fiches techniques (recettes) restent dans le pack Achats.
-  { prefix: "/menus/engineering", owner: "finance-pilotage" }, { prefix: "/menus/correspondances", owner: "finance-pilotage" },
+  { prefix: "/menus/engineering", owner: "finance-pilotage" },
+  { prefix: "/menus/correspondances", owner: "finance-pilotage" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
-const ALWAYS_OPEN = ["/mon-planning", "/profil", "/moi/profil", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
+const ALWAYS_OPEN = [
+  "/mon-planning",
+  "/profil",
+  "/moi/profil",
+  "/nouveautes",
+  "/notifications",
+  "/aide",
+  "/modules",
+  "/recherche",
+  "/tablettes",
+  "/acces-refuse",
+  "/fichiers",
+  "/media",
+];
 
-const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
+const under = (path: string, prefix: string) =>
+  path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 
 /**
  * Le chemin demandé est-il masqué pour cette organisation ? « / » ne l'est jamais (accueil des modules quand le

@@ -4,33 +4,50 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { employerSignatureInfo, getEmployer } from "@/lib/services/hr-documents";
+import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
-import { requireEstablishment } from "@/lib/services/scope";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { EstablishmentEditForm } from "../../forms";
-import { canDeleteStructure } from "@/lib/services/structure-deletion-rights";
+import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function EstablishmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function EstablishmentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("structure.manage");
   const { id } = await params;
   const asked = (await searchParams).onglet;
   if (!UUID.test(id)) notFound();
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
-  try { e = await requireEstablishment(s.ctx, id); } catch (err) { if (err instanceof PermissionDeniedError) notFound(); throw err; }
+  try {
+    e = await requireEstablishment(s.ctx, id);
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) notFound();
+    throw err;
+  }
   const missing = establishmentIdentityMissing(e);
   // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
   const [signatory, employer] = canTeam
-    ? await Promise.all([employerSignatureInfo(s.ctx, e.id).catch(() => null), getEmployer(s.ctx, e.id).then((x) => x.employer).catch(() => null)]) : [null, null];
+    ? await Promise.all([
+        employerSignatureInfo(s.ctx, e.id).catch(() => null),
+        getEmployer(s.ctx, e.id)
+          .then((x) => x.employer)
+          .catch(() => null),
+      ])
+    : [null, null];
   const mayDelete = await canDeleteStructure(s.ctx);
   // Fiche en 3 onglets (audit Réglages RG-13, lot 2, 17/12/2026) : Identité, Employeur, Signature ; un bouton par onglet,
   // un point orange sur l'onglet à compléter (avant : 5 boutons Enregistrer sur une seule page de 2 873 px).
@@ -41,45 +58,104 @@ export default async function EstablishmentPage({ params, searchParams }: { para
     ...(signatory ? [{ code: "signature", label: "Signature", todo: !signatory.dataUrl }] : []),
   ];
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";
-  const href = (code: string) => `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
+  const href = (code: string) =>
+    `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
-      <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`}
-        description="Identité reprise sur les contrats, devis et documents d'employeur. Tapez le SIRET : la fiche se remplit depuis l'annuaire public des entreprises." />
+      <PageHeader
+        eyebrow="Mes restaurants"
+        title={`Fiche de « ${e.name} »`}
+        description="Identité reprise sur les contrats, devis et documents d'employeur. Tapez le SIRET : la fiche se remplit depuis l'annuaire public des entreprises."
+      />
       {tabs.length > 1 && (
-        <nav aria-label="Parties de la fiche" className="mb-5 flex gap-1 overflow-x-auto border-b border-border" data-fiche-tabs>
+        <nav
+          aria-label="Parties de la fiche"
+          className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
+          data-fiche-tabs
+        >
           {tabs.map((t) => (
-            <Link key={t.code} href={href(t.code)} aria-current={t.code === tab ? "page" : undefined} data-tab={t.code}
-              className={`-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm font-semibold no-underline ${t.code === tab ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
-              {t.label}{t.todo && <span aria-label="à compléter" className="h-2 w-2 rounded-full bg-warning" />}
+            <Link
+              key={t.code}
+              href={href(t.code)}
+              aria-current={t.code === tab ? "page" : undefined}
+              data-tab={t.code}
+              className={`-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm font-semibold no-underline ${t.code === tab ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}
+            >
+              {t.label}
+              {t.todo && <span aria-label="à compléter" className="h-2 w-2 rounded-full bg-warning" />}
             </Link>
           ))}
         </nav>
       )}
       {tab === "identite" && (
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Card>
-          <CardTitle>Coordonnées et identité</CardTitle>
-          <EstablishmentEditForm establishment={{ id: e.id, name: e.name, kind: e.kind, addressLine: e.addressLine, postalCode: e.postalCode, city: e.city, siret: e.siret, apeCode: e.apeCode, idcc: e.idcc, contactEmail: e.contactEmail, contactPhone: e.contactPhone }} />
-        </Card>
-        <Card>
-          <CardTitle>État de la fiche</CardTitle>
-          {missing.length ? <Alert tone="warning" title={`À compléter : ${missing.join(", ")}.`} /> : <Alert tone="success" title="Fiche complète." />}
-          <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
-            <dt className="text-muted">SIRET</dt><dd className="num">{e.siret ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}` : "Donnée manquante"}</dd>
-            <dt className="text-muted">Code APE</dt><dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
-            <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
-          </dl>
-          {employer && (need.length ? (
-            <div className="mt-3" data-contract-missing><Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
-              <Link href={href("employeur")} className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white no-underline">Compléter les mentions employeur</Link></div>
-          ) : <p className="mt-3 text-sm text-ok" data-contract-ready><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir les contrats est renseigné.</p>)}
-        </Card>
-      </div>
+        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <Card>
+            <CardTitle>Coordonnées et identité</CardTitle>
+            <EstablishmentEditForm
+              establishment={{
+                id: e.id,
+                name: e.name,
+                kind: e.kind,
+                addressLine: e.addressLine,
+                postalCode: e.postalCode,
+                city: e.city,
+                siret: e.siret,
+                apeCode: e.apeCode,
+                idcc: e.idcc,
+                contactEmail: e.contactEmail,
+                contactPhone: e.contactPhone,
+              }}
+            />
+          </Card>
+          <Card>
+            <CardTitle>État de la fiche</CardTitle>
+            {missing.length ? (
+              <Alert tone="warning" title={`À compléter : ${missing.join(", ")}.`} />
+            ) : (
+              <Alert tone="success" title="Fiche complète." />
+            )}
+            <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted">SIRET</dt>
+              <dd className="num">
+                {e.siret
+                  ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}`
+                  : "Donnée manquante"}
+              </dd>
+              <dt className="text-muted">Code APE</dt>
+              <dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
+              <dt className="text-muted">Convention</dt>
+              <dd>
+                {idccLabel(e.idcc) ?? "Donnée manquante"}
+                {e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}
+              </dd>
+            </dl>
+            {employer &&
+              (need.length ? (
+                <div className="mt-3" data-contract-missing>
+                  <Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
+                  <Link
+                    href={href("employeur")}
+                    className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white no-underline"
+                  >
+                    Compléter les mentions employeur
+                  </Link>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-ok" data-contract-ready>
+                  <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir
+                  les contrats est renseigné.
+                </p>
+              ))}
+          </Card>
+        </div>
       )}
       {tab === "employeur" && employer && (
         <Card className="max-w-3xl" id="mentions-employeur">
-          <CardTitle hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}>Mentions employeur</CardTitle>
+          <CardTitle
+            hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}
+          >
+            Mentions employeur
+          </CardTitle>
           <EmployerForm key={e.id} establishmentId={e.id} compact values={employer} />
         </Card>
       )}
@@ -91,10 +167,21 @@ export default async function EstablishmentPage({ params, searchParams }: { para
       )}
       {/* RG-10 : suppression à part, tout en bas de la fiche (avant : bouton rouge dans la liste, à côté de « Modifier »). */}
       {mayDelete && tab === "identite" && (
-        <div className="mt-8 rounded-[var(--radius-card)] border border-danger/25 bg-surface p-4 sm:p-5" data-danger-zone>
+        <div
+          className="mt-8 rounded-[var(--radius-card)] border border-danger/25 bg-surface p-4 sm:p-5"
+          data-danger-zone
+        >
           <p className="text-body font-semibold text-fg">Supprimer cet établissement</p>
-          <p className="mb-3 text-meta text-muted">Efface l&apos;établissement et toutes ses données. Un écran de confirmation vous montre tout ce qui partira.</p>
-          <Link href={`/administration/etablissements/${e.id}/supprimer`} className="inline-flex h-9 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>
+          <p className="mb-3 text-meta text-muted">
+            Efface l&apos;établissement et toutes ses données. Un écran de confirmation vous montre tout ce qui partira.
+          </p>
+          <Link
+            href={`/administration/etablissements/${e.id}/supprimer`}
+            className="inline-flex h-9 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
+            data-delete-establishment={e.name}
+          >
+            Supprimer cet établissement…
+          </Link>
         </div>
       )}
     </>

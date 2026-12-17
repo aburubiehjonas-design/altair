@@ -3,7 +3,14 @@
  * gère sa propre mercuriale, ses fiches techniques, ses fournisseurs, ses meilleurs prix, en totale indépendance, depuis son
  * compte »), chaque compte restaurant gère lui-même fournisseurs, mercuriales, historique des prix, meilleur prix et produits.
  */
-export const SELF_MANAGED_PURCHASING_PATHS = ["/fournisseurs", "/achats/mercuriales", "/achats/prix", "/achats/comparatif", "/achats/reglages", "/stocks/produits"] as const;
+export const SELF_MANAGED_PURCHASING_PATHS = [
+  "/fournisseurs",
+  "/achats/mercuriales",
+  "/achats/prix",
+  "/achats/comparatif",
+  "/achats/reglages",
+  "/stocks/produits",
+] as const;
 
 /**
  * Hors de la base des restaurants (v0.235, décision du porteur du 06/12/2026 : « les restaurants c'est juste la base ») :
@@ -28,7 +35,8 @@ const CLIENT_HIDDEN_EXACT = ["/achats"] as const;
 export const BASE_ACHATS_ACTIVE = false as boolean;
 
 /** Vrai pour un membre de l'administration ALTAIR (super-administrateur ou pôle Achats), hors assistance sur un compte client. */
-export const isCentralPurchasing = (u: { platformAdmin: boolean; platformPurchasing: boolean } | null | undefined) => !!u && (u.platformAdmin || u.platformPurchasing);
+export const isCentralPurchasing = (u: { platformAdmin: boolean; platformPurchasing: boolean } | null | undefined) =>
+  !!u && (u.platformAdmin || u.platformPurchasing);
 
 const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
 

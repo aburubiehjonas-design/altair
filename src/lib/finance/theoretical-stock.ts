@@ -22,7 +22,11 @@ export const EXPLODE_FAILURE_LABEL: Record<ExplodeFailure, string> = {
 export type ExplodableRecipe = Pick<GraphRecipe, "id" | "portions" | "yieldQuantity" | "yieldUnit" | "lines">;
 export type ExplodeResult = { ok: true; byItem: Map<string, D> } | { ok: false; reason: ExplodeFailure };
 
-class Failure extends Error { constructor(readonly reason: ExplodeFailure) { super(reason); } }
+class Failure extends Error {
+  constructor(readonly reason: ExplodeFailure) {
+    super(reason);
+  }
+}
 
 /**
  * Quantités de chaque produit acheté (dans son unité de stock) consommées par `portions` portions de la fiche.
@@ -30,7 +34,12 @@ class Failure extends Error { constructor(readonly reason: ExplodeFailure) { sup
  * sous-recette en portions : f_sub = quantité × f ÷ portions de la sous-recette ;
  * sous-recette au rendement : f_sub = quantité convertie dans l'unité de rendement × f ÷ rendement.
  */
-export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>, recipeId: string, portions: DecimalInput): ExplodeResult {
+export function explodeRecipe(
+  graph: ReadonlyMap<string, ExplodableRecipe>,
+  items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>,
+  recipeId: string,
+  portions: DecimalInput,
+): ExplodeResult {
   const byItem = new Map<string, D>();
   const stack = new Set<string>();
   const add = (id: string, q: D) => byItem.set(id, (byItem.get(id) ?? new D(0)).plus(q));
@@ -45,7 +54,11 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
         const it = items.get(l.itemId);
         if (!it) throw new Failure("unknown");
         let q: D;
-        try { q = convertToItemUnit(grossQuantity(l.quantity, l.wastePct), l.unit, it.unit, it.content); } catch { throw new Failure("unit"); }
+        try {
+          q = convertToItemUnit(grossQuantity(l.quantity, l.wastePct), l.unit, it.unit, it.content);
+        } catch {
+          throw new Failure("unit");
+        }
         add(l.itemId, q.times(factor));
         continue;
       }
@@ -54,11 +67,18 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
       if (!sub) throw new Failure("unknown");
       if (stack.has(sub.id)) throw new Failure("cycle");
       let sf: D;
-      if (l.unit === PORTION_UNIT) sf = toDecimal(grossQuantity(l.quantity, l.wastePct), "quantité").times(factor).div(toDecimal(sub.portions, "portions"));
+      if (l.unit === PORTION_UNIT)
+        sf = toDecimal(grossQuantity(l.quantity, l.wastePct), "quantité")
+          .times(factor)
+          .div(toDecimal(sub.portions, "portions"));
       else {
         if (!sub.yieldQuantity || !sub.yieldUnit) throw new Failure("unit");
         let q: D;
-        try { q = convertQuantity(grossQuantity(l.quantity, l.wastePct), l.unit, sub.yieldUnit); } catch { throw new Failure("unit"); }
+        try {
+          q = convertQuantity(grossQuantity(l.quantity, l.wastePct), l.unit, sub.yieldUnit);
+        } catch {
+          throw new Failure("unit");
+        }
         sf = q.times(factor).div(toDecimal(sub.yieldQuantity, "rendement"));
       }
       visit(sub.id, sf, depth + 1);
@@ -78,9 +98,22 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
   }
 }
 
-export interface SoldProductInput { label: string; quantity: string; amountHt: string }
-export interface ProductMappingInput { recipeId: string | null; portionsPerSale: string | null }
-export interface TheoreticalCoverage { coveredHt: Money; totalHt: Money; ratio: D | null; reliability: Reliability; lineCount: number }
+export interface SoldProductInput {
+  label: string;
+  quantity: string;
+  amountHt: string;
+}
+export interface ProductMappingInput {
+  recipeId: string | null;
+  portionsPerSale: string | null;
+}
+export interface TheoreticalCoverage {
+  coveredHt: Money;
+  totalHt: Money;
+  ratio: D | null;
+  reliability: Reliability;
+  lineCount: number;
+}
 export interface TheoreticalResult {
   /** null = aucune ligne de vente dans la fenêtre (« Donnée manquante », jamais 0). */
   byItem: Map<string, D> | null;
@@ -100,9 +133,12 @@ export interface TheoreticalResult {
  * Portions vendues = Σ quantité (signée) × portions par vente. Un offert consomme comme une vente.
  */
 export function theoreticalConsumption(input: {
-  sold: readonly SoldProductInput[]; totalHt: string; lineCount: number;
+  sold: readonly SoldProductInput[];
+  totalHt: string;
+  lineCount: number;
   mappings: ReadonlyMap<string, ProductMappingInput>;
-  graph: ReadonlyMap<string, ExplodableRecipe>; items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>;
+  graph: ReadonlyMap<string, ExplodableRecipe>;
+  items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>;
 }): TheoreticalResult {
   const agg = new Map<string, { label: string; quantity: D; amountHt: Money }>();
   for (const s of input.sold) {
@@ -118,7 +154,10 @@ export function theoreticalConsumption(input: {
   const okRecipe = new Map<string, ExplodeResult>();
   const explodeOne = (rid: string) => {
     let r = okRecipe.get(rid);
-    if (!r) { r = explodeRecipe(input.graph, input.items, rid, 1); okRecipe.set(rid, r); }
+    if (!r) {
+      r = explodeRecipe(input.graph, input.items, rid, 1);
+      okRecipe.set(rid, r);
+    }
     return r;
   };
   for (const m of input.mappings.values()) {
@@ -128,33 +167,60 @@ export function theoreticalConsumption(input: {
   }
 
   const byItem = new Map<string, D>();
-  const out: Omit<TheoreticalResult, "byItem" | "coveredItems" | "coverage"> = { unmapped: [], failed: [], mapped: [], ignored: [] };
+  const out: Omit<TheoreticalResult, "byItem" | "coveredItems" | "coverage"> = {
+    unmapped: [],
+    failed: [],
+    mapped: [],
+    ignored: [],
+  };
   let coveredHt = Money.zero();
   for (const [key, p] of agg) {
     const m = input.mappings.get(key);
-    if (!m) { out.unmapped.push({ key, ...p }); continue; }
-    if (!m.recipeId) { out.ignored.push({ key, ...p }); coveredHt = coveredHt.add(p.amountHt); continue; }
+    if (!m) {
+      out.unmapped.push({ key, ...p });
+      continue;
+    }
+    if (!m.recipeId) {
+      out.ignored.push({ key, ...p });
+      coveredHt = coveredHt.add(p.amountHt);
+      continue;
+    }
     const portions = p.quantity.times(toDecimal(m.portionsPerSale ?? "1", "portions par vente"));
     const r = explodeOne(m.recipeId);
-    if (!r.ok) { out.failed.push({ key, label: p.label, reason: r.reason }); continue; }
+    if (!r.ok) {
+      out.failed.push({ key, label: p.label, reason: r.reason });
+      continue;
+    }
     // explodeOne donne la consommation d'une portion de fiche : × portions vendues (calcul linéaire, exact).
     for (const [id, q] of r.byItem) byItem.set(id, (byItem.get(id) ?? new D(0)).plus(q.times(portions)));
     coveredHt = coveredHt.add(p.amountHt);
-    out.mapped.push({ key, label: p.label, recipeId: m.recipeId, quantity: p.quantity, portions, amountHt: p.amountHt });
+    out.mapped.push({
+      key,
+      label: p.label,
+      recipeId: m.recipeId,
+      quantity: p.quantity,
+      portions,
+      amountHt: p.amountHt,
+    });
   }
   const totalHt = Money.of(input.totalHt);
   const ratio = input.lineCount > 0 && !totalHt.isZero() ? coveredHt.amount.div(totalHt.amount) : null;
   const reliability: Reliability = input.lineCount === 0 ? "none" : ratio === null ? "low" : coverageReliability(ratio);
   const sortL = <T extends { label: string }>(xs: T[]) => xs.sort((a, b) => a.label.localeCompare(b.label, "fr"));
   return {
-    byItem: input.lineCount === 0 ? null : byItem, coveredItems,
+    byItem: input.lineCount === 0 ? null : byItem,
+    coveredItems,
     coverage: { coveredHt, totalHt, ratio, reliability, lineCount: input.lineCount },
-    unmapped: sortL(out.unmapped), failed: sortL(out.failed), mapped: sortL(out.mapped), ignored: sortL(out.ignored),
+    unmapped: sortL(out.unmapped),
+    failed: sortL(out.failed),
+    mapped: sortL(out.mapped),
+    ignored: sortL(out.ignored),
   };
 }
 
 /** Couverture en pourcentage arrondi à 0,1 (chaîne pour une Figure « percent »), null si inconnue. */
-export const coveragePct = (c: TheoreticalCoverage): string | null => (c.ratio === null ? null : c.ratio.times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1));
+export const coveragePct = (c: TheoreticalCoverage): string | null =>
+  c.ratio === null ? null : c.ratio.times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 
 const value = (q: D | null, cost: D | null) => (q === null || cost === null ? null : Money.of(q.times(cost)).round());
 
@@ -163,15 +229,32 @@ const value = (q: D | null, cost: D | null) => (q === null || cost === null ? nu
  * réel = stock initial + entrées nettes − stock final ; inexpliqué = réel − pertes − théorique.
  * Valeurs = quantité × coût unitaire, arrondies au centime ; coût inconnu : null.
  */
-export function consumptionGap(input: { opening: DecimalInput; purchased: DecimalInput; closing: DecimalInput; lost: DecimalInput; theoretical: DecimalInput | null; unitCost: DecimalInput | null }) {
-  const actual = toDecimal(input.opening, "stock initial").plus(toDecimal(input.purchased, "entrées")).minus(toDecimal(input.closing, "stock final"));
+export function consumptionGap(input: {
+  opening: DecimalInput;
+  purchased: DecimalInput;
+  closing: DecimalInput;
+  lost: DecimalInput;
+  theoretical: DecimalInput | null;
+  unitCost: DecimalInput | null;
+}) {
+  const actual = toDecimal(input.opening, "stock initial")
+    .plus(toDecimal(input.purchased, "entrées"))
+    .minus(toDecimal(input.closing, "stock final"));
   const lost = toDecimal(input.lost, "pertes");
   const theoretical = input.theoretical === null ? null : toDecimal(input.theoretical, "théorique");
   const unexplained = theoretical === null ? null : actual.minus(lost).minus(theoretical);
   const cost = input.unitCost === null ? null : toDecimal(input.unitCost, "coût");
   return {
-    actual, lost, theoretical, unexplained,
-    values: { actual: value(actual, cost), lost: value(lost, cost), theoretical: value(theoretical, cost), unexplained: value(unexplained, cost) },
+    actual,
+    lost,
+    theoretical,
+    unexplained,
+    values: {
+      actual: value(actual, cost),
+      lost: value(lost, cost),
+      theoretical: value(theoretical, cost),
+      unexplained: value(unexplained, cost),
+    },
   };
 }
 
@@ -180,9 +263,15 @@ export type CoverState = "ok" | "dormant" | "missing";
  * Jours de couverture (FIN-STOCK-007) = stock ÷ (consommation de la fenêtre ÷ jours), arrondis à 0,1.
  * Aucune consommation avec un stock positif : « dormant » (jamais « infini »). Stock ≤ 0 : 0 jour.
  */
-export function daysOfCover(stock: DecimalInput | null, consumed: DecimalInput | null, days: number): { days: D | null; state: CoverState; daily: D | null } {
-  if (stock === null || consumed === null || !Number.isSafeInteger(days) || days <= 0) return { days: null, state: "missing", daily: null };
-  const s = toDecimal(stock, "stock"), c = toDecimal(consumed, "consommation");
+export function daysOfCover(
+  stock: DecimalInput | null,
+  consumed: DecimalInput | null,
+  days: number,
+): { days: D | null; state: CoverState; daily: D | null } {
+  if (stock === null || consumed === null || !Number.isSafeInteger(days) || days <= 0)
+    return { days: null, state: "missing", daily: null };
+  const s = toDecimal(stock, "stock"),
+    c = toDecimal(consumed, "consommation");
   const daily = c.div(days);
   if (s.lte(0)) return { days: new D(0), state: "ok", daily };
   if (c.lte(0)) return { days: null, state: "dormant", daily };
@@ -193,10 +282,19 @@ export function daysOfCover(stock: DecimalInput | null, consumed: DecimalInput |
  * Rotation entre deux inventaires = consommation ÷ stock moyen ((initial + final) ÷ 2) ; jours de stock = jours ÷ rotation.
  * Stock moyen nul ou consommation ≤ 0 : null (« Donnée manquante »). Rotation arrondie à 0,01, jours à 0,1.
  */
-export function turnover(consumed: DecimalInput, opening: DecimalInput, closing: DecimalInput, periodDays: number): { rotation: D | null; daysOfStock: D | null } {
+export function turnover(
+  consumed: DecimalInput,
+  opening: DecimalInput,
+  closing: DecimalInput,
+  periodDays: number,
+): { rotation: D | null; daysOfStock: D | null } {
   const c = toDecimal(consumed, "consommation");
   const avg = toDecimal(opening, "stock initial").plus(toDecimal(closing, "stock final")).div(2);
-  if (avg.lte(0) || c.lte(0) || !Number.isSafeInteger(periodDays) || periodDays <= 0) return { rotation: null, daysOfStock: null };
+  if (avg.lte(0) || c.lte(0) || !Number.isSafeInteger(periodDays) || periodDays <= 0)
+    return { rotation: null, daysOfStock: null };
   const r = c.div(avg);
-  return { rotation: r.toDecimalPlaces(2, D.ROUND_HALF_UP), daysOfStock: new D(periodDays).div(r).toDecimalPlaces(1, D.ROUND_HALF_UP) };
+  return {
+    rotation: r.toDecimalPlaces(2, D.ROUND_HALF_UP),
+    daysOfStock: new D(periodDays).div(r).toDecimalPlaces(1, D.ROUND_HALF_UP),
+  };
 }

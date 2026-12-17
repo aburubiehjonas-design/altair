@@ -13,10 +13,19 @@ import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { ProfitLine } from "./profit";
 
-export interface DishInput { key: string; label: string; group: string; quantity: D; revenueHt: Money; unitCost: Money | null }
+export interface DishInput {
+  key: string;
+  label: string;
+  group: string;
+  quantity: D;
+  revenueHt: Money;
+  unitCost: Money | null;
+}
 
 export interface DishProfitRow {
-  key: string; label: string; group: string;
+  key: string;
+  label: string;
+  group: string;
   quantity: string;
   revenueHt: string;
   materialCost: string | null;
@@ -36,7 +45,13 @@ export interface DishProfitResult {
   /** (masse salariale + autres charges) ÷ CA HT de la période × 100, null si inconnu. */
   overheadRatePct: string | null;
   taxRatePct: string | null;
-  totals: { revenueHt: string; materialCost: string | null; margin: string | null; profitBeforeTax: string | null; profitAfterTax: string | null };
+  totals: {
+    revenueHt: string;
+    materialCost: string | null;
+    margin: string | null;
+    profitBeforeTax: string | null;
+    profitAfterTax: string | null;
+  };
   /** Coût matière théorique des plats chiffrés vs coût des marchandises réel de la période. */
   materialGap: { theoretical: string; actual: string | null; diff: string | null } | null;
   /** Part du CA HT de la période couverte par les plats chiffrés, en %. */
@@ -47,33 +62,52 @@ const m = (f: { value: string | null }) => (f.value === null ? null : Money.of(f
 const cents = (x: D) => x.toDecimalPlaces(2, D.ROUND_HALF_UP);
 
 export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): DishProfitResult {
-  const rev = m(period.revenueHt), pay = m(period.payroll), other = m(period.otherCharges);
+  const rev = m(period.revenueHt),
+    pay = m(period.payroll),
+    other = m(period.otherCharges);
   const overheadRate = rev && !rev.isZero() && pay && other ? pay.add(other).amount.div(rev.amount) : null;
-  const before = m(period.profitBeforeTax), tax = m(period.tax);
+  const before = m(period.profitBeforeTax),
+    tax = m(period.tax);
   // Taux effectif de la période (impôt ÷ bénéfice avant impôt). Impôt inconnu (taux « Donnée manquante ») ou bénéfice nul :
   // taux inconnu, jamais 0 % (NEW-005) ; les plats affichent alors « Donnée manquante » après impôt.
   const taxRate = before && tax && !before.amount.isZero() ? tax.amount.div(before.amount) : null;
 
-  const rows: DishProfitRow[] = dishes.map((d) => {
-    const q = d.quantity;
-    const revenue = d.revenueHt.amount;
-    const material = d.unitCost ? cents(d.unitCost.amount.times(q)) : null;
-    const margin = material === null ? null : revenue.minus(material);
-    const overhead = overheadRate === null ? null : cents(revenue.times(overheadRate));
-    const pbt = margin === null || overhead === null ? null : margin.minus(overhead);
-    const t = pbt === null || taxRate === null ? null : pbt.gt(0) ? cents(pbt.times(taxRate)) : new D(0);
-    const pat = pbt === null || t === null ? null : pbt.minus(t);
-    const per = (x: D | null) => (x === null || q.isZero() ? null : cents(x.div(q)).toFixed(2));
-    return {
-      key: d.key, label: d.label, group: d.group, quantity: q.toString(), revenueHt: cents(revenue).toFixed(2),
-      materialCost: material?.toFixed(2) ?? null, margin: margin?.toFixed(2) ?? null, overhead: overhead?.toFixed(2) ?? null,
-      profitBeforeTax: pbt?.toFixed(2) ?? null, tax: t?.toFixed(2) ?? null, profitAfterTax: pat?.toFixed(2) ?? null,
-      unitPrice: per(revenue), unitProfitBeforeTax: per(pbt), unitProfitAfterTax: per(pat),
-    };
-  }).sort((a, b) => {
-    if (a.profitAfterTax === null || b.profitAfterTax === null) return (a.profitAfterTax === null ? 1 : 0) - (b.profitAfterTax === null ? 1 : 0) || a.label.localeCompare(b.label, "fr");
-    return toDecimal(b.profitAfterTax).cmp(toDecimal(a.profitAfterTax)) || a.label.localeCompare(b.label, "fr");
-  });
+  const rows: DishProfitRow[] = dishes
+    .map((d) => {
+      const q = d.quantity;
+      const revenue = d.revenueHt.amount;
+      const material = d.unitCost ? cents(d.unitCost.amount.times(q)) : null;
+      const margin = material === null ? null : revenue.minus(material);
+      const overhead = overheadRate === null ? null : cents(revenue.times(overheadRate));
+      const pbt = margin === null || overhead === null ? null : margin.minus(overhead);
+      const t = pbt === null || taxRate === null ? null : pbt.gt(0) ? cents(pbt.times(taxRate)) : new D(0);
+      const pat = pbt === null || t === null ? null : pbt.minus(t);
+      const per = (x: D | null) => (x === null || q.isZero() ? null : cents(x.div(q)).toFixed(2));
+      return {
+        key: d.key,
+        label: d.label,
+        group: d.group,
+        quantity: q.toString(),
+        revenueHt: cents(revenue).toFixed(2),
+        materialCost: material?.toFixed(2) ?? null,
+        margin: margin?.toFixed(2) ?? null,
+        overhead: overhead?.toFixed(2) ?? null,
+        profitBeforeTax: pbt?.toFixed(2) ?? null,
+        tax: t?.toFixed(2) ?? null,
+        profitAfterTax: pat?.toFixed(2) ?? null,
+        unitPrice: per(revenue),
+        unitProfitBeforeTax: per(pbt),
+        unitProfitAfterTax: per(pat),
+      };
+    })
+    .sort((a, b) => {
+      if (a.profitAfterTax === null || b.profitAfterTax === null)
+        return (
+          (a.profitAfterTax === null ? 1 : 0) - (b.profitAfterTax === null ? 1 : 0) ||
+          a.label.localeCompare(b.label, "fr")
+        );
+      return toDecimal(b.profitAfterTax).cmp(toDecimal(a.profitAfterTax)) || a.label.localeCompare(b.label, "fr");
+    });
 
   const sum = (k: keyof DishProfitRow) => {
     const known = rows.filter((r) => r[k] !== null);
@@ -86,10 +120,26 @@ export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): D
   const costedRevenue = costed.reduce((a, r) => a.plus(toDecimal(r.revenueHt)), new D(0));
   return {
     rows,
-    overheadRatePct: overheadRate === null ? null : overheadRate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+    overheadRatePct:
+      overheadRate === null ? null : overheadRate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
     taxRatePct: taxRate === null ? null : taxRate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
-    totals: { revenueHt: revenueAll.toFixed(2), materialCost: sum("materialCost"), margin: sum("margin"), profitBeforeTax: sum("profitBeforeTax"), profitAfterTax: sum("profitAfterTax") },
-    materialGap: costed.length ? { theoretical: theoretical.toFixed(2), actual: actual?.toFixed() ?? null, diff: actual ? actual.amount.minus(theoretical).toFixed(2) : null } : null,
-    revenueCoveragePct: rev && !rev.isZero() ? costedRevenue.div(rev.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) : null,
+    totals: {
+      revenueHt: revenueAll.toFixed(2),
+      materialCost: sum("materialCost"),
+      margin: sum("margin"),
+      profitBeforeTax: sum("profitBeforeTax"),
+      profitAfterTax: sum("profitAfterTax"),
+    },
+    materialGap: costed.length
+      ? {
+          theoretical: theoretical.toFixed(2),
+          actual: actual?.toFixed() ?? null,
+          diff: actual ? actual.amount.minus(theoretical).toFixed(2) : null,
+        }
+      : null,
+    revenueCoveragePct:
+      rev && !rev.isZero()
+        ? costedRevenue.div(rev.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1)
+        : null,
   };
 }

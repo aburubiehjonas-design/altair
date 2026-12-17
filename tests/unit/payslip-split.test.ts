@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { detectPeriod, groupPages, matchPages, monthLabel, nameScore, normalizeText, pageHasNir, type SplitCandidate } from "@/lib/team/payslip-split";
+import {
+  detectPeriod,
+  groupPages,
+  matchPages,
+  monthLabel,
+  nameScore,
+  normalizeText,
+  pageHasNir,
+  type SplitCandidate,
+} from "@/lib/team/payslip-split";
 
 // Personnes et numéros fictifs.
 const C: SplitCandidate[] = [
@@ -30,20 +39,36 @@ describe("normalisation et reconnaissance", () => {
 
 describe("matchPages", () => {
   it("NIR, puis nom, suite de bulletin, homonymes, illisible", () => {
-    const r = matchPages([
-      `${pad} Salarié : Mme Ines EXEMPLE N° SS 2 95 03 75 123 456 12`,
-      `${pad} suite des cotisations net à payer`,
-      `${pad} M. Lou FICTIF commis`,
-      `${pad} M. Jean-Marc DURAND plongeur`,
-      "",
-      `${pad} Récapitulatif employeur des charges`,
-    ], C);
-    expect(r.map((p) => [p.employeeId, p.reason])).toEqual([["a", "nir"], ["a", "suite"], ["b", "nom"], [null, "homonymes"], [null, "illisible"], [null, "recap"]]);
+    const r = matchPages(
+      [
+        `${pad} Salarié : Mme Ines EXEMPLE N° SS 2 95 03 75 123 456 12`,
+        `${pad} suite des cotisations net à payer`,
+        `${pad} M. Lou FICTIF commis`,
+        `${pad} M. Jean-Marc DURAND plongeur`,
+        "",
+        `${pad} Récapitulatif employeur des charges`,
+      ],
+      C,
+    );
+    expect(r.map((p) => [p.employeeId, p.reason])).toEqual([
+      ["a", "nir"],
+      ["a", "suite"],
+      ["b", "nom"],
+      [null, "homonymes"],
+      [null, "illisible"],
+      [null, "recap"],
+    ]);
     expect(r[0]!.excerpt.length).toBeLessThanOrEqual(160);
   });
   it("une page qui nomme quelqu'un d'inconnu n'est pas une suite", () => {
-    const r = matchPages([`${pad} M. Lou FICTIF`, `${pad} Mme C. EXEMPL. serveuse`, `${pad} N SS 1 88 07 75 111 222 33`], C);
-    expect(r.slice(1).map((p) => [p.employeeId, p.reason])).toEqual([[null, "aucun"], [null, "aucun"]]);
+    const r = matchPages(
+      [`${pad} M. Lou FICTIF`, `${pad} Mme C. EXEMPL. serveuse`, `${pad} N SS 1 88 07 75 111 222 33`],
+      C,
+    );
+    expect(r.slice(1).map((p) => [p.employeeId, p.reason])).toEqual([
+      [null, "aucun"],
+      [null, "aucun"],
+    ]);
   });
   it("une page de récapitulatif après un bulletin n'est jamais rattachée au salarié", () => {
     const r = matchPages([`${pad} M. Lou FICTIF`, `${pad} Journal de paie total général`], C);
@@ -59,8 +84,16 @@ describe("mois de paie et regroupement", () => {
     expect(detectPeriod("aucune date")).toBeNull();
   });
   it("regroupe les pages par salarié dans l'ordre", () => {
-    const g = groupPages([{ page: 3, employeeId: "a" }, { page: 1, employeeId: "a" }, { page: 2, employeeId: null }, { page: 4, employeeId: "b" }]);
-    expect([...g.entries()]).toEqual([["a", [1, 3]], ["b", [4]]]);
+    const g = groupPages([
+      { page: 3, employeeId: "a" },
+      { page: 1, employeeId: "a" },
+      { page: 2, employeeId: null },
+      { page: 4, employeeId: "b" },
+    ]);
+    expect([...g.entries()]).toEqual([
+      ["a", [1, 3]],
+      ["b", [4]],
+    ]);
     expect(monthLabel("2026-02")).toBe("février 2026");
   });
 });

@@ -11,15 +11,31 @@ const variants: Record<Variant, string> = {
 };
 /** Bouton du design system : 40 px (md) ou 32 px (sm), rayon 10 px, libellé en 14/13 px demi-gras. */
 export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
-  cn("inline-flex select-none items-center justify-center gap-2 rounded-btn font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
-    size === "sm" ? "h-8 px-3 text-meta pointer-coarse:h-11" : "h-10 px-4 text-sm pointer-coarse:h-12", variants[variant]);
+  cn(
+    "inline-flex select-none items-center justify-center gap-2 rounded-btn font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+    size === "sm" ? "h-8 px-3 text-meta pointer-coarse:h-11" : "h-10 px-4 text-sm pointer-coarse:h-12",
+    variants[variant],
+  );
 
-export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {
+export function Button({
+  variant = "primary",
+  size = "md",
+  className,
+  ...props
+}: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {
   return <button className={cn(buttonClass(variant, size), className)} {...props} />;
 }
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-6", className)} {...props} />;
+  return (
+    <section
+      className={cn(
+        "min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-6",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function CardTitle({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
@@ -44,14 +60,46 @@ const tones: Record<Tone, string> = {
   info: "bg-info/12 text-info",
   demo: "bg-demo/12 text-demo",
 };
-export function Badge({ tone = "neutral", children, className, title }: { tone?: Tone; children: ReactNode; className?: string; title?: string }) {
-  return <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 py-0.5 text-xs font-semibold leading-4", tones[tone], className)}>{children}</span>;
+export function Badge({
+  tone = "neutral",
+  children,
+  className,
+  title,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+  className?: string;
+  title?: string;
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 py-0.5 text-xs font-semibold leading-4",
+        tones[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
-  return <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg/90">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
+  return (
+    <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg/90">
+      {children}
+      {required && (
+        <span className="text-danger" aria-hidden>
+          {" "}
+          *
+        </span>
+      )}
+    </label>
+  );
 }
-const field = "h-10 pointer-coarse:h-12 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
+const field =
+  "h-10 pointer-coarse:h-12 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -61,22 +109,47 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
   return <select className={cn(field, width(className), "pr-8", className)} {...props} />;
 }
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
-  return message ? <p id={id} className="mt-1 text-xs text-danger" role="alert">{message}</p> : null;
+  return message ? (
+    <p id={id} className="mt-1 text-xs text-danger" role="alert">
+      {message}
+    </p>
+  ) : null;
 }
 
-export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+  eyebrow,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  eyebrow?: string;
+}) {
   return (
     // Téléphone (v0.365) : titre plus court à l'écran, sans surtitre, description sur deux lignes au plus (le reste reste lisible
     // à l'ordinateur et pour les lecteurs d'écran) : on arrive plus vite au contenu.
     <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:gap-5 2xl:flex-row 2xl:items-end 2xl:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <p data-page-eyebrow className="mb-2 hidden items-start gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent sm:flex">
-            <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />{eyebrow}
+          <p
+            data-page-eyebrow
+            className="mb-2 hidden items-start gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent sm:flex"
+          >
+            <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />
+            {eyebrow}
           </p>
         )}
         <h1 className="text-h3 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{title}</h1>
-        {description && <p data-page-desc className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-body">{description}</p>}
+        {description && (
+          <p
+            data-page-desc
+            className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-body"
+          >
+            {description}
+          </p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -86,7 +159,9 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-6 py-12 text-center">
-      <span aria-hidden className="mb-4 grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent"><Inbox className="h-5 w-5" /></span>
+      <span aria-hidden className="mb-4 grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent">
+        <Inbox className="h-5 w-5" />
+      </span>
       <p className="text-body font-semibold text-fg">{title}</p>
       {children && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
@@ -94,13 +169,42 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
-const ALERT_ICON = { info: Info, warning: TriangleAlert, danger: CircleAlert, success: CircleCheck, demo: FlaskConical } as const;
-export function Alert({ tone = "info", title, children }: { tone?: "info" | "warning" | "danger" | "success" | "demo"; title: string; children?: ReactNode }) {
-  const c = { info: "border-info/25 bg-info/8", warning: "border-warning/25 bg-warning/8", danger: "border-danger/25 bg-danger/8", success: "border-success/25 bg-success/8", demo: "border-demo/30 bg-demo/8" }[tone];
-  const t = { info: "text-info", warning: "text-warning", danger: "text-danger", success: "text-success", demo: "text-demo" }[tone];
+const ALERT_ICON = {
+  info: Info,
+  warning: TriangleAlert,
+  danger: CircleAlert,
+  success: CircleCheck,
+  demo: FlaskConical,
+} as const;
+export function Alert({
+  tone = "info",
+  title,
+  children,
+}: {
+  tone?: "info" | "warning" | "danger" | "success" | "demo";
+  title: string;
+  children?: ReactNode;
+}) {
+  const c = {
+    info: "border-info/25 bg-info/8",
+    warning: "border-warning/25 bg-warning/8",
+    danger: "border-danger/25 bg-danger/8",
+    success: "border-success/25 bg-success/8",
+    demo: "border-demo/30 bg-demo/8",
+  }[tone];
+  const t = {
+    info: "text-info",
+    warning: "text-warning",
+    danger: "text-danger",
+    success: "text-success",
+    demo: "text-demo",
+  }[tone];
   const I = ALERT_ICON[tone];
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={cn("flex gap-3 rounded-tile border px-4 py-3 text-sm", c)}>
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn("flex gap-3 rounded-tile border px-4 py-3 text-sm", c)}
+    >
       <I aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", t)} />
       <div className="min-w-0">
         <p className={cn("font-semibold", t)}>{title}</p>
@@ -111,4 +215,5 @@ export function Alert({ tone = "info", title, children }: { tone?: "info" | "war
 }
 
 /** Tableau du design system : en-têtes discrets sur fond teinté, lignes aérées, survol de ligne, dernière ligne sans filet. */
-export const tableClass = "w-full max-sm:block max-sm:max-w-full max-sm:overflow-x-auto border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th:not(.text-right,.text-center)]:text-left max-sm:[&_th]:whitespace-nowrap max-sm:[&_td]:min-w-[6.5rem] [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50";
+export const tableClass =
+  "w-full max-sm:block max-sm:max-w-full max-sm:overflow-x-auto border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th:not(.text-right,.text-center)]:text-left max-sm:[&_th]:whitespace-nowrap max-sm:[&_td]:min-w-[6.5rem] [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50";

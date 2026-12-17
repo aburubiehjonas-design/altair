@@ -2,7 +2,14 @@
 import { ZodError } from "zod";
 import { currentSession, requestMeta } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SignatureError, refuseSignature, sendSignatureCode, signDocument, signatureView, type Locator } from "@/lib/services/signatures";
+import {
+  SignatureError,
+  refuseSignature,
+  sendSignatureCode,
+  signDocument,
+  signatureView,
+  type Locator,
+} from "@/lib/services/team/signatures";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 /** Le signataire est désigné par le jeton reçu par e-mail, ou par l'identifiant de la demande s'il est connecté à son espace. */
@@ -27,7 +34,11 @@ const message = (e: unknown, where: string) => {
 };
 
 export async function signatureInfoAction(l: ClientLocator) {
-  try { return await signatureView(await toLocator(l), await requestMeta()); } catch { return null; }
+  try {
+    return await signatureView(await toLocator(l), await requestMeta());
+  } catch {
+    return null;
+  }
 }
 
 export async function sendCodeAction(l: ClientLocator): Promise<SignState> {
@@ -35,15 +46,28 @@ export async function sendCodeAction(l: ClientLocator): Promise<SignState> {
     const r = await sendSignatureCode(await toLocator(l), await requestMeta());
     deliverAfterResponse(r.organizationId);
     return { status: "success", message: `Code envoyé à ${r.email}. Il est valable 15 minutes.` };
-  } catch (e) { return { status: "error", message: message(e, "code") }; }
+  } catch (e) {
+    return { status: "error", message: message(e, "code") };
+  }
 }
 
 export async function signAction(l: ClientLocator, _p: SignState, f: FormData): Promise<SignState> {
   try {
-    const r = await signDocument(await toLocator(l), { code: String(f.get("code") ?? ""), typedName: String(f.get("typedName") ?? ""), consent: f.get("consent") === "on", drawing: String(f.get("drawing") ?? "") || null }, await requestMeta());
+    const r = await signDocument(
+      await toLocator(l),
+      {
+        code: String(f.get("code") ?? ""),
+        typedName: String(f.get("typedName") ?? ""),
+        consent: f.get("consent") === "on",
+        drawing: String(f.get("drawing") ?? "") || null,
+      },
+      await requestMeta(),
+    );
     deliverAfterResponse(r.organizationId);
     return { status: "success", message: "Document signé. Votre exemplaire vous est envoyé par e-mail." };
-  } catch (e) { return { status: "error", message: message(e, "signature") }; }
+  } catch (e) {
+    return { status: "error", message: message(e, "signature") };
+  }
 }
 
 export async function refuseAction(l: ClientLocator, _p: SignState, f: FormData): Promise<SignState> {
@@ -51,5 +75,7 @@ export async function refuseAction(l: ClientLocator, _p: SignState, f: FormData)
     const r = await refuseSignature(await toLocator(l), String(f.get("note") ?? ""), await requestMeta());
     deliverAfterResponse(r.organizationId);
     return { status: "success", message: "Refus enregistré : votre responsable est prévenu." };
-  } catch (e) { return { status: "error", message: message(e, "refus") }; }
+  } catch (e) {
+    return { status: "error", message: message(e, "refus") };
+  }
 }

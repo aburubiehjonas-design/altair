@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp-daily";
-import { haccpDashboard } from "@/lib/services/haccp";
-import { routineStats } from "@/lib/services/haccp-routines";
-import { traceStats } from "@/lib/services/haccp-trace";
+import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
+import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { routineStats } from "@/lib/services/haccp/haccp-routines";
+import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker, FreshBadge, fmtDateTime } from "../ui";
@@ -13,17 +13,30 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Suivi HACCP par jour" };
 
-const shift = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const shift = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const head = (day: string) => {
   const d = new Date(`${day}T12:00:00Z`);
-  return { wd: new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(d).replace(".", ""), dm: new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(d).replace(".", "") };
+  return {
+    wd: new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(d).replace(".", ""),
+    dm: new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" })
+      .format(d)
+      .replace(".", ""),
+  };
 };
 const tone = {
-  complet: "bg-success/15 text-success", partiel: "bg-warning/15 text-warning", rien: "bg-danger/15 text-danger",
-  info: "bg-surface-2 text-fg", ferme: "bg-surface-2 text-muted",
+  complet: "bg-success/15 text-success",
+  partiel: "bg-warning/15 text-warning",
+  rien: "bg-danger/15 text-danger",
+  info: "bg-surface-2 text-fg",
+  ferme: "bg-surface-2 text-muted",
 } as const;
 
-export default async function HaccpDailyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function HaccpDailyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
@@ -31,47 +44,105 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
   const fin = typeof sp.fin === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fin) ? sp.fin : undefined;
   // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
   const all = scope.establishments.map((e) => e.id);
-  const [grid, board, routines, traces] = est ? await Promise.all([
-    haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
-    haccpDashboard(s.ctx, all),
-    Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
-    Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
-  ]) : [null, [], new Map(), new Map()] as const;
+  const [grid, board, routines, traces] = est
+    ? await Promise.all([
+        haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
+        haccpDashboard(s.ctx, all),
+        Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+        Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+      ])
+    : ([null, [], new Map(), new Map()] as const);
   const last = grid?.days.at(-1);
   const link = (d: string) => `/haccp/suivi?e=${est?.id}&fin=${d}`;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Suivi par jour"
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Suivi par jour"
         description="Fait sur prévu, jour par jour. Les jours fermés suivent Heures et jours."
-        actions={<EstablishmentPicker action="/haccp/suivi" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est || !grid ? <EmptyState title="Aucun établissement accessible" /> : (
+        actions={
+          <EstablishmentPicker action="/haccp/suivi" establishments={scope.establishments} selected={est?.id ?? ""} />
+        }
+      />
+      {!est || !grid ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Link href={link(shift(grid.days[0]!.day, -1))} aria-label="7 jours précédents" className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
-            <p className="text-sm text-muted">Du {grid.days[0]!.day.split("-").reverse().join("/")} au {last!.day.split("-").reverse().join("/")}</p>
-            {last!.today ? <span className="h-11 w-11" aria-hidden /> : <Link href={link(shift(last!.day, 7))} aria-label="7 jours suivants" className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronRight className="h-5 w-5" aria-hidden /></Link>}
+            <Link
+              href={link(shift(grid.days[0]!.day, -1))}
+              aria-label="7 jours précédents"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden />
+            </Link>
+            <p className="text-sm text-muted">
+              Du {grid.days[0]!.day.split("-").reverse().join("/")} au {last!.day.split("-").reverse().join("/")}
+            </p>
+            {last!.today ? (
+              <span className="h-11 w-11" aria-hidden />
+            ) : (
+              <Link
+                href={link(shift(last!.day, 7))}
+                aria-label="7 jours suivants"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden />
+              </Link>
+            )}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
             <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>
-                  {grid.days.map((d) => { const h = head(d.day); return (
-                    <th key={d.day} className={`rounded-lg px-1 py-1 text-center text-xs font-semibold ${d.today ? "bg-accent-soft text-fg" : "text-muted"}`}>
-                      <span className="block uppercase">{h.wd}</span><span className="block">{h.dm}</span>
-                    </th>); })}
+                  {grid.days.map((d) => {
+                    const h = head(d.day);
+                    return (
+                      <th
+                        key={d.day}
+                        className={`rounded-lg px-1 py-1 text-center text-xs font-semibold ${d.today ? "bg-accent-soft text-fg" : "text-muted"}`}
+                      >
+                        <span className="block uppercase">{h.wd}</span>
+                        <span className="block">{h.dm}</span>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
                 {grid.rows.map((r) => (
                   <tr key={r.module}>
-                    <th scope="row" className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"><Link href={r.href} className="hover:underline">{r.label}</Link></th>
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
+                    >
+                      <Link href={r.href} className="hover:underline">
+                        {r.label}
+                      </Link>
+                    </th>
                     {r.cells.map((c, i) => {
-                      const d = grid.days[i]!, st = dailyStatus(c, d.open);
+                      const d = grid.days[i]!,
+                        st = dailyStatus(c, d.open);
                       return (
-                        <td key={d.day} className={`h-12 rounded-lg text-center font-semibold tabular-nums ${tone[st]}`}
-                          title={st === "ferme" ? "Fermé" : c.expected ? `${pluriel(c.done, "fait")} sur ${pluriel(c.expected, "prévu")}` : `${pluriel(c.done, "enregistrement")}`}>
-                          {st === "ferme" ? <span className="text-xs font-normal">fermé</span> : c.expected ? `${c.done}/${c.expected}` : c.done}
+                        <td
+                          key={d.day}
+                          className={`h-12 rounded-lg text-center font-semibold tabular-nums ${tone[st]}`}
+                          title={
+                            st === "ferme"
+                              ? "Fermé"
+                              : c.expected
+                                ? `${pluriel(c.done, "fait")} sur ${pluriel(c.expected, "prévu")}`
+                                : `${pluriel(c.done, "enregistrement")}`
+                          }
+                        >
+                          {st === "ferme" ? (
+                            <span className="text-xs font-normal">fermé</span>
+                          ) : c.expected ? (
+                            `${c.done}/${c.expected}`
+                          ) : (
+                            c.done
+                          )}
                         </td>
                       );
                     })}
@@ -80,23 +151,60 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted">Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif paramétré).</p>
+          <p className="mt-3 text-xs text-muted">
+            Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au
+            nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif
+            paramétré).
+          </p>
         </Card>
       )}
       {board.length > 0 && (
         <Card className="mt-6" data-haccp-freshness>
-          <CardTitle hint="Vert : moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">État des enregistrements</CardTitle>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="État des enregistrements HACCP (défilement horizontal)">
+          <CardTitle hint="Vert : moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">
+            État des enregistrements
+          </CardTitle>
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="État des enregistrements HACCP (défilement horizontal)"
+          >
             <table className={tableClass}>
-              <thead><tr><th>Établissement</th><th>Températures</th><th>Livraisons</th><th>Nettoyage</th><th>Contrôles</th><th>Huiles</th><th>T° plats</th><th>Traçabilité</th><th>Relevés du jour</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Établissement</th>
+                  <th>Températures</th>
+                  <th>Livraisons</th>
+                  <th>Nettoyage</th>
+                  <th>Contrôles</th>
+                  <th>Huiles</th>
+                  <th>T° plats</th>
+                  <th>Traçabilité</th>
+                  <th>Relevés du jour</th>
+                </tr>
+              </thead>
               <tbody>
                 {board.map((b) => {
-                  const r = routines.get(b.establishmentId), t = traces.get(b.establishmentId);
-                  const cells = [b.temperatures, b.receptions, ...(r && t ? [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces] : [])];
+                  const r = routines.get(b.establishmentId),
+                    t = traces.get(b.establishmentId);
+                  const cells = [
+                    b.temperatures,
+                    b.receptions,
+                    ...(r && t ? [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces] : []),
+                  ];
                   return (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
-                      {cells.map((m, i) => <td key={i}><FreshBadge f={m.freshness} />{m.last && <p className="mt-1 text-xs text-muted">{fmtDateTime(m.last)} · total {m.total}</p>}</td>)}
+                      {cells.map((m, i) => (
+                        <td key={i}>
+                          <FreshBadge f={m.freshness} />
+                          {m.last && (
+                            <p className="mt-1 text-xs text-muted">
+                              {fmtDateTime(m.last)} · total {m.total}
+                            </p>
+                          )}
+                        </td>
+                      ))}
                       <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
                     </tr>
                   );

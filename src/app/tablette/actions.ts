@@ -1,9 +1,24 @@
 "use server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { requestMeta, clearSessionCookie, clearTabletOperatorCookie, readSessionToken, setTabletCookie, tabletCookieName, TABLET_COOKIE } from "@/lib/auth/session";
-import { logout } from "@/lib/services/auth";
-import { TABLET_HOME, TABLET_MODES, TabletError, pairTablet, unpairOwnDevice, type TabletMode } from "@/lib/services/tablets";
+import {
+  requestMeta,
+  clearSessionCookie,
+  clearTabletOperatorCookie,
+  readSessionToken,
+  setTabletCookie,
+  tabletCookieName,
+  TABLET_COOKIE,
+} from "@/lib/auth/session";
+import { logout } from "@/lib/services/core/auth";
+import {
+  TABLET_HOME,
+  TABLET_MODES,
+  TabletError,
+  pairTablet,
+  unpairOwnDevice,
+  type TabletMode,
+} from "@/lib/services/account/tablets";
 import type { FormState } from "@/components/ui/action-form";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
@@ -22,7 +37,10 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
   }
   // Aucun compte de gérant ne reste ouvert sur la tablette.
   const session = await readSessionToken();
-  if (session) { await logout(session); await clearSessionCookie(); }
+  if (session) {
+    await logout(session);
+    await clearSessionCookie();
+  }
   await clearTabletOperatorCookie();
   // Un témoin par module : un appairage HACCP ne remplace plus celui d'Achats ou de la borne sur le même téléphone (v0.253).
   await setTabletCookie(paired.token, paired.mode);
@@ -41,9 +59,15 @@ export async function unpairDeviceAction(form: FormData) {
     const c = await cookies();
     const own = c.get(tabletCookieName(mode))?.value ?? null;
     const legacy = c.get(TABLET_COOKIE)?.value ?? null;
-    if (own) { await unpairOwnDevice(own); c.delete(tabletCookieName(mode)); }
+    if (own) {
+      await unpairOwnDevice(own);
+      c.delete(tabletCookieName(mode));
+    }
     // Ancien témoin unique (appairages d'avant la v0.253) : c'est lui qui ouvrait ce module quand le témoin du module manque.
-    if (!own && legacy) { await unpairOwnDevice(legacy); c.delete(TABLET_COOKIE); }
+    if (!own && legacy) {
+      await unpairOwnDevice(legacy);
+      c.delete(TABLET_COOKIE);
+    }
     await clearTabletOperatorCookie();
   }
   redirect("/tablette?deconnecte=1");

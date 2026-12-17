@@ -21,9 +21,14 @@ export const COST_KINDS = [
 export type CostKind = (typeof COST_KINDS)[number]["code"];
 export const costKindLabel = (c: string) => COST_KINDS.find((x) => x.code === c)?.label ?? c;
 /** Type d'intervention → famille de coût. */
-export const kindOfIntervention = (k: string, hasIssue: boolean): CostKind => (hasIssue || k === "curative" ? "reparation" : k === "reglementaire" ? "controle" : "entretien");
+export const kindOfIntervention = (k: string, hasIssue: boolean): CostKind =>
+  hasIssue || k === "curative" ? "reparation" : k === "reglementaire" ? "controle" : "entretien";
 
-export const INVOICE_SOURCES: Record<string, string> = { pennylane: "Pennylane", document: "PDF déposé", saisie: "Saisie" };
+export const INVOICE_SOURCES: Record<string, string> = {
+  pennylane: "Pennylane",
+  document: "PDF déposé",
+  saisie: "Saisie",
+};
 
 /* ──────────────── Étapes d'une panne ──────────────── */
 
@@ -40,7 +45,11 @@ export type IssueStage = (typeof ISSUE_STAGES)[number]["code"];
  * Étape d'une panne : clôturée quand elle est réparée et que sa facture est rattachée (ou réparée sans devis ni frais
  * attendus) ; sinon réparée, devis validé, devis reçu ou signalée.
  */
-export function issueStage(i: { status: string; quotes: { status: string }[]; invoices: number }): { stage: IssueStage; closed: boolean; waitingInvoice: boolean } {
+export function issueStage(i: { status: string; quotes: { status: string }[]; invoices: number }): {
+  stage: IssueStage;
+  closed: boolean;
+  waitingInvoice: boolean;
+} {
   const validated = i.quotes.some((q) => q.status === "valide");
   if (i.status === "resolu") {
     const waitingInvoice = validated && i.invoices === 0;
@@ -59,9 +68,28 @@ export const AMOUNT_TOLERANCE_PCT = 10;
 export const MATCH_DAYS_BEFORE = 15;
 export const NAME_MIN_SIMILARITY = 0.6;
 
-export interface MatchTarget { repairer: string; amountHt: string | null; amountTtc: string | null; from: string }
-export interface MatchCandidate { id: string; thirdParty: string | null; label: string | null; number: string | null; date: string | null; amountTtc: string | null; amountHt: string | null }
-export interface ScoredCandidate { candidate: MatchCandidate; nameScore: number; amountOk: boolean; amountGapPct: number | null; reason: string }
+export interface MatchTarget {
+  repairer: string;
+  amountHt: string | null;
+  amountTtc: string | null;
+  from: string;
+}
+export interface MatchCandidate {
+  id: string;
+  thirdParty: string | null;
+  label: string | null;
+  number: string | null;
+  date: string | null;
+  amountTtc: string | null;
+  amountHt: string | null;
+}
+export interface ScoredCandidate {
+  candidate: MatchCandidate;
+  nameScore: number;
+  amountOk: boolean;
+  amountGapPct: number | null;
+  reason: string;
+}
 
 const pct = (a: string, b: string) => {
   const base = new D(b);
@@ -69,17 +97,22 @@ const pct = (a: string, b: string) => {
 };
 
 /** Écart (en %) entre la facture et le devis, sur la base comparable (HT/HT, TTC/TTC, ou TTC facture contre HT du devis + TVA 0 à 20 %). */
-export function amountGap(t: Pick<MatchTarget, "amountHt" | "amountTtc">, c: Pick<MatchCandidate, "amountHt" | "amountTtc">): number | null {
+export function amountGap(
+  t: Pick<MatchTarget, "amountHt" | "amountTtc">,
+  c: Pick<MatchCandidate, "amountHt" | "amountTtc">,
+): number | null {
   if (t.amountHt && c.amountHt) return pct(c.amountHt, t.amountHt);
   if (t.amountTtc && c.amountTtc) return pct(c.amountTtc, t.amountTtc);
   if (t.amountHt && c.amountTtc) {
     // Sans TTC sur le devis : la facture TTC doit se situer entre HT et HT + 20 % de TVA.
-    const ttc = new D(c.amountTtc), ht = new D(t.amountHt);
+    const ttc = new D(c.amountTtc),
+      ht = new D(t.amountHt);
     if (ttc.gte(ht) && ttc.lte(ht.times("1.2"))) return 0;
     return Math.min(pct(c.amountTtc, t.amountHt), pct(c.amountTtc, ht.times("1.2").toFixed(2)));
   }
   if (t.amountTtc && c.amountHt) {
-    const ht = new D(c.amountHt), ttc = new D(t.amountTtc);
+    const ht = new D(c.amountHt),
+      ttc = new D(t.amountTtc);
     if (ht.lte(ttc) && ht.times("1.2").gte(ttc)) return 0;
     return Math.min(pct(c.amountHt, t.amountTtc), pct(ht.times("1.2").toFixed(2), t.amountTtc));
   }
@@ -93,15 +126,24 @@ export function scoreCandidates(t: MatchTarget, candidates: readonly MatchCandid
   const out: ScoredCandidate[] = [];
   for (const c of candidates) {
     if (c.date && c.date < minusDays(t.from, MATCH_DAYS_BEFORE)) continue;
-    const nameScore = Math.max(c.thirdParty ? labelSimilarity(t.repairer, c.thirdParty) : 0, c.label && normalized(c.label).includes(normalized(t.repairer)) ? 0.8 : 0);
+    const nameScore = Math.max(
+      c.thirdParty ? labelSimilarity(t.repairer, c.thirdParty) : 0,
+      c.label && normalized(c.label).includes(normalized(t.repairer)) ? 0.8 : 0,
+    );
     if (nameScore < NAME_MIN_SIMILARITY) continue;
     const gap = amountGap(t, c);
     const amountOk = gap !== null && gap <= AMOUNT_TOLERANCE_PCT;
     const reason = `Réparateur « ${c.thirdParty ?? c.label ?? "?"} », facture du ${fmt(c.date)}${gap === null ? ", montant non comparable" : amountOk ? (gap === 0 ? ", même montant que le devis" : `, montant à ${gap.toFixed(1).replace(".", ",")} % du devis`) : `, montant éloigné du devis (${gap.toFixed(0)} %)`}`;
     out.push({ candidate: c, nameScore, amountOk, amountGapPct: gap, reason });
   }
-  const dist = (c: MatchCandidate) => (c.date ? Math.abs(Date.parse(c.date) - Date.parse(t.from)) : Number.MAX_SAFE_INTEGER);
-  return out.sort((a, b) => Number(b.amountOk) - Number(a.amountOk) || (a.amountGapPct ?? 1e9) - (b.amountGapPct ?? 1e9) || dist(a.candidate) - dist(b.candidate));
+  const dist = (c: MatchCandidate) =>
+    c.date ? Math.abs(Date.parse(c.date) - Date.parse(t.from)) : Number.MAX_SAFE_INTEGER;
+  return out.sort(
+    (a, b) =>
+      Number(b.amountOk) - Number(a.amountOk) ||
+      (a.amountGapPct ?? 1e9) - (b.amountGapPct ?? 1e9) ||
+      dist(a.candidate) - dist(b.candidate),
+  );
 }
 
 /**
@@ -113,8 +155,16 @@ export function autoMatch(scored: readonly ScoredCandidate[]): ScoredCandidate |
   return ok.length === 1 ? ok[0]! : null;
 }
 
-const normalized = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-function minusDays(iso: string, n: number) { return new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10); }
+const normalized = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+function minusDays(iso: string, n: number) {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+}
 
 /* ──────────────── Tableau des coûts ──────────────── */
 
@@ -130,7 +180,12 @@ export interface CostLine {
   source: "facture" | "intervention";
 }
 
-export interface CostBucket { totalHt: string; count: number; ttcOnly: string; ttcOnlyCount: number }
+export interface CostBucket {
+  totalHt: string;
+  count: number;
+  ttcOnly: string;
+  ttcOnlyCount: number;
+}
 export interface CostReport {
   year: number;
   months: CostBucket[];
@@ -144,7 +199,10 @@ const empty = (): CostBucket => ({ totalHt: "0.00", count: 0, ttcOnly: "0.00", t
 function add(b: CostBucket, l: CostLine) {
   b.count += 1;
   if (l.amountHt !== null) b.totalHt = new D(b.totalHt).plus(new D(l.amountHt)).toFixed(2);
-  else if (l.amountTtc !== null) { b.ttcOnly = new D(b.ttcOnly).plus(new D(l.amountTtc)).toFixed(2); b.ttcOnlyCount += 1; }
+  else if (l.amountTtc !== null) {
+    b.ttcOnly = new D(b.ttcOnly).plus(new D(l.amountTtc)).toFixed(2);
+    b.ttcOnlyCount += 1;
+  }
 }
 
 /** Coûts d'une année : par mois, par famille, par équipement (avec le détail mensuel HT) et par réparateur. */
@@ -157,19 +215,34 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
   for (const l of lines) {
     if (Number(l.date.slice(0, 4)) !== year) continue;
     const m = Number(l.date.slice(5, 7)) - 1;
-    add(months[m]!, l); add(total, l); add(kinds.get(l.kind)!, l);
-    const e = eqs.get(l.equipmentId) ?? { id: l.equipmentId, name: l.equipmentName, months: Array.from({ length: 12 }, empty), bucket: empty() };
-    add(e.months[m]!, l); add(e.bucket, l); eqs.set(l.equipmentId, e);
+    add(months[m]!, l);
+    add(total, l);
+    add(kinds.get(l.kind)!, l);
+    const e = eqs.get(l.equipmentId) ?? {
+      id: l.equipmentId,
+      name: l.equipmentName,
+      months: Array.from({ length: 12 }, empty),
+      bucket: empty(),
+    };
+    add(e.months[m]!, l);
+    add(e.bucket, l);
+    eqs.set(l.equipmentId, e);
     const rName = l.repairer?.trim() || "Réparateur non renseigné";
     const key = normalized(rName) || rName;
     const r = reps.get(key) ?? { name: rName, bucket: empty() };
-    add(r.bucket, l); reps.set(key, r);
+    add(r.bucket, l);
+    reps.set(key, r);
   }
-  const byTotal = (a: { bucket: CostBucket }, b: { bucket: CostBucket }) => new D(b.bucket.totalHt).comparedTo(new D(a.bucket.totalHt)) || b.bucket.count - a.bucket.count;
+  const byTotal = (a: { bucket: CostBucket }, b: { bucket: CostBucket }) =>
+    new D(b.bucket.totalHt).comparedTo(new D(a.bucket.totalHt)) || b.bucket.count - a.bucket.count;
   return {
-    year, months, total,
+    year,
+    months,
+    total,
     byKind: COST_KINDS.map((k) => ({ kind: k.code, label: k.label, bucket: kinds.get(k.code)! })),
-    byEquipment: [...eqs.values()].sort(byTotal).map((e) => ({ id: e.id, name: e.name, months: e.months.map((b) => b.totalHt), bucket: e.bucket })),
+    byEquipment: [...eqs.values()]
+      .sort(byTotal)
+      .map((e) => ({ id: e.id, name: e.name, months: e.months.map((b) => b.totalHt), bucket: e.bucket })),
     byRepairer: [...reps.values()].sort(byTotal),
   };
 }

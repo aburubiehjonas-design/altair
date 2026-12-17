@@ -3,7 +3,14 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, updateCompany, createEstablishment, createHolding, deleteHolding, updateEstablishment } from "@/lib/services/structure";
+import {
+  createCompany,
+  updateCompany,
+  createEstablishment,
+  createHolding,
+  deleteHolding,
+  updateEstablishment,
+} from "@/lib/services/account/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
@@ -14,9 +21,14 @@ async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> 
     revalidatePath("/", "layout");
     return { status: "success", message: ok };
   } catch (e) {
-    if (e instanceof PermissionDeniedError) return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
+    if (e instanceof PermissionDeniedError)
+      return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-    if (e instanceof Error && /duplicate key|holdings_pair_uq/.test(e.message + String((e as { cause?: unknown }).cause))) return { status: "error", message: "Cette participation existe déjà." };
+    if (
+      e instanceof Error &&
+      /duplicate key|holdings_pair_uq/.test(e.message + String((e as { cause?: unknown }).cause))
+    )
+      return { status: "error", message: "Cette participation existe déjà." };
     if (e instanceof Error && !/^Failed query/.test(e.message)) return { status: "error", message: e.message };
     console.error("[administration]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
@@ -24,43 +36,74 @@ async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> 
 }
 
 const companyFields = (f: FormData) => ({
-  legalName: String(f.get("legalName") ?? ""), legalForm: String(f.get("legalForm") ?? ""), siren: String(f.get("siren") ?? ""), vatNumber: String(f.get("vatNumber") ?? ""),
-  representativeName: String(f.get("representativeName") ?? ""), representativeTitle: String(f.get("representativeTitle") ?? ""), registeredAddress: String(f.get("registeredAddress") ?? ""),
+  legalName: String(f.get("legalName") ?? ""),
+  legalForm: String(f.get("legalForm") ?? ""),
+  siren: String(f.get("siren") ?? ""),
+  vatNumber: String(f.get("vatNumber") ?? ""),
+  representativeName: String(f.get("representativeName") ?? ""),
+  representativeTitle: String(f.get("representativeTitle") ?? ""),
+  registeredAddress: String(f.get("registeredAddress") ?? ""),
 });
 
 export async function createCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }), "Société créée.");
+  return run(
+    () => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }),
+    "Société créée.",
+  );
 }
 
 export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)), "Fiche de la société enregistrée.");
+  return run(
+    () => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)),
+    "Fiche de la société enregistrée.",
+  );
 }
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {
   const idcc = parseIdccChoice(String(f.get("idccChoice") ?? ""), String(f.get("idccOther") ?? ""));
   if ("error" in idcc) throw new Error(idcc.error);
   return {
-    name: String(f.get("name") ?? ""), kind: String(f.get("kind") ?? "restaurant") as "restaurant",
-    addressLine: String(f.get("addressLine") ?? ""), postalCode: String(f.get("postalCode") ?? ""), city: String(f.get("city") ?? ""),
-    siret: String(f.get("siret") ?? ""), apeCode: String(f.get("apeCode") ?? ""), idcc: idcc.idcc,
-    contactEmail: String(f.get("contactEmail") ?? ""), contactPhone: String(f.get("contactPhone") ?? ""),
+    name: String(f.get("name") ?? ""),
+    kind: String(f.get("kind") ?? "restaurant") as "restaurant",
+    addressLine: String(f.get("addressLine") ?? ""),
+    postalCode: String(f.get("postalCode") ?? ""),
+    city: String(f.get("city") ?? ""),
+    siret: String(f.get("siret") ?? ""),
+    apeCode: String(f.get("apeCode") ?? ""),
+    idcc: idcc.idcc,
+    contactEmail: String(f.get("contactEmail") ?? ""),
+    contactPhone: String(f.get("contactPhone") ?? ""),
   };
 }
 
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }), "Établissement créé.");
+  return run(
+    () => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
+    "Établissement créé.",
+  );
 }
 
 export async function updateEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)), "Fiche de l'établissement enregistrée.");
+  return run(
+    () => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
+    "Fiche de l'établissement enregistrée.",
+  );
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => createHolding(s.ctx, { parentCompanyId: String(f.get("parentCompanyId") ?? ""), childCompanyId: String(f.get("childCompanyId") ?? ""), ownershipPct: String(f.get("ownershipPct") ?? "") }), "Participation enregistrée.");
+  return run(
+    () =>
+      createHolding(s.ctx, {
+        parentCompanyId: String(f.get("parentCompanyId") ?? ""),
+        childCompanyId: String(f.get("childCompanyId") ?? ""),
+        ownershipPct: String(f.get("ownershipPct") ?? ""),
+      }),
+    "Participation enregistrée.",
+  );
 }
 
 /** Retirer une participation (confirmation simple côté navigateur). Les droits sont vérifiés par deleteHolding. */

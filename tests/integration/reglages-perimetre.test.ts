@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment, createHolding, listCompanies, updateCompany } from "@/lib/services/structure";
+import {
+  createCompany,
+  createEstablishment,
+  createHolding,
+  listCompanies,
+  updateCompany,
+} from "@/lib/services/account/structure";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -19,12 +25,18 @@ beforeAll(async () => {
   cafeEst = (await createEstablishment(A.ctx, { companyId: cafe, name: "Café" })).id;
   await createHolding(A.ctx, { parentCompanyId: holding, childCompanyId: cafe, ownershipPct: "60" });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Sociétés visibles selon le périmètre (RG-01)", () => {
   it("accès à tous les établissements : toutes les sociétés et les participations", async () => {
     const r = await listCompanies(A.ctx);
-    expect(r.companies.map((c) => c.legalName)).toEqual(["Brasserie Fictive SAS", "Café Fictif SARL", "Holding Fictive SAS"]);
+    expect(r.companies.map((c) => c.legalName)).toEqual([
+      "Brasserie Fictive SAS",
+      "Café Fictif SARL",
+      "Holding Fictive SAS",
+    ]);
     expect(r.holdings).toHaveLength(1);
   });
 
@@ -37,7 +49,9 @@ describe("Sociétés visibles selon le périmètre (RG-01)", () => {
   it("accès limité : ne modifie pas une autre société ni les participations du groupe", async () => {
     await expect(updateCompany(limited(), brasserie, { legalName: "Renommée" })).rejects.toThrow(/introuvable/);
     expect((await updateCompany(limited(), cafe, { legalName: "Café Fictif SARL" })).id).toBe(cafe);
-    await expect(createHolding(limited(), { parentCompanyId: holding, childCompanyId: brasserie, ownershipPct: "100" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      createHolding(limited(), { parentCompanyId: holding, childCompanyId: brasserie, ownershipPct: "100" }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it("accès limité sans établissement : aucune société", async () => {

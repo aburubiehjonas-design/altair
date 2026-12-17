@@ -15,14 +15,40 @@ import "./site.css";
  */
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats", template: "%s · ALTAIR" },
-  description: "ALTAIR réunit l'HACCP, le planning, la pointeuse, les achats, les stocks et la communication de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
-  keywords: ["ALTAIR restaurant", "ALTAIR logiciel restaurant", "ALTAIR HACCP", "logiciel restaurant gratuit", "logiciel de gestion restaurant", "logiciel HACCP gratuit", "planning restaurant gratuit", "pointeuse restaurant", "gestion des stocks restaurant", "commandes fournisseurs", "fiches techniques", "ALTAIR"],
+  title: {
+    default: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats",
+    template: "%s · ALTAIR",
+  },
+  description:
+    "ALTAIR réunit l'HACCP, le planning, la pointeuse, les achats, les stocks et la communication de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
+  keywords: [
+    "ALTAIR restaurant",
+    "ALTAIR logiciel restaurant",
+    "ALTAIR HACCP",
+    "logiciel restaurant gratuit",
+    "logiciel de gestion restaurant",
+    "logiciel HACCP gratuit",
+    "planning restaurant gratuit",
+    "pointeuse restaurant",
+    "gestion des stocks restaurant",
+    "commandes fournisseurs",
+    "fiches techniques",
+    "ALTAIR",
+  ],
   robots: { index: true, follow: true },
   // Balise de vérification Google Search Console fournie par le porteur (10/12/2026). Valeur publique, pas un secret.
   verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" },
   // Pas de « canonical » ici : chaque page déclare la sienne (une valeur héritée « / » ferait ignorer les sous-pages).
-  openGraph: { type: "website", locale: "fr_FR", siteName: "ALTAIR", url: "/", title: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats", description: "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel gratuit.", images: [{ url: "/site/haccp-d.webp", width: 1600, height: 1000, alt: "Le tableau de bord HACCP d'ALTAIR" }] },
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: "ALTAIR",
+    url: "/",
+    title: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats",
+    description:
+      "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel gratuit.",
+    images: [{ url: "/site/haccp-d.webp", width: 1600, height: 1000, alt: "Le tableau de bord HACCP d'ALTAIR" }],
+  },
   twitter: { card: "summary_large_image" },
 };
 
@@ -34,7 +60,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {/* Signale que le script tourne : les apparitions au défilement ne masquent rien sans lui. */}
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('site-js')" }} />
       <JsonLd data={siteGraph()} />
-      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-night-3">Aller au contenu</a>
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-night-3"
+      >
+        Aller au contenu
+      </a>
       <SiteHeader signupOpen={signupOpen} />
       <main id="contenu">{children}</main>
       <SiteFooter signupOpen={signupOpen} />

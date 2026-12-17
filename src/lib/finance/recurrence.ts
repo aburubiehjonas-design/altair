@@ -30,7 +30,8 @@ function parts(iso: string): [number, number, number] {
   if (!ISO.test(iso)) throw new FinancialInputError(`Date invalide « ${iso} » (attendu AAAA-MM-JJ)`);
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   const t = new Date(Date.UTC(y, m - 1, d));
-  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) throw new FinancialInputError(`Date inexistante « ${iso} »`);
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d)
+    throw new FinancialInputError(`Date inexistante « ${iso} »`);
   return [y, m, d];
 }
 const iso = (t: Date) => t.toISOString().slice(0, 10);
@@ -39,7 +40,8 @@ const iso = (t: Date) => t.toISOString().slice(0, 10);
 export function addMonthsClamped(date: string, n: number): string {
   const [y, m, d] = parts(date);
   const idx = y * 12 + (m - 1) + n;
-  const ty = Math.floor(idx / 12), tm = idx - ty * 12;
+  const ty = Math.floor(idx / 12),
+    tm = idx - ty * 12;
   const last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
   return iso(new Date(Date.UTC(ty, tm, Math.min(d, last))));
 }
@@ -80,7 +82,8 @@ export interface RecurringExpenseInput extends ExpenseInput {
 export function expandRecurringExpense(e: RecurringExpenseInput, window: Period): ExpenseInput[] {
   const { recurrence, recurrenceUntil, ...base } = e;
   if (recurrence === "none") return [base];
-  if (recurrenceUntil !== null && recurrenceUntil < e.periodStart) throw new FinancialInputError("La fin de récurrence précède la première échéance");
+  if (recurrenceUntil !== null && recurrenceUntil < e.periodStart)
+    throw new FinancialInputError("La fin de récurrence précède la première échéance");
   daysInPeriod(window);
   const out: ExpenseInput[] = [];
   for (let k = 0; k < MAX_OCCURRENCES; k++) {

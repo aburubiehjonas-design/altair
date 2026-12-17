@@ -13,9 +13,9 @@ import { EVENT_KINDS } from "@/lib/quotes/rules";
 import { LEAD_SOURCES, ACTIVITY_KINDS } from "@/lib/commercial/rules";
 import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
-import { CONSENT_SOURCES } from "@/lib/services/customers";
-import { PHOTO_MODES } from "@/lib/services/clock";
-import { PURCHASE_UNITS } from "@/lib/services/purchases";
+import { CONSENT_SOURCES } from "@/lib/services/reservations/customers";
+import { PHOTO_MODES } from "@/lib/services/team/clock";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 
 const codes = (xs: readonly { code: string }[]) => xs.map((x) => x.code).sort();
 const sorted = (xs: readonly string[]) => [...xs].sort();
@@ -39,7 +39,8 @@ describe("listes fermées de la base = listes de l'application", () => {
 
   it("consentement : les choix de l'écran plus les origines automatiques", () => {
     for (const c of codes(CONSENT_SOURCES)) expect(L.CONSENT_SOURCE_CODES).toContain(c);
-    for (const auto of ["desabonnement", "reservation_en_ligne", "effacement", "retrait"]) expect(L.CONSENT_SOURCE_CODES).toContain(auto);
+    for (const auto of ["desabonnement", "reservation_en_ligne", "effacement", "retrait"])
+      expect(L.CONSENT_SOURCE_CODES).toContain(auto);
   });
 
   it("unités de rendement ⊂ unités d'achat", () => {

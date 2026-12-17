@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REQUEST_STATUS_LABEL, listAbsenceRequests } from "@/lib/services/employee-space";
-import { listEstablishments } from "@/lib/services/structure";
+import { REQUEST_STATUS_LABEL, listAbsenceRequests } from "@/lib/services/team/employee-space";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel } from "@/lib/team/planning";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
-import { leaveBalancesFor, type LeaveRow } from "@/lib/services/leave";
+import { leaveBalancesFor, type LeaveRow } from "@/lib/services/team/leave";
 import { fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 
 export const metadata: Metadata = { title: "Demandes d'absence" };
@@ -21,26 +21,76 @@ export default async function AbsenceRequests() {
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const { pending, decided } = await listAbsenceRequests(s.ctx, ests);
   const canManage = hasPermission(s.ctx, "team.manage");
-  const balances = await leaveBalancesFor(s.ctx, pending.map((p) => p.r.employeeId));
+  const balances = await leaveBalancesFor(
+    s.ctx,
+    pending.map((p) => p.r.employeeId),
+  );
   return (
     <>
-      <PageHeader eyebrow="RH & Planning" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
-        actions={<div className="flex flex-wrap items-center gap-2"><Link href="/equipe/conges" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Compteurs de congés</Link><Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link></div>} />
-      {!pending.length ? <EmptyState title="Aucune demande en attente">Les nouvelles demandes apparaîtront ici et dans le menu Équipe.</EmptyState> : (
+      <PageHeader
+        eyebrow="RH & Planning"
+        title="Demandes d'absence"
+        description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/equipe/conges"
+              className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              Compteurs de congés
+            </Link>
+            <Link
+              href="/equipe"
+              className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              Retour à l&apos;équipe
+            </Link>
+          </div>
+        }
+      />
+      {!pending.length ? (
+        <EmptyState title="Aucune demande en attente">
+          Les nouvelles demandes apparaîtront ici et dans le menu Équipe.
+        </EmptyState>
+      ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {pending.map(({ r, firstName, lastName, team }) => (
             <Card key={r.id}>
-              <CardTitle hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}>{firstName} {lastName}</CardTitle>
-              <p className="text-sm"><strong>{absenceLabel(r.kind)}</strong> {period(r)}</p>
+              <CardTitle
+                hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}
+              >
+                {firstName} {lastName}
+              </CardTitle>
+              <p className="text-sm">
+                <strong>{absenceLabel(r.kind)}</strong> {period(r)}
+              </p>
               {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
               <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
               {canManage && (
                 <div className="mt-3 flex flex-wrap items-start gap-2">
-                  <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "accept" }} submit="Accepter" className="space-y-1" />
-                  <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "refuse" }} submit="Refuser" className="flex flex-wrap items-start gap-2 space-y-0"
-                    buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger">
-                    <label htmlFor={`note-${r.id}`} className="sr-only">Motif du refus</label>
-                    <Input id={`note-${r.id}`} name="note" maxLength={500} placeholder="Motif du refus (facultatif)" className="h-9 w-56" />
+                  <ActionForm
+                    action={decideRequestAction}
+                    hidden={{ id: r.id, decision: "accept" }}
+                    submit="Accepter"
+                    className="space-y-1"
+                  />
+                  <ActionForm
+                    action={decideRequestAction}
+                    hidden={{ id: r.id, decision: "refuse" }}
+                    submit="Refuser"
+                    className="flex flex-wrap items-start gap-2 space-y-0"
+                    buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
+                  >
+                    <label htmlFor={`note-${r.id}`} className="sr-only">
+                      Motif du refus
+                    </label>
+                    <Input
+                      id={`note-${r.id}`}
+                      name="note"
+                      maxLength={500}
+                      placeholder="Motif du refus (facultatif)"
+                      className="h-9 w-56"
+                    />
                   </ActionForm>
                 </div>
               )}
@@ -54,8 +104,13 @@ export default async function AbsenceRequests() {
           <ul className="divide-y divide-border">
             {decided.map(({ r, firstName, lastName }) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <span>{firstName} {lastName} · {absenceLabel(r.kind)} {period(r)}{r.decisionNote && <span className="block text-xs text-muted">{r.decisionNote}</span>}</span>
-                <Badge tone={r.status === "acceptee" ? "success" : r.status === "refusee" ? "danger" : "neutral"}>{REQUEST_STATUS_LABEL[r.status]}</Badge>
+                <span>
+                  {firstName} {lastName} · {absenceLabel(r.kind)} {period(r)}
+                  {r.decisionNote && <span className="block text-xs text-muted">{r.decisionNote}</span>}
+                </span>
+                <Badge tone={r.status === "acceptee" ? "success" : r.status === "refusee" ? "danger" : "neutral"}>
+                  {REQUEST_STATUS_LABEL[r.status]}
+                </Badge>
               </li>
             ))}
           </ul>
@@ -70,10 +125,23 @@ function LeaveHint({ b, kind }: { b: LeaveRow | undefined; kind: string }) {
   if (!b) return null;
   if (kind === "conge_paye" && b.cp.eligible) {
     const neg = isNegative(b.cp.projected);
-    return <p className={`mt-2 text-xs ${neg ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>Solde CP : {fmtDays(b.cp.total)}{b.cp.upcoming !== "0.00" && <> · {fmtDays(b.cp.projected)} après les CP déjà posés</>}{neg && " (négatif)"}</p>;
+    return (
+      <p className={`mt-2 text-xs ${neg ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>
+        Solde CP : {fmtDays(b.cp.total)}
+        {b.cp.upcoming !== "0.00" && <> · {fmtDays(b.cp.projected)} après les CP déjà posés</>}
+        {neg && " (négatif)"}
+      </p>
+    );
   }
   if (kind === "recuperation" && (b.rc.enabled || b.rc.adjustmentsMin || b.rc.takenMin)) {
-    return <p className={`mt-2 text-xs ${b.rc.balanceMin < 0 ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>Solde repos compensateur : {fmtRestHours(b.rc.balanceMin)}</p>;
+    return (
+      <p
+        className={`mt-2 text-xs ${b.rc.balanceMin < 0 ? "font-semibold text-danger" : "text-muted"}`}
+        data-request-balance
+      >
+        Solde repos compensateur : {fmtRestHours(b.rc.balanceMin)}
+      </p>
+    );
   }
   return null;
 }

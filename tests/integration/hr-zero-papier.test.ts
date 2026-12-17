@@ -2,15 +2,28 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee, endContract } from "@/lib/services/team";
-import { createShift, setAbsence } from "@/lib/services/planning";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee, endContract } from "@/lib/services/team/team";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
 import {
-  HrDocumentError, availableDocuments, deleteEmployerSignature, employeeDossier, employerSignatureInfo, generateHrDocument, saveEmployerSignature, updateEmployer,
-} from "@/lib/services/hr-documents";
-import { saveMailSettings } from "@/lib/services/mail";
-import { requestSignature, runSignatureReminders, sendSignatureCode, signDocument, SignatureError } from "@/lib/services/signatures";
-import { uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+  HrDocumentError,
+  availableDocuments,
+  deleteEmployerSignature,
+  employeeDossier,
+  employerSignatureInfo,
+  generateHrDocument,
+  saveEmployerSignature,
+  updateEmployer,
+} from "@/lib/services/team/hr-documents";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import {
+  requestSignature,
+  runSignatureReminders,
+  sendSignatureCode,
+  signDocument,
+  SignatureError,
+} from "@/lib/services/team/signatures";
+import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPng, testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -20,7 +33,11 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, emp: string, contractId: string;
 const META = { ip: "203.0.113.9", userAgent: "vitest" };
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
-const outbox = (kind: string) => db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)));
+const outbox = (kind: string) =>
+  db
+    .select()
+    .from(schema.emailOutbox)
+    .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)));
 const pdfText = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
 
 beforeAll(async () => {
@@ -28,16 +45,55 @@ beforeAll(async () => {
   A = await makeTenant("Papier");
   B = await makeTenant("Ailleurs");
   const co = await createCompany(A.ctx, { legalName: "Papier Restauration SAS", legalForm: "SAS", siren: "123456789" });
-  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Papier Paris", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" })).id;
-  await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Gérant", siret: "123 456 789 00007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
-  await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Papier", appPassword: "abcd efgh ijkl mnop" }, "https://altair.test");
-  emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Léa", birthName: "Fictive", email: "lea@test.local",
-    birthDate: "1995-03-01", addressLine: "2 rue Fictive", postalCode: "75000", city: "Paris",
-    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,5" } })).id;
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: co.id,
+      name: "Papier Paris",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+    })
+  ).id;
+  await updateEmployer(A.ctx, est, {
+    representativeName: "Alex Exemple",
+    representativeTitle: "Gérant",
+    siret: "123 456 789 00007",
+    addressLine: "1 rue Exemple",
+    postalCode: "75000",
+    city: "Paris",
+  });
+  await saveMailSettings(
+    A.ctx,
+    { address: "resto@gmail.com", senderName: "Papier", appPassword: "abcd efgh ijkl mnop" },
+    "https://altair.test",
+  );
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      gender: "F",
+      firstName: "Léa",
+      birthName: "Fictive",
+      email: "lea@test.local",
+      birthDate: "1995-03-01",
+      addressLine: "2 rue Fictive",
+      postalCode: "75000",
+      city: "Paris",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12,5",
+      },
+    })
+  ).id;
   const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp));
   contractId = c!.id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Signature de l'employeur", () => {
   it("tracée une fois, apposée sur les documents générés, réservée à team.manage", async () => {
@@ -61,26 +117,68 @@ describe("Signature de l'employeur", () => {
 
 describe("Relevé d'heures mensuel", () => {
   it("planning, pointage et absence du mois ; un mois futur est refusé ; signable mois par mois", async () => {
-    await createShift(A.ctx, { establishmentId: est, employeeId: emp, team: "Salle", date: "2026-10-05", startTime: "11:00", endTime: "15:00", breakMinutes: 0 });
-    await createShift(A.ctx, { establishmentId: est, employeeId: emp, team: "Salle", date: "2026-10-06", startTime: "18:00", endTime: "23:00", breakMinutes: 0 });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      team: "Salle",
+      date: "2026-10-05",
+      startTime: "11:00",
+      endTime: "15:00",
+      breakMinutes: 0,
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      team: "Salle",
+      date: "2026-10-06",
+      startTime: "18:00",
+      endTime: "23:00",
+      breakMinutes: 0,
+    });
     await db.insert(schema.clockEvents).values([
-      { organizationId: A.org.id, establishmentId: est, employeeId: emp, kind: "in", at: new Date("2026-10-06T16:02:00Z"), day: "2026-10-06", source: "borne", createdBy: A.userId },
-      { organizationId: A.org.id, establishmentId: est, employeeId: emp, kind: "out", at: new Date("2026-10-06T21:10:00Z"), day: "2026-10-06", source: "borne", createdBy: A.userId },
+      {
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: emp,
+        kind: "in",
+        at: new Date("2026-10-06T16:02:00Z"),
+        day: "2026-10-06",
+        source: "borne",
+        createdBy: A.userId,
+      },
+      {
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: emp,
+        kind: "out",
+        at: new Date("2026-10-06T21:10:00Z"),
+        day: "2026-10-06",
+        source: "borne",
+        createdBy: A.userId,
+      },
     ]);
     await setAbsence(A.ctx, { employeeId: emp, date: "2026-10-09", kind: "conge_paye" });
     expect((await availableDocuments(A.ctx, emp)).find((d) => d.kind === "releve_heures")?.needsInput).toBe(true);
     await expect(generateHrDocument(A.ctx, emp, "releve_heures", null)).rejects.toThrow(/mois/);
-    await expect(generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2099-01" })).rejects.toThrow(/mois/);
+    await expect(
+      generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2099-01" }),
+    ).rejects.toThrow(/mois/);
     const r = await generateHrDocument(A.ctx, emp, "releve_heures", null, undefined, { month: "2026-10" });
     expect(r.fileName).toBe("releve-d-heures-mensuel-lea-fictive-10-2026.pdf");
     expect(r.info.title).toBe("Relevé d'heures mensuel · Léa Fictive · 10/2026");
     const oct = (await requestSignature(A.ctx, emp, "releve_heures", null, { month: "2026-10" })).id;
     const nov = (await requestSignature(A.ctx, emp, "releve_heures", null, { month: "2026-11" })).id;
-    const rows = await db.select({ id: schema.signatureRequests.id, status: schema.signatureRequests.status }).from(schema.signatureRequests).where(eq(schema.signatureRequests.employeeId, emp));
+    const rows = await db
+      .select({ id: schema.signatureRequests.id, status: schema.signatureRequests.status })
+      .from(schema.signatureRequests)
+      .where(eq(schema.signatureRequests.employeeId, emp));
     expect(rows.find((x) => x.id === oct)?.status).toBe("en_attente");
     expect(rows.find((x) => x.id === nov)?.status).toBe("en_attente");
     await requestSignature(A.ctx, emp, "releve_heures", null, { month: "2026-10" });
-    const [again] = await db.select({ status: schema.signatureRequests.status }).from(schema.signatureRequests).where(eq(schema.signatureRequests.id, oct));
+    const [again] = await db
+      .select({ status: schema.signatureRequests.status })
+      .from(schema.signatureRequests)
+      .where(eq(schema.signatureRequests.id, oct));
     expect(again!.status).toBe("annule");
   });
 });
@@ -90,17 +188,33 @@ describe("Départ : solde de tout compte signé avec signature tracée", () => {
   it("proposé dès qu'une date de fin existe ; montants vérifiés", async () => {
     expect((await availableDocuments(A.ctx, emp)).some((d) => d.kind === "solde_tout_compte")).toBe(false);
     await endContract(A.ctx, contractId, { endDate: "2026-11-15", endReason: "demission" });
-    expect((await availableDocuments(A.ctx, emp)).find((d) => d.kind === "solde_tout_compte")).toMatchObject({ needsInput: true, missing: [] });
-    await expect(generateHrDocument(A.ctx, emp, "solde_tout_compte", contractId, undefined, { stc_salaire: "12,345" })).rejects.toThrow(/Montant invalide/);
+    expect((await availableDocuments(A.ctx, emp)).find((d) => d.kind === "solde_tout_compte")).toMatchObject({
+      needsInput: true,
+      missing: [],
+    });
+    await expect(
+      generateHrDocument(A.ctx, emp, "solde_tout_compte", contractId, undefined, { stc_salaire: "12,345" }),
+    ).rejects.toThrow(/Montant invalide/);
     const draft = await generateHrDocument(A.ctx, emp, "solde_tout_compte", contractId);
     expect(await pdfText(draft.bytes)).toBeGreaterThan(0);
-    reqId = (await requestSignature(A.ctx, emp, "solde_tout_compte", contractId, { stc_salaire: "1 234,56", stc_conges: "310,20" })).id;
+    reqId = (
+      await requestSignature(A.ctx, emp, "solde_tout_compte", contractId, {
+        stc_salaire: "1 234,56",
+        stc_conges: "310,20",
+      })
+    ).id;
     token = /#jeton=([\w-]+)/.exec((await outbox("signature_demande")).at(-1)!.text)![1]!;
   });
   it("signature tracée vérifiée, reproduite sur l'exemplaire scellé, rangé en fin de contrat", async () => {
     await sendSignatureCode({ token }, META);
     const code = /(\d{6})/.exec((await outbox("signature_code")).at(-1)!.subject)![1]!;
-    await expect(signDocument({ token }, { code, typedName: "Léa Fictive", consent: true, drawing: "data:image/png;base64,QUJD" }, META)).rejects.toThrow(SignatureError);
+    await expect(
+      signDocument(
+        { token },
+        { code, typedName: "Léa Fictive", consent: true, drawing: "data:image/png;base64,QUJD" },
+        META,
+      ),
+    ).rejects.toThrow(SignatureError);
     await signDocument({ token }, { code, typedName: "Léa Fictive", consent: true, drawing: testPngDataUrl() }, META);
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
@@ -113,11 +227,21 @@ describe("Départ : solde de tout compte signé avec signature tracée", () => {
 
 describe("Relances automatiques", () => {
   it("à J+3 puis J+7, nouveau lien, jamais la nuit ni pour une démo, 2 au plus", async () => {
-    const [p] = await db.select().from(schema.signatureRequests).where(and(eq(schema.signatureRequests.employeeId, emp), eq(schema.signatureRequests.status, "en_attente")));
+    const [p] = await db
+      .select()
+      .from(schema.signatureRequests)
+      .where(and(eq(schema.signatureRequests.employeeId, emp), eq(schema.signatureRequests.status, "en_attente")));
     const t0 = p!.createdAt.getTime();
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000), 23)).sent).toBe(0);
     expect((await runSignatureReminders(new Date(t0 + 2 * 86_400_000), 10)).sent).toBe(0);
-    const pending = (await db.select().from(schema.signatureRequests).where(and(eq(schema.signatureRequests.organizationId, A.org.id), eq(schema.signatureRequests.status, "en_attente")))).length;
+    const pending = (
+      await db
+        .select()
+        .from(schema.signatureRequests)
+        .where(
+          and(eq(schema.signatureRequests.organizationId, A.org.id), eq(schema.signatureRequests.status, "en_attente")),
+        )
+    ).length;
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000), 10)).sent).toBe(pending);
     expect((await runSignatureReminders(new Date(t0 + 4 * 86_400_000 + 3_600_000), 10)).sent).toBe(0);
     expect((await runSignatureReminders(new Date(t0 + 8 * 86_400_000), 10)).sent).toBe(pending);
@@ -135,7 +259,15 @@ describe("Dossier salarié numérique", () => {
   it("calculé sans saisie : signatures, fichiers, fiche ; santé réservée ; isolé", async () => {
     let d = await employeeDossier(A.ctx, emp);
     const by = () => Object.fromEntries(d.items.map((i) => [i.code, i.status]));
-    expect(by()).toMatchObject({ contrat: "manquant", dpae: "manquant", identite: "manquant", nir: "manquant", email: "ok", visite: "manquant", stc: "ok" });
+    expect(by()).toMatchObject({
+      contrat: "manquant",
+      dpae: "manquant",
+      identite: "manquant",
+      nir: "manquant",
+      email: "ok",
+      visite: "manquant",
+      stc: "ok",
+    });
     await uploadEmployeeFileDetailed(A.ctx, emp, { category: "dpae", fileName: "dpae.png", bytes: testPng() });
     d = await employeeDossier(A.ctx, emp);
     expect(by().dpae).toBe("ok");

@@ -6,14 +6,17 @@ export function DevelopmentNav({ canManage }: { canManage: boolean }) {
   // Recrutement, intégration, formations, entretiens et compétences masqués (demande du porteur, 05/12/2026) : plus d'onglets.
   if (!teamDevelopmentVisible()) return null;
   return (
-    <SubNav label="Équipe" items={[
-      { href: "/equipe", label: "Salariés", exact: true },
-      { href: "/equipe/recrutement", label: "Recrutement" },
-      { href: "/equipe/integration", label: "Intégration" },
-      { href: "/equipe/formations", label: "Formations" },
-      ...(canManage ? [{ href: "/equipe/entretiens", label: "Entretiens" }] : []),
-      { href: "/equipe/competences", label: "Compétences" },
-    ]} />
+    <SubNav
+      label="Équipe"
+      items={[
+        { href: "/equipe", label: "Salariés", exact: true },
+        { href: "/equipe/recrutement", label: "Recrutement" },
+        { href: "/equipe/integration", label: "Intégration" },
+        { href: "/equipe/formations", label: "Formations" },
+        ...(canManage ? [{ href: "/equipe/entretiens", label: "Entretiens" }] : []),
+        { href: "/equipe/competences", label: "Compétences" },
+      ]}
+    />
   );
 }
 

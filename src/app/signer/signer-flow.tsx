@@ -1,7 +1,14 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
-import { refuseAction, sendCodeAction, signAction, signatureInfoAction, type ClientLocator, type SignState } from "./actions";
+import {
+  refuseAction,
+  sendCodeAction,
+  signAction,
+  signatureInfoAction,
+  type ClientLocator,
+  type SignState,
+} from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SignaturePad } from "@/components/ui/signature-pad";
@@ -16,7 +23,10 @@ export function SignerFlow({ id }: { id?: string }) {
   const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
   const info = !id && token === null ? null : loaded;
   useEffect(() => {
-    if (id) { void signatureInfoAction({ id }).then(setInfo); return; }
+    if (id) {
+      void signatureInfoAction({ id }).then(setInfo);
+      return;
+    }
     if (!token) return;
     hideUrlToken();
     void signatureInfoAction({ token }).then(setInfo);
@@ -29,13 +39,34 @@ export function SignerFlow({ id }: { id?: string }) {
   const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
 
-  if (info === undefined) return <p role="status" className="text-sm text-muted">Vérification du lien…</p>;
-  if (!info || !loc) return <p role="alert" className="text-sm text-muted">Ce lien n&apos;est plus valable. Demandez-en un nouveau à votre responsable.</p>;
-  const hidden = "token" in loc ? <input type="hidden" name="token" value={loc.token} /> : <input type="hidden" name="id" value={loc.id} />;
+  if (info === undefined)
+    return (
+      <p role="status" className="text-sm text-muted">
+        Vérification du lien…
+      </p>
+    );
+  if (!info || !loc)
+    return (
+      <p role="alert" className="text-sm text-muted">
+        Ce lien n&apos;est plus valable. Demandez-en un nouveau à votre responsable.
+      </p>
+    );
+  const hidden =
+    "token" in loc ? (
+      <input type="hidden" name="token" value={loc.token} />
+    ) : (
+      <input type="hidden" name="id" value={loc.id} />
+    );
   const docButton = (label: string, dl = false) => (
     <form method="post" action="/signer/document" target={dl ? undefined : "_blank"}>
-      {hidden}{dl && <input type="hidden" name="dl" value="1" />}
-      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{label}</button>
+      {hidden}
+      {dl && <input type="hidden" name="dl" value="1" />}
+      <button
+        type="submit"
+        className="inline-flex h-10 w-full items-center justify-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+      >
+        {label}
+      </button>
     </form>
   );
   const isSigned = info.status === "signe" || signed.status === "success";
@@ -45,18 +76,33 @@ export function SignerFlow({ id }: { id?: string }) {
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{info.organization}</p>
         <h2 className="mt-1.5 text-lead font-bold leading-snug text-fg">{info.title}</h2>
-        <p className="mt-1 text-sm text-muted">Signataire : {info.fullName} · {info.email}</p>
+        <p className="mt-1 text-sm text-muted">
+          Signataire : {info.fullName} · {info.email}
+        </p>
       </div>
 
       {isSigned ? (
         <>
-          <Alert tone="success" title={signed.message ?? `Document signé${info.signedAt ? ` le ${new Date(info.signedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}` : ""}.`} />
+          <Alert
+            tone="success"
+            title={
+              signed.message ??
+              `Document signé${info.signedAt ? ` le ${new Date(info.signedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}` : ""}.`
+            }
+          />
           {docButton("Télécharger mon exemplaire signé", true)}
         </>
       ) : refused.status === "success" || info.status === "refuse" ? (
         <Alert tone="info" title={refused.message ?? "Vous avez refusé de signer ce document."} />
       ) : info.status !== "en_attente" ? (
-        <Alert tone="warning" title={info.status === "expire" ? "Ce lien a expiré. Demandez-en un nouveau à votre responsable." : "Cette demande de signature a été annulée."} />
+        <Alert
+          tone="warning"
+          title={
+            info.status === "expire"
+              ? "Ce lien a expiré. Demandez-en un nouveau à votre responsable."
+              : "Cette demande de signature a été annulée."
+          }
+        />
       ) : (
         <>
           <section>
@@ -65,28 +111,77 @@ export function SignerFlow({ id }: { id?: string }) {
           </section>
           <section>
             <p className="mb-2 text-sm font-semibold text-fg">2. Recevez votre code de signature par e-mail</p>
-            <Button type="button" variant="secondary" className="w-full" disabled={codePending} onClick={() => startCode(async () => setCode(await sendCodeAction(loc)))}>
-              {codePending ? "Envoi…" : code.status === "success" || info.codeSent ? "Renvoyer un code" : "Recevoir mon code"}
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={codePending}
+              onClick={() => startCode(async () => setCode(await sendCodeAction(loc)))}
+            >
+              {codePending
+                ? "Envoi…"
+                : code.status === "success" || info.codeSent
+                  ? "Renvoyer un code"
+                  : "Recevoir mon code"}
             </Button>
-            {code.message && <div className="mt-2"><Alert tone={code.status === "success" ? "success" : "danger"} title={code.message} /></div>}
+            {code.message && (
+              <div className="mt-2">
+                <Alert tone={code.status === "success" ? "success" : "danger"} title={code.message} />
+              </div>
+            )}
           </section>
           <form action={sign} onSubmit={signSubmit} className="space-y-3">
             <p className="text-sm font-semibold text-fg">3. Signez</p>
-            <div><Label htmlFor="sg-code" required>Code reçu (6 chiffres)</Label><Input id="sg-code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="one-time-code" /></div>
+            <div>
+              <Label htmlFor="sg-code" required>
+                Code reçu (6 chiffres)
+              </Label>
+              <Input
+                id="sg-code"
+                name="code"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                required
+                autoComplete="one-time-code"
+              />
+            </div>
             <SignaturePad name="drawing" label="Tracez votre signature (recommandé)" />
-            <div><Label htmlFor="sg-name" required>Vos prénom et nom</Label><Input id="sg-name" name="typedName" required placeholder={info.fullName} autoComplete="name" /></div>
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1" />
-              <span>J&apos;ai lu le document. Lu et approuvé : je le signe électroniquement et j&apos;accepte que cette signature ait la même valeur qu&apos;une signature manuscrite.</span></label>
+            <div>
+              <Label htmlFor="sg-name" required>
+                Vos prénom et nom
+              </Label>
+              <Input id="sg-name" name="typedName" required placeholder={info.fullName} autoComplete="name" />
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="consent" required className="mt-1" />
+              <span>
+                J&apos;ai lu le document. Lu et approuvé : je le signe électroniquement et j&apos;accepte que cette
+                signature ait la même valeur qu&apos;une signature manuscrite.
+              </span>
+            </label>
             {signed.status === "error" && <Alert tone="danger" title={signed.message ?? "Erreur"} />}
-            <Button type="submit" className="w-full" disabled={signing}>{signing ? "Signature…" : "Signer le document"}</Button>
+            <Button type="submit" className="w-full" disabled={signing}>
+              {signing ? "Signature…" : "Signer le document"}
+            </Button>
           </form>
           <div className="border-t border-border pt-4">
-            {!showRefuse ? <button type="button" className="text-xs text-muted underline hover:text-fg" onClick={() => setShowRefuse(true)}>Je ne souhaite pas signer</button> : (
+            {!showRefuse ? (
+              <button
+                type="button"
+                className="text-xs text-muted underline hover:text-fg"
+                onClick={() => setShowRefuse(true)}
+              >
+                Je ne souhaite pas signer
+              </button>
+            ) : (
               <form action={refuse} onSubmit={refuseSubmit} className="space-y-2">
                 <Label htmlFor="sg-note">Motif (facultatif, transmis à votre responsable)</Label>
                 <Input id="sg-note" name="note" maxLength={500} />
                 {refused.status === "error" && <Alert tone="danger" title={refused.message ?? "Erreur"} />}
-                <Button type="submit" variant="secondary" disabled={refusing}>{refusing ? "…" : "Refuser de signer"}</Button>
+                <Button type="submit" variant="secondary" disabled={refusing}>
+                  {refusing ? "…" : "Refuser de signer"}
+                </Button>
               </form>
             )}
           </div>

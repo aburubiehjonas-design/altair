@@ -3,7 +3,12 @@ import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path"
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
 import { legacyRedirect } from "@/lib/site/url";
 import { proxyRedirectTo } from "@/lib/http/redirect";
-import { ESTABLISHMENT_COOKIE, PAGE_ESTABLISHMENT_HEADER, establishmentFromQuery, withCookie } from "@/lib/web/establishment-choice";
+import {
+  ESTABLISHMENT_COOKIE,
+  PAGE_ESTABLISHMENT_HEADER,
+  establishmentFromQuery,
+  withCookie,
+} from "@/lib/web/establishment-choice";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -65,9 +70,17 @@ export function proxy(request: NextRequest) {
   // qui l'affiche ; il n'est retenu pour tous les modules que s'il vient d'un sélecteur (« choix=1 »), pas d'un simple lien.
   // Valeur vérifiée à la lecture (`rememberedEstablishment` : seulement un établissement accessible au compte).
   requestHeaders.delete(PAGE_ESTABLISHMENT_HEADER);
-  const onPage = request.method === "GET" && hasSessionCookie(request) ? establishmentFromQuery(request.nextUrl.searchParams.get("e")) : null;
+  const onPage =
+    request.method === "GET" && hasSessionCookie(request)
+      ? establishmentFromQuery(request.nextUrl.searchParams.get("e"))
+      : null;
   if (onPage) requestHeaders.set(PAGE_ESTABLISHMENT_HEADER, onPage);
-  const chosen = onPage && request.nextUrl.searchParams.get("choix") === "1" && request.cookies.get(ESTABLISHMENT_COOKIE)?.value !== onPage ? onPage : null;
+  const chosen =
+    onPage &&
+    request.nextUrl.searchParams.get("choix") === "1" &&
+    request.cookies.get(ESTABLISHMENT_COOKIE)?.value !== onPage
+      ? onPage
+      : null;
   if (chosen) requestHeaders.set("cookie", withCookie(request.headers.get("cookie"), ESTABLISHMENT_COOKIE, chosen));
   // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
   // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
@@ -77,7 +90,13 @@ export function proxy(request: NextRequest) {
     : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   if (chosen)
-    response.cookies.set(ESTABLISHMENT_COOKIE, chosen, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    response.cookies.set(ESTABLISHMENT_COOKIE, chosen, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
   return response;
 }
 

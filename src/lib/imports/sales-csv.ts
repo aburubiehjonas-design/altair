@@ -19,7 +19,16 @@ import Papa from "papaparse";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
 
-export const SALES_TEMPLATE_HEADERS = ["date", "reference", "categorie", "montant_ttc", "taux_tva", "montant_ht", "couverts", "mode_paiement"] as const;
+export const SALES_TEMPLATE_HEADERS = [
+  "date",
+  "reference",
+  "categorie",
+  "montant_ttc",
+  "taux_tva",
+  "montant_ht",
+  "couverts",
+  "mode_paiement",
+] as const;
 
 export const SALES_TEMPLATE_EXAMPLE =
   "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement\n" +
@@ -59,17 +68,40 @@ export interface ParseResult {
 }
 
 export const normalizeHeader = (h: string) =>
-  h.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  h
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 
 export const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[number]> = {
-  date: "date", date_vente: "date", jour: "date",
-  reference: "reference", ref: "reference", ticket: "reference", numero_ticket: "reference", reference_ticket: "reference",
-  categorie: "categorie", category: "categorie", famille: "categorie",
-  montant_ttc: "montant_ttc", ttc: "montant_ttc", total_ttc: "montant_ttc",
-  taux_tva: "taux_tva", tva: "taux_tva", tva_taux: "taux_tva",
-  montant_ht: "montant_ht", ht: "montant_ht", total_ht: "montant_ht",
-  couverts: "couverts", nb_couverts: "couverts", covers: "couverts",
-  mode_paiement: "mode_paiement", paiement: "mode_paiement", moyen_paiement: "mode_paiement",
+  date: "date",
+  date_vente: "date",
+  jour: "date",
+  reference: "reference",
+  ref: "reference",
+  ticket: "reference",
+  numero_ticket: "reference",
+  reference_ticket: "reference",
+  categorie: "categorie",
+  category: "categorie",
+  famille: "categorie",
+  montant_ttc: "montant_ttc",
+  ttc: "montant_ttc",
+  total_ttc: "montant_ttc",
+  taux_tva: "taux_tva",
+  tva: "taux_tva",
+  tva_taux: "taux_tva",
+  montant_ht: "montant_ht",
+  ht: "montant_ht",
+  total_ht: "montant_ht",
+  couverts: "couverts",
+  nb_couverts: "couverts",
+  covers: "couverts",
+  mode_paiement: "mode_paiement",
+  paiement: "mode_paiement",
+  moyen_paiement: "mode_paiement",
 };
 
 export function parseFrenchDecimal(raw: string): string {
@@ -83,7 +115,8 @@ export function parseFrenchDecimal(raw: string): string {
     const intPart = s.slice(0, cut);
     const fracPart = s.slice(cut + 1);
     const grouped = groupSep === "." ? /^[+-]?\d{1,3}(\.\d{3})+$/ : /^[+-]?\d{1,3}(,\d{3})+$/;
-    if (!grouped.test(intPart)) throw new FinancialInputError(`montant invalide « ${raw} » (séparateur de milliers mal placé)`);
+    if (!grouped.test(intPart))
+      throw new FinancialInputError(`montant invalide « ${raw} » (séparateur de milliers mal placé)`);
     s = `${intPart.split(groupSep).join("")}.${fracPart}`;
   } else s = s.replace(",", ".");
   if (!/^[+-]?\d+(\.\d+)?$/.test(s)) throw new FinancialInputError(`montant invalide « ${raw} »`);
@@ -95,10 +128,12 @@ export function parseDate(raw: string): string {
   let y: number, m: number, d: number;
   let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (match) [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  else if ((match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s))) [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  else if ((match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s)))
+    [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
   else throw new FinancialInputError(`date invalide « ${raw} » (attendu AAAA-MM-JJ ou JJ/MM/AAAA)`);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) throw new FinancialInputError(`date inexistante « ${raw} »`);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d)
+    throw new FinancialInputError(`date inexistante « ${raw} »`);
   return dt.toISOString().slice(0, 10);
 }
 
@@ -110,7 +145,14 @@ export function sha256(content: string | Buffer): string {
  * Empreinte d'une ligne de vente v1 (contrôle de doublon). Formule inchangée depuis la v0.1 : elle est partagée avec le
  * format v2 pour qu'une même vente sans champ enrichi ait la même empreinte dans les deux formats (FIN-SALES-002).
  */
-export function v1RowHash(r: { businessDate: string; ticketRef: string; category: string | null; ttc: string; rate: string; paymentMethod: string | null }): string {
+export function v1RowHash(r: {
+  businessDate: string;
+  ticketRef: string;
+  category: string | null;
+  ttc: string;
+  rate: string;
+  paymentMethod: string | null;
+}): string {
   return sha256([r.businessDate, r.ticketRef, r.category ?? "", r.ttc, r.rate, r.paymentMethod ?? ""].join("|"));
 }
 
@@ -119,7 +161,14 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
   const fileSha256 = sha256(text);
-  const empty = { rows: [], errors, warnings, fileSha256, delimiter: ";", totals: { ht: "0.00", ttc: "0.00", vat: "0.00", rows: 0 } };
+  const empty = {
+    rows: [],
+    errors,
+    warnings,
+    fileSha256,
+    delimiter: ";",
+    totals: { ht: "0.00", ttc: "0.00", vat: "0.00", rows: 0 },
+  };
 
   if (Buffer.byteLength(text, "utf8") > MAX_IMPORT_BYTES) {
     errors.push({ line: 0, message: "Fichier trop volumineux (5 Mo maximum)." });
@@ -138,7 +187,9 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
   for (const req of ["date", "reference", "montant_ttc", "taux_tva"] as const) {
     if (!fields.includes(req)) errors.push({ line: 1, column: req, message: `Colonne obligatoire absente : ${req}` });
   }
-  for (const f of fields) if (f.startsWith("__unknown__")) warnings.push({ line: 1, column: f.slice(11), message: `Colonne ignorée : ${f.slice(11)}` });
+  for (const f of fields)
+    if (f.startsWith("__unknown__"))
+      warnings.push({ line: 1, column: f.slice(11), message: `Colonne ignorée : ${f.slice(11)}` });
   if (errors.length) return { ...empty, delimiter };
   if (parsed.data.length === 0) {
     errors.push({ line: 0, message: "Le fichier ne contient aucune ligne de vente." });
@@ -151,61 +202,119 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
 
   const rows: ParsedSaleRow[] = [];
   const seen = new Map<string, number>();
-  let ht = Money.zero(), ttc = Money.zero(), vat = Money.zero();
+  let ht = Money.zero(),
+    ttc = Money.zero(),
+    vat = Money.zero();
 
   parsed.data.forEach((r, idx) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
     const get = (k: string) => (r[k] ?? "").toString().trim();
     let businessDate = "";
-    try { businessDate = parseDate(get("date")); } catch (e) { rowErrors.push({ line, column: "date", message: (e as Error).message }); }
-    if (businessDate && opts.today && businessDate > opts.today) rowErrors.push({ line, column: "date", message: `date future « ${businessDate} »` });
+    try {
+      businessDate = parseDate(get("date"));
+    } catch (e) {
+      rowErrors.push({ line, column: "date", message: (e as Error).message });
+    }
+    if (businessDate && opts.today && businessDate > opts.today)
+      rowErrors.push({ line, column: "date", message: `date future « ${businessDate} »` });
     const ticketRef = get("reference");
     if (!ticketRef) rowErrors.push({ line, column: "reference", message: "référence obligatoire" });
-    if (ticketRef.length > 120) rowErrors.push({ line, column: "reference", message: "référence trop longue (120 caractères max.)" });
+    if (ticketRef.length > 120)
+      rowErrors.push({ line, column: "reference", message: "référence trop longue (120 caractères max.)" });
 
     let breakdown: ReturnType<typeof fromTTC> | null = null;
     let rate: D | null = null;
     let amount: Money | null = null;
-    try { rate = parseVatRate(get("taux_tva")); } catch (e) { rowErrors.push({ line, column: "taux_tva", message: (e as Error).message }); }
-    try { amount = Money.of(parseFrenchDecimal(get("montant_ttc"))); } catch (e) { rowErrors.push({ line, column: "montant_ttc", message: (e as Error).message }); }
+    try {
+      rate = parseVatRate(get("taux_tva"));
+    } catch (e) {
+      rowErrors.push({ line, column: "taux_tva", message: (e as Error).message });
+    }
+    try {
+      amount = Money.of(parseFrenchDecimal(get("montant_ttc")));
+    } catch (e) {
+      rowErrors.push({ line, column: "montant_ttc", message: (e as Error).message });
+    }
     if (rate && amount) breakdown = fromTTC(amount, rate);
     if (breakdown && get("montant_ht")) {
       try {
         const declared = Money.of(parseFrenchDecimal(get("montant_ht"))).round();
         const diff = declared.sub(breakdown.ht).amount.abs();
         if (diff.greaterThan(new D("0.01"))) {
-          rowErrors.push({ line, column: "montant_ht", message: `incohérence HT/TTC : HT déclaré ${declared.toFixed()} ≠ HT recalculé ${breakdown.ht.toFixed()}` });
+          rowErrors.push({
+            line,
+            column: "montant_ht",
+            message: `incohérence HT/TTC : HT déclaré ${declared.toFixed()} ≠ HT recalculé ${breakdown.ht.toFixed()}`,
+          });
         } else if (!diff.isZero()) {
           // Le HT de la caisse fait foi s'il est cohérent à 1 centime près.
           breakdown = { ...breakdown, ht: declared, vat: breakdown.ttc.sub(declared) };
-          warnings.push({ line, column: "montant_ht", message: "écart d'arrondi de 0,01 € : HT de la source conservé" });
+          warnings.push({
+            line,
+            column: "montant_ht",
+            message: "écart d'arrondi de 0,01 € : HT de la source conservé",
+          });
         }
-      } catch (e) { rowErrors.push({ line, column: "montant_ht", message: (e as Error).message }); }
+      } catch (e) {
+        rowErrors.push({ line, column: "montant_ht", message: (e as Error).message });
+      }
     }
     let covers: number | null = null;
     if (get("couverts")) {
       const c = Number(get("couverts"));
-      if (!Number.isInteger(c) || c < 0 || c > 10_000) rowErrors.push({ line, column: "couverts", message: `nombre de couverts invalide « ${get("couverts")} »` });
+      if (!Number.isInteger(c) || c < 0 || c > 10_000)
+        rowErrors.push({ line, column: "couverts", message: `nombre de couverts invalide « ${get("couverts")} »` });
       else covers = c;
     }
-    if (rowErrors.length || !breakdown) { errors.push(...rowErrors); return; }
+    if (rowErrors.length || !breakdown) {
+      errors.push(...rowErrors);
+      return;
+    }
 
     const category = get("categorie").slice(0, 80) || null;
     const paymentMethod = get("mode_paiement").slice(0, 40) || null;
-    const rowHash = v1RowHash({ businessDate, ticketRef, category, ttc: breakdown.ttc.toFixed(), rate: breakdown.rate.toString(), paymentMethod });
+    const rowHash = v1RowHash({
+      businessDate,
+      ticketRef,
+      category,
+      ttc: breakdown.ttc.toFixed(),
+      rate: breakdown.rate.toString(),
+      paymentMethod,
+    });
     const prev = seen.get(rowHash);
-    if (prev) { errors.push({ line, message: `ligne en double (identique à la ligne ${prev})` }); return; }
+    if (prev) {
+      errors.push({ line, message: `ligne en double (identique à la ligne ${prev})` });
+      return;
+    }
     seen.set(rowHash, line);
-    if (breakdown.ttc.isNegative()) warnings.push({ line, message: "montant négatif (remboursement ou annulation) conservé tel quel" });
+    if (breakdown.ttc.isNegative())
+      warnings.push({ line, message: "montant négatif (remboursement ou annulation) conservé tel quel" });
 
-    ht = ht.add(breakdown.ht); ttc = ttc.add(breakdown.ttc); vat = vat.add(breakdown.vat);
+    ht = ht.add(breakdown.ht);
+    ttc = ttc.add(breakdown.ttc);
+    vat = vat.add(breakdown.vat);
     rows.push({
-      line, businessDate, ticketRef, category,
-      amountHt: breakdown.ht.toFixed(), vatRate: breakdown.rate.toFixed(4), vatAmount: breakdown.vat.toFixed(), amountTtc: breakdown.ttc.toFixed(),
-      covers, paymentMethod, rowHash,
+      line,
+      businessDate,
+      ticketRef,
+      category,
+      amountHt: breakdown.ht.toFixed(),
+      vatRate: breakdown.rate.toFixed(4),
+      vatAmount: breakdown.vat.toFixed(),
+      amountTtc: breakdown.ttc.toFixed(),
+      covers,
+      paymentMethod,
+      rowHash,
     });
   });
 
-  return { rows: errors.length ? [] : rows, errors, warnings, fileSha256, delimiter, totals: { ht: ht.toFixed(), ttc: ttc.toFixed(), vat: vat.toFixed(), rows: rows.length } };
+  return {
+    rows: errors.length ? [] : rows,
+    errors,
+    warnings,
+    fileSha256,
+    delimiter,
+    totals: { ht: ht.toFixed(), ttc: ttc.toFixed(), vat: vat.toFixed(), rows: rows.length },
+  };
 }

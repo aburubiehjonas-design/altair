@@ -7,8 +7,18 @@ import { pageZoom } from "@/lib/web/page-zoom";
  * Cadre de signature au doigt, au stylet ou à la souris (v0.101). Le tracé est recadré, réduit et envoyé en PNG
  * dans un champ caché `name` (data URL) ; champ vide tant que rien n'est tracé.
  */
-export function SignaturePad({ name, label = "Tracez votre signature", initial = null, onChange, canvasClassName = "h-36" }: {
-  name: string; label?: string; initial?: string | null; onChange?: (dataUrl: string) => void; canvasClassName?: string;
+export function SignaturePad({
+  name,
+  label = "Tracez votre signature",
+  initial = null,
+  onChange,
+  canvasClassName = "h-36",
+}: {
+  name: string;
+  label?: string;
+  initial?: string | null;
+  onChange?: (dataUrl: string) => void;
+  canvasClassName?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -19,61 +29,101 @@ export function SignaturePad({ name, label = "Tracez votre signature", initial =
   useEffect(() => {
     const c = canvas.current!;
     const ratio = window.devicePixelRatio || 1;
-    c.width = c.clientWidth * ratio; c.height = c.clientHeight * ratio;
+    c.width = c.clientWidth * ratio;
+    c.height = c.clientHeight * ratio;
     const g = c.getContext("2d")!;
-    g.scale(ratio, ratio); g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#0b2a66";
+    g.scale(ratio, ratio);
+    g.lineWidth = 2.2;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.strokeStyle = "#0b2a66";
   }, []);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), z = pageZoom(e.currentTarget);
+    const r = e.currentTarget.getBoundingClientRect(),
+      z = pageZoom(e.currentTarget);
     return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
   };
   const grow = (x: number, y: number) => {
     const b = bounds.current;
-    bounds.current = b ? { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) } : { x0: x, y0: y, x1: x, y1: y };
+    bounds.current = b
+      ? { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) }
+      : { x0: x, y0: y, x1: x, y1: y };
   };
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     drawing.current = true;
-    const p = point(e), g = e.currentTarget.getContext("2d")!;
-    g.beginPath(); g.moveTo(p.x, p.y); grow(p.x, p.y);
+    const p = point(e),
+      g = e.currentTarget.getContext("2d")!;
+    g.beginPath();
+    g.moveTo(p.x, p.y);
+    grow(p.x, p.y);
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
-    const p = point(e), g = e.currentTarget.getContext("2d")!;
-    g.lineTo(p.x, p.y); g.stroke(); grow(p.x, p.y);
+    const p = point(e),
+      g = e.currentTarget.getContext("2d")!;
+    g.lineTo(p.x, p.y);
+    g.stroke();
+    grow(p.x, p.y);
   };
   const up = () => {
     if (!drawing.current) return;
     drawing.current = false;
-    const b = bounds.current, c = canvas.current!;
+    const b = bounds.current,
+      c = canvas.current!;
     if (!b || b.x1 - b.x0 < 15) return;
     // Recadrage sur le tracé (marge 6 px), largeur ramenée à 400 px au plus : PNG léger.
-    const ratio = c.width / c.clientWidth, m = 6;
-    const sx = Math.max(0, (b.x0 - m) * ratio), sy = Math.max(0, (b.y0 - m) * ratio);
-    const sw = Math.min(c.width - sx, (b.x1 - b.x0 + 2 * m) * ratio), sh = Math.min(c.height - sy, (b.y1 - b.y0 + 2 * m) * ratio);
+    const ratio = c.width / c.clientWidth,
+      m = 6;
+    const sx = Math.max(0, (b.x0 - m) * ratio),
+      sy = Math.max(0, (b.y0 - m) * ratio);
+    const sw = Math.min(c.width - sx, (b.x1 - b.x0 + 2 * m) * ratio),
+      sh = Math.min(c.height - sy, (b.y1 - b.y0 + 2 * m) * ratio);
     const k = Math.min(1, 400 / sw);
     const out = document.createElement("canvas");
-    out.width = Math.max(40, Math.round(sw * k)); out.height = Math.max(20, Math.round(sh * k));
+    out.width = Math.max(40, Math.round(sw * k));
+    out.height = Math.max(20, Math.round(sh * k));
     out.getContext("2d")!.drawImage(c, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
     const url = out.toDataURL("image/png");
-    setValue(url); setEmpty(false); onChange?.(url);
+    setValue(url);
+    setEmpty(false);
+    onChange?.(url);
   };
   const clear = () => {
     const c = canvas.current!;
     c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-    bounds.current = null; setValue(""); setEmpty(true); onChange?.("");
+    bounds.current = null;
+    setValue("");
+    setEmpty(true);
+    onChange?.("");
   };
 
   return (
     <div>
       <p className="mb-1 text-sm font-medium">{label}</p>
-      {initial && empty && <p className="mb-1 text-xs text-muted">Signature enregistrée : <Img src={initial} alt="Signature enregistrée" className="inline h-8 rounded bg-white px-1 align-middle" /></p>}
-      <canvas ref={canvas} aria-label={label} role="img" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
-        className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`} />
+      {initial && empty && (
+        <p className="mb-1 text-xs text-muted">
+          Signature enregistrée :{" "}
+          <Img src={initial} alt="Signature enregistrée" className="inline h-8 rounded bg-white px-1 align-middle" />
+        </p>
+      )}
+      <canvas
+        ref={canvas}
+        aria-label={label}
+        role="img"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onPointerLeave={up}
+        className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`}
+      />
       <div className="mt-1 flex items-center justify-between text-xs text-muted">
         <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
-        <button type="button" onClick={clear} className="underline hover:text-fg">Effacer</button>
+        <button type="button" onClick={clear} className="underline hover:text-fg">
+          Effacer
+        </button>
       </div>
       <input type="hidden" name={name} value={value} />
     </div>

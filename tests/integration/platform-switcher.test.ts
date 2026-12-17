@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { PlatformAccessError, PlatformActionError, platformAccess } from "@/lib/services/platform";
-import { listSwitchTargets, startAssistance } from "@/lib/services/platform-admin";
-import { inviteTeamMember, listTeam, setTeamClients } from "@/lib/services/platform-team";
+import { PlatformAccessError, PlatformActionError, platformAccess } from "@/lib/services/platform/platform";
+import { listSwitchTargets, startAssistance } from "@/lib/services/platform/platform-admin";
+import { inviteTeamMember, listTeam, setTeamClients } from "@/lib/services/platform/platform-team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.11", userAgent: "vitest" };
@@ -19,16 +19,30 @@ beforeAll(async () => {
   await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.org.id));
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
   H = await makeTenant("Brasserie");
-  await db.update(schema.organizations).set({ modulePacks: ["haccp", "rh"] }).where(eq(schema.organizations.id, H.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["haccp", "rh"] })
+    .where(eq(schema.organizations.id, H.org.id));
   R = await makeTenant("Bistrot");
-  await db.update(schema.organizations).set({ modulePacks: ["rh"] }).where(eq(schema.organizations.id, R.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["rh"] })
+    .where(eq(schema.organizations.id, R.org.id));
   M = await makeTenant("Café");
-  await db.update(schema.organizations).set({ modulePacks: ["marketing"] }).where(eq(schema.organizations.id, M.org.id));
+  await db
+    .update(schema.organizations)
+    .set({ modulePacks: ["marketing"] })
+    .where(eq(schema.organizations.id, M.org.id));
   await inviteTeamMember(A.userId, { name: "Sam RH", email: "sam.rh@exemple.fr", poles: ["rh"] }, META);
-  const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, "sam.rh@exemple.fr"));
+  const [u] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, "sam.rh@exemple.fr"));
   rhId = u!.id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
   it("super-administrateur : tous les clients avec leurs établissements, sans sa propre société", async () => {
@@ -67,7 +81,10 @@ describe("restaurants confiés à un membre de l'équipe", () => {
     const [gone] = await db.select().from(schema.sessions).where(eq(schema.sessions.impersonatorUserId, rhId));
     expect(gone).toBeUndefined();
     expect((await listSwitchTargets(rhId)).map((x) => x.name)).toEqual(["Bistrot", "Brasserie"]);
-    const log = await db.select({ after: schema.auditLog.after }).from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.team_clients"), eq(schema.auditLog.entityId, rhId)));
+    const log = await db
+      .select({ after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "platform.team_clients"), eq(schema.auditLog.entityId, rhId)));
     expect(log.map((l) => l.after)).toEqual([{ clients: [R.org.id] }, { clients: "tous" }]);
   });
 
@@ -79,7 +96,10 @@ describe("restaurants confiés à un membre de l'équipe", () => {
 
   it("pôle Marketing : invité comme les autres, voit les clients Marketing", async () => {
     await inviteTeamMember(A.userId, { name: "Lou Marketing", email: "lou.mk@exemple.fr", poles: ["marketing"] }, META);
-    const [u] = await db.select({ id: schema.users.id, mk: schema.users.platformMarketing }).from(schema.users).where(eq(schema.users.email, "lou.mk@exemple.fr"));
+    const [u] = await db
+      .select({ id: schema.users.id, mk: schema.users.platformMarketing })
+      .from(schema.users)
+      .where(eq(schema.users.email, "lou.mk@exemple.fr"));
     expect(u?.mk).toBe(true);
     expect((await listSwitchTargets(u!.id)).map((x) => x.name)).toEqual(["Café"]);
   });

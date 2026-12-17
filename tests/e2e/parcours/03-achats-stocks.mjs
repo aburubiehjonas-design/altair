@@ -28,7 +28,11 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.fill('[aria-label="Quantité ligne 2"]', "6");
     await p.fill('[aria-label="Prix unitaire HT ligne 2"]', "8,90");
     await p.selectOption('[aria-label="TVA ligne 2"]', "0.20");
-    await p.getByText("100,00 €").first().waitFor().catch(() => {});
+    await p
+      .getByText("100,00 €")
+      .first()
+      .waitFor()
+      .catch(() => {});
     await shot(p, "09-saisie-facture");
     await p.click("button:has-text('Enregistrer la facture')");
     await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
@@ -36,7 +40,11 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.getByText("96,64 €").first().waitFor();
     await p.getByText("Échéance").waitFor();
     // Lu dans la case qui suit « Échéance » : la date du jour (création) peut aussi valoir 05/12/2026.
-    assert.equal((await p.locator("dt", { hasText: "Échéance" }).locator("xpath=following-sibling::dd[1]").innerText()).trim(), "05/12/2026", "échéance = date + 30 j");
+    assert.equal(
+      (await p.locator("dt", { hasText: "Échéance" }).locator("xpath=following-sibling::dd[1]").innerText()).trim(),
+      "05/12/2026",
+      "échéance = date + 30 j",
+    );
     await shot(p, "10-facture");
     await p.goto(BASE + "/achats/prix");
     await p.getByText("Tomates E2E").waitFor();
@@ -59,7 +67,10 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.fill('[aria-label="Quantité Tomates E2E"]', "2,5");
     await p.getByText(/1 \/ \d+ produits comptés/).waitFor();
     await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await p.getByText(/enregistré/i).first().waitFor();
+    await p
+      .getByText(/enregistré/i)
+      .first()
+      .waitFor();
     await shot(p, "11-inventaire");
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
@@ -132,90 +143,112 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.locator('[data-search-group="produits"]').getByRole("link", { name }).waitFor();
   });
 
-  await step("commandes : bon de commande, réception partielle, facture préremplie, demande d'avoir soldée", async () => {
-    const p = owner.page;
-    await p.goto(BASE + "/achats/commandes/nouvelle");
-    await p.selectOption("#o-sup", { label: e2eSupplier });
-    await p.click("button:has-text('Continuer')");
-    await p.waitForURL(/\/achats\/commandes\/[0-9a-f-]{36}$/);
-    await p.fill('[aria-label="Quantité Tomates E2E"]', "3");
-    await p.getByText("37,04 €").first().waitFor(); // 3 × 12,345 = 37,035 → 37,04
-    await shot(p, "15-commande");
-    await p.click("button:has-text('Valider la commande')");
-    await p.getByText(/Commande BC-\d{4}-\d{4} validée/).waitFor();
-    await p.reload();
-    await p.getByText("Réceptionner la livraison").waitFor();
-    // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
-    await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
-    await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8")]) });
-    await p.getByText(/Bon de livraison lu/).first().waitFor();
-    await p.locator("[data-supplier-control]").getByText(/lu sur le serveur ALTAIR/).waitFor();
-    // v0.257 : on touche le produit, la fenêtre s'ouvre au centre (quantité, prix, commentaire, date limite, lot).
-    await p.locator('[data-reception-line="Tomates E2E"]').click();
-    const modal = p.locator("[data-reception-modal]");
-    await modal.waitFor();
-    await modal.locator('[aria-label="Quantité reçue Tomates E2E"]').fill("2");
-    await modal.getByText(/en moins : ajouté à la demande d'avoir/).waitFor();
-    await modal.locator("summary").click();
-    const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-    await modal.locator('[aria-label="Date limite Tomates E2E"]').fill(dlc);
-    await modal.locator('[aria-label="Numéro de lot Tomates E2E"]').fill("LOT-E2E");
-    await modal.locator("[data-reception-save]").click();
-    await p.locator('[data-reception-line="Tomates E2E"][data-state="ecart"]').waitFor();
-    // v0.433 (A-05) : date, heure et n° de BL sont repliés sous « Reçue aujourd'hui… · modifier ».
-    await p.locator("[data-reception-details] summary").click();
-    await p.fill("#r-bl", "BL-E2E");
-    const orderUrl = p.url().split("?")[0];
-    // v0.250 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
-    await p.click("button:has-text('Valider la réception')");
-    await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
-    const creditUrl = p.url().split("?")[0];
-    await p.locator('[data-credit-line="Tomates E2E"]').getByText("Produit manquant").waitFor();
-    await p.goto(orderUrl);
-    await p.goto(BASE + "/stocks/dates-limites");
-    await p.locator('tr[data-expiry="Tomates E2E"]').getByText("LOT-E2E").waitFor();
-    await p.goto(orderUrl);
-    await p.click("text=Saisir la facture");
-    await p.waitForURL(/achats\/factures\/nouvelle\?commande=/);
-    await p.getByText(/Facture de la commande BC-/).waitFor();
-    await p.fill("#i-num", `FC-E2E-${Date.now()}`);
-    await p.click("button:has-text('Enregistrer la facture')");
-    await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
-    await p.getByText("24,69 €").first().waitFor();
-    // Demande d'avoir de la tomate manquante (créée à la réception), puis avoir reçu.
-    await p.goto(creditUrl);
-    await p.getByText("12,35 €").first().waitFor(); // 1 kg manquant × 12,345 = 12,35
-    await shot(p, "16-demande-avoir");
-    await p.getByRole("button", { name: /Marquer comme envoyée|Déjà envoyée autrement/ }).click();
-    await p.getByText("Envoyée", { exact: true }).first().waitFor();
-    // Photo du produit jointe à la demande, visible sur la fiche et sur le document imprimable.
-    const crPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
-    await p.setInputFiles("#cr-photo", { name: "tomates.png", mimeType: "image/png", buffer: crPng });
-    await p.getByRole("button", { name: "Joindre la photo" }).click();
-    await p.getByText("Photo ajoutée à la demande.").waitFor();
-    const crImg = p.locator("[data-credit-photos] img").first();
-    await crImg.waitFor();
-    const crSrc = await crImg.getAttribute("src");
-    // Lue par le navigateur (comme l'image affichée) : le contexte API de Playwright réutilisait une connexion keep-alive
-    // déjà fermée par le serveur (ECONNRESET sur main, 06/12/2026) ; le navigateur rejoue seul une requête GET sur socket périmé.
-    const crRes = await p.evaluate(async (src) => { const r = await fetch(src, { cache: "no-store" }); return { status: r.status, type: r.headers.get("content-type") ?? "" }; }, crSrc);
-    assert.equal(crRes.status, 200);
-    assert.match(crRes.type, /^image\//);
-    await shot(p, "16b-demande-avoir-photo");
-    await p.click("text=Saisir l'avoir reçu");
-    await p.getByText(/Avoir de la demande DA-/).waitFor();
-    await p.fill("#i-num", `AV-E2E-${Date.now()}`);
-    await p.getByRole("button", { name: /Enregistrer l.avoir/ }).click();
-    await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
-    await p.click("text=demande d'avoir");
-    await p.getByText("Avoir reçu", { exact: true }).first().waitFor();
-    // Commander à nouveau depuis la commande reçue : brouillon prérempli.
-    await p.goto(orderUrl);
-    await p.locator("[data-reorder-form]").getByRole("button", { name: "Commander à nouveau" }).click();
-    await p.waitForURL(/achats\/commandes\/[0-9a-f-]{36}\?ok=recommande/);
-    await p.getByText("Nouveau brouillon prérempli depuis la commande précédente.").waitFor();
-    assert.notEqual(p.url().split("?")[0], orderUrl.split("?")[0]);
-  });
+  await step(
+    "commandes : bon de commande, réception partielle, facture préremplie, demande d'avoir soldée",
+    async () => {
+      const p = owner.page;
+      await p.goto(BASE + "/achats/commandes/nouvelle");
+      await p.selectOption("#o-sup", { label: e2eSupplier });
+      await p.click("button:has-text('Continuer')");
+      await p.waitForURL(/\/achats\/commandes\/[0-9a-f-]{36}$/);
+      await p.fill('[aria-label="Quantité Tomates E2E"]', "3");
+      await p.getByText("37,04 €").first().waitFor(); // 3 × 12,345 = 37,035 → 37,04
+      await shot(p, "15-commande");
+      await p.click("button:has-text('Valider la commande')");
+      await p.getByText(/Commande BC-\d{4}-\d{4} validée/).waitFor();
+      await p.reload();
+      await p.getByText("Réceptionner la livraison").waitFor();
+      // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
+      await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
+      await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', {
+        name: "bl.png",
+        mimeType: "image/png",
+        buffer: Buffer.concat([
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8"),
+        ]),
+      });
+      await p
+        .getByText(/Bon de livraison lu/)
+        .first()
+        .waitFor();
+      await p
+        .locator("[data-supplier-control]")
+        .getByText(/lu sur le serveur ALTAIR/)
+        .waitFor();
+      // v0.257 : on touche le produit, la fenêtre s'ouvre au centre (quantité, prix, commentaire, date limite, lot).
+      await p.locator('[data-reception-line="Tomates E2E"]').click();
+      const modal = p.locator("[data-reception-modal]");
+      await modal.waitFor();
+      await modal.locator('[aria-label="Quantité reçue Tomates E2E"]').fill("2");
+      await modal.getByText(/en moins : ajouté à la demande d'avoir/).waitFor();
+      await modal.locator("summary").click();
+      const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+      await modal.locator('[aria-label="Date limite Tomates E2E"]').fill(dlc);
+      await modal.locator('[aria-label="Numéro de lot Tomates E2E"]').fill("LOT-E2E");
+      await modal.locator("[data-reception-save]").click();
+      await p.locator('[data-reception-line="Tomates E2E"][data-state="ecart"]').waitFor();
+      // v0.433 (A-05) : date, heure et n° de BL sont repliés sous « Reçue aujourd'hui… · modifier ».
+      await p.locator("[data-reception-details] summary").click();
+      await p.fill("#r-bl", "BL-E2E");
+      const orderUrl = p.url().split("?")[0];
+      // v0.250 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
+      await p.click("button:has-text('Valider la réception')");
+      await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
+      const creditUrl = p.url().split("?")[0];
+      await p.locator('[data-credit-line="Tomates E2E"]').getByText("Produit manquant").waitFor();
+      await p.goto(orderUrl);
+      await p.goto(BASE + "/stocks/dates-limites");
+      await p.locator('tr[data-expiry="Tomates E2E"]').getByText("LOT-E2E").waitFor();
+      await p.goto(orderUrl);
+      await p.click("text=Saisir la facture");
+      await p.waitForURL(/achats\/factures\/nouvelle\?commande=/);
+      await p.getByText(/Facture de la commande BC-/).waitFor();
+      await p.fill("#i-num", `FC-E2E-${Date.now()}`);
+      await p.click("button:has-text('Enregistrer la facture')");
+      await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
+      await p.getByText("24,69 €").first().waitFor();
+      // Demande d'avoir de la tomate manquante (créée à la réception), puis avoir reçu.
+      await p.goto(creditUrl);
+      await p.getByText("12,35 €").first().waitFor(); // 1 kg manquant × 12,345 = 12,35
+      await shot(p, "16-demande-avoir");
+      await p.getByRole("button", { name: /Marquer comme envoyée|Déjà envoyée autrement/ }).click();
+      await p.getByText("Envoyée", { exact: true }).first().waitFor();
+      // Photo du produit jointe à la demande, visible sur la fiche et sur le document imprimable.
+      const crPng = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=",
+        "base64",
+      );
+      await p.setInputFiles("#cr-photo", { name: "tomates.png", mimeType: "image/png", buffer: crPng });
+      await p.getByRole("button", { name: "Joindre la photo" }).click();
+      await p.getByText("Photo ajoutée à la demande.").waitFor();
+      const crImg = p.locator("[data-credit-photos] img").first();
+      await crImg.waitFor();
+      const crSrc = await crImg.getAttribute("src");
+      // Lue par le navigateur (comme l'image affichée) : le contexte API de Playwright réutilisait une connexion keep-alive
+      // déjà fermée par le serveur (ECONNRESET sur main, 06/12/2026) ; le navigateur rejoue seul une requête GET sur socket périmé.
+      const crRes = await p.evaluate(async (src) => {
+        const r = await fetch(src, { cache: "no-store" });
+        return { status: r.status, type: r.headers.get("content-type") ?? "" };
+      }, crSrc);
+      assert.equal(crRes.status, 200);
+      assert.match(crRes.type, /^image\//);
+      await shot(p, "16b-demande-avoir-photo");
+      await p.click("text=Saisir l'avoir reçu");
+      await p.getByText(/Avoir de la demande DA-/).waitFor();
+      await p.fill("#i-num", `AV-E2E-${Date.now()}`);
+      await p.getByRole("button", { name: /Enregistrer l.avoir/ }).click();
+      await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
+      await p.click("text=demande d'avoir");
+      await p.getByText("Avoir reçu", { exact: true }).first().waitFor();
+      // Commander à nouveau depuis la commande reçue : brouillon prérempli.
+      await p.goto(orderUrl);
+      await p.locator("[data-reorder-form]").getByRole("button", { name: "Commander à nouveau" }).click();
+      await p.waitForURL(/achats\/commandes\/[0-9a-f-]{36}\?ok=recommande/);
+      await p.getByText("Nouveau brouillon prérempli depuis la commande précédente.").waitFor();
+      assert.notEqual(p.url().split("?")[0], orderUrl.split("?")[0]);
+    },
+  );
 
   await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {
     const p = owner.page;
@@ -250,7 +283,10 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.goto(BASE + "/menus/nouvelle");
     await p.fill("#r-name", `Assiette E2E ${Date.now()}`);
     await p.click("text=Ajouter un ingrédient");
-    const copyOption = await p.locator('[aria-label="Ingrédient 1"] optgroup[label="Préparations"] option', { hasText: "(copie)" }).first().getAttribute("value");
+    const copyOption = await p
+      .locator('[aria-label="Ingrédient 1"] optgroup[label="Préparations"] option', { hasText: "(copie)" })
+      .first()
+      .getAttribute("value");
     await p.selectOption('[aria-label="Ingrédient 1"]', copyOption);
     await p.fill('[aria-label="Quantité 1"]', "1");
     await p.getByText("3,09 €").first().waitFor(); // 1 portion de la copie : 6,1725 / 2 = 3,08625
@@ -273,7 +309,14 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.click("text=Importer une mercuriale");
     await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}\/tarifs$/);
     // Fichier choisi (ou déposé à la souris) : lu aussitôt, sans autre clic (v0.206).
-    await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT;Unité\nTomates E2E;15,90;kg\nCarottes nouvelles E2E;3,00;KG\n", "utf8") });
+    await p.setInputFiles("#t-file", {
+      name: "mercuriale.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Mercuriale E2E\nDésignation;Prix HT;Unité\nTomates E2E;15,90;kg\nCarottes nouvelles E2E;3,00;KG\n",
+        "utf8",
+      ),
+    });
     await p.getByText("Hausse > 20 %").first().waitFor();
     await p.getByText("+28,8 %").waitFor(); // 12,345 → 15,90
     // Produit absent d'ALTAIR : proposé à la création, famille et unité devinées.
@@ -291,14 +334,22 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.waitForURL(/fournisseur=[0-9a-f-]{36}/);
     await p.locator("[data-mercuriale-delete] button").getByText("Supprimer toute la mercuriale").waitFor();
     // Masquer une ligne dans Commandes (v0.222), puis la réafficher : elle reste dans la mercuriale.
-    { const u = new URL(p.url()); u.searchParams.set("vue", "references"); u.searchParams.set("q", "Tomates E2E"); await p.goto(u.toString()); }
+    {
+      const u = new URL(p.url());
+      u.searchParams.set("vue", "references");
+      u.searchParams.set("q", "Tomates E2E");
+      await p.goto(u.toString());
+    }
     await p.locator("[data-mercuriale=references] button", { hasText: "Masquer" }).first().click();
     await p.locator("[data-offer-hidden]").first().waitFor();
     await p.locator("[data-mercuriale=references] button", { hasText: "Afficher" }).first().click();
     await p.locator("[data-mercuriale=references] button", { hasText: "Masquer" }).first().waitFor();
     await p.goto(BASE + "/alertes");
     await p.getByText("Tomates E2E : +28,8 %").waitFor();
-    await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();
+    await p
+      .getByText(/Plus de 20 % sur 90 jours/)
+      .first()
+      .waitFor();
     await shot(p, "20-alertes");
     // Retour au défaut du cahier des charges (champ vide = hériter).
     await p.goto(BASE + "/achats/reglages");
@@ -306,7 +357,10 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.click("button:has-text('Enregistrer les seuils')");
     await p.getByText("Seuils d'achat enregistrés").first().waitFor();
     await p.reload();
-    await p.locator('[data-purchase-control="organisation"] [data-origin="riseThresholdPct"]').getByText("(cahier des charges)").waitFor();
+    await p
+      .locator('[data-purchase-control="organisation"] [data-origin="riseThresholdPct"]')
+      .getByText("(cahier des charges)")
+      .waitFor();
     await p.goto(BASE + "/stocks/inventaires");
     await p.getByText("Coût moyen pondéré (CUMP)").click();
     await p.click("button:has-text('Enregistrer la méthode')");

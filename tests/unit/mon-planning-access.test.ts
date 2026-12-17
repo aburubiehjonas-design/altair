@@ -6,7 +6,13 @@ import { pathHidden } from "@/lib/modules/packs";
 
 const ctxFor = (parts: string[]) => {
   const a = accessForParts(parts);
-  return { userId: "u", organizationId: "o", role: a.role, establishmentIds: ["e"], permissions: effectivePermissions(a.role, a.added, a.removed) };
+  return {
+    userId: "u",
+    organizationId: "o",
+    role: a.role,
+    establishmentIds: ["e"],
+    permissions: effectivePermissions(a.role, a.added, a.removed),
+  };
 };
 
 describe("Application salarié « Mon planning » (v0.235)", () => {
@@ -14,7 +20,9 @@ describe("Application salarié « Mon planning » (v0.235)", () => {
     const a = accessForParts(["planning"]);
     expect(a.role).toBe("staff");
     expect([...a.permissions]).toEqual(["self.view"]);
-    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual(["planning"]);
+    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual([
+      "planning",
+    ]);
     expect(isPlanningOnly(ctxFor(["planning"]))).toBe(true);
   });
 
@@ -22,12 +30,16 @@ describe("Application salarié « Mon planning » (v0.235)", () => {
     const a = accessForParts(["planning", "haccp"]);
     expect(a.permissions.has("haccp.record")).toBe(true);
     expect(a.permissions.has("cash.count")).toBe(false);
-    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual(["planning", "haccp"]);
+    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual([
+      "planning",
+      "haccp",
+    ]);
     expect(isPlanningOnly(ctxFor(["planning", "haccp"]))).toBe(false);
   });
 
   it("les autres accès ne sont jamais enfermés dans l'application", () => {
-    for (const parts of [["espace"], ["espace", "haccp"], ["rh"], ["haccp"]]) expect(isPlanningOnly(ctxFor(parts))).toBe(false);
+    for (const parts of [["espace"], ["espace", "haccp"], ["rh"], ["haccp"]])
+      expect(isPlanningOnly(ctxFor(parts))).toBe(false);
     expect(isPlanningOnly({ userId: "u", organizationId: "o", role: "owner", establishmentIds: null })).toBe(false);
     expect(isPlanningOnly({ userId: "u", organizationId: "o", role: "staff", establishmentIds: null })).toBe(false);
   });

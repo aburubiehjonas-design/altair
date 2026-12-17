@@ -22,11 +22,41 @@ export type StarterStep = { key: StarterKey; label: string; href: string; done: 
 /** Les 5 étapes, dans l'ordre où les faire. `manager` : réservé au responsable HACCP (paramétrage). */
 export function starterSteps(f: StarterFacts, query = ""): StarterStep[] {
   return [
-    { key: "frigos", label: "Ajouter vos frigos", href: `/haccp/equipements${query}`, done: f.equipment > 0, manager: true },
-    { key: "nettoyage", label: "Créer le plan de nettoyage", href: `/haccp/nettoyage/plan${query}`, done: f.cleaningTasks > 0, manager: true },
-    { key: "formation", label: "Ajouter l'attestation hygiène", href: `/haccp/personnel${query}`, done: f.trained, manager: true },
-    { key: "tablette", label: "Relier une tablette", href: `/haccp/appareils${query}`, done: f.devices > 0, manager: true },
-    { key: "releve", label: "Faire le premier relevé", href: `/haccp/releves${query}`, done: f.readings > 0, manager: false },
+    {
+      key: "frigos",
+      label: "Ajouter vos frigos",
+      href: `/haccp/equipements${query}`,
+      done: f.equipment > 0,
+      manager: true,
+    },
+    {
+      key: "nettoyage",
+      label: "Créer le plan de nettoyage",
+      href: `/haccp/nettoyage/plan${query}`,
+      done: f.cleaningTasks > 0,
+      manager: true,
+    },
+    {
+      key: "formation",
+      label: "Ajouter l'attestation hygiène",
+      href: `/haccp/personnel${query}`,
+      done: f.trained,
+      manager: true,
+    },
+    {
+      key: "tablette",
+      label: "Relier une tablette",
+      href: `/haccp/appareils${query}`,
+      done: f.devices > 0,
+      manager: true,
+    },
+    {
+      key: "releve",
+      label: "Faire le premier relevé",
+      href: `/haccp/releves${query}`,
+      done: f.readings > 0,
+      manager: false,
+    },
   ];
 }
 

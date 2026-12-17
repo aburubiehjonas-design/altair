@@ -9,12 +9,16 @@ import { QUALITY_AXES, QUALITY_EVALUATIONS, qualityScore } from "@/lib/platform/
 
 /** Accueil développeur (lot 5 de l'audit du code, v0.485) : documentation rangée, liens valides, carte du code. */
 describe("documentation du dépôt", () => {
-  const mdFiles = execSync("git ls-files '*.md'", { encoding: "utf8" }).trim().split("\n").filter((f) => !f.startsWith("node_modules/"));
+  const mdFiles = execSync("git ls-files '*.md'", { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .filter((f) => !f.startsWith("node_modules/"));
 
   it("la racine garde au plus 16 documents (le reste est rangé dans docs/)", () => {
     const root = readdirSync(".").filter((f) => f.endsWith(".md"));
     expect(root.length).toBeLessThanOrEqual(16);
-    for (const f of ["README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "CLAUDE.md", "CHANGELOG.md"]) expect(root).toContain(f);
+    for (const f of ["README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "CLAUDE.md", "CHANGELOG.md"])
+      expect(root).toContain(f);
   });
 
   it("chaque lien relatif vers un document Markdown mène à un fichier existant", () => {
@@ -35,12 +39,22 @@ describe("documentation du dépôt", () => {
 
 describe("carte du code", () => {
   it("mesure les signaux de qualité d'un fichier", () => {
-    const s = codeSignals(["const a: any = 1;", "// eslint-disable-next-line x -- raison", "// eslint-disable-next-line y", "// TODO plus tard", "x".repeat(201)].join("\n"));
+    const s = codeSignals(
+      [
+        "const a: any = 1;",
+        "// eslint-disable-next-line x -- raison",
+        "// eslint-disable-next-line y",
+        "// TODO plus tard",
+        "x".repeat(201),
+      ].join("\n"),
+    );
     expect(s).toEqual({ any: 1, tsIgnore: 0, eslintDisable: 2, eslintDisableWithoutReason: 1, todo: 1, longLines: 1 });
   });
 
   it("compte les cas de test et lit le titre d'un document", () => {
-    expect(countTestCases(`it("a", () => {});\n  test("b", () => {});\nit.each([1, 2])("c %s", () => {});\nsplit("x")`)).toBe(3);
+    expect(
+      countTestCases(`it("a", () => {});\n  test("b", () => {});\nit.each([1, 2])("c %s", () => {});\nsplit("x")`),
+    ).toBe(3);
     expect(markdownTitle("intro\n# Titre du document\n## Sous-titre", "x.md")).toBe("Titre du document");
     expect(markdownTitle("sans titre", "x.md")).toBe("x.md");
   });
@@ -49,10 +63,23 @@ describe("carte du code", () => {
     const map = buildCodeMap(process.cwd(), new Date("2026-12-15T12:00:00Z"));
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
     expect(map.version).toBe(pkg.version);
-    expect(map.areas.map((a) => a.key)).toEqual(["ecrans", "public", "composants", "services", "base", "bibliotheques", "tests", "outils", "migrations", "docs"]);
+    expect(map.areas.map((a) => a.key)).toEqual([
+      "ecrans",
+      "public",
+      "composants",
+      "services",
+      "base",
+      "bibliotheques",
+      "tests",
+      "outils",
+      "migrations",
+      "docs",
+    ]);
     expect(map.areas.every((a) => a.files > 0 && a.lines > 0)).toBe(true);
     expect(map.modules.some((m) => m.path === "/plateforme" && m.pages > 0)).toBe(true);
-    expect(map.docs.map((d) => d.path)).toEqual(expect.arrayContaining(["README.md", "CONTRIBUTING.md", "docs/exploitation/RUNBOOK.md"]));
+    expect(map.docs.map((d) => d.path)).toEqual(
+      expect.arrayContaining(["README.md", "CONTRIBUTING.md", "docs/exploitation/RUNBOOK.md"]),
+    );
     expect(map.measures.services).toBeGreaterThan(100);
     expect(map.measures.testCases).toBeGreaterThan(1000);
     expect(map.measures.tsIgnore).toBe(0);

@@ -14,7 +14,9 @@ describe("dates de livraison possibles (v0.260)", () => {
     expect(isDeliverable("2026-12-11", "2026-12-07", "21:30", r)).toBe(true);
   });
   it("délai de 2 jours : « A pour B »", () => {
-    expect(orderForDeliveryLabel({ deliveryDays: [2, 5], cutoff: null, leadTimeDays: 2 })).toBe("dim. pour mar. · mer. pour ven.");
+    expect(orderForDeliveryLabel({ deliveryDays: [2, 5], cutoff: null, leadTimeDays: 2 })).toBe(
+      "dim. pour mar. · mer. pour ven.",
+    );
     expect(orderForDeliveryLabel({ deliveryDays: [], cutoff: null, leadTimeDays: null })).toBeNull();
   });
   it("calendrier des 14 prochains jours", () => {
@@ -23,7 +25,11 @@ describe("dates de livraison possibles (v0.260)", () => {
     expect(c.filter((d) => d.ok).map((d) => d.date)).toEqual(["2026-12-08", "2026-12-11", "2026-12-15", "2026-12-18"]);
   });
   it("fournisseur sans rythme : toute date à partir de demain", () => {
-    expect(isDeliverable("2026-12-08", "2026-12-07", "23:00", { deliveryDays: [], cutoff: null, leadTimeDays: null })).toBe(true);
-    expect(isDeliverable("2026-12-07", "2026-12-07", "08:00", { deliveryDays: [], cutoff: null, leadTimeDays: null })).toBe(false);
+    expect(
+      isDeliverable("2026-12-08", "2026-12-07", "23:00", { deliveryDays: [], cutoff: null, leadTimeDays: null }),
+    ).toBe(true);
+    expect(
+      isDeliverable("2026-12-07", "2026-12-07", "08:00", { deliveryDays: [], cutoff: null, leadTimeDays: null }),
+    ).toBe(false);
   });
 });

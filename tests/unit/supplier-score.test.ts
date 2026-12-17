@@ -25,7 +25,10 @@ describe("Note automatique des fournisseurs", () => {
         { quantity: "5", receivedQuantity: "5", unitPriceHt: "3", receivedUnitPriceHt: "3.20" }, // prix relevé
         { quantity: "5", receivedQuantity: "5", unitPriceHt: "3", receivedUnitPriceHt: null },
       ],
-      prices: [{ first: "10", last: "10.50" }, { first: "10", last: "10.51" }],
+      prices: [
+        { first: "10", last: "10.50" },
+        { first: "10", last: "10.51" },
+      ],
       disputes: 1,
     });
     expect(r.criteria.punctuality).toMatchObject({ good: 1, total: 3 });
@@ -38,8 +41,23 @@ describe("Note automatique des fournisseurs", () => {
   });
 
   it("factures seules : note sur la stabilité des prix ; tolérance de réception respectée", () => {
-    expect(scoreSupplier({ ...base, orders: [], lines: [], prices: [{ first: "4", last: "4" }], disputes: 0 }).score!.toString()).toBe("5");
-    const r = scoreSupplier({ ...base, tolerancePct: "5", orders: [], lines: [{ quantity: "100", receivedQuantity: "96", unitPriceHt: "1", receivedUnitPriceHt: null }], prices: [], disputes: 0 });
+    expect(
+      scoreSupplier({
+        ...base,
+        orders: [],
+        lines: [],
+        prices: [{ first: "4", last: "4" }],
+        disputes: 0,
+      }).score!.toString(),
+    ).toBe("5");
+    const r = scoreSupplier({
+      ...base,
+      tolerancePct: "5",
+      orders: [],
+      lines: [{ quantity: "100", receivedQuantity: "96", unitPriceHt: "1", receivedUnitPriceHt: null }],
+      prices: [],
+      disputes: 0,
+    });
     expect(r.criteria.conformity.good).toBe(1);
   });
 });

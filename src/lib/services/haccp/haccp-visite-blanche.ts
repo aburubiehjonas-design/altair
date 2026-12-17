@@ -1,0 +1,94 @@
+/**
+ * Visite blanche HACCP (v0.384) : rassemble ce que l'établissement a déjà enregistré (30 derniers jours, aujourd'hui exclu)
+ * et le passe à la grille de `src/lib/haccp/visite-blanche.ts`. Lecture seule : rien n'est enregistré, rien n'est envoyé.
+ */
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { visiteBlanche, type Completion, type VisiteInput, type VisiteResult } from "@/lib/haccp/visite-blanche";
+import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { haccpDailyGrid, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
+import { routineStats } from "@/lib/services/haccp/haccp-routines";
+import { traceStats } from "@/lib/services/haccp/haccp-trace";
+import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import { openCorrectiveCount } from "@/lib/services/haccp/haccp-corrective";
+import { pestOverview } from "@/lib/services/haccp/pest-control";
+import { labOverview } from "@/lib/services/haccp/lab-sampling";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+export const VISITE_WINDOW_DAYS = 30;
+
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const ageDays = (last: Date | null, now: Date) =>
+  last ? Math.max(0, Math.floor((now.getTime() - last.getTime()) / 86_400_000)) : null;
+
+/** Fait sur attendu d'un module, jours ouverts seulement ; null si aucun jour n'avait d'objectif. */
+export function completionOf(grid: DailyGrid, module: DailyModule): Completion | null {
+  const row = grid.rows.find((r) => r.module === module);
+  if (!row) return null;
+  const c: Completion = { done: 0, expected: 0, missedDays: 0 };
+  let any = false;
+  grid.days.forEach((d, i) => {
+    const cell = row.cells[i];
+    if (!d.open || !cell || !cell.expected) return;
+    any = true;
+    c.expected += cell.expected;
+    c.done += Math.min(cell.done, cell.expected);
+    if (cell.done < cell.expected) c.missedDays += 1;
+  });
+  return any ? c : null;
+}
+
+export type VisiteBlancheReport = VisiteResult & { from: string; to: string; computedAt: Date };
+
+export async function haccpVisiteBlanche(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<VisiteBlancheReport> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const yesterday = addDays(parisDay(now), -1);
+  const [grid, [board], routines, traces, opened, corrective, pest, lab] = await Promise.all([
+    haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
+    haccpDashboard(ctx, [establishmentId], now, dbx),
+    routineStats(ctx, establishmentId, now, dbx),
+    traceStats(ctx, establishmentId, now, dbx),
+    openedProductsWatch(ctx, establishmentId, now, dbx),
+    openCorrectiveCount(ctx, establishmentId, dbx),
+    pestOverview(ctx, establishmentId, now, dbx),
+    labOverview(ctx, establishmentId, now, dbx),
+  ]);
+  const zero: Completion = { done: 0, expected: 0, missedDays: 0 };
+  const lastPest = pest.visits.find((v) => !v.cancelledAt) ?? null;
+  const input: VisiteInput = {
+    windowDays: VISITE_WINDOW_DAYS,
+    equipment: board?.today.equipment ?? 0,
+    temperatures: completionOf(grid, "temperatures") ?? zero,
+    receptionsExpected: completionOf(grid, "receptions"),
+    receptionsTotal: board?.receptions.total ?? 0,
+    receptionLastDays: ageDays(board?.receptions.last ?? null, now),
+    cleaningTasks: routines.cleaning.tasks,
+    cleaning: completionOf(grid, "nettoyage") ?? zero,
+    checklistTemplates: routines.checklists.templates,
+    checklists: completionOf(grid, "checklists") ?? zero,
+    fryers: routines.oils.fryers,
+    oilLastDays: ageDays(routines.oils.last, now),
+    traceLastDays: ageDays(traces.traces.last, now),
+    openedExpired: opened.filter((o) => o.status === "depassee").length,
+    coolingLate: traces.cooling.late,
+    productTempsInProgress: traces.productTemps.inProgress,
+    correctiveOpen: corrective.open,
+    correctiveOldestDays: ageDays(corrective.oldest, now),
+    pest: {
+      contract: !!pest.contract,
+      contractExpired: pest.contractExpired,
+      late: pest.late,
+      lastActivity: lastPest?.activity ?? null,
+    },
+    lab: { contract: !!lab.contract, late: lab.late, nonConform12m: lab.nonConform },
+  };
+  return { ...visiteBlanche(input, `?e=${establishmentId}`), from: grid.days[0]!.day, to: yesterday, computedAt: now };
+}

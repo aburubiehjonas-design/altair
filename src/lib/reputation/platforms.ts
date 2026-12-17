@@ -29,11 +29,41 @@ export type RatingPlatform = {
 };
 
 export const RATING_PLATFORMS: readonly RatingPlatform[] = [
-  { code: "google", label: "Google", manageUrl: "https://business.google.com/reviews", qr: true, reviewHint: "https://g.page/r/…/review" },
-  { code: "tripadvisor", label: "Tripadvisor", manageUrl: "https://www.tripadvisor.fr/Owners", qr: true, reviewHint: "https://www.tripadvisor.fr/UserReviewEdit-…" },
-  { code: "thefork", label: "TheFork", manageUrl: "https://manager.thefork.com", qr: false, qrWhy: "Avis réservés aux clients qui ont réservé par TheFork." },
-  { code: "facebook", label: "Facebook", manageUrl: "https://business.facebook.com", qr: true, reviewHint: "https://www.facebook.com/…/reviews" },
-  { code: "yelp", label: "Yelp", manageUrl: "https://biz.yelp.fr", qr: false, qrWhy: "Yelp interdit de demander des avis." },
+  {
+    code: "google",
+    label: "Google",
+    manageUrl: "https://business.google.com/reviews",
+    qr: true,
+    reviewHint: "https://g.page/r/…/review",
+  },
+  {
+    code: "tripadvisor",
+    label: "Tripadvisor",
+    manageUrl: "https://www.tripadvisor.fr/Owners",
+    qr: true,
+    reviewHint: "https://www.tripadvisor.fr/UserReviewEdit-…",
+  },
+  {
+    code: "thefork",
+    label: "TheFork",
+    manageUrl: "https://manager.thefork.com",
+    qr: false,
+    qrWhy: "Avis réservés aux clients qui ont réservé par TheFork.",
+  },
+  {
+    code: "facebook",
+    label: "Facebook",
+    manageUrl: "https://business.facebook.com",
+    qr: true,
+    reviewHint: "https://www.facebook.com/…/reviews",
+  },
+  {
+    code: "yelp",
+    label: "Yelp",
+    manageUrl: "https://biz.yelp.fr",
+    qr: false,
+    qrWhy: "Yelp interdit de demander des avis.",
+  },
 ] as const;
 export const isPlatform = (c: string): c is PlatformCode => RATING_PLATFORMS.some((p) => p.code === c);
 export const platformOf = (c: string) => RATING_PLATFORMS.find((p) => p.code === c) ?? null;
@@ -48,7 +78,10 @@ export const STALE_DAYS = 7;
 
 /** « 4,5 », « 4.5 », « 4 » ou « 4,52 » → « 4.5 » (une décimale), entre 1 et 5 ; null si invalide. Pas de nombre à virgule flottante. */
 export function parseRating(raw: string): string | null {
-  const s = raw.trim().replace(",", ".").replace(/\s*(\/\s*5|★)\s*$/, "");
+  const s = raw
+    .trim()
+    .replace(",", ".")
+    .replace(/\s*(\/\s*5|★)\s*$/, "");
   if (!/^\d(\.\d+)?$/.test(s)) return null;
   const v = new D(s).toDecimalPlaces(1);
   return v.gte(1) && v.lte(5) ? v.toFixed(1) : null;
@@ -63,7 +96,8 @@ export function parseCount(raw: string): number | null | undefined {
 }
 
 /** Note lue chez Google (nombre JSON, ex. 4.6) → chaîne à une décimale, sans calcul en virgule flottante. */
-export const ratingFromApi = (n: number) => (Number.isFinite(n) && n >= 1 && n <= 5 ? new D(String(n)).toDecimalPlaces(1).toFixed(1) : null);
+export const ratingFromApi = (n: number) =>
+  Number.isFinite(n) && n >= 1 && n <= 5 ? new D(String(n)).toDecimalPlaces(1).toFixed(1) : null;
 
 export const frRating = (r: string) => r.replace(".", ",");
 
@@ -75,11 +109,15 @@ export function ratingDelta(now: string | null, before: string | null): string |
   return `${d.isPos() ? "+" : "−"}${d.abs().toFixed(1).replace(".", ",")}`;
 }
 
-export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
-export const isStale = (recordedOn: string | null, today: string, days = STALE_DAYS) => !recordedOn || daysBetween(recordedOn, today) > days;
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+export const isStale = (recordedOn: string | null, today: string, days = STALE_DAYS) =>
+  !recordedOn || daysBetween(recordedOn, today) > days;
 
 /** Note moyenne toutes plateformes, pondérée par le nombre d'avis (plateformes sans note ou sans nombre ignorées). */
-export function combinedRating(rows: { rating: string | null; count: number | null }[]): { rating: string; count: number; platforms: number } | null {
+export function combinedRating(
+  rows: { rating: string | null; count: number | null }[],
+): { rating: string; count: number; platforms: number } | null {
   const ok = rows.filter((r): r is { rating: string; count: number } => !!r.rating && r.count !== null && r.count > 0);
   if (!ok.length) return null;
   const count = ok.reduce((t, r) => t + r.count, 0);
@@ -87,7 +125,13 @@ export function combinedRating(rows: { rating: string | null; count: number | nu
   return { rating: sum.div(count).toDecimalPlaces(1).toFixed(1), count, platforms: ok.length };
 }
 
-export type QrCandidate = { code: PlatformCode; reviewUrl: string | null; inQr: boolean; count: number | null; rating: string | null };
+export type QrCandidate = {
+  code: PlatformCode;
+  reviewUrl: string | null;
+  inQr: boolean;
+  count: number | null;
+  rating: string | null;
+};
 
 /**
  * Plateforme où envoyer le client qui scanne le QR code : parmi celles qui l'acceptent, ont un lien « laisser un avis »
@@ -96,9 +140,12 @@ export type QrCandidate = { code: PlatformCode; reviewUrl: string | null; inQr: 
 export function pickQrPlatform(cands: QrCandidate[]): QrCandidate | null {
   const order = (c: PlatformCode) => RATING_PLATFORMS.findIndex((p) => p.code === c);
   const ok = cands.filter((c) => c.reviewUrl && c.inQr && platformOf(c.code)?.qr);
-  ok.sort((a, b) => (a.count ?? 0) - (b.count ?? 0)
-    || (a.rating && b.rating ? new D(a.rating).cmp(b.rating) : a.rating ? 1 : b.rating ? -1 : 0)
-    || order(a.code) - order(b.code));
+  ok.sort(
+    (a, b) =>
+      (a.count ?? 0) - (b.count ?? 0) ||
+      (a.rating && b.rating ? new D(a.rating).cmp(b.rating) : a.rating ? 1 : b.rating ? -1 : 0) ||
+      order(a.code) - order(b.code),
+  );
   return ok[0] ?? null;
 }
 

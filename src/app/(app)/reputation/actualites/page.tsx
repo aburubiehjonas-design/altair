@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
-import { accessState, googlePostQueue, listGooglePosts, publishReadiness } from "@/lib/services/google-posts";
+import { accessState, googlePostQueue, listGooglePosts, publishReadiness } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -14,37 +14,80 @@ import { approveGooglePostAction, cancelGooglePostAction } from "../actualites-a
 
 export const metadata: Metadata = { title: "Actualités Google" };
 export const dynamic = "force-dynamic";
-const small = "inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-8 lg:text-xs";
+const small =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-8 lg:text-xs";
 
 type Post = Awaited<ReturnType<typeof listGooglePosts>>[number];
 
 function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; showEst: boolean; today: string }) {
   const st = statusInfo(p.status);
   return (
-    <div className="rounded-xl border border-border bg-surface p-3 shadow-xs" data-gpost={p.id} data-gpost-status={p.status}>
+    <div
+      className="rounded-xl border border-border bg-surface p-3 shadow-xs"
+      data-gpost={p.id}
+      data-gpost-status={p.status}
+    >
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
-        <span className="block text-xs font-semibold">{frLongDay(p.day, today)} · {p.time}{showEst ? ` · ${p.establishmentName}` : ""}</span>
+        <span className="block text-xs font-semibold">
+          {frLongDay(p.day, today)} · {p.time}
+          {showEst ? ` · ${p.establishmentName}` : ""}
+        </span>
         <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
-        <span className="block text-xs text-muted">{TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}</span>
+        <span className="block text-xs text-muted">
+          {TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}
+        </span>
       </Link>
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         <Badge tone={st.tone}>{st.label}</Badge>
-        {p.generator === "ia" && <Badge tone="accent" title={p.rationale ?? undefined}>Proposée par l&apos;IA</Badge>}
-        {p.generator === "modele" && <Badge tone="neutral" title={p.rationale ?? undefined}>Modèle ALTAIR</Badge>}
-        {p.status === "planifie" && p.lastError && <Badge tone="neutral" title={p.lastError}>en attente d&apos;accès</Badge>}
+        {p.generator === "ia" && (
+          <Badge tone="accent" title={p.rationale ?? undefined}>
+            Proposée par l&apos;IA
+          </Badge>
+        )}
+        {p.generator === "modele" && (
+          <Badge tone="neutral" title={p.rationale ?? undefined}>
+            Modèle ALTAIR
+          </Badge>
+        )}
+        {p.status === "planifie" && p.lastError && (
+          <Badge tone="neutral" title={p.lastError}>
+            en attente d&apos;accès
+          </Badge>
+        )}
       </div>
-      {p.rationale && p.status === "brouillon" && <p className="mt-1 line-clamp-3 text-xs text-muted">Pourquoi : {p.rationale}</p>}
+      {p.rationale && p.status === "brouillon" && (
+        <p className="mt-1 line-clamp-3 text-xs text-muted">Pourquoi : {p.rationale}</p>
+      )}
       {manage && p.status === "brouillon" && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <ActionForm action={approveGooglePostAction} hidden={{ id: p.id }} submit="Valider" pending="…" buttonClass={small} className="space-y-0" />
-          <ActionForm action={cancelGooglePostAction} hidden={{ id: p.id }} submit="Écarter" pending="…" confirm="Écarter cette actualité ?" buttonClass={`${small} text-danger`} className="space-y-0" />
+          <ActionForm
+            action={approveGooglePostAction}
+            hidden={{ id: p.id }}
+            submit="Valider"
+            pending="…"
+            buttonClass={small}
+            className="space-y-0"
+          />
+          <ActionForm
+            action={cancelGooglePostAction}
+            hidden={{ id: p.id }}
+            submit="Écarter"
+            pending="…"
+            confirm="Écarter cette actualité ?"
+            buttonClass={`${small} text-danger`}
+            className="space-y-0"
+          />
         </div>
       )}
     </div>
   );
 }
 
-export default async function GooglePostsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function GooglePostsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
@@ -55,58 +98,135 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
   const [posts, queue, states] = await Promise.all([
     listGooglePosts(s.ctx, scope.establishmentIds, today, days[13]!),
     googlePostQueue(s.ctx, scope.establishmentIds),
-    Promise.all(scope.establishmentIds.map(async (id) => ({ id, name: scope.establishments.find((e) => e.id === id)?.name ?? "", r: publishReadiness(await accessState(s.ctx.organizationId, id)) }))),
+    Promise.all(
+      scope.establishmentIds.map(async (id) => ({
+        id,
+        name: scope.establishments.find((e) => e.id === id)?.name ?? "",
+        r: publishReadiness(await accessState(s.ctx.organizationId, id)),
+      })),
+    ),
   ]);
   const showEst = scope.establishmentIds.length > 1;
   const blocking = states.filter((x) => !x.r.ready);
-  const published = (await listGooglePosts(s.ctx, scope.establishmentIds, addDaysIso(today, -30), addDaysIso(today, -1))).filter((p) => p.status === "publie").reverse();
+  const published = (
+    await listGooglePosts(s.ctx, scope.establishmentIds, addDaysIso(today, -30), addDaysIso(today, -1))
+  )
+    .filter((p) => p.status === "publie")
+    .reverse();
   const toApprove = queue.filter((p) => p.status === "brouillon");
   const problems = queue.filter((p) => p.status !== "brouillon");
   return (
     <>
-      <PageHeader eyebrow="Marketing · Google" title="Actualités Google"
+      <PageHeader
+        eyebrow="Marketing · Google"
+        title="Actualités Google"
         description="Des actualités publiées sur votre fiche Google aux jours choisis : ALTAIR les prépare à partir de vos vraies données (menu du jour, événements, fermetures, plats les plus vendus, moments de l'année, beaux avis), vous relisez et validez, ou vous laissez partir automatiquement."
-        actions={manage ? (
-          <div className="flex flex-wrap gap-2">
-            <Link href="/reputation/actualites/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Écrire une actualité</Link>
-            <Link href="/reputation/actualites/reglages" className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"><Settings className="h-4 w-4" aria-hidden />Rythme et publication</Link>
-          </div>
-        ) : undefined} />
+        actions={
+          manage ? (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/reputation/actualites/nouvelle"
+                className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Écrire une actualité
+              </Link>
+              <Link
+                href="/reputation/actualites/reglages"
+                className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"
+              >
+                <Settings className="h-4 w-4" aria-hidden />
+                Rythme et publication
+              </Link>
+            </div>
+          ) : undefined
+        }
+      />
       <div className="mb-4 space-y-2" data-gpost-access>
-        {blocking.length === 0
-          ? <Alert tone="success" title={states[0]?.r.text ?? "Google relié."} />
-          : blocking.map((x) => (
-            <Alert key={x.id} tone={x.r.code === "demo" ? "demo" : "warning"} title={`${showEst ? `${x.name} : ` : ""}${x.r.text}`}>
-              {x.r.href && <Link href={x.r.href} className="underline">{x.r.code === "account" ? "Comptes à relier" : x.r.code === "stop" ? "Automatisations" : "Connexion Google"}</Link>}
+        {blocking.length === 0 ? (
+          <Alert tone="success" title={states[0]?.r.text ?? "Google relié."} />
+        ) : (
+          blocking.map((x) => (
+            <Alert
+              key={x.id}
+              tone={x.r.code === "demo" ? "demo" : "warning"}
+              title={`${showEst ? `${x.name} : ` : ""}${x.r.text}`}
+            >
+              {x.r.href && (
+                <Link href={x.r.href} className="underline">
+                  {x.r.code === "account"
+                    ? "Comptes à relier"
+                    : x.r.code === "stop"
+                      ? "Automatisations"
+                      : "Connexion Google"}
+                </Link>
+              )}
             </Alert>
-          ))}
+          ))
+        )}
       </div>
       {toApprove.length > 0 && (
         <Card className="mb-4" data-gpost-to-approve>
-          <CardTitle hint="Préparées par ALTAIR : rien ne part sans votre accord (sauf publication automatique activée).">À valider ({toApprove.length})</CardTitle>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{toApprove.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div>
+          <CardTitle hint="Préparées par ALTAIR : rien ne part sans votre accord (sauf publication automatique activée).">
+            À valider ({toApprove.length})
+          </CardTitle>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {toApprove.map((p) => (
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+            ))}
+          </div>
         </Card>
       )}
       {problems.length > 0 && (
         <Card className="mb-4" data-gpost-problems>
-          <CardTitle hint="Rien n'est publié tant qu'elles ne sont pas corrigées ou relancées.">En échec ou bloquées ({problems.length})</CardTitle>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{problems.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div>
+          <CardTitle hint="Rien n'est publié tant qu'elles ne sont pas corrigées ou relancées.">
+            En échec ou bloquées ({problems.length})
+          </CardTitle>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {problems.map((p) => (
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+            ))}
+          </div>
         </Card>
       )}
       <h2 className="mb-3 text-lead font-bold tracking-[-0.02em] text-fg">Les 14 prochains jours</h2>
       {posts.length === 0 ? (
-        <EmptyState title="Aucune actualité prévue"
-          action={manage ? <Link href="/reputation/actualites/reglages" className="text-sm text-accent hover:underline">Choisir le rythme des actualités</Link> : undefined}>
-          Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant, avec l&apos;IA si elle est activée, sinon avec ses modèles.
+        <EmptyState
+          title="Aucune actualité prévue"
+          action={
+            manage ? (
+              <Link href="/reputation/actualites/reglages" className="text-sm text-accent hover:underline">
+                Choisir le rythme des actualités
+              </Link>
+            ) : undefined
+          }
+        >
+          Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant, avec
+          l&apos;IA si elle est activée, sinon avec ses modèles.
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-gpost-calendar>
+        <div
+          className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          data-gpost-calendar
+        >
           {days.map((d) => {
             const list = posts.filter((p) => p.day === d);
             return (
-              <section key={d} className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
+              <section
+                key={d}
+                className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`}
+                aria-label={frLongDay(d, today)}
+              >
                 <h3 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h3>
-                {list.length ? <div className="space-y-2">{list.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div> : <p className="text-xs text-muted">—</p>}
+                {list.length ? (
+                  <div className="space-y-2">
+                    {list.map((p) => (
+                      <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted">—</p>
+                )}
               </section>
             );
           })}
@@ -115,9 +235,16 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
       {published.length > 0 && (
         <Card className="mt-6">
           <CardTitle>Publiées ces 30 derniers jours ({published.length})</CardTitle>
-          <ul className="space-y-1 text-sm">{published.map((p) => (
-            <li key={p.id}><Link href={`/reputation/actualites/${p.id}`} className="hover:text-accent">{frLongDay(p.day, today)} · {p.summary.slice(0, 90)}{p.summary.length > 90 ? "…" : ""}</Link></li>
-          ))}</ul>
+          <ul className="space-y-1 text-sm">
+            {published.map((p) => (
+              <li key={p.id}>
+                <Link href={`/reputation/actualites/${p.id}`} className="hover:text-accent">
+                  {frLongDay(p.day, today)} · {p.summary.slice(0, 90)}
+                  {p.summary.length > 90 ? "…" : ""}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </>

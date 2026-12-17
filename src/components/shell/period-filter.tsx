@@ -9,53 +9,108 @@ import { todayParis } from "@/lib/web/scope";
  * (UX-23, « Appliquer » ne reste que sans JavaScript), pastilles de période en un geste et période écrite en toutes
  * lettres (UX-24 : l'affichage des champs date dépend du navigateur).
  */
-export function ScopeFilter({ establishments, selected, from, to, allowAll = true, action, hidden, compare }: {
-  establishments: { id: string; name: string }[]; selected: string; from: string; to: string; allowAll?: boolean; action: string;
+export function ScopeFilter({
+  establishments,
+  selected,
+  from,
+  to,
+  allowAll = true,
+  action,
+  hidden,
+  compare,
+}: {
+  establishments: { id: string; name: string }[];
+  selected: string;
+  from: string;
+  to: string;
+  allowAll?: boolean;
+  action: string;
   /** Paramètres conservés quand on change de période (ex. module ou recherche affichés). */
   hidden?: Record<string, string>;
   /** Choix « Comparer avec » dans le même filtre que les dates (v0.445, demande du porteur). */
   compare?: { name: string; value: string; options: { code: string; label: string }[] };
 }) {
   const chipHref = (f: string, t: string) => {
-    const q = new URLSearchParams({ ...(hidden ?? {}), e: selected, from: f, to: t, ...(compare ? { [compare.name]: compare.value } : {}) });
+    const q = new URLSearchParams({
+      ...(hidden ?? {}),
+      e: selected,
+      from: f,
+      to: t,
+      ...(compare ? { [compare.name]: compare.value } : {}),
+    });
     return `${action}?${q}`;
   };
   const words = periodInWords(from, to);
   return (
-    <form method="get" action={action} className="flex flex-wrap items-end gap-2" aria-label="Filtrer la période et l'établissement">
+    <form
+      method="get"
+      action={action}
+      className="flex flex-wrap items-end gap-2"
+      aria-label="Filtrer la période et l'établissement"
+    >
       <SubmitOnChange />
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div>
-        <label htmlFor="f-e" className="mb-1 block text-xs text-muted">Établissement</label>
+        <label htmlFor="f-e" className="mb-1 block text-xs text-muted">
+          Établissement
+        </label>
         <Select id="f-e" name="e" defaultValue={selected} className="h-9 min-w-48 text-meta">
           {allowAll && establishments.length > 1 && <option value="all">Tous les établissements (groupe)</option>}
-          {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          {establishments.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
         </Select>
       </div>
       <div>
-        <label htmlFor="f-from" className="mb-1 block text-xs text-muted">Du</label>
+        <label htmlFor="f-from" className="mb-1 block text-xs text-muted">
+          Du
+        </label>
         <Input id="f-from" type="date" name="from" defaultValue={from} className="h-9 text-meta" required />
       </div>
       <div>
-        <label htmlFor="f-to" className="mb-1 block text-xs text-muted">Au</label>
+        <label htmlFor="f-to" className="mb-1 block text-xs text-muted">
+          Au
+        </label>
         <Input id="f-to" type="date" name="to" defaultValue={to} className="h-9 text-meta" required />
       </div>
       {compare && (
         <div>
-          <label htmlFor="f-cmp" className="mb-1 block text-xs text-muted">Comparer avec</label>
+          <label htmlFor="f-cmp" className="mb-1 block text-xs text-muted">
+            Comparer avec
+          </label>
           <Select id="f-cmp" name={compare.name} defaultValue={compare.value} className="h-9 min-w-44 text-meta">
-            {compare.options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+            {compare.options.map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.label}
+              </option>
+            ))}
           </Select>
         </div>
       )}
-      <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
+      <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>
+        Appliquer
+      </button>
       <div className="flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
         {periodChips(todayParis()).map((c) => {
           const on = c.from === from && c.to === to;
-          return <Link key={c.code} href={chipHref(c.from, c.to)} aria-current={on ? "true" : undefined}
-            className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium pointer-coarse:min-h-11 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}>{c.label}</Link>;
+          return (
+            <Link
+              key={c.code}
+              href={chipHref(c.from, c.to)}
+              aria-current={on ? "true" : undefined}
+              className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium pointer-coarse:min-h-11 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}
+            >
+              {c.label}
+            </Link>
+          );
         })}
-        {words && <span className="ml-1 text-xs text-muted" data-period-words>{words.charAt(0).toUpperCase() + words.slice(1)}</span>}
+        {words && (
+          <span className="ml-1 text-xs text-muted" data-period-words>
+            {words.charAt(0).toUpperCase() + words.slice(1)}
+          </span>
+        )}
       </div>
     </form>
   );

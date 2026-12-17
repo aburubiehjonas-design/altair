@@ -14,16 +14,33 @@ import { addMonths, daysBetween } from "@/lib/team/development";
  * titre listé par l'arrêté du 25 novembre 2011. Fiches agriculture.gouv.fr « Restauration : quelles obligations en matière
  * de formation à l'hygiène des aliments ? » et service-public F32189. Vérifié le 13/12/2026, à faire valider.
  */
-export const HYGIENE_TRAINING_SOURCE = "Code rural et de la pêche maritime, art. L233-4 (une personne formée par établissement) ; décret n° 2011-731 du 24/06/2011 et arrêté du 05/10/2011 (formation de 14 h) ; dispenses : arrêté du 25/11/2011 ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189. Vérifié le 13/12/2026, à faire valider.";
-export const HYGIENE_TRAINING_VALIDITY_NOTE = "Les textes ne fixent aucune durée de validité à cette formation (à faire valider). Le rappel de recyclage est votre choix : ALTAIR vous prévient à la date que vous fixez.";
+export const HYGIENE_TRAINING_SOURCE =
+  "Code rural et de la pêche maritime, art. L233-4 (une personne formée par établissement) ; décret n° 2011-731 du 24/06/2011 et arrêté du 05/10/2011 (formation de 14 h) ; dispenses : arrêté du 25/11/2011 ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189. Vérifié le 13/12/2026, à faire valider.";
+export const HYGIENE_TRAINING_VALIDITY_NOTE =
+  "Les textes ne fixent aucune durée de validité à cette formation (à faire valider). Le rappel de recyclage est votre choix : ALTAIR vous prévient à la date que vous fixez.";
 /** Au moins une personne formée par établissement (restauration commerciale). */
 export const HYGIENE_MIN_TRAINED = 1;
 
 /** Ce qui prouve la formation, enregistré comme formation « Hygiène alimentaire » du salarié (module Équipe). */
 export const HYGIENE_PROOFS = [
-  { code: "formation_14h", label: "Attestation de formation hygiène (14 h)", title: "Formation hygiène alimentaire en restauration commerciale (14 h)", hours: "14" },
-  { code: "diplome", label: "Diplôme ou titre qui dispense de la formation", title: "Dispense de formation hygiène : diplôme ou titre", hours: null },
-  { code: "experience", label: "3 ans d'expérience de gestionnaire ou d'exploitant", title: "Dispense de formation hygiène : 3 ans d'expérience", hours: null },
+  {
+    code: "formation_14h",
+    label: "Attestation de formation hygiène (14 h)",
+    title: "Formation hygiène alimentaire en restauration commerciale (14 h)",
+    hours: "14",
+  },
+  {
+    code: "diplome",
+    label: "Diplôme ou titre qui dispense de la formation",
+    title: "Dispense de formation hygiène : diplôme ou titre",
+    hours: null,
+  },
+  {
+    code: "experience",
+    label: "3 ans d'expérience de gestionnaire ou d'exploitant",
+    title: "Dispense de formation hygiène : 3 ans d'expérience",
+    hours: null,
+  },
 ] as const;
 export const hygieneProofOf = (code: string) => HYGIENE_PROOFS.find((p) => p.code === code) ?? HYGIENE_PROOFS[0];
 
@@ -58,11 +75,20 @@ export const HYGIENE_RULES_VERSION = "2026-12";
 export const HYGIENE_RULES: readonly { title: string; text: string }[] = [
   { title: "Tenue propre", text: "Tenue de travail propre, mise sur place. Je ne sors pas en tenue." },
   { title: "Cheveux couverts", text: "Coiffe ou charlotte sur tous les cheveux." },
-  { title: "Lavage des mains", text: "Savon 30 secondes, essuie-mains jetable. En arrivant, après les toilettes, une pause, les déchets, le cru, le téléphone, et entre deux tâches." },
+  {
+    title: "Lavage des mains",
+    text: "Savon 30 secondes, essuie-mains jetable. En arrivant, après les toilettes, une pause, les déchets, le cru, le téléphone, et entre deux tâches.",
+  },
   { title: "Pas de bijoux", text: "Ni bague, ni montre, ni bracelet. Ongles courts, sans vernis." },
   { title: "Gants", text: "Mains lavées avant. Je les change entre deux tâches." },
-  { title: "Malade : je préviens", text: "Diarrhée, vomissements, fièvre, plaie infectée : je le dis avant de travailler. Coupure : pansement de couleur et gant." },
-  { title: "Rien à la bouche", text: "Je ne mange pas, ne fume pas, ne vapote pas en cuisine. Téléphone hors du plan de travail." },
+  {
+    title: "Malade : je préviens",
+    text: "Diarrhée, vomissements, fièvre, plaie infectée : je le dis avant de travailler. Coupure : pansement de couleur et gant.",
+  },
+  {
+    title: "Rien à la bouche",
+    text: "Je ne mange pas, ne fume pas, ne vapote pas en cuisine. Téléphone hors du plan de travail.",
+  },
   { title: "Affaires au vestiaire", text: "Jamais en cuisine ni en réserve." },
 ];
 
@@ -74,34 +100,62 @@ export function hygieneRulesText(rules: readonly { title: string; text: string }
 /* ── Statut de l'établissement ────────────────────────────────────────── */
 
 export type StaffRow = {
-  employeeId: string; name: string; team: string;
+  employeeId: string;
+  name: string;
+  team: string;
   training: { id: string; title: string; doneOn: string | null; validUntil: string | null; hasFile: boolean } | null;
-  signedAt: Date | null; signedVersion: string | null;
+  signedAt: Date | null;
+  signedVersion: string | null;
 };
 
 export type PersonnelStatus = {
-  staff: number; trained: number; missingTraining: boolean;
+  staff: number;
+  trained: number;
+  missingTraining: boolean;
   /** Rappels de recyclage dépassés ou proches (formations encore valables au regard du texte). */
   renewals: { employeeId: string; name: string; validUntil: string; state: Exclude<HygieneTrainingState, "a_jour"> }[];
   /** Formations sans attestation (photo ou PDF) : à ajouter avant un contrôle. */
   withoutProof: number;
-  signed: number; toSign: { employeeId: string; name: string; resign: boolean }[];
+  signed: number;
+  toSign: { employeeId: string; name: string; resign: boolean }[];
   /** Feu de l'établissement : rouge s'il n'y a aucune personne formée, orange s'il reste quelque chose à faire. */
   tone: "success" | "warning" | "danger";
 };
 
-export function personnelStatus(rows: readonly StaffRow[], today: string, version = HYGIENE_RULES_VERSION): PersonnelStatus {
+export function personnelStatus(
+  rows: readonly StaffRow[],
+  today: string,
+  version = HYGIENE_RULES_VERSION,
+): PersonnelStatus {
   const trainedRows = rows.filter((r) => r.training);
   const renewals = trainedRows.flatMap((r) => {
     const st = hygieneTrainingState(r.training!.validUntil, today);
-    return st === "a_jour" ? [] : [{ employeeId: r.employeeId, name: r.name, validUntil: r.training!.validUntil!, state: st }];
+    return st === "a_jour"
+      ? []
+      : [{ employeeId: r.employeeId, name: r.name, validUntil: r.training!.validUntil!, state: st }];
   });
-  const toSign = rows.filter((r) => r.signedVersion !== version).map((r) => ({ employeeId: r.employeeId, name: r.name, resign: r.signedVersion !== null }));
+  const toSign = rows
+    .filter((r) => r.signedVersion !== version)
+    .map((r) => ({ employeeId: r.employeeId, name: r.name, resign: r.signedVersion !== null }));
   const missingTraining = rows.length > 0 && trainedRows.length < HYGIENE_MIN_TRAINED;
   const withoutProof = trainedRows.filter((r) => !r.training!.hasFile).length;
   // Aucun salarié : rien n'est prouvé non plus, c'est rouge (l'obligation porte sur l'effectif de l'établissement).
-  const tone = rows.length === 0 || missingTraining ? "danger" : renewals.length || toSign.length || withoutProof ? "warning" : "success";
-  return { staff: rows.length, trained: trainedRows.length, missingTraining: rows.length === 0 || missingTraining, renewals, withoutProof, signed: rows.length - toSign.length, toSign, tone };
+  const tone =
+    rows.length === 0 || missingTraining
+      ? "danger"
+      : renewals.length || toSign.length || withoutProof
+        ? "warning"
+        : "success";
+  return {
+    staff: rows.length,
+    trained: trainedRows.length,
+    missingTraining: rows.length === 0 || missingTraining,
+    renewals,
+    withoutProof,
+    signed: rows.length - toSign.length,
+    toSign,
+    tone,
+  };
 }
 
 /**

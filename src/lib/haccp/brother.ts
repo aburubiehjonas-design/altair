@@ -20,6 +20,11 @@ export function brotherPaperId(format: LabelFormat, roll: RollKind): string {
 
 /** Lien qui ouvre Smooth Print et imprime le PDF (les exemplaires sont déjà des pages du PDF : copies=1). */
 export function smoothPrintUrl(pdfUrl: string, format: LabelFormat, roll: RollKind): string {
-  const q = new URLSearchParams({ filename: pdfUrl, size: brotherPaperId(format, roll), copies: "1", printMode: "fit_to_page" });
+  const q = new URLSearchParams({
+    filename: pdfUrl,
+    size: brotherPaperId(format, roll),
+    copies: "1",
+    printMode: "fit_to_page",
+  });
   return `brotherwebprint://print?${q.toString()}`;
 }

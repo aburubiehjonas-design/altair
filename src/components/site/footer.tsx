@@ -9,16 +9,36 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
     { title: "Solutions", links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
-    { title: "Comparer", links: [PAGES.comparateur, PAGES.alternatives, ...ALT_LINKS, PAGES.calculateur, PAGES.pourquoi] },
-    { title: "ALTAIR", links: [PAGES.securite, PAGES.faq, { href: "/login", label: "Connexion" }, ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []), { href: "/mentions-legales", label: "Mentions légales" }, { href: "/cgu", label: "Conditions d'utilisation" }, { href: "/confidentialite", label: "Confidentialité" }] },
+    {
+      title: "Comparer",
+      links: [PAGES.comparateur, PAGES.alternatives, ...ALT_LINKS, PAGES.calculateur, PAGES.pourquoi],
+    },
+    {
+      title: "ALTAIR",
+      links: [
+        PAGES.securite,
+        PAGES.faq,
+        { href: "/login", label: "Connexion" },
+        ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []),
+        { href: "/mentions-legales", label: "Mentions légales" },
+        { href: "/cgu", label: "Conditions d'utilisation" },
+        { href: "/confidentialite", label: "Confidentialité" },
+      ],
+    },
   ];
   return (
     <footer className="ink st-night border-t border-white/10">
       <div className="st-wrap grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]">
         <div>
-          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block"><AltairWordmark /></Link>
-          <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">Un seul écosystème. Une seule interface. Zéro abonnement.</p>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60" data-brand-origin>{ALTAIR_ORIGIN}</p>
+          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block">
+            <AltairWordmark />
+          </Link>
+          <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">
+            Un seul écosystème. Une seule interface. Zéro abonnement.
+          </p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60" data-brand-origin>
+            {ALTAIR_ORIGIN}
+          </p>
           <StoreBadges tone="dark" className="mt-6 !justify-start" />
         </div>
         <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
@@ -26,14 +46,22 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
             <div key={c.title}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>
               <ul className="mt-4 space-y-2.5">
-                {c.links.map((l) => <li key={l.href}><Link href={l.href} className="text-sm text-white/75 hover:text-white">{l.label}</Link></li>)}
+                {c.links.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="text-sm text-white/75 hover:text-white">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
           ))}
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.</p>
+        <p className="st-wrap py-5 text-xs text-white/50">
+          {ALTAIR_COPYRIGHT} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.
+        </p>
       </div>
     </footer>
   );

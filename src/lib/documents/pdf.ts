@@ -13,35 +13,70 @@ export type Block =
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
-  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string;
+  | {
+      kind: "signatures";
+      left: string[];
+      right: string[];
+      leftImage?: Uint8Array | null;
+      rightImage?: Uint8Array | null;
+      /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string;
+      rightCaption?: string;
       /** v0.286 : tampon de la société à côté de la signature de l'employeur, et décalages choisis à l'écran (points). */
-      leftStamp?: { bytes: Uint8Array; mime: string } | null; rightStamp?: { bytes: Uint8Array; mime: string } | null;
-      leftOffset?: Offset; rightOffset?: Offset; leftStampOffset?: Offset; rightStampOffset?: Offset }
+      leftStamp?: { bytes: Uint8Array; mime: string } | null;
+      rightStamp?: { bytes: Uint8Array; mime: string } | null;
+      leftOffset?: Offset;
+      rightOffset?: Offset;
+      leftStampOffset?: Offset;
+      rightStampOffset?: Offset;
+    }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
   | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
-  | { kind: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: string[][]; size?: number };
+  | {
+      kind: "table";
+      columns: { label: string; width: number; align?: "left" | "right" }[];
+      rows: string[][];
+      size?: number;
+    };
 
 export type Offset = { dx: number; dy: number };
-export interface PdfMeta { title: string; author: string; subject?: string; footer?: string;
+export interface PdfMeta {
+  title: string;
+  author: string;
+  subject?: string;
+  footer?: string;
   /** v0.286 : paraphes en bas à droite de chaque page (contrats et avenants), ex. « J.D. · L.M. ». */
-  initials?: string }
+  initials?: string;
+}
 
 const A4 = { w: 595.28, h: 841.89 };
-const clampOff = (v: number | undefined, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(-max, Math.min(max, Math.round(v))) : 0);
+const clampOff = (v: number | undefined, max: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.max(-max, Math.min(max, Math.round(v))) : 0;
 const M = { top: 64, bottom: 64, left: 64, right: 64 };
 
 export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(meta.title); doc.setAuthor(meta.author); doc.setCreator("ALTAIR"); doc.setProducer("ALTAIR");
+  doc.setTitle(meta.title);
+  doc.setAuthor(meta.author);
+  doc.setCreator("ALTAIR");
+  doc.setProducer("ALTAIR");
   if (meta.subject) doc.setSubject(meta.subject);
-  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const reg = await doc.embedFont(StandardFonts.Helvetica),
+    bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
-  const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")].map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?")).join("");
+  const clean = (t: string) =>
+    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")]
+      .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?"))
+      .join("");
   const width = A4.w - M.left - M.right;
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
   let y = A4.h - M.top;
-  const ensure = (h: number) => { if (y - h < M.bottom) { page = doc.addPage([A4.w, A4.h]); y = A4.h - M.top; } };
+  const ensure = (h: number) => {
+    if (y - h < M.bottom) {
+      page = doc.addPage([A4.w, A4.h]);
+      y = A4.h - M.top;
+    }
+  };
   const wrap = (text: string, font: PDFFont, size: number, w = width) => {
     const lines: string[] = [];
     for (const raw of clean(text).split("\n")) {
@@ -49,7 +84,10 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
       for (const word of raw.split(/ +/)) {
         const tryLine = line ? `${line} ${word}` : word;
         if (font.widthOfTextAtSize(tryLine, size) <= w || !line) line = tryLine;
-        else { lines.push(line); line = word; }
+        else {
+          lines.push(line);
+          line = word;
+        }
       }
       lines.push(line);
     }
@@ -60,24 +98,57 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     for (const l of wrap(text, font, size)) {
       ensure(lh);
       const tw = font.widthOfTextAtSize(l, size);
-      const x = align === "center" ? M.left + (width - tw) / 2 : align === "right" ? M.left + width - tw : M.left + indent;
+      const x =
+        align === "center" ? M.left + (width - tw) / 2 : align === "right" ? M.left + width - tw : M.left + indent;
       page.drawText(l, { x, y: y - size, size, font, color: rgb(0.08, 0.08, 0.1) });
       y -= lh;
     }
   };
   for (const b of blocks) {
     switch (b.kind) {
-      case "title": y -= 6; draw(b.text.toUpperCase(), bold, 15, "center"); y -= 6; break;
-      case "subtitle": draw(b.text, reg, 10, "center"); y -= 8; break;
-      case "heading": ensure(40); y -= 8; draw(b.text, bold, 11); y -= 2; break;
-      case "para": draw(b.text, b.bold ? bold : reg, b.size ?? 10, b.align); y -= 5; break;
-      case "list": for (const it of b.items) { ensure(14); page.drawText("-", { x: M.left + 6, y: y - 10, size: 10, font: reg }); draw(it, reg, 10, "left", 16); } y -= 4; break;
-      case "space": y -= b.size ?? 12; break;
+      case "title":
+        y -= 6;
+        draw(b.text.toUpperCase(), bold, 15, "center");
+        y -= 6;
+        break;
+      case "subtitle":
+        draw(b.text, reg, 10, "center");
+        y -= 8;
+        break;
+      case "heading":
+        ensure(40);
+        y -= 8;
+        draw(b.text, bold, 11);
+        y -= 2;
+        break;
+      case "para":
+        draw(b.text, b.bold ? bold : reg, b.size ?? 10, b.align);
+        y -= 5;
+        break;
+      case "list":
+        for (const it of b.items) {
+          ensure(14);
+          page.drawText("-", { x: M.left + 6, y: y - 10, size: 10, font: reg });
+          draw(it, reg, 10, "left", 16);
+        }
+        y -= 4;
+        break;
+      case "space":
+        y -= b.size ?? 12;
+        break;
       case "table": {
-        const size = b.size ?? 7.5, lh = size * 1.3, pad = 3;
+        const size = b.size ?? 7.5,
+          lh = size * 1.3,
+          pad = 3;
         const total = b.columns.reduce((a, c) => a + c.width, 0);
-        const xs: number[] = []; let acc = M.left;
-        const ws = b.columns.map((c) => { xs.push(acc); const w = (c.width / total) * width; acc += w; return w; });
+        const xs: number[] = [];
+        let acc = M.left;
+        const ws = b.columns.map((c) => {
+          xs.push(acc);
+          const w = (c.width / total) * width;
+          acc += w;
+          return w;
+        });
         const row = (cells: string[], font: PDFFont, shade: boolean) => {
           const wrapped = b.columns.map((_, i) => wrap(cells[i] ?? "", font, size, ws[i]! - pad * 2));
           const h = Math.max(1, ...wrapped.map((l) => l.length)) * lh + pad * 2;
@@ -85,65 +156,130 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         };
         const paint = (r: ReturnType<typeof row>) => {
           if (r.shade) page.drawRectangle({ x: M.left, y: y - r.h, width, height: r.h, color: rgb(0.93, 0.93, 0.95) });
-          r.wrapped.forEach((lines, i) => lines.forEach((l, k) => {
-            const tw = r.font.widthOfTextAtSize(l, size);
-            const x = b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - tw : xs[i]! + pad;
-            page.drawText(l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
-          }));
+          r.wrapped.forEach((lines, i) =>
+            lines.forEach((l, k) => {
+              const tw = r.font.widthOfTextAtSize(l, size);
+              const x = b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - tw : xs[i]! + pad;
+              page.drawText(l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
+            }),
+          );
           y -= r.h;
-          page.drawLine({ start: { x: M.left, y }, end: { x: M.left + width, y }, thickness: 0.4, color: rgb(0.8, 0.8, 0.84) });
+          page.drawLine({
+            start: { x: M.left, y },
+            end: { x: M.left + width, y },
+            thickness: 0.4,
+            color: rgb(0.8, 0.8, 0.84),
+          });
         };
-        const head = row(b.columns.map((c) => c.label), bold, true);
-        ensure(head.h + lh * 2); paint(head);
+        const head = row(
+          b.columns.map((c) => c.label),
+          bold,
+          true,
+        );
+        ensure(head.h + lh * 2);
+        paint(head);
         for (const cells of b.rows) {
           const r = row(cells, reg, false);
-          if (y - r.h < M.bottom) { page = doc.addPage([A4.w, A4.h]); y = A4.h - M.top; paint(head); }
+          if (y - r.h < M.bottom) {
+            page = doc.addPage([A4.w, A4.h]);
+            y = A4.h - M.top;
+            paint(head);
+          }
           paint(r);
         }
-        y -= 8; break;
+        y -= 8;
+        break;
       }
       case "seal": {
-        const side = 78, pad = 8, textX = M.left + side + pad * 2, textW = width - side - pad * 3;
-        const lines = b.lines.flatMap((t, i) => wrap(t, i === 0 ? bold : reg, 8.5, textW).map((l) => ({ l, f: i === 0 ? bold : reg })));
+        const side = 78,
+          pad = 8,
+          textX = M.left + side + pad * 2,
+          textW = width - side - pad * 3;
+        const lines = b.lines.flatMap((t, i) =>
+          wrap(t, i === 0 ? bold : reg, 8.5, textW).map((l) => ({ l, f: i === 0 ? bold : reg })),
+        );
         const h = Math.max(side, lines.length * 12) + pad * 2;
         ensure(h + 6);
-        page.drawRectangle({ x: M.left, y: y - h, width, height: h, borderColor: rgb(0.6, 0.62, 0.68), borderWidth: 0.8 });
+        page.drawRectangle({
+          x: M.left,
+          y: y - h,
+          width,
+          height: h,
+          borderColor: rgb(0.6, 0.62, 0.68),
+          borderWidth: 0.8,
+        });
         const img = await doc.embedPng(b.qr);
         page.drawImage(img, { x: M.left + pad, y: y - pad - side, width: side, height: side });
-        lines.forEach(({ l, f }, i) => page.drawText(l, { x: textX, y: y - pad - 9 - i * 12, size: 8.5, font: f, color: rgb(0.08, 0.08, 0.1) }));
-        y -= h + 8; break;
+        lines.forEach(({ l, f }, i) =>
+          page.drawText(l, { x: textX, y: y - pad - 9 - i * 12, size: 8.5, font: f, color: rgb(0.08, 0.08, 0.1) }),
+        );
+        y -= h + 8;
+        break;
       }
       case "signatures": {
-        ensure(b.leftImage || b.rightImage ? 150 : 110); y -= 16;
-        const colW = width / 2 - 10, top = y;
+        ensure(b.leftImage || b.rightImage ? 150 : 110);
+        y -= 16;
+        const colW = width / 2 - 10,
+          top = y;
         const column = (items: string[], x: number) => {
           let cy = top - 10;
-          items.forEach((t, i) => { for (const l of wrap(t, i === 0 ? bold : reg, 10, colW)) { page.drawText(l, { x, y: cy, size: 10, font: i === 0 ? bold : reg }); cy -= 14; } });
+          items.forEach((t, i) => {
+            for (const l of wrap(t, i === 0 ? bold : reg, 10, colW)) {
+              page.drawText(l, { x, y: cy, size: 10, font: i === 0 ? bold : reg });
+              cy -= 14;
+            }
+          });
           return cy;
         };
-        const lb = column(b.left, M.left), rb = column(b.right, M.left + width / 2 + 10);
+        const lb = column(b.left, M.left),
+          rb = column(b.right, M.left + width / 2 + 10);
         const off = (o?: Offset) => ({ dx: clampOff(o?.dx, 120), dy: clampOff(o?.dy, 40) });
-        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number, caption?: string, o?: Offset) => {
+        const stamp = async (
+          png: Uint8Array | null | undefined,
+          x: number,
+          bottom: number,
+          caption?: string,
+          o?: Offset,
+        ) => {
           if (!png) return;
           const img = await doc.embedPng(png);
           const scale = Math.min(150 / img.width, 50 / img.height, 1);
           const { dx, dy } = off(o);
-          page.drawImage(img, { x: x + dx, y: bottom - 52 + (50 - img.height * scale) / 2 + dy, width: img.width * scale, height: img.height * scale });
-          if (caption) page.drawText(clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
+          page.drawImage(img, {
+            x: x + dx,
+            y: bottom - 52 + (50 - img.height * scale) / 2 + dy,
+            width: img.width * scale,
+            height: img.height * scale,
+          });
+          if (caption)
+            page.drawText(clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
         };
         // Tampon de la société : à droite de la signature par défaut, déplaçable.
-        const seal = async (s: { bytes: Uint8Array; mime: string } | null | undefined, x: number, bottom: number, o?: Offset) => {
+        const seal = async (
+          s: { bytes: Uint8Array; mime: string } | null | undefined,
+          x: number,
+          bottom: number,
+          o?: Offset,
+        ) => {
           if (!s) return;
           const img = s.mime === "image/jpeg" ? await doc.embedJpg(s.bytes) : await doc.embedPng(s.bytes);
           const scale = Math.min(110 / img.width, 60 / img.height, 1);
           const { dx, dy } = off(o);
-          page.drawImage(img, { x: x + 120 + dx, y: bottom - 62 + dy, width: img.width * scale, height: img.height * scale, opacity: 0.9 });
+          page.drawImage(img, {
+            x: x + 120 + dx,
+            y: bottom - 62 + dy,
+            width: img.width * scale,
+            height: img.height * scale,
+            opacity: 0.9,
+          });
         };
         await stamp(b.leftImage, M.left, lb + 6, b.leftCaption, b.leftOffset);
         await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6, b.rightCaption, b.rightOffset);
         await seal(b.leftStamp, M.left, lb + 6, b.leftStampOffset);
         await seal(b.rightStamp, M.left + width / 2 + 10 - 120 + (colW - 110), rb + 6, b.rightStampOffset);
-        y = Math.min(lb, rb) - ((b.leftImage && b.leftCaption) || (b.rightImage && b.rightCaption) || b.leftStamp || b.rightStamp ? 72 : 60);
+        y =
+          Math.min(lb, rb) -
+          ((b.leftImage && b.leftCaption) || (b.rightImage && b.rightCaption) || b.leftStamp || b.rightStamp ? 72 : 60);
         break;
       }
     }
@@ -154,7 +290,13 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     p.drawText(t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
     if (meta.initials) {
       const ini = clean(`Paraphes : ${meta.initials}`);
-      p.drawText(ini, { x: A4.w - M.right - bold.widthOfTextAtSize(ini, 8), y: 20, size: 8, font: bold, color: rgb(0.08, 0.08, 0.1) });
+      p.drawText(ini, {
+        x: A4.w - M.right - bold.widthOfTextAtSize(ini, 8),
+        y: 20,
+        size: 8,
+        font: bold,
+        color: rgb(0.08, 0.08, 0.1),
+      });
     }
   });
   return doc.save();

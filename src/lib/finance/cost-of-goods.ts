@@ -82,14 +82,21 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
  * Chaîne d'inventaires validés d'un établissement couvrant la fenêtre : I0 (dernier compté au plus tard la veille du début),
  * les inventaires intermédiaires, puis In (premier compté le dernier jour ou après). Un comptage vaut fin de journée.
  */
-export function inventoryChain(inventories: readonly InventorySnapshot[], period: Period): { chain: InventorySnapshot[]; reason: string } | { chain: null; reason: string } {
+export function inventoryChain(
+  inventories: readonly InventorySnapshot[],
+  period: Period,
+): { chain: InventorySnapshot[]; reason: string } | { chain: null; reason: string } {
   const sorted = [...inventories].sort((a, b) => (a.countDate < b.countDate ? -1 : a.countDate > b.countDate ? 1 : 0));
   const eve = addDays(period.from, -1);
   const before = sorted.filter((i) => i.countDate <= eve);
   const after = sorted.filter((i) => i.countDate >= period.to);
   const first = before[before.length - 1];
   const last = after[0];
-  if (!first && !last) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)} ni le ${fr(period.to)} ou après` };
+  if (!first && !last)
+    return {
+      chain: null,
+      reason: `aucun inventaire validé avant le ${fr(period.from)} ni le ${fr(period.to)} ou après`,
+    };
   if (!first) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)}` };
   if (!last) return { chain: null, reason: `aucun inventaire validé le ${fr(period.to)} ou après` };
   const inside = sorted.filter((i) => i.countDate > first.countDate && i.countDate < last.countDate);
@@ -98,8 +105,14 @@ export function inventoryChain(inventories: readonly InventorySnapshot[], period
 }
 
 const purchaseExpense = (p: CogsPurchaseInput): ExpenseInput => ({
-  id: p.invoiceId, source: p.source === "transfer" ? "stock_transfer" : p.source === "pennylane" ? "pennylane" : "purchase", establishmentId: p.establishmentId, category: p.category,
-  periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, status: p.source === "transfer" ? "estimated" : p.status,
+  id: p.invoiceId,
+  source: p.source === "transfer" ? "stock_transfer" : p.source === "pennylane" ? "pennylane" : "purchase",
+  establishmentId: p.establishmentId,
+  category: p.category,
+  periodStart: p.date,
+  periodEnd: p.date,
+  amountHt: p.amountHt,
+  status: p.source === "transfer" ? "estimated" : p.status,
 });
 const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";
 
@@ -124,11 +137,24 @@ export function costOfGoodsInputs(input: {
 
   for (const est of input.establishmentIds) {
     const purchases = input.purchases.filter((p) => p.establishmentId === est);
-    const found = inventoryChain(input.inventories.filter((i) => i.establishmentId === est), period);
+    const found = inventoryChain(
+      input.inventories.filter((i) => i.establishmentId === est),
+      period,
+    );
     if (!found.chain) {
       const used = purchases.filter((p) => inWindow(p.date));
       for (const p of used) expenses.push(purchaseExpense(p));
-      detail.push({ establishmentId: est, method: "purchases", reason: `Achats à la date de facture : ${found.reason}.`, inventories: [], segments: [], fallbackCategories: [], reliability: "medium", warnings: [], transferIds: [...new Set(used.filter(isTransfer).map((p) => p.invoiceId))] });
+      detail.push({
+        establishmentId: est,
+        method: "purchases",
+        reason: `Achats à la date de facture : ${found.reason}.`,
+        inventories: [],
+        segments: [],
+        fallbackCategories: [],
+        reliability: "medium",
+        warnings: [],
+        transferIds: [...new Set(used.filter(isTransfer).map((p) => p.invoiceId))],
+      });
       continue;
     }
     const transferIds = new Set<string>();
@@ -142,30 +168,55 @@ export function costOfGoodsInputs(input: {
         const label = COGS_CATEGORY_LABEL[category] ?? category;
         fallbackCategories.push({
           category,
-          reason: missingIn.length === chain.length
-            ? `${label} : achats à la date de facture (catégorie absente des inventaires)`
-            : `${label} : achats à la date de facture (catégorie absente de l'inventaire ${missingIn.map((i) => `du ${fr(i.countDate)}`).join(", ")})`,
+          reason:
+            missingIn.length === chain.length
+              ? `${label} : achats à la date de facture (catégorie absente des inventaires)`
+              : `${label} : achats à la date de facture (catégorie absente de l'inventaire ${missingIn.map((i) => `du ${fr(i.countDate)}`).join(", ")})`,
         });
         continue;
       }
       for (let k = 0; k + 1 < chain.length; k++) {
-        const a = chain[k]!, b = chain[k + 1]!;
+        const a = chain[k]!,
+          b = chain[k + 1]!;
         const inSeg = purchases.filter((p) => p.category === category && p.date > a.countDate && p.date <= b.countDate);
         const bought = Money.sum(inSeg.map((p) => Money.of(p.amountHt)));
         const moved = Money.sum(inSeg.filter(isTransfer).map((p) => Money.of(p.amountHt)));
         for (const p of inSeg) if (isTransfer(p)) transferIds.add(p.invoiceId);
-        const opening = Money.of(a.byCategory[category]!), closing = Money.of(b.byCategory[category]!);
+        const opening = Money.of(a.byCategory[category]!),
+          closing = Money.of(b.byCategory[category]!);
         const consumption = opening.add(bought).sub(closing);
         const seg: CogsSegment = {
-          establishmentId: est, category, openingId: a.id, closingId: b.id, openingDate: a.countDate, closingDate: b.countDate,
-          from: addDays(a.countDate, 1), to: b.countDate,
-          opening: opening.toStorage(), purchases: bought.toStorage(), transfers: moved.toStorage(), closing: closing.toStorage(), consumption: consumption.toStorage(),
+          establishmentId: est,
+          category,
+          openingId: a.id,
+          closingId: b.id,
+          openingDate: a.countDate,
+          closingDate: b.countDate,
+          from: addDays(a.countDate, 1),
+          to: b.countDate,
+          opening: opening.toStorage(),
+          purchases: bought.toStorage(),
+          transfers: moved.toStorage(),
+          closing: closing.toStorage(),
+          consumption: consumption.toStorage(),
         };
         segments.push(seg);
-        if (consumption.isNegative()) warnings.push(`Consommation négative (${COGS_CATEGORY_LABEL[category] ?? category}, du ${fr(seg.from)} au ${fr(seg.to)}) : vérifier les inventaires ou les avoirs.`);
+        if (consumption.isNegative())
+          warnings.push(
+            `Consommation négative (${COGS_CATEGORY_LABEL[category] ?? category}, du ${fr(seg.from)} au ${fr(seg.to)}) : vérifier les inventaires ou les avoirs.`,
+          );
         // Les transferts sont des faits datés : sortis de la consommation proratisée et comptés au jour du transfert,
         // pour que la sortie (A) et l'entrée (B) se compensent sur toute période, quelle que soit la méthode de chaque côté.
-        expenses.push({ id: `conso:${a.id}:${b.id}:${category}`, source: "consumption", establishmentId: est, category, periodStart: seg.from, periodEnd: seg.to, amountHt: consumption.sub(moved).toStorage(), status: "estimated" });
+        expenses.push({
+          id: `conso:${a.id}:${b.id}:${category}`,
+          source: "consumption",
+          establishmentId: est,
+          category,
+          periodStart: seg.from,
+          periodEnd: seg.to,
+          amountHt: consumption.sub(moved).toStorage(),
+          status: "estimated",
+        });
         for (const p of inSeg) if (isTransfer(p) && inWindow(p.date)) expenses.push(purchaseExpense(p));
       }
     }
@@ -183,7 +234,17 @@ export function costOfGoodsInputs(input: {
     const reason = !segments.length
       ? "Achats à la date de facture : ni les achats alimentaires ni les boissons ne figurent dans les inventaires."
       : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : ", proratisée aux jours de la période"}.`;
-    detail.push({ establishmentId: est, method, reason, inventories: chain.map((i) => ({ id: i.id, countDate: i.countDate })), segments, fallbackCategories, reliability, warnings, transferIds: [...transferIds] });
+    detail.push({
+      establishmentId: est,
+      method,
+      reason,
+      inventories: chain.map((i) => ({ id: i.id, countDate: i.countDate })),
+      segments,
+      fallbackCategories,
+      reliability,
+      warnings,
+      transferIds: [...transferIds],
+    });
   }
   return { expenses, detail };
 }

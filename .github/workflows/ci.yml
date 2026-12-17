@@ -110,6 +110,8 @@ jobs:
       - run: pnpm lint
       # Code mort (knip) : aucun fichier, export ou dépendance inutilisés (audit du code C-07).
       - run: pnpm lint:dead
+      # Format du code (Prettier, lot 4 de l'audit du code) : un fichier non formaté bloque la mise en ligne (`pnpm format`).
+      - run: pnpm format:check
       - name: Failles connues des dépendances de production (niveau élevé ou critique)
         run: pnpm audit --prod --audit-level high
       - uses: actions/cache@v4

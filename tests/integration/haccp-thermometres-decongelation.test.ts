@@ -1,14 +1,26 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createProduct } from "@/lib/services/products";
-import { labelChoices, labelsForPrint, listKitchenLabels, printKitchenLabel, saveShelfLife } from "@/lib/services/kitchen-labels";
-import { openedProductsWatch } from "@/lib/services/haccp-opened";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createProduct } from "@/lib/services/purchasing/products";
 import {
-  addThermometer, cancelThermometerCheck, listThermometerChecks, listThermometers, recordThermometerCheck, runThermometerReminders, thermometersDue,
-} from "@/lib/services/haccp-thermometers";
-import { haccpDossier } from "@/lib/services/haccp-dossier";
+  labelChoices,
+  labelsForPrint,
+  listKitchenLabels,
+  printKitchenLabel,
+  saveShelfLife,
+} from "@/lib/services/haccp/kitchen-labels";
+import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
+import {
+  addThermometer,
+  cancelThermometerCheck,
+  listThermometerChecks,
+  listThermometers,
+  recordThermometerCheck,
+  runThermometerReminders,
+  thermometersDue,
+} from "@/lib/services/haccp/haccp-thermometers";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -23,33 +35,59 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Décongélation");
   B = await makeTenant("Autre");
-  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Froid SAS" })).id, name: "Bistrot test" })).id;
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Froid SAS" })).id,
+      name: "Bistrot test",
+    })
+  ).id;
   cook = { ...A.ctx, role: "cuisine" };
-  crevettes = (await createProduct(A.ctx, { name: "Crevettes surgelées", unit: "kg", category: "food", allergens: ["crustaces"] })).id;
-  moutarde = (await createProduct(A.ctx, { name: "Moutarde", unit: "kg", category: "food", allergens: ["moutarde"] })).id;
+  crevettes = (
+    await createProduct(A.ctx, { name: "Crevettes surgelées", unit: "kg", category: "food", allergens: ["crustaces"] })
+  ).id;
+  moutarde = (await createProduct(A.ctx, { name: "Moutarde", unit: "kg", category: "food", allergens: ["moutarde"] }))
+    .id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("registre de décongélation", () => {
   it("durée J+n réglée par le responsable, proposée à l'impression", async () => {
-    await expect(saveShelfLife(cook, { target: "thaw", id: crevettes, days: "2" })).rejects.toThrow(PermissionDeniedError);
+    await expect(saveShelfLife(cook, { target: "thaw", id: crevettes, days: "2" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(saveShelfLife(A.ctx, { target: "thaw", id: crevettes, days: "45" })).rejects.toThrow(/30 jours/);
     await saveShelfLife(A.ctx, { target: "thaw", id: crevettes, days: "2" });
     const c = await labelChoices(cook);
-    expect(c.items.find((i) => i.id === crevettes)).toMatchObject({ thawedShelfLifeDays: 2, openedShelfLifeDays: null });
+    expect(c.items.find((i) => i.id === crevettes)).toMatchObject({
+      thawedShelfLifeDays: 2,
+      openedShelfLifeDays: null,
+    });
   });
 
   it("l'équipe imprime l'étiquette : lot, date limite J+2, traçabilité et rappel des dates", async () => {
-    const r = await printKitchenLabel(cook, { establishmentId: est, kind: "decongelation", itemId: crevettes, quantity: "2 kg", preparedBy: "Léa M." }, NOW);
+    const r = await printKitchenLabel(
+      cook,
+      { establishmentId: est, kind: "decongelation", itemId: crevettes, quantity: "2 kg", preparedBy: "Léa M." },
+      NOW,
+    );
     expect(r).toMatchObject({ kind: "decongelation", dlc: "2026-12-15", capped: false });
     const rows = await listKitchenLabels(cook, est, { kind: "decongelation" }, NOW);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ productLabel: "Crevettes surgelées", quantity: "2 kg", by: "Léa M.", shelfLifeDays: 2 });
+    expect(rows[0]).toMatchObject({
+      productLabel: "Crevettes surgelées",
+      quantity: "2 kg",
+      by: "Léa M.",
+      shelfLifeDays: 2,
+    });
     const [trace] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.lotNumber, r.lotNumber));
     expect(trace!.usage).toBe("decongelation");
     // Le lendemain du dernier jour, le produit décongelé apparaît dans les dates à vérifier.
     const watch = await openedProductsWatch(cook, est, day("2026-12-16"));
-    expect(watch.map((w) => [w.productLabel, w.usage, w.status])).toEqual([["Crevettes surgelées", "decongelation", "depassee"]]);
+    expect(watch.map((w) => [w.productLabel, w.usage, w.status])).toEqual([
+      ["Crevettes surgelées", "decongelation", "depassee"],
+    ]);
     const { labels } = await labelsForPrint(cook, [r.id]);
     expect(labels[0]!.storageNote).toMatch(/Ne jamais recongeler/);
     const pdf = await renderKitchenLabelsPdf(labels, "62x100");
@@ -57,22 +95,68 @@ describe("registre de décongélation", () => {
   });
 
   it("date d'origine : DLC dépassée refusée, plafond sinon", async () => {
-    await expect(printKitchenLabel(cook, { establishmentId: est, kind: "decongelation", itemId: crevettes, originalDlc: "2026-12-10", originalDateKind: "dlc", preparedBy: "Léa M." }, NOW)).rejects.toThrow(/DLC d'origine est dépassée/);
-    const r = await printKitchenLabel(cook, { establishmentId: est, kind: "decongelation", itemId: crevettes, originalDlc: "2026-12-14", preparedBy: "Léa M." }, NOW);
+    await expect(
+      printKitchenLabel(
+        cook,
+        {
+          establishmentId: est,
+          kind: "decongelation",
+          itemId: crevettes,
+          originalDlc: "2026-12-10",
+          originalDateKind: "dlc",
+          preparedBy: "Léa M.",
+        },
+        NOW,
+      ),
+    ).rejects.toThrow(/DLC d'origine est dépassée/);
+    const r = await printKitchenLabel(
+      cook,
+      {
+        establishmentId: est,
+        kind: "decongelation",
+        itemId: crevettes,
+        originalDlc: "2026-12-14",
+        preparedBy: "Léa M.",
+      },
+      NOW,
+    );
     expect(r).toMatchObject({ dlc: "2026-12-14", capped: true });
   });
 });
 
 describe("produit entamé : DDM distincte de la DLC secondaire", () => {
   it("DDM passée : l'étiquette reste possible et la mention change", async () => {
-    const r = await printKitchenLabel(cook, { establishmentId: est, kind: "ouverture", itemId: moutarde, days: "30", originalDlc: "2026-12-01", originalDateKind: "ddm", preparedBy: "Léa M." }, NOW);
+    const r = await printKitchenLabel(
+      cook,
+      {
+        establishmentId: est,
+        kind: "ouverture",
+        itemId: moutarde,
+        days: "30",
+        originalDlc: "2026-12-01",
+        originalDateKind: "ddm",
+        preparedBy: "Léa M.",
+      },
+      NOW,
+    );
     expect(r).toMatchObject({ dlc: "2027-01-12", capped: false });
-    const [row] = (await listKitchenLabels(cook, est, { kind: "ouverture" }, NOW));
+    const [row] = await listKitchenLabels(cook, est, { kind: "ouverture" }, NOW);
     expect(row).toMatchObject({ originalDateKind: "ddm", originalDlc: "2026-12-01" });
     const { labels } = await labelsForPrint(cook, [r.id]);
     expect(labels[0]).toMatchObject({ originalDateKind: "ddm" });
     // Sans précision, la date d'origine est une DLC.
-    const r2 = await printKitchenLabel(cook, { establishmentId: est, kind: "ouverture", itemId: moutarde, days: "30", originalDlc: "2026-12-20", preparedBy: "Léa M." }, NOW);
+    const r2 = await printKitchenLabel(
+      cook,
+      {
+        establishmentId: est,
+        kind: "ouverture",
+        itemId: moutarde,
+        days: "30",
+        originalDlc: "2026-12-20",
+        preparedBy: "Léa M.",
+      },
+      NOW,
+    );
     const [k] = await db.select().from(schema.kitchenLabels).where(eq(schema.kitchenLabels.id, r2.id));
     expect(k).toMatchObject({ originalDateKind: "dlc", dlc: "2026-12-20" });
   });
@@ -81,25 +165,46 @@ describe("produit entamé : DDM distincte de la DLC secondaire", () => {
 describe("vérification mensuelle des thermomètres", () => {
   let sonde: string;
   it("seul le responsable ajoute un thermomètre ; jamais vérifié = à vérifier", async () => {
-    await expect(addThermometer(cook, { establishmentId: est, name: "Sonde cuisine" })).rejects.toThrow(PermissionDeniedError);
+    await expect(addThermometer(cook, { establishmentId: est, name: "Sonde cuisine" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(addThermometer(B.ctx, { establishmentId: est, name: "X" })).rejects.toThrow();
     sonde = (await addThermometer(A.ctx, { establishmentId: est, name: "Sonde cuisine" })).id;
-    await db.update(schema.haccpThermometers).set({ createdAt: day("2026-10-01") }).where(eq(schema.haccpThermometers.id, sonde));
+    await db
+      .update(schema.haccpThermometers)
+      .set({ createdAt: day("2026-10-01") })
+      .where(eq(schema.haccpThermometers.id, sonde));
     expect(await thermometersDue(cook, est, NOW)).toMatchObject({ total: 1, due: 1, unreliable: 0 });
   });
 
   it("rappel aux responsables, au plus une fois par semaine", async () => {
     expect(await runThermometerReminders(NOW)).toBe(1);
     expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(0);
-    const n = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.ctx.organizationId), eq(schema.notifications.kind, "thermometre_a_verifier")));
+    const n = await db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.organizationId, A.ctx.organizationId),
+          eq(schema.notifications.kind, "thermometre_a_verifier"),
+        ),
+      );
     expect(n).toHaveLength(1);
     expect(n[0]!.title).toMatch(/Sonde cuisine/);
   });
 
   it("conforme : à jour un mois ; hors tolérance sans action refusé", async () => {
-    await expect(recordThermometerCheck(cook, { thermometerId: sonde, measured: "2,5" }, NOW)).rejects.toThrow(/indiquez ce que vous avez fait/);
-    await expect(recordThermometerCheck(cook, { thermometerId: sonde, measured: "0,3", action: "retire" }, NOW)).rejects.toThrow(/aucune action/);
-    const ok = await recordThermometerCheck(cook, { thermometerId: sonde, measured: "−0,4", performedBy: "Léa M." }, NOW);
+    await expect(recordThermometerCheck(cook, { thermometerId: sonde, measured: "2,5" }, NOW)).rejects.toThrow(
+      /indiquez ce que vous avez fait/,
+    );
+    await expect(
+      recordThermometerCheck(cook, { thermometerId: sonde, measured: "0,3", action: "retire" }, NOW),
+    ).rejects.toThrow(/aucune action/);
+    const ok = await recordThermometerCheck(
+      cook,
+      { thermometerId: sonde, measured: "−0,4", performedBy: "Léa M." },
+      NOW,
+    );
     expect(ok).toMatchObject({ conform: true, measured: "-0.4", deviation: "-0.4" });
     const [t] = await listThermometers(cook, est, NOW);
     expect(t).toMatchObject({ status: "a_jour", dueOn: "2027-01-12" });
@@ -107,10 +212,17 @@ describe("vérification mensuelle des thermomètres", () => {
   });
 
   it("hors tolérance + remplacé : action corrective close, ancien retiré, neuf à vérifier", async () => {
-    const r = await recordThermometerCheck(cook, { thermometerId: sonde, measured: "2.1", action: "remplace" }, day("2026-12-14"));
+    const r = await recordThermometerCheck(
+      cook,
+      { thermometerId: sonde, measured: "2.1", action: "remplace" },
+      day("2026-12-14"),
+    );
     expect(r).toMatchObject({ conform: false, deviation: "2.1" });
     const CA = schema.haccpCorrectiveActions;
-    const [ca] = await db.select().from(CA).where(eq(CA.dedupKey, `thermometre:${r.id}`));
+    const [ca] = await db
+      .select()
+      .from(CA)
+      .where(eq(CA.dedupKey, `thermometre:${r.id}`));
     expect(ca).toMatchObject({ source: "thermometre" });
     expect(ca!.closedAt).not.toBeNull();
     expect(ca!.actionTaken).toMatch(/Remplacé/);
@@ -127,7 +239,9 @@ describe("vérification mensuelle des thermomètres", () => {
     await expect(db.update(C).set({ measured: "0.0" }).where(eq(C.id, c!.id))).rejects.toThrow();
     await expect(db.delete(C).where(eq(C.id, c!.id))).rejects.toThrow();
     await cancelThermometerCheck(A.ctx, c!.id, "Saisi sur le mauvais thermomètre");
-    expect((await listThermometerChecks(A.ctx, [est], { from: "2026-12-13", to: "2026-12-13" }))[0]!.cancelReason).toBe("Saisi sur le mauvais thermomètre");
+    expect((await listThermometerChecks(A.ctx, [est], { from: "2026-12-13", to: "2026-12-13" }))[0]!.cancelReason).toBe(
+      "Saisi sur le mauvais thermomètre",
+    );
     await expect(listThermometerChecks(B.ctx, [est], { from: "2026-12-01", to: "2026-12-31" })).rejects.toThrow();
     const d = await haccpDossier(A.ctx, est, { from: "2026-12-01", to: "2026-12-31" }, NOW);
     expect(d.counts.find((x) => x.label === "Vérifications des thermomètres")).toMatchObject({ n: 2, nc: 1 });

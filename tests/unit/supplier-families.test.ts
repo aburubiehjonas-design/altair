@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { NO_FAMILY, SUPPLIER_FAMILY_PRESETS, groupByFamily, resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
+import {
+  NO_FAMILY,
+  SUPPLIER_FAMILY_PRESETS,
+  groupByFamily,
+  resolveSupplierFamily,
+  supplierFamilyOptions,
+} from "@/lib/purchasing/supplier-families";
 
 describe("familles de fournisseurs (v0.362)", () => {
   it("propose les familles prédéfinies et celles du compte, sans doublon", () => {
@@ -18,12 +24,21 @@ describe("familles de fournisseurs (v0.362)", () => {
     expect(resolveSupplierFamily("Boucheries", o)).toBe("Boucherie");
     expect(resolveSupplierFamily("truffes", o)).toBe("Truffes");
     expect(resolveSupplierFamily("poissons", o)).toBe("Poissons");
-    expect(resolveSupplierFamily("Poissons", o.filter((f) => f !== "Poissons"))).toBe("Poissons");
+    expect(
+      resolveSupplierFamily(
+        "Poissons",
+        o.filter((f) => f !== "Poissons"),
+      ),
+    ).toBe("Poissons");
     expect(resolveSupplierFamily("  ", o)).toBeNull();
   });
 
   it("regroupe par famille, « Sans famille » en dernier", () => {
     const g = groupByFamily([{ family: "Marée" }, { family: null }, { family: "Boucherie" }, { family: "Marée" }]);
-    expect(g.map((x) => [x.family, x.rows.length])).toEqual([["Boucherie", 1], ["Marée", 2], [NO_FAMILY, 1]]);
+    expect(g.map((x) => [x.family, x.rows.length])).toEqual([
+      ["Boucherie", 1],
+      ["Marée", 2],
+      [NO_FAMILY, 1],
+    ]);
   });
 });

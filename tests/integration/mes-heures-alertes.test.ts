@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/planning";
-import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/employee-space";
-import { runPlanningNotices } from "@/lib/services/planning-notices";
-import { myCounters, myMonthHours } from "@/lib/services/my-counters";
-import { setHourBank } from "@/lib/services/hour-bank";
-import { loadAccessContext } from "@/lib/services/access";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/team/employee-space";
+import { runPlanningNotices } from "@/lib/services/team/planning-notices";
+import { myCounters, myMonthHours } from "@/lib/services/team/my-counters";
+import { setHourBank } from "@/lib/services/team/hour-bank";
+import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -18,18 +18,39 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const ids: Record<string, string> = {};
 const shiftIds: Record<string, string> = {};
-const contract = { kind: "cdi" as const, startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" };
+const contract = {
+  kind: "cdi" as const,
+  startDate: "2026-01-01",
+  position: "Serveur",
+  weeklyHours: "35",
+  hourlyRateGross: "12",
+};
 const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 // Semaine prochaine : pas terminée, donc suivie par l'alerte.
 const MON = addDays(mondayOf(today), 7);
 
 async function ctxOf(employeeId: string): Promise<AccessContext> {
-  const [e] = await db.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, employeeId));
+  const [e] = await db
+    .select({ userId: schema.employees.userId })
+    .from(schema.employees)
+    .where(eq(schema.employees.id, employeeId));
   return (await loadAccessContext(e!.userId!, A.org.id))!;
 }
 const planningNotifs = async (employeeId: string) => {
-  const [e] = await db.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, employeeId));
-  return db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.userId, e!.userId!), eq(schema.notifications.kind, "planning")));
+  const [e] = await db
+    .select({ userId: schema.employees.userId })
+    .from(schema.employees)
+    .where(eq(schema.employees.id, employeeId));
+  return db
+    .select()
+    .from(schema.notifications)
+    .where(
+      and(
+        eq(schema.notifications.organizationId, A.org.id),
+        eq(schema.notifications.userId, e!.userId!),
+        eq(schema.notifications.kind, "planning"),
+      ),
+    );
 };
 const later = (min: number) => new Date(Date.now() + min * 60_000);
 
@@ -38,19 +59,54 @@ beforeAll(async () => {
   A = await makeTenant("MesHeures");
   const co = await createCompany(A.ctx, { legalName: "Heures SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Heures Paris" })).id;
-  for (const [k, first, email] of [["eva", "Eva", "eva.h@test.local"], ["leo", "Léo", "leo.h@test.local"]] as const) {
-    ids[k] = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: first, birthName: "Exemple", email, contract })).id;
+  for (const [k, first, email] of [
+    ["eva", "Eva", "eva.h@test.local"],
+    ["leo", "Léo", "leo.h@test.local"],
+  ] as const) {
+    ids[k] = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: first,
+        birthName: "Exemple",
+        email,
+        contract,
+      })
+    ).id;
     await grantEmployeeAccess(A.ctx, ids[k]!, undefined, ["planning"], "soleil75");
   }
-  shiftIds.eva = (await createShift(A.ctx, { establishmentId: est, employeeId: ids.eva!, date: MON, startTime: "10:00", endTime: "15:00", team: "Salle" })).id;
-  shiftIds.leo = (await createShift(A.ctx, { establishmentId: est, employeeId: ids.leo!, date: addDays(MON, 1), startTime: "18:00", endTime: "23:00", team: "Salle" })).id;
+  shiftIds.eva = (
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ids.eva!,
+      date: MON,
+      startTime: "10:00",
+      endTime: "15:00",
+      team: "Salle",
+    })
+  ).id;
+  shiftIds.leo = (
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ids.leo!,
+      date: addDays(MON, 1),
+      startTime: "18:00",
+      endTime: "23:00",
+      team: "Salle",
+    })
+  ).id;
   await setWeekPublished(A.ctx, est, MON, true);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Alerte « mes horaires ont changé » (v0.395)", () => {
   it("à la publication, la version envoyée est gardée ; rien n'est signalé comme modifié", async () => {
-    const notices = await db.select().from(schema.planningNotices).where(eq(schema.planningNotices.organizationId, A.org.id));
+    const notices = await db
+      .select()
+      .from(schema.planningNotices)
+      .where(eq(schema.planningNotices.organizationId, A.org.id));
     expect(notices).toHaveLength(2);
     expect(notices.find((n) => n.employeeId === ids.eva)!.lines).toEqual([{ date: MON, text: "10:00 – 15:00" }]);
     expect((await myPlanningWeek(await ctxOf(ids.eva!), MON)).myChange).toBeNull();
@@ -58,7 +114,14 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
   });
 
   it("modification d'une semaine publiée : seul le salarié concerné est prévenu, une fois, 10 min après la dernière modification", async () => {
-    await updateShift(A.ctx, shiftIds.eva!, { establishmentId: est, employeeId: ids.eva!, date: MON, startTime: "11:00", endTime: "16:00", team: "Salle" });
+    await updateShift(A.ctx, shiftIds.eva!, {
+      establishmentId: est,
+      employeeId: ids.eva!,
+      date: MON,
+      startTime: "11:00",
+      endTime: "16:00",
+      team: "Salle",
+    });
     // Changement visible tout de suite dans son appli, avant l'alerte.
     const w = await myPlanningWeek(await ctxOf(ids.eva!), MON);
     expect(w.myChange?.days).toEqual([MON]);
@@ -70,19 +133,43 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     expect(await planningNotifs(ids.leo!)).toHaveLength(1);
     // Deuxième passe : rien de nouveau.
     expect(await runPlanningNotices(later(30))).toMatchObject({ notified: 0 });
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.change_notice")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.change_notice")));
     expect(audit).toHaveLength(1);
   });
 
   it("modifier puis revenir en arrière : aucune alerte", async () => {
-    await updateShift(A.ctx, shiftIds.leo!, { establishmentId: est, employeeId: ids.leo!, date: addDays(MON, 1), startTime: "19:00", endTime: "23:00", team: "Salle" });
-    await updateShift(A.ctx, shiftIds.leo!, { establishmentId: est, employeeId: ids.leo!, date: addDays(MON, 1), startTime: "18:00", endTime: "23:00", team: "Salle" });
+    await updateShift(A.ctx, shiftIds.leo!, {
+      establishmentId: est,
+      employeeId: ids.leo!,
+      date: addDays(MON, 1),
+      startTime: "19:00",
+      endTime: "23:00",
+      team: "Salle",
+    });
+    await updateShift(A.ctx, shiftIds.leo!, {
+      establishmentId: est,
+      employeeId: ids.leo!,
+      date: addDays(MON, 1),
+      startTime: "18:00",
+      endTime: "23:00",
+      team: "Salle",
+    });
     expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 0 });
     expect(await planningNotifs(ids.leo!)).toHaveLength(1);
   });
 
   it("republier : seuls les salariés dont les horaires ont changé reçoivent « modifié »", async () => {
-    await updateShift(A.ctx, shiftIds.leo!, { establishmentId: est, employeeId: ids.leo!, date: addDays(MON, 1), startTime: "17:00", endTime: "23:00", team: "Salle" });
+    await updateShift(A.ctx, shiftIds.leo!, {
+      establishmentId: est,
+      employeeId: ids.leo!,
+      date: addDays(MON, 1),
+      startTime: "17:00",
+      endTime: "23:00",
+      team: "Salle",
+    });
     await setWeekPublished(A.ctx, est, MON, true);
     expect(await planningNotifs(ids.leo!)).toHaveLength(2);
     expect(await planningNotifs(ids.eva!)).toHaveLength(2);
@@ -93,13 +180,21 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
   it("heures du mois : semaines publiées seulement, jamais un brouillon", async () => {
     const eva = await ctxOf(ids.eva!);
     // Semaine suivante non publiée : son shift n'est pas compté.
-    await createShift(A.ctx, { establishmentId: est, employeeId: ids.eva!, date: addDays(MON, 7), startTime: "10:00", endTime: "20:00", team: "Salle" });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ids.eva!,
+      date: addDays(MON, 7),
+      startTime: "10:00",
+      endTime: "20:00",
+      team: "Salle",
+    });
     const m = (await myMonthHours(eva, MON.slice(0, 7)))!;
     expect(m.total).toBe(300);
     expect(m.validated).toBe(0);
     expect(m.contractMonth).toBe(Math.round((35 * 60 * 52) / 12));
     expect(m.weeks.find((x) => x.monday === MON)).toMatchObject({ published: true, minutes: 300, contract: 2100 });
-    if (addDays(MON, 7).slice(0, 7) === MON.slice(0, 7)) expect(m.weeks.find((x) => x.monday === addDays(MON, 7))!.published).toBe(false);
+    if (addDays(MON, 7).slice(0, 7) === MON.slice(0, 7))
+      expect(m.weeks.find((x) => x.monday === addDays(MON, 7))!.published).toBe(false);
     await expect(myMonthHours(eva, "2026-13")).rejects.toThrow();
   });
 

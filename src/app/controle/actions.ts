@@ -1,20 +1,54 @@
 "use server";
 import { requestMeta } from "@/lib/auth/session";
-import { countRecent, recordFailure } from "@/lib/services/auth";
-import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
-import { publicHaccpShareView, shareScopeOf, type HaccpCoolingSummary, type HaccpShareCount } from "@/lib/services/haccp-inspector-share";
-import { publicRhShareView } from "@/lib/services/rh-inspection";
+import { countRecent, recordFailure } from "@/lib/services/core/auth";
+import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance/compliance-share";
+import {
+  publicHaccpShareView,
+  shareScopeOf,
+  type HaccpCoolingSummary,
+  type HaccpShareCount,
+} from "@/lib/services/haccp/haccp-inspector-share";
+import { publicRhShareView } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 
 /** Jetons invalides tolérés par adresse IP sur 15 minutes avant blocage (choix ALTAIR). */
 const MAX_BAD_TOKENS = 10;
 
-export type ShareInfo = { kind: "conformite"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string;
-  documents: { title: string; category: string; expiresOn: string | null }[]; generated: string[] }
-  | { kind: "haccp"; establishment: string; label: string | null; createdByName: string; expiresAt: string; from: string; to: string;
-    counts: HaccpShareCount[]; cooling: HaccpCoolingSummary; corrective: { total: number; open: number } }
-  | { kind: "rh"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string; period: string; months: string[];
-    employees: { name: string; position: string; contract: string; hiredOn: string; leftOn: string | null }[]; pieces: { label: string; ready: number }[] };
+export type ShareInfo =
+  | {
+      kind: "conformite";
+      establishment: string;
+      inspector: string;
+      label: string | null;
+      createdByName: string;
+      expiresAt: string;
+      documents: { title: string; category: string; expiresOn: string | null }[];
+      generated: string[];
+    }
+  | {
+      kind: "haccp";
+      establishment: string;
+      label: string | null;
+      createdByName: string;
+      expiresAt: string;
+      from: string;
+      to: string;
+      counts: HaccpShareCount[];
+      cooling: HaccpCoolingSummary;
+      corrective: { total: number; open: number };
+    }
+  | {
+      kind: "rh";
+      establishment: string;
+      inspector: string;
+      label: string | null;
+      createdByName: string;
+      expiresAt: string;
+      period: string;
+      months: string[];
+      employees: { name: string; position: string; contract: string; hiredOn: string; leftOn: string | null }[];
+      pieces: { label: string; ready: number }[];
+    };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
   const { ip } = await requestMeta();
@@ -34,7 +68,10 @@ export async function shareInfoAction(token: string): Promise<ShareInfo | null> 
     const v = await publicShareView(String(token), todayParis(), ip);
     return { kind: "conformite", ...v, expiresAt: v.expiresAt.toISOString() };
   } catch (e) {
-    if (e instanceof ShareUnavailableError) { await recordFailure(ip, "share"); return null; }
+    if (e instanceof ShareUnavailableError) {
+      await recordFailure(ip, "share");
+      return null;
+    }
     console.error("[controle]", e);
     return null;
   }

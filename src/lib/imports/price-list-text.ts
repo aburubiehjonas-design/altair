@@ -30,9 +30,16 @@ export function priceRowsFromText(text: string): PriceList {
     if (price === null || price === "0.00") return;
     rows.push({ line: i + 1, ref: p.reference, name: p.label, unit: p.unit, price, rawPrice: last[1]! });
   });
-  if (!rows.length) throw new PriceListError("Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.");
+  if (!rows.length)
+    throw new PriceListError(
+      "Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.",
+    );
   if (rows.length > MAX_PRICE_LIST_ROWS) throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
-  return { rows, headerLine: 0, columns: { ref: "Référence (lue)", name: "Désignation (lue)", price: "Prix (lu)", unit: null } };
+  return {
+    rows,
+    headerLine: 0,
+    columns: { ref: "Référence (lue)", name: "Désignation (lue)", price: "Prix (lu)", unit: null },
+  };
 }
 
 /**
@@ -40,7 +47,11 @@ export function priceRowsFromText(text: string): PriceList {
  * majuscules, dans le nom du fichier ou dans le document. Le nom le plus long l'emporte (« Metro Cash » avant « Metro ») ;
  * deux fournisseurs de même longueur trouvés, ou aucun : null, l'utilisateur choisit.
  */
-export function recognizeSupplier<T extends { id: string; name: string }>(suppliers: T[], fileName: string, text: string): T | null {
+export function recognizeSupplier<T extends { id: string; name: string }>(
+  suppliers: T[],
+  fileName: string,
+  text: string,
+): T | null {
   const hay = ` ${normalizeLabel(`${fileName.replace(/[._-]+/g, " ")} ${text}`)} `;
   const hits = suppliers
     .map((s) => ({ s, n: normalizeLabel(s.name) }))

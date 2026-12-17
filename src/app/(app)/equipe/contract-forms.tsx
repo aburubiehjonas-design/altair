@@ -1,67 +1,153 @@
 "use client";
 import { useActionState } from "react";
-import { addContractAction, correctContractAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
+import {
+  addContractAction,
+  correctContractAction,
+  archiveEmployeeAction,
+  deleteEmployeeAction,
+  endContractAction,
+  planningHiddenAction,
+  type ActionState,
+} from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
-const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+const Msg = ({ s }: { s: ActionState }) => (
+  <div aria-live="polite">
+    {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+  </div>
+);
 
-export function AddContractForm({ employeeId, amends }: { employeeId: string; amends?: { id: string; values: ContractValues } }) {
+export function AddContractForm({
+  employeeId,
+  amends,
+}: {
+  employeeId: string;
+  amends?: { id: string; values: ContractValues };
+}) {
   const [s, a, p] = useActionState(addContractAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="employeeId" value={employeeId} />
       {amends && <input type="hidden" name="amendsId" value={amends.id} />}
-      {amends && <p className="text-xs text-muted">L&apos;avenant reprend le contrat en cours : modifiez ce qui change et indiquez sa date d&apos;effet. La version précédente se termine la veille.</p>}
-      <ContractFields errors={s.fieldErrors} initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined} />
+      {amends && (
+        <p className="text-xs text-muted">
+          L&apos;avenant reprend le contrat en cours : modifiez ce qui change et indiquez sa date d&apos;effet. La
+          version précédente se termine la veille.
+        </p>
+      )}
+      <ContractFields
+        errors={s.fieldErrors}
+        initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined}
+      />
       {amends && (
         <div>
           <Label htmlFor={`retro-${amends.id}`}>Motif, si la date d&apos;effet est passée</Label>
-          <Input id={`retro-${amends.id}`} name="retroReason" maxLength={500} placeholder="Ex. revalorisation de la grille négociée en octobre" />
-          <p className="mt-1 text-xs text-muted">Un avenant rétroactif recalcule la masse salariale déjà écoulée : le motif est obligatoire et l&apos;effet chiffré est inscrit au journal. Un mois clôturé doit d&apos;abord être rouvert.</p>
+          <Input
+            id={`retro-${amends.id}`}
+            name="retroReason"
+            maxLength={500}
+            placeholder="Ex. revalorisation de la grille négociée en octobre"
+          />
+          <p className="mt-1 text-xs text-muted">
+            Un avenant rétroactif recalcule la masse salariale déjà écoulée : le motif est obligatoire et l&apos;effet
+            chiffré est inscrit au journal. Un mois clôturé doit d&apos;abord être rouvert.
+          </p>
         </div>
       )}
-      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}</Button>
+      <Button type="submit" size="sm" disabled={p}>
+        {p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}
+      </Button>
       <Msg s={s} />
     </form>
   );
 }
 
 /** Corriger la saisie d'un contrat ou d'un avenant (v0.289) : tous les champs, dates comprises, et le motif. */
-export function CorrectContractForm({ employeeId, contract, isAmendment, hasNext }: { employeeId: string; contract: { id: string; values: ContractValues }; isAmendment: boolean; hasNext: boolean }) {
+export function CorrectContractForm({
+  employeeId,
+  contract,
+  isAmendment,
+  hasNext,
+}: {
+  employeeId: string;
+  contract: { id: string; values: ContractValues };
+  isAmendment: boolean;
+  hasNext: boolean;
+}) {
   const [s, a, p] = useActionState(correctContractAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-correct-contract>
       <input type="hidden" name="employeeId" value={employeeId} />
       <input type="hidden" name="correctId" value={contract.id} />
-      <p className="text-xs text-muted">Corrige une erreur de saisie ({isAmendment ? "cet avenant" : "ce contrat"} est remplacé, sans avenant). Seulement tant qu&apos;il n&apos;est pas signé par le salarié ; une demande de signature en attente est annulée.{hasNext ? " La date de fin suit l'avenant suivant." : ""}</p>
+      <p className="text-xs text-muted">
+        Corrige une erreur de saisie ({isAmendment ? "cet avenant" : "ce contrat"} est remplacé, sans avenant).
+        Seulement tant qu&apos;il n&apos;est pas signé par le salarié ; une demande de signature en attente est annulée.
+        {hasNext ? " La date de fin suit l'avenant suivant." : ""}
+      </p>
       <ContractFields errors={s.fieldErrors} initial={contract.values} />
       <div>
-        <Label htmlFor={`cr-${contract.id}`} required>Motif de la correction</Label>
-        <Input id={`cr-${contract.id}`} name="correctReason" maxLength={500} placeholder="Ex. mauvaise date de début (aujourd'hui, pas demain)" />
+        <Label htmlFor={`cr-${contract.id}`} required>
+          Motif de la correction
+        </Label>
+        <Input
+          id={`cr-${contract.id}`}
+          name="correctReason"
+          maxLength={500}
+          placeholder="Ex. mauvaise date de début (aujourd'hui, pas demain)"
+        />
       </div>
-      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la correction"}</Button>
+      <Button type="submit" size="sm" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer la correction"}
+      </Button>
       <Msg s={s} />
     </form>
   );
 }
 
-export function EndContractForm({ contractId, reasons, defaultDate }: { contractId: string; reasons: readonly { code: string; label: string }[]; defaultDate?: string }) {
+export function EndContractForm({
+  contractId,
+  reasons,
+  defaultDate,
+}: {
+  contractId: string;
+  reasons: readonly { code: string; label: string }[];
+  defaultDate?: string;
+}) {
   const [s, a, p] = useActionState(endContractAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="contractId" value={contractId} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><Label htmlFor={`end-${contractId}`} required>Dernier jour travaillé</Label><Input id={`end-${contractId}`} name="endDate" type="date" defaultValue={defaultDate ?? ""} /></div>
-        <div><Label htmlFor={`reason-${contractId}`} required>Motif</Label><Select id={`reason-${contractId}`} name="endReason" defaultValue=""><option value="">—</option>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+        <div>
+          <Label htmlFor={`end-${contractId}`} required>
+            Dernier jour travaillé
+          </Label>
+          <Input id={`end-${contractId}`} name="endDate" type="date" defaultValue={defaultDate ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`reason-${contractId}`} required>
+            Motif
+          </Label>
+          <Select id={`reason-${contractId}`} name="endReason" defaultValue="">
+            <option value="">—</option>
+            {reasons.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
-      <Button type="submit" size="sm" variant="secondary" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la fin de contrat"}</Button>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>
+        {p ? "Enregistrement…" : "Enregistrer la fin de contrat"}
+      </Button>
       <Msg s={s} />
     </form>
   );
@@ -74,7 +160,9 @@ export function ArchiveEmployeeForm({ id, archived }: { id: string; archived: bo
     <form action={a} onSubmit={aSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="archived" value={archived ? "0" : "1"} />
-      <Button type="submit" size="sm" variant="secondary" disabled={p}>{archived ? "Réintégrer dans les effectifs" : "Sortir des effectifs"}</Button>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>
+        {archived ? "Réintégrer dans les effectifs" : "Sortir des effectifs"}
+      </Button>
       <Msg s={s} />
     </form>
   );
@@ -87,7 +175,9 @@ export function PlanningHiddenForm({ id, hidden }: { id: string; hidden: boolean
     <form action={a} onSubmit={aSubmit} className="space-y-2" data-planning-hidden={hidden ? "1" : "0"}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="hidden" value={hidden ? "0" : "1"} />
-      <Button type="submit" size="sm" variant="secondary" disabled={p}>{hidden ? "Afficher au planning" : "Masquer du planning"}</Button>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>
+        {hidden ? "Afficher au planning" : "Masquer du planning"}
+      </Button>
       <Msg s={s} />
     </form>
   );
@@ -96,10 +186,21 @@ export function PlanningHiddenForm({ id, hidden }: { id: string; hidden: boolean
 export function DeleteEmployeeForm({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(deleteEmployeeAction, init);
   return (
-    <form action={a} className="space-y-2" data-delete-employee
-      onSubmit={(e) => confirmSubmit(e, `Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`)}>
+    <form
+      action={a}
+      className="space-y-2"
+      data-delete-employee
+      onSubmit={(e) =>
+        confirmSubmit(
+          e,
+          `Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`,
+        )
+      }
+    >
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" size="sm" variant="danger" disabled={p}>{p ? "Suppression…" : "Supprimer la fiche"}</Button>
+      <Button type="submit" size="sm" variant="danger" disabled={p}>
+        {p ? "Suppression…" : "Supprimer la fiche"}
+      </Button>
       <Msg s={s} />
     </form>
   );

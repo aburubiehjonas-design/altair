@@ -4,9 +4,9 @@ import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { ActionForm } from "@/components/ui/action-form";
 import { currentTablet } from "@/lib/auth/session";
-import { getQrEnabled } from "@/lib/services/clock";
-import { kioskBoard } from "@/lib/services/emargement";
-import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/tablets";
+import { getQrEnabled } from "@/lib/services/team/clock";
+import { kioskBoard } from "@/lib/services/team/emargement";
+import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
@@ -21,7 +21,11 @@ export const metadata: Metadata = { title: "Tablette de l'établissement" };
  * Écran des tablettes de l'établissement (v0.154), sans compte connecté :
  * appairage par code, borne de pointage plein écran, ou HACCP de l'établissement (sans code depuis le 05/12/2026).
  */
-export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string; deconnecte?: string }> }) {
+export default async function TabletPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; deconnecte?: string }>;
+}) {
   const t = await currentTablet();
   const { code, deconnecte } = await searchParams;
   // Applications des stores (v0.343) : POINTEUSE, COMMANDE et HACCP s'appairent ; PLANNING et MARKETING se connectent
@@ -36,22 +40,64 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
         <div className="w-full max-w-md">
           <div className="mb-6 flex flex-col items-center text-center">
             <AltairMark className="h-16 w-16" />
-            <h1 className="mt-4 text-xl font-semibold">{storeApp ? `Appairer avec un QR code ou un code` : "Appairer cette tablette ou ce téléphone"}</h1>
-            <p className="mt-2 text-sm text-muted">{storeApp
-              ? <>Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans ALTAIR : <span className="text-fg">{PAIRING_PLACE[storeApp.code]}</span>. Scannez le QR code ou tapez le code (valable 15 minutes).</>
-              : <>Dans ALTAIR, sur votre ordinateur ou votre téléphone : <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez ici le code affiché (valable 15 minutes).</>}</p>
+            <h1 className="mt-4 text-xl font-semibold">
+              {storeApp ? `Appairer avec un QR code ou un code` : "Appairer cette tablette ou ce téléphone"}
+            </h1>
+            <p className="mt-2 text-sm text-muted">
+              {storeApp ? (
+                <>
+                  Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans ALTAIR
+                  : <span className="text-fg">{PAIRING_PLACE[storeApp.code]}</span>. Scannez le QR code ou tapez le code
+                  (valable 15 minutes).
+                </>
+              ) : (
+                <>
+                  Dans ALTAIR, sur votre ordinateur ou votre téléphone :{" "}
+                  <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez
+                  ici le code affiché (valable 15 minutes).
+                </>
+              )}
+            </p>
           </div>
-          {deconnecte === "1" && <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.</p>}
+          {deconnecte === "1" && (
+            <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">
+              Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.
+            </p>
+          )}
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
-            <ActionForm action={pairAction} submit="Appairer l'appareil" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
+            <ActionForm
+              action={pairAction}
+              submit="Appairer l'appareil"
+              pending="Vérification…"
+              buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50"
+            >
               <QrScanner />
-              <label className="block pt-1 text-sm font-medium" htmlFor="code">Ou tapez le code d&apos;appairage</label>
-              <input id="code" name="code" required autoComplete="off" autoCapitalize="characters" spellCheck={false} defaultValue={code ?? ""} maxLength={12} placeholder="K7PM-4QXT"
-                className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg" />
+              <label className="block pt-1 text-sm font-medium" htmlFor="code">
+                Ou tapez le code d&apos;appairage
+              </label>
+              <input
+                id="code"
+                name="code"
+                required
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                defaultValue={code ?? ""}
+                maxLength={12}
+                placeholder="K7PM-4QXT"
+                className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg"
+              />
             </ActionForm>
-            <p className="mt-4 text-xs text-muted">La tablette reste appairée sans compte ouvert : personne ne peut aller dans la gestion depuis elle. Si un compte était connecté sur ce navigateur, il est fermé.</p>
+            <p className="mt-4 text-xs text-muted">
+              La tablette reste appairée sans compte ouvert : personne ne peut aller dans la gestion depuis elle. Si un
+              compte était connecté sur ce navigateur, il est fermé.
+            </p>
           </div>
-          <p className="mt-4 text-center text-xs text-muted"><Link href="/login" className="hover:text-fg">Se connecter avec un compte</Link></p>
+          <p className="mt-4 text-center text-xs text-muted">
+            <Link href="/login" className="hover:text-fg">
+              Se connecter avec un compte
+            </Link>
+          </p>
         </div>
       </main>
     );
@@ -63,10 +109,28 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
   const board = await kioskBoard(t.ctx, t.device.establishmentId);
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);
   return (
-    <main className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]" data-tablet="pointeuse">
-      <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName}
-        action={<DeviceLogout mode="pointeuse" deviceName={t.device.name} establishment={t.device.establishmentName} moduleLabel="la pointeuse" />} />
-      <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt, photoMode: board.photoMode }} />
+    <main
+      className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+      data-tablet="pointeuse"
+    >
+      <TabletHeader
+        title={TABLET_MODE_LABEL.pointeuse}
+        name={t.device.name}
+        establishment={t.device.establishmentName}
+        action={
+          <DeviceLogout
+            mode="pointeuse"
+            deviceName={t.device.name}
+            establishment={t.device.establishmentName}
+            moduleLabel="la pointeuse"
+          />
+        }
+      />
+      <ShiftKiosk
+        establishmentId={t.device.establishmentId}
+        establishmentName={board.establishment.name}
+        initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt, photoMode: board.photoMode }}
+      />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
     </main>
   );
@@ -79,13 +143,25 @@ const PAIRING_PLACE: Record<string, string> = {
   commande: "Achats › Tablettes et téléphones",
 };
 
-function TabletHeader({ title, name, establishment, action }: { title: string; name: string; establishment: string; action?: React.ReactNode }) {
+function TabletHeader({
+  title,
+  name,
+  establishment,
+  action,
+}: {
+  title: string;
+  name: string;
+  establishment: string;
+  action?: React.ReactNode;
+}) {
   return (
     <header className="mb-3 flex items-center gap-3">
       <AltairMark className="h-9 w-9 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{title}</p>
-        <p className="truncate text-xs text-muted">{establishment} · {name}</p>
+        <p className="truncate text-xs text-muted">
+          {establishment} · {name}
+        </p>
       </div>
       {action}
     </header>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { loadCodeMap, repoUrl, type CodeMeasures } from "@/lib/platform/code-map";
 import { QUALITY_AXES, QUALITY_EVALUATIONS, QUALITY_NEXT, qualityScore } from "@/lib/platform/quality";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -24,10 +24,20 @@ const START: { path: string; title: string; why: string }[] = [
 
 /** Mesures en direct : [clé, libellé, sens (« moins » = plus bas est mieux)]. */
 const MEASURES: [keyof CodeMeasures, string, ("moins" | null)?][] = [
-  ["sourceFiles", "Fichiers TypeScript"], ["sourceLines", "Lignes de code"], ["pages", "Pages"], ["services", "Services métier"],
-  ["testFiles", "Fichiers de test"], ["testCases", "Cas de test"], ["migrations", "Migrations SQL"], ["rootDocs", "Documents à la racine", "moins"],
-  ["any", "Types « any »", "moins"], ["tsIgnore", "@ts-ignore", "moins"], ["eslintDisableWithoutReason", "Exceptions de lint sans raison", "moins"],
-  ["todo", "TODO / FIXME", "moins"], ["bigFiles", "Fichiers de plus de 800 lignes", "moins"], ["longLines", "Lignes de plus de 200 caractères", "moins"],
+  ["sourceFiles", "Fichiers TypeScript"],
+  ["sourceLines", "Lignes de code"],
+  ["pages", "Pages"],
+  ["services", "Services métier"],
+  ["testFiles", "Fichiers de test"],
+  ["testCases", "Cas de test"],
+  ["migrations", "Migrations SQL"],
+  ["rootDocs", "Documents à la racine", "moins"],
+  ["any", "Types « any »", "moins"],
+  ["tsIgnore", "@ts-ignore", "moins"],
+  ["eslintDisableWithoutReason", "Exceptions de lint sans raison", "moins"],
+  ["todo", "TODO / FIXME", "moins"],
+  ["bigFiles", "Fichiers de plus de 800 lignes", "moins"],
+  ["longLines", "Lignes de plus de 200 caractères", "moins"],
 ];
 
 /**
@@ -53,9 +63,19 @@ export default async function PlatformDevelopersPage() {
           <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {START.map((d, i) => (
               <li key={d.path}>
-                <a href={repoUrl(d.path)} target="_blank" rel="noreferrer" className="flex h-full flex-col gap-1 rounded-xl border border-border bg-surface p-4 hover:border-accent">
-                  <span className="text-meta font-semibold text-muted">{i + 1}. {d.path}</span>
-                  <span className="flex items-center gap-1.5 font-semibold text-fg"><BookOpen className="size-4 text-accent" aria-hidden />{d.title}</span>
+                <a
+                  href={repoUrl(d.path)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-full flex-col gap-1 rounded-xl border border-border bg-surface p-4 hover:border-accent"
+                >
+                  <span className="text-meta font-semibold text-muted">
+                    {i + 1}. {d.path}
+                  </span>
+                  <span className="flex items-center gap-1.5 font-semibold text-fg">
+                    <BookOpen className="size-4 text-accent" aria-hidden />
+                    {d.title}
+                  </span>
                   <span className="text-sm text-muted">{d.why}</span>
                 </a>
               </li>
@@ -64,16 +84,37 @@ export default async function PlatformDevelopersPage() {
         </Card>
 
         <Card data-quality>
-          <CardTitle hint={`Évaluation du ${new Date(last.date).toLocaleDateString("fr-FR")} (v${last.version}), mêmes dix axes que l'audit.`}
-            action={<Badge tone={last.total >= 85 ? "success" : last.total >= 70 ? "warning" : "danger"}>{last.total}/100</Badge>}>Note de qualité du code</CardTitle>
+          <CardTitle
+            hint={`Évaluation du ${new Date(last.date).toLocaleDateString("fr-FR")} (v${last.version}), mêmes dix axes que l'audit.`}
+            action={
+              <Badge tone={last.total >= 85 ? "success" : last.total >= 70 ? "warning" : "danger"}>
+                {last.total}/100
+              </Badge>
+            }
+          >
+            Note de qualité du code
+          </CardTitle>
           <p className="mb-4 text-sm text-muted">
-            {first.label} (v{first.version}) : <strong className="text-fg">{first.total}/100</strong> · {last.label} (v{last.version}) : <strong className="text-fg">{last.total}/100</strong>.
-            {" "}La note est la moyenne des axes × 10. Prochaines étapes : {QUALITY_NEXT.map((n) => `${n.lot} (visé ${n.target})`).join(", ")}.
+            {first.label} (v{first.version}) : <strong className="text-fg">{first.total}/100</strong> · {last.label} (v
+            {last.version}) : <strong className="text-fg">{last.total}/100</strong>. La note est la moyenne des axes ×
+            10.{" "}
+            {QUALITY_NEXT.length
+              ? `Prochaines étapes : ${QUALITY_NEXT.map((n) => `${n.lot} (visé ${n.target})`).join(", ")}.`
+              : "Les 6 lots de l'audit sont faits."}
           </p>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <caption className="sr-only">Note par axe, avant et après les corrections</caption>
-              <thead><tr><th scope="col">Axe</th><th scope="col">Ce qui est regardé</th><th scope="col" className="text-right">Audit</th><th scope="col">Aujourd&apos;hui</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Axe</th>
+                  <th scope="col">Ce qui est regardé</th>
+                  <th scope="col" className="text-right">
+                    Audit
+                  </th>
+                  <th scope="col">Aujourd&apos;hui</th>
+                </tr>
+              </thead>
               <tbody>
                 {QUALITY_AXES.map((a) => {
                   const now = last.scores[a.key];
@@ -84,7 +125,9 @@ export default async function PlatformDevelopersPage() {
                       <td className="text-right tabular-nums">{first.scores[a.key]}</td>
                       <td>
                         <div className="flex items-center gap-2">
-                          <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${now * 10}%` }} /></div>
+                          <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                            <div className="h-full rounded-full bg-accent" style={{ width: `${now * 10}%` }} />
+                          </div>
                           <span className="tabular-nums">{now}/10</span>
                         </div>
                       </td>
@@ -98,17 +141,28 @@ export default async function PlatformDevelopersPage() {
 
         {!map && (
           <Alert tone="warning" title="Carte du code : donnée manquante">
-            Elle est produite au build de l&apos;image de production. En local : <code>pnpm code:map</code> à la racine du projet.
+            Elle est produite au build de l&apos;image de production. En local : <code>pnpm code:map</code> à la racine
+            du projet.
           </Alert>
         )}
 
         <Card data-measures>
-          <CardTitle hint={map ? `Mesuré sur la version en ligne v${map.version}, le ${dateTimeFr(new Date(map.generatedAt))}.` : MISSING}>Mesures du code</CardTitle>
+          <CardTitle
+            hint={
+              map
+                ? `Mesuré sur la version en ligne v${map.version}, le ${dateTimeFr(new Date(map.generatedAt))}.`
+                : MISSING
+            }
+          >
+            Mesures du code
+          </CardTitle>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {MEASURES.map(([k, label, better]) => (
               <div key={k} className="rounded-xl border border-border bg-surface p-3">
                 <dt className="text-meta text-muted">{label}</dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums">{map ? nf.format(map.measures[k]) : <span className="text-sm font-normal text-muted">{MISSING}</span>}</dd>
+                <dd className="mt-1 text-lg font-semibold tabular-nums">
+                  {map ? nf.format(map.measures[k]) : <span className="text-sm font-normal text-muted">{MISSING}</span>}
+                </dd>
                 {better && <dd className="text-xs text-muted">plus bas = mieux</dd>}
               </div>
             ))}
@@ -128,8 +182,15 @@ export default async function PlatformDevelopersPage() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="h-3 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent/80" style={{ width: `${Math.max(1, (a.lines / maxArea) * 100)}%` }} /></div>
-                        <span className="w-40 text-right text-meta tabular-nums text-muted">{nf.format(a.files)} fichiers · {nf.format(a.lines)} l.</span>
+                        <div className="h-3 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                          <div
+                            className="h-full rounded-full bg-accent/80"
+                            style={{ width: `${Math.max(1, (a.lines / maxArea) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="w-40 text-right text-meta tabular-nums text-muted">
+                          {nf.format(a.files)} fichiers · {nf.format(a.lines)} l.
+                        </span>
                       </div>
                       <p className="text-xs text-muted">{a.role}</p>
                     </div>
@@ -144,34 +205,105 @@ export default async function PlatformDevelopersPage() {
                 <div className="max-h-[28rem] overflow-auto">
                   <table className={tableClass}>
                     <caption className="sr-only">Taille de chaque module</caption>
-                    <thead><tr><th scope="col">URL</th><th scope="col" className="text-right">Pages</th><th scope="col" className="text-right">Fichiers</th><th scope="col" className="text-right">Lignes</th></tr></thead>
-                    <tbody>{map.modules.map((m) => <tr key={m.path}><td><code>{m.path}</code></td><td className="text-right tabular-nums">{m.pages}</td><td className="text-right tabular-nums">{m.files}</td><td className="text-right tabular-nums">{nf.format(m.lines)}</td></tr>)}</tbody>
+                    <thead>
+                      <tr>
+                        <th scope="col">URL</th>
+                        <th scope="col" className="text-right">
+                          Pages
+                        </th>
+                        <th scope="col" className="text-right">
+                          Fichiers
+                        </th>
+                        <th scope="col" className="text-right">
+                          Lignes
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {map.modules.map((m) => (
+                        <tr key={m.path}>
+                          <td>
+                            <code>{m.path}</code>
+                          </td>
+                          <td className="text-right tabular-nums">{m.pages}</td>
+                          <td className="text-right tabular-nums">{m.files}</td>
+                          <td className="text-right tabular-nums">{nf.format(m.lines)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 </div>
               </Card>
               <Card>
-                <CardTitle hint="Les plus gros fichiers de src/lib/services : premiers candidats au découpage (lot 4).">Plus gros services</CardTitle>
+                <CardTitle hint="Les plus gros fichiers de src/lib/services : premiers candidats au découpage (lot 4).">
+                  Plus gros services
+                </CardTitle>
                 <table className={tableClass}>
                   <caption className="sr-only">Services les plus longs</caption>
-                  <thead><tr><th scope="col">Fichier</th><th scope="col" className="text-right">Lignes</th></tr></thead>
-                  <tbody>{map.largestServices.map((f) => <tr key={f.path}><td><a className="text-accent hover:underline" href={repoUrl(f.path)} target="_blank" rel="noreferrer"><code>{f.path.replace("src/lib/services/", "")}</code></a></td><td className="text-right tabular-nums">{nf.format(f.lines)}</td></tr>)}</tbody>
+                  <thead>
+                    <tr>
+                      <th scope="col">Fichier</th>
+                      <th scope="col" className="text-right">
+                        Lignes
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {map.largestServices.map((f) => (
+                      <tr key={f.path}>
+                        <td>
+                          <a
+                            className="text-accent hover:underline"
+                            href={repoUrl(f.path)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <code>{f.path.replace("src/lib/services/", "")}</code>
+                          </a>
+                        </td>
+                        <td className="text-right tabular-nums">{nf.format(f.lines)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </Card>
             </div>
 
             <Card data-docs>
-              <CardTitle hint="Racine : documents de travail quotidiens. docs/ : produit, règles, exploitation, suivi.">Documentation ({map.docs.length})</CardTitle>
+              <CardTitle hint="Racine : documents de travail quotidiens. docs/ : produit, règles, exploitation, suivi.">
+                Documentation ({map.docs.length})
+              </CardTitle>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <caption className="sr-only">Documents du dépôt</caption>
-                  <thead><tr><th scope="col">Document</th><th scope="col">Fichier</th><th scope="col" className="text-right">Lignes</th></tr></thead>
-                  <tbody>{map.docs.map((d) => (
-                    <tr key={d.path}>
-                      <td>{d.title}</td>
-                      <td><a className="inline-flex items-center gap-1 text-accent hover:underline" href={repoUrl(d.path)} target="_blank" rel="noreferrer"><code>{d.path}</code><ExternalLink className="size-3" aria-hidden /></a></td>
-                      <td className="text-right tabular-nums">{nf.format(d.lines)}</td>
+                  <thead>
+                    <tr>
+                      <th scope="col">Document</th>
+                      <th scope="col">Fichier</th>
+                      <th scope="col" className="text-right">
+                        Lignes
+                      </th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {map.docs.map((d) => (
+                      <tr key={d.path}>
+                        <td>{d.title}</td>
+                        <td>
+                          <a
+                            className="inline-flex items-center gap-1 text-accent hover:underline"
+                            href={repoUrl(d.path)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <code>{d.path}</code>
+                            <ExternalLink className="size-3" aria-hidden />
+                          </a>
+                        </td>
+                        <td className="text-right tabular-nums">{nf.format(d.lines)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             </Card>

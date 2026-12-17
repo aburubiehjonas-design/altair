@@ -7,12 +7,15 @@ export default async function ClientsLayout({ children }: { children: ReactNode 
   const s = await requirePage("customers.view");
   return (
     <>
-      <SubNav label="Sections clientèle" items={[
-        { href: "/clients", label: "Fiches clients", exact: true },
-        { href: "/clients/analyse", label: "Analyse" },
-        { href: "/clients/fidelite", label: "Fidélité" },
-        ...(hasPermission(s.ctx, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
-      ]} />
+      <SubNav
+        label="Sections clientèle"
+        items={[
+          { href: "/clients", label: "Fiches clients", exact: true },
+          { href: "/clients/analyse", label: "Analyse" },
+          { href: "/clients/fidelite", label: "Fidélité" },
+          ...(hasPermission(s.ctx, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
+        ]}
+      />
       {children}
     </>
   );

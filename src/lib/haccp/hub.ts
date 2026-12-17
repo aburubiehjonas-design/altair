@@ -33,7 +33,12 @@ const GAP_STATUS: Record<GapSeverity, HubStatus> = {
   mineur: { tone: "warning", label: "À reprendre" },
   conseil: { tone: "neutral", label: "Conseil" },
 };
-const LEVEL_TONE: Record<VisiteLevel, HubTone> = { tres_satisfaisant: "success", satisfaisant: "success", a_ameliorer: "warning", a_corriger_urgence: "danger" };
+const LEVEL_TONE: Record<VisiteLevel, HubTone> = {
+  tres_satisfaisant: "success",
+  satisfaisant: "success",
+  a_ameliorer: "warning",
+  a_corriger_urgence: "danger",
+};
 
 /**
  * Pastille par entrée : l'écart le plus grave l'emporte ; « À jour » seulement si la visite blanche a vérifié ce registre
@@ -65,14 +70,22 @@ export type HubGroup = { code: HaccpHubGroupCode; title: string; subtitle: strin
 export type HubView = "tout" | HaccpHubGroupCode | "a_reprendre";
 
 /** Entrées visibles : vue choisie (groupe, « À reprendre ») puis chaque mot tapé dans le nom, la phrase, les mots-clés ou le groupe. */
-export function filterHub(groups: readonly HubGroup[], query: string, view: HubView, statuses: Record<string, HubStatus> = {}): HubGroup[] {
+export function filterHub(
+  groups: readonly HubGroup[],
+  query: string,
+  view: HubView,
+  statuses: Record<string, HubStatus> = {},
+): HubGroup[] {
   const words = foldText(query).split(" ").filter(Boolean);
   return groups
     .filter((g) => view === "tout" || view === "a_reprendre" || g.code === view)
     .map((g) => ({
       ...g,
       items: g.items.filter((i) => {
-        if (view === "a_reprendre") { const t = statuses[i.href]?.tone; if (t !== "danger" && t !== "warning") return false; }
+        if (view === "a_reprendre") {
+          const t = statuses[i.href]?.tone;
+          if (t !== "danger" && t !== "warning") return false;
+        }
         if (!words.length) return true;
         const hay = foldText(`${i.label} ${i.hint} ${i.keywords} ${g.title}`);
         return words.every((w) => hay.includes(w));

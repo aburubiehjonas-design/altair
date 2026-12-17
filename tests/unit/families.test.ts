@@ -4,8 +4,11 @@ import { resolveFamily, similarFamily } from "@/lib/purchasing/families";
 describe("familles sans doublon", () => {
   const existing = ["Fruits et légumes", "Boissons", "Poissons", "Épicerie", "Crèmerie"];
   it("ramène une saisie proche à la famille existante", () => {
-    expect(["fruits et legumes", "Boisson", "poisons", "EPICERIE", "Cremerie", "Fruit et légume"].map((v) => similarFamily(v, existing)))
-      .toEqual(["Fruits et légumes", "Boissons", "Poissons", "Épicerie", "Crèmerie", "Fruits et légumes"]);
+    expect(
+      ["fruits et legumes", "Boisson", "poisons", "EPICERIE", "Cremerie", "Fruit et légume"].map((v) =>
+        similarFamily(v, existing),
+      ),
+    ).toEqual(["Fruits et légumes", "Boissons", "Poissons", "Épicerie", "Crèmerie", "Fruits et légumes"]);
   });
   it("ne confond jamais deux familles qui commencent par une lettre différente (v0.371)", () => {
     expect(similarFamily("Poissons", ["Boissons"])).toBeNull();

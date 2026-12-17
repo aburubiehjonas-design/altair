@@ -1,25 +1,52 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createInventory, lastPrices, recipeItemOptions, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
-import { createProduct, productMovements, stockLevels } from "@/lib/services/products";
-import { setValuationMethod } from "@/lib/services/valuation";
-import { cancelTransfer, createTransfer, getTransfer, listTransfers, transferValuesByCategory } from "@/lib/services/stock-transfers";
-import { theoreticalGap } from "@/lib/services/theoretical-stock";
-import { getOperatingResult } from "@/lib/services/reporting";
-import { previewEstablishmentDeletion } from "@/lib/services/establishment-deletion";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import {
+  createInventory,
+  lastPrices,
+  recipeItemOptions,
+  saveInventoryCounts,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
+import { createProduct, productMovements, stockLevels } from "@/lib/services/purchasing/products";
+import { setValuationMethod } from "@/lib/services/purchasing/valuation";
+import {
+  cancelTransfer,
+  createTransfer,
+  getTransfer,
+  listTransfers,
+  transferValuesByCategory,
+} from "@/lib/services/purchasing/stock-transfers";
+import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { D } from "@/lib/finance";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let P: string, L: string, sup: string, beurre: string, sel: string, inv1: string;
-const line = (price: string, quantity: string) => ({ label: "Beurre doux", category: "food" as const, quantity, unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const line = (price: string, quantity: string) => ({
+  label: "Beurre doux",
+  category: "food" as const,
+  quantity,
+  unit: "kg" as const,
+  unitPriceHt: price,
+  vatRate: "5,5",
+  trackPrice: true,
+});
 const base = { transferDate: "2026-11-15" } as const;
-const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({ ...base, fromEstablishmentId: P, toEstablishmentId: L, lines: [{ itemId: beurre, quantity, unit: "kg" }], ...extra });
-const level = async (est: string, asOf = "2026-11-15") => (await stockLevels(A.ctx, est, { asOf })).find((r) => r.item.id === beurre)!;
+const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({
+  ...base,
+  fromEstablishmentId: P,
+  toEstablishmentId: L,
+  lines: [{ itemId: beurre, quantity, unit: "kg" }],
+  ...extra,
+});
+const level = async (est: string, asOf = "2026-11-15") =>
+  (await stockLevels(A.ctx, est, { asOf })).find((r) => r.item.id === beurre)!;
 const nov = { from: "2026-11-01", to: "2026-11-30" };
 
 beforeAll(async () => {
@@ -32,14 +59,34 @@ beforeAll(async () => {
   sup = (await createSupplier(A.ctx, { name: "Crèmerie" })).id;
   beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food" })).id;
   sel = (await createProduct(A.ctx, { name: "Sel fin", unit: "kg", category: "food" })).id;
-  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B0", invoiceDate: "2026-10-01", lines: [line("2.00", "10")] });
+  await createInvoice(A.ctx, {
+    establishmentId: P,
+    supplierId: sup,
+    invoiceNumber: "B0",
+    invoiceDate: "2026-10-01",
+    lines: [line("2.00", "10")],
+  });
   inv1 = (await createInventory(A.ctx, { establishmentId: P, countDate: "2026-10-02" })).id;
   await saveInventoryCounts(A.ctx, inv1, [{ itemId: beurre, quantity: "10" }]);
   await validateInventory(A.ctx, inv1); // 10 kg à 2 €
-  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B1", invoiceDate: "2026-11-05", lines: [line("3.00", "10")] });
-  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B2", invoiceDate: "2026-11-10", lines: [line("4.00", "5")] });
+  await createInvoice(A.ctx, {
+    establishmentId: P,
+    supplierId: sup,
+    invoiceNumber: "B1",
+    invoiceDate: "2026-11-05",
+    lines: [line("3.00", "10")],
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: P,
+    supplierId: sup,
+    invoiceNumber: "B2",
+    invoiceDate: "2026-11-10",
+    lines: [line("4.00", "5")],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Coût de sortie selon la méthode de valorisation", () => {
   it("dernier prix 4 €, CUMP 2,80 €, FIFO 2 € (couches les plus anciennes sorties d'abord)", async () => {
@@ -62,11 +109,15 @@ describe("Coût de sortie selon la méthode de valorisation", () => {
 describe("Transfert de Paris vers Lyon", () => {
   let id: string;
   it("sort 5 kg de Paris, entre 5 kg à Lyon, numéroté, audité, visible dans les mouvements", async () => {
-    const t = await createTransfer(A.ctx, tr("5000", { lines: [{ itemId: beurre, quantity: "5000", unit: "g" }], comment: "Dépannage" }));
+    const t = await createTransfer(
+      A.ctx,
+      tr("5000", { lines: [{ itemId: beurre, quantity: "5000", unit: "g" }], comment: "Dépannage" }),
+    );
     id = t.id;
     expect(t.number).toMatch(/^TR-2026-\d{4}$/);
     expect(t.totalValue).toBe("20.0000");
-    const p = await level(P), l = await level(L);
+    const p = await level(P),
+      l = await level(L);
     expect(p.quantity!.toString()).toBe("20");
     expect(p.transferredOut.toString()).toBe("5");
     expect(l.transferredIn.toString()).toBe("5");
@@ -86,7 +137,9 @@ describe("Transfert de Paris vers Lyon", () => {
     const withT = await lastPrices(A.ctx, [L], "2026-11-29", [beurre]);
     expect(withT.get(beurre)).toMatchObject({ source: "transfert", price: "4.000000" });
     expect(withT.get(beurre)!.supplier).toMatch(/Transfert depuis Transfert Paris/);
-    expect((await lastPrices(A.ctx, [L], "2026-11-29", [beurre], db, { excludeTransfers: true })).has(beurre)).toBe(false);
+    expect((await lastPrices(A.ctx, [L], "2026-11-29", [beurre], db, { excludeTransfers: true })).has(beurre)).toBe(
+      false,
+    );
   });
 
   it("valeurs signées : −20 € à Paris, +20 € à Lyon, total nul", async () => {
@@ -108,12 +161,25 @@ describe("Transfert de Paris vers Lyon", () => {
   });
 
   it("K-123 : refusé le jour ou avant un inventaire validé (départ ou arrivée), accepté le lendemain, sans audit en cas de refus", async () => {
-    const auditBefore = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))).length;
-    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-20" }))).rejects.toThrow(/inventaire de Transfert Paris a déjà été validé le 20\/11\/2026.*au plus tôt le 21\/11\/2026/);
-    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-19" }))).rejects.toThrow(/inventaire .* validé/);
+    const auditBefore = (
+      await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))
+    ).length;
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-20" }))).rejects.toThrow(
+      /inventaire de Transfert Paris a déjà été validé le 20\/11\/2026.*au plus tôt le 21\/11\/2026/,
+    );
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-19" }))).rejects.toThrow(
+      /inventaire .* validé/,
+    );
     // Inventaire validé côté arrivée (Paris) : refuse aussi, même si Lyon (départ) est libre.
-    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-20", fromEstablishmentId: L, toEstablishmentId: P, allowBeyondStock: true }))).rejects.toThrow(/Transfert Paris a déjà été validé/);
-    expect((await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))).length).toBe(auditBefore);
+    await expect(
+      createTransfer(
+        A.ctx,
+        tr("1", { transferDate: "2026-11-20", fromEstablishmentId: L, toEstablishmentId: P, allowBeyondStock: true }),
+      ),
+    ).rejects.toThrow(/Transfert Paris a déjà été validé/);
+    expect(
+      (await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))).length,
+    ).toBe(auditBefore);
     const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-21" }));
     expect(ok.transferDate).toBe("2026-11-21");
     await cancelTransfer(A.ctx, ok.id, "test K-123");
@@ -139,24 +205,54 @@ describe("Transfert de Paris vers Lyon", () => {
   });
 
   it("mouvement figé en base : ni modification, ni suppression, ni seconde annulation directe", async () => {
-    await expect(db.update(schema.stockTransferLines).set({ quantity: "1" }).where(eq(schema.stockTransferLines.transferId, id))).rejects.toThrow();
-    await expect(db.delete(schema.stockTransferLines).where(eq(schema.stockTransferLines.transferId, id))).rejects.toThrow();
+    await expect(
+      db.update(schema.stockTransferLines).set({ quantity: "1" }).where(eq(schema.stockTransferLines.transferId, id)),
+    ).rejects.toThrow();
+    await expect(
+      db.delete(schema.stockTransferLines).where(eq(schema.stockTransferLines.transferId, id)),
+    ).rejects.toThrow();
     await expect(db.delete(schema.stockTransfers).where(eq(schema.stockTransfers.id, id))).rejects.toThrow();
-    await expect(db.update(schema.stockTransfers).set({ totalValue: "1" }).where(eq(schema.stockTransfers.id, id))).rejects.toThrow();
+    await expect(
+      db.update(schema.stockTransfers).set({ totalValue: "1" }).where(eq(schema.stockTransfers.id, id)),
+    ).rejects.toThrow();
   });
 });
 
 describe("Refus", () => {
   // Depuis K-123, les transferts sont datés après l'inventaire validé de Paris du 20/11 (stock compté : 18 kg).
-  const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({ transferDate: "2026-11-25", fromEstablishmentId: P, toEstablishmentId: L, lines: [{ itemId: beurre, quantity, unit: "kg" }], ...extra });
+  const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({
+    transferDate: "2026-11-25",
+    fromEstablishmentId: P,
+    toEstablishmentId: L,
+    lines: [{ itemId: beurre, quantity, unit: "kg" }],
+    ...extra,
+  });
   it("même établissement, date future, stock insuffisant ou inconnu, coût inconnu, doublon", async () => {
-    await expect(createTransfer(A.ctx, tr("1", { toEstablishmentId: P }))).rejects.toThrow(/deux établissements différents/);
+    await expect(createTransfer(A.ctx, tr("1", { toEstablishmentId: P }))).rejects.toThrow(
+      /deux établissements différents/,
+    );
     await expect(createTransfer(A.ctx, tr("1", { transferDate: "2099-01-01" }))).rejects.toThrow(/futur/);
     await expect(createTransfer(A.ctx, tr("1000"))).rejects.toThrow(/demandés pour 18/);
-    await expect(createTransfer(A.ctx, tr("1", { fromEstablishmentId: L, toEstablishmentId: P }))).rejects.toThrow(/stock inconnu/);
-    await expect(createTransfer(A.ctx, tr("1", { allowBeyondStock: true, lines: [{ itemId: sel, quantity: "1", unit: "kg" }] }))).rejects.toThrow(/coût inconnu/);
-    await expect(createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "kg" }, { itemId: beurre, quantity: "2", unit: "kg" }] }))).rejects.toThrow(/deux fois/);
-    await expect(createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "L" }] }))).rejects.toThrow(/unité L impossible/);
+    await expect(createTransfer(A.ctx, tr("1", { fromEstablishmentId: L, toEstablishmentId: P }))).rejects.toThrow(
+      /stock inconnu/,
+    );
+    await expect(
+      createTransfer(A.ctx, tr("1", { allowBeyondStock: true, lines: [{ itemId: sel, quantity: "1", unit: "kg" }] })),
+    ).rejects.toThrow(/coût inconnu/);
+    await expect(
+      createTransfer(
+        A.ctx,
+        tr("1", {
+          lines: [
+            { itemId: beurre, quantity: "1", unit: "kg" },
+            { itemId: beurre, quantity: "2", unit: "kg" },
+          ],
+        }),
+      ),
+    ).rejects.toThrow(/deux fois/);
+    await expect(
+      createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "L" }] })),
+    ).rejects.toThrow(/unité L impossible/);
   });
 
   it("autre organisation, responsable limité à un seul des deux établissements, lecture seule", async () => {
@@ -179,12 +275,20 @@ describe("Refus", () => {
     const invL = (await createInventory(A.ctx, { establishmentId: L, countDate: "2026-11-26" })).id;
     await saveInventoryCounts(A.ctx, invL, [{ itemId: beurre, quantity: "1" }]);
     await validateInventory(A.ctx, invL);
-    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-26" }))).rejects.toThrow(/inventaire de Transfert Lyon a déjà été validé le 26\/11\/2026/);
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-26" }))).rejects.toThrow(
+      /inventaire de Transfert Lyon a déjà été validé le 26\/11\/2026/,
+    );
     // Autre organisation : refusée dès l'accès aux établissements (avant tout contrôle d'inventaire).
     await expect(createTransfer(B.ctx, tr("1", { transferDate: "2026-11-27" }))).rejects.toThrow(PermissionDeniedError);
     // Isolation du contrôle K-123 : un inventaire validé rattaché à une autre organisation (ligne forcée en base,
     // même établissement) ne bloque pas un transfert de l'organisation A daté du même jour.
-    await db.insert(schema.inventories).values({ organizationId: B.ctx.organizationId, establishmentId: L, countDate: "2026-11-28", status: "validated", createdBy: B.ctx.userId });
+    await db.insert(schema.inventories).values({
+      organizationId: B.ctx.organizationId,
+      establishmentId: L,
+      countDate: "2026-11-28",
+      status: "validated",
+      createdBy: B.ctx.userId,
+    });
     const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-28" }));
     expect(ok.transferDate).toBe("2026-11-28");
     await cancelTransfer(A.ctx, ok.id, "test isolation K-123");

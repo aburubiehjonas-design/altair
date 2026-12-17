@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { buildNowList, dueLabel, normalizeTimes, readingSlots, taskState, tasksToAlert, type NowInput } from "@/lib/haccp/now";
+import {
+  buildNowList,
+  dueLabel,
+  normalizeTimes,
+  readingSlots,
+  taskState,
+  tasksToAlert,
+  type NowInput,
+} from "@/lib/haccp/now";
 import { whyFor } from "@/lib/haccp/why";
 
-const base: NowInput = { nowHHMM: "10:30", query: "?e=x", readingTimes: [], equipment: [], cleaning: [], checklists: [], deliveries: { expected: 0, controlled: 0 } };
+const base: NowInput = {
+  nowHHMM: "10:30",
+  query: "?e=x",
+  readingTimes: [],
+  equipment: [],
+  cleaning: [],
+  checklists: [],
+  deliveries: { expected: 0, controlled: 0 },
+};
 
 describe("À faire maintenant (v0.383)", () => {
   it("heures des tournées : réglées si elles suffisent, sinon par défaut", () => {
@@ -22,10 +38,13 @@ describe("À faire maintenant (v0.383)", () => {
   });
 
   it("une tournée regroupe les équipements de la même heure ; un relevé fait couvre la première heure", () => {
-    const list = buildNowList({ ...base, equipment: [
-      { id: "a", name: "Frigo 1", kind: "refrigerateur", perDay: 2, todayCount: 0 },
-      { id: "b", name: "Congélateur", kind: "congelateur", perDay: 2, todayCount: 1 },
-    ] });
+    const list = buildNowList({
+      ...base,
+      equipment: [
+        { id: "a", name: "Frigo 1", kind: "refrigerateur", perDay: 2, todayCount: 0 },
+        { id: "b", name: "Congélateur", kind: "congelateur", perDay: 2, todayCount: 1 },
+      ],
+    });
     expect(list.map((t) => [t.key, t.detail, t.state])).toEqual([
       ["releve:11:00", "Frigo 1", "maintenant"],
       ["releve:19:00", "Frigo 1, Congélateur", "plus_tard"],
@@ -35,9 +54,16 @@ describe("À faire maintenant (v0.383)", () => {
   });
 
   it("ordre : en retard d'abord, puis maintenant, puis plus tard ; listes faites et livraisons contrôlées retirées", () => {
-    const list = buildNowList({ ...base,
-      cleaning: [{ id: "c1", name: "Plan de travail", zone: "Cuisine", dueBy: "10:00", method: null }, { id: "c2", name: "Sols", zone: "Cuisine", dueBy: "23:00", method: "Dégraissant" }],
-      checklists: [{ id: "l1", name: "Ouverture", dueBy: "09:30", doneToday: false }, { id: "l2", name: "Fermeture", dueBy: "23:30", doneToday: true }],
+    const list = buildNowList({
+      ...base,
+      cleaning: [
+        { id: "c1", name: "Plan de travail", zone: "Cuisine", dueBy: "10:00", method: null },
+        { id: "c2", name: "Sols", zone: "Cuisine", dueBy: "23:00", method: "Dégraissant" },
+      ],
+      checklists: [
+        { id: "l1", name: "Ouverture", dueBy: "09:30", doneToday: false },
+        { id: "l2", name: "Fermeture", dueBy: "23:30", doneToday: true },
+      ],
       deliveries: { expected: 2, controlled: 1 },
     });
     expect(list.map((t) => t.key)).toEqual(["liste:l1", "nettoyage:c1", "reception", "nettoyage:c2"]);
@@ -47,7 +73,15 @@ describe("À faire maintenant (v0.383)", () => {
   });
 
   it("rappel : seulement après le délai choisi, jamais sans heure ni si désactivé", () => {
-    const list = buildNowList({ ...base, nowHHMM: "11:40", cleaning: [{ id: "c1", name: "Hotte", zone: "Cuisine", dueBy: "11:00", method: null }, { id: "c2", name: "Frites", zone: "Cuisine", dueBy: "11:20", method: null }, { id: "c3", name: "Sans heure", zone: "Cuisine", dueBy: null, method: null }] });
+    const list = buildNowList({
+      ...base,
+      nowHHMM: "11:40",
+      cleaning: [
+        { id: "c1", name: "Hotte", zone: "Cuisine", dueBy: "11:00", method: null },
+        { id: "c2", name: "Frites", zone: "Cuisine", dueBy: "11:20", method: null },
+        { id: "c3", name: "Sans heure", zone: "Cuisine", dueBy: null, method: null },
+      ],
+    });
     expect(tasksToAlert(list, "11:40", 30).map((t) => t.key)).toEqual(["nettoyage:c1"]);
     expect(tasksToAlert(list, "11:40", 15).map((t) => t.key)).toEqual(["nettoyage:c1", "nettoyage:c2"]);
     expect(tasksToAlert(list, "11:40", null)).toEqual([]);
@@ -72,7 +106,12 @@ describe("Heures par défaut (H-20)", () => {
     expect(effectiveDueBy("8h", "Plonge", "x")).toBe("15:00");
   });
   it("plus aucune tâche « Dès que possible » sauf les livraisons", () => {
-    const list = buildNowList({ ...base, nowHHMM: "10:00", cleaning: [{ id: "c", name: "Plonge", zone: "Cuisine", dueBy: null, method: null }], checklists: [{ id: "l", name: "Contrôles", dueBy: null, doneToday: false }] });
+    const list = buildNowList({
+      ...base,
+      nowHHMM: "10:00",
+      cleaning: [{ id: "c", name: "Plonge", zone: "Cuisine", dueBy: null, method: null }],
+      checklists: [{ id: "l", name: "Contrôles", dueBy: null, doneToday: false }],
+    });
     expect(list.every((t) => t.dueBy === "15:00" && t.state === "plus_tard")).toBe(true);
   });
 });

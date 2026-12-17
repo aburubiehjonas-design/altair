@@ -4,7 +4,10 @@
  * ignorés. Ceux dont le NOM commence par la saisie passent en premier.
  */
 export const foldText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const words = (s: string) => foldText(s).split(/[^a-z0-9]+/).filter(Boolean);
+const words = (s: string) =>
+  foldText(s)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 
 export function searchRank(name: string, extra: string | null | undefined, query: string): number | null {
   const terms = words(query);

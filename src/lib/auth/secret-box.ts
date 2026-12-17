@@ -18,13 +18,18 @@ export const keyId = (k: Buffer) => createHash("sha256").update(k).digest("hex")
 
 function current(): Buffer {
   const hex = process.env.ALTAIR_ENCRYPTION_KEY ?? "";
-  if (!HEX.test(hex)) throw new Error("ALTAIR_ENCRYPTION_KEY absente ou invalide (64 caractères hexadécimaux attendus).");
+  if (!HEX.test(hex))
+    throw new Error("ALTAIR_ENCRYPTION_KEY absente ou invalide (64 caractères hexadécimaux attendus).");
   return Buffer.from(hex, "hex");
 }
 
 /** Clé courante d'abord, puis les anciennes encore acceptées en lecture. */
 function keyring(): Buffer[] {
-  const old = (process.env.ALTAIR_ENCRYPTION_KEYS_OLD ?? "").split(",").map((s) => s.trim()).filter((s) => HEX.test(s)).map((s) => Buffer.from(s, "hex"));
+  const old = (process.env.ALTAIR_ENCRYPTION_KEYS_OLD ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => HEX.test(s))
+    .map((s) => Buffer.from(s, "hex"));
   const cur = current();
   return [cur, ...old.filter((k) => !k.equals(cur))];
 }
@@ -32,7 +37,8 @@ function keyring(): Buffer[] {
 export const encryptionAvailable = () => HEX.test(process.env.ALTAIR_ENCRYPTION_KEY ?? "");
 
 /** Format écrit : v1 par défaut dans cette version (lisible par l'image précédente), v2 si ALTAIR_SECRET_FORMAT=v2. */
-export const writeFormat = (env: Record<string, string | undefined> = process.env): "v1" | "v2" => ((env.ALTAIR_SECRET_FORMAT ?? "").trim() === "v2" ? "v2" : "v1");
+export const writeFormat = (env: Record<string, string | undefined> = process.env): "v1" | "v2" =>
+  (env.ALTAIR_SECRET_FORMAT ?? "").trim() === "v2" ? "v2" : "v1";
 
 export function seal(plain: string): string {
   const k = current();
@@ -61,7 +67,11 @@ export function open(sealed: string): string {
     const [, iv, tag, enc] = parts as [string, string, string, string];
     // Sans identifiant : chaque clé connue est essayée, l'authentification GCM écarte les mauvaises.
     for (const k of keyring()) {
-      try { return decrypt(k, iv, tag, enc); } catch { /* clé suivante */ }
+      try {
+        return decrypt(k, iv, tag, enc);
+      } catch {
+        /* clé suivante */
+      }
     }
     throw new Error("Secret chiffré illisible");
   }
@@ -76,7 +86,12 @@ export function needsReseal(sealed: string): boolean {
   if (parts[0] === "v1" && parts.length === 4 && parts.every(Boolean)) {
     if (writeFormat() === "v2") return true;
     // v1 sans identifiant : à rechiffrer seulement s'il ne s'ouvre pas avec la clé courante.
-    try { decrypt(k, parts[1]!, parts[2]!, parts[3]!); return false; } catch { return true; }
+    try {
+      decrypt(k, parts[1]!, parts[2]!, parts[3]!);
+      return false;
+    } catch {
+      return true;
+    }
   }
   return true;
 }

@@ -22,12 +22,28 @@ describe("commercial : règles", () => {
 
   it("indicateurs : transformation, signé, en attente ; budgets à part", () => {
     const s = pipelineStats([
-      { stage: "gagne", closedAt: new Date(), budgetTtc: null, quotes: [{ status: "accepte", totalTtc: "1500.50" }, { status: "refuse", totalTtc: "2000.00" }] },
+      {
+        stage: "gagne",
+        closedAt: new Date(),
+        budgetTtc: null,
+        quotes: [
+          { status: "accepte", totalTtc: "1500.50" },
+          { status: "refuse", totalTtc: "2000.00" },
+        ],
+      },
       { stage: "perdu", closedAt: new Date(), budgetTtc: "900.00", quotes: [] },
       { stage: "devis", closedAt: null, budgetTtc: "5000.00", quotes: [{ status: "envoye", totalTtc: "1200.10" }] },
       { stage: "nouveau", closedAt: null, budgetTtc: "800.00", quotes: [] },
     ]);
-    expect(s).toMatchObject({ openCount: 2, wonCount: 1, lostCount: 1, conversionPct: 50, wonTtc: "1500.50", openQuotedTtc: "1200.10", openBudgetTtc: "800.00" });
+    expect(s).toMatchObject({
+      openCount: 2,
+      wonCount: 1,
+      lostCount: 1,
+      conversionPct: 50,
+      wonTtc: "1500.50",
+      openQuotedTtc: "1200.10",
+      openBudgetTtc: "800.00",
+    });
     expect(pipelineStats([]).conversionPct).toBeNull();
   });
 });

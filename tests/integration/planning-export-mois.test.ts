@@ -1,10 +1,17 @@
 /** Planning : export du mois pour la comptable (récapitulatif + une page par salarié). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
 import { unzipSync, strFromU8 } from "fflate";
-import { createShift, monthPlanningData, monthPlanningPdf, monthPlanningXlsx, setAbsence, validateShift } from "@/lib/services/planning";
+import {
+  createShift,
+  monthPlanningData,
+  monthPlanningPdf,
+  monthPlanningXlsx,
+  setAbsence,
+  validateShift,
+} from "@/lib/services/team/planning";
 import { rowCounts } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -17,17 +24,58 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Export SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Export Paris" })).id;
-  const contract = { kind: "cdi", startDate: "2026-12-03", position: "Commis", weeklyHours: "35", hourlyRateGross: "13" } as const;
-  cook = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Lina", birthName: "Exemple", contract })).id;
-  await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Tom", birthName: "Fictif", contract: { ...contract, startDate: "2027-02-01" } });
+  const contract = {
+    kind: "cdi",
+    startDate: "2026-12-03",
+    position: "Commis",
+    weeklyHours: "35",
+    hourlyRateGross: "13",
+  } as const;
+  cook = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Lina",
+      birthName: "Exemple",
+      contract,
+    })
+  ).id;
+  await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: "Tom",
+    birthName: "Fictif",
+    contract: { ...contract, startDate: "2027-02-01" },
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("export du mois", () => {
   it("chaque jour du mois : horaires, heures, repos, absences, hors contrat ; total et récapitulatif", async () => {
-    await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-12-04", startTime: "09:00", endTime: "15:00", breakMinutes: 30 });
-    await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-12-04", startTime: "18:00", endTime: "23:00" });
-    await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-12-29", startTime: "10:00", endTime: "14:00" });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: cook,
+      date: "2026-12-04",
+      startTime: "09:00",
+      endTime: "15:00",
+      breakMinutes: 30,
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: cook,
+      date: "2026-12-04",
+      startTime: "18:00",
+      endTime: "23:00",
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: cook,
+      date: "2026-12-29",
+      startTime: "10:00",
+      endTime: "14:00",
+    });
     await setAbsence(A.ctx, { employeeId: cook, date: "2026-12-07", until: "2026-12-08", kind: "conge_paye" });
     await setAbsence(A.ctx, { employeeId: cook, date: "2026-12-09", kind: "repos_hebdo" });
     await setAbsence(A.ctx, { employeeId: cook, date: "2026-12-10", kind: "maladie", part: "matin" });
@@ -55,7 +103,13 @@ describe("export du mois", () => {
   });
 
   it("heures réelles d'un shift validé, PDF valide, mois invalide refusé, organisations isolées", async () => {
-    const s = await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-12-05", startTime: "09:00", endTime: "15:00" });
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: cook,
+      date: "2026-12-05",
+      startTime: "09:00",
+      endTime: "15:00",
+    });
     await validateShift(A.ctx, s.id, { actualStart: "09:00", actualEnd: "16:00", actualBreakMinutes: 0 });
     await setAbsence(A.ctx, { employeeId: cook, date: "2026-12-05", kind: "maladie", part: "apres_midi" });
     const cells = (await monthPlanningData(A.ctx, est, "2026-12")).groups[0]!.rows[0]!.cells;
@@ -68,7 +122,8 @@ describe("export du mois", () => {
     expect(x.fileName).toBe("planning-2026-12.xlsx");
     const files = unzipSync(x.bytes);
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
-    for (const t of ["Planning décembre 2026", "Contrat h/sem", "7h ½AM", "TOTAL", "Légende", "Arrêt maladie", "35h"]) expect(sheet).toContain(t);
+    for (const t of ["Planning décembre 2026", "Contrat h/sem", "7h ½AM", "TOTAL", "Légende", "Arrêt maladie", "35h"])
+      expect(sheet).toContain(t);
     expect(strFromU8(files["xl/styles.xml"]!)).toContain("FFF8D5D6"); // fond de l'arrêt maladie, comme sur le PDF
     await expect(monthPlanningData(A.ctx, est, "2026-13")).rejects.toThrow(/Mois invalide/);
     await expect(monthPlanningData(B.ctx, est, "2026-12")).rejects.toThrow();

@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
-import { createUser } from "@/lib/services/auth";
+import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 
 /** Empreinte des migrations : si elle change (autre branche, nouvelle migration), la base est reconstruite. */
@@ -13,7 +13,10 @@ let fingerprint: string | null = null;
 function migrationsFingerprint() {
   if (fingerprint) return fingerprint;
   const h = createHash("sha256");
-  for (const f of readdirSync("./drizzle").filter((x) => x.endsWith(".sql")).sort()) h.update(f).update(readFileSync(path.join("./drizzle", f)));
+  for (const f of readdirSync("./drizzle")
+    .filter((x) => x.endsWith(".sql"))
+    .sort())
+    h.update(f).update(readFileSync(path.join("./drizzle", f)));
   h.update(readFileSync("./drizzle/meta/_journal.json"));
   return (fingerprint = h.digest("hex"));
 }
@@ -27,26 +30,43 @@ const BASELINE = "_test_baseline";
  * ~30 ms au lieu de ~1,3 s par fichier.
  */
 export async function resetTestDatabase() {
-  if (!process.env.DATABASE_URL?.includes("test")) throw new Error("Refus : la base de test doit contenir « test » dans son nom.");
+  if (!process.env.DATABASE_URL?.includes("test"))
+    throw new Error("Refus : la base de test doit contenir « test » dans son nom.");
   const fp = migrationsFingerprint();
-  const known = await pool.query<{ fp: string }>(`SELECT fp FROM ${BASELINE}._meta`).then((r) => r.rows[0]?.fp ?? null, () => null);
+  const known = await pool.query<{ fp: string }>(`SELECT fp FROM ${BASELINE}._meta`).then(
+    (r) => r.rows[0]?.fp ?? null,
+    () => null,
+  );
   if (known === fp) {
     const { rows } = await pool.query<{ t: string; seeded: boolean }>(
       `SELECT c.relname AS t, EXISTS (SELECT 1 FROM pg_tables b WHERE b.schemaname = '${BASELINE}' AND b.tablename = c.relname) AS seeded
-       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`,
+    );
     const q = (t: string) => `"${t.replaceAll('"', '""')}"`;
-    const restore = rows.filter((r) => r.seeded).map((r) => `INSERT INTO public.${q(r.t)} SELECT * FROM ${BASELINE}.${q(r.t)};`).join("\n");
-    await pool.query(`BEGIN; SET LOCAL altair.allow_truncate = 'tests'; TRUNCATE TABLE ${rows.map((r) => `public.${q(r.t)}`).join(", ")} RESTART IDENTITY CASCADE;\n${restore}\nCOMMIT;`);
+    const restore = rows
+      .filter((r) => r.seeded)
+      .map((r) => `INSERT INTO public.${q(r.t)} SELECT * FROM ${BASELINE}.${q(r.t)};`)
+      .join("\n");
+    await pool.query(
+      `BEGIN; SET LOCAL altair.allow_truncate = 'tests'; TRUNCATE TABLE ${rows.map((r) => `public.${q(r.t)}`).join(", ")} RESTART IDENTITY CASCADE;\n${restore}\nCOMMIT;`,
+    );
     return;
   }
-  await pool.query(`DROP SCHEMA IF EXISTS ${BASELINE} CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+  await pool.query(
+    `DROP SCHEMA IF EXISTS ${BASELINE} CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`,
+  );
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   // Instantané des tables non vides juste après les migrations (référentiels, réglages de plateforme).
   const { rows } = await pool.query<{ t: string }>(
-    `SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
+    `SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`,
+  );
   const seeded: string[] = [];
   for (const r of rows) {
-    const { rows: [x] } = await pool.query<{ any: boolean }>(`SELECT EXISTS (SELECT 1 FROM public."${r.t.replaceAll('"', '""')}") AS any`);
+    const {
+      rows: [x],
+    } = await pool.query<{ any: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM public."${r.t.replaceAll('"', '""')}") AS any`,
+    );
     if (x?.any) seeded.push(r.t);
   }
   await pool.query(`CREATE SCHEMA ${BASELINE};
@@ -57,8 +77,15 @@ export async function resetTestDatabase() {
 let n = 0;
 export async function makeTenant(name: string, role: Role = "owner") {
   n++;
-  const userId = await createUser({ email: `${name.toLowerCase()}-${n}@test.local`, displayName: name, password: "MotDePasseTest-123" });
-  const [org] = await db.insert(schema.organizations).values({ name, slug: `${name.toLowerCase()}-${n}` }).returning();
+  const userId = await createUser({
+    email: `${name.toLowerCase()}-${n}@test.local`,
+    displayName: name,
+    password: "MotDePasseTest-123",
+  });
+  const [org] = await db
+    .insert(schema.organizations)
+    .values({ name, slug: `${name.toLowerCase()}-${n}` })
+    .returning();
   await db.insert(schema.memberships).values({ userId, organizationId: org!.id, role });
   await db.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, userId));
   const ctx: AccessContext = { userId, organizationId: org!.id, role, establishmentIds: null };
@@ -70,5 +97,7 @@ export async function makeTenant(name: string, role: Role = "owner") {
  * suppriment marquent l'archive comme prise pour toutes les organisations existantes (le refus a son propre test).
  */
 export async function markArchivesTaken() {
-  await db.execute(sql`INSERT INTO file_downloads (organization_id, source, file_name, disposition) SELECT id, 'organization_export', 'test.zip', 'zip' FROM organizations`);
+  await db.execute(
+    sql`INSERT INTO file_downloads (organization_id, source, file_name, disposition) SELECT id, 'organization_export', 'test.zip', 'zip' FROM organizations`,
+  );
 }

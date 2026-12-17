@@ -46,7 +46,10 @@ const sameTeam = (a: string, b: string) => a.trim().toLocaleLowerCase("fr") === 
  * - service (ou sans moment) : toutes celles de l'équipe ce jour-là, ou seulement celles présentes à l'heure limite si elle est fixée.
  * Une personne n'apparaît qu'une fois (deux shifts le même jour = une seule ligne). Liste vide = personne au planning.
  */
-export function dutyFor(shifts: readonly DutyShift[], rule: { moment: ServiceMoment | null; team: string | null; dueTime?: string | null }): DutyShift[] {
+export function dutyFor(
+  shifts: readonly DutyShift[],
+  rule: { moment: ServiceMoment | null; team: string | null; dueTime?: string | null },
+): DutyShift[] {
   const pool = shifts.filter((s) => !rule.team || sameTeam(s.team, rule.team));
   if (!pool.length) return [];
   let picked: DutyShift[];
@@ -58,11 +61,16 @@ export function dutyFor(shifts: readonly DutyShift[], rule: { moment: ServiceMom
     picked = pool.filter((s) => shiftSpan(s).end === last);
   } else if (rule.dueTime) {
     const due = minutes(rule.dueTime);
-    const present = pool.filter((s) => { const { start, end } = shiftSpan(s); return start <= due && due <= end; });
+    const present = pool.filter((s) => {
+      const { start, end } = shiftSpan(s);
+      return start <= due && due <= end;
+    });
     picked = present.length ? present : pool;
   } else picked = pool;
   const seen = new Set<string>();
-  return picked.filter((s) => (seen.has(s.employeeId) ? false : (seen.add(s.employeeId), true))).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  return picked
+    .filter((s) => (seen.has(s.employeeId) ? false : (seen.add(s.employeeId), true)))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 /** Libellé court d'une attribution : « Léa, Marc » ou « Cuisine : personne au planning ». */
@@ -75,10 +83,21 @@ export function dutyLabel(people: readonly Pick<DutyShift, "name">[], team: stri
 
 /** Billets et pièces en euros, du plus grand au plus petit. Les valeurs sont des chaînes décimales. */
 export const CASH_DENOMINATIONS = [
-  { code: "500", label: "500 €", kind: "billet" }, { code: "200", label: "200 €", kind: "billet" }, { code: "100", label: "100 €", kind: "billet" },
-  { code: "50", label: "50 €", kind: "billet" }, { code: "20", label: "20 €", kind: "billet" }, { code: "10", label: "10 €", kind: "billet" }, { code: "5", label: "5 €", kind: "billet" },
-  { code: "2", label: "2 €", kind: "piece" }, { code: "1", label: "1 €", kind: "piece" }, { code: "0.50", label: "50 c", kind: "piece" }, { code: "0.20", label: "20 c", kind: "piece" },
-  { code: "0.10", label: "10 c", kind: "piece" }, { code: "0.05", label: "5 c", kind: "piece" }, { code: "0.02", label: "2 c", kind: "piece" }, { code: "0.01", label: "1 c", kind: "piece" },
+  { code: "500", label: "500 €", kind: "billet" },
+  { code: "200", label: "200 €", kind: "billet" },
+  { code: "100", label: "100 €", kind: "billet" },
+  { code: "50", label: "50 €", kind: "billet" },
+  { code: "20", label: "20 €", kind: "billet" },
+  { code: "10", label: "10 €", kind: "billet" },
+  { code: "5", label: "5 €", kind: "billet" },
+  { code: "2", label: "2 €", kind: "piece" },
+  { code: "1", label: "1 €", kind: "piece" },
+  { code: "0.50", label: "50 c", kind: "piece" },
+  { code: "0.20", label: "20 c", kind: "piece" },
+  { code: "0.10", label: "10 c", kind: "piece" },
+  { code: "0.05", label: "5 c", kind: "piece" },
+  { code: "0.02", label: "2 c", kind: "piece" },
+  { code: "0.01", label: "1 c", kind: "piece" },
 ] as const;
 const DENOM_CODES = new Set<string>(CASH_DENOMINATIONS.map((d) => d.code));
 export const MAX_PIECES = 100_000;
@@ -143,12 +162,22 @@ export function tillBucket(method: string | null | undefined): TillBucket {
   if (!m) return "autre";
   if (/groupe|group/i.test(m)) return "groupe";
   if (isCashMethod(m)) return "especes";
-  if (/\b(cb|carte|card|visa|master ?card|mastercard|amex|american express|tpe|sans contact|contactless|cbsc|cb sc)\b/i.test(m)) return "cb";
+  if (
+    /\b(cb|carte|card|visa|master ?card|mastercard|amex|american express|tpe|sans contact|contactless|cbsc|cb sc)\b/i.test(
+      m,
+    )
+  )
+    return "cb";
   return "autre";
 }
 
 export type TillAmounts = Record<TillBucket, Money>;
-export const emptyTill = (): TillAmounts => ({ groupe: Money.zero(), cb: Money.zero(), especes: Money.zero(), autre: Money.zero() });
+export const emptyTill = (): TillAmounts => ({
+  groupe: Money.zero(),
+  cb: Money.zero(),
+  especes: Money.zero(),
+  autre: Money.zero(),
+});
 export const tillTotal = (a: TillAmounts) => Money.sum(TILL_BUCKETS.map((b) => a[b.code]));
 
 /** Additionne des paiements { serveur, mode, montant } par serveur et par catégorie (montants en décimal exact). */
@@ -193,7 +222,8 @@ export const INCIDENT_KINDS = [
   { code: "autre", label: "Autre" },
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number]["code"];
-export const incidentKindLabel = (c: string) => INCIDENT_KINDS.find((x) => x.code === c)?.label.replace(/ \(.*\)$/, "") ?? c;
+export const incidentKindLabel = (c: string) =>
+  INCIDENT_KINDS.find((x) => x.code === c)?.label.replace(/ \(.*\)$/, "") ?? c;
 
 export const INCIDENT_SEVERITIES = [
   { code: "mineur", label: "Mineur" },
@@ -204,4 +234,5 @@ export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number]["code"];
 export const incidentSeverityLabel = (c: string) => INCIDENT_SEVERITIES.find((x) => x.code === c)?.label ?? c;
 
 /** Rappel affiché pour un accident : ce registre ne remplace aucune déclaration officielle (aucun délai inventé). */
-export const ACCIDENT_NOTICE = "Ce registre interne ne remplace pas la déclaration officielle d'un accident du travail : la démarche et ses délais sont à vérifier avec votre expert-comptable ou sur les sites officiels.";
+export const ACCIDENT_NOTICE =
+  "Ce registre interne ne remplace pas la déclaration officielle d'un accident du travail : la démarche et ses délais sont à vérifier avec votre expert-comptable ou sur les sites officiels.";

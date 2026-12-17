@@ -1,26 +1,31 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, PenLine, Pin } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { myEmployee, myPlanningWeek } from "@/lib/services/employee-space";
+import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { myPendingSignatures } from "@/lib/services/planning-signatures";
+import { myPendingSignatures } from "@/lib/services/team/planning-signatures";
 import { isPlanningOnly } from "@/lib/team/access-parts";
-import { myCounters } from "@/lib/services/my-counters";
+import { myCounters } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { signedHours } from "./heures/format";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
-const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const navBtn =
+  "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 /**
  * Application salarié « Mon planning » (v0.235) : ses shifts et absences de la semaine publiée, semaine par semaine.
  * Ni collègues, ni documents, ni messages : le planning seulement (demande du porteur, 06/12/2026).
  */
-export default async function MyPlanningApp({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function MyPlanningApp({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const s = await requirePage("self.view");
   const sp = await searchParams;
   const today = todayParis();
@@ -33,19 +38,47 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       </EmptyState>
     );
   }
-  const [w, pending, counters] = await Promise.all([myPlanningWeek(s.ctx, date), myPendingSignatures(s.ctx), myCounters(s.ctx, { today })]);
+  const [w, pending, counters] = await Promise.all([
+    myPlanningWeek(s.ctx, date),
+    myPendingSignatures(s.ctx),
+    myCounters(s.ctx, { today }),
+  ]);
   const changed = new Set(w.myChange?.days ?? []);
-  const atParis = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
+  const atParis = (d: Date) =>
+    d
+      .toLocaleString("fr-FR", {
+        timeZone: "Europe/Paris",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+      .replace(" ", " à ");
   // v0.395 : compteurs du salarié en un coup d'œil (détail dans l'onglet Heures).
   const tiles: { label: string; value: string; sub: string; tone?: "danger" }[] = [];
   if (counters?.month) {
     const m = counters.month;
     // Audit RH R-15 : rien de publié ce mois → heures du contrat plutôt que « 0 h ».
     const pending = m.total === 0 && m.unpublished > 0 && m.contractMonth !== null;
-    tiles.push({ label: `Heures ${m.label.split(" ")[0]}`, value: fmtHours(pending ? m.contractMonth! : m.total), sub: pending ? "au contrat" : m.validated ? `dont ${fmtHours(m.validated)} validées` : "prévues" });
+    tiles.push({
+      label: `Heures ${m.label.split(" ")[0]}`,
+      value: fmtHours(pending ? m.contractMonth! : m.total),
+      sub: pending ? "au contrat" : m.validated ? `dont ${fmtHours(m.validated)} validées` : "prévues",
+    });
   }
-  if (counters?.bank) tiles.push({ label: "Bande d'heures", value: signedHours(counters.bank.balance), sub: `au ${shortDate(counters.bank.until)}` });
-  if (counters?.leave?.cp.eligible) tiles.push({ label: "Congés", value: fmtDays(counters.leave.cp.total), sub: "disponibles", tone: isNegative(counters.leave.cp.total) ? "danger" : undefined });
+  if (counters?.bank)
+    tiles.push({
+      label: "Bande d'heures",
+      value: signedHours(counters.bank.balance),
+      sub: `au ${shortDate(counters.bank.until)}`,
+    });
+  if (counters?.leave?.cp.eligible)
+    tiles.push({
+      label: "Congés",
+      value: fmtDays(counters.leave.cp.total),
+      sub: "disponibles",
+      tone: isNegative(counters.leave.cp.total) ? "danger" : undefined,
+    });
   const toSign = pending.filter((p) => !(p.upToDate && p.signedAt));
   const monday = mondayOf(date);
   const thisWeek = monday === mondayOf(today);
@@ -54,36 +87,81 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
       {/* v0.272 : périodes envoyées à signer par le responsable. */}
       {toSign.length > 0 && (
-        <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
-          <span><PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>
+        <Link
+          href="/mon-planning/signer"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg"
+          data-to-sign
+        >
+          <span>
+            <PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />{" "}
+            {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}
+          </span>
           <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
         </Link>
       )}
       {tiles.length > 0 && (
-        <Link href="/mon-planning/heures" className={cn("mb-4 grid gap-2", tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1")} data-my-counters aria-label="Voir mes heures et compteurs">
+        <Link
+          href="/mon-planning/heures"
+          className={cn(
+            "mb-4 grid gap-2",
+            tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1",
+          )}
+          data-my-counters
+          aria-label="Voir mes heures et compteurs"
+        >
           {tiles.map((t) => (
-            <span key={t.label} className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong">
+            <span
+              key={t.label}
+              className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong"
+            >
               <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
-              <span className={cn("num block text-lg font-bold leading-tight tracking-[-0.02em]", t.tone === "danger" ? "text-danger" : "text-fg")}>{t.value}</span>
+              <span
+                className={cn(
+                  "num block text-lg font-bold leading-tight tracking-[-0.02em]",
+                  t.tone === "danger" ? "text-danger" : "text-fg",
+                )}
+              >
+                {t.value}
+              </span>
               <span className="block truncate text-xs text-muted">{t.sub}</span>
             </span>
           ))}
         </Link>
       )}
       <div className="mb-4 flex items-center gap-2">
-        <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
+        <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
+          <ChevronLeft className="h-4 w-4" />
+        </Link>
         <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-semibold text-fg">Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}</p>
-          {thisWeek ? <p className="text-xs text-muted">Cette semaine</p> : <Link href="/mon-planning" className="text-xs font-medium text-accent">Revenir à cette semaine</Link>}
+          <p className="text-sm font-semibold text-fg">
+            Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+          </p>
+          {thisWeek ? (
+            <p className="text-xs text-muted">Cette semaine</p>
+          ) : (
+            <Link href="/mon-planning" className="text-xs font-medium text-accent">
+              Revenir à cette semaine
+            </Link>
+          )}
         </div>
-        <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
+        <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante">
+          <ChevronRight className="h-4 w-4" />
+        </Link>
       </div>
 
       {!w.published ? (
-        <EmptyState title="Planning pas encore publié">Votre responsable n&apos;a pas encore publié le planning de cette semaine.</EmptyState>
+        <EmptyState title="Planning pas encore publié">
+          Votre responsable n&apos;a pas encore publié le planning de cette semaine.
+        </EmptyState>
       ) : (
         <>
-          {w.myChange && <div className="mb-4" data-my-change><Alert tone="warning" title={`Horaires modifiés le ${atParis(w.myChange.at)}`}>{daysLabel(w.myChange.days)}</Alert></div>}
+          {w.myChange && (
+            <div className="mb-4" data-my-change>
+              <Alert tone="warning" title={`Horaires modifiés le ${atParis(w.myChange.at)}`}>
+                {daysLabel(w.myChange.days)}
+              </Alert>
+            </div>
+          )}
           <ul className="space-y-2 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
             {w.days.map((d, i) => {
               const shifts = w.shifts.filter((x) => x.date === d);
@@ -91,21 +169,64 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               const isToday = d === today;
               const off = !shifts.length && !abs.length;
               return (
-                <li key={d} className={cn("flex gap-3 rounded-2xl border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
+                <li
+                  key={d}
+                  className={cn(
+                    "flex gap-3 rounded-2xl border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5",
+                    isToday ? "border-accent ring-1 ring-accent/30" : "border-border",
+                  )}
+                  aria-current={isToday ? "date" : undefined}
+                >
                   <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
-                    <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
+                    <p
+                      className={cn(
+                        "text-xs font-semibold uppercase tracking-[0.08em]",
+                        isToday ? "text-accent" : "text-muted",
+                      )}
+                    >
+                      {DAY_LABELS[i]!.slice(0, 3)}
+                    </p>
                     <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
-                    {changed.has(d) && <Badge tone="warning" className="mt-0.5 px-1.5">Modifié</Badge>}
+                    {changed.has(d) && (
+                      <Badge tone="warning" className="mt-0.5 px-1.5">
+                        Modifié
+                      </Badge>
+                    )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5 self-center md:self-stretch">
-                    {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg"><Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}</p>}
-                    {abs.map((a) => <p key={a.kind + a.part} className="text-sm font-medium text-fg md:break-words md:text-xs md:hyphens-auto">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
+                    {w.notes[d] && (
+                      <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
+                        <Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}
+                      </p>
+                    )}
+                    {abs.map((a) => (
+                      <p
+                        key={a.kind + a.part}
+                        className="text-sm font-medium text-fg md:break-words md:text-xs md:hyphens-auto"
+                      >
+                        {absenceLabel(a.kind)}
+                        {PART[a.part]}
+                      </p>
+                    ))}
                     {shifts.map((x) => (
                       <div key={x.id}>
-                        <p className="num flex flex-wrap items-center gap-2 text-lead font-bold text-fg md:text-sm">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
-                        <p className="text-xs text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</p>
+                        <p className="num flex flex-wrap items-center gap-2 text-lead font-bold text-fg md:text-sm">
+                          {x.startTime} – {x.endTime}
+                          {x.tag && <Badge tone="accent">{x.tag}</Badge>}
+                        </p>
+                        <p className="text-xs text-muted">
+                          {x.team} · {fmtHours(x.minutes)}
+                          {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
+                        </p>
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
-                        {x.validated && <p className="mt-0.5 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}</p>}
+                        {x.validated && (
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-success">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                            {x.noShow
+                              ? "Absence constatée"
+                              : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}
+                          </p>
+                        )}
                       </div>
                     ))}
                     {off && <p className="text-sm text-muted">Pas de shift</p>}
@@ -115,8 +236,16 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
             })}
           </ul>
           {/* v0.276 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
-          {!isPlanningOnly(s.ctx) && <p className="mt-3 text-center text-sm"><Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">Voir le planning de l&apos;équipe</Link></p>}
-          <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
+          {!isPlanningOnly(s.ctx) && (
+            <p className="mt-3 text-center text-sm">
+              <Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">
+                Voir le planning de l&apos;équipe
+              </Link>
+            </p>
+          )}
+          <p className="mt-4 text-center text-sm text-muted">
+            Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong>
+          </p>
         </>
       )}
     </>

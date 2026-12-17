@@ -3,17 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { previewEstablishmentDeletion, type DeletionPreview } from "@/lib/services/establishment-deletion";
+import { previewEstablishmentDeletion, type DeletionPreview } from "@/lib/services/account/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
 import { ArchiveStep } from "@/components/admin/archive-step";
-import { recentExportAt } from "@/lib/services/export-archive-gate";
-import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
+import { recentExportAt } from "@/lib/services/account/export-archive-gate";
+import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Supprimer un établissement" };
 
-const fr = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null);
+const fr = (d: Date | null) =>
+  d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DeleteEstablishmentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,26 +27,49 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
       <>
         <PageHeader eyebrow="Administration" title="Supprimer un établissement" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
-        <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à Mes restaurants</Link></p>
+        <p className="mt-4 text-sm">
+          <Link href="/administration" className="underline">
+            Retour à Mes restaurants
+          </Link>
+        </p>
       </>
     );
   }
   let p: DeletionPreview;
-  try { p = await previewEstablishmentDeletion(s.ctx, id); } catch (e) { if (e instanceof PermissionDeniedError) notFound(); throw e; }
+  try {
+    p = await previewEstablishmentDeletion(s.ctx, id);
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) notFound();
+    throw e;
+  }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
   return (
     <>
-      <PageHeader eyebrow="Administration" title={`Supprimer « ${p.establishment.name} »`} description="La suppression est définitive : rien ne pourra être récupéré ensuite." />
+      <PageHeader
+        eyebrow="Administration"
+        title={`Supprimer « ${p.establishment.name} »`}
+        description="La suppression est définitive : rien ne pourra être récupéré ensuite."
+      />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
           <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
-          {p.groups.length === 0 ? <p className="text-sm text-muted">Aucune donnée enregistrée pour cet établissement : seule sa fiche sera effacée.</p> : (
+          {p.groups.length === 0 ? (
+            <p className="text-sm text-muted">
+              Aucune donnée enregistrée pour cet établissement : seule sa fiche sera effacée.
+            </p>
+          ) : (
             <ul className="space-y-3 text-sm">
               {p.groups.map((g) => (
                 <li key={g.key} data-deletion-group={g.key}>
-                  <p className="font-medium">{g.label} <span className="num text-muted">({g.total})</span></p>
+                  <p className="font-medium">
+                    {g.label} <span className="num text-muted">({g.total})</span>
+                  </p>
                   <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
-                    {g.items.map((i) => <li key={i.table}><span className="num">{i.count}</span> {i.label}</li>)}
+                    {g.items.map((i) => (
+                      <li key={i.table}>
+                        <span className="num">{i.count}</span> {i.label}
+                      </li>
+                    ))}
                   </ul>
                 </li>
               ))}
@@ -53,8 +77,10 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           )}
           <p className="mt-3 text-xs text-muted">
             Les photos et documents enregistrés pour cet établissement sont effacés avec lui.
-            {p.accessesRemoved > 0 ? ` ${pluriel(p.accessesRemoved, "membre")} perdront l'accès à cet établissement ; leurs comptes restent actifs.` : " Les comptes des membres restent actifs."}
-            {" "}Le journal d&apos;audit est conservé.
+            {p.accessesRemoved > 0
+              ? ` ${pluriel(p.accessesRemoved, "membre")} perdront l'accès à cet établissement ; leurs comptes restent actifs.`
+              : " Les comptes des membres restent actifs."}{" "}
+            Le journal d&apos;audit est conservé.
           </p>
         </Card>
         <Card data-archive-card>
@@ -63,11 +89,29 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>2. Confirmer la suppression</CardTitle>
-          {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement.">Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis l&apos;administration (« Nouvel établissement »).</Alert></div>}
+          {p.isLast && (
+            <div className="mb-3" data-deletion-last>
+              <Alert
+                tone="warning"
+                title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement."
+              >
+                Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis
+                l&apos;administration (« Nouvel établissement »).
+              </Alert>
+            </div>
+          )}
           {p.blockers.length > 0 ? (
-            <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.</Alert>
-          ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />}
-          <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à Mes restaurants</Link></p>
+            <Alert tone="danger" title="Suppression impossible pour le moment.">
+              Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.
+            </Alert>
+          ) : (
+            <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />
+          )}
+          <p className="mt-4 text-sm">
+            <Link href="/administration" className="underline">
+              Annuler et revenir à Mes restaurants
+            </Link>
+          </p>
         </Card>
       </div>
     </>

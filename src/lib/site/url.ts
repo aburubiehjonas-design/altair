@@ -30,7 +30,10 @@ export const siteUrl = (): string => {
  * et n'a ni session ni tablette appairée (témoins liés à l'adresse : les perdre déconnecterait le compte ou désappairerait
  * la tablette). Rien ne se passe tant que l'adresse officielle (APP_URL) est encore l'ancienne.
  */
-export function legacyRedirect(req: { method: string; host: string | null; pathAndQuery: string; isStoreApp: boolean; hasSession: boolean }, target: string = siteUrl()): string | null {
+export function legacyRedirect(
+  req: { method: string; host: string | null; pathAndQuery: string; isStoreApp: boolean; hasSession: boolean },
+  target: string = siteUrl(),
+): string | null {
   if (req.method !== "GET" && req.method !== "HEAD") return null;
   if (req.isStoreApp || req.hasSession) return null;
   const host = (req.host ?? "").replace(/:\d+$/, "").toLowerCase();

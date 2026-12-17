@@ -16,34 +16,61 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BASE, PW, SHOTS, selectModules, setCentralPurchasing } from "./lib.mjs";
 
-if (!PW) { console.error("DEMO_PASSWORD requis"); process.exit(2); }
+if (!PW) {
+  console.error("DEMO_PASSWORD requis");
+  process.exit(2);
+}
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "parcours");
-const modules = selectModules(readdirSync(DIR).filter((f) => f.endsWith(".mjs")).map((f) => f.replace(/\.mjs$/, "")).sort(), process.env.E2E_ONLY);
-if (!modules.length) { console.error(`Aucun module ne correspond à E2E_ONLY=${process.env.E2E_ONLY}`); process.exit(2); }
+const modules = selectModules(
+  readdirSync(DIR)
+    .filter((f) => f.endsWith(".mjs"))
+    .map((f) => f.replace(/\.mjs$/, ""))
+    .sort(),
+  process.env.E2E_ONLY,
+);
+if (!modules.length) {
+  console.error(`Aucun module ne correspond à E2E_ONLY=${process.env.E2E_ONLY}`);
+  process.exit(2);
+}
 
 /** [module, ✓|✗, scénario, durée ms, message d'erreur] */
 const results = [];
 let current = "";
 
 // Caméra simulée : la borne de pointage prend une photo (réglage « À chaque pointage » choisi plus loin).
-const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const browser = await chromium.launch({
+  args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+});
 
 const step = async (name, fn) => {
   const t0 = Date.now();
-  try { await fn(); results.push([current, "✓", name, Date.now() - t0]); }
-  catch (e) {
+  try {
+    await fn();
+    results.push([current, "✓", name, Date.now() - t0]);
+  } catch (e) {
     results.push([current, "✗", name, Date.now() - t0, e.message.split("\n")[0]]);
     // Détail pour la CI : sélecteur attendu (journal d'appel de Playwright) et adresse de chaque page ouverte.
     console.error(`✗ [${current}] ${name}\n${e.message.split("\n").slice(0, 12).join("\n")}`);
     for (const c of browser.contexts()) for (const pg of c.pages()) console.error(`  page ouverte : ${pg.url()}`);
-    if (SHOTS) for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(SHOTS, `echec-${results.length}.png`), fullPage: true }).catch(() => {});
+    if (SHOTS)
+      for (const c of browser.contexts())
+        for (const pg of c.pages())
+          await pg
+            .screenshot({ path: path.join(SHOTS, `echec-${results.length}.png`), fullPage: true })
+            .catch(() => {});
   }
 };
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
+const shot = async (page, name) => {
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true });
+};
 
 async function loginAs(email, password = PW) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", colorScheme: "dark" });
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    locale: "fr-FR",
+    colorScheme: "dark",
+  });
   const page = await ctx.newPage();
   await page.goto(BASE + "/login");
   await page.fill("#email", email);
@@ -60,10 +87,16 @@ for (const m of modules) {
   current = m;
   const { default: run } = await import(pathToFileURL(path.join(DIR, `${m}.mjs`)).href);
   const before = results.length;
-  try { await run({ browser, step, shot, loginAs, owner, state }); }
-  catch (e) { results.push([m, "✗", "module interrompu", 0, e.message.split("\n")[0]]); console.error(`✗ [${m}] module interrompu : ${e.message}`); }
+  try {
+    await run({ browser, step, shot, loginAs, owner, state });
+  } catch (e) {
+    results.push([m, "✗", "module interrompu", 0, e.message.split("\n")[0]]);
+    console.error(`✗ [${m}] module interrompu : ${e.message}`);
+  }
   const mine = results.slice(before);
-  console.log(`${mine.every((r) => r[1] === "✓") ? "✓" : "✗"} ${m} : ${mine.filter((r) => r[1] === "✓").length}/${mine.length}`);
+  console.log(
+    `${mine.every((r) => r[1] === "✓") ? "✓" : "✗"} ${m} : ${mine.filter((r) => r[1] === "✓").length}/${mine.length}`,
+  );
 }
 
 await browser.close();
@@ -76,10 +109,16 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 if (process.env.E2E_JUNIT) {
   const suites = modules.map((m) => {
     const rs = results.filter((r) => r[0] === m);
-    const cases = rs.map((r) => `    <testcase classname="e2e.${m}" name="${esc(r[2])}" time="${(r[3] / 1000).toFixed(1)}">${r[1] === "✗" ? `<failure message="${esc(r[4] ?? "")}"/>` : ""}</testcase>`);
+    const cases = rs.map(
+      (r) =>
+        `    <testcase classname="e2e.${m}" name="${esc(r[2])}" time="${(r[3] / 1000).toFixed(1)}">${r[1] === "✗" ? `<failure message="${esc(r[4] ?? "")}"/>` : ""}</testcase>`,
+    );
     return `  <testsuite name="${m}" tests="${rs.length}" failures="${rs.filter((r) => r[1] === "✗").length}">\n${cases.join("\n")}\n  </testsuite>`;
   });
-  writeFileSync(process.env.E2E_JUNIT, `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="ALTAIR e2e">\n${suites.join("\n")}\n</testsuites>\n`);
+  writeFileSync(
+    process.env.E2E_JUNIT,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="ALTAIR e2e">\n${suites.join("\n")}\n</testsuites>\n`,
+  );
 }
 if (process.env.GITHUB_STEP_SUMMARY) {
   const rows = modules.map((m) => {
@@ -88,6 +127,18 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     return `| ${ko ? "✗" : "✓"} | ${m} | ${rs.length - ko}/${rs.length} | ${Math.round(rs.reduce((n, r) => n + r[3], 0) / 1000)} s |`;
   });
   const fails = failed.map((r) => `- **${r[0]}** › ${r[2]} : ${r[4] ?? ""}`);
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, [`### Parcours e2e : ${results.length - failed.length}/${results.length}`, "", "| | Module | Réussis | Durée |", "|---|---|---|---|", ...rows, "", ...fails, ""].join("\n"));
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    [
+      `### Parcours e2e : ${results.length - failed.length}/${results.length}`,
+      "",
+      "| | Module | Réussis | Durée |",
+      "|---|---|---|---|",
+      ...rows,
+      "",
+      ...fails,
+      "",
+    ].join("\n"),
+  );
 }
 process.exit(failed.length ? 1 : 0);

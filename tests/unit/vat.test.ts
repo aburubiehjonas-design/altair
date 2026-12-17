@@ -7,7 +7,13 @@ describe("TVA", () => {
     expect([b.ht.toFixed(), b.vat.toFixed(), b.ttc.toFixed()]).toEqual(["41.36", "4.14", "45.50"]);
   });
   it("TTC → HT : le TTC encaissé fait foi et HT + TVA = TTC", () => {
-    for (const [ttc, rate] of [["45.50", "0.10"], ["12.00", "0.20"], ["3.99", "0.055"], ["0.01", "0.10"], ["999999.99", "0.20"]] as const) {
+    for (const [ttc, rate] of [
+      ["45.50", "0.10"],
+      ["12.00", "0.20"],
+      ["3.99", "0.055"],
+      ["0.01", "0.10"],
+      ["999999.99", "0.20"],
+    ] as const) {
       const b = fromTTC(Money.of(ttc), rate);
       expect(b.ht.add(b.vat).toFixed()).toBe(b.ttc.toFixed());
       expect(b.ttc.toFixed()).toBe(Money.of(ttc).toFixed());
@@ -30,7 +36,11 @@ describe("TVA", () => {
     expect(() => fromHT(Money.of("10"), "0.07")).toThrow(/non reconnu/);
   });
   it("ventile par taux", () => {
-    const m = vatByRate([fromTTC(Money.of("11"), "0.1"), fromTTC(Money.of("22"), "0.1"), fromTTC(Money.of("12"), "0.2")]);
+    const m = vatByRate([
+      fromTTC(Money.of("11"), "0.1"),
+      fromTTC(Money.of("22"), "0.1"),
+      fromTTC(Money.of("12"), "0.2"),
+    ]);
     expect(m.get("0.1")?.ht.toFixed()).toBe("30.00");
     expect(m.get("0.2")?.vat.toFixed()).toBe("2.00");
   });

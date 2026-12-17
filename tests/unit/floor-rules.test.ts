@@ -1,7 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { boundingBox, capacity, defaultItem, duplicateLabels, insideRoom, nextTableLabel, normRotation, overlappingTables, snap } from "@/lib/floor/rules";
+import {
+  boundingBox,
+  capacity,
+  defaultItem,
+  duplicateLabels,
+  insideRoom,
+  nextTableLabel,
+  normRotation,
+  overlappingTables,
+  snap,
+} from "@/lib/floor/rules";
 
-const t = (key: string, x: number, y: number, extra: object = {}) => ({ key, kind: "table" as const, shape: "square" as const, label: key, seats: 2, x, y, w: 80, h: 80, rotation: 0, ...extra });
+const t = (key: string, x: number, y: number, extra: object = {}) => ({
+  key,
+  kind: "table" as const,
+  shape: "square" as const,
+  label: key,
+  seats: 2,
+  x,
+  y,
+  w: 80,
+  h: 80,
+  rotation: 0,
+  ...extra,
+});
 
 describe("plan de salle : règles", () => {
   it("numéro libre proposé : le plus petit entier non pris, sans tenir compte des numéros texte", () => {
@@ -10,11 +32,29 @@ describe("plan de salle : règles", () => {
     expect(nextTableLabel([" 1 ", "2"])).toBe("3");
   });
   it("doublons de numéros détectés sans tenir compte des majuscules et des espaces", () => {
-    expect(duplicateLabels([{ kind: "table", label: "T4" }, { kind: "table", label: " t4" }, { kind: "table", label: "5" }, { kind: "zone", label: "5" }])).toEqual(["T4"]);
-    expect(duplicateLabels([{ kind: "table", label: "1" }, { kind: "table", label: "2" }])).toEqual([]);
+    expect(
+      duplicateLabels([
+        { kind: "table", label: "T4" },
+        { kind: "table", label: " t4" },
+        { kind: "table", label: "5" },
+        { kind: "zone", label: "5" },
+      ]),
+    ).toEqual(["T4"]);
+    expect(
+      duplicateLabels([
+        { kind: "table", label: "1" },
+        { kind: "table", label: "2" },
+      ]),
+    ).toEqual([]);
   });
   it("capacité : tables et couverts, la structure ne compte pas", () => {
-    expect(capacity([{ kind: "table", seats: 4 }, { kind: "table", seats: 2 }, { kind: "bar", seats: null }])).toEqual({ tables: 2, seats: 6 });
+    expect(
+      capacity([
+        { kind: "table", seats: 4 },
+        { kind: "table", seats: 2 },
+        { kind: "bar", seats: null },
+      ]),
+    ).toEqual({ tables: 2, seats: 6 });
   });
   it("rotation normalisée et aimantation à 5 cm", () => {
     expect(normRotation(-15)).toBe(345);
@@ -24,7 +64,8 @@ describe("plan de salle : règles", () => {
     expect(snap(121)).toBe(120);
   });
   it("tailles par défaut : carrée = côtés égaux, rectangulaire plus longue que large", () => {
-    const sq = defaultItem("table", "square"), rect = defaultItem("table", "rect");
+    const sq = defaultItem("table", "square"),
+      rect = defaultItem("table", "rect");
     expect(sq.w).toBe(sq.h);
     expect(rect.w).toBeGreaterThan(rect.h);
     expect(defaultItem("zone").color).toBeTruthy();

@@ -12,7 +12,8 @@ export function normalizeTags(input: string | readonly string[] | null | undefin
     .filter(Boolean);
   const out = [...new Set(parts)];
   const long = out.find((t) => t.length > MAX_TAG_LENGTH);
-  if (long) throw new TagError(`Étiquette trop longue (${MAX_TAG_LENGTH} caractères au plus) : « ${long.slice(0, 40)} ».`);
+  if (long)
+    throw new TagError(`Étiquette trop longue (${MAX_TAG_LENGTH} caractères au plus) : « ${long.slice(0, 40)} ».`);
   if (out.length > MAX_TAGS) throw new TagError(`${MAX_TAGS} étiquettes au plus par fiche.`);
   return out;
 }
@@ -24,4 +25,5 @@ export const mergeTags = (a: readonly string[], b: readonly string[]) => [...new
 /** Segment de campagne « étiquette » : code `tag:<étiquette>`. */
 export const TAG_SEGMENT_PREFIX = "tag:";
 export const tagSegment = (tag: string) => `${TAG_SEGMENT_PREFIX}${tag}`;
-export const segmentTag = (segment: string) => (segment.startsWith(TAG_SEGMENT_PREFIX) ? segment.slice(TAG_SEGMENT_PREFIX.length) : null);
+export const segmentTag = (segment: string) =>
+  segment.startsWith(TAG_SEGMENT_PREFIX) ? segment.slice(TAG_SEGMENT_PREFIX.length) : null;

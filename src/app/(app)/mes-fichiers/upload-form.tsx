@@ -3,14 +3,28 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
-import { FILE_ACCEPT, FILE_KINDS, MAX_FILE_BYTES, frSize, guessKind, isFileKind, type FileKind } from "@/lib/fichiers/rules";
+import {
+  FILE_ACCEPT,
+  FILE_KINDS,
+  MAX_FILE_BYTES,
+  frSize,
+  guessKind,
+  isFileKind,
+  type FileKind,
+} from "@/lib/fichiers/rules";
 import { finishFileUploadAction, putFileChunkAction, startFileUploadAction } from "./actions";
 
 /**
  * Dépôt d'un ou plusieurs fichiers finis (PDF ou image). Chaque fichier part en morceaux de 3 Mo pour passer les limites
  * d'envoi du site (25 Mo au plus). Le nom du fichier sert de titre (modifiable ensuite) ; « Deviner » range d'après le nom.
  */
-export function UploadForm({ establishmentId, defaultKind }: { establishmentId: string; defaultKind: FileKind | null }) {
+export function UploadForm({
+  establishmentId,
+  defaultKind,
+}: {
+  establishmentId: string;
+  defaultKind: FileKind | null;
+}) {
   const router = useRouter();
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +55,12 @@ export function UploadForm({ establishmentId, defaultKind }: { establishmentId: 
     const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
     const choice = String(form.get("kind") ?? "");
     const fileDate = String(form.get("fileDate") ?? "");
-    setError(null); setDone(null);
-    if (!files.length) { setError("Choisissez un ou plusieurs fichiers."); return; }
+    setError(null);
+    setDone(null);
+    if (!files.length) {
+      setError("Choisissez un ou plusieurs fichiers.");
+      return;
+    }
     const errors: string[] = [];
     let ok = 0;
     try {
@@ -51,31 +69,60 @@ export function UploadForm({ establishmentId, defaultKind }: { establishmentId: 
         setStep(label);
         const kind = isFileKind(choice) ? choice : guessKind(file.name, "autre");
         const err = await sendOne(file, kind, fileDate, label);
-        if (err) errors.push(err); else ok++;
+        if (err) errors.push(err);
+        else ok++;
       }
     } catch {
       errors.push("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
     } finally {
       setStep(null);
     }
-    if (ok) { setDone(ok > 1 ? `${ok} fichiers rangés.` : "Fichier rangé."); formEl.reset(); router.refresh(); }
+    if (ok) {
+      setDone(ok > 1 ? `${ok} fichiers rangés.` : "Fichier rangé.");
+      formEl.reset();
+      router.refresh();
+    }
     if (errors.length) setError(errors.join(" · "));
   }
 
   return (
     <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4" data-files-upload>
-      <div className="sm:col-span-2"><Label htmlFor="mf-files">PDF ou image (25 Mo au plus)</Label>
-        <input id="mf-files" name="files" type="file" accept={FILE_ACCEPT} multiple required
-          className="block w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
-      <div><Label htmlFor="mf-kind">Rangement</Label>
+      <div className="sm:col-span-2">
+        <Label htmlFor="mf-files">PDF ou image (25 Mo au plus)</Label>
+        <input
+          id="mf-files"
+          name="files"
+          type="file"
+          accept={FILE_ACCEPT}
+          multiple
+          required
+          className="block w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold"
+        />
+      </div>
+      <div>
+        <Label htmlFor="mf-kind">Rangement</Label>
         <Select id="mf-kind" name="kind" defaultValue={defaultKind ?? ""}>
           <option value="">Deviner d&apos;après le nom</option>
-          {FILE_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
-        </Select></div>
-      <div><Label htmlFor="mf-date">Date (facultatif)</Label><Input id="mf-date" name="fileDate" type="date" /></div>
+          {FILE_KINDS.map((k) => (
+            <option key={k.code} value={k.code}>
+              {k.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="mf-date">Date (facultatif)</Label>
+        <Input id="mf-date" name="fileDate" type="date" />
+      </div>
       <div className="sm:col-span-4">
-        <button type="submit" disabled={!!step} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10">
-          <Upload className="h-4 w-4" aria-hidden />{step ?? "Ranger"}</button>
+        <button
+          type="submit"
+          disabled={!!step}
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10"
+        >
+          <Upload className="h-4 w-4" aria-hidden />
+          {step ?? "Ranger"}
+        </button>
         <div aria-live="polite" className="mt-3 space-y-2">
           {done && <Alert tone="success" title={done} />}
           {error && <Alert tone="danger" title={error} />}

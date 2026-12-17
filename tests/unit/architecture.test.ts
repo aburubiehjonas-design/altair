@@ -12,6 +12,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error -- module JavaScript du script de rangement, sans déclaration de types
+import { DOMAINES } from "../../scripts/ranger-services.mjs";
 
 const SERVICES = "src/lib/services";
 const WRITES = /\.(insert|update|delete)\(/;
@@ -21,7 +23,8 @@ const NO_PERMISSION: Record<string, string> = {
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
-  "google-review-cleanup.ts": "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
+  "google-review-cleanup.ts":
+    "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
@@ -37,7 +40,8 @@ const NO_PERMISSION: Record<string, string> = {
 
 const NO_ORGANIZATION: Record<string, string> = {
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",
-  "db-guard.ts": "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
+  "db-guard.ts":
+    "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée",
   "product-photos.ts": "cache en mémoire des photos publiques",
 };
@@ -47,14 +51,17 @@ const NO_ORGANIZATION: Record<string, string> = {
 const DB_IN_UI_DEBT = new Set<string>([]);
 const DB_CALL = /\bdb\.(select|insert|update|delete|execute|query|transaction)\b/;
 
-const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
-  const p = path.join(dir, f);
-  return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p.split(path.sep).join("/")] : [];
-});
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = path.join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p.split(path.sep).join("/")] : [];
+  });
 
 describe("architecture", () => {
-  const services = readdirSync(SERVICES).filter((f) => f.endsWith(".ts"));
-  const src = (f: string) => readFileSync(path.join(SERVICES, f), "utf8");
+  // Services rangés par domaine (lot 4, v0.524) : les exceptions restent nommées par le nom du fichier, unique.
+  const files = new Map(walk(SERVICES).map((p) => [path.basename(p), p]));
+  const services = [...files.keys()];
+  const src = (f: string) => readFileSync(files.get(f) ?? path.join(SERVICES, f), "utf8");
   const writing = services.filter((f) => WRITES.test(src(f)));
 
   it("chaque service qui écrit vérifie un droit, ou a une raison écrite", () => {
@@ -72,7 +79,10 @@ describe("architecture", () => {
     }
     for (const f of Object.keys(NO_ORGANIZATION)) {
       expect(services, f).toContain(f);
-      expect(src(f).includes("organizationId"), `${f} filtre désormais par organisation : retirez-le de NO_ORGANIZATION`).toBe(false);
+      expect(
+        src(f).includes("organizationId"),
+        `${f} filtre désormais par organisation : retirez-le de NO_ORGANIZATION`,
+      ).toBe(false);
     }
   });
 
@@ -82,5 +92,43 @@ describe("architecture", () => {
     expect(direct.filter((f) => !DB_IN_UI_DEBT.has(f))).toEqual([]);
     // La dette ne peut que rétrécir : un fichier corrigé doit sortir de la liste.
     expect([...DB_IN_UI_DEBT].filter((f) => !direct.includes(f))).toEqual([]);
+  });
+
+  it("les services sont rangés par domaine, sans fichier à plat ni nom en double", () => {
+    expect(
+      readdirSync(SERVICES).filter((f) => f.endsWith(".ts")),
+      "fichier directement dans src/lib/services",
+    ).toEqual([]);
+    const all = walk(SERVICES);
+    expect(all.length, "nom de service en double dans deux domaines").toBe(files.size);
+    const where = Object.fromEntries(
+      Object.entries(DOMAINES as Record<string, string>).flatMap(([d, n]) => n.split(/\s+/).map((b) => [b, d])),
+    );
+    // Le tableau des domaines de scripts/ranger-services.mjs suit les fichiers (il sert à réécrire les branches anciennes).
+    expect(
+      all.filter((p) => where[path.basename(p, ".ts")] !== p.split("/").at(-2)),
+      "ajoutez le service à DOMAINES",
+    ).toEqual([]);
+    expect(
+      Object.keys(where).filter((b) => !files.has(`${b}.ts`)),
+      "service retiré : enlevez-le de DOMAINES",
+    ).toEqual([]);
+  });
+
+  it("chaque exception ESLint écrit sa raison après « -- »", () => {
+    const code = [...walk("src"), ...walk("tests"), ...walk("scripts")];
+    const bare = code
+      .flatMap((f) =>
+        readFileSync(f, "utf8")
+          .split("\n")
+          .map((l, i) => [f, i + 1, l] as const),
+      )
+      .filter(
+        ([, , l]) =>
+          /(^\s*|[;,)}\]]\s*)\/\/\s*eslint-disable|^\s*\/\*\s*eslint-disable|\{\s*\/\*\s*eslint-disable/.test(l) &&
+          !/eslint-disable[^\n]*\s--\s\S/.test(l),
+      )
+      .map(([f, n]) => `${f}:${n}`);
+    expect(bare).toEqual([]);
   });
 });

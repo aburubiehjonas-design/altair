@@ -9,7 +9,10 @@ describe("règles des campagnes", () => {
     expect(personalize("{Prenom}, à bientôt", "  ")).toBe(", à bientôt");
   });
   it("pied de page : établissement et lien de désabonnement", () => {
-    const t = campaignText("Bonjour {prénom},\n\nNouvelle carte.\n", "Léa", { establishment: "Le Bistrot", unsubscribe: "https://x/desabonnement#jeton=abc" });
+    const t = campaignText("Bonjour {prénom},\n\nNouvelle carte.\n", "Léa", {
+      establishment: "Le Bistrot",
+      unsubscribe: "https://x/desabonnement#jeton=abc",
+    });
     expect(t.startsWith("Bonjour Léa,\n\nNouvelle carte.\n\n—\nLe Bistrot\n")).toBe(true);
     expect(t).toContain("Pour ne plus en recevoir : https://x/desabonnement#jeton=abc");
   });

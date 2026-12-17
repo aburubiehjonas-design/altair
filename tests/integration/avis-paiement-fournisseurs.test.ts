@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
 import {
-  paymentNoticeLog, paymentNoticeSuppliers, runPaymentNoticesFor, runSupplierPaymentNotices, setPaymentNoticesEnabled, setSupplierPaymentNotice,
-} from "@/lib/services/supplier-payment-notices";
+  paymentNoticeLog,
+  paymentNoticeSuppliers,
+  runPaymentNoticesFor,
+  runSupplierPaymentNotices,
+  setPaymentNoticesEnabled,
+  setSupplierPaymentNotice,
+} from "@/lib/services/purchasing/supplier-payment-notices";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -17,7 +22,11 @@ const NOW = new Date();
 const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(NOW);
 const CFG = { address: "resto@test.local", senderName: "Avis Paris", appUrl: "https://altair.paris" };
 const base = () => ({ organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", raw: {} });
-const outbox = () => db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "avis_paiement")));
+const outbox = () =>
+  db
+    .select()
+    .from(schema.emailOutbox)
+    .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "avis_paiement")));
 const run = () => runPaymentNoticesFor(A.org.id, NOW, db, CFG);
 
 beforeAll(async () => {
@@ -30,9 +39,20 @@ beforeAll(async () => {
   martin = (await createSupplier(A.ctx, { name: "Boucherie Martin", email: "factures@martin.test" })).id;
   await createSupplier(A.ctx, { name: "Primeur Sans Mail" });
   // Déjà payée avant l'activation : jamais d'e-mail.
-  await db.insert(schema.pennylaneRecords).values({ ...base(), externalId: "old", number: "MD-OLD", thirdParty: "MAREE DURAND SAS", date: addDays(TODAY, -30), amount: "80.00", remaining: "0", paymentStatus: "paid" });
+  await db.insert(schema.pennylaneRecords).values({
+    ...base(),
+    externalId: "old",
+    number: "MD-OLD",
+    thirdParty: "MAREE DURAND SAS",
+    date: addDays(TODAY, -30),
+    amount: "80.00",
+    remaining: "0",
+    paymentStatus: "paid",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Avis de paiement aux fournisseurs", () => {
   it("éteint par défaut : rien ; à l'activation, l'historique est rangé sans e-mail", async () => {
@@ -46,8 +66,26 @@ describe("Avis de paiement aux fournisseurs", () => {
 
   it("factures payées dans Pennylane : un seul e-mail au fournisseur qui les liste, jamais deux fois", async () => {
     await db.insert(schema.pennylaneRecords).values([
-      { ...base(), externalId: "1", number: "MD-1", thirdParty: "MAREE DURAND", date: addDays(TODAY, -10), amount: "221.55", remaining: "0", paymentStatus: "paid" },
-      { ...base(), externalId: "2", number: "MD-2", thirdParty: "Marée Durand", date: addDays(TODAY, -8), amount: "100.00", remaining: "0", paymentStatus: "paid" },
+      {
+        ...base(),
+        externalId: "1",
+        number: "MD-1",
+        thirdParty: "MAREE DURAND",
+        date: addDays(TODAY, -10),
+        amount: "221.55",
+        remaining: "0",
+        paymentStatus: "paid",
+      },
+      {
+        ...base(),
+        externalId: "2",
+        number: "MD-2",
+        thirdParty: "Marée Durand",
+        date: addDays(TODAY, -8),
+        amount: "100.00",
+        remaining: "0",
+        paymentStatus: "paid",
+      },
     ]);
     expect(await run()).toMatchObject({ emails: 1, invoices: 2 });
     const [m] = await outbox();
@@ -61,17 +99,39 @@ describe("Avis de paiement aux fournisseurs", () => {
   });
 
   it("virement fait depuis la banque sans Pennylane : retrouvé dans les transactions, prévenu une fois, même quand Pennylane rapproche ensuite", async () => {
-    const [inv] = await db.insert(schema.pennylaneRecords).values([
-      { ...base(), externalId: "3", number: "BM-77", thirdParty: "Boucherie Martin", date: addDays(TODAY, -6), amount: "450.00", remaining: "450.00", paymentStatus: "unpaid" },
-      { ...base(), kind: "transaction", externalId: "t1", label: "VIR SEPA BOUCHERIE MARTIN FACT 77", date: addDays(TODAY, -1), amount: "-450.00" },
-    ]).returning();
+    const [inv] = await db
+      .insert(schema.pennylaneRecords)
+      .values([
+        {
+          ...base(),
+          externalId: "3",
+          number: "BM-77",
+          thirdParty: "Boucherie Martin",
+          date: addDays(TODAY, -6),
+          amount: "450.00",
+          remaining: "450.00",
+          paymentStatus: "unpaid",
+        },
+        {
+          ...base(),
+          kind: "transaction",
+          externalId: "t1",
+          label: "VIR SEPA BOUCHERIE MARTIN FACT 77",
+          date: addDays(TODAY, -1),
+          amount: "-450.00",
+        },
+      ])
+      .returning();
     expect(await run()).toMatchObject({ emails: 1, invoices: 1 });
     const mails = (await outbox()).filter((x) => x.toEmail === "factures@martin.test");
     expect(mails).toHaveLength(1);
     expect(mails[0]!.subject).toBe("Paiement de votre facture n° BM-77 : Avis Paris");
     expect(mails[0]!.text).toContain(`réglée le ${addDays(TODAY, -1).split("-").reverse().join("/")} par virement`);
     // Pennylane rapproche le virement : la facture passe « payée », aucun deuxième e-mail.
-    await db.update(schema.pennylaneRecords).set({ paymentStatus: "paid", remaining: "0" }).where(eq(schema.pennylaneRecords.id, inv!.id));
+    await db
+      .update(schema.pennylaneRecords)
+      .set({ paymentStatus: "paid", remaining: "0" })
+      .where(eq(schema.pennylaneRecords.id, inv!.id));
     expect(await run()).toMatchObject({ emails: 0 });
     const log = await paymentNoticeLog(A.ctx);
     expect(log.find((l) => l.number === "BM-77")).toMatchObject({ paidVia: "banque", status: "en_file" });
@@ -79,9 +139,34 @@ describe("Avis de paiement aux fournisseurs", () => {
 
   it("virement ambigu (deux factures du même montant) : on attend Pennylane", async () => {
     await db.insert(schema.pennylaneRecords).values([
-      { ...base(), externalId: "4", number: "BM-80", thirdParty: "Boucherie Martin", date: addDays(TODAY, -5), amount: "99.00", remaining: "99.00", paymentStatus: "unpaid" },
-      { ...base(), externalId: "5", number: "BM-81", thirdParty: "Boucherie Martin", date: addDays(TODAY, -4), amount: "99.00", remaining: "99.00", paymentStatus: "unpaid" },
-      { ...base(), kind: "transaction", externalId: "t2", label: "VIREMENT BOUCHERIE MARTIN", date: TODAY, amount: "-99.00" },
+      {
+        ...base(),
+        externalId: "4",
+        number: "BM-80",
+        thirdParty: "Boucherie Martin",
+        date: addDays(TODAY, -5),
+        amount: "99.00",
+        remaining: "99.00",
+        paymentStatus: "unpaid",
+      },
+      {
+        ...base(),
+        externalId: "5",
+        number: "BM-81",
+        thirdParty: "Boucherie Martin",
+        date: addDays(TODAY, -4),
+        amount: "99.00",
+        remaining: "99.00",
+        paymentStatus: "unpaid",
+      },
+      {
+        ...base(),
+        kind: "transaction",
+        externalId: "t2",
+        label: "VIREMENT BOUCHERIE MARTIN",
+        date: TODAY,
+        amount: "-99.00",
+      },
     ]);
     expect(await run()).toMatchObject({ emails: 0, invoices: 0 });
   });
@@ -89,14 +174,44 @@ describe("Avis de paiement aux fournisseurs", () => {
   it("fournisseur exclu, sans e-mail ou inconnu : rien ne part, la raison est au journal", async () => {
     await setSupplierPaymentNotice(A.ctx, maree, false);
     await db.insert(schema.pennylaneRecords).values([
-      { ...base(), externalId: "6", number: "MD-3", thirdParty: "Marée Durand", date: addDays(TODAY, -2), amount: "50.00", remaining: "0", paymentStatus: "paid" },
-      { ...base(), externalId: "7", number: "PS-1", thirdParty: "Primeur sans mail", date: addDays(TODAY, -2), amount: "30.00", remaining: "0", paymentStatus: "paid" },
-      { ...base(), externalId: "8", number: "X-1", thirdParty: "EDF", date: addDays(TODAY, -2), amount: "60.00", remaining: "0", paymentStatus: "paid" },
+      {
+        ...base(),
+        externalId: "6",
+        number: "MD-3",
+        thirdParty: "Marée Durand",
+        date: addDays(TODAY, -2),
+        amount: "50.00",
+        remaining: "0",
+        paymentStatus: "paid",
+      },
+      {
+        ...base(),
+        externalId: "7",
+        number: "PS-1",
+        thirdParty: "Primeur sans mail",
+        date: addDays(TODAY, -2),
+        amount: "30.00",
+        remaining: "0",
+        paymentStatus: "paid",
+      },
+      {
+        ...base(),
+        externalId: "8",
+        number: "X-1",
+        thirdParty: "EDF",
+        date: addDays(TODAY, -2),
+        amount: "60.00",
+        remaining: "0",
+        paymentStatus: "paid",
+      },
     ]);
     expect(await run()).toMatchObject({ emails: 0, archived: 3 });
     const log = await paymentNoticeLog(A.ctx);
-    expect(Object.fromEntries(log.filter((l) => ["MD-3", "PS-1", "X-1"].includes(l.number ?? "")).map((l) => [l.number, l.status])))
-      .toEqual({ "MD-3": "desactive", "PS-1": "sans_email", "X-1": "fournisseur_inconnu" });
+    expect(
+      Object.fromEntries(
+        log.filter((l) => ["MD-3", "PS-1", "X-1"].includes(l.number ?? "")).map((l) => [l.number, l.status]),
+      ),
+    ).toEqual({ "MD-3": "desactive", "PS-1": "sans_email", "X-1": "fournisseur_inconnu" });
     const sup = await paymentNoticeSuppliers(A.ctx);
     expect(sup.find((s) => s.id === maree)).toMatchObject({ enabled: false, to: "compta@maree.test" });
     expect(sup.find((s) => s.id === martin)).toMatchObject({ enabled: true });
@@ -112,7 +227,16 @@ describe("Avis de paiement aux fournisseurs", () => {
 
   it("éteint puis rallumé : ce qui a été payé entre-temps est rangé sans e-mail", async () => {
     await setPaymentNoticesEnabled(A.ctx, false);
-    await db.insert(schema.pennylaneRecords).values({ ...base(), externalId: "9", number: "BM-90", thirdParty: "Boucherie Martin", date: addDays(TODAY, -1), amount: "70.00", remaining: "0", paymentStatus: "paid" });
+    await db.insert(schema.pennylaneRecords).values({
+      ...base(),
+      externalId: "9",
+      number: "BM-90",
+      thirdParty: "Boucherie Martin",
+      date: addDays(TODAY, -1),
+      amount: "70.00",
+      remaining: "0",
+      paymentStatus: "paid",
+    });
     expect(await run()).toEqual({ emails: 0, invoices: 0, archived: 0 });
     await setPaymentNoticesEnabled(A.ctx, true);
     expect(await run()).toMatchObject({ emails: 0 });

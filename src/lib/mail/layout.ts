@@ -17,7 +17,8 @@ const MUTED = "#566079";
 const IVORY = "#f4f0e6";
 const BORDER = "#e5dfd0";
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 /** Ponctuation finale qui n'appartient pas au lien (« … ici : https://x.fr). »). */
@@ -28,10 +29,13 @@ const trimUrl = (u: string) => {
 
 /** Une ligne de texte : échappée, liens rendus cliquables. */
 function inline(line: string): string {
-  let out = "", last = 0;
+  let out = "",
+    last = 0;
   for (const m of line.matchAll(URL_RE)) {
     const { url, rest } = trimUrl(m[0]);
-    out += esc(line.slice(last, m.index)) + `<a href="${esc(url)}" style="color:${NAVY};text-decoration:underline;word-break:break-all">${esc(url)}</a>${esc(rest)}`;
+    out +=
+      esc(line.slice(last, m.index)) +
+      `<a href="${esc(url)}" style="color:${NAVY};text-decoration:underline;word-break:break-all">${esc(url)}</a>${esc(rest)}`;
     last = m.index! + m[0].length;
   }
   return out + esc(line.slice(last));
@@ -40,26 +44,37 @@ function inline(line: string): string {
 /** Lien seul sur sa ligne : bouton bien visible, avec l'adresse en petit dessous (on voit toujours où mène le lien). */
 function button(url: string): string {
   const u = esc(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td style="border-radius:10px;background:${NAVY}">`
-    + `<a href="${u}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:15px;color:#ffffff;text-decoration:none;border-radius:10px">Ouvrir le lien</a>`
-    + `</td></tr></table><div style="font-size:12px;color:${MUTED};word-break:break-all;margin:0 0 14px">${u}</div>`;
+  return (
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td style="border-radius:10px;background:${NAVY}">` +
+    `<a href="${u}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:15px;color:#ffffff;text-decoration:none;border-radius:10px">Ouvrir le lien</a>` +
+    `</td></tr></table><div style="font-size:12px;color:${MUTED};word-break:break-all;margin:0 0 14px">${u}</div>`
+  );
 }
 
 /** Corps HTML à partir du texte brut : paragraphes séparés par une ligne vide, retours à la ligne gardés. */
 export function textToHtml(text: string): string {
-  return text.replace(/\r\n/g, "\n").split(/\n{2,}/).map((block) => {
-    const lines = block.split("\n");
-    const parts: string[] = [];
-    let buf: string[] = [];
-    const flush = () => { if (buf.length) parts.push(`<p style="margin:0 0 14px">${buf.join("<br>")}</p>`); buf = []; };
-    for (const l of lines) {
-      const only = /^\s*(https?:\/\/\S+)\s*$/.exec(l);
-      if (only && trimUrl(only[1]!).rest === "") { flush(); parts.push(button(only[1]!)); }
-      else buf.push(inline(l));
-    }
-    flush();
-    return parts.join("");
-  }).join("");
+  return text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((block) => {
+      const lines = block.split("\n");
+      const parts: string[] = [];
+      let buf: string[] = [];
+      const flush = () => {
+        if (buf.length) parts.push(`<p style="margin:0 0 14px">${buf.join("<br>")}</p>`);
+        buf = [];
+      };
+      for (const l of lines) {
+        const only = /^\s*(https?:\/\/\S+)\s*$/.exec(l);
+        if (only && trimUrl(only[1]!).rest === "") {
+          flush();
+          parts.push(button(only[1]!));
+        } else buf.push(inline(l));
+      }
+      flush();
+      return parts.join("");
+    })
+    .join("");
 }
 
 export interface LayoutOptions {
@@ -77,8 +92,8 @@ export function brandedHtml(text: string, o: LayoutOptions): string {
   const site = (o.site ?? siteUrl()).replace(/\/+$/, "");
   const host = site.replace(/^https?:\/\//, "");
   const header = o.platform
-    ? `<img src="${esc(site + LOGO_PATH)}" width="44" height="44" alt="ALTAIR" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px">`
-      + `<span style="display:inline-block;vertical-align:middle;margin-left:12px;font-size:20px;font-weight:700;letter-spacing:2px;color:${NAVY}">${BRAND_NAME}</span>`
+    ? `<img src="${esc(site + LOGO_PATH)}" width="44" height="44" alt="ALTAIR" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px">` +
+      `<span style="display:inline-block;vertical-align:middle;margin-left:12px;font-size:20px;font-weight:700;letter-spacing:2px;color:${NAVY}">${BRAND_NAME}</span>`
     : `<span style="font-size:18px;font-weight:700;color:${INK}">${esc(o.sender)}</span>`;
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

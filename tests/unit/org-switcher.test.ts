@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { switchBack } from "@/lib/web/switch-back";
-import { assistanceModules, clientInScope } from "@/lib/services/platform";
+import { assistanceModules, clientInScope } from "@/lib/services/platform/platform";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 
 describe("retour après changement de restaurant", () => {

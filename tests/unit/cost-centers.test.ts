@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { budgetGauge, costCenterForFamily, guessCostCenter, needsApproval, weekBounds } from "@/lib/purchasing/cost-centers";
+import {
+  budgetGauge,
+  costCenterForFamily,
+  guessCostCenter,
+  needsApproval,
+  weekBounds,
+} from "@/lib/purchasing/cost-centers";
 
 describe("Postes d'achat (v0.401)", () => {
   it("devine le poste d'après la famille", () => {
@@ -13,7 +19,13 @@ describe("Postes d'achat (v0.401)", () => {
     expect(costCenterForFamily(null)).toBe("cuisine");
   });
   it("le poste du panier est celui qui pèse le plus en euros", () => {
-    expect(guessCostCenter([{ family: "Boissons", amountHt: Money.of("80") }, { family: "Crèmerie", amountHt: Money.of("20") }, { family: "Épicerie", amountHt: Money.of("30") }])).toBe("bar");
+    expect(
+      guessCostCenter([
+        { family: "Boissons", amountHt: Money.of("80") },
+        { family: "Crèmerie", amountHt: Money.of("20") },
+        { family: "Épicerie", amountHt: Money.of("30") },
+      ]),
+    ).toBe("bar");
     expect(guessCostCenter([])).toBe("cuisine");
   });
   it("semaine du lundi au dimanche", () => {

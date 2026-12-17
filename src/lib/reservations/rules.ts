@@ -31,7 +31,8 @@ const TRANSITIONS: Record<ReservationStatus, readonly ReservationStatus[]> = {
   no_show: ["confirmee", "arrivee"],
   annulee: ["confirmee"],
 };
-export const canTransition = (from: string, to: string) => (TRANSITIONS[from as ReservationStatus] ?? []).includes(to as ReservationStatus);
+export const canTransition = (from: string, to: string) =>
+  (TRANSITIONS[from as ReservationStatus] ?? []).includes(to as ReservationStatus);
 
 export const RESERVATION_SOURCES = [
   { code: "telephone", label: "Téléphone" },
@@ -49,7 +50,8 @@ export type ReservationSource = (typeof RESERVATION_SOURCES)[number]["code"];
 export const sourceLabel = (s: string) => RESERVATION_SOURCES.find((x) => x.code === s)?.label ?? s;
 
 export const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-export const fromMinutes = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+export const fromMinutes = (m: number) =>
+  `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** Créneaux d'arrivée d'un service, de la première à la dernière heure (incluses). Un service peut finir après minuit. */
 export function serviceSlots(s: { firstTime: string; lastTime: string; slotMinutes: number }): string[] {
@@ -72,18 +74,34 @@ export function slotOf(time: string, s: { firstTime: string; slotMinutes: number
 /** L'heure tombe-t-elle dans le service (entre première et dernière heure d'arrivée) ? */
 export function timeInService(time: string, s: { firstTime: string; lastTime: string }): boolean {
   const a = toMinutes(s.firstTime);
-  let b = toMinutes(s.lastTime), t = toMinutes(time);
-  if (b < a) { b += 1440; if (t < a) t += 1440; }
+  let b = toMinutes(s.lastTime),
+    t = toMinutes(time);
+  if (b < a) {
+    b += 1440;
+    if (t < a) t += 1440;
+  }
   return t >= a && t <= b;
 }
 
-export const serviceOpensOn = (s: { weekdays: number[]; active: boolean }, iso: string) => s.active && s.weekdays.includes(isoWeekday(iso));
+export const serviceOpensOn = (s: { weekdays: number[]; active: boolean }, iso: string) =>
+  s.active && s.weekdays.includes(isoWeekday(iso));
 
 /** Décalage de Paris par rapport à UTC (en minutes) à un instant donné. */
 function parisOffset(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Paris", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Paris",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(at);
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - Math.floor(at.getTime() / 60000) * 60000) / 60000;
+  return (
+    (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - Math.floor(at.getTime() / 60000) * 60000) /
+    60000
+  );
 }
 
 /** Instant UTC d'une date et d'une heure de Paris (gère l'heure d'été). Une heure avant la première heure du service tombe le lendemain. */
@@ -128,7 +146,13 @@ export type TableFit = "table" | "assembler" | "aucune";
  * (« table »), sinon assez de places libres en rapprochant des tables (« assembler »), sinon « aucune ».
  * null quand le plan de salle n'a pas de table : rien à dire. Indicatif : la capacité réglée reste la règle.
  */
-export function tableFit(tables: { id: string; seats: number | null }[], busy: { tableId: string; startsAt: Date; endsAt: Date }[], start: Date, end: Date, covers: number): TableFit | null {
+export function tableFit(
+  tables: { id: string; seats: number | null }[],
+  busy: { tableId: string; startsAt: Date; endsAt: Date }[],
+  start: Date,
+  end: Date,
+  covers: number,
+): TableFit | null {
   if (!tables.length) return null;
   const taken = new Set(busy.filter((b) => b.startsAt < end && b.endsAt > start).map((b) => b.tableId));
   const free = tables.filter((t) => !taken.has(t.id));
@@ -151,8 +175,17 @@ export const waitlistTone = (s: string) => WAITLIST_STATUSES.find((x) => x.code 
  * Première personne de la liste d'attente à qui proposer une place libérée : même jour, heure libérée dans sa plage,
  * pas plus de couverts que ceux libérés. Ordre d'inscription (premier arrivé, premier servi).
  */
-export function pickWaitlistMatch<T extends { status: string; day: string; timeFrom: string; timeTo: string; covers: number; createdAt: Date }>(entries: readonly T[], freed: { day: string; time: string; covers: number }): T | null {
-  const ok = entries.filter((e) => e.status === "en_attente" && e.day === freed.day && e.timeFrom <= freed.time && freed.time <= e.timeTo && e.covers <= freed.covers);
+export function pickWaitlistMatch<
+  T extends { status: string; day: string; timeFrom: string; timeTo: string; covers: number; createdAt: Date },
+>(entries: readonly T[], freed: { day: string; time: string; covers: number }): T | null {
+  const ok = entries.filter(
+    (e) =>
+      e.status === "en_attente" &&
+      e.day === freed.day &&
+      e.timeFrom <= freed.time &&
+      freed.time <= e.timeTo &&
+      e.covers <= freed.covers,
+  );
   ok.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return ok[0] ?? null;
 }

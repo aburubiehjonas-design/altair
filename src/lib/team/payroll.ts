@@ -26,17 +26,35 @@ export type WeekSplit = {
 export function splitWeek(workedMin: number, contractMin: number | null): WeekSplit {
   const w = Math.max(0, Math.round(workedMin));
   const band = (from: number, to: number) => Math.max(0, Math.min(w, to) - from);
-  const complementary = contractMin !== null && contractMin < LEGAL_WEEK_MIN ? Math.max(0, Math.min(w, LEGAL_WEEK_MIN) - contractMin) : 0;
+  const complementary =
+    contractMin !== null && contractMin < LEGAL_WEEK_MIN ? Math.max(0, Math.min(w, LEGAL_WEEK_MIN) - contractMin) : 0;
   // FIN-012 : complémentaires majorées de 10 % jusqu'au dixième du contrat, de 25 % au-delà (art. L3123-29 du Code du travail).
   const comp10 = contractMin !== null ? Math.min(complementary, Math.floor(contractMin / 10)) : 0;
-  return { complementary, comp10, comp25: complementary - comp10, ot10: band(35 * 60, 39 * 60), ot20: band(39 * 60, 43 * 60), ot50: Math.max(0, w - 43 * 60) };
+  return {
+    complementary,
+    comp10,
+    comp25: complementary - comp10,
+    ot10: band(35 * 60, 39 * 60),
+    ot20: band(39 * 60, 43 * 60),
+    ot50: Math.max(0, w - 43 * 60),
+  };
 }
 
 export const addSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
-  complementary: a.complementary + b.complementary, comp10: a.comp10 + b.comp10, comp25: a.comp25 + b.comp25, ot10: a.ot10 + b.ot10, ot20: a.ot20 + b.ot20, ot50: a.ot50 + b.ot50,
+  complementary: a.complementary + b.complementary,
+  comp10: a.comp10 + b.comp10,
+  comp25: a.comp25 + b.comp25,
+  ot10: a.ot10 + b.ot10,
+  ot20: a.ot20 + b.ot20,
+  ot50: a.ot50 + b.ot50,
 });
 const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
-  complementary: a.complementary - b.complementary, comp10: a.comp10 - b.comp10, comp25: a.comp25 - b.comp25, ot10: a.ot10 - b.ot10, ot20: a.ot20 - b.ot20, ot50: a.ot50 - b.ot50,
+  complementary: a.complementary - b.complementary,
+  comp10: a.comp10 - b.comp10,
+  comp25: a.comp25 - b.comp25,
+  ot10: a.ot10 - b.ot10,
+  ot20: a.ot20 - b.ot20,
+  ot50: a.ot50 - b.ot50,
 });
 export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 };
 
@@ -47,7 +65,10 @@ export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, 
  * au prorata des minutes de chacun (reste à l'établissement qui a le plus d'heures ce jour-là), jamais selon l'ordre des
  * identifiants. Renvoie la part de chaque établissement.
  */
-export function splitWeekAcross(days: readonly { date: string; establishmentId: string; minutes: number }[], contractMin: number | null): Map<string, WeekSplit> {
+export function splitWeekAcross(
+  days: readonly { date: string; establishmentId: string; minutes: number }[],
+  contractMin: number | null,
+): Map<string, WeekSplit> {
   const out = new Map<string, WeekSplit>();
   const byDate = new Map<string, Map<string, number>>();
   for (const d of days) {
@@ -62,14 +83,23 @@ export function splitWeekAcross(days: readonly { date: string; establishmentId: 
     const total = g.reduce((t, [, m]) => t + m, 0);
     const part = subSplits(splitWeek(cum + total, contractMin), splitWeek(cum, contractMin));
     cum += total;
-    if (g.length === 1 || total === 0) { const [e] = g[0]!; out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, part)); continue; }
+    if (g.length === 1 || total === 0) {
+      const [e] = g[0]!;
+      out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, part));
+      continue;
+    }
     const shares = g.map(([e]) => [e, { ...EMPTY_SPLIT }] as [string, WeekSplit]);
     for (const k of ["comp10", "comp25", "ot10", "ot20", "ot50"] as const) {
       let given = 0;
-      g.forEach(([, m], i) => { const v = Math.floor((part[k] * m) / total); shares[i]![1][k] = v; given += v; });
+      g.forEach(([, m], i) => {
+        const v = Math.floor((part[k] * m) / total);
+        shares[i]![1][k] = v;
+        given += v;
+      });
       shares[0]![1][k] += part[k] - given;
     }
-    for (const [e, sp] of shares) out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, { ...sp, complementary: sp.comp10 + sp.comp25 }));
+    for (const [e, sp] of shares)
+      out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, { ...sp, complementary: sp.comp10 + sp.comp25 }));
   }
   return out;
 }

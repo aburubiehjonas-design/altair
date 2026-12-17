@@ -8,12 +8,26 @@ import { existsSync } from "node:fs";
 // Audit Réglages, lot 2 (17/12/2026) : un vrai menu Réglages.
 describe("RG-09 : menu Réglages en entrées claires", () => {
   it("6 entrées pour qui a tous les droits, dans l'ordre", () => {
-    expect(reglagesEntries({ members: true, journal: true }).map((e) => e.label)).toEqual(["Mon compte", "Mes restaurants", "Équipe et accès", "Notifications", "Modules", "Journal et données"]);
-    expect(reglagesEntries({ members: false, journal: false }).map((e) => e.href)).toEqual(["/profil", "/administration", "/notifications/preferences", "/administration/modules"]);
+    expect(reglagesEntries({ members: true, journal: true }).map((e) => e.label)).toEqual([
+      "Mon compte",
+      "Mes restaurants",
+      "Équipe et accès",
+      "Notifications",
+      "Modules",
+      "Journal et données",
+    ]);
+    expect(reglagesEntries({ members: false, journal: false }).map((e) => e.href)).toEqual([
+      "/profil",
+      "/administration",
+      "/notifications/preferences",
+      "/administration/modules",
+    ]);
   });
 
   it("l'entrée Administration du registre devient ces entrées, et chaque page allume la bonne", () => {
-    const cats = categoriesFor([], ["haccp", "administration"], () => true, { reglages: { members: true, journal: true } });
+    const cats = categoriesFor([], ["haccp", "administration"], () => true, {
+      reglages: { members: true, journal: true },
+    });
     const r = cats.find((c) => c.code === "reglages")!;
     expect(r.entries.map((e) => e.href)).not.toContain(undefined);
     expect(r.href).toBe("/profil");
@@ -24,7 +38,8 @@ describe("RG-09 : menu Réglages en entrées claires", () => {
   });
 
   it("chaque entrée mène à une page qui existe", () => {
-    for (const e of reglagesEntries({ members: true, journal: true })) expect(existsSync(`src/app/(app)${e.href}/page.tsx`), e.href).toBe(true);
+    for (const e of reglagesEntries({ members: true, journal: true }))
+      expect(existsSync(`src/app/(app)${e.href}/page.tsx`), e.href).toBe(true);
   });
 });
 
@@ -37,16 +52,34 @@ describe("RG-09b : Réglages des modules", () => {
     }
   });
   it("seulement les modules ouverts et les liens permis", () => {
-    const cards = moduleSettingsFor((s) => s === "haccp", (p) => p === "haccp.view");
+    const cards = moduleSettingsFor(
+      (s) => s === "haccp",
+      (p) => p === "haccp.view",
+    );
     expect(cards.map((c) => c.module)).toEqual(["haccp"]);
     expect(cards[0]!.links.map((l) => l.href)).toEqual(["/haccp/equipements", "/haccp/parametres"]);
-    expect(moduleSettingsFor(() => true, () => false)).toEqual([]);
+    expect(
+      moduleSettingsFor(
+        () => true,
+        () => false,
+      ),
+    ).toEqual([]);
   });
 });
 
 describe("barre du bas Réglages (téléphone)", () => {
   it("Restaurants, Accès, Mon compte, Alertes ; le Journal sans gestion des membres", () => {
-    expect(reglagesTabs("/administration/membres", { admin: true, members: true, journal: true })).toEqual(["/administration", "/administration/membres", "/profil", "/notifications/preferences"]);
-    expect(reglagesTabs("/administration", { admin: true, members: false, journal: true })).toEqual(["/administration", "/administration/journal", "/profil", "/notifications/preferences"]);
+    expect(reglagesTabs("/administration/membres", { admin: true, members: true, journal: true })).toEqual([
+      "/administration",
+      "/administration/membres",
+      "/profil",
+      "/notifications/preferences",
+    ]);
+    expect(reglagesTabs("/administration", { admin: true, members: false, journal: true })).toEqual([
+      "/administration",
+      "/administration/journal",
+      "/profil",
+      "/notifications/preferences",
+    ]);
   });
 });

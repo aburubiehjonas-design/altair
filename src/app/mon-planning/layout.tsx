@@ -6,7 +6,7 @@ import { ManifestSync } from "@/components/shell/manifest-sync";
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
-import { mySignatures } from "@/lib/services/signatures";
+import { mySignatures } from "@/lib/services/team/signatures";
 import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
@@ -17,19 +17,30 @@ import { OfflinePlanning } from "@/components/pwa/offline-planning";
  * Planning, Absences, Documents, Moi ; barre du bas sur téléphone, menu à gauche sur tablette. Aucun menu d'ALTAIR.
  * Le salarié se connecte avec l'e-mail et le mot de passe créés par son responsable (Équipe › fiche › Accès).
  */
-export const metadata = { ...moduleAppMetadata("mon-planning"), title: { default: "Mon espace", template: "%s · Mon espace" } };
+export const metadata = {
+  ...moduleAppMetadata("mon-planning"),
+  title: { default: "Mon espace", template: "%s · Mon espace" },
+};
 
 export default async function MyPlanningAppLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();
   const ctx = s?.ctx && !s.tablet ? s.ctx : null;
-  const toSign = ctx && hasPermission(ctx, "self.view")
-    ? (await mySignatures(ctx).catch(() => [])).filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length : 0;
+  const toSign =
+    ctx && hasPermission(ctx, "self.view")
+      ? (await mySignatures(ctx).catch(() => [])).filter((x) => x.status === "en_attente" && x.expiresAt > new Date())
+          .length
+      : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
-      <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
-        <LogOut className="h-4 w-4" aria-hidden /><span>Déconnexion</span>
+      <button
+        type="submit"
+        className="inline-flex h-9 items-center gap-1.5 rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
+        aria-label="Se déconnecter"
+      >
+        <LogOut className="h-4 w-4" aria-hidden />
+        <span>Déconnexion</span>
       </button>
     </form>
   );
@@ -38,7 +49,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       <ManifestSync prefix="/mon-planning" />
       {/* Tablette et ordinateur : menu à gauche. */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-bg md:px-3 md:py-5 lg:w-60">
-        <div className="mb-6 flex items-center gap-2.5 px-2"><AltairMark className="h-8 w-8" title="ALTAIR" /><span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span></div>
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <AltairMark className="h-8 w-8" title="ALTAIR" />
+          <span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span>
+        </div>
         <MyAppTabs variant="rail" toSign={toSign} otherTools={other} />
         <div className="mt-auto">{logout}</div>
       </aside>
@@ -49,7 +63,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
           <div className="ml-auto">{logout}</div>
         </header>
-        <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8"><OfflinePlanning />{children}</main>
+        <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
+          <OfflinePlanning />
+          {children}
+        </main>
       </div>
       <MyAppTabs variant="bar" toSign={toSign} otherTools={other} />
     </div>

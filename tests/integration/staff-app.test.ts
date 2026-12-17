@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createUser } from "@/lib/services/auth";
-import { createShift } from "@/lib/services/planning";
-import { ClockError, getPhoneSettings, myPhoneClock, punchPhone, runClockAutoApply, setPhoneSettings } from "@/lib/services/clock";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createUser } from "@/lib/services/core/auth";
+import { createShift } from "@/lib/services/team/planning";
+import {
+  ClockError,
+  getPhoneSettings,
+  myPhoneClock,
+  punchPhone,
+  runClockAutoApply,
+  setPhoneSettings,
+} from "@/lib/services/team/clock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -29,26 +36,44 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Appli SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Appli" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe Appli" })).id;
-  const mk = (firstName: string, team: string, e = est) => createEmployee(A.ctx, { establishmentId: e, team, firstName, birthName: "Exemple",
-    contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } }).then((r) => r.id);
+  const mk = (firstName: string, team: string, e = est) =>
+    createEmployee(A.ctx, {
+      establishmentId: e,
+      team,
+      firstName,
+      birthName: "Exemple",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" },
+    }).then((r) => r.id);
   eva = await mk("Eva", "Salle");
   leo = await mk("Léo", "Cuisine");
   _max = await mk("Max", "Salle");
   evaCtx = await staffUser(eva, "eva.appli@test.local");
   _leoCtx = await staffUser(leo, "leo.appli@test.local");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("pointage depuis le téléphone", () => {
   const T0 = new Date("2026-11-23T09:58:00+01:00");
   const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 
   it("coupé par défaut ; réglage par un responsable de l'établissement seulement", async () => {
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "in", position: HERE }, T0)).rejects.toThrow(/pas activé/);
-    await expect(setPhoneSettings(evaCtx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false })).rejects.toThrow(PermissionDeniedError);
-    await expect(setPhoneSettings(B.ctx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false })).rejects.toThrow();
-    await expect(setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: 48.85, lng: null, radiusM: 150, autoApply: false })).rejects.toThrow(/latitude et la longitude/);
-    await expect(setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: 48.85, lng: 2.35, radiusM: 5, autoApply: false })).rejects.toThrow(/30 m/);
+    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "in", position: HERE }, T0)).rejects.toThrow(
+      /pas activé/,
+    );
+    await expect(
+      setPhoneSettings(evaCtx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      setPhoneSettings(B.ctx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false }),
+    ).rejects.toThrow();
+    await expect(
+      setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: 48.85, lng: null, radiusM: 150, autoApply: false }),
+    ).rejects.toThrow(/latitude et la longitude/);
+    await expect(
+      setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: 48.85, lng: 2.35, radiusM: 5, autoApply: false }),
+    ).rejects.toThrow(/30 m/);
     const mine = await myPhoneClock(evaCtx, T0);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ establishmentName: "Bistrot Appli", phoneEnabled: false, state: "absent" });
@@ -62,36 +87,89 @@ describe("pointage depuis le téléphone", () => {
     expect(ev).toMatchObject({ source: "telephone", status: "ok", geoDistanceM: null });
     // Un autre établissement de la même organisation : pas de fiche, refusé.
     await setPhoneSettings(A.ctx, est2, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
-    await expect(punchPhone(evaCtx, { establishmentId: est2, kind: "in", position: null }, T0)).rejects.toThrow(/aucune fiche/);
+    await expect(punchPhone(evaCtx, { establishmentId: est2, kind: "in", position: null }, T0)).rejects.toThrow(
+      /aucune fiche/,
+    );
     // Max n'a pas de compte : le compte d'Eva ne pointe que pour Eva.
-    expect((await myPhoneClock(evaCtx, at(1)))[0]).toMatchObject({ state: "present", next: ["break_start", "out"], since: "09:58" });
+    expect((await myPhoneClock(evaCtx, at(1)))[0]).toMatchObject({
+      state: "present",
+      next: ["break_start", "out"],
+      since: "09:58",
+    });
   });
 
   it("avec zone : hors zone ou sans position refusé (tracé, sans la position), sur place accepté avec la distance", async () => {
-    await setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: HERE.lat, lng: HERE.lng, radiusM: 150, autoApply: false });
-    expect(await getPhoneSettings(A.ctx, est)).toMatchObject({ phoneEnabled: true, zone: { lat: 48.8566, lng: 2.3522, radiusM: 150 }, autoApply: false });
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: FAR }, at(120))).rejects.toThrow(/1,1 km de l'établissement/);
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: null }, at(120))).rejects.toThrow(/Position introuvable/);
-    const refused = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.phone_refused")));
+    await setPhoneSettings(A.ctx, est, {
+      phoneEnabled: true,
+      lat: HERE.lat,
+      lng: HERE.lng,
+      radiusM: 150,
+      autoApply: false,
+    });
+    expect(await getPhoneSettings(A.ctx, est)).toMatchObject({
+      phoneEnabled: true,
+      zone: { lat: 48.8566, lng: 2.3522, radiusM: 150 },
+      autoApply: false,
+    });
+    await expect(
+      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: FAR }, at(120)),
+    ).rejects.toThrow(/1,1 km de l'établissement/);
+    await expect(
+      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: null }, at(120)),
+    ).rejects.toThrow(/Position introuvable/);
+    const refused = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.phone_refused")));
     expect(refused).toHaveLength(2);
     expect(JSON.stringify(refused[0]!.after)).not.toMatch(/48\.8|2\.35/);
-    const ok = await punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: { lat: 48.8567, lng: 2.3523, accuracy: 12 } }, at(120));
+    const ok = await punchPhone(
+      evaCtx,
+      { establishmentId: est, kind: "break_start", position: { lat: 48.8567, lng: 2.3523, accuracy: 12 } },
+      at(120),
+    );
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, ok.id));
     expect(ev).toMatchObject({ source: "telephone", geoDistanceM: 13, geoAccuracyM: 12 });
     await punchPhone(evaCtx, { establishmentId: est, kind: "break_end", position: HERE }, at(150));
     await punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(400));
     // L'enchaînement reste imposé.
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(402))).rejects.toThrow(ClockError);
+    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(402))).rejects.toThrow(
+      ClockError,
+    );
   });
 
   it("report automatique le lendemain matin, avec les droits de la personne qui l'a activé, une seule fois", async () => {
-    const shift = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-23", startTime: "10:00", endTime: "17:00", breakMinutes: 30 });
-    await expect(setPhoneSettings({ ...A.ctx, role: "chef" }, est, { phoneEnabled: true, lat: HERE.lat, lng: HERE.lng, radiusM: 150, autoApply: true })).rejects.toThrow(PermissionDeniedError);
-    await setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: HERE.lat, lng: HERE.lng, radiusM: 150, autoApply: true });
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: "2026-11-23",
+      startTime: "10:00",
+      endTime: "17:00",
+      breakMinutes: 30,
+    });
+    await expect(
+      setPhoneSettings({ ...A.ctx, role: "chef" }, est, {
+        phoneEnabled: true,
+        lat: HERE.lat,
+        lng: HERE.lng,
+        radiusM: 150,
+        autoApply: true,
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await setPhoneSettings(A.ctx, est, {
+      phoneEnabled: true,
+      lat: HERE.lat,
+      lng: HERE.lng,
+      radiusM: 150,
+      autoApply: true,
+    });
     expect((await getPhoneSettings(A.ctx, est)).autoApplyBy).toBe(A.userId);
     // Avant 6 h : rien.
     expect(await runClockAutoApply(new Date("2026-11-24T05:30:00+01:00"))).toEqual({ establishments: 0, applied: 0 });
-    expect(await runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).toMatchObject({ establishments: 1, applied: 1 });
+    expect(await runClockAutoApply(new Date("2026-11-24T06:10:00+01:00"))).toMatchObject({
+      establishments: 1,
+      applied: 1,
+    });
     const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, shift.id));
     expect(s).toMatchObject({ actualStart: "09:58", actualEnd: "16:38", actualBreakMinutes: 30 });
     expect(s!.validatedAt).not.toBeNull();
@@ -100,13 +178,24 @@ describe("pointage depuis le téléphone", () => {
   });
 
   it("report automatique suspendu si la personne n'a plus les droits", async () => {
-    await db.update(schema.memberships).set({ role: "staff" }).where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
+    await db
+      .update(schema.memberships)
+      .set({ role: "staff" })
+      .where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
     try {
       expect(await runClockAutoApply(new Date("2026-11-25T07:00:00+01:00"))).toEqual({ establishments: 0, applied: 0 });
-      const skipped = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.auto_apply_skipped")));
+      const skipped = await db
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.auto_apply_skipped")),
+        );
       expect(skipped).toHaveLength(1);
     } finally {
-      await db.update(schema.memberships).set({ role: "owner" }).where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
+      await db
+        .update(schema.memberships)
+        .set({ role: "owner" })
+        .where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
     }
   });
 });

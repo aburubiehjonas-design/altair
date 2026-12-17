@@ -9,7 +9,13 @@
  * additionnés par ligne, pas de contrôle par ticket). Un avertissement propose alors de choisir le v2.
  */
 import { parseSalesCsv, type ImportIssue, type ParsedSaleRow } from "./sales-csv";
-import { V2_ONLY_COLUMNS, canonicalHeaders, parseSalesCsvV2, type ParsedPaymentRow, type ParsedSaleRowV2 } from "./sales-csv-v2";
+import {
+  V2_ONLY_COLUMNS,
+  canonicalHeaders,
+  parseSalesCsvV2,
+  type ParsedPaymentRow,
+  type ParsedSaleRowV2,
+} from "./sales-csv-v2";
 
 export type SalesFormat = "v1" | "v2";
 export type SalesFormatChoice = "auto" | SalesFormat;
@@ -35,7 +41,10 @@ export interface SalesImportParse {
   enrichedColumns: string[];
 }
 
-export function parseSalesImport(content: string, opts: { today?: string; format?: SalesFormatChoice; mappedExport?: boolean } = {}): SalesImportParse {
+export function parseSalesImport(
+  content: string,
+  opts: { today?: string; format?: SalesFormatChoice; mappedExport?: boolean } = {},
+): SalesImportParse {
   const choice = opts.format ?? "auto";
   const headers = choice === "auto" ? canonicalHeaders(content) : [];
   const format: SalesFormat = choice === "auto" ? detectSalesFormat(headers) : choice;
@@ -45,15 +54,42 @@ export function parseSalesImport(content: string, opts: { today?: string; format
     const v2 = new Set<string>(V2_ONLY_COLUMNS);
     const enriched = [...new Set(headers.filter((h) => v2.has(h)))];
     if (choice === "auto" && enriched.length) {
-      warnings.unshift({ line: 1, message: `Fichier lu au format ALTAIR v1 (pas de colonne type_ligne) : colonnes ${enriched.join(", ")} ignorées. S'il s'agit de données enrichies, choisissez le format ALTAIR v2.` });
+      warnings.unshift({
+        line: 1,
+        message: `Fichier lu au format ALTAIR v1 (pas de colonne type_ligne) : colonnes ${enriched.join(", ")} ignorées. S'il s'agit de données enrichies, choisissez le format ALTAIR v2.`,
+      });
     }
-    return { format, detected: choice === "auto", rows: r.rows, payments: [], errors: r.errors, warnings, fileSha256: r.fileSha256, totals: r.totals, enrichedColumns: [] };
+    return {
+      format,
+      detected: choice === "auto",
+      rows: r.rows,
+      payments: [],
+      errors: r.errors,
+      warnings,
+      fileSha256: r.fileSha256,
+      totals: r.totals,
+      enrichedColumns: [],
+    };
   }
   const r = parseSalesCsvV2(content, { today: opts.today, mappedExport: opts.mappedExport });
   const warnings = [...r.warnings];
   const v2 = new Set<string>(V2_ONLY_COLUMNS);
   if (choice === "auto" && r.errors.some((e) => e.column && v2.has(e.column))) {
-    warnings.unshift({ line: 1, message: "Format ALTAIR v2 détecté automatiquement d'après les en-têtes. Si ces colonnes ne sont pas des données enrichies, choisissez le format ALTAIR v1." });
+    warnings.unshift({
+      line: 1,
+      message:
+        "Format ALTAIR v2 détecté automatiquement d'après les en-têtes. Si ces colonnes ne sont pas des données enrichies, choisissez le format ALTAIR v1.",
+    });
   }
-  return { format, detected: choice === "auto", rows: r.rows, payments: r.payments, errors: r.errors, warnings, fileSha256: r.fileSha256, totals: r.totals, enrichedColumns: r.enrichedColumns };
+  return {
+    format,
+    detected: choice === "auto",
+    rows: r.rows,
+    payments: r.payments,
+    errors: r.errors,
+    warnings,
+    fileSha256: r.fileSha256,
+    totals: r.totals,
+    enrichedColumns: r.enrichedColumns,
+  };
 }

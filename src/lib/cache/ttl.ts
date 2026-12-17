@@ -5,12 +5,18 @@
  */
 export class TtlCache<V> {
   private readonly map = new Map<string, { at: number; value: V }>();
-  constructor(private readonly ttlMs: number, private readonly max = 200) {}
+  constructor(
+    private readonly ttlMs: number,
+    private readonly max = 200,
+  ) {}
 
   get(key: string, now = Date.now()): V | undefined {
     const hit = this.map.get(key);
     if (!hit) return undefined;
-    if (now - hit.at >= this.ttlMs) { this.map.delete(key); return undefined; }
+    if (now - hit.at >= this.ttlMs) {
+      this.map.delete(key);
+      return undefined;
+    }
     return hit.value;
   }
 
@@ -21,6 +27,10 @@ export class TtlCache<V> {
     while (this.map.size > this.max) this.map.delete(this.map.keys().next().value as string);
   }
 
-  get size(): number { return this.map.size; }
-  clear(): void { this.map.clear(); }
+  get size(): number {
+    return this.map.size;
+  }
+  clear(): void {
+    this.map.clear();
+  }
 }

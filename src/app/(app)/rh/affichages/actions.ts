@@ -3,8 +3,8 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
-import { ComplianceError } from "@/lib/services/compliance";
-import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance-postings";
+import { ComplianceError } from "@/lib/services/compliance/compliance";
+import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -16,9 +16,15 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
   const model = postingByCode(str(f, "code"));
   const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
   try {
-    await savePosting(s.ctx, { establishmentId: str(f, "establishmentId"), code: str(f, "code"), values, location: str(f, "location") }, undefined, { rh: true });
+    await savePosting(
+      s.ctx,
+      { establishmentId: str(f, "establishmentId"), code: str(f, "code"), values, location: str(f, "location") },
+      undefined,
+      { rh: true },
+    );
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[rh affichages]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -38,7 +44,8 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
     revalidatePath("/rh/affichages");
     return { status: "success", message: n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour." };
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[rh affichages]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -48,11 +55,19 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
 export async function markRhPostedAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   try {
-    const n = await markPostingsPosted(s.ctx, str(f, "establishmentId"), str(f, "code") || null, todayParis(), undefined, { rh: true });
+    const n = await markPostingsPosted(
+      s.ctx,
+      str(f, "establishmentId"),
+      str(f, "code") || null,
+      todayParis(),
+      undefined,
+      { rh: true },
+    );
     revalidatePath("/rh/affichages");
     return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
   } catch (e) {
-    if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[rh affichages]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }

@@ -10,7 +10,10 @@ import type { ProfitLine, ProfitRow } from "./profit";
 import type { DishProfitResult } from "./dish-profit";
 
 export type ExplainTone = "good" | "bad" | "neutral" | "warning";
-export interface Explanation { tone: ExplainTone; text: string }
+export interface Explanation {
+  tone: ExplainTone;
+  text: string;
+}
 
 export const BENCHMARKS = { materialPct: new D(30), laborPct: new D(35), primePct: new D(65) } as const;
 
@@ -34,16 +37,20 @@ export function explainProfit(input: {
 }): Explanation[] {
   const out: Explanation[] = [];
   const t = input.total;
-  const rev = val(t.revenueHt), after = val(t.profitAfterTax), before = val(t.profitBeforeTax);
+  const rev = val(t.revenueHt),
+    after = val(t.profitAfterTax),
+    before = val(t.profitBeforeTax);
   if (rev === null || rev.isZero()) {
     out.push({ tone: "warning", text: "Aucune vente sur la période : reliez la caisse." });
     return out;
   }
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
-    out.push(after.isNegative()
-      ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
-      : { tone: "good", text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` });
+    out.push(
+      after.isNegative()
+        ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
+        : { tone: "good", text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
+    );
   }
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
@@ -53,11 +60,13 @@ export function explainProfit(input: {
     if (pb !== null && val(c.line.revenueHt) !== null) {
       const diff = before.minus(pb);
       const effects = DRIVERS.map((d) => {
-        const cur = val(t[d.k]), prev = val(c.line[d.k]);
+        const cur = val(t[d.k]),
+          prev = val(c.line[d.k]);
         if (cur === null || prev === null) return null;
         const delta = cur.minus(prev);
         return { d, delta, effect: delta.times(d.sign) };
-      }).filter((x): x is NonNullable<typeof x> => x !== null && !x.delta.isZero())
+      })
+        .filter((x): x is NonNullable<typeof x> => x !== null && !x.delta.isZero())
         .sort((a, b) => b.effect.abs().cmp(a.effect.abs()));
       if (diff.isZero()) out.push({ tone: "neutral", text: `Avant impôt : identique à ${c.label}.` });
       else {
@@ -71,30 +80,50 @@ export function explainProfit(input: {
   }
 
   // Repères de la restauration.
-  const cogs = val(t.costOfGoods), pay = val(t.payroll);
+  const cogs = val(t.costOfGoods),
+    pay = val(t.payroll);
   if (cogs !== null) {
     const p = cogs.div(rev).times(100);
-    out.push(p.gt(BENCHMARKS.materialPct)
-      ? { tone: "warning", text: `Marchandises : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.materialPct)}.` }
-      : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` });
+    out.push(
+      p.gt(BENCHMARKS.materialPct)
+        ? {
+            tone: "warning",
+            text: `Marchandises : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.materialPct)}.`,
+          }
+        : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` },
+    );
   }
   if (pay !== null) {
     const p = pay.div(rev).times(100);
-    out.push(p.gt(BENCHMARKS.laborPct)
-      ? { tone: "warning", text: `Salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.laborPct)}.` }
-      : { tone: "good", text: `Salaires : ${pct(p)} du CA (repère ${pct(BENCHMARKS.laborPct)} max).` });
+    out.push(
+      p.gt(BENCHMARKS.laborPct)
+        ? { tone: "warning", text: `Salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.laborPct)}.` }
+        : { tone: "good", text: `Salaires : ${pct(p)} du CA (repère ${pct(BENCHMARKS.laborPct)} max).` },
+    );
   }
   if (cogs !== null && pay !== null) {
     const p = cogs.plus(pay).div(rev).times(100);
-    if (p.gt(BENCHMARKS.primePct)) out.push({ tone: "warning", text: `Marchandises + salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.primePct)}.` });
+    if (p.gt(BENCHMARKS.primePct))
+      out.push({
+        tone: "warning",
+        text: `Marchandises + salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.primePct)}.`,
+      });
   }
 
   // Meilleure et moins bonne tranche.
-  const rows = (input.rows ?? []).filter((r) => r.line.profitAfterTax.value !== null && val(r.line.revenueHt) !== null && !val(r.line.revenueHt)!.isZero());
+  const rows = (input.rows ?? []).filter(
+    (r) => r.line.profitAfterTax.value !== null && val(r.line.revenueHt) !== null && !val(r.line.revenueHt)!.isZero(),
+  );
   if (rows.length >= 2) {
-    const sorted = [...rows].sort((a, b) => toDecimal(b.line.profitAfterTax.value!).cmp(toDecimal(a.line.profitAfterTax.value!)));
-    const best = sorted[0]!, worst = sorted[sorted.length - 1]!;
-    out.push({ tone: "neutral", text: `Meilleur : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bon : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).` });
+    const sorted = [...rows].sort((a, b) =>
+      toDecimal(b.line.profitAfterTax.value!).cmp(toDecimal(a.line.profitAfterTax.value!)),
+    );
+    const best = sorted[0]!,
+      worst = sorted[sorted.length - 1]!;
+    out.push({
+      tone: "neutral",
+      text: `Meilleur : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bon : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).`,
+    });
   }
 
   // Plats.
@@ -102,16 +131,27 @@ export function explainProfit(input: {
   if (d) {
     const known = d.rows.filter((r) => r.unitProfitAfterTax !== null);
     if (known.length) {
-      const best = known[0]!, worst = known[known.length - 1]!;
-      out.push({ tone: "neutral", text: `Plat le plus rentable : ${best.label}, ${eur(toDecimal(best.profitAfterTax!))} après impôt (${eur(toDecimal(best.unitProfitAfterTax!))} par assiette).` });
+      const best = known[0]!,
+        worst = known[known.length - 1]!;
+      out.push({
+        tone: "neutral",
+        text: `Plat le plus rentable : ${best.label}, ${eur(toDecimal(best.profitAfterTax!))} après impôt (${eur(toDecimal(best.unitProfitAfterTax!))} par assiette).`,
+      });
       if (worst !== best && toDecimal(worst.profitAfterTax!).isNegative()) {
-        out.push({ tone: "bad", text: `${worst.label} fait perdre de l'argent : ${eur(toDecimal(worst.unitProfitAfterTax!).abs())} par assiette.` });
+        out.push({
+          tone: "bad",
+          text: `${worst.label} fait perdre de l'argent : ${eur(toDecimal(worst.unitProfitAfterTax!).abs())} par assiette.`,
+        });
       }
     }
     const gap = d.materialGap?.diff ? toDecimal(d.materialGap.diff) : null;
     if (gap !== null && d.materialGap && toDecimal(d.materialGap.theoretical).gt(0)) {
       const ratio = gap.div(toDecimal(d.materialGap.theoretical)).times(100);
-      if (ratio.gt(10)) out.push({ tone: "warning", text: `${eur(gap)} de marchandises de plus que les fiches techniques (${pct(ratio)}).` });
+      if (ratio.gt(10))
+        out.push({
+          tone: "warning",
+          text: `${eur(gap)} de marchandises de plus que les fiches techniques (${pct(ratio)}).`,
+        });
     }
   }
   return out;

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createUser } from "@/lib/services/auth";
-import { getQrEnabled, kioskQrToken, punchQr, qrPunchInfo, setQrEnabled } from "@/lib/services/clock";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createUser } from "@/lib/services/core/auth";
+import { getQrEnabled, kioskQrToken, punchQr, qrPunchInfo, setQrEnabled } from "@/lib/services/team/clock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -21,16 +21,36 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "QR SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot QR" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe" })).id;
-  const eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  const eva = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Eva",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-01",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12",
+      },
+    })
+  ).id;
   const userId = await createUser({ email: "eva.qr@test.local", displayName: "Eva", password: "MotDePasseTest-123" });
   await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "staff" });
   await db.update(schema.employees).set({ userId }).where(eq(schema.employees.id, eva));
   staff = { userId, organizationId: A.org.id, role: "staff", establishmentIds: [] };
-  const lonelyId = await createUser({ email: "sans.fiche@test.local", displayName: "Sans fiche", password: "MotDePasseTest-123" });
+  const lonelyId = await createUser({
+    email: "sans.fiche@test.local",
+    displayName: "Sans fiche",
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId: lonelyId, organizationId: A.org.id, role: "staff" });
   other = { userId: lonelyId, organizationId: A.org.id, role: "staff", establishmentIds: [] };
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("pointage par QR code", () => {
   it("coupé par défaut ; activation par un responsable seulement", async () => {
@@ -40,7 +60,10 @@ describe("pointage par QR code", () => {
     await expect(setQrEnabled(B.ctx, est, true)).rejects.toThrow();
     await setQrEnabled(A.ctx, est, true);
     expect(await getQrEnabled(A.ctx, est)).toBe(true);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.qr_settings")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.qr_settings")));
     expect(audit).toHaveLength(1);
   });
 
@@ -49,7 +72,12 @@ describe("pointage par QR code", () => {
     expect(a.refreshInMs).toBe(25_000);
     expect((await kioskQrToken(A.ctx, est, later(10)))!.token).toBe(a.token);
     expect((await kioskQrToken(A.ctx, est, later(30)))!.token).not.toBe(a.token);
-    expect(await qrPunchInfo(staff, est, a.token, later(100))).toMatchObject({ firstName: "Eva", state: "absent", next: ["in"], establishmentName: "Bistrot QR" });
+    expect(await qrPunchInfo(staff, est, a.token, later(100))).toMatchObject({
+      firstName: "Eva",
+      state: "absent",
+      next: ["in"],
+      establishmentName: "Bistrot QR",
+    });
     await expect(qrPunchInfo(staff, est, a.token, later(130))).rejects.toThrow(/expiré/);
     await expect(qrPunchInfo(staff, est, "faux-code", NOW)).rejects.toThrow(/expiré/);
     // Le code d'un établissement ne vaut pas pour un autre.
@@ -59,13 +87,17 @@ describe("pointage par QR code", () => {
 
   it("pointe le salarié du compte connecté, source « qr », enchaînement imposé", async () => {
     const { token } = (await kioskQrToken(A.ctx, est, NOW))!;
-    await expect(punchQr(other, { establishmentId: est, token, kind: "in" }, NOW)).rejects.toThrow(/aucune fiche salarié/);
+    await expect(punchQr(other, { establishmentId: est, token, kind: "in" }, NOW)).rejects.toThrow(
+      /aucune fiche salarié/,
+    );
     await expect(punchQr(staff, { establishmentId: est, token, kind: "out" }, NOW)).rejects.toThrow(/ne suit pas/);
     const r = await punchQr(staff, { establishmentId: est, token, kind: "in" }, NOW);
     expect(r).toMatchObject({ firstName: "Eva", kind: "in", time: "10:00" });
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
     expect(ev).toMatchObject({ source: "qr", status: "ok", createdBy: staff.userId });
-    await expect(punchQr(staff, { establishmentId: est, token, kind: "break_start" }, later(20))).rejects.toThrow(/moins d'une minute/);
+    await expect(punchQr(staff, { establishmentId: est, token, kind: "break_start" }, later(20))).rejects.toThrow(
+      /moins d'une minute/,
+    );
     expect(await qrPunchInfo(staff, est, token, later(20))).toMatchObject({ state: "present", since: "10:00" });
   });
 

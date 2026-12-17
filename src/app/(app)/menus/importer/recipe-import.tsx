@@ -20,10 +20,19 @@ export function RecipeImport() {
   const [state, setState] = useState<RecipeImportState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
-  const form = (f: File, missing: boolean) => { const fd = new FormData(); fd.append("file", f); if (missing) fd.append("createMissing", "1"); return fd; };
+  const form = (f: File, missing: boolean) => {
+    const fd = new FormData();
+    fd.append("file", f);
+    if (missing) fd.append("createMissing", "1");
+    return fd;
+  };
   const preview = (f: File | null, missing = createMissing) => {
-    setFile(f); setSkip(new Set());
-    if (!f) { setState({ status: "idle" }); return; }
+    setFile(f);
+    setSkip(new Set());
+    if (!f) {
+      setState({ status: "idle" });
+      return;
+    }
     start(async () => setState(await previewRecipeImportAction(form(f, missing))));
   };
   const doImport = () => {
@@ -37,13 +46,41 @@ export function RecipeImport() {
     const r = state.result;
     return (
       <div className="space-y-4">
-        <Alert tone="success" title={`${r.created.length} fiche${r.created.length > 1 ? "s" : ""} créée${r.created.length > 1 ? "s" : ""}`}>
-          {r.productsCreated > 0 && <p>{r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""} : indiquez leur prix (ou saisissez une facture) pour que le coût se calcule.</p>}
+        <Alert
+          tone="success"
+          title={`${r.created.length} fiche${r.created.length > 1 ? "s" : ""} créée${r.created.length > 1 ? "s" : ""}`}
+        >
+          {r.productsCreated > 0 && (
+            <p>
+              {r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""} :
+              indiquez leur prix (ou saisissez une facture) pour que le coût se calcule.
+            </p>
+          )}
           {r.skipped.length > 0 && <p>Non importées : {r.skipped.join(", ")}.</p>}
         </Alert>
-        {r.failed.length > 0 && <Alert tone="danger" title="Fiches refusées">{r.failed.map((f) => <p key={f.name}>{f.name} : {f.reason}</p>)}</Alert>}
-        <ul className="space-y-1 text-sm">{r.created.map((c) => <li key={c.id}><Link className="text-accent underline-offset-2 hover:underline" href={`/menus/${c.id}`}>{c.name}</Link></li>)}</ul>
-        <div className="flex gap-2"><Link href="/menus" className="text-sm font-medium text-accent">Voir toutes les fiches</Link></div>
+        {r.failed.length > 0 && (
+          <Alert tone="danger" title="Fiches refusées">
+            {r.failed.map((f) => (
+              <p key={f.name}>
+                {f.name} : {f.reason}
+              </p>
+            ))}
+          </Alert>
+        )}
+        <ul className="space-y-1 text-sm">
+          {r.created.map((c) => (
+            <li key={c.id}>
+              <Link className="text-accent underline-offset-2 hover:underline" href={`/menus/${c.id}`}>
+                {c.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <Link href="/menus" className="text-sm font-medium text-accent">
+            Voir toutes les fiches
+          </Link>
+        </div>
       </div>
     );
   }
@@ -53,50 +90,145 @@ export function RecipeImport() {
   return (
     <div className="space-y-5">
       <ol className="space-y-1 text-sm text-muted">
-        <li>1. Téléchargez le modèle, ou gardez votre propre fichier : les colonnes sont reconnues par leur titre (Fiche, Portions, Prix de vente TTC, Ingrédient, Quantité, Unité, Perte %).</li>
-        <li>2. Une ligne par ingrédient ; le nom de la fiche peut n&apos;être écrit que sur sa première ligne. Unités : L, cl, ml, kg, g, pièce, bouteille…</li>
+        <li>
+          1. Téléchargez le modèle, ou gardez votre propre fichier : les colonnes sont reconnues par leur titre (Fiche,
+          Portions, Prix de vente TTC, Ingrédient, Quantité, Unité, Perte %).
+        </li>
+        <li>
+          2. Une ligne par ingrédient ; le nom de la fiche peut n&apos;être écrit que sur sa première ligne. Unités : L,
+          cl, ml, kg, g, pièce, bouteille…
+        </li>
         <li>3. Déposez le fichier, vérifiez l&apos;aperçu, importez.</li>
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <a href="/menus/importer/modele" download className="inline-flex h-10 items-center gap-2 rounded-btn border border-border px-4 text-sm font-medium text-fg hover:bg-surface-2"><Download className="h-4 w-4" /> Télécharger le modèle Excel</a>
-        <input ref={input} type="file" accept=".xlsx,.csv,.txt" className="sr-only" aria-label="Fichier de fiches techniques" onChange={(e) => preview(e.target.files?.[0] ?? null)} />
-        <Button type="button" onClick={() => input.current?.click()} disabled={pending}><Upload className="h-4 w-4" /> {file ? "Changer de fichier" : "Choisir le fichier"}</Button>
-        {file && <span className="inline-flex items-center gap-1 text-sm text-muted"><FileSpreadsheet className="h-4 w-4" /> {file.name}</span>}
+        <a
+          href="/menus/importer/modele"
+          download
+          className="inline-flex h-10 items-center gap-2 rounded-btn border border-border px-4 text-sm font-medium text-fg hover:bg-surface-2"
+        >
+          <Download className="h-4 w-4" /> Télécharger le modèle Excel
+        </a>
+        <input
+          ref={input}
+          type="file"
+          accept=".xlsx,.csv,.txt"
+          className="sr-only"
+          aria-label="Fichier de fiches techniques"
+          onChange={(e) => preview(e.target.files?.[0] ?? null)}
+        />
+        <Button type="button" onClick={() => input.current?.click()} disabled={pending}>
+          <Upload className="h-4 w-4" /> {file ? "Changer de fichier" : "Choisir le fichier"}
+        </Button>
+        {file && (
+          <span className="inline-flex items-center gap-1 text-sm text-muted">
+            <FileSpreadsheet className="h-4 w-4" /> {file.name}
+          </span>
+        )}
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 h-5 w-5" checked={createMissing} onChange={(e) => { setCreateMissing(e.target.checked); if (file) preview(file, e.target.checked); }} />
-        <span>Créer les produits que je n&apos;ai pas encore <span className="text-muted">(prix à compléter : le coût reste « Donnée manquante » jusque-là)</span></span>
+        <input
+          type="checkbox"
+          className="mt-0.5 h-5 w-5"
+          checked={createMissing}
+          onChange={(e) => {
+            setCreateMissing(e.target.checked);
+            if (file) preview(file, e.target.checked);
+          }}
+        />
+        <span>
+          Créer les produits que je n&apos;ai pas encore{" "}
+          <span className="text-muted">(prix à compléter : le coût reste « Donnée manquante » jusque-là)</span>
+        </span>
       </label>
-      {pending && <p className="text-sm text-muted" aria-live="polite">Lecture du fichier…</p>}
+      {pending && (
+        <p className="text-sm text-muted" aria-live="polite">
+          Lecture du fichier…
+        </p>
+      )}
       {state.status === "error" && <Alert tone="danger" title={state.message} />}
       {plan && (
         <div className="space-y-3">
           <p className="text-sm">
-            <strong>{plan.recipes.length}</strong> fiche{plan.recipes.length > 1 ? "s" : ""} lue{plan.recipes.length > 1 ? "s" : ""} :{" "}
-            {plan.recipes.filter((r) => r.status === "ready").length} prête(s), {plan.recipes.filter((r) => r.status === "blocked").length} à corriger, {plan.recipes.filter((r) => r.status === "exists").length} déjà dans ALTAIR.
-            {plan.newProducts.length > 0 && <> {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer.</>}
+            <strong>{plan.recipes.length}</strong> fiche{plan.recipes.length > 1 ? "s" : ""} lue
+            {plan.recipes.length > 1 ? "s" : ""} : {plan.recipes.filter((r) => r.status === "ready").length} prête(s),{" "}
+            {plan.recipes.filter((r) => r.status === "blocked").length} à corriger,{" "}
+            {plan.recipes.filter((r) => r.status === "exists").length} déjà dans ALTAIR.
+            {plan.newProducts.length > 0 && (
+              <>
+                {" "}
+                {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer.
+              </>
+            )}
           </p>
           <ul className="divide-y divide-border rounded-xl border border-border">
             {plan.recipes.map((r) => (
               <li key={r.name} className="p-3">
                 <details>
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
-                    {r.status === "ready" && <input type="checkbox" aria-label={`Importer ${r.name}`} className="h-5 w-5" checked={!skip.has(r.name)} onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setSkip((s) => { const n = new Set(s); if (e.target.checked) n.delete(r.name); else n.add(r.name); return n; })} />}
+                    {r.status === "ready" && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Importer ${r.name}`}
+                        className="h-5 w-5"
+                        checked={!skip.has(r.name)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          setSkip((s) => {
+                            const n = new Set(s);
+                            if (e.target.checked) n.delete(r.name);
+                            else n.add(r.name);
+                            return n;
+                          })
+                        }
+                      />
+                    )}
                     <span className="font-medium">{r.name}</span>
-                    <span className="text-xs text-muted">{fr(r.portions)} portion{Number(r.portions) > 1 ? "s" : ""}{r.sellingPriceTtc ? ` · ${fr(r.sellingPriceTtc)} € TTC` : ""}{r.yieldQuantity ? ` · rendement ${fr(r.yieldQuantity)} ${r.yieldUnit}` : ""} · {r.lines.length} ingrédient{r.lines.length > 1 ? "s" : ""}</span>
-                    <Badge tone={r.status === "ready" ? "success" : r.status === "exists" ? "neutral" : "warning"}>{r.status === "ready" ? "Prête" : r.status === "exists" ? "Existe déjà" : "À corriger"}</Badge>
+                    <span className="text-xs text-muted">
+                      {fr(r.portions)} portion{Number(r.portions) > 1 ? "s" : ""}
+                      {r.sellingPriceTtc ? ` · ${fr(r.sellingPriceTtc)} € TTC` : ""}
+                      {r.yieldQuantity ? ` · rendement ${fr(r.yieldQuantity)} ${r.yieldUnit}` : ""} · {r.lines.length}{" "}
+                      ingrédient{r.lines.length > 1 ? "s" : ""}
+                    </span>
+                    <Badge tone={r.status === "ready" ? "success" : r.status === "exists" ? "neutral" : "warning"}>
+                      {r.status === "ready" ? "Prête" : r.status === "exists" ? "Existe déjà" : "À corriger"}
+                    </Badge>
                   </summary>
-                  {r.problems.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-warning">{r.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+                  {r.problems.length > 0 && (
+                    <ul className="mt-2 space-y-0.5 text-xs text-warning">
+                      {r.problems.map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
+                  )}
                   <table className="mt-2 w-full text-xs">
-                    <thead className="text-left text-muted"><tr><th className="py-1 font-medium">Ligne</th><th className="font-medium">Ingrédient du fichier</th><th className="pr-4 text-right font-medium">Quantité</th><th className="font-medium">Relié à</th></tr></thead>
+                    <thead className="text-left text-muted">
+                      <tr>
+                        <th className="py-1 font-medium">Ligne</th>
+                        <th className="font-medium">Ingrédient du fichier</th>
+                        <th className="pr-4 text-right font-medium">Quantité</th>
+                        <th className="font-medium">Relié à</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {r.lines.map((l) => (
                         <tr key={l.row} className={cn("border-t border-border", l.problem && "text-warning")}>
                           <td className="py-1 text-muted">{l.row}</td>
                           <td>{l.ingredient}</td>
-                          <td className="num pr-4 text-right whitespace-nowrap">{fr(l.quantity)} {l.unit ?? ""}</td>
-                          <td>{l.match ? <>{l.match.name} <span className="text-muted">({MATCH_LABEL[l.match.kind]}, {l.match.unit})</span></> : <span>—</span>}</td>
+                          <td className="num pr-4 text-right whitespace-nowrap">
+                            {fr(l.quantity)} {l.unit ?? ""}
+                          </td>
+                          <td>
+                            {l.match ? (
+                              <>
+                                {l.match.name}{" "}
+                                <span className="text-muted">
+                                  ({MATCH_LABEL[l.match.kind]}, {l.match.unit})
+                                </span>
+                              </>
+                            ) : (
+                              <span>—</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -105,7 +237,9 @@ export function RecipeImport() {
               </li>
             ))}
           </ul>
-          <Button type="button" onClick={doImport} disabled={pending || !ready}><CheckCircle2 className="h-4 w-4" /> Importer {ready} fiche{ready > 1 ? "s" : ""}</Button>
+          <Button type="button" onClick={doImport} disabled={pending || !ready}>
+            <CheckCircle2 className="h-4 w-4" /> Importer {ready} fiche{ready > 1 ? "s" : ""}
+          </Button>
         </div>
       )}
     </div>

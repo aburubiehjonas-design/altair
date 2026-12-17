@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createUser, login } from "@/lib/services/auth";
+import { createUser, login } from "@/lib/services/core/auth";
 import { resetTestDatabase } from "./helpers";
 
 // Comptes fictifs uniquement.
@@ -9,12 +9,19 @@ const PW = "MotDePasseTest-123";
 const meta = (ip: string) => ({ ip, userAgent: "vitest" });
 const reasons = async (email: string, ip: string, times: number) => {
   const out: string[] = [];
-  for (let i = 0; i < times; i++) { const r = await login(email, "Mauvais-mot-2-passe", meta(ip)); out.push(r.ok === false ? r.reason : "ok"); }
+  for (let i = 0; i < times; i++) {
+    const r = await login(email, "Mauvais-mot-2-passe", meta(ip));
+    out.push(r.ok === false ? r.reason : "ok");
+  }
   return out;
 };
 
-beforeAll(async () => { await resetTestDatabase(); });
-afterAll(async () => { await pool.end(); });
+beforeAll(async () => {
+  await resetTestDatabase();
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Connexion : réponses identiques et verrouillage limité à la connexion qui échoue", () => {
   it("une adresse inconnue et une adresse existante donnent exactement les mêmes réponses", async () => {

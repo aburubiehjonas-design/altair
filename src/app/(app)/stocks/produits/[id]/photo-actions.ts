@@ -2,13 +2,14 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { MediaError, removeItemPhoto, setItemPhoto } from "@/lib/services/media";
+import { MediaError, removeItemPhoto, setItemPhoto } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Photo d'un produit déposée par le restaurant (v0.208) : remplace la photo trouvée automatiquement. */
 export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage();
-  if (!hasPermission(s.ctx, "stock.manage") && !hasPermission(s.ctx, "purchases.manage")) return { status: "error", message: "Vous n'avez pas le droit de modifier ce produit." };
+  if (!hasPermission(s.ctx, "stock.manage") && !hasPermission(s.ctx, "purchases.manage"))
+    return { status: "error", message: "Vous n'avez pas le droit de modifier ce produit." };
   const id = String(f.get("id") ?? "");
   const remove = String(f.get("remove") ?? "") === "1";
   try {
@@ -25,5 +26,10 @@ export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<Fo
   }
   revalidatePath(`/stocks/produits/${id}`);
   revalidatePath("/achats/catalogue");
-  return { status: "success", message: remove ? "Photo retirée : la photo trouvée automatiquement revient." : "Photo du produit enregistrée : elle s'affiche partout (Commander, panier, mercuriales, stock)." };
+  return {
+    status: "success",
+    message: remove
+      ? "Photo retirée : la photo trouvée automatiquement revient."
+      : "Photo du produit enregistrée : elle s'affiche partout (Commander, panier, mercuriales, stock).",
+  };
 }

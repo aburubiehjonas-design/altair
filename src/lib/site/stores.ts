@@ -36,7 +36,13 @@ export interface StoreListing {
 /** Ordre imposé par Apple : l'App Store en premier dans une rangée de badges. */
 export const STORES: readonly StoreListing[] = [
   { id: "app-store", name: "App Store", devices: "iPhone et iPad", appUrl: null, badge: null },
-  { id: "google-play", name: "Google Play", devices: "Android", appUrl: (id) => `https://play.google.com/store/apps/details?id=${encodeURIComponent(id)}&hl=fr`, badge: null },
+  {
+    id: "google-play",
+    name: "Google Play",
+    devices: "Android",
+    appUrl: (id) => `https://play.google.com/store/apps/details?id=${encodeURIComponent(id)}&hl=fr`,
+    badge: null,
+  },
 ];
 
 /** Ancre de l'encart « applications » de l'accueil, où chaque application a son lien de téléchargement. */

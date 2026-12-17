@@ -15,17 +15,26 @@ export function markAssistanceRequest(): void {
   try {
     const s = workUnitAsyncStorage.getStore() as { type?: string } | undefined;
     if (s && s.type === "request") assisted.add(s);
-  } catch { /* hors requête */ }
+  } catch {
+    /* hors requête */
+  }
 }
 
 export function currentRequestMeta(): RequestMeta {
   try {
-    const s = workUnitAsyncStorage.getStore() as { type?: string; headers?: { get(name: string): string | null } } | undefined;
+    const s = workUnitAsyncStorage.getStore() as
+      | { type?: string; headers?: { get(name: string): string | null } }
+      | undefined;
     if (!s || s.type !== "request") return { inRequest: false, ip: null, userAgent: null };
     const h = s.headers;
     const ip = h?.get("x-forwarded-for")?.split(",")[0]?.trim() || h?.get("x-real-ip")?.trim() || null;
     const ua = h?.get("user-agent")?.trim() || null;
-    return { inRequest: true, ip: ip ? ip.slice(0, 64) : null, userAgent: ua ? ua.slice(0, 300) : null, assistance: assisted.has(s) };
+    return {
+      inRequest: true,
+      ip: ip ? ip.slice(0, 64) : null,
+      userAgent: ua ? ua.slice(0, 300) : null,
+      assistance: assisted.has(s),
+    };
   } catch {
     return { inRequest: false, ip: null, userAgent: null };
   }

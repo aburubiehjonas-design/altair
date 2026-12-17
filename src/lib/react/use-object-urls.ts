@@ -11,5 +11,10 @@ export function useRevokeDropped(urls: readonly string[]): void {
     for (const u of prev.current) if (!urls.includes(u)) URL.revokeObjectURL(u);
     prev.current = urls;
   }, [urls]);
-  useEffect(() => () => { for (const u of prev.current) URL.revokeObjectURL(u); }, []);
+  useEffect(
+    () => () => {
+      for (const u of prev.current) URL.revokeObjectURL(u);
+    },
+    [],
+  );
 }

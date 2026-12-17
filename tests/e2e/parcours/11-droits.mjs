@@ -28,24 +28,45 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await ctx.close();
   });
 
-  await step("design v4 : boîte à idées, recherche, configuration guidée retirées ; Nouveautés réservées au super-administrateur", async () => {
-    const g = await loginAs("demo.gerant@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/stocks");
-    assert.equal(await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).count(), 0, "plus de lien vers la boîte à idées");
-    assert.equal(await g.page.locator("#global-q").count(), 0, "plus de recherche sous le logo");
-    assert.equal(await g.page.getByRole("link", { name: /^Nouveautés/ }).count(), 0, "Nouveautés réservées au super-administrateur");
-    for (const path of ["/idees", "/idees/nouvelle", "/idees/gestion", "/configuration", "/configuration/salaries", "/nouveautes"]) {
-      await g.page.goto(BASE + path);
+  await step(
+    "design v4 : boîte à idées, recherche, configuration guidée retirées ; Nouveautés réservées au super-administrateur",
+    async () => {
+      const g = await loginAs("demo.gerant@altair.local");
       await g.page.waitForURL(BASE + "/");
-    }
-    // Catégories en haut, pages de la catégorie à gauche.
-    await g.page.goto(BASE + "/stocks");
-    await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
-    await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Produits et stock" }).waitFor();
-    await shot(g.page, "60-design-v4-achats");
-    await g.ctx.close();
-  });
+      await g.page.goto(BASE + "/stocks");
+      assert.equal(
+        await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).count(),
+        0,
+        "plus de lien vers la boîte à idées",
+      );
+      assert.equal(await g.page.locator("#global-q").count(), 0, "plus de recherche sous le logo");
+      assert.equal(
+        await g.page.getByRole("link", { name: /^Nouveautés/ }).count(),
+        0,
+        "Nouveautés réservées au super-administrateur",
+      );
+      for (const path of [
+        "/idees",
+        "/idees/nouvelle",
+        "/idees/gestion",
+        "/configuration",
+        "/configuration/salaries",
+        "/nouveautes",
+      ]) {
+        await g.page.goto(BASE + path);
+        await g.page.waitForURL(BASE + "/");
+      }
+      // Catégories en haut, pages de la catégorie à gauche.
+      await g.page.goto(BASE + "/stocks");
+      await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
+      await g.page
+        .getByRole("navigation", { name: "Navigation principale" })
+        .getByRole("link", { name: "Produits et stock" })
+        .waitFor();
+      await shot(g.page, "60-design-v4-achats");
+      await g.ctx.close();
+    },
+  );
 
   await step("recherche Ctrl K (UX-05) : pages et fiches selon les droits, raccourcis, « Vos pages »", async () => {
     const d = await loginAs("demo.direction@altair.local");
@@ -80,62 +101,94 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await gbox.getByRole("combobox").fill("camille");
     await gbox.locator('[data-quick-row="all"]').waitFor();
     await g.page.waitForTimeout(800);
-    assert.equal(await gbox.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).count(), 0, "hors de son établissement");
+    assert.equal(
+      await gbox.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).count(),
+      0,
+      "hors de son établissement",
+    );
     await g.ctx.close();
   });
 
-  await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
-    await setCentralPurchasing(false);
-    try {
-    const ctx = await browser.newContext();
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
-    await p.goto(BASE + "/plateforme");
-    // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
-    await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-    assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
-    // Base Achats commune retirée (v0.337) : introuvable pour tous.
-    await p.goto(BASE + "/plateforme/achats");
-    await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-    // v0.485 : Admin ALTAIR › Développeurs, super-administrateur seulement.
-    await p.goto(BASE + "/plateforme/developpeurs");
-    await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-    // v0.337 : le restaurant gère lui-même Fournisseurs et Mercuriales.
-    await p.goto(BASE + "/fournisseurs");
-    await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
-    await p.goto(BASE + "/achats/mercuriales");
-    await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-    // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
-    for (const path of ["/stocks", "/stocks/seuils"]) {
-      await p.goto(BASE + path);
-      await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-    }
-    // v0.297 : « /achats » (tableau de bord, page de départ des icônes installées avant) conduit un restaurant à l'accueil du module.
-    await p.goto(BASE + "/achats");
-    await p.waitForURL(BASE + "/achats/accueil");
-    assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0);
-    await p.goto(BASE + "/achats/catalogue");
-    const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
-    // Audit Achats lot 1 (v0.433, A-01) : menu restaurant court ; avoirs et ratio matière passent en onglets de leur groupe.
-    await restoNav.getByRole("link", { name: "Suivi", exact: true }).waitFor();
-    await restoNav.getByRole("link", { name: "Inventaire", exact: true }).waitFor();
-    assert.equal(await restoNav.getByRole("link", { name: "Demandes d'avoir" }).count(), 0, "avoirs sous Suivi, pas dans le menu");
-    await p.goto(BASE + "/achats/tableau-de-bord");
-    // UX lot 2b (v0.480) : les pages du groupe s'affichent sous l'entrée ouverte de la colonne, plus en onglets dans la page.
-    await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Avoirs" }).waitFor();
-    assert.equal(await p.locator("main [data-subnav] nav").filter({ visible: true }).count(), 0, "pas d'onglets de page à l'ordinateur");
-    await p.goto(BASE + "/stocks/pertes");
-    await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Ratio matière" }).waitFor();
-    for (const label of ["Produits et stock", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
-    await p.goto(BASE + "/stocks/inventaires");
-    assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
-    await p.goto(BASE + "/");
-    assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
-    assert.equal(await p.locator('nav a[href="/plateforme/achats"]').count(), 0, "aucun lien Base Achats");
-    assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
-    await ctx.close();
-    } finally { await setCentralPurchasing(true); }
-  });
+  await step(
+    "console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur",
+    async () => {
+      await setCentralPurchasing(false);
+      try {
+        const ctx = await browser.newContext();
+        const p = await ctx.newPage();
+        await p.goto(BASE + "/login");
+        await p.fill("#email", "demo.direction@altair.local");
+        await p.fill("#password", PW);
+        await p.click("button[type=submit]");
+        await p.waitForURL(BASE + "/");
+        await p.goto(BASE + "/plateforme");
+        // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
+        await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+        assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
+        // Base Achats commune retirée (v0.337) : introuvable pour tous.
+        await p.goto(BASE + "/plateforme/achats");
+        await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+        // v0.485 : Admin ALTAIR › Développeurs, super-administrateur seulement.
+        await p.goto(BASE + "/plateforme/developpeurs");
+        await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+        // v0.337 : le restaurant gère lui-même Fournisseurs et Mercuriales.
+        await p.goto(BASE + "/fournisseurs");
+        await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
+        await p.goto(BASE + "/achats/mercuriales");
+        await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
+        // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
+        for (const path of ["/stocks", "/stocks/seuils"]) {
+          await p.goto(BASE + path);
+          await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+        }
+        // v0.297 : « /achats » (tableau de bord, page de départ des icônes installées avant) conduit un restaurant à l'accueil du module.
+        await p.goto(BASE + "/achats");
+        await p.waitForURL(BASE + "/achats/accueil");
+        assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0);
+        await p.goto(BASE + "/achats/catalogue");
+        const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
+        // Audit Achats lot 1 (v0.433, A-01) : menu restaurant court ; avoirs et ratio matière passent en onglets de leur groupe.
+        await restoNav.getByRole("link", { name: "Suivi", exact: true }).waitFor();
+        await restoNav.getByRole("link", { name: "Inventaire", exact: true }).waitFor();
+        assert.equal(
+          await restoNav.getByRole("link", { name: "Demandes d'avoir" }).count(),
+          0,
+          "avoirs sous Suivi, pas dans le menu",
+        );
+        await p.goto(BASE + "/achats/tableau-de-bord");
+        // UX lot 2b (v0.480) : les pages du groupe s'affichent sous l'entrée ouverte de la colonne, plus en onglets dans la page.
+        await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Avoirs" }).waitFor();
+        assert.equal(
+          await p.locator("main [data-subnav] nav").filter({ visible: true }).count(),
+          0,
+          "pas d'onglets de page à l'ordinateur",
+        );
+        await p.goto(BASE + "/stocks/pertes");
+        await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Ratio matière" }).waitFor();
+        for (const label of ["Produits et stock", "Factures et avoirs"])
+          assert.equal(
+            await restoNav.getByRole("link", { name: label, exact: true }).count(),
+            0,
+            `pas de ${label} pour un restaurant`,
+          );
+        await p.goto(BASE + "/stocks/inventaires");
+        assert.equal(
+          await p.getByRole("navigation", { name: "Sections du stock" }).count(),
+          0,
+          "inventaires sans onglets vers le stock",
+        );
+        await p.goto(BASE + "/");
+        assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
+        assert.equal(await p.locator('nav a[href="/plateforme/achats"]').count(), 0, "aucun lien Base Achats");
+        assert.equal(
+          await p.getByText("Société de test", { exact: true }).count(),
+          0,
+          "la démonstration n'est pas la société de test",
+        );
+        await ctx.close();
+      } finally {
+        await setCentralPurchasing(true);
+      }
+    },
+  );
 }

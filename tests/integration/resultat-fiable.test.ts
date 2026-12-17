@@ -1,12 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchases";
-import { consumptionBetween, createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
-import { createExpense, doubleCountFlags, doubleCountWarning, DoubleCountDecisionError, setDoubleCountDecision } from "@/lib/services/expenses";
-import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
-import { importSalesFile } from "@/lib/services/sales";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import {
+  consumptionBetween,
+  createInventory,
+  listItems,
+  saveInventoryCounts,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
+import {
+  createExpense,
+  doubleCountFlags,
+  doubleCountWarning,
+  DoubleCountDecisionError,
+  setDoubleCountDecision,
+} from "@/lib/services/finance/expenses";
+import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -15,7 +27,16 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, sup: string, I1: string, I2: string;
 const nov = { from: "2026-11-01", to: "2026-11-30" };
-const line = (label: string, price: string, extra: Record<string, unknown> = {}) => ({ label, category: "food" as const, quantity: "10", unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true, ...extra });
+const line = (label: string, price: string, extra: Record<string, unknown> = {}) => ({
+  label,
+  category: "food" as const,
+  quantity: "10",
+  unit: "kg" as const,
+  unitPriceHt: price,
+  vatRate: "5,5",
+  trackPrice: true,
+  ...extra,
+});
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -25,27 +46,81 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiable Paris" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiable Lyon" })).id;
   sup = (await createSupplier(A.ctx, { name: "Grossiste" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F1", invoiceDate: "2026-10-28", lines: [line("Beurre", "8.00"), line("Farine", "1.20", { quantity: "25" })] });
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "W1", invoiceDate: "2026-10-28", lines: [line("Vin rouge", "6.00", { category: "beverage", unit: "L", quantity: "12", vatRate: "20" })] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "F1",
+    invoiceDate: "2026-10-28",
+    lines: [line("Beurre", "8.00"), line("Farine", "1.20", { quantity: "25" })],
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "W1",
+    invoiceDate: "2026-10-28",
+    lines: [line("Vin rouge", "6.00", { category: "beverage", unit: "L", quantity: "12", vatRate: "20" })],
+  });
   const items = await listItems(A.ctx);
   const id = (n: string) => items.find((i) => i.name === n)!.id;
   I1 = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-10-31" })).id;
-  await saveInventoryCounts(A.ctx, I1, [{ itemId: id("Beurre"), quantity: "2,5" }, { itemId: id("Vin rouge"), quantity: "6" }]);
+  await saveInventoryCounts(A.ctx, I1, [
+    { itemId: id("Beurre"), quantity: "2,5" },
+    { itemId: id("Vin rouge"), quantity: "6" },
+  ]);
   await validateInventory(A.ctx, I1); // food 20, beverage 36
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F2", invoiceDate: "2026-11-10", lines: [line("Beurre", "9.00", { quantity: "5" })] }); // 45
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, kind: "credit_note", invoiceNumber: "A1", invoiceDate: "2026-11-12", lines: [line("Beurre", "9.00", { quantity: "1", trackPrice: false })] }); // −9
-  const cancelled = await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F3", invoiceDate: "2026-11-15", lines: [line("Farine", "1.00", { quantity: "100" })] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "F2",
+    invoiceDate: "2026-11-10",
+    lines: [line("Beurre", "9.00", { quantity: "5" })],
+  }); // 45
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    kind: "credit_note",
+    invoiceNumber: "A1",
+    invoiceDate: "2026-11-12",
+    lines: [line("Beurre", "9.00", { quantity: "1", trackPrice: false })],
+  }); // −9
+  const cancelled = await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "F3",
+    invoiceDate: "2026-11-15",
+    lines: [line("Farine", "1.00", { quantity: "100" })],
+  });
   await cancelInvoice(A.ctx, { id: cancelled.id, reason: "doublon" });
-  await createInvoice(A.ctx, { establishmentId: est2, supplierId: sup, invoiceNumber: "L1", invoiceDate: "2026-11-15", lines: [line("Beurre", "9.00", { quantity: "4" })] }); // 36, Lyon
+  await createInvoice(A.ctx, {
+    establishmentId: est2,
+    supplierId: sup,
+    invoiceNumber: "L1",
+    invoiceDate: "2026-11-15",
+    lines: [line("Beurre", "9.00", { quantity: "4" })],
+  }); // 36, Lyon
   I2 = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-30" })).id;
-  await saveInventoryCounts(A.ctx, I2, [{ itemId: id("Beurre"), quantity: "1" }, { itemId: id("Vin rouge"), quantity: "2" }]);
+  await saveInventoryCounts(A.ctx, I2, [
+    { itemId: id("Beurre"), quantity: "1" },
+    { itemId: id("Vin rouge"), quantity: "2" },
+  ]);
   await validateInventory(A.ctx, I2); // food 9, beverage 12
-  const csv = ["date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement",
-    "2026-11-03;T1;Cuisine;110,00;10;;2;CB", "2026-11-03;T1;Bar;24,00;20;;;CB", "2026-11-04;T2;Cuisine;55,00;10;;1;"].join("\n");
-  const imp = await importSalesFile(A.ctx, { establishmentId: est, fileName: "nov.csv", content: csv, today: "2026-11-29" });
+  const csv = [
+    "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement",
+    "2026-11-03;T1;Cuisine;110,00;10;;2;CB",
+    "2026-11-03;T1;Bar;24,00;20;;;CB",
+    "2026-11-04;T2;Cuisine;55,00;10;;1;",
+  ].join("\n");
+  const imp = await importSalesFile(A.ctx, {
+    establishmentId: est,
+    fileName: "nov.csv",
+    content: csv,
+    today: "2026-11-29",
+  });
   expect(imp.ok).toBe(true);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Coût des marchandises par variation de stock (FIN-RESULT-001, K-019)", () => {
   it("deux inventaires validés encadrent novembre : consommation au centime près de la page Stocks", async () => {
@@ -86,16 +161,40 @@ describe("Inventaires non alignés sur la période : achats lus sur toute la fen
   beforeAll(async () => {
     const co = await createCompany(A.ctx, { legalName: "Fiable Bordeaux SAS" });
     est3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiable Bordeaux" })).id;
-    await createInvoice(A.ctx, { establishmentId: est3, supplierId: sup, invoiceNumber: "B0", invoiceDate: "2026-10-20", lines: [line("Beurre", "8.00")] });
+    await createInvoice(A.ctx, {
+      establishmentId: est3,
+      supplierId: sup,
+      invoiceNumber: "B0",
+      invoiceDate: "2026-10-20",
+      lines: [line("Beurre", "8.00")],
+    });
     const items = await listItems(A.ctx);
     const beurre = items.find((i) => i.name === "Beurre")!.id;
     J0 = (await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-10-25" })).id;
     await saveInventoryCounts(A.ctx, J0, [{ itemId: beurre, quantity: "4" }]);
     await validateInventory(A.ctx, J0);
     // Achats hors de novembre mais entre les deux inventaires : 28/10 (40 €) et 03/12 (30 €) ; en novembre : 10/11 (18 €).
-    await createInvoice(A.ctx, { establishmentId: est3, supplierId: sup, invoiceNumber: "B1", invoiceDate: "2026-10-28", lines: [line("Beurre", "8.00", { quantity: "5" })] });
-    await createInvoice(A.ctx, { establishmentId: est3, supplierId: sup, invoiceNumber: "B2", invoiceDate: "2026-11-10", lines: [line("Beurre", "9.00", { quantity: "2" })] });
-    await createInvoice(A.ctx, { establishmentId: est3, supplierId: sup, invoiceNumber: "B3", invoiceDate: "2026-12-03", lines: [line("Beurre", "10.00", { quantity: "3" })] });
+    await createInvoice(A.ctx, {
+      establishmentId: est3,
+      supplierId: sup,
+      invoiceNumber: "B1",
+      invoiceDate: "2026-10-28",
+      lines: [line("Beurre", "8.00", { quantity: "5" })],
+    });
+    await createInvoice(A.ctx, {
+      establishmentId: est3,
+      supplierId: sup,
+      invoiceNumber: "B2",
+      invoiceDate: "2026-11-10",
+      lines: [line("Beurre", "9.00", { quantity: "2" })],
+    });
+    await createInvoice(A.ctx, {
+      establishmentId: est3,
+      supplierId: sup,
+      invoiceNumber: "B3",
+      invoiceDate: "2026-12-03",
+      lines: [line("Beurre", "10.00", { quantity: "3" })],
+    });
     J1 = (await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-05" })).id;
     await saveInventoryCounts(A.ctx, J1, [{ itemId: beurre, quantity: "1" }]);
     await validateInventory(A.ctx, J1);
@@ -108,13 +207,26 @@ describe("Inventaires non alignés sur la période : achats lus sur toute la fen
     expect(seg).toMatchObject({ openingId: J0, closingId: J1, from: "2026-10-26", to: "2026-12-05" });
     expect(Money.of(seg.purchases).toFixed()).toBe("88.00"); // 40 + 18 + 30 : la facture B0 du 20/10 est antérieure à l'inventaire initial
     const c = await consumptionBetween(A.ctx, J0, J1);
-    expect(Money.of(seg.consumption).toFixed()).toBe(c.byCategory.find((x) => x.category === "food")!.consumption.toFixed());
+    expect(Money.of(seg.consumption).toFixed()).toBe(
+      c.byCategory.find((x) => x.category === "food")!.consumption.toFixed(),
+    );
     expect(r.costOfGoods.value).not.toBeNull();
     expect(r.operatingResult.formula).toMatch(/consommation/);
   });
 
   it("double comptage : signalement identique quelle que soit la fenêtre affichée (recherche sur la période de la charge)", async () => {
-    const id = (await createExpense(A.ctx, { establishmentId: est3, category: "food", label: "Beurre du mois", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "30", vatRate: "5,5", dataStatus: "real_unvalidated" })).id;
+    const id = (
+      await createExpense(A.ctx, {
+        establishmentId: est3,
+        category: "food",
+        label: "Beurre du mois",
+        periodStart: "2026-11-01",
+        periodEnd: "2026-11-30",
+        amountHt: "30",
+        vatRate: "5,5",
+        dataStatus: "real_unvalidated",
+      })
+    ).id;
     const first = await doubleCountFlags(A.ctx, [est3], { from: "2026-11-01", to: "2026-11-15" });
     const second = await doubleCountFlags(A.ctx, [est3], { from: "2026-11-16", to: "2026-11-30" });
     expect(first.get(id)).toMatchObject({ excluded: true, amountHt: "15.0000" });
@@ -124,24 +236,55 @@ describe("Inventaires non alignés sur la période : achats lus sur toute la fen
   });
 
   it("avertissement à la saisie : même critère que la détection (un avoir seul ne déclenche pas l'exclusion annoncée)", async () => {
-    await createInvoice(A.ctx, { establishmentId: est3, supplierId: sup, kind: "credit_note", invoiceNumber: "BA1", invoiceDate: "2027-01-10", lines: [line("Beurre", "9.00", { quantity: "1", trackPrice: false })] });
+    await createInvoice(A.ctx, {
+      establishmentId: est3,
+      supplierId: sup,
+      kind: "credit_note",
+      invoiceNumber: "BA1",
+      invoiceDate: "2027-01-10",
+      lines: [line("Beurre", "9.00", { quantity: "1", trackPrice: false })],
+    });
     const q = { establishmentId: est3, category: "food" as const, periodStart: "2027-01-01", periodEnd: "2027-01-31" };
     const w = await doubleCountWarning(A.ctx, q);
     expect(w).toMatchObject({ purchaseInvoices: 0, message: expect.stringMatching(/exclue automatiquement/) });
     expect(w!.message).not.toMatch(/sera exclue du résultat estimé tant que/);
-    const id = (await createExpense(A.ctx, { ...q, label: "Beurre janvier", amountHt: "20", vatRate: "5,5", dataStatus: "real_unvalidated" })).id;
+    const id = (
+      await createExpense(A.ctx, {
+        ...q,
+        label: "Beurre janvier",
+        amountHt: "20",
+        vatRate: "5,5",
+        dataStatus: "real_unvalidated",
+      })
+    ).id;
     expect((await doubleCountFlags(A.ctx, [est3], { from: "2027-01-01", to: "2027-01-31" })).get(id)).toBeUndefined();
-    expect(await doubleCountWarning(A.ctx, { ...q, periodStart: "2026-11-01", periodEnd: "2026-11-30" })).toMatchObject({ purchaseInvoices: 1, message: expect.stringMatching(/sera exclue/) });
+    expect(await doubleCountWarning(A.ctx, { ...q, periodStart: "2026-11-01", periodEnd: "2026-11-30" })).toMatchObject(
+      { purchaseInvoices: 1, message: expect.stringMatching(/sera exclue/) },
+    );
   });
 });
 
 describe("Double comptage charge / facture (FIN-RESULT-002, K-020)", () => {
   let charge: string;
   it("charge « achats alimentaires » recoupant une facture : exclue du résultat, jamais supprimée, avertissement visible", async () => {
-    charge = (await createExpense(A.ctx, { establishmentId: est, category: "food", label: "Achats beurre", supplier: "GROSSISTE ", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "45", vatRate: "5,5", dataStatus: "real_unvalidated" })).id;
+    charge = (
+      await createExpense(A.ctx, {
+        establishmentId: est,
+        category: "food",
+        label: "Achats beurre",
+        supplier: "GROSSISTE ",
+        periodStart: "2026-11-01",
+        periodEnd: "2026-11-30",
+        amountHt: "45",
+        vatRate: "5,5",
+        dataStatus: "real_unvalidated",
+      })
+    ).id;
     const r = await getOperatingResult(A.ctx, [est], nov);
     expect(r.chargesHt.value).toBe("71.00");
-    expect(r.excludedExpenses).toEqual([expect.objectContaining({ id: charge, amountHt: "45.00", confidence: "certain" })]);
+    expect(r.excludedExpenses).toEqual([
+      expect.objectContaining({ id: charge, amountHt: "45.00", confidence: "certain" }),
+    ]);
     expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) exclue\(s\) pour double comptage/);
     const [row] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, charge));
     expect(row).toMatchObject({ deletedAt: null, doubleCountDecision: null });
@@ -154,7 +297,10 @@ describe("Double comptage charge / facture (FIN-RESULT-002, K-020)", () => {
     const r = await getOperatingResult(A.ctx, [est], nov);
     expect(r.chargesHt.value).toBe("116.00");
     expect(r.excludedExpenses).toEqual([]);
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "expense.double_count_decision"), eq(schema.auditLog.entityId, charge)));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "expense.double_count_decision"), eq(schema.auditLog.entityId, charge)));
     expect(audit).toBeDefined();
     expect(audit!.after).toMatchObject({ doubleCountDecision: "keep", reason: "Achat distinct au marché" });
     const [row] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, charge));
@@ -165,11 +311,28 @@ describe("Double comptage charge / facture (FIN-RESULT-002, K-020)", () => {
 
   it("refus : rôle sans droit, autre établissement, autre organisation, catégorie hors achats", async () => {
     const viewer: AccessContext = { ...A.ctx, role: "viewer" };
-    await expect(setDoubleCountDecision(viewer, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setDoubleCountDecision(viewer, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
     const lyonOnly: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [est2] };
-    await expect(setDoubleCountDecision(lyonOnly, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(setDoubleCountDecision(B.ctx, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(DoubleCountDecisionError);
-    const rent = (await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "100", vatRate: "20", dataStatus: "real_unvalidated" })).id;
+    await expect(setDoubleCountDecision(lyonOnly, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(setDoubleCountDecision(B.ctx, { id: charge, decision: "keep" })).rejects.toBeInstanceOf(
+      DoubleCountDecisionError,
+    );
+    const rent = (
+      await createExpense(A.ctx, {
+        establishmentId: est,
+        category: "rent",
+        label: "Loyer",
+        periodStart: "2026-11-01",
+        periodEnd: "2026-11-30",
+        amountHt: "100",
+        vatRate: "20",
+        dataStatus: "real_unvalidated",
+      })
+    ).id;
     await expect(setDoubleCountDecision(A.ctx, { id: rent, decision: "keep" })).rejects.toThrow(/achats alimentaires/);
     await expect(setDoubleCountDecision(A.ctx, { id: charge, decision: "maybe" as never })).rejects.toThrow(/inconnue/);
     const [row] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, charge));
@@ -182,10 +345,24 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
     const m = await getSalesMetrics(A.ctx, [est], nov);
     expect(m.tickets.value).toBe("2");
     expect(m.averageTicketTtc.value).toBe("94.50"); // 189 ÷ 2
-    expect(m.vatByRate.map((r) => [r.label, r.ht.value, r.vat.value, r.ttc.value])).toEqual([["20 %", "20.00", "4.00", "24.00"], ["10 %", "150.00", "15.00", "165.00"]]);
-    expect(m.paymentSplit.map((p) => [p.method, p.ttc.value])).toEqual([["CB", "134.00"], ["Non renseigné", "55.00"]]);
+    expect(m.vatByRate.map((r) => [r.label, r.ht.value, r.vat.value, r.ttc.value])).toEqual([
+      ["20 %", "20.00", "4.00", "24.00"],
+      ["10 %", "150.00", "15.00", "165.00"],
+    ]);
+    expect(m.paymentSplit.map((p) => [p.method, p.ttc.value])).toEqual([
+      ["CB", "134.00"],
+      ["Non renseigné", "55.00"],
+    ]);
     // Données v1 : les six champs du format enrichi restent « Donnée manquante » ; aucune famille configurée.
-    expect(m.unavailable.map((u) => u.key)).toEqual(["hour", "service", "channel", "server", "discounts", "comps", "family"]);
+    expect(m.unavailable.map((u) => u.key)).toEqual([
+      "hour",
+      "service",
+      "channel",
+      "server",
+      "discounts",
+      "comps",
+      "family",
+    ]);
     expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /format ALTAIR v2/.test(u.reason))).toBe(true);
     const empty = await getSalesMetrics(A.ctx, [est], { from: "2024-11-01", to: "2024-11-30" });
     expect(empty.tickets).toMatchObject({ value: null, status: "missing" });

@@ -23,6 +23,8 @@ describe("réception dans le conditionnement commandé (bug 14/12 : 90 fûts pou
     expect(stockUnitPrice(l, "12.345")).toBe("12.345");
   });
   it("colis d'une unité : reçu à l'unité", () => {
-    expect(inPacks({ quantity: "4.0000", unitPriceHt: "3", unit: "pièce", packs: "4.0000", packLabel: "colis" }).size).toBeNull();
+    expect(
+      inPacks({ quantity: "4.0000", unitPriceHt: "3", unit: "pièce", packs: "4.0000", packLabel: "colis" }).size,
+    ).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/stock";
+import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -12,12 +12,24 @@ import { ModuleHeader } from "@/components/purchasing/module-header";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
-import { getValuationMethod } from "@/lib/services/valuation";
+import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const initials = (name: string) => name.split(/\s+/).filter((w) => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || name.slice(0, 2).toUpperCase();
+const longDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter((w) => w.length > 2 || /^[A-Z]/.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || name.slice(0, 2).toUpperCase();
 function byDay<T extends { inv: { countDate: string } }>(list: T[]): [string, T[]][] {
   const m = new Map<string, T[]>();
   for (const x of list) m.set(x.inv.countDate, [...(m.get(x.inv.countDate) ?? []), x]);
@@ -25,7 +37,11 @@ function byDay<T extends { inv: { countDate: string } }>(list: T[]): [string, T[
 }
 const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
-export default async function StocksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function StocksPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
@@ -35,7 +51,12 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   const canManage = hasPermission(s.ctx, "stock.manage");
   const etat = sp.etat === "brouillons" || sp.etat === "termines" ? sp.etat : "";
   const shown = inventories.filter((i) => etat === "" || (etat === "termines") === (i.inv.status === "validated"));
-  const tabHref = (k: string) => { const p = new URLSearchParams(); if (k) p.set("etat", k); if (scope.selection !== "all") p.set("e", scope.selection); return `/stocks/inventaires${p.size ? `?${p}` : ""}`; };
+  const tabHref = (k: string) => {
+    const p = new URLSearchParams();
+    if (k) p.set("etat", k);
+    if (scope.selection !== "all") p.set("e", scope.selection);
+    return `/stocks/inventaires${p.size ? `?${p}` : ""}`;
+  };
   const canSetMethod = hasPermission(s.ctx, "structure.manage");
   const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
@@ -43,25 +64,53 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   let calc: Awaited<ReturnType<typeof consumptionBetween>> | null = null;
   let calcError: string | null = null;
   if (a && b && a !== b) {
-    try { calc = await consumptionBetween(s.ctx, a, b); } catch (e) { calcError = e instanceof StockError ? e.message : "Calcul impossible."; }
+    try {
+      calc = await consumptionBetween(s.ctx, a, b);
+    } catch (e) {
+      calcError = e instanceof StockError ? e.message : "Calcul impossible.";
+    }
   }
   return (
     <>
       <ModuleHeader title="Inventaires">
         {canManage && scope.establishments.length > 0 && (
           <ModalButton label="Nouvel inventaire" title="Nouvel inventaire" id="nouvel-inventaire">
-            <NewInventoryForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, countDate: todayParis() }} />
-            <p className="mt-4 border-t border-border pt-4 text-sm">Vous avez déjà compté sur papier ou dans un tableur ? <Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">Importer un inventaire (Excel, CSV, PDF)</Link></p>
+            <NewInventoryForm
+              establishments={scope.establishments}
+              defaults={{
+                establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
+                countDate: todayParis(),
+              }}
+            />
+            <p className="mt-4 border-t border-border pt-4 text-sm">
+              Vous avez déjà compté sur papier ou dans un tableur ?{" "}
+              <Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">
+                Importer un inventaire (Excel, CSV, PDF)
+              </Link>
+            </p>
           </ModalButton>
         )}
       </ModuleHeader>
-      <StatusTabs label="État des inventaires" active={etat} items={[
-        { key: "", label: "Tous", count: inventories.length, href: tabHref("") },
-        { key: "brouillons", label: "Brouillons", count: inventories.length - validated.length, href: tabHref("brouillons") },
-        { key: "termines", label: "Terminés", count: validated.length, href: tabHref("termines") },
-      ]} />
+      <StatusTabs
+        label="État des inventaires"
+        active={etat}
+        items={[
+          { key: "", label: "Tous", count: inventories.length, href: tabHref("") },
+          {
+            key: "brouillons",
+            label: "Brouillons",
+            count: inventories.length - validated.length,
+            href: tabHref("brouillons"),
+          },
+          { key: "termines", label: "Terminés", count: validated.length, href: tabHref("termines") },
+        ]}
+      />
       <section className="mb-8" aria-label="Inventaires" data-inventory-cards>
-        {!shown.length ? <EmptyState title={etat ? "Rien dans cet onglet" : "Aucun inventaire"}>{!etat && "Les articles proposés au comptage sont ceux suivis dans vos factures d'achat."}</EmptyState> : (
+        {!shown.length ? (
+          <EmptyState title={etat ? "Rien dans cet onglet" : "Aucun inventaire"}>
+            {!etat && "Les articles proposés au comptage sont ceux suivis dans vos factures d'achat."}
+          </EmptyState>
+        ) : (
           <div className="space-y-6">
             {byDay(shown).map(([d, list]) => (
               <div key={d}>
@@ -71,27 +120,63 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
                     const done = inv.status === "validated";
                     return (
                       <li key={inv.id}>
-                        <Link href={`/stocks/inventaires/${inv.id}`} className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation sm:flex-nowrap" data-inventory-card={done ? "validated" : "draft"}>
+                        <Link
+                          href={`/stocks/inventaires/${inv.id}`}
+                          className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation sm:flex-nowrap"
+                          data-inventory-card={done ? "validated" : "draft"}
+                        >
                           <span className="relative shrink-0">
-                            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-surface text-base font-bold">{initials(establishmentName)}</span>
-                            <span className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${done ? "bg-accent" : "bg-warning"}`} aria-hidden><ClipboardList className="h-3.5 w-3.5" /></span>
+                            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-surface text-base font-bold">
+                              {initials(establishmentName)}
+                            </span>
+                            <span
+                              className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${done ? "bg-accent" : "bg-warning"}`}
+                              aria-hidden
+                            >
+                              <ClipboardList className="h-3.5 w-3.5" />
+                            </span>
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted">{done ? "Terminé" : "Brouillon"}</span>
-                            <span className="block text-lead font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
+                            <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+                              {done ? "Terminé" : "Brouillon"}
+                            </span>
+                            <span className="block text-lead font-bold leading-snug">
+                              {inv.label ?? `Inventaire du ${day(inv.countDate)}`}
+                            </span>
                             <span className="block text-sm text-muted">{establishmentName}</span>
                           </span>
                           <span className="w-full shrink-0 sm:w-48">
-                            <span className="block text-meta font-semibold">{lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
-                            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((lines / Math.max(1, Math.max(lines, totalItems))) * 100))}%` }} /></span>
-                            <span className="num mt-1.5 block text-meta text-muted">{inv.totalValue ? `${formatEUR(Money.of(inv.totalValue))} HT` : done ? "Valeur : Donnée manquante" : "Valeur calculée à la validation"}</span>
+                            <span className="block text-meta font-semibold">
+                              {lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté
+                              {lines > 1 ? "s" : ""}
+                            </span>
+                            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                              <span
+                                className="block h-full rounded-full bg-accent"
+                                style={{
+                                  width: `${Math.min(100, Math.round((lines / Math.max(1, Math.max(lines, totalItems))) * 100))}%`,
+                                }}
+                              />
+                            </span>
+                            <span className="num mt-1.5 block text-meta text-muted">
+                              {inv.totalValue
+                                ? `${formatEUR(Money.of(inv.totalValue))} HT`
+                                : done
+                                  ? "Valeur : Donnée manquante"
+                                  : "Valeur calculée à la validation"}
+                            </span>
                             {done && inv.totalValue && (
                               <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
-                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim. {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim. {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
+                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim.{" "}
+                                {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim.{" "}
+                                {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
                               </span>
                             )}
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold">{done ? "Voir l'inventaire" : "Consulter le brouillon"}<ArrowRight className="h-4 w-4" aria-hidden /></span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold">
+                            {done ? "Voir l'inventaire" : "Consulter le brouillon"}
+                            <ArrowRight className="h-4 w-4" aria-hidden />
+                          </span>
                         </Link>
                       </li>
                     );
@@ -104,29 +189,99 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
       </section>
       <div className="grid gap-6">
         <Card>
-          <CardTitle action={<Link href={`/stocks/ratio-matiere${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`} className="text-sm font-medium text-accent hover:underline" data-ratio-link>Ratio matière →</Link>}>Consommation réelle</CardTitle>
+          <CardTitle
+            action={
+              <Link
+                href={`/stocks/ratio-matiere${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`}
+                className="text-sm font-medium text-accent hover:underline"
+                data-ratio-link
+              >
+                Ratio matière →
+              </Link>
+            }
+          >
+            Consommation réelle
+          </CardTitle>
           {validated.length < 2 ? (
-            <EmptyState title="Deux inventaires validés sont nécessaires">Comptez votre stock aujourd&apos;hui, puis à nouveau en fin de période : ALTAIR calcule ce que vous avez réellement consommé.</EmptyState>
+            <EmptyState title="Deux inventaires validés sont nécessaires">
+              Comptez votre stock aujourd&apos;hui, puis à nouveau en fin de période : ALTAIR calcule ce que vous avez
+              réellement consommé.
+            </EmptyState>
           ) : (
             <>
               <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
                 {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-                <div><label htmlFor="c-a" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-meta">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
-                <div><label htmlFor="c-b" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-meta">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
+                <div>
+                  <label htmlFor="c-a" className="mb-1.5 block text-meta font-medium text-fg/90">
+                    Inventaire initial
+                  </label>
+                  <Select id="c-a" name="debut" defaultValue={a} className="h-9 text-meta">
+                    {validated.map((i) => (
+                      <option key={i.inv.id} value={i.inv.id}>
+                        {day(i.inv.countDate)} · {i.establishmentName}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <label htmlFor="c-b" className="mb-1.5 block text-meta font-medium text-fg/90">
+                    Inventaire final
+                  </label>
+                  <Select id="c-b" name="fin" defaultValue={b} className="h-9 text-meta">
+                    {validated.map((i) => (
+                      <option key={i.inv.id} value={i.inv.id}>
+                        {day(i.inv.countDate)} · {i.establishmentName}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
                 <button className={buttonClass("secondary", "sm") + " h-9"}>Calculer</button>
               </form>
               {calcError && <Alert tone="warning" title={calcError} />}
               {calc && (
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
-                    <thead><tr><th>Catégorie</th><th className="text-right">Stock initial</th><th className="text-right">+ Achats</th><th className="text-right">− Stock final</th><th className="text-right">= Consommation</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>Catégorie</th>
+                        <th className="text-right">Stock initial</th>
+                        <th className="text-right">+ Achats</th>
+                        <th className="text-right">− Stock final</th>
+                        <th className="text-right">= Consommation</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      {calc.byCategory.map((c) => <tr key={c.category}><td>{catLabel(c.category)}</td><td className="num text-right">{formatEUR(c.opening)}</td><td className="num text-right">{formatEUR(c.purchases)}</td><td className="num text-right">{formatEUR(c.closing)}</td><td className="num text-right font-medium">{formatEUR(c.consumption)}</td></tr>)}
-                      <tr className="font-semibold"><td>Total</td><td className="num text-right">{formatEUR(calc.total.opening)}</td><td className="num text-right">{formatEUR(calc.total.purchases)}</td><td className="num text-right">{formatEUR(calc.total.closing)}</td><td className="num text-right">{formatEUR(calc.total.consumption)}</td></tr>
+                      {calc.byCategory.map((c) => (
+                        <tr key={c.category}>
+                          <td>{catLabel(c.category)}</td>
+                          <td className="num text-right">{formatEUR(c.opening)}</td>
+                          <td className="num text-right">{formatEUR(c.purchases)}</td>
+                          <td className="num text-right">{formatEUR(c.closing)}</td>
+                          <td className="num text-right font-medium">{formatEUR(c.consumption)}</td>
+                        </tr>
+                      ))}
+                      <tr className="font-semibold">
+                        <td>Total</td>
+                        <td className="num text-right">{formatEUR(calc.total.opening)}</td>
+                        <td className="num text-right">{formatEUR(calc.total.purchases)}</td>
+                        <td className="num text-right">{formatEUR(calc.total.closing)}</td>
+                        <td className="num text-right">{formatEUR(calc.total.consumption)}</td>
+                      </tr>
                     </tbody>
                   </table>
-                  <p className="mt-3 text-xs text-muted">Du {day(calc.opening.inv.countDate)} au {day(calc.closing.inv.countDate)} · achats datés après l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non validée par la comptabilité).</p>
-                  {calc.total.consumption.isNegative() && <div className="mt-3"><Alert tone="warning" title="Consommation négative">Le stock final dépasse le stock initial plus les achats : une facture manque probablement, ou un comptage est erroné.</Alert></div>}
+                  <p className="mt-3 text-xs text-muted">
+                    Du {day(calc.opening.inv.countDate)} au {day(calc.closing.inv.countDate)} · achats datés après
+                    l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non
+                    validée par la comptabilité).
+                  </p>
+                  {calc.total.consumption.isNegative() && (
+                    <div className="mt-3">
+                      <Alert tone="warning" title="Consommation négative">
+                        Le stock final dépasse le stock initial plus les achats : une facture manque probablement, ou un
+                        comptage est erroné.
+                      </Alert>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -135,8 +290,17 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
       </div>
       <Card className="mt-6">
         <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>
-        {canSetMethod ? <ValuationForm current={method} /> : <p className="text-sm">Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.</p>}
-        <p className="mt-3 text-xs text-muted">S&apos;applique à la valeur du stock en continu et aux prochains inventaires validés. Les fiches techniques restent calculées au dernier prix d&apos;achat, pour suivre les prix du jour.</p>
+        {canSetMethod ? (
+          <ValuationForm current={method} />
+        ) : (
+          <p className="text-sm">
+            Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.
+          </p>
+        )}
+        <p className="mt-3 text-xs text-muted">
+          S&apos;applique à la valeur du stock en continu et aux prochains inventaires validés. Les fiches techniques
+          restent calculées au dernier prix d&apos;achat, pour suivre les prix du jour.
+        </p>
       </Card>
     </>
   );

@@ -12,16 +12,25 @@ describe("Import CSV des ventes", () => {
     expect(r.rows[1]!.covers).toBeNull();
   });
   it("gère virgule, date française, BOM, alias d'en-têtes et séparateur virgule", () => {
-    const csv = "﻿Date,Ticket,Famille,TTC,TVA,Couverts\n02/11/2026,A1,Plat,\"1 234,50\",10 %,3\n";
+    const csv = '﻿Date,Ticket,Famille,TTC,TVA,Couverts\n02/11/2026,A1,Plat,"1 234,50",10 %,3\n';
     const r = parseSalesCsv(csv);
     expect(r.errors).toEqual([]);
-    expect(r.rows[0]).toMatchObject({ businessDate: "2026-11-02", amountTtc: "1234.50", amountHt: "1122.27", covers: 3 });
+    expect(r.rows[0]).toMatchObject({
+      businessDate: "2026-11-02",
+      amountTtc: "1234.50",
+      amountHt: "1122.27",
+      covers: 3,
+    });
   });
   it("rejette tout le fichier si une ligne est invalide, avec numéro de ligne", () => {
     const csv = "date;reference;montant_ttc;taux_tva\n2026-11-02;A;10;10\n2026-13-02;B;abc;7\n";
     const r = parseSalesCsv(csv);
     expect(r.rows).toEqual([]);
-    expect(r.errors.map((e) => [e.line, e.column])).toEqual([[3, "date"], [3, "taux_tva"], [3, "montant_ttc"]]);
+    expect(r.errors.map((e) => [e.line, e.column])).toEqual([
+      [3, "date"],
+      [3, "taux_tva"],
+      [3, "montant_ttc"],
+    ]);
   });
   it("détecte les colonnes obligatoires absentes", () => {
     const r = parseSalesCsv("date;montant\n2026-11-01;10\n");
@@ -40,7 +49,9 @@ describe("Import CSV des ventes", () => {
     expect(tolerance.rows[0]).toMatchObject({ amountHt: "3.79", vatAmount: "0.20", amountTtc: "3.99" });
   });
   it("refuse les dates futures et les couverts invalides", () => {
-    const r = parseSalesCsv("date;reference;montant_ttc;taux_tva;couverts\n2030-01-01;A;10;10;-1\n", { today: "2026-11-27" });
+    const r = parseSalesCsv("date;reference;montant_ttc;taux_tva;couverts\n2030-01-01;A;10;10;-1\n", {
+      today: "2026-11-27",
+    });
     expect(r.errors.map((e) => e.column)).toEqual(["date", "couverts"]);
   });
   it("refuse un fichier vide", () => {

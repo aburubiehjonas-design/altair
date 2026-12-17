@@ -17,12 +17,30 @@ let mod: CanvasModule | null | undefined;
  * noms demandés par les modèles du Studio : Liberation a les mêmes largeurs que Times et Arial/Helvetica.
  */
 const FONT_FILES: { path: string; family: string[] }[] = [
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"] },
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"] },
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf", family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"] },
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
-  { path: "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf", family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+    family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"],
+  },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+    family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"],
+  },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf",
+    family: ["Georgia", "Times New Roman", "Didot", "Bodoni 72", "Bodoni MT", "serif"],
+  },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
+  },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
+  },
+  {
+    path: "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf",
+    family: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
+  },
   { path: "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", family: ["serif"] },
   { path: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", family: ["sans-serif"] },
 ];
@@ -46,18 +64,41 @@ async function canvasModule(): Promise<CanvasModule | null> {
   return mod;
 }
 
-export type RenderInput = { template: StudioTemplate; format: StudioFormat; content: unknown; brand: Brand; photo: Buffer | null; logo: Buffer | null };
+export type RenderInput = {
+  template: StudioTemplate;
+  format: StudioFormat;
+  content: unknown;
+  brand: Brand;
+  photo: Buffer | null;
+  logo: Buffer | null;
+};
 
 /** PNG du visuel à la taille exacte du format, ou null si le dessin côté serveur n'est pas disponible. */
 export async function renderVisualPng(input: RenderInput): Promise<Buffer | null> {
   const m = await canvasModule();
   if (!m) return null;
-  const load = async (b: Buffer | null) => { if (!b || !imageLooksWhole(b)) return null; try { return await m.loadImage(b); } catch { return null; } };
+  const load = async (b: Buffer | null) => {
+    if (!b || !imageLooksWhole(b)) return null;
+    try {
+      return await m.loadImage(b);
+    } catch {
+      return null;
+    }
+  };
   const [photo, logo] = await Promise.all([load(input.photo), load(input.logo)]);
   const probe = m.createCanvas(10, 10).getContext("2d") as unknown as CanvasRenderingContext2D;
   const content = parseContent(input.template, input.content);
-  const layout = layoutVisual({ content, format: input.format, brand: { ...input.brand, hasLogo: input.brand.hasLogo && !!logo }, hasPhoto: !!photo, measure: canvasMeasure(probe) });
+  const layout = layoutVisual({
+    content,
+    format: input.format,
+    brand: { ...input.brand, hasLogo: input.brand.hasLogo && !!logo },
+    hasPhoto: !!photo,
+    measure: canvasMeasure(probe),
+  });
   const canvas = m.createCanvas(layout.width, layout.height);
-  paint(canvas.getContext("2d") as unknown as CanvasRenderingContext2D, layout, { photo, logo } as unknown as StudioImages);
+  paint(canvas.getContext("2d") as unknown as CanvasRenderingContext2D, layout, {
+    photo,
+    logo,
+  } as unknown as StudioImages);
   return canvas.encode("png");
 }

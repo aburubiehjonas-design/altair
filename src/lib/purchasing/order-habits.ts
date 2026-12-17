@@ -56,12 +56,17 @@ const packOf = (size: string | null | undefined) => (size && new D(size).gt(1) ?
  * @param lines lignes des bons envoyés sur la fenêtre (hors annulés, hors brouillons)
  * @param itemPack taille de colis actuelle de chaque fiche (pour exprimer la quantité dans les colis de la fiche)
  */
-export function orderHabits(lines: readonly HabitLine[], today: string, itemPack: ReadonlyMap<string, string | null> = new Map()): Habit[] {
+export function orderHabits(
+  lines: readonly HabitLine[],
+  today: string,
+  itemPack: ReadonlyMap<string, string | null> = new Map(),
+): Habit[] {
   const groups = new Map<string, HabitLine[]>();
   for (const l of lines) {
     const k = `${l.itemId}|${l.supplierId}`;
     const g = groups.get(k);
-    if (g) g.push(l); else groups.set(k, [l]);
+    if (g) g.push(l);
+    else groups.set(k, [l]);
   }
   const out: Habit[] = [];
   const t = dayNum(today);
@@ -79,7 +84,16 @@ export function orderHabits(lines: readonly HabitLine[], today: string, itemPack
     const everyDays = gaps.length ? median(gaps.map((x) => new D(x))).toNumber() : null;
     const lastDay = days[days.length - 1]!;
     const due = everyDays !== null && t - dayNum(lastDay) >= Math.max(1, Math.round(everyDays) - 1);
-    out.push({ itemId, supplierId, orders: g.length, usual: usual.toString(), inPacks: !!pack, everyDays, lastDay, due });
+    out.push({
+      itemId,
+      supplierId,
+      orders: g.length,
+      usual: usual.toString(),
+      inPacks: !!pack,
+      everyDays,
+      lastDay,
+      due,
+    });
   }
   return out.sort((a, b) => b.orders - a.orders || a.itemId.localeCompare(b.itemId));
 }

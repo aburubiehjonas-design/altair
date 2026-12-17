@@ -5,7 +5,7 @@ import { buttonClass } from "@/components/ui/primitives";
 import { currentSession, PLANNING_APP } from "@/lib/auth/session";
 import { permissionLabel } from "@/lib/auth/permission-catalog";
 import { PERMISSIONS, hasPermission } from "@/lib/auth/permissions";
-import { accessAdmins } from "@/lib/services/members";
+import { accessAdmins } from "@/lib/services/account/members";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { logoutAction } from "../login/actions";
@@ -42,13 +42,26 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
           {s && !s.tablet && (
             <form action={logoutAction}>
               <InstalledAppField />
-              <button type="submit" data-acces-deconnexion className={buttonClass("primary") + " w-full min-h-12 gap-2 sm:w-auto"}>
-                <LogOut className="h-4 w-4" aria-hidden />Se déconnecter et changer de compte
+              <button
+                type="submit"
+                data-acces-deconnexion
+                className={buttonClass("primary") + " w-full min-h-12 gap-2 sm:w-auto"}
+              >
+                <LogOut className="h-4 w-4" aria-hidden />
+                Se déconnecter et changer de compte
               </button>
             </form>
           )}
-          {ownPlanning && <Link href={PLANNING_APP} className={buttonClass("secondary") + " min-h-12"}>Voir mon planning</Link>}
-          {(!storeApp || s?.tablet) && <Link href="/" className={buttonClass("secondary") + " min-h-12"}>Retour à l&apos;accueil</Link>}
+          {ownPlanning && (
+            <Link href={PLANNING_APP} className={buttonClass("secondary") + " min-h-12"}>
+              Voir mon planning
+            </Link>
+          )}
+          {(!storeApp || s?.tablet) && (
+            <Link href="/" className={buttonClass("secondary") + " min-h-12"}>
+              Retour à l&apos;accueil
+            </Link>
+          )}
         </div>
       </div>
     </main>

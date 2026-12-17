@@ -25,7 +25,8 @@ const APPS = [
 ];
 
 const base = readFileSync(path.join(root, "public/brand/altair-app-icon.svg"), "utf8");
-if (!base.includes('fill="#0C3974"') || !base.includes('fill="#DE3A3A"')) throw new Error("Emblème inattendu : couleurs #0C3974 / #DE3A3A introuvables");
+if (!base.includes('fill="#0C3974"') || !base.includes('fill="#DE3A3A"'))
+  throw new Error("Emblème inattendu : couleurs #0C3974 / #DE3A3A introuvables");
 const out = path.join(root, "public/brand/apps");
 mkdirSync(out, { recursive: true });
 
@@ -33,14 +34,19 @@ for (const app of APPS) {
   const tile = base.replace('fill="#0C3974"', `fill="${app.color}"`).replace('fill="#DE3A3A"', `fill="${app.soft}"`);
   const svg = Buffer.from(tile);
   for (const size of [192, 512]) {
-    await sharp(svg, { density: 300 }).resize(size, size).png().toFile(path.join(out, `${app.code}-icon-${size}.png`));
+    await sharp(svg, { density: 300 })
+      .resize(size, size)
+      .png()
+      .toFile(path.join(out, `${app.code}-icon-${size}.png`));
   }
   // Plein cadre : fond de la couleur du module, emblème réduit dans la zone sûre (80 % du diamètre).
   const full = async (size, scale, file) => {
     const inner = Math.round(size * scale);
     const emblem = await sharp(svg, { density: 300 }).resize(inner, inner).png().toBuffer();
     await sharp({ create: { width: size, height: size, channels: 4, background: app.color } })
-      .composite([{ input: emblem, gravity: "center" }]).png().toFile(path.join(out, file));
+      .composite([{ input: emblem, gravity: "center" }])
+      .png()
+      .toFile(path.join(out, file));
   };
   await full(512, 0.78, `${app.code}-icon-maskable-512.png`);
   await full(180, 0.92, `${app.code}-apple-touch-icon.png`);

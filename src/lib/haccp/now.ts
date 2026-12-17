@@ -62,7 +62,8 @@ function spread(t: string[], n: number): string[] {
 
 export function taskState(dueBy: string | null, nowHHMM: string, soon = SOON_MINUTES): NowState {
   if (!dueBy) return "maintenant";
-  const d = toMinutes(dueBy), n = toMinutes(nowHHMM);
+  const d = toMinutes(dueBy),
+    n = toMinutes(nowHHMM);
   if (n >= d) return "en_retard";
   return d - n <= soon ? "maintenant" : "plus_tard";
 }
@@ -116,30 +117,67 @@ export function buildNowList(i: NowInput): NowTask[] {
   }
   for (const [t, list] of slots) {
     out.push({
-      key: `releve:${t}`, kind: "releve", title: `Températures ${t.replace(":", " h ")}`,
-      detail: list.map((e) => e.name).join(", "), dueBy: t, state: taskState(t, i.nowHHMM), href: `/haccp/releves${i.query}`,
-      why: whyFor("releve", list.map((e) => e.kind)),
+      key: `releve:${t}`,
+      kind: "releve",
+      title: `Températures ${t.replace(":", " h ")}`,
+      detail: list.map((e) => e.name).join(", "),
+      dueBy: t,
+      state: taskState(t, i.nowHHMM),
+      href: `/haccp/releves${i.query}`,
+      why: whyFor(
+        "releve",
+        list.map((e) => e.kind),
+      ),
     });
   }
   for (const c of i.cleaning) {
     out.push({
-      key: `nettoyage:${c.id}`, kind: "nettoyage", title: c.name, detail: c.zone || null,
-      dueBy: effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), state: taskState(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), i.nowHHMM),
-      href: `/haccp/nettoyage${i.query}`, cleaningTaskId: c.id, why: whyFor("nettoyage"),
+      key: `nettoyage:${c.id}`,
+      kind: "nettoyage",
+      title: c.name,
+      detail: c.zone || null,
+      dueBy: effectiveDueBy(c.dueBy, c.name, i.defaultDueBy),
+      state: taskState(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), i.nowHHMM),
+      href: `/haccp/nettoyage${i.query}`,
+      cleaningTaskId: c.id,
+      why: whyFor("nettoyage"),
     });
   }
   for (const l of i.checklists) {
     if (l.doneToday) continue;
     const due = effectiveDueBy(l.dueBy, l.name, i.defaultDueBy);
-    out.push({ key: `liste:${l.id}`, kind: "liste", title: l.name, detail: null, dueBy: due, state: taskState(due, i.nowHHMM), href: `/haccp/checklists/${l.id}${i.query}`, why: whyFor("liste") });
+    out.push({
+      key: `liste:${l.id}`,
+      kind: "liste",
+      title: l.name,
+      detail: null,
+      dueBy: due,
+      state: taskState(due, i.nowHHMM),
+      href: `/haccp/checklists/${l.id}${i.query}`,
+      why: whyFor("liste"),
+    });
   }
   const left = i.deliveries.expected - i.deliveries.controlled;
   if (left > 0) {
     // Pas d'heure de livraison connue : à faire à l'arrivée du livreur, jamais « en retard ».
-    out.push({ key: "reception", kind: "reception", title: left > 1 ? `${left} livraisons à contrôler` : "Livraison à contrôler", detail: null, dueBy: null, state: "maintenant", href: `/haccp/receptions/nouvelle${i.query}`, why: whyFor("reception") });
+    out.push({
+      key: "reception",
+      kind: "reception",
+      title: left > 1 ? `${left} livraisons à contrôler` : "Livraison à contrôler",
+      detail: null,
+      dueBy: null,
+      state: "maintenant",
+      href: `/haccp/receptions/nouvelle${i.query}`,
+      why: whyFor("reception"),
+    });
   }
   const rank: Record<NowState, number> = { en_retard: 0, maintenant: 1, plus_tard: 2 };
-  return out.sort((a, b) => rank[a.state] - rank[b.state] || (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") || a.title.localeCompare(b.title, "fr"));
+  return out.sort(
+    (a, b) =>
+      rank[a.state] - rank[b.state] ||
+      (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") ||
+      a.title.localeCompare(b.title, "fr"),
+  );
 }
 
 /** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */

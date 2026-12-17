@@ -2,12 +2,29 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createCleaningPreset, cleaningPlan, listCleaningRecords, readCleaningPhoto, recordCleaning } from "@/lib/services/haccp-routines";
-import { createReceptionControl } from "@/lib/services/haccp";
-import { haccpDailyGrid } from "@/lib/services/haccp-daily";
-import { createInspectionShare, publicShareView, ShareUnavailableError } from "@/lib/services/compliance-share";
-import { createHaccpShare, listHaccpShares, publicHaccpShareDossier, publicHaccpShareView, revokeHaccpShare, shareScopeOf } from "@/lib/services/haccp-inspector-share";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  createCleaningPreset,
+  cleaningPlan,
+  listCleaningRecords,
+  readCleaningPhoto,
+  recordCleaning,
+} from "@/lib/services/haccp/haccp-routines";
+import { createReceptionControl } from "@/lib/services/haccp/haccp";
+import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
+import {
+  createInspectionShare,
+  publicShareView,
+  ShareUnavailableError,
+} from "@/lib/services/compliance/compliance-share";
+import {
+  createHaccpShare,
+  listHaccpShares,
+  publicHaccpShareDossier,
+  publicHaccpShareView,
+  revokeHaccpShare,
+  shareScopeOf,
+} from "@/lib/services/haccp/haccp-inspector-share";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -26,15 +43,20 @@ beforeAll(async () => {
   cook = { ...A.ctx, role: "staff" };
   await createCleaningPreset(A.ctx, est);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("photo facultative du nettoyage (v0.263)", () => {
   it("enregistre une photo sur un poste, aucune sur l'autre, et la sert à l'établissement seulement", async () => {
     const tasks = (await cleaningPlan(A.ctx, est))[0]!.tasks;
     const [t1, t2] = [tasks[0]!.id, tasks[1]!.id];
-    expect(await recordCleaning(cook, { establishmentId: est, taskIds: [t1, t2] }, undefined, { [t1]: testPng() })).toBe(2);
+    expect(
+      await recordCleaning(cook, { establishmentId: est, taskIds: [t1, t2] }, undefined, { [t1]: testPng() }),
+    ).toBe(2);
     const rows = await listCleaningRecords(A.ctx, [est], { from: T, to: T });
-    const withPhoto = rows.find((r) => r.record.taskId === t1)!, without = rows.find((r) => r.record.taskId === t2)!;
+    const withPhoto = rows.find((r) => r.record.taskId === t1)!,
+      without = rows.find((r) => r.record.taskId === t2)!;
     expect(withPhoto.hasPhoto).toBe(true);
     expect(without.hasPhoto).toBe(false);
     const p = await readCleaningPhoto(A.ctx, withPhoto.record.id);
@@ -42,37 +64,82 @@ describe("photo facultative du nettoyage (v0.263)", () => {
     await expect(readCleaningPhoto(B.ctx, withPhoto.record.id)).rejects.toThrow(/introuvable/);
     await expect(readCleaningPhoto(A.ctx, without.record.id)).rejects.toThrow(/introuvable/);
     // Ajout seul : la photo ne se modifie ni ne s'efface.
-    await expect(db.execute(sql`UPDATE cleaning_record_photos SET mime = 'image/jpeg' WHERE record_id = ${withPhoto.record.id}`)).rejects.toThrow();
-    await expect(db.execute(sql`DELETE FROM cleaning_record_photos WHERE record_id = ${withPhoto.record.id}`)).rejects.toThrow();
+    await expect(
+      db.execute(sql`UPDATE cleaning_record_photos SET mime = 'image/jpeg' WHERE record_id = ${withPhoto.record.id}`),
+    ).rejects.toThrow();
+    await expect(
+      db.execute(sql`DELETE FROM cleaning_record_photos WHERE record_id = ${withPhoto.record.id}`),
+    ).rejects.toThrow();
   });
 
   it("refuse un fichier qui n'est pas une image, sans rien enregistrer", async () => {
     const t = (await cleaningPlan(A.ctx, est))[1]!.tasks[0]!.id;
     const before = (await listCleaningRecords(A.ctx, [est], { from: T, to: T })).length;
-    await expect(recordCleaning(cook, { establishmentId: est, taskIds: [t] }, undefined, { [t]: new TextEncoder().encode("pas une image") })).rejects.toThrow(/JPEG, PNG ou WebP/);
+    await expect(
+      recordCleaning(cook, { establishmentId: est, taskIds: [t] }, undefined, {
+        [t]: new TextEncoder().encode("pas une image"),
+      }),
+    ).rejects.toThrow(/JPEG, PNG ou WebP/);
     expect((await listCleaningRecords(A.ctx, [est], { from: T, to: T })).length).toBe(before);
   });
 });
 
 describe("tuile « Contrôle à réception » (v0.263)", () => {
   it("sans commande attendue : nombre de contrôles sans objectif ; avec commande : fait sur attendu", async () => {
-    const row = async () => (await haccpDailyGrid(A.ctx, est, { days: 1 })).rows.find((r) => r.module === "receptions")!.cells[0]!;
+    const row = async () =>
+      (await haccpDailyGrid(A.ctx, est, { days: 1 })).rows.find((r) => r.module === "receptions")!.cells[0]!;
     expect(await row()).toEqual({ done: 0, expected: null });
-    await createReceptionControl(cook, { establishmentId: est, supplierName: "Primeur (fictif)", decision: "accepte",
-      lines: [{ label: "Salades", category: "viande", temperature: "3", packagingOk: true, labelOk: true }] });
+    await createReceptionControl(cook, {
+      establishmentId: est,
+      supplierName: "Primeur (fictif)",
+      decision: "accepte",
+      lines: [{ label: "Salades", category: "viande", temperature: "3", packagingOk: true, labelOk: true }],
+    });
     expect(await row()).toEqual({ done: 1, expected: null });
-    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.org.id, name: "Boucherie (fictif)", createdBy: A.ctx.userId }).returning();
+    const [sup] = await db
+      .insert(schema.suppliers)
+      .values({ organizationId: A.org.id, name: "Boucherie (fictif)", createdBy: A.ctx.userId })
+      .returning();
     await db.insert(schema.purchaseOrders).values([
-      { organizationId: A.org.id, establishmentId: est, supplierId: sup!.id, status: "sent", expectedDate: T, createdBy: A.ctx.userId },
-      { organizationId: A.org.id, establishmentId: est, supplierId: sup!.id, status: "confirmed", expectedDate: T, createdBy: A.ctx.userId },
-      { organizationId: A.org.id, establishmentId: est, supplierId: sup!.id, status: "draft", expectedDate: T, createdBy: A.ctx.userId },
+      {
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: sup!.id,
+        status: "sent",
+        expectedDate: T,
+        createdBy: A.ctx.userId,
+      },
+      {
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: sup!.id,
+        status: "confirmed",
+        expectedDate: T,
+        createdBy: A.ctx.userId,
+      },
+      {
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: sup!.id,
+        status: "draft",
+        expectedDate: T,
+        createdBy: A.ctx.userId,
+      },
     ]);
     expect(await row()).toEqual({ done: 1, expected: 2 });
   });
 });
 
 describe("accès contrôleur HACCP (v0.263)", () => {
-  const input = (over: Partial<Parameters<typeof createHaccpShare>[1]> = {}) => ({ establishmentId: est, from: minus(30), to: T, hours: 4, label: "DDPP (fictif)", authorName: "Dirigeant", ...over });
+  const input = (over: Partial<Parameters<typeof createHaccpShare>[1]> = {}) => ({
+    establishmentId: est,
+    from: minus(30),
+    to: T,
+    hours: 4,
+    label: "DDPP (fictif)",
+    authorName: "Dirigeant",
+    ...over,
+  });
 
   it("refuse rôle sans droit, autre organisation, période invalide ou future, durée hors liste", async () => {
     await expect(createHaccpShare(cook, input(), T)).rejects.toThrow(PermissionDeniedError);
@@ -87,13 +154,20 @@ describe("accès contrôleur HACCP (v0.263)", () => {
     expect(await shareScopeOf(r.token)).toBe("haccp");
     const v = await publicHaccpShareView(r.token, "203.0.113.9");
     expect(v.establishment).toBe("Brasserie Contrôle");
-    expect(v.counts.find((c) => c.label === "Contrôles à réception")).toEqual({ label: "Contrôles à réception", total: 1, nonConform: 0 });
+    expect(v.counts.find((c) => c.label === "Contrôles à réception")).toEqual({
+      label: "Contrôles à réception",
+      total: 1,
+      nonConform: 0,
+    });
     expect(v.counts.find((c) => c.label === "Plan de nettoyage")!.total).toBe(2);
     const d = await publicHaccpShareDossier(r.token, "https://altair.test", "203.0.113.9");
     expect(Buffer.from(d.bytes).subarray(0, 5).toString()).toBe("%PDF-");
     const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
     expect(row!.accessCount).toBe(2);
-    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, r.id), eq(schema.auditLog.action, "haccp.share_access")));
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, r.id), eq(schema.auditLog.action, "haccp.share_access")));
     expect(audits).toHaveLength(2);
     expect((await listHaccpShares(A.ctx, est)).map((x) => x.state)).toContain("actif");
   });
@@ -101,7 +175,12 @@ describe("accès contrôleur HACCP (v0.263)", () => {
   it("un accès HACCP n'ouvre jamais le dossier Conformité, et inversement", async () => {
     const h = await createHaccpShare(A.ctx, input(), T);
     await expect(publicShareView(h.token, T, null)).rejects.toThrow(ShareUnavailableError);
-    const c = await createInspectionShare(A.ctx, { establishmentId: est, inspector: "ddpp", hours: 4, authorName: "Dirigeant" });
+    const c = await createInspectionShare(A.ctx, {
+      establishmentId: est,
+      inspector: "ddpp",
+      hours: 4,
+      authorName: "Dirigeant",
+    });
     await expect(publicHaccpShareView(c.token, null)).rejects.toThrow(ShareUnavailableError);
   });
 

@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import {
-  CARD_FORMATS, applyCardMessage, cardSheet, cardSize, defaultCard, hasVerso, layoutCard, parseCard, qrPath, reviewCardSchema, textOps, type CardOp,
+  CARD_FORMATS,
+  applyCardMessage,
+  cardSheet,
+  cardSize,
+  defaultCard,
+  hasVerso,
+  layoutCard,
+  parseCard,
+  qrPath,
+  reviewCardSchema,
+  textOps,
+  type CardOp,
 } from "@/lib/reputation/review-card";
 import { textWidth } from "@/lib/typo/rules";
 import { reviewCardPdf } from "@/lib/reputation/review-card-pdf";
@@ -20,7 +31,10 @@ describe("carte d'avis : réglages", () => {
   });
   it("relit des réglages abîmés sans planter", () => {
     expect(parseCard({ colors: { fond: "rouge" } }, D).colors.fond).toBe("#0c3974");
-    expect(parseCard({ titre: "Chez Nous", infos: { telephone: "01 02" } }, D)).toMatchObject({ titre: "Chez Nous", infos: { telephone: "01 02", adresse: D.adresse } });
+    expect(parseCard({ titre: "Chez Nous", infos: { telephone: "01 02" } }, D)).toMatchObject({
+      titre: "Chez Nous",
+      infos: { telephone: "01 02", adresse: D.adresse },
+    });
   });
   it("planche A4 : 10 cartes de visite, rien pour un chevalet", () => {
     expect(cardSheet(cardSize({ format: "carte", custom: null }))).toEqual({ cols: 2, rows: 5 });
@@ -86,14 +100,19 @@ describe("carte d'avis : chat", () => {
 });
 
 describe("carte d'avis : mise en page", () => {
-  const inside = (ops: CardOp[], w: number, h: number) => textOps(ops).every((t) => {
-    const tw = textWidth(t.text, t.size, t.face);
-    const x0 = t.align === "center" ? t.x - tw / 2 : t.align === "right" ? t.x - tw : t.x;
-    return x0 >= -0.01 && x0 + tw <= w + 0.01 && t.y <= h && t.y - t.size >= -0.01;
-  });
+  const inside = (ops: CardOp[], w: number, h: number) =>
+    textOps(ops).every((t) => {
+      const tw = textWidth(t.text, t.size, t.face);
+      const x0 = t.align === "center" ? t.x - tw / 2 : t.align === "right" ? t.x - tw : t.x;
+      return x0 >= -0.01 && x0 + tw <= w + 0.01 && t.y <= h && t.y - t.size >= -0.01;
+    });
   for (const f of ["carte", "chevalet", "autocollant"] as const) {
     it(`${CARD_FORMATS[f].label} : textes dans la carte, QR code dessiné`, () => {
-      const c = { ...defaultCard(D), format: f, infos: { ...defaultCard(D).infos, telephone: "01 23 45 67 89", horaires: "Tous les jours, 7 h – 23 h 30" } };
+      const c = {
+        ...defaultCard(D),
+        format: f,
+        infos: { ...defaultCard(D).infos, telephone: "01 23 45 67 89", horaires: "Tous les jours, 7 h – 23 h 30" },
+      };
       const { w, h } = cardSize(c);
       const recto = layoutCard(c, "recto", { bleed: 0, qrUrl: URL_AVIS, hasLogo: true });
       expect(inside(recto, w, h)).toBe(true);
@@ -122,13 +141,17 @@ describe("carte d'avis : mise en page", () => {
 describe("carte d'avis : PDF", () => {
   it("imprimeur : recto et verso, fond perdu et traits de coupe", async () => {
     const c = defaultCard(D);
-    const doc = await PDFDocument.load(await reviewCardPdf(c, null, { bleed: 3, marks: true, sheet: false, qrUrl: URL_AVIS, title: "t" }));
+    const doc = await PDFDocument.load(
+      await reviewCardPdf(c, null, { bleed: 3, marks: true, sheet: false, qrUrl: URL_AVIS, title: "t" }),
+    );
     expect(doc.getPageCount()).toBe(2);
     const { width } = doc.getPage(0).getSize();
     expect(Math.round((width * 25.4) / 72)).toBe(85 + 2 * (3 + 10));
   });
   it("planche A4 recto verso", async () => {
-    const doc = await PDFDocument.load(await reviewCardPdf(defaultCard(D), null, { bleed: 0, marks: false, sheet: true, qrUrl: URL_AVIS, title: "t" }));
+    const doc = await PDFDocument.load(
+      await reviewCardPdf(defaultCard(D), null, { bleed: 0, marks: false, sheet: true, qrUrl: URL_AVIS, title: "t" }),
+    );
     expect(doc.getPageCount()).toBe(2);
     expect(Math.round((doc.getPage(0).getSize().width * 25.4) / 72)).toBe(210);
   });

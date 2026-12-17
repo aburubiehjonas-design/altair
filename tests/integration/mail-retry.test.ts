@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { MailError, canResend, deliverAllPending, deliverOutbox, disconnectMail, enqueueMail, nextAttempt, retryFailedMails, saveMailSettings } from "@/lib/services/mail";
+import {
+  MailError,
+  canResend,
+  deliverAllPending,
+  deliverOutbox,
+  disconnectMail,
+  enqueueMail,
+  nextAttempt,
+  retryFailedMails,
+  saveMailSettings,
+} from "@/lib/services/core/mail";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -10,16 +20,28 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 const T0 = new Date();
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 const row = async (id: string) => (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, id)))[0]!;
-const lastOf = async (to: string) => (await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.toEmail, to)))).at(-1)!;
+const lastOf = async (to: string) =>
+  (
+    await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.toEmail, to)))
+  ).at(-1)!;
 
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Relance");
   B = await makeTenant("Voisin");
-  await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" }, "https://altair.test");
+  await saveMailSettings(
+    A.ctx,
+    { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" },
+    "https://altair.test",
+  );
   await deliverOutbox(A.org.id);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("renvoi des e-mails en échec", () => {
   it("attente croissante entre deux essais : 5 min, 15 min, 1 h, 4 h", () => {
@@ -27,7 +49,12 @@ describe("renvoi des e-mails en échec", () => {
   });
 
   it("un refus temporaire est retenté plus tard, pas à chaque passage", async () => {
-    await enqueueMail(db, A.org.id, { kind: "planning", to: "lea@refus-temporaire.invalid", subject: "Planning", text: "t" });
+    await enqueueMail(db, A.org.id, {
+      kind: "planning",
+      to: "lea@refus-temporaire.invalid",
+      subject: "Planning",
+      text: "t",
+    });
     const id = (await lastOf("lea@refus-temporaire.invalid")).id;
     expect(await deliverOutbox(A.org.id, db, at(0))).toEqual({ sent: 0, failed: 1 });
     expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 1 });
@@ -43,7 +70,12 @@ describe("renvoi des e-mails en échec", () => {
   });
 
   it("après 5 essais : en échec ; renvoi à la main par le propriétaire seulement", async () => {
-    await enqueueMail(db, A.org.id, { kind: "absence_reponse", to: "tom@refus-temporaire.invalid", subject: "Réponse", text: "t" });
+    await enqueueMail(db, A.org.id, {
+      kind: "absence_reponse",
+      to: "tom@refus-temporaire.invalid",
+      subject: "Réponse",
+      text: "t",
+    });
     const id = (await lastOf("tom@refus-temporaire.invalid")).id;
     for (const m of [0, 5, 20, 80, 320]) await deliverOutbox(A.org.id, db, at(m));
     const failed = await row(id);
@@ -55,20 +87,61 @@ describe("renvoi des e-mails en échec", () => {
     expect(await retryFailedMails(A.ctx, id)).toMatchObject({ requeued: 1, sent: 1, failed: 0 });
     expect(await row(id)).toMatchObject({ status: "envoye", attempts: 1 });
     await expect(retryFailedMails(A.ctx, id)).rejects.toThrow(/ne peut plus/);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "mail.retry")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "mail.retry")));
     expect(audit).toHaveLength(1);
   });
 
   it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
-    const [code] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "signature_code", toEmail: "x@test.local", subject: "Code 123456", text: "t", status: "echec", attempts: 5 }).returning();
-    const [old] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "planning", toEmail: "y@test.local", subject: "Vieux", text: "t", status: "echec", attempts: 5, createdAt: at(-8 * 1440) }).returning();
+    const [code] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: A.org.id,
+        kind: "signature_code",
+        toEmail: "x@test.local",
+        subject: "Code 123456",
+        text: "t",
+        status: "echec",
+        attempts: 5,
+      })
+      .returning();
+    const [old] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: A.org.id,
+        kind: "planning",
+        toEmail: "y@test.local",
+        subject: "Vieux",
+        text: "t",
+        status: "echec",
+        attempts: 5,
+        createdAt: at(-8 * 1440),
+      })
+      .returning();
     expect(canResend(code!)).toBe(false);
     expect(canResend(old!)).toBe(false);
     await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/Aucun e-mail/);
-    const [ok] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "planning", toEmail: "z@test.local", subject: "Récent", text: "t", status: "echec", attempts: 5 }).returning();
+    const [ok] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: A.org.id,
+        kind: "planning",
+        toEmail: "z@test.local",
+        subject: "Récent",
+        text: "t",
+        status: "echec",
+        attempts: 5,
+      })
+      .returning();
     await disconnectMail(A.ctx);
     await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/pas connectée/);
-    await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" }, "https://altair.test");
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.test",
+    );
     expect(await retryFailedMails(A.ctx, null)).toMatchObject({ requeued: 1, sent: 1 });
     expect((await row(ok!.id)).status).toBe("envoye");
     expect((await row(code!.id)).status).toBe("echec");
@@ -79,11 +152,15 @@ describe("renvoi des e-mails en échec", () => {
     const id = (await lastOf("verrou@test.local")).id;
     // Une autre passe tient l'e-mail (verrou de ligne) : celle-ci le laisse.
     let locked!: () => void, release!: () => void;
-    const isLocked = new Promise<void>((r) => { locked = r; });
+    const isLocked = new Promise<void>((r) => {
+      locked = r;
+    });
     const held = db.transaction(async (tx) => {
       await tx.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, id)).for("update");
       locked();
-      await new Promise<void>((r) => { release = r; });
+      await new Promise<void>((r) => {
+        release = r;
+      });
     });
     await isLocked;
     expect(await deliverOutbox(A.org.id, db, at(0))).toEqual({ sent: 0, failed: 0 });
@@ -92,16 +169,23 @@ describe("renvoi des e-mails en échec", () => {
     expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 0 });
 
     // Un e-mail réservé par une passe (prochain essai repoussé) n'est pas repris par la suivante tant que la réservation court.
-    await db.update(schema.emailOutbox).set({ nextAttemptAt: at(60) }).where(eq(schema.emailOutbox.id, id));
+    await db
+      .update(schema.emailOutbox)
+      .set({ nextAttemptAt: at(60) })
+      .where(eq(schema.emailOutbox.id, id));
     expect(await deliverAllPending(db, at(1))).toEqual({ sent: 0, failed: 0 });
     // Réservation expirée (serveur arrêté en plein envoi) : l'e-mail repart.
     expect(await deliverOutbox(A.org.id, db, at(61))).toEqual({ sent: 1, failed: 0 });
 
     // Plusieurs passes lancées en même temps : chaque e-mail part une seule fois.
-    for (let i = 0; i < 12; i++) await enqueueMail(db, A.org.id, { kind: "campagne", to: `client${i}@test.local`, subject: "Offre", text: "t" });
+    for (let i = 0; i < 12; i++)
+      await enqueueMail(db, A.org.id, { kind: "campagne", to: `client${i}@test.local`, subject: "Offre", text: "t" });
     const runs = await Promise.all([1, 2, 3, 4].map(() => deliverOutbox(A.org.id, db, at(62))));
     expect(runs.reduce((n, r) => n + r.sent, 0)).toBe(12);
-    const rows = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "campagne")));
+    const rows = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "campagne")));
     expect(rows.every((r) => r.status === "envoye" && r.attempts === 1)).toBe(true);
   });
 });

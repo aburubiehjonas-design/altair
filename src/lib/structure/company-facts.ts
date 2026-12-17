@@ -49,15 +49,36 @@ type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const title = (s: string) => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, p: string, c: string) => p + c.toUpperCase());
+const title = (s: string) =>
+  s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, p: string, c: string) => p + c.toUpperCase());
 
 /** Formes juridiques les plus courantes (nomenclature INSEE des catégories juridiques, niveau III). */
 const LEGAL_FORMS: Record<string, string> = {
-  "1000": "Entrepreneur individuel", "5202": "SNC", "5306": "SCS", "5308": "SCA",
-  "5485": "SELARL", "5498": "EURL", "5499": "SARL", "5599": "SA", "5699": "SA à directoire",
-  "5710": "SAS", "5720": "SASU", "5785": "SELAS", "6540": "SCI", "6599": "Société civile", "9220": "Association",
+  "1000": "Entrepreneur individuel",
+  "5202": "SNC",
+  "5306": "SCS",
+  "5308": "SCA",
+  "5485": "SELARL",
+  "5498": "EURL",
+  "5499": "SARL",
+  "5599": "SA",
+  "5699": "SA à directoire",
+  "5710": "SAS",
+  "5720": "SASU",
+  "5785": "SELAS",
+  "6540": "SCI",
+  "6599": "Société civile",
+  "9220": "Association",
 };
-const LEGAL_FORM_FAMILY: Record<string, string> = { "10": "Entrepreneur individuel", "54": "SARL", "55": "SA", "56": "SA", "57": "SAS", "65": "Société civile", "92": "Association" };
+const LEGAL_FORM_FAMILY: Record<string, string> = {
+  "10": "Entrepreneur individuel",
+  "54": "SARL",
+  "55": "SA",
+  "56": "SA",
+  "57": "SAS",
+  "65": "Société civile",
+  "92": "Association",
+};
 
 export function legalFormLabel(code: string | null): string | null {
   if (!code) return null;
@@ -66,9 +87,21 @@ export function legalFormLabel(code: string | null): string | null {
 
 /** Tranches d'effectif salarié INSEE. « NN » = non employeuse ou non renseignée. */
 const HEADCOUNT: Record<string, string> = {
-  "00": "0 salarié", "01": "1 ou 2 salariés", "02": "3 à 5 salariés", "03": "6 à 9 salariés", "11": "10 à 19 salariés",
-  "12": "20 à 49 salariés", "21": "50 à 99 salariés", "22": "100 à 199 salariés", "31": "200 à 249 salariés", "32": "250 à 499 salariés",
-  "41": "500 à 999 salariés", "42": "1 000 à 1 999 salariés", "51": "2 000 à 4 999 salariés", "52": "5 000 à 9 999 salariés", "53": "10 000 salariés et plus",
+  "00": "0 salarié",
+  "01": "1 ou 2 salariés",
+  "02": "3 à 5 salariés",
+  "03": "6 à 9 salariés",
+  "11": "10 à 19 salariés",
+  "12": "20 à 49 salariés",
+  "21": "50 à 99 salariés",
+  "22": "100 à 199 salariés",
+  "31": "200 à 249 salariés",
+  "32": "250 à 499 salariés",
+  "41": "500 à 999 salariés",
+  "42": "1 000 à 1 999 salariés",
+  "51": "2 000 à 4 999 salariés",
+  "52": "5 000 à 9 999 salariés",
+  "53": "10 000 salariés et plus",
 };
 
 /** TVA intracommunautaire française : FR + clé (12 + 3 × (SIREN mod 97)) mod 97 + SIREN. */
@@ -104,8 +137,11 @@ const URSSAF_BY_DEPT: [string, string[]][] = [
   ["URSSAF Poitou-Charentes", ["16", "17", "79", "86"]],
   ["URSSAF Provence-Alpes-Côte d'Azur", ["04", "05", "06", "13", "83", "84"]],
   ["URSSAF Rhône-Alpes", ["01", "07", "26", "38", "42", "69", "73", "74"]],
-  ["CGSS de la Guadeloupe", ["971"]], ["CGSS de la Martinique", ["972"]], ["CGSS de la Guyane", ["973"]],
-  ["CGSS de La Réunion", ["974"]], ["CSS de Mayotte", ["976"]],
+  ["CGSS de la Guadeloupe", ["971"]],
+  ["CGSS de la Martinique", ["972"]],
+  ["CGSS de la Guyane", ["973"]],
+  ["CGSS de La Réunion", ["974"]],
+  ["CSS de Mayotte", ["976"]],
 ];
 const URSSAF_INDEX = new Map(URSSAF_BY_DEPT.flatMap(([name, depts]) => depts.map((d) => [d, name] as const)));
 
@@ -116,21 +152,26 @@ export function departmentOf(postalCode: string | null): string | null {
   if (postalCode.startsWith("20")) return Number(postalCode) < 20200 ? "2A" : "2B";
   return postalCode.slice(0, 2);
 }
-export const urssafForDepartment = (dept: string | null) => (dept ? URSSAF_INDEX.get(dept) ?? null : null);
+export const urssafForDepartment = (dept: string | null) => (dept ? (URSSAF_INDEX.get(dept) ?? null) : null);
 
 function street(e: Obj): string | null {
   const parts = [str(e.numero_voie), str(e.indice_repetition), str(e.type_voie), str(e.libelle_voie)].filter(Boolean);
-  if (parts.length && str(e.libelle_voie)) return title([parts.join(" "), str(e.complement_adresse)].filter(Boolean).join(", "));
+  if (parts.length && str(e.libelle_voie))
+    return title([parts.join(" "), str(e.complement_adresse)].filter(Boolean).join(", "));
   const a = str(e.adresse);
   if (!a) return null;
-  const cp = str(e.code_postal), city = str(e.libelle_commune);
-  const cut = cp && city ? a.replace(new RegExp(`\\s*${cp}\\s+${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "") : a;
+  const cp = str(e.code_postal),
+    city = str(e.libelle_commune);
+  const cut =
+    cp && city ? a.replace(new RegExp(`\\s*${cp}\\s+${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "") : a;
   return cut.trim() ? title(cut.trim()) : null;
 }
 
 function representativeOf(res: Obj): CompanyFacts["representative"] {
   // Les commissaires aux comptes figurent parmi les « dirigeants » de l'annuaire : jamais repris comme représentant légal.
-  const list = arr(res.dirigeants).map(obj).filter((d): d is Obj => !!d && !/commissaire/i.test(str(d.qualite) ?? ""));
+  const list = arr(res.dirigeants)
+    .map(obj)
+    .filter((d): d is Obj => !!d && !/commissaire/i.test(str(d.qualite) ?? ""));
   const d = list[0];
   if (!d) return null;
   if (str(d.type_dirigeant) === "personne morale") {
@@ -140,7 +181,11 @@ function representativeOf(res: Obj): CompanyFacts["representative"] {
   const nom = str(d.nom);
   if (!nom) return null;
   const prenom = str(d.prenoms)?.split(/\s+/)[0];
-  return { name: [prenom ? title(prenom) : null, nom.toUpperCase()].filter(Boolean).join(" "), title: str(d.qualite), isCompany: false };
+  return {
+    name: [prenom ? title(prenom) : null, nom.toUpperCase()].filter(Boolean).join(" "),
+    title: str(d.qualite),
+    isCompany: false,
+  };
 }
 
 /** Lit la réponse de l'annuaire : l'établissement au SIRET demandé, ou le siège pour un SIREN. null si rien ne correspond. */
@@ -152,8 +197,10 @@ export function parseCompanyFacts(json: unknown, number: string): CompanyFacts |
     const siren = str(res.siren) ?? (wantSiren ? number : number.slice(0, 9));
     const siege = obj(res.siege);
     const e = wantSiren
-      ? (siren === number ? siege : null)
-      : [...arr(res.matching_etablissements), res.siege].map(obj).find((c) => c && str(c.siret) === number) ?? null;
+      ? siren === number
+        ? siege
+        : null
+      : ([...arr(res.matching_etablissements), res.siege].map(obj).find((c) => c && str(c.siret) === number) ?? null);
     if (!e) continue;
     const siret = str(e.siret);
     if (!siret) continue;
@@ -161,22 +208,42 @@ export function parseCompanyFacts(json: unknown, number: string): CompanyFacts |
     const city = str(e.libelle_commune);
     const department = str(e.departement) ?? departmentOf(postalCode);
     const ape = str(e.activite_principale);
-    const idcc = arr(e.liste_idcc).map(str).find((x): x is string => !!x && /^\d{4}$/.test(x) && x !== "9999") ?? null;
+    const idcc =
+      arr(e.liste_idcc)
+        .map(str)
+        .find((x): x is string => !!x && /^\d{4}$/.test(x) && x !== "9999") ?? null;
     const code = str(res.nature_juridique);
-    const tva = arr(res.tva).map(str).find((x): x is string => !!x && /^FR[0-9A-Z]{2}\d{9}$/.test(x));
-    const siegeLine = siege ? [street(siege), [str(siege.code_postal), str(siege.libelle_commune) ? title(str(siege.libelle_commune)!) : null].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
+    const tva = arr(res.tva)
+      .map(str)
+      .find((x): x is string => !!x && /^FR[0-9A-Z]{2}\d{9}$/.test(x));
+    const siegeLine = siege
+      ? [
+          street(siege),
+          [str(siege.code_postal), str(siege.libelle_commune) ? title(str(siege.libelle_commune)!) : null]
+            .filter(Boolean)
+            .join(" "),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "";
     const tranche = str(res.tranche_effectif_salarie);
     const trade = arr(e.liste_enseignes).map(str).find(Boolean) ?? str(e.nom_commercial) ?? str(res.sigle);
     return {
-      siret, siren,
+      siret,
+      siren,
       legalName: str(res.nom_raison_sociale) ?? str(res.nom_complet) ?? "",
-      legalForm: legalFormLabel(code), legalFormCode: code,
-      vatNumber: tva ?? vatFromSiren(siren), vatComputed: !tva,
+      legalForm: legalFormLabel(code),
+      legalFormCode: code,
+      vatNumber: tva ?? vatFromSiren(siren),
+      vatComputed: !tva,
       createdOn: str(res.date_creation),
-      headcount: tranche ? HEADCOUNT[tranche] ?? null : null,
+      headcount: tranche ? (HEADCOUNT[tranche] ?? null) : null,
       registeredAddress: siegeLine || null,
       tradeName: trade ? title(trade) : null,
-      addressLine: street(e), postalCode, city: city ? title(city) : null, department,
+      addressLine: street(e),
+      postalCode,
+      city: city ? title(city) : null,
+      department,
       apeCode: ape && /^\d{2}\.\d{2}[A-Z]$/.test(ape) ? ape : null,
       idcc,
       closed: str(e.etat_administratif) === "F",
@@ -189,19 +256,35 @@ export function parseCompanyFacts(json: unknown, number: string): CompanyFacts |
 }
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+  const r = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
   return { ok: r.ok, status: r.status, json: () => r.json() };
 };
 
 /** Cherche un SIRET (14 chiffres) ou un SIREN (9 chiffres) dans l'annuaire. Lève DirectoryError (numéro invalide, service indisponible). */
-export async function lookupCompanyFacts(raw: string, fetcher: DirectoryFetcher = defaultFetcher): Promise<CompanyFacts | null> {
+export async function lookupCompanyFacts(
+  raw: string,
+  fetcher: DirectoryFetcher = defaultFetcher,
+): Promise<CompanyFacts | null> {
   const n = compactDigits(raw) ?? "";
   if (!(n.length === 14 ? isValidSiret(n) : n.length === 9 ? isValidSiren(n) : false))
-    throw new DirectoryError("Numéro invalide : un SIRET (14 chiffres) ou un SIREN (9 chiffres) avec une clé de contrôle valide.");
+    throw new DirectoryError(
+      "Numéro invalide : un SIRET (14 chiffres) ou un SIREN (9 chiffres) avec une clé de contrôle valide.",
+    );
   let res: Awaited<ReturnType<DirectoryFetcher>>;
-  try { res = await fetcher(`${DIRECTORY_URL}?q=${n}&page=1&per_page=5`); }
-  catch { throw new DirectoryError("Annuaire des entreprises injoignable pour le moment : réessayez plus tard ou remplissez la fiche à la main."); }
-  if (res.status === 429) throw new DirectoryError("Annuaire des entreprises très sollicité : réessayez dans une minute.");
-  if (!res.ok) throw new DirectoryError(`Annuaire des entreprises indisponible (code ${res.status}) : réessayez plus tard.`);
+  try {
+    res = await fetcher(`${DIRECTORY_URL}?q=${n}&page=1&per_page=5`);
+  } catch {
+    throw new DirectoryError(
+      "Annuaire des entreprises injoignable pour le moment : réessayez plus tard ou remplissez la fiche à la main.",
+    );
+  }
+  if (res.status === 429)
+    throw new DirectoryError("Annuaire des entreprises très sollicité : réessayez dans une minute.");
+  if (!res.ok)
+    throw new DirectoryError(`Annuaire des entreprises indisponible (code ${res.status}) : réessayez plus tard.`);
   return parseCompanyFacts(await res.json(), n);
 }

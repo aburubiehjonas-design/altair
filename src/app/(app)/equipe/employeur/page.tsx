@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
-import { employerSignatureInfo, getEmployer } from "@/lib/services/hr-documents";
+import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -12,29 +12,75 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Mentions employeur" };
 
-export default async function EmployerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function EmployerPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("team.manage");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <PageHeader eyebrow="RH & Planning" title="Mentions employeur" description="Créez d'abord un établissement dans Administration." />;
+  if (!est)
+    return (
+      <PageHeader
+        eyebrow="RH & Planning"
+        title="Mentions employeur"
+        description="Créez d'abord un établissement dans Administration."
+      />
+    );
   // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);
   return (
     <>
-      <PageHeader eyebrow="RH & Planning" title="Mentions employeur"
+      <PageHeader
+        eyebrow="RH & Planning"
+        title="Mentions employeur"
         description="Ces informations sont reprises automatiquement dans les contrats, avenants, attestations et certificats de travail. Faites relire une fois les modèles par votre expert-comptable."
-        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
+        actions={
+          <Link
+            href="/equipe"
+            className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          >
+            Retour à l&apos;équipe
+          </Link>
+        }
+      />
       {scope.establishments.length > 1 && (
         <form method="get" className="mb-4 flex items-end gap-2">
-          <div><label htmlFor="em-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+          <div>
+            <label htmlFor="em-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+              Établissement
+            </label>
+            <Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-meta">
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <SubmitOnChange />
+          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
         </form>
       )}
       <Card className="max-w-3xl">
-        <p className="mb-4 text-sm text-muted">Société : <span className="text-fg">{employer.companyName}</span>{employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement : <span className="text-fg">{employer.establishmentName}</span></p>
-        <EmployerForm key={est.id} establishmentId={est.id} values={{ ...employer, addressLine: establishment.addressLine, postalCode: establishment.postalCode, city: establishment.city }} />
+        <p className="mb-4 text-sm text-muted">
+          Société : <span className="text-fg">{employer.companyName}</span>
+          {employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement :{" "}
+          <span className="text-fg">{employer.establishmentName}</span>
+        </p>
+        <EmployerForm
+          key={est.id}
+          establishmentId={est.id}
+          values={{
+            ...employer,
+            addressLine: establishment.addressLine,
+            postalCode: establishment.postalCode,
+            city: establishment.city,
+          }}
+        />
       </Card>
       <Card className="mt-6 max-w-3xl" id="signature">
         <CardTitle hint="Aussi dans Administration › établissement">Signataire, signature, paraphe et tampon</CardTitle>

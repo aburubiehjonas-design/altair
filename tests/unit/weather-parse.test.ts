@@ -1,17 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { dayIcon, degrees, iconOf, nearestStation, parseMetnoForecast, placeKey, rainLabel } from "@/lib/weather/parse";
 import { parseGeocodePoint } from "@/lib/structure/address-directory";
-import { establishmentAddress } from "@/lib/services/weather";
+import { establishmentAddress } from "@/lib/services/steering/weather";
 
 /** Série Locationforecast : horaire le 14/12 (UTC 00 → 23), puis toutes les 6 h. */
 function series() {
   const ts: unknown[] = [];
   for (let h = 0; h < 24; h++) {
     const t = `2026-12-14T${String(h).padStart(2, "0")}:00:00Z`;
-    ts.push({ time: t, data: { instant: { details: { air_temperature: 2 + h / 3 } }, next_1_hours: { summary: { symbol_code: h === 13 ? "lightrain" : "partlycloudy_day" }, details: { precipitation_amount: h === 13 ? 1.5 : 0 } }, next_6_hours: { summary: { symbol_code: "cloudy" }, details: { precipitation_amount: 9 } } } });
+    ts.push({
+      time: t,
+      data: {
+        instant: { details: { air_temperature: 2 + h / 3 } },
+        next_1_hours: {
+          summary: { symbol_code: h === 13 ? "lightrain" : "partlycloudy_day" },
+          details: { precipitation_amount: h === 13 ? 1.5 : 0 },
+        },
+        next_6_hours: { summary: { symbol_code: "cloudy" }, details: { precipitation_amount: 9 } },
+      },
+    });
   }
-  for (const [d, h] of [["15", "00"], ["15", "06"], ["15", "12"], ["15", "18"], ["16", "00"]] as const) {
-    ts.push({ time: `2026-12-${d}T${h}:00:00Z`, data: { instant: { details: { air_temperature: h === "12" ? 9.6 : 3.2 } }, next_6_hours: { summary: { symbol_code: h === "12" ? "clearsky_day" : "fair_night" }, details: { precipitation_amount: 0.5 } } } });
+  for (const [d, h] of [
+    ["15", "00"],
+    ["15", "06"],
+    ["15", "12"],
+    ["15", "18"],
+    ["16", "00"],
+  ] as const) {
+    ts.push({
+      time: `2026-12-${d}T${h}:00:00Z`,
+      data: {
+        instant: { details: { air_temperature: h === "12" ? 9.6 : 3.2 } },
+        next_6_hours: {
+          summary: { symbol_code: h === "12" ? "clearsky_day" : "fair_night" },
+          details: { precipitation_amount: 0.5 },
+        },
+      },
+    });
   }
   return { type: "Feature", properties: { timeseries: ts } };
 }
@@ -69,11 +94,23 @@ describe("météo du planning : station et adresse", () => {
     expect(nearestStation("NUM_POSTE;AAAAMMJJ;TX\n1;20261212;3", 48, 2)).toBeNull();
   });
   it("adresse de l'établissement et position du géocodage", () => {
-    expect(establishmentAddress({ addressLine: "12 rue de la Paix", postalCode: "75002", city: "Paris" })).toBe("12 rue de la Paix, 75002 Paris");
+    expect(establishmentAddress({ addressLine: "12 rue de la Paix", postalCode: "75002", city: "Paris" })).toBe(
+      "12 rue de la Paix, 75002 Paris",
+    );
     expect(establishmentAddress({ addressLine: "12 rue de la Paix", postalCode: null, city: null })).toBeNull();
-    expect(parseGeocodePoint({ features: [{ geometry: { coordinates: [2.3317, 48.8687] }, properties: { score: 0.93, context: "75, Paris, Île-de-France", label: "12 Rue de la Paix 75002 Paris" } }] }))
-      .toEqual({ lat: 48.8687, lng: 2.3317, department: "75", label: "12 Rue de la Paix 75002 Paris" });
-    expect(parseGeocodePoint({ features: [{ geometry: { coordinates: [2, 48] }, properties: { score: 0.2 } }] })).toBeNull();
+    expect(
+      parseGeocodePoint({
+        features: [
+          {
+            geometry: { coordinates: [2.3317, 48.8687] },
+            properties: { score: 0.93, context: "75, Paris, Île-de-France", label: "12 Rue de la Paix 75002 Paris" },
+          },
+        ],
+      }),
+    ).toEqual({ lat: 48.8687, lng: 2.3317, department: "75", label: "12 Rue de la Paix 75002 Paris" });
+    expect(
+      parseGeocodePoint({ features: [{ geometry: { coordinates: [2, 48] }, properties: { score: 0.2 } }] }),
+    ).toBeNull();
     expect(parseGeocodePoint({ features: [] })).toBeNull();
   });
 });

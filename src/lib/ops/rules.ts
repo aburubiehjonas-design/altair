@@ -14,13 +14,22 @@ export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[]
 
 /** 1 = lundi … 7 = dimanche (ISO). */
 export const WEEKDAYS = [
-  { n: 1, short: "Lun", label: "lundi" }, { n: 2, short: "Mar", label: "mardi" }, { n: 3, short: "Mer", label: "mercredi" }, { n: 4, short: "Jeu", label: "jeudi" },
-  { n: 5, short: "Ven", label: "vendredi" }, { n: 6, short: "Sam", label: "samedi" }, { n: 7, short: "Dim", label: "dimanche" },
+  { n: 1, short: "Lun", label: "lundi" },
+  { n: 2, short: "Mar", label: "mardi" },
+  { n: 3, short: "Mer", label: "mercredi" },
+  { n: 4, short: "Jeu", label: "jeudi" },
+  { n: 5, short: "Ven", label: "vendredi" },
+  { n: 6, short: "Sam", label: "samedi" },
+  { n: 7, short: "Dim", label: "dimanche" },
 ] as const;
 
 export const TASK_CATEGORIES = [
-  { code: "cuisine", label: "Cuisine" }, { code: "salle", label: "Salle et bar" }, { code: "hygiene", label: "Hygiène" },
-  { code: "commandes", label: "Commandes et stocks" }, { code: "administratif", label: "Administratif" }, { code: "autre", label: "Autre" },
+  { code: "cuisine", label: "Cuisine" },
+  { code: "salle", label: "Salle et bar" },
+  { code: "hygiene", label: "Hygiène" },
+  { code: "commandes", label: "Commandes et stocks" },
+  { code: "administratif", label: "Administratif" },
+  { code: "autre", label: "Autre" },
 ] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number]["code"];
 export const taskCategoryLabel = (c: string) => TASK_CATEGORIES.find((x) => x.code === c)?.label ?? c;
@@ -30,38 +39,65 @@ export function isoWeekday(iso: string): number {
   return d === 0 ? 7 : d;
 }
 
-export interface TaskRule { frequency: string; weekdays: number[] | null; monthDay: number | null; onceDate: string | null; startsOn: string }
+export interface TaskRule {
+  frequency: string;
+  weekdays: number[] | null;
+  monthDay: number | null;
+  onceDate: string | null;
+  startsOn: string;
+}
 
 /** La tâche est-elle prévue ce jour-là ? Jamais avant sa date de création (pas de retard rétroactif). */
 export function taskOccursOn(t: TaskRule, iso: string): boolean {
   if (iso < t.startsOn) return false;
   switch (t.frequency) {
-    case "daily": return true;
-    case "weekly": return (t.weekdays ?? []).includes(isoWeekday(iso));
+    case "daily":
+      return true;
+    case "weekly":
+      return (t.weekdays ?? []).includes(isoWeekday(iso));
     case "monthly": {
       const day = Number(iso.slice(8, 10));
       const last = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0)).getUTCDate();
       return day === Math.min(t.monthDay ?? 1, last);
     }
-    case "once": return t.onceDate === iso;
-    default: return false;
+    case "once":
+      return t.onceDate === iso;
+    default:
+      return false;
   }
 }
 
-export function describeTaskRule(t: Pick<TaskRule, "frequency" | "weekdays" | "monthDay" | "onceDate">, dueTime?: string | null): string {
+export function describeTaskRule(
+  t: Pick<TaskRule, "frequency" | "weekdays" | "monthDay" | "onceDate">,
+  dueTime?: string | null,
+): string {
   const at = dueTime ? ` avant ${dueTime.replace(":", " h ")}` : "";
   switch (t.frequency) {
-    case "daily": return `Tous les jours${at}`;
-    case "weekly": return `Chaque ${(t.weekdays ?? []).slice().sort().map((n) => WEEKDAYS[n - 1]?.label).join(", ")}${at}`;
-    case "monthly": return `Le ${t.monthDay === 1 ? "1er" : t.monthDay} de chaque mois${at}`;
-    case "once": return `Le ${t.onceDate?.split("-").reverse().join("/")}${at}`;
-    default: return t.frequency;
+    case "daily":
+      return `Tous les jours${at}`;
+    case "weekly":
+      return `Chaque ${(t.weekdays ?? [])
+        .slice()
+        .sort()
+        .map((n) => WEEKDAYS[n - 1]?.label)
+        .join(", ")}${at}`;
+    case "monthly":
+      return `Le ${t.monthDay === 1 ? "1er" : t.monthDay} de chaque mois${at}`;
+    case "once":
+      return `Le ${t.onceDate?.split("-").reverse().join("/")}${at}`;
+    default:
+      return t.frequency;
   }
 }
 
 /** Heure de Paris « HH:MM » d'un instant. */
 export function parisTime(d: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(d);
 }
 
 /** En retard : prévue aujourd'hui, pas faite, et l'heure limite est passée. */
@@ -116,7 +152,10 @@ export const REPLACE_RATIO_PCT = 50;
  * Avis « réparer ou remplacer » : part du prix d'achat déjà dépensée en interventions sur 12 mois (Decimal, jamais de flottant).
  * null si le coût ou le prix d'achat manque (« Donnée manquante »).
  */
-export function repairVerdict(cost12Ht: string | null, purchasePriceHt: string | null): { ratioPct: number; replace: boolean } | null {
+export function repairVerdict(
+  cost12Ht: string | null,
+  purchasePriceHt: string | null,
+): { ratioPct: number; replace: boolean } | null {
   if (cost12Ht === null || purchasePriceHt === null) return null;
   const price = toDecimal(purchasePriceHt, "Prix d'achat");
   if (price.lte(0)) return null;

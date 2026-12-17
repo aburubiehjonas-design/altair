@@ -24,24 +24,48 @@ import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
 export const PENNYLANE_KINDS = [
-  { kind: "supplier_invoice", path: "/supplier_invoices", label: "Factures fournisseurs", scope: "supplier_invoices:readonly" },
-  { kind: "customer_invoice", path: "/customer_invoices", label: "Factures clients", scope: "customer_invoices:readonly" },
+  {
+    kind: "supplier_invoice",
+    path: "/supplier_invoices",
+    label: "Factures fournisseurs",
+    scope: "supplier_invoices:readonly",
+  },
+  {
+    kind: "customer_invoice",
+    path: "/customer_invoices",
+    label: "Factures clients",
+    scope: "customer_invoices:readonly",
+  },
   { kind: "transaction", path: "/transactions", label: "Transactions bancaires", scope: "transactions:readonly" },
-  { kind: "bank_account", path: "/bank_accounts", label: "Comptes bancaires et soldes", scope: "bank_accounts:readonly" },
+  {
+    kind: "bank_account",
+    path: "/bank_accounts",
+    label: "Comptes bancaires et soldes",
+    scope: "bank_accounts:readonly",
+  },
 ] as const;
 export type PennylaneKind = (typeof PENNYLANE_KINDS)[number]["kind"];
 export const MAX_PAGES = 50;
 export const PAGE_SIZE = 100;
 
 export class PennylaneError extends Error {
-  constructor(message: string, readonly status: number | null = null) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number | null = null,
+  ) {
+    super(message);
+  }
 }
 
-export type Fetcher = (url: string, init: { headers: Record<string, string>; method?: "GET" | "PUT"; body?: string }) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
+export type Fetcher = (
+  url: string,
+  init: { headers: Record<string, string>; method?: "GET" | "PUT"; body?: string },
+) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
   if (status === 401) return "Jeton refusé par Pennylane (invalide, expiré ou supprimé). Créez-en un nouveau.";
-  if (status === 403) return "Droit manquant sur ce jeton : cochez la lecture de cette donnée en créant le jeton dans Pennylane.";
+  if (status === 403)
+    return "Droit manquant sur ce jeton : cochez la lecture de cette donnée en créant le jeton dans Pennylane.";
   if (status === 404) return "Adresse introuvable chez Pennylane (API modifiée ?).";
   if (status === 429) return "Trop de requêtes : Pennylane demande de patienter. Réessayez dans une minute.";
   if (status >= 500) return "Pennylane ne répond pas correctement pour le moment. Réessayez plus tard.";
@@ -51,7 +75,12 @@ export function explainStatus(status: number): string {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** GET JSON avec le jeton ; un seul nouvel essai après un 429 (attente retry-after, 10 s au plus). */
-export async function pennylaneGet(token: string, path: string, params: Record<string, string> = {}, fetcher: Fetcher = defaultFetcher()): Promise<unknown> {
+export async function pennylaneGet(
+  token: string,
+  path: string,
+  params: Record<string, string> = {},
+  fetcher: Fetcher = defaultFetcher(),
+): Promise<unknown> {
   const url = `${PENNYLANE_BASE}${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`;
   for (let attempt = 0; ; attempt++) {
     let res;
@@ -60,9 +89,16 @@ export async function pennylaneGet(token: string, path: string, params: Record<s
     } catch {
       throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).");
     }
-    if (res.status === 429 && attempt === 0) { await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000); continue; }
+    if (res.status === 429 && attempt === 0) {
+      await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000);
+      continue;
+    }
     if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
-    try { return JSON.parse(await res.text()); } catch { throw new PennylaneError("Réponse illisible de Pennylane."); }
+    try {
+      return JSON.parse(await res.text());
+    } catch {
+      throw new PennylaneError("Réponse illisible de Pennylane.");
+    }
   }
 }
 
@@ -70,15 +106,32 @@ export async function pennylaneGet(token: string, path: string, params: Record<s
  * Écriture dans Pennylane (Finance lot 6, v0.457) : PUT JSON, une seule tentative (jamais rejouée toute seule).
  * Appelée uniquement après un clic d'une personne dans ALTAIR. 403 = jeton en lecture seule.
  */
-export async function pennylanePut(token: string, path: string, body: Record<string, unknown>, fetcher: Fetcher = defaultFetcher()): Promise<void> {
+export async function pennylanePut(
+  token: string,
+  path: string,
+  body: Record<string, unknown>,
+  fetcher: Fetcher = defaultFetcher(),
+): Promise<void> {
   let res;
   try {
-    res = await fetcher(`${PENNYLANE_BASE}${path}`, { method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetcher(`${PENNYLANE_BASE}${path}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
   } catch {
     throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
   }
-  if (res.status === 403) throw new PennylaneError("Ce jeton Pennylane est en lecture seule. Pour agir depuis ALTAIR, créez un jeton « Lecture et écriture » dans Pennylane et collez-le dans ALTAIR.", 403);
-  if (res.status === 422) throw new PennylaneError("Pennylane refuse ce changement pour cette facture (déjà payée, archivée ou déjà contestée).", 422);
+  if (res.status === 403)
+    throw new PennylaneError(
+      "Ce jeton Pennylane est en lecture seule. Pour agir depuis ALTAIR, créez un jeton « Lecture et écriture » dans Pennylane et collez-le dans ALTAIR.",
+      403,
+    );
+  if (res.status === 422)
+    throw new PennylaneError(
+      "Pennylane refuse ce changement pour cette facture (déjà payée, archivée ou déjà contestée).",
+      422,
+    );
   if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
 }
 
@@ -86,16 +139,28 @@ export async function pennylanePut(token: string, path: string, body: Record<str
  * Filtre Pennylane « date ≥ jour » (format documenté : tableau JSON de { field, operator, value } passé en chaîne),
  * accepté par /supplier_invoices et /transactions (lu le 15/12/2026). Audit Finance F-18.
  */
-export const sinceFilter = (day: string) => ({ filter: JSON.stringify([{ field: "date", operator: "gteq", value: day }]) });
+export const sinceFilter = (day: string) => ({
+  filter: JSON.stringify([{ field: "date", operator: "gteq", value: day }]),
+});
 /** Listes qui acceptent le filtre de date (les autres sont toujours lues en entier, elles sont courtes). */
 export const DATE_FILTERED_KINDS: readonly PennylaneKind[] = ["supplier_invoice", "transaction"];
 
 /** Toutes les pages d'une liste (curseur), dans la limite de MAX_PAGES. */
-export async function pennylaneList(token: string, path: string, fetcher?: Fetcher, params: Record<string, string> = {}): Promise<{ items: Record<string, unknown>[]; truncated: boolean }> {
+export async function pennylaneList(
+  token: string,
+  path: string,
+  fetcher?: Fetcher,
+  params: Record<string, string> = {},
+): Promise<{ items: Record<string, unknown>[]; truncated: boolean }> {
   const items: Record<string, unknown>[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const body = (await pennylaneGet(token, path, { ...params, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
+    const body = (await pennylaneGet(
+      token,
+      path,
+      { ...params, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) },
+      fetcher,
+    )) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
     if (!Array.isArray(body?.items)) throw new PennylaneError("Format de liste inattendu (champ « items » absent).");
     items.push(...(body.items.filter((x) => x && typeof x === "object") as Record<string, unknown>[]));
     cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
@@ -104,7 +169,11 @@ export async function pennylaneList(token: string, path: string, fetcher?: Fetch
   return { items, truncated: true };
 }
 
-export interface PennylaneMe { companyId: string | null; companyName: string | null; userName: string | null }
+export interface PennylaneMe {
+  companyId: string | null;
+  companyName: string | null;
+  userName: string | null;
+}
 
 export function parseMe(body: unknown): PennylaneMe {
   const b = (body ?? {}) as Record<string, Record<string, unknown> | undefined>;
@@ -119,26 +188,51 @@ export function parseMe(body: unknown): PennylaneMe {
 
 const pick = (o: Record<string, unknown>, keys: string[]): unknown => {
   for (const k of keys) {
-    const v = k.split(".").reduce<unknown>((acc, p) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[p] : undefined), o);
+    const v = k
+      .split(".")
+      .reduce<unknown>(
+        (acc, p) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[p] : undefined),
+        o,
+      );
     if (v !== undefined && v !== null && v !== "") return v;
   }
   return null;
 };
-const text = (v: unknown, max = 300) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null);
+const text = (v: unknown, max = 300) =>
+  typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null;
 /** Montant JSON (chaîne décimale, ou nombre converti tel qu'écrit) → chaîne décimale ; null si illisible. */
 function amount(v: unknown): string | null {
   if (typeof v !== "string" && typeof v !== "number") return null;
-  try { return parseAmount(String(v)); } catch { return null; }
+  try {
+    return parseAmount(String(v));
+  } catch {
+    return null;
+  }
 }
 function day(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  try { return parseBankDate(v.slice(0, 10)); } catch { return null; }
+  try {
+    return parseBankDate(v.slice(0, 10));
+  } catch {
+    return null;
+  }
 }
 
 export interface PennylaneRecord {
-  kind: PennylaneKind; externalId: string; number: string | null; label: string | null; thirdParty: string | null;
-  date: string | null; dueDate: string | null; amount: string | null; remaining: string | null;
-  paymentStatus: "paid" | "unpaid" | "partial" | "unknown"; currency: string | null; tax: string | null; bankAccountRef: string | null; raw: Record<string, unknown>;
+  kind: PennylaneKind;
+  externalId: string;
+  number: string | null;
+  label: string | null;
+  thirdParty: string | null;
+  date: string | null;
+  dueDate: string | null;
+  amount: string | null;
+  remaining: string | null;
+  paymentStatus: "paid" | "unpaid" | "partial" | "unknown";
+  currency: string | null;
+  tax: string | null;
+  bankAccountRef: string | null;
+  raw: Record<string, unknown>;
   /** Facture fournisseur : lignes incluses dans la pièce, sinon null (lues à part). */
   lines: PennylaneLine[] | null;
   /** Transaction : catégories embarquées ; facture fournisseur : null (lues à part, GET /supplier_invoices/{id}/categories). */
@@ -149,8 +243,24 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   const id = text(pick(o, ["id", "v2_id", "source_id"]), 100);
   if (!id) return null;
   if (kind === "bank_account") {
-    return { kind, externalId: id, number: null, label: text(pick(o, ["name", "label"]), 150), thirdParty: null, date: null, dueDate: null,
-      amount: amount(pick(o, ["balance"])), remaining: null, paymentStatus: "unknown", currency: text(pick(o, ["currency"]), 3), tax: null, bankAccountRef: id, lines: null, categories: null, raw: o };
+    return {
+      kind,
+      externalId: id,
+      number: null,
+      label: text(pick(o, ["name", "label"]), 150),
+      thirdParty: null,
+      date: null,
+      dueDate: null,
+      amount: amount(pick(o, ["balance"])),
+      remaining: null,
+      paymentStatus: "unknown",
+      currency: text(pick(o, ["currency"]), 3),
+      tax: null,
+      bankAccountRef: id,
+      lines: null,
+      categories: null,
+      raw: o,
+    };
   }
   const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
@@ -159,30 +269,49 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
   // Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées.
   // Facture archivée dans Pennylane (archived_at renseigné, audit Finance F-19) : plus jamais à payer ni à encaisser.
-  const notDue = /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) || pick(o, ["draft"]) === true || !!pick(o, ["archived_at"]);
+  const notDue =
+    /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) ||
+    pick(o, ["draft"]) === true ||
+    !!pick(o, ["archived_at"]);
   if (kind !== "transaction" && !notDue) {
     if (paidFlag === true || /^(paid|fully_paid|payée?)$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
-    else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st)) paymentStatus = "unpaid";
+    else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st))
+      paymentStatus = "unpaid";
     else if (remaining) paymentStatus = Money.of(remaining).isZero() ? "paid" : "unpaid";
     if (paymentStatus === "paid" && !remaining) remaining = "0.0000";
   }
   let tax: string | null = null;
   if (kind !== "transaction") {
     const ht = amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"]));
-    if (amt && ht && (!pick(o, ["currency"]) || pick(o, ["currency"]) === "EUR")) tax = Money.of(amt).sub(Money.of(ht)).toFixed();
+    if (amt && ht && (!pick(o, ["currency"]) || pick(o, ["currency"]) === "EUR"))
+      tax = Money.of(amt).sub(Money.of(ht)).toFixed();
     else tax = amount(pick(o, ["tax", "currency_tax"]));
   }
   return {
-    kind, externalId: id,
+    kind,
+    externalId: id,
     number: text(pick(o, ["invoice_number", "number"]), 100),
     label: text(pick(o, ["label", "filename", "description"])),
-    thirdParty: text(pick(o, kind === "supplier_invoice" ? ["supplier.name", "supplier_name", "thirdparty.name"] : kind === "customer_invoice" ? ["customer.name", "customer_name", "thirdparty.name"] : ["thirdparty.name", "bank_account.name"]), 150),
+    thirdParty: text(
+      pick(
+        o,
+        kind === "supplier_invoice"
+          ? ["supplier.name", "supplier_name", "thirdparty.name"]
+          : kind === "customer_invoice"
+            ? ["customer.name", "customer_name", "thirdparty.name"]
+            : ["thirdparty.name", "bank_account.name"],
+      ),
+      150,
+    ),
     date: day(pick(o, ["date", "invoice_date", "emitted_at"])),
     dueDate: kind === "transaction" ? null : day(pick(o, ["deadline", "due_date"])),
-    amount: amt, remaining, paymentStatus,
+    amount: amt,
+    remaining,
+    paymentStatus,
     currency: text(pick(o, ["currency"]), 3),
-    tax, bankAccountRef: kind === "transaction" ? text(pick(o, ["bank_account.id", "bank_account_id"]), 100) : null,
+    tax,
+    bankAccountRef: kind === "transaction" ? text(pick(o, ["bank_account.id", "bank_account_id"]), 100) : null,
     raw: o,
     lines: kind === "supplier_invoice" ? embeddedLines(o) : null,
     categories: kind === "transaction" ? embeddedCategories(o) : null,
@@ -197,12 +326,24 @@ export function parseThirdPartyName(body: unknown): string | null {
 
 /* ───────── Lignes d'une facture fournisseur ───────── */
 
-export type PennylaneLine = { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null };
+export type PennylaneLine = {
+  label: string;
+  reference: string | null;
+  quantity: string | null;
+  unit: string | null;
+  unitPriceHt: string | null;
+  lineHt: string | null;
+  vatRate: string | null;
+};
 
 /** Lignes déjà incluses dans la pièce (champ « invoice_lines » ou « lines »), sinon null : à lire à part. */
 export function embeddedLines(o: Record<string, unknown>): PennylaneLine[] | null {
   const v = pick(o, ["invoice_lines", "lines", "invoice_lines.items"]);
-  const arr = Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray((v as { items?: unknown }).items) ? (v as { items: unknown[] }).items : null;
+  const arr = Array.isArray(v)
+    ? v
+    : v && typeof v === "object" && Array.isArray((v as { items?: unknown }).items)
+      ? (v as { items: unknown[] }).items
+      : null;
   return arr ? mapLines(arr) : null;
 }
 
@@ -215,10 +356,28 @@ export function mapLines(items: unknown[]): PennylaneLine[] {
     const label = text(pick(o, ["label", "product.label", "description", "product.name"]), 300);
     if (!label) continue;
     out.push({
-      label, reference: text(pick(o, ["product.reference", "reference", "product_reference", "sku"]), 60),
-      quantity: amount(pick(o, ["quantity"])), unit: text(pick(o, ["unit", "product.unit"]), 30),
-      unitPriceHt: amount(pick(o, ["unit_price_before_tax", "raw_currency_unit_price", "unit_price", "product.price_before_tax", "price_before_tax"])),
-      lineHt: amount(pick(o, ["currency_amount_before_tax", "amount_before_tax", "total_before_tax", "currency_tax_exclusive_amount", "tax_exclusive_amount"])),
+      label,
+      reference: text(pick(o, ["product.reference", "reference", "product_reference", "sku"]), 60),
+      quantity: amount(pick(o, ["quantity"])),
+      unit: text(pick(o, ["unit", "product.unit"]), 30),
+      unitPriceHt: amount(
+        pick(o, [
+          "unit_price_before_tax",
+          "raw_currency_unit_price",
+          "unit_price",
+          "product.price_before_tax",
+          "price_before_tax",
+        ]),
+      ),
+      lineHt: amount(
+        pick(o, [
+          "currency_amount_before_tax",
+          "amount_before_tax",
+          "total_before_tax",
+          "currency_tax_exclusive_amount",
+          "tax_exclusive_amount",
+        ]),
+      ),
       vatRate: text(pick(o, ["vat_rate", "product.vat_rate"]), 20),
     });
   }
@@ -229,78 +388,439 @@ export function mapLines(items: unknown[]): PennylaneLine[] {
 
 function mockBody(path: string, token: string, params: Record<string, string>): { status: number; body: unknown } {
   if (token === "refuse") return { status: 401, body: { error: "unauthorized" } };
-  if (path === "/me") return { status: 200, body: { user: { id: 1, first_name: "Démo", last_name: "ALTAIR", locale: "fr" }, company: { id: 4242, name: "Société de démonstration" } } };
+  if (path === "/me")
+    return {
+      status: 200,
+      body: {
+        user: { id: 1, first_name: "Démo", last_name: "ALTAIR", locale: "fr" },
+        company: { id: 4242, name: "Société de démonstration" },
+      },
+    };
   const now = new Date();
   const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
   if (path === "/supplier_invoices") {
-    if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
-      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, url: "https://app.pennylane.com/api/external/v2/suppliers/1" }, public_file_url: "https://example.invalid/facture-9001.pdf", archived_at: null,
-        e_invoicing: { status: "waiting_for_validation", reason: null, flow: { id: "0b9c3f0e-1d7a-4a4b-9a55-4a1f5c2f9001" }, source_file_url: null, electronic_billing_address: null }, reconciled: false },
-      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, url: "https://app.pennylane.com/api/external/v2/suppliers/2" }, archived_at: null, e_invoicing: null,
-        invoice_lines: { url: "https://app.pennylane.com/api/external/v2/supplier_invoices/9002/invoice_lines" } },
-      // Facture archivée dans Pennylane : jamais à payer (F-19).
-      { id: 9004, invoice_number: "PL-F-004", label: "Facture Boissons Démo - PL-F-004", date: iso(15), deadline: iso(-15), amount: "96.00", currency_amount_before_tax: "80.00", remaining_amount_with_tax: "96.00", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" }, archived_at: `${iso(2)}T10:00:00Z`, e_invoicing: null },
-    ] } };
-    return { status: 200, body: { has_more: false, next_cursor: null, items: [
-      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", public_file_url: "https://example.invalid/facture-9003.pdf", supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" }, archived_at: null, e_invoicing: null },
-    ] } };
+    if (!params.cursor)
+      return {
+        status: 200,
+        body: {
+          has_more: true,
+          next_cursor: "page2",
+          items: [
+            {
+              id: 9001,
+              invoice_number: "PL-F-001",
+              label: "Facture Primeurs Démo - PL-F-001",
+              date: iso(20),
+              deadline: iso(-10),
+              amount: "432.60",
+              currency_amount_before_tax: "410.05",
+              remaining_amount_with_tax: "432.60",
+              payment_status: "to_be_paid",
+              currency: "EUR",
+              supplier: { id: 1, url: "https://app.pennylane.com/api/external/v2/suppliers/1" },
+              public_file_url: "https://example.invalid/facture-9001.pdf",
+              archived_at: null,
+              e_invoicing: {
+                status: "waiting_for_validation",
+                reason: null,
+                flow: { id: "0b9c3f0e-1d7a-4a4b-9a55-4a1f5c2f9001" },
+                source_file_url: null,
+                electronic_billing_address: null,
+              },
+              reconciled: false,
+            },
+            {
+              id: 9002,
+              invoice_number: "PL-F-002",
+              label: "Facture Boucherie Démo - PL-F-002",
+              date: iso(40),
+              deadline: iso(10),
+              amount: "1250.00",
+              currency_amount_before_tax: "1000.00",
+              remaining_amount_with_tax: "0.00",
+              payment_status: "paid",
+              currency: "EUR",
+              supplier: { id: 2, url: "https://app.pennylane.com/api/external/v2/suppliers/2" },
+              archived_at: null,
+              e_invoicing: null,
+              invoice_lines: { url: "https://app.pennylane.com/api/external/v2/supplier_invoices/9002/invoice_lines" },
+            },
+            // Facture archivée dans Pennylane : jamais à payer (F-19).
+            {
+              id: 9004,
+              invoice_number: "PL-F-004",
+              label: "Facture Boissons Démo - PL-F-004",
+              date: iso(15),
+              deadline: iso(-15),
+              amount: "96.00",
+              currency_amount_before_tax: "80.00",
+              remaining_amount_with_tax: "96.00",
+              payment_status: "to_be_paid",
+              currency: "EUR",
+              supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" },
+              archived_at: `${iso(2)}T10:00:00Z`,
+              e_invoicing: null,
+            },
+          ],
+        },
+      };
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 9003,
+            invoice_number: "PL-F-003",
+            label: "Facture Boissons Démo - PL-F-003",
+            date: iso(5),
+            deadline: iso(-25),
+            amount: "318.40",
+            currency_amount_before_tax: "265.33",
+            remaining_amount_with_tax: "318.40",
+            payment_status: "upcoming",
+            currency: "EUR",
+            public_file_url: "https://example.invalid/facture-9003.pdf",
+            supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" },
+            archived_at: null,
+            e_invoicing: null,
+          },
+        ],
+      },
+    };
   }
   // Lignes telles que documentées (lu le 15/12/2026) : ni quantité ni prix unitaire ; ALTAIR les lit dans le PDF.
-  if (path === "/supplier_invoices/9001/invoice_lines") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 1, label: "Tomates grappe cat. 1", description: null, amount: "30.60", currency_amount: "30.60", currency_amount_before_tax: "29.00", currency_tax: "1.60", tax: "1.60", vat_rate: "FR_55", ledger_account: { id: 601, number: "601000", url: "" }, imputation_dates: null, performance_period: null },
-    { id: 2, label: "Salade batavia", description: null, amount: "12.03", currency_amount: "12.03", currency_amount_before_tax: "11.40", currency_tax: "0.63", tax: "0.63", vat_rate: "FR_55", ledger_account: { id: 601, number: "601000", url: "" }, imputation_dates: null, performance_period: null },
-  ] } };
+  if (path === "/supplier_invoices/9001/invoice_lines")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 1,
+            label: "Tomates grappe cat. 1",
+            description: null,
+            amount: "30.60",
+            currency_amount: "30.60",
+            currency_amount_before_tax: "29.00",
+            currency_tax: "1.60",
+            tax: "1.60",
+            vat_rate: "FR_55",
+            ledger_account: { id: 601, number: "601000", url: "" },
+            imputation_dates: null,
+            performance_period: null,
+          },
+          {
+            id: 2,
+            label: "Salade batavia",
+            description: null,
+            amount: "12.03",
+            currency_amount: "12.03",
+            currency_amount_before_tax: "11.40",
+            currency_tax: "0.63",
+            tax: "0.63",
+            vat_rate: "FR_55",
+            ledger_account: { id: 601, number: "601000", url: "" },
+            imputation_dates: null,
+            performance_period: null,
+          },
+        ],
+      },
+    };
   if (/^\/suppliers\/\d+$/.test(path)) {
     const names: Record<string, string> = { "1": "Primeurs Démo", "2": "Boucherie Démo", "3": "Boissons Démo" };
     const id = path.split("/")[2]!;
-    return names[id] ? { status: 200, body: { id: Number(id), name: names[id], establishment_no: null, reg_no: null, emails: [] } } : { status: 404, body: {} };
+    return names[id]
+      ? { status: 200, body: { id: Number(id), name: names[id], establishment_no: null, reg_no: null, emails: [] } }
+      : { status: 404, body: {} };
   }
-  if (/^\/supplier_invoices\/\d+\/invoice_lines$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
+  if (/^\/supplier_invoices\/\d+\/invoice_lines$/.test(path))
+    return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
   // Catégories (forme documentée le 01/12/2026) : Food 100 % ; Food 70 % + Non catégorisé 30 % ; Beverage.
-  if (path === "/supplier_invoices/9001/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 501, label: "Food", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
-  if (path === "/supplier_invoices/9002/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 501, label: "Food", weight: "0.7", category_group: { id: 50 }, analytical_code: null, ledger_account: null },
-    { id: 500, label: "Non catégorisé", weight: "0.3", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
-  if (path === "/supplier_invoices/9003/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 502, label: "Beverage", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  if (path === "/supplier_invoices/9001/categories")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 501,
+            label: "Food",
+            weight: "1",
+            category_group: { id: 50 },
+            analytical_code: null,
+            ledger_account: null,
+          },
+        ],
+      },
+    };
+  if (path === "/supplier_invoices/9002/categories")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 501,
+            label: "Food",
+            weight: "0.7",
+            category_group: { id: 50 },
+            analytical_code: null,
+            ledger_account: null,
+          },
+          {
+            id: 500,
+            label: "Non catégorisé",
+            weight: "0.3",
+            category_group: { id: 50 },
+            analytical_code: null,
+            ledger_account: null,
+          },
+        ],
+      },
+    };
+  if (path === "/supplier_invoices/9003/categories")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 502,
+            label: "Beverage",
+            weight: "1",
+            category_group: { id: 50 },
+            analytical_code: null,
+            ledger_account: null,
+          },
+        ],
+      },
+    };
   // Paiements, rapprochements, balance et exercices (formes lues le 14/12/2026 sur la référence officielle).
-  if (/^\/supplier_invoices\/\d+\/payments$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: path.includes("9002")
-    ? [{ id: 801, label: "Virement Boucherie Démo", currency: "EUR", currency_amount: "1250.00", status: "found", created_at: `${iso(30)}T09:00:00Z`, updated_at: `${iso(30)}T09:00:00Z` }] : [] } };
-  if (/^\/supplier_invoices\/\d+\/matched_transactions$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: path.includes("9002")
-    ? [{ id: 5002, label: "PRLV SEPA BOUCHERIE DEMO", date: iso(8), amount: "-1250.00", currency: "EUR", currency_amount: "-1250.00" }] : [] } };
+  if (/^\/supplier_invoices\/\d+\/payments$/.test(path))
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: path.includes("9002")
+          ? [
+              {
+                id: 801,
+                label: "Virement Boucherie Démo",
+                currency: "EUR",
+                currency_amount: "1250.00",
+                status: "found",
+                created_at: `${iso(30)}T09:00:00Z`,
+                updated_at: `${iso(30)}T09:00:00Z`,
+              },
+            ]
+          : [],
+      },
+    };
+  if (/^\/supplier_invoices\/\d+\/matched_transactions$/.test(path))
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: path.includes("9002")
+          ? [
+              {
+                id: 5002,
+                label: "PRLV SEPA BOUCHERIE DEMO",
+                date: iso(8),
+                amount: "-1250.00",
+                currency: "EUR",
+                currency_amount: "-1250.00",
+              },
+            ]
+          : [],
+      },
+    };
   if (path === "/trial_balance") {
     // Années précédentes un peu plus basses (démo) : chaque montant × 0,92 par année d'écart, en centimes entiers.
-    const back = Math.max(0, now.getUTCFullYear() - Number((params.period_start ?? "").slice(0, 4) || now.getUTCFullYear()));
-    const scale = (v: string) => (back ? new D(v).times(new D("0.92").pow(back)).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : v);
+    const back = Math.max(
+      0,
+      now.getUTCFullYear() - Number((params.period_start ?? "").slice(0, 4) || now.getUTCFullYear()),
+    );
+    const scale = (v: string) =>
+      back ? new D(v).times(new D("0.92").pow(back)).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : v;
     const items: { number: string; formatted_number: string; label: string; debits: string; credits: string }[] = [
-    { number: "601000", formatted_number: "601000", label: "Achats de matières premières", debits: "18450.00", credits: "0.00" },
-    { number: "607000", formatted_number: "607000", label: "Achats de marchandises (boissons)", debits: "4120.00", credits: "0.00" },
-    { number: "613200", formatted_number: "613200", label: "Locations immobilières", debits: "6200.00", credits: "0.00" },
-    { number: "606100", formatted_number: "606100", label: "Fournitures non stockables (énergie)", debits: "1830.00", credits: "0.00" },
-    { number: "622600", formatted_number: "622600", label: "Honoraires", debits: "900.00", credits: "0.00" },
-    { number: "635110", formatted_number: "635110", label: "Cotisation foncière des entreprises", debits: "410.00", credits: "0.00" },
-    { number: "641000", formatted_number: "641000", label: "Rémunérations du personnel", debits: "15800.00", credits: "0.00" },
-    { number: "645100", formatted_number: "645100", label: "Cotisations à l'URSSAF", debits: "4950.00", credits: "0.00" },
-    { number: "661160", formatted_number: "661160", label: "Intérêts des emprunts", debits: "320.00", credits: "0.00" },
-    { number: "706000", formatted_number: "706000", label: "Prestations de services (restauration)", debits: "0.00", credits: "52300.00" },
-    { number: "707000", formatted_number: "707000", label: "Ventes de marchandises (boissons)", debits: "0.00", credits: "13100.00" },
-    { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48700.00" } ];
-    return { status: 200, body: { has_more: false, next_cursor: null, items: items.map((x) => ({ ...x, debits: scale(x.debits), credits: scale(x.credits) })) } };
+      {
+        number: "601000",
+        formatted_number: "601000",
+        label: "Achats de matières premières",
+        debits: "18450.00",
+        credits: "0.00",
+      },
+      {
+        number: "607000",
+        formatted_number: "607000",
+        label: "Achats de marchandises (boissons)",
+        debits: "4120.00",
+        credits: "0.00",
+      },
+      {
+        number: "613200",
+        formatted_number: "613200",
+        label: "Locations immobilières",
+        debits: "6200.00",
+        credits: "0.00",
+      },
+      {
+        number: "606100",
+        formatted_number: "606100",
+        label: "Fournitures non stockables (énergie)",
+        debits: "1830.00",
+        credits: "0.00",
+      },
+      { number: "622600", formatted_number: "622600", label: "Honoraires", debits: "900.00", credits: "0.00" },
+      {
+        number: "635110",
+        formatted_number: "635110",
+        label: "Cotisation foncière des entreprises",
+        debits: "410.00",
+        credits: "0.00",
+      },
+      {
+        number: "641000",
+        formatted_number: "641000",
+        label: "Rémunérations du personnel",
+        debits: "15800.00",
+        credits: "0.00",
+      },
+      {
+        number: "645100",
+        formatted_number: "645100",
+        label: "Cotisations à l'URSSAF",
+        debits: "4950.00",
+        credits: "0.00",
+      },
+      {
+        number: "661160",
+        formatted_number: "661160",
+        label: "Intérêts des emprunts",
+        debits: "320.00",
+        credits: "0.00",
+      },
+      {
+        number: "706000",
+        formatted_number: "706000",
+        label: "Prestations de services (restauration)",
+        debits: "0.00",
+        credits: "52300.00",
+      },
+      {
+        number: "707000",
+        formatted_number: "707000",
+        label: "Ventes de marchandises (boissons)",
+        debits: "0.00",
+        credits: "13100.00",
+      },
+      { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48700.00" },
+    ];
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: items.map((x) => ({ ...x, debits: scale(x.debits), credits: scale(x.credits) })),
+      },
+    };
   }
-  if (path === "/fiscal_years") return { status: 200, body: { has_more: false, next_cursor: null, items: [{ id: 1, start: `${now.getUTCFullYear()}-01-01`, finish: `${now.getUTCFullYear()}-12-31`, status: "open" }] } };
-  if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", currency_amount_before_tax: "2000.00", remaining_amount_with_tax: "2400.00", status: "upcoming", paid: false, currency: "EUR", customer: { id: 1 } },
-  ] } };
-  if (path === "/transactions") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 5001, date: iso(3), label: "REMISE CARTE CB DEMO", amount: "1845.30", bank_account: { id: 31 }, categories: [] },
-    { id: 5002, date: iso(8), label: "PRLV SEPA BOUCHERIE DEMO", amount: "-1250.00", bank_account: { id: 31 }, supplier: { id: 2 }, categories: [] },
-    { id: 5003, date: iso(10), label: "PRLV URSSAF", amount: "-2310.00", bank_account: { id: 31 }, categories: [{ id: 1, label: "Charges sociales" }] },
-    { id: 5004, date: iso(12), label: "VIR LOYER SCI DEMO", amount: "-3200.00", bank_account: { id: 31 }, categories: [] },
-  ] } };
-  if (path === "/bank_accounts") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 31, name: "Compte courant démo", currency: "EUR", balance: "18450.25" },
-  ] } };
+  if (path === "/fiscal_years")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, start: `${now.getUTCFullYear()}-01-01`, finish: `${now.getUTCFullYear()}-12-31`, status: "open" },
+        ],
+      },
+    };
+  if (path === "/customer_invoices")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 7001,
+            invoice_number: "PL-C-001",
+            label: "Privatisation démo",
+            date: iso(12),
+            deadline: iso(-18),
+            amount: "2400.00",
+            currency_amount_before_tax: "2000.00",
+            remaining_amount_with_tax: "2400.00",
+            status: "upcoming",
+            paid: false,
+            currency: "EUR",
+            customer: { id: 1 },
+          },
+        ],
+      },
+    };
+  if (path === "/transactions")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          {
+            id: 5001,
+            date: iso(3),
+            label: "REMISE CARTE CB DEMO",
+            amount: "1845.30",
+            bank_account: { id: 31 },
+            categories: [],
+          },
+          {
+            id: 5002,
+            date: iso(8),
+            label: "PRLV SEPA BOUCHERIE DEMO",
+            amount: "-1250.00",
+            bank_account: { id: 31 },
+            supplier: { id: 2 },
+            categories: [],
+          },
+          {
+            id: 5003,
+            date: iso(10),
+            label: "PRLV URSSAF",
+            amount: "-2310.00",
+            bank_account: { id: 31 },
+            categories: [{ id: 1, label: "Charges sociales" }],
+          },
+          {
+            id: 5004,
+            date: iso(12),
+            label: "VIR LOYER SCI DEMO",
+            amount: "-3200.00",
+            bank_account: { id: 31 },
+            categories: [],
+          },
+        ],
+      },
+    };
+  if (path === "/bank_accounts")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [{ id: 31, name: "Compte courant démo", currency: "EUR", balance: "18450.25" }],
+      },
+    };
   return { status: 404, body: {} };
 }
 
@@ -309,13 +829,28 @@ function defaultFetcher(): Fetcher {
     return async (url, init) => {
       const u = new URL(url);
       // Écriture (lot 6) en mode fictif : jamais de réseau, acceptée telle quelle.
-      if (init.method === "PUT") return { status: /\/payment_status$/.test(u.pathname) ? 204 : 200, headers: { get: () => null }, text: async () => (/\/payment_status$/.test(u.pathname) ? "" : "{}") };
-      const { status, body } = mockBody(u.pathname.replace(/^.*\/api\/external\/v2/, ""), init.headers.Authorization!.replace(/^Bearer /, ""), Object.fromEntries(u.searchParams));
+      if (init.method === "PUT")
+        return {
+          status: /\/payment_status$/.test(u.pathname) ? 204 : 200,
+          headers: { get: () => null },
+          text: async () => (/\/payment_status$/.test(u.pathname) ? "" : "{}"),
+        };
+      const { status, body } = mockBody(
+        u.pathname.replace(/^.*\/api\/external\/v2/, ""),
+        init.headers.Authorization!.replace(/^Bearer /, ""),
+        Object.fromEntries(u.searchParams),
+      );
       return { status, headers: { get: () => null }, text: async () => JSON.stringify(body) };
     };
   }
   return async (url, init) => {
-    const r = await fetch(url, { method: init.method ?? "GET", headers: init.headers, ...(init.body ? { body: init.body } : {}), signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    const r = await fetch(url, {
+      method: init.method ?? "GET",
+      headers: init.headers,
+      ...(init.body ? { body: init.body } : {}),
+      signal: AbortSignal.timeout(20_000),
+      cache: "no-store",
+    });
     return { status: r.status, headers: r.headers, text: () => r.text() };
   };
 }
@@ -323,10 +858,21 @@ function defaultFetcher(): Fetcher {
 /** F-27 : on ne télécharge une pièce que depuis une adresse https publique (jamais une IP, localhost ou un réseau interne). */
 export function safeFileUrl(url: string): boolean {
   let u: URL;
-  try { u = new URL(url); } catch { return false; }
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
   if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
   const h = u.hostname.toLowerCase();
-  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || !h.includes(".")) return false;
+  if (
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h.endsWith(".local") ||
+    h.endsWith(".internal") ||
+    !h.includes(".")
+  )
+    return false;
   if (/^\d+(\.\d+){3}$/.test(h) || h.startsWith("[") || h.includes(":")) return false;
   return true;
 }

@@ -6,14 +6,24 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { emailCreditRequest } from "@/lib/services/credit-auto";
-import { CreditRequestError, addCreditPhoto, closeCreditRequest, removeCreditPhoto, createCreditRequest, markCreditRequestSent, type CreditRequestInput } from "@/lib/services/credit-requests";
+import { emailCreditRequest } from "@/lib/services/finance/credit-auto";
+import {
+  CreditRequestError,
+  addCreditPhoto,
+  closeCreditRequest,
+  removeCreditPhoto,
+  createCreditRequest,
+  markCreditRequestSent,
+  type CreditRequestInput,
+} from "@/lib/services/finance/credit-requests";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
 
 function toError(e: unknown): CreditState {
-  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CreditRequestError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ZodError)
+    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof CreditRequestError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[demandes d'avoir]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -22,9 +32,17 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function createCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
   const s = await requirePage("purchases.manage");
   let payload: CreditRequestInput;
-  try { payload = JSON.parse(str(f, "payload")) as CreditRequestInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
+  try {
+    payload = JSON.parse(str(f, "payload")) as CreditRequestInput;
+  } catch {
+    return { status: "error", message: "Formulaire illisible : rechargez la page." };
+  }
   let id: string;
-  try { id = (await createCreditRequest(s.ctx, payload)).id; } catch (e) { return toError(e); }
+  try {
+    id = (await createCreditRequest(s.ctx, payload)).id;
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/achats", "layout");
   redirect(`/achats/avoirs/${id}?ok=creee`);
 }
@@ -40,7 +58,11 @@ export async function markCreditSentAction(f: FormData): Promise<void> {
 export async function closeCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
   const s = await requirePage("purchases.manage");
   const outcome = str(f, "outcome") === "refused" ? "refused" : "cancelled";
-  try { await closeCreditRequest(s.ctx, str(f, "id"), outcome, str(f, "reason")); } catch (e) { return toError(e); }
+  try {
+    await closeCreditRequest(s.ctx, str(f, "id"), outcome, str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/achats", "layout");
   return { status: "success", message: outcome === "refused" ? "Refus enregistré." : "Demande annulée." };
 }
@@ -50,7 +72,11 @@ export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promis
   const id = str(f, "id");
   const file = f.get("photo");
   if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
-  try { await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer())); } catch (e) { return toError(e); }
+  try {
+    await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath(`/achats/avoirs/${id}`);
   return { status: "success", message: "Photo ajoutée à la demande." };
 }

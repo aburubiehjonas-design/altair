@@ -6,17 +6,17 @@ import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { familyKey, productImage } from "@/lib/purchasing/product-images";
 import { ArrowLeft, ArrowRight, Pencil, Search, Upload } from "lucide-react";
-import { listFamilyIcons } from "@/lib/services/platform-family-icons";
-import { listFamilySettings } from "@/lib/services/purchase-families";
+import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
+import { listFamilySettings } from "@/lib/services/purchasing/purchase-families";
 import { familyVisual, orderFamilies } from "@/lib/purchasing/family-settings";
 import { ShowAllLink } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listAllOffers } from "@/lib/services/supplier-offers";
-import { listSuppliers } from "@/lib/services/purchases";
-import { suppliersWithLogo } from "@/lib/services/supplier-directory";
-import { itemDisplayPhotos } from "@/lib/services/product-photo-library";
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
+import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
@@ -24,7 +24,7 @@ import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components
 import { ActionForm } from "@/components/ui/action-form";
 import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction } from "../actions";
 import { MercurialeFiltersForm } from "./filters-form";
-import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform-catalog";
+import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
@@ -41,12 +41,23 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
  * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
  * v0.357 : un clic sur un produit ou une référence ouvre la fiche produit complète (/stocks/produits/[id]), où tout se modifie.
  */
-export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }> }) {
+export default async function MercurialesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }>;
+}) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim();
-  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemDisplayPhotos(s.ctx), listFamilyIcons(), listFamilySettings(s.ctx)]);
+  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([
+    listAllOffers(s.ctx),
+    listSuppliers(s.ctx),
+    suppliersWithLogo(s.ctx),
+    itemDisplayPhotos(s.ctx),
+    listFamilyIcons(),
+    listFamilySettings(s.ctx),
+  ]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
@@ -54,22 +65,48 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const canEditCategories = canImport || canDelete;
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
-  const matching = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
-    && (!q || searchRank(o.itemName, `${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`, q) !== null))
+  const matching = offers
+    .filter(
+      (o) =>
+        (!sp.fournisseur || o.offer.supplierId === sp.fournisseur) &&
+        (!q ||
+          searchRank(
+            o.itemName,
+            `${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`,
+            q,
+          ) !== null),
+    )
     // Recherche par début de mot, comme Commander ; les produits dont le nom commence par la saisie d'abord.
-    .sort((a, b) => (q ? searchRank(a.itemName, null, q) === 0 ? 0 : 1 : 0) - (q ? searchRank(b.itemName, null, q) === 0 ? 0 : 1 : 0));
+    .sort(
+      (a, b) =>
+        (q ? (searchRank(a.itemName, null, q) === 0 ? 0 : 1) : 0) -
+        (q ? (searchRank(b.itemName, null, q) === 0 ? 0 : 1) : 0),
+    );
   // Catégories (v0.257) : les familles des produits, comme dans Commander ; « Autres » pour ceux qui n'en ont pas.
   const famOf = (f: string | null) => f ?? "Autres";
   const famCount = new Map<string, Set<string>>();
-  for (const r of matching) { const k = famOf(r.family); const set = famCount.get(k) ?? new Set<string>(); set.add(view === "produits" ? r.offer.itemId : r.offer.id); famCount.set(k, set); }
+  for (const r of matching) {
+    const k = famOf(r.family);
+    const set = famCount.get(k) ?? new Set<string>();
+    set.add(view === "produits" ? r.offer.itemId : r.offer.id);
+    famCount.set(k, set);
+  }
   // Ordre choisi par le restaurant (v0.356), puis alphabétique ; « Autres » toujours à la fin.
   const families = orderFamilies([...famCount.keys()], familySettings);
   const famille = sp.famille && famCount.has(sp.famille) ? sp.famille : null;
   const rows = famille ? matching.filter((r) => famOf(r.family) === famille) : matching;
   const byItem = new Map<string, typeof rows>();
-  for (const r of rows) { const l = byItem.get(r.offer.itemId); if (l) l.push(r); else byItem.set(r.offer.itemId, [r]); }
+  for (const r of rows) {
+    const l = byItem.get(r.offer.itemId);
+    if (l) l.push(r);
+    else byItem.set(r.offer.itemId, [r]);
+  }
   const products = [...byItem.values()].map((list) => {
-    const sorted = [...list].sort((a, b) => Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt) || (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1));
+    const sorted = [...list].sort(
+      (a, b) =>
+        Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt) ||
+        (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1),
+    );
     return { best: sorted[0]!, count: list.length, hidden: list.filter((x) => x.offer.hiddenAt).length };
   });
   const total = view === "produits" ? products.length : rows.length;
@@ -80,8 +117,14 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const pageProducts = showAll ? products : products.slice((current - 1) * PAGE, current * PAGE);
   const pageRows = showAll ? rows : rows.slice((current - 1) * PAGE, current * PAGE);
   // Masquer par restaurant (v0.262) : pour un prix venu de la Base Achats, l'administration choisit les restaurants concernés.
-  const baseIds = view === "references" && canDelete ? pageRows.map((r) => r.offer.platformOfferId).filter((x): x is string => !!x) : [];
-  const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await offerHiddenRestaurants(s.user.id, baseIds) : null;
+  const baseIds =
+    view === "references" && canDelete
+      ? pageRows.map((r) => r.offer.platformOfferId).filter((x): x is string => !!x)
+      : [];
+  const perRestaurant =
+    baseIds.length && (await platformPurchasingRole(s.user.id))
+      ? await offerHiddenRestaurants(s.user.id, baseIds)
+      : null;
   const link = (o: { vue?: string; famille?: string | null; page?: number | "tout" }) => {
     const u = new URLSearchParams();
     const v = o.vue ?? view;
@@ -98,121 +141,419 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   // Actions en lot (v0.425) : onglet Références, pour qui peut masquer/supprimer ou ranger les produits.
   const bulk = view === "references" && (canDelete || canEditCategories);
   const famByKey = new Map<string, string>();
-  for (const f of [...Object.values(familySettings).map((x) => x.family), ...offers.map((o) => o.family)]) if (f && !famByKey.has(familyKey(f))) famByKey.set(familyKey(f), f);
+  for (const f of [...Object.values(familySettings).map((x) => x.family), ...offers.map((o) => o.family)])
+    if (f && !famByKey.has(familyKey(f))) famByKey.set(familyKey(f), f);
   const bulkFamilies = orderFamilies([...famByKey.values()], familySettings).filter((f) => f !== "Autres");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
-        actions={(canImport || offers.length > 0) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {/* v0.351 : un seul bouton « Exporter » (fournisseur, catégorie ou tout ; Excel, CSV ou PDF). */}
-            {offers.length > 0 && <MercurialeExport view={view} q={sp.q?.trim() || null} supplierId={chosen?.id ?? null} family={famille}
-              suppliers={suppliers.filter((x) => offers.some((o) => o.offer.supplierId === x.id)).map((x) => ({ id: x.id, name: x.name }))}
-              families={[...new Set(offers.map((o) => familyOf(o.family)))].sort((a, b) => (a === "Autres" ? 1 : 0) - (b === "Autres" ? 1 : 0) || a.localeCompare(b, "fr"))} />}
-            {canImport && <>
-            {/* v0.336 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
-            <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
-            {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
-            <Link href="/achats/mercuriales/photos" className={buttonClass("secondary", "sm") + " h-10"} data-photo-lot-link>Photos en lot</Link>
-            {/* Importer (Jonas, 13/12/2026) : Excel, photo ou PDF, fournisseur choisi ou reconnu tout seul. */}
-            {suppliers.length ? (
-              <Link href={`/achats/mercuriales/importer${chosen ? `?fournisseur=${chosen.id}` : ""}`} className={buttonClass("primary", "sm") + " h-10"} data-mercuriale-import><Upload className="h-4 w-4" /> Importer</Link>
-            ) : <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}>Créer un fournisseur</Link>}
-            </>}
-          </div>
-        ) : undefined} />
-      <StatusTabs label="Vue" active={view} items={[
-        { key: "produits", label: "Produits", count: byItem.size, href: href("produits") },
-        { key: "references", label: "Références fournisseurs", count: rows.length, href: href("references") },
-      ]} />
+      <PageHeader
+        eyebrow="ALTAIR Achats"
+        title="Mercuriales"
+        actions={
+          canImport || offers.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* v0.351 : un seul bouton « Exporter » (fournisseur, catégorie ou tout ; Excel, CSV ou PDF). */}
+              {offers.length > 0 && (
+                <MercurialeExport
+                  view={view}
+                  q={sp.q?.trim() || null}
+                  supplierId={chosen?.id ?? null}
+                  family={famille}
+                  suppliers={suppliers
+                    .filter((x) => offers.some((o) => o.offer.supplierId === x.id))
+                    .map((x) => ({ id: x.id, name: x.name }))}
+                  families={[...new Set(offers.map((o) => familyOf(o.family)))].sort(
+                    (a, b) => (a === "Autres" ? 1 : 0) - (b === "Autres" ? 1 : 0) || a.localeCompare(b, "fr"),
+                  )}
+                />
+              )}
+              {canImport && (
+                <>
+                  {/* v0.336 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
+                  <Link
+                    href="/stocks/produits/nouveau"
+                    className={buttonClass("secondary", "sm") + " h-10"}
+                    data-new-product
+                  >
+                    Nouveau produit
+                  </Link>
+                  {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
+                  <Link
+                    href="/achats/mercuriales/photos"
+                    className={buttonClass("secondary", "sm") + " h-10"}
+                    data-photo-lot-link
+                  >
+                    Photos en lot
+                  </Link>
+                  {/* Importer (Jonas, 13/12/2026) : Excel, photo ou PDF, fournisseur choisi ou reconnu tout seul. */}
+                  {suppliers.length ? (
+                    <Link
+                      href={`/achats/mercuriales/importer${chosen ? `?fournisseur=${chosen.id}` : ""}`}
+                      className={buttonClass("primary", "sm") + " h-10"}
+                      data-mercuriale-import
+                    >
+                      <Upload className="h-4 w-4" /> Importer
+                    </Link>
+                  ) : (
+                    <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}>
+                      Créer un fournisseur
+                    </Link>
+                  )}
+                </>
+              )}
+            </div>
+          ) : undefined
+        }
+      />
+      <StatusTabs
+        label="Vue"
+        active={view}
+        items={[
+          { key: "produits", label: "Produits", count: byItem.size, href: href("produits") },
+          { key: "references", label: "Références fournisseurs", count: rows.length, href: href("references") },
+        ]}
+      />
       <MercurialeFiltersForm>
         {view === "references" && <input type="hidden" name="vue" value="references" />}
         {famille && <input type="hidden" name="famille" value={famille} />}
-        <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-meta" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+        <Select
+          name="fournisseur"
+          defaultValue={sp.fournisseur ?? ""}
+          className="h-11 text-meta"
+          aria-label="Fournisseur"
+        >
+          <option value="">Tous les fournisseurs</option>
+          {suppliers.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </Select>
         <label className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <span className="sr-only">Produit, référence, fournisseur</span>
-          <LiveSearchInput label="Produit, référence, fournisseur" placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+          <LiveSearchInput
+            label="Produit, référence, fournisseur"
+            placeholder="Produit, référence, fournisseur…"
+            className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted"
+          />
         </label>
       </MercurialeFiltersForm>
       {!chosen && canDelete && offers.length > 0 && (
-        <p className="mb-4 text-xs text-muted" data-mercuriale-delete-hint>Pour supprimer toute la mercuriale d&apos;un fournisseur, choisissez-le dans la liste ci-dessus (ou ouvrez sa fiche).</p>
+        <p className="mb-4 text-xs text-muted" data-mercuriale-delete-hint>
+          Pour supprimer toute la mercuriale d&apos;un fournisseur, choisissez-le dans la liste ci-dessus (ou ouvrez sa
+          fiche).
+        </p>
       )}
       {chosen && canDelete && chosenCount > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm" data-mercuriale-delete>
-          <span>Mercuriale de <strong>{chosen.name}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.</span>
-          <ActionForm action={archiveSupplierOffersAction} submit="Supprimer toute la mercuriale" hidden={{ supplierId: chosen.id }} buttonClass="text-sm font-semibold text-danger hover:underline"
-            confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`} className="space-y-0" />
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm"
+          data-mercuriale-delete
+        >
+          <span>
+            Mercuriale de <strong>{chosen.name}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.
+          </span>
+          <ActionForm
+            action={archiveSupplierOffersAction}
+            submit="Supprimer toute la mercuriale"
+            hidden={{ supplierId: chosen.id }}
+            buttonClass="text-sm font-semibold text-danger hover:underline"
+            confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
+            className="space-y-0"
+          />
         </div>
       )}
       {(families.length > 1 || canEditCategories) && (
-        <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
+        <nav
+          aria-label="Catégories"
+          className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1"
+          data-mercuriale-families
+        >
           {/* v0.356 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
           {/* v0.419 : bouton nommé « Catégories », visible même avec une seule catégorie (ou aucune) et pour qui gère les achats. */}
           {canEditCategories && (
-            <Link href="/achats/mercuriales/categories" title="Ajouter, déplacer, renommer, supprimer les catégories, changer leur icône ou image" data-edit-categories
-              className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"><Pencil className="h-4 w-4 text-muted" aria-hidden />Catégories</Link>
+            <Link
+              href="/achats/mercuriales/categories"
+              title="Ajouter, déplacer, renommer, supprimer les catégories, changer leur icône ou image"
+              data-edit-categories
+              className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"
+            >
+              <Pencil className="h-4 w-4 text-muted" aria-hidden />
+              Catégories
+            </Link>
           )}
-          {[{ key: null as string | null, label: "Toutes", count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length },
-            ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
-            <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
-              className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-sm font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
-              {c.key && c.key !== "Autres" && <ProductThumb src={familyVisual(c.key, familySettings, familyIcons)} size="sm" />}{c.label}
-              <span className={cn("num rounded-full px-2 py-0.5 text-xs", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
+          {[
+            {
+              key: null as string | null,
+              label: "Toutes",
+              count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length,
+            },
+            ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size })),
+          ].map((c) => (
+            <Link
+              key={c.label}
+              href={link({ famille: c.key })}
+              aria-current={famille === c.key ? "page" : undefined}
+              className={cn(
+                "flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-sm font-semibold",
+                c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4",
+                famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface",
+              )}
+            >
+              {c.key && c.key !== "Autres" && (
+                <ProductThumb src={familyVisual(c.key, familySettings, familyIcons)} size="sm" />
+              )}
+              {c.label}
+              <span
+                className={cn(
+                  "num rounded-full px-2 py-0.5 text-xs",
+                  famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted",
+                )}
+              >
+                {c.count}
+              </span>
             </Link>
           ))}
         </nav>
       )}
-      {!rows.length ? <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l&apos;unité.</EmptyState> : (
-        <MaybeBulk on={bulk} pageIds={pageRows.map((r) => r.offer.id)} allIds={rows.map((r) => r.offer.id)} families={bulkFamilies}
-          categories={PRODUCT_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))} canHide={canDelete} canClassify={canEditCategories}>
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
-          <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="border-b border-border text-left text-xs text-muted">
-              {view === "produits"
-                ? <><th className="px-4 py-3 font-medium">Produit</th><th className="px-3 py-3 font-medium">Meilleur prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 text-right font-medium">Offres</th></>
-                : <><OfferCheckHead /><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Masquer ou supprimer</span></th>}</>}
-            </tr></thead>
-            <tbody>
-              {view === "produits" ? pageProducts.map(({ best: r, count, hidden }) => (
-                <tr key={r.offer.itemId} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/stocks/produits/${r.offer.itemId}`} className="font-semibold hover:text-accent" data-product-link>{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
-                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
-                  <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
-                  <td className="num px-3 py-3 text-right">{count > 1
-                    ? <Link href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`} title="Voir les offres, masquer la plus chère dans Commandes" data-offers-link><Badge tone="info">{count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}</Badge></Link>
-                    : <span className="text-muted">1</span>}</td>
+      {!rows.length ? (
+        <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>
+          Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et
+          compare les prix au kg, au litre ou à l&apos;unité.
+        </EmptyState>
+      ) : (
+        <MaybeBulk
+          on={bulk}
+          pageIds={pageRows.map((r) => r.offer.id)}
+          allIds={rows.map((r) => r.offer.id)}
+          families={bulkFamilies}
+          categories={PRODUCT_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))}
+          canHide={canDelete}
+          canClassify={canEditCategories}
+        >
+          <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted">
+                  {view === "produits" ? (
+                    <>
+                      <th className="px-4 py-3 font-medium">Produit</th>
+                      <th className="px-3 py-3 font-medium">Meilleur prix HT</th>
+                      <th className="px-3 py-3 font-medium">Fournisseur</th>
+                      <th className="px-3 py-3 text-right font-medium">Offres</th>
+                    </>
+                  ) : (
+                    <>
+                      <OfferCheckHead />
+                      <th className="px-4 py-3 font-medium">Référence fournisseur</th>
+                      <th className="px-3 py-3 font-medium">Prix HT</th>
+                      <th className="px-3 py-3 font-medium">Fournisseur</th>
+                      <th className="px-3 py-3 font-medium">Conditionnement</th>
+                      <th className="px-3 py-3 font-medium">Mise à jour</th>
+                      {canDelete && (
+                        <th className="px-3 py-3">
+                          <span className="sr-only">Masquer ou supprimer</span>
+                        </th>
+                      )}
+                    </>
+                  )}
                 </tr>
-              )) : pageRows.map((r) => (
-                <tr key={r.offer.id} className="border-b border-border last:border-0">
-                  <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
-                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`} className="font-medium hover:text-accent" data-offer-link>{r.offer.label ?? r.itemName}</Link><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></span></span></td>
-                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
-                  <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
-                  <td className="num px-3 py-3 text-xs">1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</td>
-                  <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}{r.offer.hiddenAt && <p data-offer-hidden><Badge tone="warning">Masqué dans Commandes</Badge></p>}</td>
-                  {canDelete && <td className="px-3 py-3 text-right"><div className="flex items-center justify-end gap-3">
-                    {perRestaurant && r.offer.platformOfferId
-                      ? <OfferHiddenRestaurants offerId={r.offer.platformOfferId} clients={perRestaurant.clients} hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []} label={r.offer.label ?? r.itemName} />
-                      : <ActionForm action={setOfferHiddenAction} submit={r.offer.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />}
-                    <ActionForm action={archiveOfferAction} submit="Supprimer" hidden={{ id: r.offer.id }} buttonClass="text-xs font-medium text-danger hover:underline" confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`} className="space-y-0" />
-                  </div></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {view === "produits"
+                  ? pageProducts.map(({ best: r, count, hidden }) => (
+                      <tr key={r.offer.itemId} className="border-b border-border last:border-0">
+                        <td className="px-4 py-3">
+                          <span className="flex items-center gap-3">
+                            <ProductThumb
+                              src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
+                              size="md"
+                            />
+                            <span className="min-w-0">
+                              <Link
+                                href={`/stocks/produits/${r.offer.itemId}`}
+                                className="font-semibold hover:text-accent"
+                                data-product-link
+                              >
+                                {r.itemName}
+                              </Link>
+                              {r.family && <p className="text-xs text-muted">{r.family}</p>}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="num px-3 py-3">
+                          <span className="font-semibold">
+                            {r.normalized
+                              ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
+                              : "Donnée manquante"}
+                          </span>
+                          <p className="text-xs text-muted">
+                            {formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)}{" "}
+                            {r.offer.contentUnit}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="flex items-center gap-2">
+                            <SupplierAvatar
+                              id={r.offer.supplierId}
+                              name={r.supplierName}
+                              logo={logos.get(r.offer.supplierId) ?? null}
+                              size="sm"
+                            />
+                            {r.supplierName}
+                          </span>
+                        </td>
+                        <td className="num px-3 py-3 text-right">
+                          {count > 1 ? (
+                            <Link
+                              href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+                              title="Voir les offres, masquer la plus chère dans Commandes"
+                              data-offers-link
+                            >
+                              <Badge tone="info">
+                                {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+                              </Badge>
+                            </Link>
+                          ) : (
+                            <span className="text-muted">1</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  : pageRows.map((r) => (
+                      <tr key={r.offer.id} className="border-b border-border last:border-0">
+                        <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
+                        <td className="px-4 py-3">
+                          <span className="flex items-center gap-3">
+                            <ProductThumb
+                              src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
+                              size="md"
+                            />
+                            <span className="min-w-0">
+                              <Link
+                                href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`}
+                                className="font-medium hover:text-accent"
+                                data-offer-link
+                              >
+                                {r.offer.label ?? r.itemName}
+                              </Link>
+                              <p className="text-xs text-muted">
+                                {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
+                              </p>
+                            </span>
+                          </span>
+                        </td>
+                        <td className="num px-3 py-3">
+                          <span className="font-semibold">
+                            {r.normalized
+                              ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
+                              : "Donnée manquante"}
+                          </span>
+                          <p className="text-xs text-muted">
+                            {formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="flex items-center gap-2">
+                            <SupplierAvatar
+                              id={r.offer.supplierId}
+                              name={r.supplierName}
+                              logo={logos.get(r.offer.supplierId) ?? null}
+                              size="sm"
+                            />
+                            {r.supplierName}
+                          </span>
+                        </td>
+                        <td className="num px-3 py-3 text-xs">
+                          1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}
+                        </td>
+                        <td className="px-3 py-3 text-xs text-muted">
+                          {day(r.offer.priceDate)}
+                          {r.offer.hiddenAt && (
+                            <p data-offer-hidden>
+                              <Badge tone="warning">Masqué dans Commandes</Badge>
+                            </p>
+                          )}
+                        </td>
+                        {canDelete && (
+                          <td className="px-3 py-3 text-right">
+                            <div className="flex items-center justify-end gap-3">
+                              {perRestaurant && r.offer.platformOfferId ? (
+                                <OfferHiddenRestaurants
+                                  offerId={r.offer.platformOfferId}
+                                  clients={perRestaurant.clients}
+                                  hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []}
+                                  label={r.offer.label ?? r.itemName}
+                                />
+                              ) : (
+                                <ActionForm
+                                  action={setOfferHiddenAction}
+                                  submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
+                                  hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
+                                  buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
+                                  className="space-y-0"
+                                />
+                              )}
+                              <ActionForm
+                                action={archiveOfferAction}
+                                submit="Supprimer"
+                                hidden={{ id: r.offer.id }}
+                                buttonClass="text-xs font-medium text-danger hover:underline"
+                                confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                                className="space-y-0"
+                              />
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
         </MaybeBulk>
       )}
-      {pages > 1 && showAll && <nav aria-label="Pages" className="flex justify-center py-6" data-mercuriale-pages><ShowAllLink all={{ href: link({ page: "tout" }), active: true, pagedHref: link({}) }} /></nav>}
+      {pages > 1 && showAll && (
+        <nav aria-label="Pages" className="flex justify-center py-6" data-mercuriale-pages>
+          <ShowAllLink all={{ href: link({ page: "tout" }), active: true, pagedHref: link({}) }} />
+        </nav>
+      )}
       {pages > 1 && !showAll && (
         <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-3 py-6" data-mercuriale-pages>
-          {current > 1 ? <Link href={link({ page: current - 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</Link>
-            : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</span>}
-          <span className="num min-w-20 text-center text-body font-semibold" aria-current="page">{current} / {pages}</span>
+          {current > 1 ? (
+            <Link href={link({ page: current - 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>
+              <ArrowLeft className="h-5 w-5" aria-hidden />
+              Précédent
+            </Link>
+          ) : (
+            <span
+              className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"}
+              aria-disabled
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden />
+              Précédent
+            </span>
+          )}
+          <span className="num min-w-20 text-center text-body font-semibold" aria-current="page">
+            {current} / {pages}
+          </span>
           <ShowAllLink all={{ href: link({ page: "tout" }), active: false, pagedHref: link({}) }} />
-          {current < pages ? <Link href={link({ page: current + 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></Link>
-            : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></span>}
+          {current < pages ? (
+            <Link href={link({ page: current + 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>
+              Suivant
+              <ArrowRight className="h-5 w-5" aria-hidden />
+            </Link>
+          ) : (
+            <span
+              className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"}
+              aria-disabled
+            >
+              Suivant
+              <ArrowRight className="h-5 w-5" aria-hidden />
+            </span>
+          )}
         </nav>
       )}
     </>
@@ -220,6 +561,10 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
 }
 
 /** Le mode « Sélectionner » n'enveloppe la table que dans l'onglet Références. */
-function MaybeBulk({ on, children, ...p }: { on: boolean; children: ReactNode } & Omit<ComponentProps<typeof OfferBulkSelection>, "children">) {
+function MaybeBulk({
+  on,
+  children,
+  ...p
+}: { on: boolean; children: ReactNode } & Omit<ComponentProps<typeof OfferBulkSelection>, "children">) {
   return on ? <OfferBulkSelection {...p}>{children}</OfferBulkSelection> : <>{children}</>;
 }

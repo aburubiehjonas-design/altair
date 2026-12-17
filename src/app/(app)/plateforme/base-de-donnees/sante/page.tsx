@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CheckCircle2, CircleAlert, Info, XCircle } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/db-explorer";
-import { dbGuardOverview } from "@/lib/services/db-guard";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/platform/db-explorer";
+import { dbGuardOverview } from "@/lib/services/platform/db-guard";
 import { Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
@@ -12,7 +12,12 @@ import { READ_ONLY_NOTE, bytes, num } from "../format";
 export const metadata: Metadata = { title: "Administration ALTAIR · Santé de la base" };
 export const dynamic = "force-dynamic";
 
-const ICON = { ok: [CheckCircle2, "text-success", "Respecté"], warning: [CircleAlert, "text-warning", "À regarder"], danger: [XCircle, "text-danger", "À corriger"], info: [Info, "text-info", "Pas encore mesuré"] } as const;
+const ICON = {
+  ok: [CheckCircle2, "text-success", "Respecté"],
+  warning: [CircleAlert, "text-warning", "À regarder"],
+  danger: [XCircle, "text-danger", "À corriger"],
+  info: [Info, "text-info", "Pas encore mesuré"],
+} as const;
 
 /** Santé et homogénéité de la base en ligne (lot 4 Base de données, v0.491) : règles du test db-regles mesurées en direct. */
 export default async function DatabaseHealthPage() {
@@ -20,7 +25,7 @@ export default async function DatabaseHealthPage() {
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const [h, views, guard] = await Promise.all([dbHealth(s.user.id), dbViews(s.user.id), dbGuardOverview(s.user.id)]);
   const lastRun = guard.runs[0];
-  const delta = (n: number | null) => n === null ? "—" : `${n >= 0 ? "+" : "−"}${bytes(Math.abs(n))}`;
+  const delta = (n: number | null) => (n === null ? "—" : `${n >= 0 ? "+" : "−"}${bytes(Math.abs(n))}`);
   const ok = h.rules.filter((r) => r.tone === "ok").length;
   return (
     <>
@@ -36,50 +41,133 @@ export default async function DatabaseHealthPage() {
             {h.rules.map((r) => {
               const [Icon, color, label] = ICON[r.tone];
               return (
-                <li key={r.key} className="flex gap-3 rounded-xl border border-border p-4" data-rule={r.key} data-tone={r.tone}>
+                <li
+                  key={r.key}
+                  className="flex gap-3 rounded-xl border border-border p-4"
+                  data-rule={r.key}
+                  data-tone={r.tone}
+                >
                   <Icon className={`mt-0.5 size-5 shrink-0 ${color}`} aria-hidden />
                   <div className="min-w-0">
-                    <p className="font-semibold text-fg">{r.label} <span className={`text-meta font-medium ${color}`}>· {label}{r.count && r.tone !== "ok" ? ` (${num(r.count)})` : ""}</span></p>
+                    <p className="font-semibold text-fg">
+                      {r.label}{" "}
+                      <span className={`text-meta font-medium ${color}`}>
+                        · {label}
+                        {r.count && r.tone !== "ok" ? ` (${num(r.count)})` : ""}
+                      </span>
+                    </p>
                     <p className="text-sm text-muted">{r.why}</p>
-                    {r.examples.length && r.tone !== "ok" ? <p className="mt-1 break-all font-mono text-xs text-muted">{r.examples.join(", ")}</p> : null}
+                    {r.examples.length && r.tone !== "ok" ? (
+                      <p className="mt-1 break-all font-mono text-xs text-muted">{r.examples.join(", ")}</p>
+                    ) : null}
                   </div>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-4 text-sm text-muted">{num(h.personal)} colonnes personnelles et {num(h.secret)} colonnes secrètes repérées par leur nom. Tables partagées hors cloisonnement, toujours filtrées par les services : {Object.entries(RLS_EXEMPT).map(([t, why]) => `${t} (${why})`).join(" ; ")}.</p>
+          <p className="mt-4 text-sm text-muted">
+            {num(h.personal)} colonnes personnelles et {num(h.secret)} colonnes secrètes repérées par leur nom. Tables
+            partagées hors cloisonnement, toujours filtrées par les services :{" "}
+            {Object.entries(RLS_EXEMPT)
+              .map(([t, why]) => `${t} (${why})`)
+              .join(" ; ")}
+            .
+          </p>
         </Card>
         <Card data-db-guard>
           <CardTitle hint="Chaque nuit à partir de 4 h : cloisonnement de chaque table d'un restaurant, rôle d'isolation, délai des requêtes, croissance des tables. Un cloisonnement abîmé déclenche l'alerte par e-mail (signal de vie) et la supervision.">
-            {lastRun ? (lastRun.ok ? "Garde de la nuit : cloisonnement intact" : "Garde de la nuit : cloisonnement à réparer") : "Garde de la nuit : pas encore passée"}
+            {lastRun
+              ? lastRun.ok
+                ? "Garde de la nuit : cloisonnement intact"
+                : "Garde de la nuit : cloisonnement à réparer"
+              : "Garde de la nuit : pas encore passée"}
           </CardTitle>
           {lastRun ? (
             <div className="grid gap-2 text-sm">
-              <p className="text-muted">Dernier contrôle {dateTimeFr(lastRun.checkedAt)} · {num(lastRun.tables)} tables · {bytes(lastRun.bytes)} · {lastRun.durationMs} ms</p>
-              {lastRun.problems.length ? <ul className="list-disc pl-5 text-danger">{lastRun.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
-              {lastRun.warnings.length ? <ul className="list-disc pl-5 text-warning">{lastRun.warnings.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+              <p className="text-muted">
+                Dernier contrôle {dateTimeFr(lastRun.checkedAt)} · {num(lastRun.tables)} tables · {bytes(lastRun.bytes)}{" "}
+                · {lastRun.durationMs} ms
+              </p>
+              {lastRun.problems.length ? (
+                <ul className="list-disc pl-5 text-danger">
+                  {lastRun.problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {lastRun.warnings.length ? (
+                <ul className="list-disc pl-5 text-warning">
+                  {lastRun.warnings.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
-          ) : <p className="text-sm text-muted">Le premier contrôle aura lieu la nuit prochaine.</p>}
+          ) : (
+            <p className="text-sm text-muted">Le premier contrôle aura lieu la nuit prochaine.</p>
+          )}
           {guard.top.length ? (
             <>
-              <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Tables qui grossissent le plus (mesure du {guard.statsDay})</h3>
+              <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">
+                Tables qui grossissent le plus (mesure du {guard.statsDay})
+              </h3>
               <table className={tableClass}>
                 <caption className="sr-only">Croissance des tables</caption>
-                <thead><tr><th scope="col">Table</th><th scope="col" className="text-right">Taille</th><th scope="col" className="text-right">7 jours</th><th scope="col" className="text-right">30 jours</th></tr></thead>
-                <tbody>{guard.top.map((t) => <tr key={t.table}><td className="font-mono text-xs">{t.table}</td><td className="text-right tabular-nums">{bytes(t.bytes)}</td><td className="text-right tabular-nums">{delta(t.week)}</td><td className="text-right tabular-nums">{delta(t.month)}</td></tr>)}</tbody>
+                <thead>
+                  <tr>
+                    <th scope="col">Table</th>
+                    <th scope="col" className="text-right">
+                      Taille
+                    </th>
+                    <th scope="col" className="text-right">
+                      7 jours
+                    </th>
+                    <th scope="col" className="text-right">
+                      30 jours
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {guard.top.map((t) => (
+                    <tr key={t.table}>
+                      <td className="font-mono text-xs">{t.table}</td>
+                      <td className="text-right tabular-nums">{bytes(t.bytes)}</td>
+                      <td className="text-right tabular-nums">{delta(t.week)}</td>
+                      <td className="text-right tabular-nums">{delta(t.month)}</td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </>
           ) : null}
         </Card>
         <Card>
-          <CardTitle hint="Chaque ouverture d'une fiche de table est inscrite au journal de la plateforme (une fois par heure et par table).">Consultations de la base</CardTitle>
+          <CardTitle hint="Chaque ouverture d'une fiche de table est inscrite au journal de la plateforme (une fois par heure et par table).">
+            Consultations de la base
+          </CardTitle>
           {views.length ? (
             <table className={tableClass}>
               <caption className="sr-only">Dernières fiches de table ouvertes</caption>
-              <thead><tr><th scope="col">Quand</th><th scope="col">Qui</th><th scope="col">Table</th></tr></thead>
-              <tbody>{views.map((v, i) => <tr key={i}><td>{dateTimeFr(v.at)}</td><td>{v.who ?? "Compte supprimé"}</td><td className="font-mono text-xs">{v.table}</td></tr>)}</tbody>
+              <thead>
+                <tr>
+                  <th scope="col">Quand</th>
+                  <th scope="col">Qui</th>
+                  <th scope="col">Table</th>
+                </tr>
+              </thead>
+              <tbody>
+                {views.map((v, i) => (
+                  <tr key={i}>
+                    <td>{dateTimeFr(v.at)}</td>
+                    <td>{v.who ?? "Compte supprimé"}</td>
+                    <td className="font-mono text-xs">{v.table}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
-          ) : <p className="text-sm text-muted">Aucune fiche ouverte pour l&apos;instant.</p>}
+          ) : (
+            <p className="text-sm text-muted">Aucune fiche ouverte pour l&apos;instant.</p>
+          )}
         </Card>
       </div>
     </>

@@ -1,4 +1,4 @@
-import { coreChecks } from "@/lib/services/supervision";
+import { coreChecks } from "@/lib/services/platform/supervision";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +10,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const checks = await coreChecks().catch(() => null);
   const ok = !!checks && !checks.some((c) => c.status === "panne");
-  return Response.json({ status: ok ? "ok" : "degraded" }, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  return Response.json(
+    { status: ok ? "ok" : "degraded" },
+    { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
+  );
 }

@@ -3,7 +3,15 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TABLET_MANAGE_PERMISSION, TABLET_MODES, TabletError, createTablet, renewPairingCode, revokeTablet, type TabletMode } from "@/lib/services/tablets";
+import {
+  TABLET_MANAGE_PERMISSION,
+  TABLET_MODES,
+  TabletError,
+  createTablet,
+  renewPairingCode,
+  revokeTablet,
+  type TabletMode,
+} from "@/lib/services/account/tablets";
 import type { FormState } from "@/components/ui/action-form";
 import { pairingState, type PairingState } from "./pairing";
 
@@ -12,7 +20,11 @@ import { pairingState, type PairingState } from "./pairing";
  * n'ajoute que des appareils de ce module. Le service vérifie le droit de gestion du module et l'établissement.
  */
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const DEVICE_PAGES: Record<TabletMode, string> = { haccp: "/haccp/appareils", pointeuse: "/pointeuse/appareils", achats: "/achats/appareils" };
+const DEVICE_PAGES: Record<TabletMode, string> = {
+  haccp: "/haccp/appareils",
+  pointeuse: "/pointeuse/appareils",
+  achats: "/achats/appareils",
+};
 
 function modeOf(f: FormData): TabletMode {
   const m = str(f, "mode");
@@ -30,7 +42,8 @@ function errorMessage(e: unknown, tag: string) {
 /** Gestionnaire connecté avec son compte : un appareil appairé ne crée ni ne retire d'appareil. */
 async function requireManager(mode: TabletMode) {
   const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
-  if (s.tablet) throw new TabletError("Les tablettes et téléphones se gèrent depuis un compte, pas depuis un appareil appairé.");
+  if (s.tablet)
+    throw new TabletError("Les tablettes et téléphones se gèrent depuis un compte, pas depuis un appareil appairé.");
   return s;
 }
 
@@ -41,7 +54,9 @@ export async function addDeviceAction(_p: PairingState, f: FormData): Promise<Pa
     const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode, name: str(f, "name") });
     revalidatePath(DEVICE_PAGES[mode]);
     return pairingState(r.code);
-  } catch (e) { return { status: "error", message: errorMessage(e, "ajout") }; }
+  } catch (e) {
+    return { status: "error", message: errorMessage(e, "ajout") };
+  }
 }
 
 export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
@@ -51,7 +66,9 @@ export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<
     const r = await renewPairingCode(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
     return pairingState(r.code);
-  } catch (e) { return { status: "error", message: errorMessage(e, "renouvellement") }; }
+  } catch (e) {
+    return { status: "error", message: errorMessage(e, "renouvellement") };
+  }
 }
 
 export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -60,6 +77,8 @@ export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<Fo
     const s = await requireManager(mode);
     await revokeTablet(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
-  } catch (e) { return { status: "error", message: errorMessage(e, "retrait") }; }
+  } catch (e) {
+    return { status: "error", message: errorMessage(e, "retrait") };
+  }
   return { status: "success", message: "Appareil retiré." };
 }
