@@ -499,9 +499,10 @@ export async function cashPosition(
           w.push(
             `${noTax} facture${noTax > 1 ? "s" : ""} fournisseur sans TVA lue dans Pennylane : TVA déductible sous-estimée, TVA à payer peut-être surestimée.`,
           );
-        deductible = Money.sum(inPeriod.filter((r) => r.tax !== null && r.tax !== undefined && r.tax !== "").map((r) => Money.of(r.tax!)));
-      }
-      else {
+        deductible = Money.sum(
+          inPeriod.filter((r) => r.tax !== null && r.tax !== undefined && r.tax !== "").map((r) => Money.of(r.tax!)),
+        );
+      } else {
         const [pi] = await dbx
           .select({
             v: sql<string>`coalesce(sum(case when ${i.kind} = 'credit_note' then -${i.totalVat} else ${i.totalVat} end), 0)::text`,

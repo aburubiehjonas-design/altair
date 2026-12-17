@@ -411,7 +411,7 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     });
     expect(a[0]!.title).toBe("Brasserie Masse : masse salariale 40,2 % du CA (seuil 30 %)");
     expect(a[0]!.detail).toMatch(
-      /Masse salariale chargée estimée 401,59\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif labor cost du budget · estimation, pas la paie/,
+      /Masse salariale chargée estimée 401,59\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif coût du personnel du budget · estimation, pas la paie/,
     );
     await savePayrollParameters(A.ctx, {
       establishmentId: estA,
