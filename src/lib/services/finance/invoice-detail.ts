@@ -113,7 +113,17 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     matched: matchedRows,
     purchaseRequestId: typeof raw.altair_purchase_request_id === "string" ? raw.altair_purchase_request_id : null,
     hasFile: typeof raw.public_file_url === "string" || typeof raw.filename === "string",
+    accountingStatus: typeof raw.accounting_status === "string" ? raw.accounting_status : null,
+    categories: Array.isArray(r.categories)
+      ? (r.categories as { id?: unknown; label?: unknown }[])
+          .map((c) => ({ id: c.id == null ? null : String(c.id), label: typeof c.label === "string" ? c.label : "" }))
+          .filter((c) => c.label)
+      : [],
   };
+}
+/** Établissement de la facture (contrôlé), pour lire les listes Pennylane de cet établissement. */
+export async function getInvoiceEstablishment(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
+  return (await record(ctx, recordId, dbx))?.establishmentId ?? null;
 }
 export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof invoiceDetail>>>;
 

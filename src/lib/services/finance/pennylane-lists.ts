@@ -1,0 +1,98 @@
+/**
+ * Listes Pennylane lues en direct pour les gestes de Finance (lot 2 « Pennylane dans ALTAIR », 17/12/2026) :
+ * catégories (GET /categories) et fournisseurs (GET /suppliers). Lecture seule, gardées 10 minutes en mémoire
+ * par établissement et par jeton, pour ne pas rappeler Pennylane à chaque page.
+ */
+import { createHash } from "node:crypto";
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { open } from "@/lib/auth/secret-box";
+import { pennylaneList, type Fetcher } from "@/lib/pennylane/client";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { connection } from "@/lib/services/finance/pennylane";
+
+export interface PlCategory {
+  id: string;
+  label: string;
+  groupId: string | null;
+}
+export interface PlSupplier {
+  id: string;
+  name: string;
+}
+
+const TTL = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; value: unknown }>();
+/** Vide le cache (tests, et après la création d'un fournisseur). */
+export const clearPennylaneLists = () => cache.clear();
+
+async function cached<T>(
+  ctx: AccessContext,
+  establishmentId: string,
+  what: string,
+  read: (token: string) => Promise<T>,
+  dbx: DB,
+): Promise<T | null> {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled") return null;
+  const token = open(c.secretEnc);
+  const key = `${what}:${establishmentId}:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.value as T;
+  const value = await read(token);
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
+
+/** Catégories de dépenses Pennylane (hors catégories de recettes), par ordre alphabétique. */
+export async function pennylaneCategories(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<PlCategory[] | null> {
+  return cached(
+    ctx,
+    establishmentId,
+    "categories",
+    async (token) => {
+      const { items } = await pennylaneList(token, "/categories", fetcher);
+      return items
+        .filter((o) => o.direction !== "cash_in")
+        .map((o) => ({
+          id: str(o.id) ?? "",
+          label: (str(o.label) ?? "").slice(0, 150),
+          groupId: str((o.category_group as Record<string, unknown> | null)?.id),
+        }))
+        .filter((c) => /^\d+$/.test(c.id) && c.label)
+        .sort((a, b) => a.label.localeCompare(b.label, "fr"));
+    },
+    dbx,
+  );
+}
+
+/** Fournisseurs Pennylane, par ordre alphabétique. */
+export async function pennylaneSuppliers(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<PlSupplier[] | null> {
+  return cached(
+    ctx,
+    establishmentId,
+    "suppliers",
+    async (token) => {
+      const { items } = await pennylaneList(token, "/suppliers", fetcher);
+      return items
+        .map((o) => ({ id: str(o.id) ?? "", name: (str(o.name) ?? "").slice(0, 200) }))
+        .filter((s) => /^\d+$/.test(s.id) && s.name)
+        .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    },
+    dbx,
+  );
+}

@@ -13,6 +13,7 @@ import { open } from "@/lib/auth/secret-box";
 import { PennylaneError, pennylanePut, pennylaneUpload, pennylaneWrite, type Fetcher } from "@/lib/pennylane/client";
 import { D, Money, fromHT } from "@/lib/finance";
 import { connection } from "@/lib/services/finance/pennylane";
+import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 
@@ -636,6 +637,7 @@ export async function createSupplierInPennylane(
   const j = await write(connId, token, "POST", "/suppliers", body, dbx, fetcher);
   const id = String(j?.id ?? "");
   if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu le fournisseur.");
+  clearPennylaneLists();
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

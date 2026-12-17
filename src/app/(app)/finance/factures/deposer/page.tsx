@@ -1,0 +1,158 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { addDays } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { pennylaneSuppliers } from "@/lib/services/finance/pennylane-lists";
+import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { depositAction } from "./actions";
+
+export const metadata: Metadata = { title: "Déposer une facture" };
+
+/** Résultat d'un dépôt (codes fixes : aucun texte venu de l'adresse n'est affiché). */
+const PL: Record<string, string> = {
+  fichier: "Choisissez un PDF ou une photo (JPEG, PNG).",
+  trop_gros: "Fichier trop lourd : 5 Mo au plus.",
+  fournisseur: "Choisissez le fournisseur.",
+  droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  pas_pret: "Pennylane prépare encore le fichier : réessayez dans une minute.",
+  refusee: "Pennylane refuse cette facture : vérifiez les dates et le montant.",
+  erreur: "Pennylane n'a pas répondu. Rien n'a été envoyé, réessayez.",
+};
+const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
+const VAT = [
+  { v: "0.2", l: "20 %" },
+  { v: "0.1", l: "10 %" },
+  { v: "0.055", l: "5,5 %" },
+  { v: "0.021", l: "2,1 %" },
+  { v: "0", l: "0 %" },
+];
+
+export default async function DepositPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("pennylane.write");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0] ?? null;
+  const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(() => null) : null;
+  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const today = todayParis();
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Finance › Factures"
+        title="Déposer une facture"
+        description="Le fichier part dans Pennylane."
+        actions={
+          <Link
+            href="/finance/factures"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Factures
+          </Link>
+        }
+      />
+      {pl && (
+        <div className="mb-4" aria-live="polite">
+          <Alert tone="warning" title={pl} />
+        </div>
+      )}
+      <Card className="max-w-xl">
+        {scope.establishments.length > 1 && (
+          <form method="get" className="mb-4 flex gap-2">
+            <select name="e" defaultValue={est ?? ""} aria-label="Restaurant" className={field}>
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+            <button className="h-10 rounded-lg border border-border px-3 text-sm font-semibold">Changer</button>
+          </form>
+        )}
+        {!est || suppliers === null ? (
+          <p className="text-sm text-muted">
+            Pennylane n'est pas relié pour ce restaurant.{" "}
+            <Link href="/banque/pennylane" className="text-accent hover:underline">
+              Relier Pennylane
+            </Link>
+          </p>
+        ) : (
+          <form action={depositAction} className="space-y-4" data-form="deposit">
+            <input type="hidden" name="e" value={est} />
+            <div>
+              <Label htmlFor="d-file">Facture (PDF ou photo)</Label>
+              <input
+                id="d-file"
+                name="file"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                required
+                className="block w-full text-sm text-fg file:mr-3 file:h-10 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:font-semibold"
+              />
+            </div>
+            <div>
+              <Label htmlFor="d-supplier">Fournisseur</Label>
+              <select id="d-supplier" name="supplier" required defaultValue="" className={field}>
+                <option value="" disabled>
+                  Choisir…
+                </option>
+                {suppliers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+                <option value="nouveau">Nouveau fournisseur…</option>
+              </select>
+              <Input
+                name="newSupplier"
+                placeholder="Nom du nouveau fournisseur"
+                maxLength={200}
+                aria-label="Nom du nouveau fournisseur"
+                className="mt-2"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="d-amount">Montant TTC (€)</Label>
+                <Input id="d-amount" name="amount" inputMode="decimal" required pattern="\d{1,7}([.,]\d{1,2})?" />
+              </div>
+              <div>
+                <Label htmlFor="d-vat">TVA</Label>
+                <select id="d-vat" name="vat" defaultValue="0.055" className={field}>
+                  {VAT.map((x) => (
+                    <option key={x.v} value={x.v}>
+                      {x.l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="d-date">Date</Label>
+                <Input id="d-date" name="date" type="date" defaultValue={today} required />
+              </div>
+              <div>
+                <Label htmlFor="d-deadline">Échéance</Label>
+                <Input id="d-deadline" name="deadline" type="date" defaultValue={addDays(today, 30)} required />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="d-number">Numéro (facultatif)</Label>
+              <Input id="d-number" name="number" maxLength={100} />
+            </div>
+            <button className="h-11 w-full rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong">
+              Envoyer dans Pennylane
+            </button>
+          </form>
+        )}
+      </Card>
+    </>
+  );
+}
