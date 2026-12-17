@@ -1,3 +1,4 @@
+import { clientIpFrom } from "@/lib/web/request-ip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { zipStream } from "@/lib/files/zip";
 import { countRecent, recordFailure } from "@/lib/services/core/auth";
@@ -16,7 +17,7 @@ const text = (body: string, status: number) =>
 
 /** Dossier ZIP du lien contrôleur RH (v0.394), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return text("Trop de tentatives : réessayez plus tard.", 429);
   const token = String((await req.formData()).get("token") ?? "");
   try {

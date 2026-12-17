@@ -7,8 +7,17 @@ import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
 
-export const MAX_FAILED_LOGINS = 5;
-export const LOCK_MINUTES = 15;
+/**
+ * Seuils de protection de la connexion. Valeurs par défaut ci-dessous ; le serveur peut les remplacer par variables
+ * d'environnement (ALTAIR_LOGIN_*) pour qu'elles ne soient pas connues depuis le dépôt public (retour du test d'intrusion
+ * du 17/12/2026). Les messages affichés ne donnent jamais ces valeurs.
+ */
+function envInt(name: string, fallback: number): number {
+  const v = Number(process.env[name]);
+  return Number.isInteger(v) && v > 0 ? v : fallback;
+}
+export const MAX_FAILED_LOGINS = envInt("ALTAIR_LOGIN_MAX_FAILURES", 5);
+export const LOCK_MINUTES = envInt("ALTAIR_LOGIN_LOCK_MINUTES", 15);
 /** Décision du porteur (05/12/2026) : 6 caractères minimum, sans autre règle de composition (ADR-205, K-320). */
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -45,17 +54,92 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 // Empreinte factice pour égaliser le temps de réponse quand l'e-mail est inconnu.
 let dummyHash: Promise<string> | null = null;
 
-export const THROTTLE_WINDOW_MINUTES = 15;
-export const THROTTLE_MAX_FAILURES = 20;
+export const THROTTLE_WINDOW_MINUTES = envInt("ALTAIR_LOGIN_IP_WINDOW_MINUTES", 15);
+/**
+ * Échecs tolérés par adresse IP, tous identifiants confondus : un attaquant ne contourne pas le verrou d'un compte en
+ * changeant d'identifiant (retour du test d'intrusion du 17/12/2026 : 20 → 10, plus un plafond sur 24 h).
+ */
+export const THROTTLE_MAX_FAILURES = envInt("ALTAIR_LOGIN_IP_MAX_FAILURES", 10);
+export const THROTTLE_DAY_MAX_FAILURES = envInt("ALTAIR_LOGIN_IP_DAY_MAX_FAILURES", 40);
+/**
+ * Enlisement (« tarpit ») : chaque échec récent depuis la même adresse IP ou sur le même compte ralentit la réponse
+ * suivante (0, 0, 1 s, 2 s, 4 s, puis 8 s au plus). Un script automatique devient très lent, un humain qui se trompe
+ * une ou deux fois ne voit rien.
+ */
+export const TARPIT_MAX_MS = 8_000;
+export function tarpitDelayMs(recentFailures: number): number {
+  if (recentFailures < 2) return 0;
+  return Math.min(TARPIT_MAX_MS, 1000 * 2 ** (recentFailures - 2));
+}
 export const MFA_TTL_MINUTES = 5;
 export const MFA_MAX_ATTEMPTS = 5;
 
 export type LoginResult =
   | { ok: true; token: string; expiresAt: Date; userId: string }
   | { ok: "mfa"; challengeToken: string; expiresAt: Date }
-  | { ok: false; reason: "invalid" | "locked" | "disabled" | "throttled" | "unverified" | "suspended" };
+  | {
+      ok: false;
+      reason: "invalid" | "locked" | "protected" | "disabled" | "throttled" | "unverified" | "suspended";
+      /** Alertes à envoyer après la réponse (audit sécurité S-02 / S-10) : compte visé, rafale sur la plateforme. */
+      alert?: { accountUserId: string | null; burst: boolean };
+      /** Enlisement : l'appelant attend ce délai avant de répondre (voir tarpitDelayMs). */
+      delayMs?: number;
+    };
 
-type Meta = { ip: string | null; userAgent: string | null };
+/** `deviceToken` : jeton du cookie « appareil » (appareil déjà utilisé par ce compte, S-02). */
+type Meta = { ip: string | null; userAgent: string | null; deviceToken?: string | null };
+
+/**
+ * Protection du compte toutes adresses IP confondues (audit sécurité S-02, v0.536). Le verrou par couple (adresse, IP) ne
+ * suffit pas : un attaquant qui change d'IP essaie sans fin. Au-delà de ACCOUNT_GLOBAL_MAX_FAILURES échecs en
+ * ACCOUNT_GLOBAL_WINDOW_MINUTES sur un même compte, seul un appareil déjà utilisé par ce compte (cookie « appareil ») peut
+ * encore se connecter ; les autres attendent, ou passent par « Mot de passe oublié » (qui remet le compteur à zéro).
+ * Le titulaire du compte est prévenu une fois par e-mail (alerte S-02).
+ */
+export const ACCOUNT_GLOBAL_MAX_FAILURES = 10;
+export const ACCOUNT_GLOBAL_WINDOW_MINUTES = 60;
+/** Rafale sur toute la plateforme (S-10) : échecs de connexion en 10 minutes qui déclenchent l'alerte au fondateur. */
+export const PLATFORM_BURST_FAILURES = 50;
+export const PLATFORM_BURST_MINUTES = 10;
+
+/** Clé du compteur « toutes IP » : le compte s'il existe (e-mail ou nom d'utilisateur), sinon l'identifiant tapé. */
+export function globalAccountKey(userId: string | null, normalizedLogin: string): string {
+  return userId
+    ? `acct-all:user:${userId}`
+    : `acct-all:${createHash("sha256").update(normalizedLogin).digest("hex").slice(0, 32)}`;
+}
+
+/** Remet à zéro le compteur « toutes IP » d'un compte (nouveau mot de passe choisi par le lien reçu par e-mail). */
+export async function clearAccountFailures(
+  userId: string,
+  dbx: DB | Parameters<Parameters<DB["transaction"]>[0]>[0] = defaultDb,
+  logins: (string | null | undefined)[] = [],
+): Promise<void> {
+  await dbx
+    .delete(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, globalAccountKey(userId, "")), eq(schema.authThrottle.kind, "login_global")));
+  // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
+  // reçoit ses e-mails peut se reconnecter tout de suite.
+  for (const l of logins) {
+    if (!l) continue;
+    const prefix = accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|");
+    await dbx
+      .delete(schema.authThrottle)
+      .where(
+        and(sql`starts_with(${schema.authThrottle.ip}, ${prefix})`, eq(schema.authThrottle.kind, "login_account")),
+      );
+  }
+}
+
+async function isKnownDevice(userId: string, token: string | null | undefined, dbx: DB): Promise<boolean> {
+  if (!token || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) return false;
+  const [d] = await dbx
+    .select({ id: schema.knownDevices.id })
+    .from(schema.knownDevices)
+    .where(and(eq(schema.knownDevices.userId, userId), eq(schema.knownDevices.tokenHash, hashToken(token))))
+    .limit(1);
+  return !!d;
+}
 
 /**
  * Limitation de débit par adresse IP : nombre d'échecs récents (connexion, double authentification), tous comptes confondus.
@@ -74,12 +158,31 @@ export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promi
         gt(schema.authThrottle.createdAt, since),
       ),
     );
-  return (row?.n ?? 0) >= THROTTLE_MAX_FAILURES;
+  if ((row?.n ?? 0) >= THROTTLE_MAX_FAILURES) return true;
+  const [day] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.authThrottle)
+    .where(
+      and(
+        eq(schema.authThrottle.ip, ip),
+        inArray(schema.authThrottle.kind, FAILURE_KINDS),
+        gt(schema.authThrottle.createdAt, new Date(Date.now() - 24 * 3_600_000)),
+      ),
+    );
+  return (day?.n ?? 0) >= THROTTLE_DAY_MAX_FAILURES;
 }
 
 /** Événements comptés par adresse IP : échecs de connexion ou de double authentification, demandes d'inscription et de renvoi du lien. */
 export type ThrottleKind =
-  "login" | "login_account" | "mfa" | "signup" | "signup_resend" | "signup_siret" | "share" | "tablet_pair";
+  | "login"
+  | "login_account"
+  | "login_global"
+  | "mfa"
+  | "signup"
+  | "signup_resend"
+  | "signup_siret"
+  | "share"
+  | "tablet_pair";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 
@@ -97,6 +200,20 @@ export async function countRecent(
     .where(
       and(
         eq(schema.authThrottle.ip, ip),
+        eq(schema.authThrottle.kind, kind),
+        gt(schema.authThrottle.createdAt, new Date(Date.now() - minutes * 60_000)),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/** Événements d'un type sur toute la plateforme (toutes adresses IP) sur la période donnée. */
+export async function countAll(kind: ThrottleKind, minutes: number, dbx: DB = defaultDb): Promise<number> {
+  const [row] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.authThrottle)
+    .where(
+      and(
         eq(schema.authThrottle.kind, kind),
         gt(schema.authThrottle.createdAt, new Date(Date.now() - minutes * 60_000)),
       ),
@@ -154,7 +271,7 @@ function accountKey(normalizedEmail: string, ip: string | null): string {
 }
 
 export async function login(email: string, password: string, meta: Meta, dbx: DB = defaultDb): Promise<LoginResult> {
-  if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
+  if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
   const normalized = email.trim().toLowerCase();
   const key = accountKey(normalized, meta.ip);
   // Identifiant : l'e-mail, ou le nom d'utilisateur choisi dans Mon compte (v0.303). Un nom d'utilisateur ne contient jamais « @ ».
@@ -173,11 +290,48 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   const valid = user
     ? await verifyPassword(user.passwordHash, password)
     : (await verifyPassword(await dummyHash, password), false);
+  const gkey = globalAccountKey(user?.id ?? null, normalized);
+  // Enlisement : délai d'après les échecs récents depuis cette IP et sur ce compte (le plus élevé des deux).
+  const slow = async () => {
+    const delayMs = tarpitDelayMs(
+      Math.max(
+        await countRecent(meta.ip, "login", THROTTLE_WINDOW_MINUTES, dbx),
+        await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx),
+      ),
+    );
+    return delayMs ? { delayMs } : {};
+  };
   const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
-  if (lockedHere) return { ok: false, reason: "locked" };
-
-  if (!user || !valid) {
+  if (lockedHere) {
+    // Un essai sur un couple verrouillé compte aussi pour l'IP : changer d'identifiant ne remet rien à zéro.
     await recordFailure(meta.ip, "login", dbx);
+    return { ok: false, reason: "locked", ...(await slow()) };
+  }
+  // S-02 : compte visé depuis plusieurs adresses IP. Un appareil déjà utilisé par ce compte passe toujours.
+  const globalBefore = await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx);
+  const protectedNow =
+    globalBefore >= ACCOUNT_GLOBAL_MAX_FAILURES && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx)));
+
+  if (!user || !valid || protectedNow) {
+    await recordFailure(meta.ip, "login", dbx);
+    await dbx.insert(schema.authThrottle).values({ ip: gkey, kind: "login_global" });
+    // Rafale sur la plateforme (S-10) : l'appelant prévient le fondateur (une fois par heure au plus).
+    const burst = (await countAll("login", PLATFORM_BURST_MINUTES, dbx)) >= PLATFORM_BURST_FAILURES;
+    // Seuil franchi à cet essai : le titulaire est prévenu une seule fois par fenêtre.
+    const accountUserId = user && globalBefore + 1 === ACCOUNT_GLOBAL_MAX_FAILURES ? user.id : null;
+    const alert = accountUserId || burst ? { accountUserId, burst } : undefined;
+    if (protectedNow) {
+      if (user)
+        await writeAudit(dbx, {
+          organizationId: null,
+          userId: user.id,
+          action: "auth.protected",
+          entityType: "user",
+          entityId: user.id,
+          ip: meta.ip,
+        });
+      return { ok: false, reason: "protected", ...(await slow()), ...(alert ? { alert } : {}) };
+    }
     await dbx.insert(schema.authThrottle).values({ ip: key, kind: "login_account" });
     const lock = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
     if (user) {
@@ -194,7 +348,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
         ip: meta.ip,
       });
     }
-    return { ok: false, reason: lock ? "locked" : "invalid" };
+    return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
   }
   if (user.disabledAt) return { ok: false, reason: "disabled" };
   // Inscription publique : plus de confirmation d'adresse depuis v0.201 (décision du porteur). Un compte d'avant encore en attente

@@ -1,5 +1,6 @@
 import { bearerToken } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
+import { readLimitedText } from "@/lib/http/limited-body";
 import { ingestSensorReading, SensorAuthError } from "@/lib/services/haccp/haccp-sensors";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,12 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 export async function POST(req: Request) {
   const token = bearerToken(req.headers.get("authorization"));
   if (!token) return json(401, { error: "Jeton de sonde manquant (en-tête Authorization: Bearer …)." });
-  const len = Number(req.headers.get("content-length") ?? "0");
-  if (len > 4096) return json(413, { error: "Corps trop volumineux." });
+  // Taille réellement lue, pas celle annoncée (S-17).
+  const raw = await readLimitedText(req, 4096);
+  if (raw === null) return json(413, { error: "Corps trop volumineux." });
   let body: { temperature?: unknown; measuredAt?: unknown };
   try {
-    body = (await req.json()) as typeof body;
+    body = JSON.parse(raw) as typeof body;
   } catch {
     return json(400, { error: 'Corps JSON attendu : { "temperature": "3.4" }.' });
   }

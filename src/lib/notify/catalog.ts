@@ -218,8 +218,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.",
-    kinds: ["connexion_nouvel_appareil", "journal_altere", "conservation_preavis"],
+      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; nombreux essais de mot de passe sur votre compte ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.",
+    kinds: ["connexion_nouvel_appareil", "essais_mot_de_passe", "journal_altere", "conservation_preavis"],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },
   {

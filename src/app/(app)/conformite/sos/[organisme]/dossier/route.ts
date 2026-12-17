@@ -1,3 +1,4 @@
+import { clientIpFrom } from "@/lib/web/request-ip";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -23,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ organism
   if (!UUID.test(e)) return text("Établissement invalide.", 400);
   if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) return text("Date de début invalide.", 400);
   const today = todayParis();
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   try {
     const out = await sosDossier(s.ctx, e, organisme, {
       today,

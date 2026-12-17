@@ -28,6 +28,20 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.536.0",
+    date: "2026-12-17",
+    title: "Connexion encore mieux protégée",
+    highlights: [
+      {
+        text: "Trop d'essais de mot de passe ? Les réponses ralentissent, puis la connexion se bloque un moment. Votre propre téléphone ou ordinateur, déjà utilisé, passe toujours.",
+      },
+      {
+        text: "Si quelqu'un essaie beaucoup de mots de passe sur votre compte, vous recevez une alerte. « Mot de passe oublié » rouvre tout de suite votre compte.",
+      },
+      { text: "Les nouveaux comptes envoient moins d'e-mails par la boîte d'ALTAIR pendant leur première semaine." },
+    ],
+  },
+  {
     version: "0.535.0",
     date: "2026-12-17",
     title: "Groupes du Club : le menu et la TVA dans ALTAIR",

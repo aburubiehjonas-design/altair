@@ -4,6 +4,18 @@
 
 ### Ajouté (validation de l'application Google d'ALTAIR demandée par Jonas le 17/12)
 - Section « 4. Données reçues de Google » sur `/confidentialite` (ancre `#donnees-google`) : droits demandés (openid, email, profile, business.manage), ce qu'ALTAIR lit et en fait, ce qu'il ne fait jamais, jetons chiffrés, déconnexion qui révoque l'accès et efface les avis lus, et la déclaration exigée par Google (« Google API Services User Data Policy, including the Limited Use requirements »). Sections suivantes renumérotées. Aucune migration.
+## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)
+- **Connexion** : un seul message pour mot de passe faux, compte verrouillé ou protégé et connexion bloquée (aucun seuil affiché) ; **enlisement** des réponses (0, 0, 1 s, 2 s, 4 s, puis 8 s) selon les échecs récents de l'IP ou du compte ; blocage de l'IP tous identifiants confondus abaissé (20 → 10 en 15 min) avec un plafond sur 24 h, les essais sur un identifiant verrouillé comptent aussi ; seuils réglables sur le serveur (`ALTAIR_LOGIN_*`).
+- **S-02** : un compte visé depuis plusieurs adresses IP n'accepte plus qu'un appareil déjà utilisé ; le lien « Mot de passe oublié » rouvre le compte et lève ses verrous. Le titulaire est prévenu (catégorie Sécurité).
+- **S-10** : rafale d'échecs de connexion sur ALTAIR → e-mail au fondateur, une fois par heure au plus.
+- **S-03** : boîte d'envoi ALTAIR limitée pour un compte de moins de 7 jours (5 par heure, 10 par jour) ; nom d'expéditeur nettoyé (pas d'adresse, de lien ni de caractères trompeurs).
+- **S-16** : logo d'un fournisseur lu en se connectant à l'adresse vérifiée (plus de fenêtre de « DNS rebinding »).
+- **S-17** : capteurs connectés : la taille réelle du corps est limitée, pas celle annoncée.
+- Adresse IP : dernier élément de `X-Forwarded-For` partout (`clientIpFrom`).
+- **MKT-06** (audit global) : réserver en ligne avec le téléphone d'un client existant n'inscrit plus son adresse aux e-mails ; chaque accord ne vaut que pour la coordonnée tapée.
+- Tests : `login-hardening`, `mail-platform-fallback`, `reservations-google-whatsapp`, `tests/unit/limited-body.test.ts`. Aucune migration. ADR-314, K-557.
 
 ## [0.535.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
 

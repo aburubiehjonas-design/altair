@@ -19,7 +19,14 @@ import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
-import { hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy } from "@/lib/services/core/auth";
+import {
+  clearAccountFailures,
+  hashPassword,
+  hashToken,
+  isThrottled,
+  recordFailure,
+  validatePasswordPolicy,
+} from "@/lib/services/core/auth";
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/platform/platform-settings";
 
@@ -372,6 +379,8 @@ export async function completePasswordReset(token: string, password: string, met
       .set({ passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null })
       .where(eq(schema.users.id, r.user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, r.user.id));
+    // Audit sécurité S-02 : le compte protégé après des essais depuis plusieurs IP se rouvre avec le nouveau mot de passe.
+    await clearAccountFailures(r.user.id, tx, [r.user.email, r.user.username]);
     await writeAudit(tx, {
       organizationId: r.inv.organizationId,
       userId: r.user.id,
