@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.537.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
+## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)
 - **Connexion** : un seul message pour mot de passe faux, compte verrouillé ou protégé et connexion bloquée (aucun seuil affiché) ; **enlisement** des réponses (0, 0, 1 s, 2 s, 4 s, puis 8 s) selon les échecs récents de l'IP ou du compte ; blocage de l'IP tous identifiants confondus abaissé (20 → 10 en 15 min) avec un plafond sur 24 h, les essais sur un identifiant verrouillé comptent aussi ; seuils réglables sur le serveur (`ALTAIR_LOGIN_*`).

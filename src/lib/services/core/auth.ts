@@ -90,7 +90,7 @@ export type LoginResult =
 type Meta = { ip: string | null; userAgent: string | null; deviceToken?: string | null };
 
 /**
- * Protection du compte toutes adresses IP confondues (audit sécurité S-02, v0.533). Le verrou par couple (adresse, IP) ne
+ * Protection du compte toutes adresses IP confondues (audit sécurité S-02, v0.536). Le verrou par couple (adresse, IP) ne
  * suffit pas : un attaquant qui change d'IP essaie sans fin. Au-delà de ACCOUNT_GLOBAL_MAX_FAILURES échecs en
  * ACCOUNT_GLOBAL_WINDOW_MINUTES sur un même compte, seul un appareil déjà utilisé par ce compte (cookie « appareil ») peut
  * encore se connecter ; les autres attendent, ou passent par « Mot de passe oublié » (qui remet le compteur à zéro).

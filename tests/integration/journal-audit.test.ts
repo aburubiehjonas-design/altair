@@ -64,7 +64,7 @@ describe("contexte écrit avec chaque événement", () => {
   });
 
   it("dans une requête : canal « web », adresse IP et navigateur lus dans les en-têtes", async () => {
-    // Sécurité v0.537 : on garde le DERNIER élément de x-forwarded-for (celui posé par Nginx), jamais une valeur
+    // Sécurité v0.536 : on garde le DERNIER élément de x-forwarded-for (celui posé par Nginx), jamais une valeur
     // ajoutée devant par le client.
     await inNextRequest({ "x-forwarded-for": "10.0.0.1, 203.0.113.7", "user-agent": "Navigateur-Test/1.0" }, () =>
       writeAudit(db, {
