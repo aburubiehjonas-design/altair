@@ -227,7 +227,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/notifications/preferences");
     await g.page.waitForLoadState("networkidle");
-    // v0.519 : pas de colonne SMS tant qu'aucun prestataire réel n'est branché.
+    // v0.520 : pas de colonne SMS tant qu'aucun prestataire réel n'est branché.
     assert.equal(await g.page.getByLabel("Planning : SMS").count(), 0);
     assert.equal(await g.page.locator("#phone").count(), 0);
     const box = g.page.getByLabel("Bulletins de paie et documents : E-mail");

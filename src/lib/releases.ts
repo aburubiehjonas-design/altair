@@ -17,8 +17,8 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.519.0",
-    date: "2026-12-16",
+    version: "0.520.0",
+    date: "2026-12-17",
     title: "Réglages plus clairs et plus sûrs",
     highlights: [
       { text: "Un gérant qui n'a accès qu'à un restaurant ne voit plus que sa société dans Administration, plus les autres sociétés ni les parts du groupe.", href: "/administration" },
@@ -26,6 +26,15 @@ export const RELEASES = [
       { text: "Sur téléphone, les rôles d'un membre se choisissent avec 3 gros boutons par module (Aucun, Lecture seule, Lecture et modification)." },
       { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Alertes ; Mon compte et vos alertes sont rangés dans Réglages." },
       { text: "Les droits et les notifications ne montrent plus que vos modules ouverts : plus de boîte à idées, de plan de salle ou de SMS simulés.", href: "/notifications/preferences" },
+    ],
+  },
+  {
+    version: "0.519.0",
+    date: "2026-12-16",
+    title: "Les groupes du Club arrivent dans ALTAIR",
+    highlights: [
+      { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés, à valider) avec les personnes, le service, la fiche PDF du Club et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
+      { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
     ],
   },
   {
