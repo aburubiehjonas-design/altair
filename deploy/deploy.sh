@@ -110,6 +110,20 @@ if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
   echo "ALTAIR_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env; echo "Clé de chiffrement créée dans .env"
 fi
 
+# Seuils de protection de la connexion (audit sécurité du 17/12/2026, ADR-314) : tirés au hasard une seule fois dans des
+# plages sûres et gardés dans .env, pour qu'ils ne se lisent pas dans le dépôt public. Une valeur réglée à la main est gardée.
+login_var() { # nom min max
+  grep -q "^$1=[0-9][0-9]*$" .env && return 0
+  local v=$(( $2 + $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % ($3 - $2 + 1) ))
+  [ -n "$(tail -c1 .env)" ] && echo >> .env
+  set_var "$1" "$v"; echo "Seuil de connexion $1 créé dans .env"
+}
+login_var ALTAIR_LOGIN_MAX_FAILURES 4 6
+login_var ALTAIR_LOGIN_LOCK_MINUTES 15 30
+login_var ALTAIR_LOGIN_IP_MAX_FAILURES 8 12
+login_var ALTAIR_LOGIN_IP_WINDOW_MINUTES 15 30
+login_var ALTAIR_LOGIN_IP_DAY_MAX_FAILURES 30 50
+
 # Rôle de connexion de l'application (SEC-006) : ses droits sont remis à jour à chaque migration. Le compte propriétaire
 # (POSTGRES_USER) ne sert plus qu'aux migrations et aux sauvegardes.
 # Interrupteur d'urgence PERSISTANT : ALTAIR_APP_DB=off dans .env => l'application reprend le compte propriétaire, et

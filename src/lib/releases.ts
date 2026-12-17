@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.540.0",
+    version: "0.539.0",
     date: "2026-12-17",
     title: "Finance : relier Pennylane pas à pas",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
         text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.",
         href: "/banque/pennylane",
       },
+    ],
+  },
+  {
+    version: "0.538.0",
+    date: "2026-12-17",
+    title: "Serveur encore mieux protégé",
+    highlights: [
+      { text: "Le serveur freine les envois répétés sur les pages de connexion, d'inscription et de mot de passe." },
+      { text: "Les réglages de protection de la connexion sont gardés secrets sur le serveur." },
     ],
   },
   {
