@@ -1,13 +1,14 @@
 # Journal des modifications
 
-## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 et 3 : fournisseurs et banque
+## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 à 4 : fournisseurs, banque, ventes
 
 ### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)
 - **Finance › Factures › Déposer une facture** (`/finance/factures/deposer`) : PDF ou photo (5 Mo au plus, type reconnu aux premiers octets), fournisseur Pennylane (ou nouveau fournisseur créé dans Pennylane, `POST /suppliers`), montant TTC, TVA, date, échéance, numéro. Le fichier part dans Pennylane (`POST /file_attachments`) et la facture est importée sur une ligne (`POST /supplier_invoices/import`, HT et TVA calculés au centime depuis le TTC) ; elle s'ouvre aussitôt dans ALTAIR.
 - **Une facture › Comptabilité** : catégorie Pennylane lue en direct (`GET /categories`, dépenses seulement, gardée 10 minutes) et **Ranger** (`PUT …/categories`, toute la facture) ; **Valider la comptabilité** (`PUT …/validate_accounting`) ; état Brouillon / À valider / Validée.
 - **Paiement en banque** : **Défaire** un rapprochement (`DELETE …/matched_transactions/{id}`).
 - **Finance › Trésorerie › Opérations** (`/banque/mouvements`, lot 3) : les opérations bancaires lues dans Pennylane, « À justifier » d'abord (`attachment_required`), recherche, 50 par page. Une opération (`/banque/mouvements/[id]`) : factures déjà reliées lues en direct (`GET /transactions/{id}/matched_invoices`) avec **Défaire** ; factures candidates au même montant (fournisseur pour une sortie, client pour une entrée, à 2 % près, 90 jours avant à 10 jours après) avec **Justifier** (`POST /{supplier|customer}_invoices/{id}/matched_transactions`) ; **Ajouter le justificatif** : le dépôt de facture reprend montant et date, puis relie la facture à l'opération ; **Ranger** dans une catégorie Pennylane (`PUT /transactions/{id}/categories`). Tests : `tests/integration/pennylane-bank.test.ts`.
-- Guide du token : « Transactions » et « Factures client » passent en « Lecture et écriture ».
+- **Finance › Factures › Clients** (`/finance/factures/clients`, lot 4) : factures client lues dans Pennylane (Brouillon, À encaisser, En retard, Payée ; total à encaisser), nom du client lu en direct (`GET /customers`). **Nouvelle facture** : client Pennylane ou nouveau client (entreprise ou particulier, adresse, `POST /customers`), date, échéance, objet, jusqu'à 5 lignes (quantité, prix HT, TVA), totaux au centime ligne par ligne ; **Enregistrer en brouillon** ou **Créer et finaliser** (`POST /customer_invoices`). Gestes : **Finaliser** (`PUT …/finalize`), **Envoyer** au client par Pennylane, après confirmation et une seule fois (`POST …/send_by_email`, refusé si déjà envoyée), **Payée** (`PUT …/mark_as_paid`). Tests : `tests/integration/pennylane-sales.test.ts`.
+- Guide du token : « Transactions », « Factures client » et « Clients » passent en « Lecture et écriture ».
 - **Corrigé** : relire Pennylane gardait mal les liens posés par ALTAIR (rapprochements, commande reliée, v0.540) ; les clés `altair_*` survivent maintenant à chaque relecture.
 - Toujours sur un clic (droit « pennylane.write »), une seule écriture, journalisée. Tests : `tests/integration/pennylane-suppliers.test.ts`. Limites : K-562.
 

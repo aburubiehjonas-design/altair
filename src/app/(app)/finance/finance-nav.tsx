@@ -8,6 +8,10 @@ import { SubNav } from "@/components/shell/sub-nav";
  */
 const SECTIONS = [
   [
+    { href: "/finance/factures", label: "Fournisseurs", exclude: ["/finance/factures/clients"] },
+    { href: "/finance/factures/clients", label: "Clients" },
+  ],
+  [
     { href: "/finance/mon-argent", label: "Mon argent" },
     { href: "/finance/comptable", label: "Chiffres du comptable" },
     { href: "/finance/benefice", label: "Bénéfice" },

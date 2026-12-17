@@ -181,7 +181,6 @@ export const TOKEN_GUIDE_FR = {
   checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux"],
   readOnly: [
     "Abonnements de facturation",
-    "Clients",
     "Comptes bancaires",
     "Comptes comptables",
     "Devis",
@@ -192,9 +191,10 @@ export const TOKEN_GUIDE_FR = {
     "Produits",
   ],
   // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
-  // v0.544 : « Transactions » et « Factures client » en écriture, pour justifier et ranger les opérations bancaires.
+  // v0.544 : « Transactions » et « Factures client » en écriture (banque, ventes) ; « Clients » pour créer un client.
   readWrite: [
     "Catégories",
+    "Clients",
     "Demandes d'achat",
     "Factures client",
     "Factures fournisseurs",

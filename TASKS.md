@@ -4,7 +4,8 @@
 
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
-- [ ] Pennylane dans ALTAIR, lots 4 à 6 : ventes, comptabilité, temps réel.
+- [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).
+- [ ] Pennylane dans ALTAIR, lots 5 et 6 : comptabilité, temps réel.
 - [x] Finance › Factures : la facture en grand, modifier, payée ou à payer, rapprochement bancaire et commande reliée dans Pennylane (v0.540).
 - [x] Finance › Pennylane : guide du token en français, cases de la page Pennylane mot pour mot (v0.539).
 - [x] Admin ALTAIR lot 1 (audit du 16/12) : surveillance des restaurants retirée (AD-01 à AD-06), équipe par pôle retirée (AD-07), cube limité à l'activité (AD-08) (v0.525, migration 0247).

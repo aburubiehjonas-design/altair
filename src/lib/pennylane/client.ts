@@ -824,6 +824,18 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         ],
       },
     };
+  if (path === "/customers")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, name: "Société Événements Démo", customer_type: "company", emails: ["compta@evenements.example"] },
+          { id: 2, name: "Marie Démo", customer_type: "individual", emails: [] },
+        ],
+      },
+    };
   if (path === "/customer_invoices")
     return {
       status: 200,
@@ -915,7 +927,8 @@ function defaultFetcher(): Fetcher {
       if (init.method === "PUT" || init.method === "POST" || init.method === "DELETE") {
         const path = u.pathname;
         const empty =
-          init.method === "DELETE" || /\/(payment_status|linked_purchase_requests|matched_transactions)$/.test(path);
+          init.method === "DELETE" ||
+          /\/(payment_status|linked_purchase_requests|matched_transactions|send_by_email|mark_as_paid)$/.test(path);
         const today = new Date().toISOString().slice(0, 10);
         const body = /\/file_attachments$/.test(path)
           ? { id: 7001, filename: "bon.pdf" }
@@ -938,11 +951,21 @@ function defaultFetcher(): Fetcher {
                 }
               : /\/suppliers$/.test(path)
                 ? { id: 601, name: "Nouveau fournisseur" }
-                : /\/categories$/.test(path)
-                  ? []
-                  : {};
+                : /\/customers$/.test(path)
+                  ? { id: 651, name: "Nouveau client" }
+                  : /\/customer_invoices$/.test(path)
+                    ? { id: 7101, invoice_number: null, status: "draft", draft: true, date: today, deadline: today }
+                    : /\/customer_invoices\/\d+\/finalize$/.test(path)
+                      ? { id: 7101, invoice_number: "F-DEMO-0002", status: "upcoming", draft: false }
+                      : /\/categories$/.test(path)
+                        ? []
+                        : {};
         return {
-          status: empty ? 204 : /\/(file_attachments|imports|import|suppliers)$/.test(path) ? 201 : 200,
+          status: empty
+            ? 204
+            : /\/(file_attachments|imports|import|suppliers|customers|customer_invoices)$/.test(path)
+              ? 201
+              : 200,
           headers: { get: () => null },
           text: async () => (empty ? "" : JSON.stringify(body)),
         };

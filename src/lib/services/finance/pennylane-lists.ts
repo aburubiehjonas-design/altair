@@ -107,3 +107,35 @@ export async function pennylaneSuppliers(
     dbx,
   );
 }
+
+export interface PlCustomer {
+  id: string;
+  name: string;
+  hasEmail: boolean;
+}
+
+/** Clients Pennylane (entreprises et particuliers), par ordre alphabétique. */
+export async function pennylaneCustomers(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<PlCustomer[] | null> {
+  return cached(
+    ctx,
+    establishmentId,
+    "customers",
+    async (token) => {
+      const { items } = await pennylaneList(token, "/customers", fetcher);
+      return items
+        .map((o) => ({
+          id: str(o.id) ?? "",
+          name: (str(o.name) ?? [str(o.first_name), str(o.last_name)].filter(Boolean).join(" ")).slice(0, 200),
+          hasEmail: Array.isArray(o.emails) && o.emails.some((e) => typeof e === "string" && e.includes("@")),
+        }))
+        .filter((c) => /^\d+$/.test(c.id) && c.name)
+        .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    },
+    dbx,
+  );
+}
