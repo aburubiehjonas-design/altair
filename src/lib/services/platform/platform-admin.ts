@@ -20,7 +20,7 @@
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -28,9 +28,11 @@ import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
+import { cleanAssistanceReason, pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Meta = { ip: string | null; userAgent?: string | null };
+/** `reason` : motif facultatif de l'assistance (AD-14), écrit au journal du client, jamais envoyé au client. */
+type Meta = { ip: string | null; userAgent?: string | null; reason?: string | null };
 
 /** Durée d'une session d'assistance. */
 export const ASSISTANCE_HOURS = 2;
@@ -53,6 +55,11 @@ export type PlatformClient = {
     city: string | null;
     companyId: string;
     restaurantStyle: string | null;
+    siret: string | null;
+    contactPhone: string | null;
+    contactEmail: string | null;
+    /** Groupes d'établissements dont il fait partie (AD-11). */
+    groups: { id: string; name: string }[];
   }[];
   members: {
     userId: string;
@@ -98,6 +105,9 @@ async function getPlatformClientUnscoped(
         city: schema.establishments.city,
         companyId: schema.establishments.companyId,
         restaurantStyle: schema.establishments.restaurantStyle,
+        siret: schema.establishments.siret,
+        contactPhone: schema.establishments.contactPhone,
+        contactEmail: schema.establishments.contactEmail,
       })
       .from(schema.establishments)
       .where(eq(schema.establishments.organizationId, org.id))
@@ -117,6 +127,21 @@ async function getPlatformClientUnscoped(
       .where(eq(schema.memberships.organizationId, org.id))
       .orderBy(asc(schema.memberships.createdAt)),
   ]);
+  const ge = schema.establishmentGroupEstablishments,
+    g = schema.establishmentGroups;
+  const groupRows = establishments.length
+    ? await dbx
+        .select({ establishmentId: ge.establishmentId, id: g.id, name: g.name })
+        .from(ge)
+        .innerJoin(g, eq(g.id, ge.groupId))
+        .where(
+          inArray(
+            ge.establishmentId,
+            establishments.map((e) => e.id),
+          ),
+        )
+        .orderBy(asc(g.name))
+    : [];
   return {
     id: org.id,
     name: org.name,
@@ -126,7 +151,10 @@ async function getPlatformClientUnscoped(
     suspendedAt: org.suspendedAt,
     modulePacks: org.modulePacks,
     companies,
-    establishments,
+    establishments: establishments.map((e) => ({
+      ...e,
+      groups: groupRows.filter((r) => r.establishmentId === e.id).map((r) => ({ id: r.id, name: r.name })),
+    })),
     members: members.map((m) => ({
       userId: m.userId,
       displayName: m.displayName,
@@ -137,6 +165,43 @@ async function getPlatformClientUnscoped(
       platformAdmin: m.platformAdmin,
     })),
   };
+}
+
+/**
+ * Historique des assistances sur un client (AD-12) : relu dans son journal (« platform.assistance_start / _end »),
+ * 20 dernières, avec la durée, le compte ouvert, l'administrateur et le motif éventuel.
+ */
+async function assistanceHistoryUnscoped(
+  adminUserId: string,
+  organizationId: string,
+  dbx: DB = defaultDb,
+): Promise<(AssistanceVisit & { accountName: string | null })[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const org = await loadOrg(dbx, organizationId);
+  const l = schema.auditLog,
+    u = schema.users;
+  const rows = await dbx
+    .select({ action: l.action, at: l.createdAt, adminName: u.displayName, accountId: l.entityId, after: l.after })
+    .from(l)
+    .leftJoin(u, eq(u.id, l.userId))
+    .where(
+      and(eq(l.organizationId, org.id), inArray(l.action, ["platform.assistance_start", "platform.assistance_end"])),
+    )
+    .orderBy(desc(l.createdAt))
+    .limit(80);
+  const visits = pairAssistanceVisits(
+    rows.map((r) => ({
+      action: r.action,
+      at: r.at,
+      adminName: r.adminName ?? "Administrateur ALTAIR",
+      accountId: r.accountId,
+      reason: cleanAssistanceReason((r.after as { motif?: unknown } | null)?.motif),
+    })),
+  ).slice(0, 20);
+  const ids = [...new Set(visits.map((v) => v.accountId).filter((x): x is string => !!x && UUID.test(x)))];
+  const names = ids.length ? await dbx.select({ id: u.id, name: u.displayName }).from(u).where(inArray(u.id, ids)) : [];
+  const nameBy = new Map(names.map((n) => [n.id, n.name]));
+  return visits.map((v) => ({ ...v, accountName: v.accountId ? (nameBy.get(v.accountId) ?? null) : null }));
 }
 
 /** Compte utilisé pour l'assistance : le propriétaire actif le plus ancien du client (jamais un administrateur de la plateforme). */
@@ -196,7 +261,11 @@ async function startAssistanceUnscoped(
       action: "platform.assistance_start",
       entityType: "user",
       entityId: target.id,
-      after: { role: target.role, expiresAt: expiresAt.toISOString() },
+      after: {
+        role: target.role,
+        expiresAt: expiresAt.toISOString(),
+        ...(cleanAssistanceReason(meta.reason) ? { motif: cleanAssistanceReason(meta.reason) } : {}),
+      },
       ip: meta.ip,
       source: "assistance",
     });
@@ -475,6 +544,8 @@ export const listSwitchTargets = (...a: Parameters<typeof listSwitchTargetsUnsco
 export const renameClient = (...a: Parameters<typeof renameClientUnscoped>) =>
   withoutTenant(() => renameClientUnscoped(...a));
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const assistanceHistory = (...a: Parameters<typeof assistanceHistoryUnscoped>) =>
+  withoutTenant(() => assistanceHistoryUnscoped(...a));
 export const getPlatformClient = (...a: Parameters<typeof getPlatformClientUnscoped>) =>
   withoutTenant(() => getPlatformClientUnscoped(...a));
 /** Sans isolation (ADR-180) : la session d'assistance est créée pour une autre organisation que celle de l'administrateur. */

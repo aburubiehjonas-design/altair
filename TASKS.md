@@ -3,14 +3,15 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Admin ALTAIR lot 1 (audit du 16/12) : surveillance des restaurants retirée (AD-01 à AD-06), équipe par pôle retirée (AD-07), cube limité à l'activité (AD-08) (v0.525, migration 0247).
-- [ ] Admin ALTAIR lot 2 « Aider vite » (AD-09 à AD-15) puis lot 3 « Ranger » (AD-16 à AD-20), chacun avec l'accord de Jonas.
+- [x] Admin ALTAIR lot 2 « Aider vite » (AD-09 à AD-15) (v0.528).
+- [ ] Admin ALTAIR lot 3 « Ranger » (AD-16 à AD-20), avec l'accord de Jonas.
 - [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.523). Ne jamais les réintroduire.
 - [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.522).
 - [x] Audit Réglages lot 2 : menu Réglages en 6 entrées, Réglages des modules, pages courtes, un écran d'accès, fiche en onglets (v0.526).
 - [x] Audit Réglages lot 3 v0.527 (journal lisible, filtre par module, cartes téléphone, tests RG-18).
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
-- [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.528).
+- [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.529).
 - [ ] Groupes du Club : dépôt manuel d'une fiche PDF en secours ; confirmer la lecture des créneaux d'arrivée sur une vraie fiche qui en a.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
 - [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).

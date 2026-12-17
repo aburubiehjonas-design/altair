@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.528.0",
+    version: "0.529.0",
     date: "2026-12-17",
     title: "Groupes du Club : le menu et la TVA dans ALTAIR",
     highlights: [
@@ -25,6 +25,24 @@ export const RELEASES = [
         text: "Fiche du groupe : la formule, le menu plat par plat, les infos et les créneaux d'arrivée sont recopiés depuis la fiche PDF du Club. La direction voit aussi le prix, la TVA 10 % et 20 % et le montant HT.",
         href: "/groupes",
       },
+    ],
+  },
+  {
+    version: "0.528.0",
+    date: "2026-12-17",
+    title: "Admin ALTAIR : aider un restaurant plus vite",
+    highlights: [
+      {
+        text: "Au téléphone, chaque client est une carte avec « Se connecter » toujours visible ; la liste montre la ville, les modules et le groupe.",
+        href: "/plateforme",
+      },
+      {
+        text: "La fiche d'un client dit qui appeler : propriétaire, téléphones et e-mails des établissements, SIREN et SIRET, groupe.",
+      },
+      {
+        text: "Avant de vous connecter, vous pouvez noter un motif ; la fiche garde l'historique des assistances (date, durée, motif).",
+      },
+      { text: "Pendant une assistance, le bandeau affiche le temps restant avant la fin des 2 heures." },
     ],
   },
   {

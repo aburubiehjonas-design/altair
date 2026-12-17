@@ -1,12 +1,24 @@
 # Journal des modifications
 
-## [0.528.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
+## [0.529.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
 
 ### Ajouté (Jonas, 16/12/2026 : « je souhaite avoir aussi le menu, créneaux d'arriver, TVA et le pdf »)
 - **Lecture de la fiche PDF du Club** (`src/lib/groups/club-pdf.ts`) : la fiche de chaque groupe (récupérée sur le compte du Club) est lue à partir de la position des mots (mise en page relevée le 17/12/2026 sur une fiche réelle, jamais versionnée) : nationalité, formule, menu plat par plat, prix par personne, part TTC à TVA 10 % et 20 %, enfants, divers 10 / 20 %, infos, mode de facturation, arrivées échelonnées (« GRP 1 : 20 PAX ARRIVEE 11H45 DEPART 13H15 »). Un bloc introuvable reste « Donnée manquante ».
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.528.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
+
+### Ajouté (audit de l'espace administrateur du 16/12/2026, lot 2 ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
+- **AD-09** : liste des clients au téléphone en cartes (nom, ville, modules, groupe) avec « Se connecter » toujours visible ; plus de tableau coupé à droite.
+- **AD-10** : colonnes Ville, Modules et Groupe ; recherche par nom, e-mail du propriétaire, ville ou groupe ; les compteurs ne comptent plus le compte de démonstration ni le compte ALTAIR.
+- **AD-11** : fiche client « Qui appeler » : propriétaire et son e-mail, sociétés avec SIREN, groupe d'établissements (lien vers Groupes) ; chaque établissement montre son SIRET, son téléphone et son e-mail de contact, et ses groupes.
+- **AD-12** : carte « Assistances » sur la fiche : les 20 dernières, relues dans le journal du client (date, durée, administrateur, compte ouvert, motif) ; une session fermée par l'expiration est marquée « Fermée au bout de 2 h ».
+- **AD-13** : le bandeau d'assistance affiche le temps restant (« 1 h 42 restantes »), en rouge sous 10 minutes.
+- **AD-14** : champ « Motif (facultatif) » à côté de « Se connecter » sur la fiche ; écrit au journal du client avec le début de l'assistance (200 caractères, une ligne). Aucun e-mail au client.
+- **AD-15** : CGU (article 8) et contrat de sous-traitance (article 3) : l'équipe ALTAIR n'ouvre un compte que pour aider, à la demande du client ou pour corriger un problème sur son compte ; 2 h au plus, chaque connexion au journal.
+- Règles pures `src/lib/platform/assistance.ts`, service `assistanceHistory`. Tests : `tests/unit/platform-assistance.test.ts`, `platform-admin`, `platform`. Aucune migration. Limites : K-555.
+
 ## [0.527.0] — 17/12/2026 — Réglages, lot 3 de l'audit : un journal qui se lit
 
 ### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
