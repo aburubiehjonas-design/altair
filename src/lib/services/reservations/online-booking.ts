@@ -6,6 +6,7 @@ import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
  * et arrive « à confirmer » (ou confirmée si l'établissement l'a choisi). Aucune table n'est attribuée automatiquement.
  * Garde-fous : limite de couverts, délai minimal, horizon, limitation par adresse IP, champ piège anti-robots.
  */
+import { reservationNoticeHref } from "@/lib/reservations/links";
 import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -386,7 +387,7 @@ export async function publicBook(
     kind: "reservation_en_ligne",
     title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${reservation.name}, ${d.covers} pers.`,
     body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
-    href: `/reservations?e=${p.e.id}&d=${d.day}`,
+    href: reservationNoticeHref(p.e.id, d.day),
   });
   return { status, organizationId: p.s.organizationId };
 }

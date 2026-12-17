@@ -139,6 +139,15 @@ export function financeTabs(path: string, opts: FinanceTabsOptions | null): stri
  * pages de sa catégorie (droits et modules cochés déjà appliqués). Toujours « Plus » à droite, qui ouvre le menu.
  * Une fonction de terrain dont la barre contient déjà HACCP (cuisine : HACCP, Relevés, Service, Panne, Pointer) la garde.
  */
+/**
+ * La barre HACCP remplace les raccourcis de la fonction, sauf ceux de la borne de cuisine (qui commencent déjà par HACCP).
+ * Avant la v0.539, elle disparaissait dès que les raccourcis contenaient « HACCP » quelque part : la direction gardait
+ * Accueil · Résultat · Inventaire · Commandes dans HACCP (audit du 17/12/2026, UI-01).
+ */
+export function haccpBarApplies(baseTabs: readonly string[]): boolean {
+  return baseTabs[0] !== "/haccp";
+}
+
 export function haccpTabs(path: string, record: boolean): string[] | null {
   if (path !== "/haccp" && !path.startsWith("/haccp/")) return null;
   return ["/haccp", ...(record ? ["/haccp/releves"] : []), "/haccp/receptions", "/haccp/nettoyage"];
@@ -218,7 +227,7 @@ export function TabBar({
     rhTabs(path, rh) ??
     financeTabs(path, finance) ??
     reglagesTabs(path, reglages) ??
-    (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ??
+    (haccpRecord !== null && cat === "haccp" && haccpBarApplies(baseTabs) ? haccpTabs(path, haccpRecord) : null) ??
     (marketing?.length ? marketing.map((e) => e.href) : null) ??
     baseTabs;
   const current = activeTab(path, hrefs);

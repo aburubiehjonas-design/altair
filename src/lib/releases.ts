@@ -24,6 +24,57 @@ export const RELEASES = [
       {
         text: "HACCP, Planning, Pointeuse, Commande et Marketing s'installent maintenant sur iPhone et iPad depuis l'App Store, comme sur Android depuis Google Play. Les liens sont sur l'accueil du site.",
       },
+  {
+    version: "0.542.0",
+    date: "2026-12-17",
+    title: "Sécurité : dernières finitions",
+    highlights: [
+      { text: "Un double clic sur « Envoyer la DPAE » n'envoie plus jamais deux déclarations à l'URSSAF." },
+      { text: "Le site impose HTTPS plus fortement et indique comment signaler une faille de sécurité." },
+    ],
+  },
+  {
+    version: "0.541.0",
+    date: "2026-12-17",
+    title: "Applis : plus d'impasses",
+    highlights: [
+      { text: "Dans l'appli POINTEUSE, un salarié qui n'a que son planning arrive directement sur son pointage." },
+      { text: "Les fiches de paie et documents du salarié s'ouvrent dans toutes les applis ALTAIR." },
+      { text: "Un lien qui sortirait de l'appli est masqué : plus de page sans issue." },
+      { text: "Au téléphone, la barre du bas du HACCP garde ses propres raccourcis." },
+      {
+        text: "Une page d'Achats réservée à l'administration vous amène à la page la plus proche. « Dates limites » est ouverte à tous les restaurants.",
+        href: "/stocks/dates-limites",
+      },
+      { text: "Instagram et Facebook : les pages Nouvelle publication, Idées et Réglages s'ouvrent enfin." },
+      { text: "Une notification de réservation en ligne vous amène à Réservations Google, où elle se confirme." },
+      { text: "Un téléphone déconnecté ne reçoit plus les notifications du compte qu'il a quitté." },
+    ],
+  },
+  {
+    version: "0.540.0",
+    date: "2026-12-17",
+    title: "Finance : la facture comme dans Pennylane",
+    highlights: [
+      {
+        text: "Factures : cliquez sur une facture pour la voir en grand, la zoomer ou la télécharger.",
+        href: "/finance/factures",
+      },
+      {
+        text: "Modifier, marquer payée ou à payer, rapprocher le paiement en banque et relier la commande dans Pennylane, d'un clic.",
+        href: "/finance/factures",
+      },
+    ],
+  },
+  {
+    version: "0.539.0",
+    date: "2026-12-17",
+    title: "Finance : relier Pennylane pas à pas",
+    highlights: [
+      {
+        text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.",
+        href: "/banque/pennylane",
+      },
     ],
   },
   {

@@ -3,6 +3,7 @@ import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { loginUrlFor } from "./return-path";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -98,6 +99,25 @@ export async function setDeviceCookie(token: string) {
     path: "/",
     maxAge: 400 * 86400,
   });
+}
+
+/* Jeton de notification de l'application des stores enregistré par ce téléphone (APP-05) : oublié à la déconnexion. */
+const PUSH_DEVICE_COOKIE = PROD ? "__Host-altair_push_device" : "altair_push_device";
+export async function setPushDeviceCookie(id: string) {
+  (await cookies()).set(PUSH_DEVICE_COOKIE, id, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 86400,
+  });
+}
+/** Lit puis efface le témoin : rend l'identifiant du jeton à oublier, ou null. */
+export async function takePushDeviceCookie(): Promise<string | null> {
+  const c = await cookies();
+  const v = c.get(PUSH_DEVICE_COOKIE)?.value ?? null;
+  if (v) c.delete(PUSH_DEVICE_COOKIE);
+  return v;
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
@@ -254,6 +274,10 @@ export async function routeSession() {
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
 /** Application salarié « Mon planning » (v0.235). */
 export const PLANNING_APP = "/mon-planning";
+/** Pointage du salarié depuis son téléphone (QR code de la borne ou pointage direct). */
+export const PHONE_PUNCH = "/moi/pointer";
+/** Pages ouvertes à un compte « Mon planning seulement » : son planning et son pointage. */
+const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH] as const;
 
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";
@@ -273,10 +297,15 @@ export async function requirePage(permission?: Permission) {
     redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
   }
   if (!s.ctx || !s.org) redirect("/sans-organisation");
-  // Compte « Mon planning seulement » (v0.235) : l'application salarié et rien d'autre.
+  // Compte « Mon planning seulement » (v0.235) : l'application salarié et son pointage au téléphone (QR code de la borne,
+  // v0.539) ; toute autre page ramène à Mon planning, ou au pointage dans l'application POINTEUSE (qui n'ouvre pas
+  // Mon planning : le salarié y restait bloqué sur « page d'un autre module », audit du 17/12/2026, APP-02).
   if (!s.tablet && isPlanningOnly(s.ctx)) {
     const path = await requestPath();
-    if (path !== PLANNING_APP && !path.startsWith(`${PLANNING_APP}/`)) redirect(PLANNING_APP);
+    if (!PLANNING_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
+      const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : PLANNING_APP);
+    }
   }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
   if (!s.tablet && pathHidden(await requestPath(), viewOf(s.org))) redirect("/?masque=1");

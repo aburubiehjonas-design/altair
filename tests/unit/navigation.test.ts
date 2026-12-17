@@ -232,11 +232,17 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
       "/stocks/pertes",
       "/stocks/ecarts",
       "/stocks/ratio-matiere",
+      "/stocks/dates-limites",
       "/achats/tableau-de-bord",
     ])
       expect(isCentralPurchasingPath(h), h).toBe(false);
     for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/seuils", "/stocks/rotation"])
       expect(isCentralPurchasingPath(h), h).toBe(true);
+    // v0.539 (ACH-02) : une page réservée conduit à la page la plus proche, jamais à « Page introuvable ».
+    const { reservedPageFallback } = await import("@/lib/purchasing/central");
+    expect(reservedPageFallback("/stocks/rotation?e=1")).toBe("/stocks/inventaires?reservee=1");
+    expect(reservedPageFallback("/achats/factures/nouvelle")).toBe("/achats/avoirs?reservee=1");
+    expect(reservedPageFallback("/achats")).toBe("/achats/accueil?reservee=1");
     expect([
       isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }),
       isCentralPurchasing({ platformAdmin: false, platformPurchasing: true }),

@@ -95,7 +95,7 @@ describe("vérification complète de Pennylane (Finance lot 0)", () => {
       fiscal_years: "ok",
       suppliers: "ok",
     });
-    expect(d.checks.find((c) => c.code === "trial_balance")?.detail).toContain("trial_balance:readonly");
+    expect(d.checks.find((c) => c.code === "trial_balance")?.detail).toContain("« Balance générale »");
     expect(d.checks.find((c) => c.code === "line_quantities")?.detail).toContain("PDF");
     // Une seule pièce demandée par liste ; balance sur l'année en cours ; GET uniquement (le faux serveur ne connaît que GET).
     expect(calls).toContain("/supplier_invoices?limit=1");

@@ -4,7 +4,7 @@
  * à « enregistrée ». Aucun envoi à l'URSSAF : le connecteur « API DPAE » n'est pas habilité (src/lib/integrations/dpae.ts).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -370,9 +370,6 @@ export async function sendDpae(
   const creds = dpaeCredentials();
   if (transport.mode !== "api" || !creds)
     throw new DpaeError("Envoi par l'API de l'URSSAF pas encore relié sur le serveur.");
-  const last = await lastSendOf(dbx, ctx.organizationId, c.id);
-  if (last && !last.test && last.result === "en_attente")
-    throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
@@ -410,21 +407,32 @@ export async function sendDpae(
   const anomalies = dpaeXmlCheck(input2, todayParis());
   if (anomalies.length) throw new DpaeError(`À compléter avant l'envoi : ${anomalies.map((a) => a.message).join(" ")}`);
   const file = latin1Bytes(buildDpaeXml(input2, { test: transport.test, today: todayParis() }));
-  let result;
-  try {
-    const token = await authenticate(creds, fetchFn);
-    result = await deposit(token, file, fetchFn);
-  } catch (err) {
-    if (err instanceof DpaeApiError) throw new DpaeError(err.message);
-    throw err;
-  }
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "dpae.send",
-    entityType: "employee_contract",
-    entityId: c.id,
-    after: { test: transport.test, fluxId: result.fluxId, accepted: result.accepted, httpStatus: result.status },
+  // Un seul envoi à la fois par contrat (audit du 17/12/2026, RH-12) : verrou Postgres pris pour la durée de l'envoi ;
+  // un double clic ou un second onglet reçoit un refus au lieu d'envoyer une seconde DPAE.
+  const result = await dbx.transaction(async (tx) => {
+    const [lock] = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${`dpae:${c.id}`})) AS ok`))
+      .rows as { ok: boolean }[];
+    if (!lock?.ok) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
+    const last = await lastSendOf(tx as unknown as DB, ctx.organizationId, c.id);
+    if (last && !last.test && last.result === "en_attente")
+      throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
+    let r;
+    try {
+      const token = await authenticate(creds, fetchFn);
+      r = await deposit(token, file, fetchFn);
+    } catch (err) {
+      if (err instanceof DpaeApiError) throw new DpaeError(err.message);
+      throw err;
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "dpae.send",
+      entityType: "employee_contract",
+      entityId: c.id,
+      after: { test: transport.test, fluxId: r.fluxId, accepted: r.accepted, httpStatus: r.status },
+    });
+    return r;
   });
   if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
   // La DPAE envoyée, rangée dans le dossier (non visible du salarié).

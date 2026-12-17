@@ -59,7 +59,7 @@ export class PennylaneError extends Error {
 
 export type Fetcher = (
   url: string,
-  init: { headers: Record<string, string>; method?: "GET" | "PUT"; body?: string },
+  init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST"; body?: string | FormData },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
@@ -112,27 +112,70 @@ export async function pennylanePut(
   body: Record<string, unknown>,
   fetcher: Fetcher = defaultFetcher(),
 ): Promise<void> {
+  await pennylaneWrite(token, "PUT", path, body, fetcher);
+}
+
+/**
+ * Écriture dans Pennylane (PUT ou POST JSON, ou envoi d'un fichier) : une seule tentative, jamais rejouée toute seule,
+ * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540). Rend le JSON de la réponse (null si vide).
+ */
+export async function pennylaneWrite(
+  token: string,
+  method: "PUT" | "POST",
+  path: string,
+  body: Record<string, unknown> | FormData,
+  fetcher: Fetcher = defaultFetcher(),
+): Promise<Record<string, unknown> | null> {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   let res;
   try {
     res = await fetcher(`${PENNYLANE_BASE}${path}`, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(isForm ? {} : { "Content-Type": "application/json" }),
+      },
+      body: isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
     throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
   }
   if (res.status === 403)
     throw new PennylaneError(
-      "Ce jeton Pennylane est en lecture seule. Pour agir depuis ALTAIR, créez un jeton « Lecture et écriture » dans Pennylane et collez-le dans ALTAIR.",
+      "Ce jeton Pennylane est en lecture seule pour ce geste. Recréez le token avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-le dans ALTAIR.",
       403,
     );
-  if (res.status === 422)
+  if (res.status === 422 || res.status === 400)
     throw new PennylaneError(
-      "Pennylane refuse ce changement pour cette facture (déjà payée, archivée ou déjà contestée).",
+      "Pennylane refuse ce changement pour cette facture (déjà payée, archivée, déjà traitée ou donnée refusée).",
       422,
     );
   if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
+  const t = await res.text();
+  if (!t.trim()) return null;
+  try {
+    const j = JSON.parse(t);
+    return j && typeof j === "object" ? (j as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Envoie un fichier (PDF) dans Pennylane (POST /file_attachments, multipart) ; rend son identifiant. */
+export async function pennylaneUpload(
+  token: string,
+  bytes: Uint8Array,
+  filename: string,
+  fetcher: Fetcher = defaultFetcher(),
+): Promise<number> {
+  const form = new FormData();
+  form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), filename);
+  form.append("filename", filename.slice(0, 255));
+  const j = await pennylaneWrite(token, "POST", "/file_attachments", form, fetcher);
+  const id = Number(j?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new PennylaneError("Pennylane n'a pas rendu l'identifiant du fichier.");
+  return id;
 }
 
 /**
@@ -387,6 +430,14 @@ export function mapLines(items: unknown[]): PennylaneLine[] {
 /* ───────── Transport fictif ───────── */
 
 function mockBody(path: string, token: string, params: Record<string, string>): { status: number; body: unknown } {
+  const one = /^\/supplier_invoices\/(\d+)$/.exec(path);
+  if (one) {
+    const page = (cursor?: string) =>
+      (mockBody("/supplier_invoices", token, cursor ? { cursor } : {}).body as { items?: Record<string, unknown>[] })
+        .items ?? [];
+    const it = [...page(), ...page("page2")].find((x) => String(x.id) === one[1]);
+    return it ? { status: 200, body: it } : { status: 404, body: {} };
+  }
   if (token === "refuse") return { status: 401, body: { error: "unauthorized" } };
   if (path === "/me")
     return {
@@ -828,13 +879,21 @@ function defaultFetcher(): Fetcher {
   if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") {
     return async (url, init) => {
       const u = new URL(url);
-      // Écriture (lot 6) en mode fictif : jamais de réseau, acceptée telle quelle.
-      if (init.method === "PUT")
+      // Écritures en mode fictif : jamais de réseau, acceptées telles quelles.
+      if (init.method === "PUT" || init.method === "POST") {
+        const path = u.pathname;
+        const empty = /\/(payment_status|linked_purchase_requests|matched_transactions)$/.test(path);
+        const body = /\/file_attachments$/.test(path)
+          ? { id: 7001, filename: "bon.pdf" }
+          : /\/purchase_requests\/imports$/.test(path)
+            ? { id: 8001, status: "approved", linked_invoices: [] }
+            : {};
         return {
-          status: /\/payment_status$/.test(u.pathname) ? 204 : 200,
+          status: empty ? 204 : /\/(file_attachments|imports)$/.test(path) ? 201 : 200,
           headers: { get: () => null },
-          text: async () => (/\/payment_status$/.test(u.pathname) ? "" : "{}"),
+          text: async () => (empty ? "" : JSON.stringify(body)),
         };
+      }
       const { status, body } = mockBody(
         u.pathname.replace(/^.*\/api\/external\/v2/, ""),
         init.headers.Authorization!.replace(/^Bearer /, ""),

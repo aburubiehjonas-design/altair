@@ -6,8 +6,11 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  // HTTPS obligatoire pour ce seul sous-domaine (pas de includeSubDomains : ne concerne pas les autres sites du domaine).
-  ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+  // HTTPS obligatoire 2 ans, sous-domaines compris (audit sécurité S-13, v0.542) : ne vise que les sous-domaines de
+  // l'adresse servie (www.altair.paris, tous en HTTPS), jamais klencio.fr ni ses autres sites. Pas de « preload ».
+  ...(process.env.NODE_ENV === "production"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
@@ -54,6 +57,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Fichier d'une facture (v0.541) : affiché dans la page de la facture d'ALTAIR même (jamais par un autre site).
+      { source: "/finance/factures/:id/fichier", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Images du site public et logos (v0.321) : gardés un jour par le navigateur au lieu d'être redemandés à chaque page.
       {
         source: "/site/:path*",

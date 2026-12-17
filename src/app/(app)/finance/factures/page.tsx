@@ -200,7 +200,12 @@ function Row({
       data-invoice={r.state}
     >
       <div className="min-w-0 flex-1 basis-56">
-        <p className="truncate font-semibold text-fg">{r.supplier ?? "Fournisseur inconnu"}</p>
+        <Link
+          href={`/finance/factures/${r.id}`}
+          className="block truncate font-semibold text-fg hover:text-accent hover:underline"
+        >
+          {r.supplier ?? "Fournisseur inconnu"}
+        </Link>
         <p className="text-xs text-muted">
           {r.number ? `N° ${r.number} · ` : ""}
           {day(r.date)}

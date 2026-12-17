@@ -24,5 +24,11 @@ describe("barre du bas HACCP (UX-02, audit UX v0.462)", () => {
     expect(haccpTabs("/haccp/registres", false)).toEqual(["/haccp", "/haccp/receptions", "/haccp/nettoyage"]);
     expect(haccpTabs("/haccpx", true)).toBeNull();
     expect(haccpTabs("/planning", true)).toBeNull();
+    const { haccpBarApplies } = await import("@/components/shell/tab-bar");
+    // Direction (raccourcis Accueil · … · HACCP) : la barre HACCP s'affiche ; la borne garde la sienne (v0.539, UI-01).
+    expect(haccpBarApplies(["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"])).toBe(true);
+    expect(haccpBarApplies(["/haccp", "/haccp/releves", "/service", "/maintenance/panne", "/pointeuse/borne"])).toBe(
+      false,
+    );
   });
 });

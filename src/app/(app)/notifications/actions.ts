@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { requirePage } from "@/lib/auth/session";
+import { requirePage, setPushDeviceCookie } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError,
@@ -89,11 +89,13 @@ export async function saveNativePushAction(input: { platform: string; token: str
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   if (!app) return { status: "error", message: "Seulement depuis une application ALTAIR des stores." };
   try {
-    await saveNativePushSubscription(s.ctx, {
+    const id = await saveNativePushSubscription(s.ctx, {
       platform: input.platform === "ios" ? "ios" : "android",
       token: String(input.token ?? "").slice(0, 4096),
       app: app.code,
     });
+    // Retenu sur ce téléphone : la déconnexion retire ce jeton (APP-05), plus aucune notification du compte quitté.
+    await setPushDeviceCookie(id);
     return { status: "success", message: "Ce téléphone recevra les notifications." };
   } catch (e) {
     if (e instanceof NotificationError || e instanceof PermissionDeniedError)

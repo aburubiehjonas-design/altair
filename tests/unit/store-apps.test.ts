@@ -11,6 +11,8 @@ import { codeFromQr } from "@/app/tablette/qr-code";
 import { pairingModeMismatch } from "@/lib/services/account/tablets";
 import { rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { PACKS } from "@/lib/modules/packs";
+import { MODULES } from "@/lib/modules/registry";
 
 const app = (code: string) => STORE_APPS.find((a) => a.code === code)!;
 
@@ -92,6 +94,31 @@ describe("Applications des stores (v0.333)", () => {
     for (const a of STORE_APPS) {
       expect(storeAppRedirect(a, "/produits/photo/tomate"), a.code).toBeNull();
       expect(storeAppRedirect(a, "/media/7d3c2a10-0000-4000-8000-000000000000"), a.code).toBeNull();
+    }
+  });
+
+  it("documents du salarié (fiches de paie, contrats, DPAE) ouverts dans toutes les applications (v0.539, APP-01)", () => {
+    for (const a of STORE_APPS)
+      expect(storeAppRedirect(a, "/fichiers/7d3c2a10-0000-4000-8000-000000000000"), a.code).toBeNull();
+  });
+
+  it("chaque module d'un pack s'ouvre dans l'application du même module (v0.539, MKT-05)", () => {
+    // La POINTEUSE a sa propre application : elle n'est pas dans PLANNING.
+    const appOf: Record<string, string> = {
+      haccp: "haccp",
+      rh: "planning",
+      achats: "commande",
+      marketing: "marketing",
+    };
+    for (const pack of PACKS) {
+      const code = appOf[pack.code];
+      const a = code ? app(code) : undefined;
+      if (!a) continue;
+      for (const slug of pack.modules) {
+        if (slug === "pointeuse") continue;
+        const href = MODULES.find((m) => m.slug === slug)?.href;
+        if (href) expect(storeAppAllows(a, href), `${pack.code} ${slug} ${href}`).toBe(true);
+      }
     }
   });
 

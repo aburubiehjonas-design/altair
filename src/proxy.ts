@@ -18,7 +18,10 @@ import {
  * servi par ALTAIR), sans autoriser eval ni aucun script supplémentaire.
  * Les styles en ligne restent permis (attributs style de React) : ils ne peuvent pas exécuter de code.
  */
-export function buildCsp(nonce: string, dev: boolean): string {
+/** Seules pages qu'ALTAIR affiche dans ses propres pages (cadre) : le fichier d'une facture (v0.540). */
+export const SAME_ORIGIN_FRAME = /^\/finance\/factures\/[0-9a-f-]{36}\/fichier$/i;
+
+export function buildCsp(nonce: string, dev: boolean, frameSelf = false): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
@@ -29,7 +32,7 @@ export function buildCsp(nonce: string, dev: boolean): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    frameSelf ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "manifest-src 'self'",
     "worker-src 'self'",
     ...(dev ? [] : ["upgrade-insecure-requests"]),
@@ -57,7 +60,7 @@ export function proxy(request: NextRequest) {
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
   if (away) return proxyRedirectTo(request, away, 303);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
+  const csp = buildCsp(nonce, process.env.NODE_ENV === "development", SAME_ORIGIN_FRAME.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   // Chemin demandé, lu par les gardes de page (double authentification imposée, pages de tablette), signé : une valeur
