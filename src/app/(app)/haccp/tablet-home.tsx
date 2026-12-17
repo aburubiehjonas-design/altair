@@ -16,8 +16,8 @@ import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded } from "@/lib/haccp/starter";
 
 /**
- * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
- * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
+ * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : une grande tuile colorée par module
+ * (vert fait, orange commencé, rouge à faire) et les autres contrôles.
  * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
 export async function TabletHome({
