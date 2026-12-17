@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { getPreferences } from "@/lib/services/notification-center";
-import { CHANNELS } from "@/lib/notify/catalog";
+import { CHANNELS, topicShown } from "@/lib/notify/catalog";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { phoneAction, removePushAction, testNotificationAction } from "../actions";
@@ -16,17 +17,21 @@ export const metadata: Metadata = { title: "Préférences de notification" };
 export default async function PreferencesPage() {
   const s = await requirePage();
   const p = await getPreferences(s.ctx);
+  // RG-06 (audit Réglages, 16/12/2026) : sujets des modules ouverts seulement ; colonne SMS cachée tant qu'aucun envoi réel n'existe.
+  const view = viewOf(s.org);
+  const topics = p.categories.filter((c) => topicShown(c, (slug) => moduleVisible(slug, view)));
+  const channels = CHANNELS.filter((c) => c.code !== "sms" || p.sms.real);
   return (
     <>
-      <PageHeader eyebrow="Mon espace" title="Mes préférences de notification" description="Où ALTAIR vous prévient, sujet par sujet." />
+      <PageHeader eyebrow="Réglages" title="Mes préférences de notification" description="Où ALTAIR vous prévient, sujet par sujet." />
       {!p.mailActive && <Alert tone="info" title="E-mails en attente : aucune boîte d'envoi connectée." />}
       <Card className="mt-4 overflow-x-auto p-0">
         <table className={`${tableClass} [&_th]:whitespace-nowrap max-sm:[&_td:first-child]:min-w-[13rem] max-sm:[&_td:not(:first-child)]:min-w-[7.5rem]`}>
-          <thead><tr><th>Sujet</th>{CHANNELS.map((c) => <th key={c.code} title={c.hint}>{c.label}</th>)}</tr></thead>
-          <tbody>{p.categories.map((c) => (
+          <thead><tr><th>Sujet</th>{channels.map((c) => <th key={c.code} title={c.hint}>{c.label}</th>)}</tr></thead>
+          <tbody>{topics.map((c) => (
             <tr key={c.code}>
               <td><span className="inline-flex items-center gap-1.5 font-semibold text-fg">{c.label}<Hint text={c.description} /></span></td>
-              {c.channels.map((ch) => (
+              {c.channels.filter((ch) => ch.channel !== "sms" || p.sms.real).map((ch) => (
                 <td key={ch.channel} className="align-middle">
                   {ch.mode === "choice" ? <PrefToggle category={c.code} channel={ch.channel} enabled={ch.enabled} label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`} />
                     : ch.mode === "always" ? <Badge tone="neutral" title="Toujours affiché">Toujours</Badge>
@@ -39,7 +44,7 @@ export default async function PreferencesPage() {
         </table>
       </Card>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className={`mt-6 grid gap-4 ${p.sms.real ? "lg:grid-cols-2" : ""}`}>
         <Card>
           <CardTitle>Push (téléphone, ordinateur)</CardTitle>
           {p.pushAvailable ? <PushActivate /> : <p className="text-sm text-muted">Indisponible : la clé de chiffrement du serveur n&apos;est pas configurée.</p>}
@@ -52,13 +57,13 @@ export default async function PreferencesPage() {
             ))}</ul>
           )}
         </Card>
-        <Card>
-          <CardTitle hint={p.sms.real ? undefined : "Simulés : rien n'est envoyé."}>SMS</CardTitle>
+        {p.sms.real && <Card>
+          <CardTitle>SMS</CardTitle>
           <p className="mb-2 text-sm text-muted">Prestataire : <Badge tone="warning">{p.sms.provider}</Badge></p>
           <ActionForm action={phoneAction} submit="Enregistrer">
             <div><Label htmlFor="phone">Mon portable</Label><Input id="phone" name="phone" defaultValue={formatPhone(p.phone)} placeholder="06 12 34 56 78" inputMode="tel" autoComplete="tel" maxLength={40} /></div>
           </ActionForm>
-        </Card>
+        </Card>}
       </div>
 
       <Card className="mt-4">

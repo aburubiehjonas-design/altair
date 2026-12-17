@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.522.0",
+    date: "2026-12-17",
+    title: "Réglages plus clairs et plus sûrs",
+    highlights: [
+      { text: "Un gérant qui n'a accès qu'à un restaurant ne voit plus que sa société dans Administration, plus les autres sociétés ni les parts du groupe.", href: "/administration" },
+      { text: "Sur tablette, le menu « Module ▾ » remplace la bande du haut : Réglages ne se cache plus derrière le choix du restaurant." },
+      { text: "Sur téléphone, les rôles d'un membre se choisissent avec 3 gros boutons par module (Aucun, Lecture seule, Lecture et modification)." },
+      { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Alertes ; Mon compte et vos alertes sont rangés dans Réglages." },
+      { text: "Les droits et les notifications ne montrent plus que vos modules ouverts : plus de boîte à idées, de plan de salle ou de SMS simulés.", href: "/notifications/preferences" },
+    ],
+  },
+  {
     version: "0.520.0",
     date: "2026-12-17",
     title: "« Tout le HACCP » plus clair",

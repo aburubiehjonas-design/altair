@@ -108,8 +108,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const inv2 = p.locator("[data-invite]");
     await inv2.locator("#inv-name").fill("Karim Modules");
     await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
-    await inv2.locator("#inv-haccp-modification").check();
-    await inv2.locator("#inv-achats-lecture").check();
+    await inv2.locator('label[for="inv-haccp-modification"]').click();
+    await inv2.locator('label[for="inv-achats-lecture"]').click();
     await inv2.getByRole("button", { name: "Inviter" }).click();
     await inv2.getByLabel("Lien à copier").waitFor();
     const karim = p.locator('[data-member="karim.modules@demo.altair.local"]');

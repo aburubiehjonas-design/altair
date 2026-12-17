@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
-import { PERMISSION_GROUPS } from "@/lib/auth/permission-catalog";
+import { visiblePermissionGroups } from "@/lib/auth/permission-catalog";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { MemberError, getMemberAccess } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -22,6 +23,9 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
   try { m = await getMemberAccess(s.ctx, id); } catch (e) { if (e instanceof MemberError) notFound(); throw e; }
   const base = new Set<string>(m.roleDefaults), added = new Set<string>(m.added), removed = new Set<string>(m.removed);
   const has = (p: string) => (base.has(p) && !removed.has(p)) || added.has(p);
+  // RG-06 (audit Réglages, 16/12/2026) : seulement les droits des modules ouverts ; les autres, déjà accordés, sont gardés tels quels.
+  const view = viewOf(s.org);
+  const { groups, hidden } = visiblePermissionGroups((slug) => moduleVisible(slug, view));
   return (
     <>
       <PageHeader eyebrow="Administration" title={`Accès de ${m.name}`}
@@ -40,8 +44,9 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         </Card>
       )}
       <ActionForm action={setMemberPermissionsAction} hidden={{ id: m.id }} submit="Enregistrer les accès" className="space-y-4">
+        {hidden.filter(has).map((p) => <input key={p} type="hidden" name="permissions" value={p} />)}
         <div className="grid gap-4 lg:grid-cols-2">
-          {PERMISSION_GROUPS.map((g) => (
+          {groups.map((g) => (
             <Card key={g.module}>
               <CardTitle>{g.module}</CardTitle>
               <ul className="space-y-2.5 text-sm">
