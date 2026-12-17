@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
+import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
@@ -281,6 +282,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="truncate">
               Assistance · {s.org.name} · {s.user.displayName}
             </span>
+            <AssistanceTimeLeft expiresAt={s.assistance.expiresAt.toISOString()} />
             <form action={logoutAction}>
               <button
                 type="submit"

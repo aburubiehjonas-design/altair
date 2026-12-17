@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.529.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
+
+### Ajouté (audit de l'espace administrateur du 16/12/2026, lot 2 ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
+- **AD-09** : liste des clients au téléphone en cartes (nom, ville, modules, groupe) avec « Se connecter » toujours visible ; plus de tableau coupé à droite.
+- **AD-10** : colonnes Ville, Modules et Groupe ; recherche par nom, e-mail du propriétaire, ville ou groupe ; les compteurs ne comptent plus le compte de démonstration ni le compte ALTAIR.
+- **AD-11** : fiche client « Qui appeler » : propriétaire et son e-mail, sociétés avec SIREN, groupe d'établissements (lien vers Groupes) ; chaque établissement montre son SIRET, son téléphone et son e-mail de contact, et ses groupes.
+- **AD-12** : carte « Assistances » sur la fiche : les 20 dernières, relues dans le journal du client (date, durée, administrateur, compte ouvert, motif) ; une session fermée par l'expiration est marquée « Fermée au bout de 2 h ».
+- **AD-13** : le bandeau d'assistance affiche le temps restant (« 1 h 42 restantes »), en rouge sous 10 minutes.
+- **AD-14** : champ « Motif (facultatif) » à côté de « Se connecter » sur la fiche ; écrit au journal du client avec le début de l'assistance (200 caractères, une ligne). Aucun e-mail au client.
+- **AD-15** : CGU (article 8) et contrat de sous-traitance (article 3) : l'équipe ALTAIR n'ouvre un compte que pour aider, à la demande du client ou pour corriger un problème sur son compte ; 2 h au plus, chaque connexion au journal.
+- Règles pures `src/lib/platform/assistance.ts`, service `assistanceHistory`. Tests : `tests/unit/platform-assistance.test.ts`, `platform-admin`, `platform`. Aucune migration. Limites : K-553.
+
 ## [0.525.0] — 17/12/2026 — Admin ALTAIR, lot 1 : le fondateur aide, il ne surveille plus
 
 ### Retiré (audit de l'espace administrateur du 16/12/2026, lot 1 ; Jonas : « je ne suis pas là pour suivre les établissements, je suis juste le fondateur », carte du 17/12 : « Les 3 lots, un par un »)

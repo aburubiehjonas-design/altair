@@ -126,6 +126,10 @@ export type PlatformOrganization = {
   ownerEmail: string | null;
   /** Modules du client (packs). */
   modulePacks: string[];
+  /** Villes des établissements, sans doublon (AD-10). */
+  cities: string[];
+  /** Groupes d'établissements dont fait partie au moins un établissement (AD-10). */
+  groups: string[];
 };
 
 /** Liste des organisations : informations de compte uniquement. */
@@ -151,11 +155,23 @@ async function listPlatformOrganizationsUnscoped(
     .orderBy(o.createdAt);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
+  const e = schema.establishments,
+    ge = schema.establishmentGroupEstablishments,
+    g = schema.establishmentGroups;
   const est = await dbx
-    .select({ org: schema.establishments.organizationId, n: sql<number>`count(*)::int` })
-    .from(schema.establishments)
-    .where(inArray(schema.establishments.organizationId, ids))
-    .groupBy(schema.establishments.organizationId);
+    .select({
+      org: e.organizationId,
+      n: sql<number>`count(DISTINCT ${e.id})::int`,
+      cities: sql<
+        string[]
+      >`coalesce(array_agg(DISTINCT ${e.city}) FILTER (WHERE ${e.city} IS NOT NULL AND ${e.city} <> ''), '{}')`,
+      groups: sql<string[]>`coalesce(array_agg(DISTINCT ${g.name}) FILTER (WHERE ${g.name} IS NOT NULL), '{}')`,
+    })
+    .from(e)
+    .leftJoin(ge, eq(ge.establishmentId, e.id))
+    .leftJoin(g, eq(g.id, ge.groupId))
+    .where(inArray(e.organizationId, ids))
+    .groupBy(e.organizationId);
   const m = schema.memberships,
     u = schema.users;
   const members = await dbx
@@ -174,7 +190,7 @@ async function listPlatformOrganizationsUnscoped(
     .innerJoin(u, eq(u.id, m.userId))
     .where(inArray(m.organizationId, ids))
     .groupBy(m.organizationId);
-  const estBy = new Map(est.map((x) => [x.org, x.n]));
+  const estBy = new Map(est.map((x) => [x.org, x]));
   const memBy = new Map(members.map((x) => [x.org, x]));
   return orgs.map((x) => {
     const mm = memBy.get(x.id);
@@ -186,7 +202,9 @@ async function listPlatformOrganizationsUnscoped(
       createdAt: x.createdAt,
       createdVia: x.createdVia,
       suspendedAt: x.suspendedAt,
-      establishments: estBy.get(x.id) ?? 0,
+      establishments: estBy.get(x.id)?.n ?? 0,
+      cities: estBy.get(x.id)?.cities ?? [],
+      groups: estBy.get(x.id)?.groups ?? [],
       activeMembers: mm?.active ?? 0,
       lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,

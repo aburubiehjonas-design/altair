@@ -17,6 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.529.0",
+    date: "2026-12-17",
+    title: "Admin ALTAIR : aider un restaurant plus vite",
+    highlights: [
+      {
+        text: "Au téléphone, chaque client est une carte avec « Se connecter » toujours visible ; la liste montre la ville, les modules et le groupe.",
+        href: "/plateforme",
+      },
+      {
+        text: "La fiche d'un client dit qui appeler : propriétaire, téléphones et e-mails des établissements, SIREN et SIRET, groupe.",
+      },
+      {
+        text: "Avant de vous connecter, vous pouvez noter un motif ; la fiche garde l'historique des assistances (date, durée, motif).",
+      },
+      { text: "Pendant une assistance, le bandeau affiche le temps restant avant la fin des 2 heures." },
+    ],
+  },
+  {
     version: "0.525.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : aider les restaurants sans les surveiller",

@@ -1,5 +1,6 @@
 # Feuille de route
 
+**17/12/2026 (v0.529)** : Admin ALTAIR lot 2 sur 3, aider vite : clients en cartes au téléphone, fiche « Qui appeler », historique et motif des assistances, temps restant dans le bandeau, assistance écrite dans les CGU.
 **17/12/2026 (v0.525)** : Admin ALTAIR lot 1 sur 3, pages de surveillance des restaurants et équipe par pôle retirées ; « Se connecter » et les groupes d'établissements gardés.
 **17/12/2026 (v0.524)** : audit du code lot 4, le dernier : services rangés par domaine, code mis en forme automatiquement (Prettier) et vérifié en CI. Chantier terminé, note 86/100.
 
