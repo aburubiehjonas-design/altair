@@ -145,7 +145,23 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
   it("envoi réel : indicateur 120, DPAE rangée, accusé rangé par le planificateur, DPAE enregistrée ; permissions et isolation", async () => {
     await expect(sendDpae(as("chef"), contractId, {}, db, fakeUrssaf)).rejects.toThrow(PermissionDeniedError);
     await expect(sendDpae(B.ctx, contractId, {}, db, fakeUrssaf)).rejects.toThrow();
-    const r = await sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, fakeUrssaf);
+    // RH-12 : double clic = un seul envoi (l'autre est refusé), même si les deux partent en même temps.
+    const slow = (async (url: string, init?: RequestInit) => {
+      if (url === DPAE_API.depositUrl) await new Promise((ok) => setTimeout(ok, 300));
+      return fakeUrssaf(url, init);
+    }) as unknown as typeof fetch;
+    const both = await Promise.allSettled([
+      sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, slow),
+      sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, slow),
+    ]);
+    expect(both.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(String((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
+      /en cours d'envoi|déjà partie/,
+    );
+    expect(sent.filter((x) => x.url === DPAE_API.depositUrl)).toHaveLength(1);
+    const r = (
+      both.find((x) => x.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof sendDpae>>>
+    ).value;
     expect(r).toEqual({ accepted: true, test: false, fluxId: "FLUX1", registered: false });
     const file = sent.find((s) => s.url === DPAE_API.depositUrl)!.body;
     expect(file).toContain("<FR_DUE_Upload.Test.Indicator>120</FR_DUE_Upload.Test.Indicator>");
