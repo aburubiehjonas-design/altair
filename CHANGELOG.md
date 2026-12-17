@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.551.0] — 18/12/2026 — Audit 60 métiers, lot 1 : exploitation
+
+### Corrigé (audit « 60 métiers et 25 concurrents » du 17/12/2026, lot 1 ; Jonas, 18/12 : « commence »)
+- **A-04** : le site public ne donne plus le nombre d'erreurs ni la durée de blocage à la connexion (SECURITY.md §1 : seuils non publiés) ; un test refuse tout chiffre dans ce paragraphe.
+- **A-39** : 11 actions GitHub mises à jour, toujours épinglées par empreinte (reprise de la PR Dependabot #538).
+- A-05 et A-40 étaient déjà en ligne avec la v0.550. A-02 (copie hors serveur) attend le stockage et les 4 secrets à poser par Jonas.
+- Aucune migration. K-570.
+
 ## [0.550.0] — 17/12/2026 — Audit complet, lot 7 : finitions
 
 ### Corrigé (audit complet du 17/12/2026, lot 7 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)

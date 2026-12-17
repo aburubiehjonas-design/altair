@@ -748,7 +748,7 @@ export const SECURITY: {
   {
     icon: "KeyRound",
     title: "Des mots de passe jamais stockés en clair",
-    text: "Les mots de passe sont hachés avec argon2id. Après cinq erreurs, le compte est verrouillé quinze minutes, et les tentatives répétées depuis une même adresse sont refusées.",
+    text: "Les mots de passe sont hachés avec argon2id. Les essais répétés sont ralentis puis bloqués, et le titulaire du compte est prévenu.",
   },
   {
     icon: "Users",
