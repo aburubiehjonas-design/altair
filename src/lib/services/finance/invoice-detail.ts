@@ -125,7 +125,6 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
 export async function getInvoiceEstablishment(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
   return (await record(ctx, recordId, dbx))?.establishmentId ?? null;
 }
-export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof invoiceDetail>>>;
 
 /**
  * Fichier de la facture (PDF ou image) : le lien Pennylane ne vit que 30 minutes, donc la facture est relue juste avant

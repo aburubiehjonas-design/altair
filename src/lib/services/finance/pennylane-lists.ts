@@ -3,7 +3,7 @@
  * catégories (GET /categories) et fournisseurs (GET /suppliers). Lecture seule, gardées 10 minutes en mémoire
  * par établissement et par jeton, pour ne pas rappeler Pennylane à chaque page.
  */
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -38,7 +38,7 @@ async function cached<T>(
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;
   const token = open(c.secretEnc);
-  const key = `${what}:${establishmentId}:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
+  const key = `${what}:${establishmentId}:${hash("sha256", token).slice(0, 16)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.value as T;
   const value = await read(token);

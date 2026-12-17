@@ -169,4 +169,3 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
   }
   return { record: t, row: toRow(t), out, matched, candidates };
 }
-export type OperationDetail = NonNullable<Awaited<ReturnType<typeof operationDetail>>>;
