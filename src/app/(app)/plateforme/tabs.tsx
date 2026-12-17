@@ -14,18 +14,12 @@ type Tab =
   | "bdd-journal"
   | "bdd-sante"
   | "bdd-cube";
-type Group = "clients" | "contenus" | "site" | "developpeurs" | "bdd";
+type Group = "clients" | "groupes" | "contenus" | "site" | "technique";
 
-/** Pages de chaque groupe : [onglet, lien, libellé]. */
+/** Pages de chaque onglet : [page, lien, libellé]. */
 const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = [
-  {
-    key: "clients",
-    label: "Clients",
-    pages: [
-      ["clients", "/plateforme", "Clients"],
-      ["groupes", "/plateforme/groupes", "Groupes d'établissements"],
-    ],
-  },
+  { key: "clients", label: "Clients", pages: [["clients", "/plateforme", "Clients"]] },
+  { key: "groupes", label: "Groupes", pages: [["groupes", "/plateforme/groupes", "Groupes d'établissements"]] },
   {
     key: "contenus",
     label: "Contenus partagés",
@@ -36,12 +30,12 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
     ],
   },
   { key: "site", label: "Site", pages: [["site", "/plateforme/site", "Site"]] },
-  { key: "developpeurs", label: "Développeurs", pages: [["developpeurs", "/plateforme/developpeurs", "Développeurs"]] },
   {
-    key: "bdd",
-    label: "Base de données",
+    key: "technique",
+    label: "Technique",
     pages: [
-      ["bdd", "/plateforme/base-de-donnees", "Vue d'ensemble"],
+      ["developpeurs", "/plateforme/developpeurs", "Développeurs"],
+      ["bdd", "/plateforme/base-de-donnees", "Base de données"],
       ["bdd-sources", "/plateforme/base-de-donnees/sources", "Sources"],
       ["bdd-journal", "/plateforme/base-de-donnees/qui-a-fait-quoi", "Qui a fait quoi"],
       ["bdd-cube", "/plateforme/base-de-donnees/cube", "Cube"],
@@ -51,8 +45,8 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
 ];
 
 /**
- * Onglets de l'espace administrateur ALTAIR, réservé au super-administrateur (audit admin v0.525) : Clients · Contenus partagés
- * · Site · Développeurs · Base de données, puis les pages de l'onglet ouvert. Plus aucune vue du quotidien des restaurants
+ * Onglets de l'espace administrateur ALTAIR, réservé au fondateur (audit admin lot 3, v0.531) : cinq onglets Clients · Groupes
+ * · Contenus partagés · Site · Technique (Développeurs et Base de données), puis les pages de l'onglet ouvert. Plus aucune vue du quotidien des restaurants
  * (HACCP, RH, Achats, Marketing de tous les clients, retirées) : pour aider un restaurant, « Se connecter » sur sa fiche.
  */
 export function PlatformTabs({ active }: { active: Tab }) {

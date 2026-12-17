@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, History, LogIn, Mail, Pencil, Phone, Trash2 } from "lucide-react";
+import { ArrowLeft, History, LogIn, Mail, Pencil, Phone, Trash2, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
@@ -26,6 +26,8 @@ import {
 } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
 import { pluriel } from "@/lib/format/pluriel";
+import { listEstablishmentGroups } from "@/lib/services/account/establishment-groups";
+import { addEstablishmentToGroupAction, removeEstablishmentFromGroupAction } from "../groupes/actions";
 
 export const metadata: Metadata = { title: "Client · Administration ALTAIR" };
 export const dynamic = "force-dynamic";
@@ -50,6 +52,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
   const owner = c.members.find((m) => m.role === "owner" && !m.platformAdmin) ?? null;
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
+  // Lier à un groupe depuis la fiche (AD-18) : tous les groupes, sauf pour le compte de démonstration (refusé).
+  const allGroups = c.isDemo ? [] : await listEstablishmentGroups(s.user.id);
   const companyName = new Map(c.companies.map((x) => [x.id, x.legalName]));
   return (
     <>
@@ -198,7 +202,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             ) : (
               groups.map((g) => (
                 <dd key={g.id}>
-                  <Link href="/plateforme/groupes" className="font-medium text-accent hover:underline">
+                  <Link href={`/plateforme/groupes/${g.id}`} className="font-medium text-accent hover:underline">
                     {g.name}
                   </Link>
                 </dd>
@@ -209,7 +213,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardTitle hint={`${pluriel(c.companies.length, "société")}`}>Établissements</CardTitle>
+          <CardTitle hint={pluriel(c.establishments.length, "établissement")}>Établissements</CardTitle>
           {c.establishments.length === 0 ? (
             <p className="text-sm text-muted">Aucun établissement.</p>
           ) : (
@@ -246,14 +250,58 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                       </span>
                     )}
                     {e.groups.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-1">
+                      <span className="mt-1 flex flex-wrap gap-1" data-groupes-etablissement>
                         {e.groups.map((g) => (
-                          <Badge key={g.id} tone="neutral">
-                            {g.name}
-                          </Badge>
+                          <span
+                            key={g.id}
+                            className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-2.5 pr-1 text-xs"
+                          >
+                            <Link href={`/plateforme/groupes/${g.id}`} className="font-medium hover:text-accent">
+                              {g.name}
+                            </Link>
+                            <ActionForm
+                              action={removeEstablishmentFromGroupAction}
+                              hidden={{ groupId: g.id, establishmentId: e.id }}
+                              pending="…"
+                              className="space-y-0"
+                              buttonClass="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-danger"
+                              submit={
+                                <>
+                                  <X className="h-3.5 w-3.5" aria-hidden />
+                                  <span className="sr-only">
+                                    Retirer {e.name} du groupe {g.name}
+                                  </span>
+                                </>
+                              }
+                            />
+                          </span>
                         ))}
                       </span>
                     )}
+                    {(() => {
+                      const free = allGroups.filter((g) => !e.groups.some((x) => x.id === g.id));
+                      return free.length > 0 ? (
+                        <ActionForm
+                          action={addEstablishmentToGroupAction}
+                          hidden={{ establishmentId: e.id }}
+                          submit="Ajouter au groupe"
+                          pending="…"
+                          buttonClass={iconButton}
+                          className="mt-1.5 flex items-center gap-2 space-y-0"
+                        >
+                          <label htmlFor={`groupe-${e.id}`} className="sr-only">
+                            Groupe pour {e.name}
+                          </label>
+                          <Select id={`groupe-${e.id}`} name="groupId" className="h-8 w-44 text-xs" data-ajout-groupe>
+                            {free.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </ActionForm>
+                      ) : null;
+                    })()}
                   </span>
                   <ActionForm
                     action={setEstablishmentStyleAction}
