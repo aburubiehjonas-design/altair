@@ -5,7 +5,7 @@
  */
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Download, Send, Undo2 } from "lucide-react";
-import { FONT_FACE_CSS, POSTER_FONTS, cssWeight } from "@/lib/affichage/rules";
+import { FONT_FACE_CSS, POSTER_FONTS, cssWeight } from "@/lib/typo/rules";
 import {
   CARD_EXAMPLES, CARD_FORMATS, CARD_MAX_MM, CARD_MIN_MM, applyCardMessage, cardSheet, cardSize, hasVerso, layoutCard,
   type CardDefaults, type CardFormat, type CardSide, type ReviewCard,

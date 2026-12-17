@@ -27,6 +27,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
 import { PlatformActionError, assertPlatformAccess, assertPlatformAdmin, clientInScope } from "./platform";
+import { validRestaurantStyle } from "@/lib/etablissement/style";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Meta = { ip: string | null; userAgent?: string | null };
@@ -279,3 +280,22 @@ export const endAssistance = (...a: Parameters<typeof endAssistanceUnscoped>) =>
 export const clientDeletionPreview = (...a: Parameters<typeof clientDeletionPreviewUnscoped>) => withoutTenant(() => clientDeletionPreviewUnscoped(...a));
 /** Sans isolation (ADR-180) : effacement de toutes les lignes d'une autre organisation. */
 export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) => withoutTenant(() => deleteClientUnscoped(...a));
+
+/* ──────────────── Type de restaurant (déplacé des fonds d'affiche en v0.523) ──────────────── */
+
+async function setEstablishmentStyleUnscoped(adminUserId: string, input: { establishmentId: string; style: string }, meta: { ip: string | null } = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!UUID.test(input.establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  const style = validRestaurantStyle(input.style);
+  if (style === false) throw new PlatformActionError("Type de restaurant inconnu.");
+  const E = schema.establishments;
+  const [e] = await dbx.select({ id: E.id, org: E.organizationId, style: E.restaurantStyle }).from(E).where(eq(E.id, input.establishmentId));
+  if (!e) throw new PlatformActionError("Établissement introuvable.");
+  if (e.style === style) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(E).set({ restaurantStyle: style }).where(eq(E.id, e.id));
+    await writeAudit(tx, { organizationId: e.org, userId: adminUserId, action: "platform.establishment_style", entityType: "establishment", entityId: e.id, before: { style: e.style }, after: { style }, ip: meta.ip });
+  });
+}
+/** Sans isolation (ADR-180) : établissement d'une autre organisation, choisi par l'administration ALTAIR. */
+export const setEstablishmentStyle = (...a: Parameters<typeof setEstablishmentStyleUnscoped>) => withoutTenant(() => setEstablishmentStyleUnscoped(...a));

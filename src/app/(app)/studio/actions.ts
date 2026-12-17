@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { StudioError, deleteVisual, duplicateVisual, saveBrand, saveVisual } from "@/lib/services/studio";
+import { StudioError, deleteVisual, duplicateVisual, saveVisual } from "@/lib/services/studio";
 import type { FormState } from "@/components/ui/action-form";
 
 export type StudioState = FormState;
@@ -49,19 +49,4 @@ export async function deleteVisualAction(_p: FormState, f: FormData): Promise<Fo
   try { await deleteVisual(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/studio", "layout");
   redirect("/studio");
-}
-
-export async function saveBrandAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("marketing.manage");
-  try {
-    const logo = str(f, "removeLogo") === "1" ? "remove" as const : await fileBytes(f, "logo");
-    await saveBrand(s.ctx, str(f, "establishmentId"), {
-      displayName: str(f, "displayName"), handle: str(f, "handle"), contact: str(f, "contact"),
-      background: str(f, "background"), primary: str(f, "primary"), text: str(f, "text"), font: str(f, "font"),
-      posterFont: str(f, "posterFont"), posterFontTitre: str(f, "posterFontTitre"),
-    }, logo);
-  } catch (e) { return fail(e); }
-  // v0.383 : la charte sert aussi aux affiches, à la carte et aux actualités Google.
-  for (const path of ["/studio", "/affichage", "/ma-carte", "/reputation"]) revalidatePath(path, "layout");
-  return { status: "success", message: "Charte enregistrée." };
 }

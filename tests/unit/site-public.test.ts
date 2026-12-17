@@ -16,7 +16,7 @@ describe("site public : calculateur d'économies", () => {
   it("additionne des centimes entiers, selon la base de facturation", () => {
     expect(lineMonthly({ category: "planning", cents: 6800, unit: "site" }, 3, 40)).toBe(20400);
     expect(lineMonthly({ category: "pointeuse", cents: 200, unit: "employee" }, 3, 40)).toBe(8000);
-    expect(lineMonthly({ category: "graphisme", cents: 1200, unit: "account" }, 3, 40)).toBe(1200);
+    expect(lineMonthly({ category: "avis", cents: 1200, unit: "account" }, 3, 40)).toBe(1200);
     const r = computeSavings({ restaurants: 1, employees: 10, lines: [{ category: "haccp", cents: 1999, unit: "site" }, { category: "pointeuse", cents: 200, unit: "employee" }] });
     expect(r.monthlyCents).toBe(3999);
     expect(r.yearlyCents).toBe(47988);

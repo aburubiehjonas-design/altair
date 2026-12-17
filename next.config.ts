@@ -24,6 +24,14 @@ const nextConfig: NextConfig = {
     "./drizzle/**", "./docs/**", "./tests/**", "./loadtest/**", "./mobile/**", "./deploy/**", "./scripts/**", "./src/**", "./trames/**", "./public/**", "./*.md",
   ] },
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  // Ma carte, Affichage et le Calendrier marketing retirés (v0.523, demande du porteur) : les anciennes adresses (favoris,
+  // application MARKETING déjà installée, liens des Nouveautés) ouvrent « Mes fichiers ».
+  async redirects() {
+    return ["/ma-carte", "/affichage", "/calendrier-marketing", "/canva"].flatMap((p) => [
+      { source: p, destination: "/mes-fichiers", permanent: false },
+      { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
+    ]);
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

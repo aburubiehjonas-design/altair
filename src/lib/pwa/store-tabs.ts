@@ -8,7 +8,7 @@ export const STORE_TABS: Record<string, { href: string; permission: Permission; 
   pointeuse: [{ href: "/pointeuse", permission: "clock.view" }, { href: "/pointeuse/semaine", permission: "clock.view" }, { href: "/pointeuse/emargement", permission: "clock.manage" }, { href: "/moi/pointer", permission: "self.view", employee: true }, { href: "/pointeuse/borne", permission: "clock.kiosk" }],
   haccp: [{ href: "/haccp", permission: "haccp.view" }, { href: "/haccp/releves", permission: "haccp.view" }, { href: "/haccp/historique", permission: "haccp.view" }, { href: "/haccp/suivi", permission: "haccp.view" }],
   planning: [{ href: "/planning", permission: "team.view" }, { href: "/equipe", permission: "team.view" }, { href: "/moi", permission: "self.view", employee: true }],
-  marketing: [{ href: "/ma-carte", permission: "marketing.view" }, { href: "/affichage", permission: "marketing.view" }, { href: "/reputation", permission: "reviews.view" }],
+  marketing: [{ href: "/mes-fichiers", permission: "marketing.view" }, { href: "/reputation", permission: "reviews.view" }],
 };
 export function storeAppTabs(code: string, can: (p: Permission) => boolean, hasEmployee: boolean): string[] | null {
   const defs = STORE_TABS[code];

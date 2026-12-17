@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.523). Ne jamais les réintroduire.
 - [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.522).
 - [ ] Audit Réglages lots 2 (menu Réglages en 6 entrées, pages courtes, un seul écran d'accès) et 3 (journal lisible, tests), chacun avec le feu vert de Jonas.
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.

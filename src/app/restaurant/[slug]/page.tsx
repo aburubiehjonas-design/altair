@@ -1,10 +1,8 @@
-import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalendarCheck, MapPin, Phone, UtensilsCrossed } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/visibility";
-import { publicMenuCard } from "@/lib/services/menu-cards";
 import { directionsUrl, publicRestaurantLd } from "@/lib/seo/public-page";
 import { DAYS, DAY_LABELS } from "@/lib/google/fiche-edit";
 import { LINK_KEYS } from "@/lib/seo/rules";
@@ -34,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Page publique du restaurant (v0.398) : ses infos, ses horaires, sa carte en ligne et la réservation, tenues à jour par
+ * Page publique du restaurant (v0.398) : ses infos, ses horaires, le lien vers sa carte et la réservation, tenues à jour par
  * ALTAIR. Balisage schema.org « Restaurant », sans note ni avis.
  */
 export default async function RestaurantPage({ params }: Props) {
@@ -42,14 +40,11 @@ export default async function RestaurantPage({ params }: Props) {
   const r = await publicRestaurantPage(slug);
   if (!r) notFound();
   const base = siteUrl();
-  const card = r.menu ? await publicMenuCard(r.menu.token) : null;
-  const menuUrl = r.menu ? `${base}/carte/${r.menu.token}` : r.menuUrl;
+  const menuUrl = r.menuUrl;
   const bookingUrl = r.bookingToken ? `${base}/reserver/${r.bookingToken}` : null;
   const address = [r.addressLine, [r.postalCode, r.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const ld = publicRestaurantLd({ ...r, bookingUrl, menuUrl, links: r.links.map(([, u]) => u) }, publicRestaurantUrl(r.slug));
   const hasHours = !!r.hours && DAYS.some((d) => r.hours![d].length > 0);
-  const menuLines = card ? card.items.map((it) => (card.edits[it.id] ?? it.text).trim()).filter(Boolean) : [];
-  const v = card ? card.updatedAt.getTime().toString(36) : "";
   const pill = "inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold";
 
   return (
@@ -63,7 +58,7 @@ export default async function RestaurantPage({ params }: Props) {
           {bookingUrl && <a href={bookingUrl} className={`${pill} bg-accent text-white shadow-accent hover:bg-accent-strong`}><CalendarCheck className="h-4 w-4" aria-hidden />Réserver</a>}
           {r.phone && <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}><Phone className="h-4 w-4" aria-hidden />Appeler</a>}
           {address && <a href={directionsUrl(`${r.name}, ${address}`)} target="_blank" rel="noopener noreferrer" className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}><MapPin className="h-4 w-4" aria-hidden />Itinéraire</a>}
-          {(card || menuUrl) && <a href={card ? "#carte" : menuUrl!} className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}><UtensilsCrossed className="h-4 w-4" aria-hidden />La carte</a>}
+          {menuUrl && <a href={menuUrl} className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}><UtensilsCrossed className="h-4 w-4" aria-hidden />La carte</a>}
         </div>
       </header>
 
@@ -88,25 +83,7 @@ export default async function RestaurantPage({ params }: Props) {
         </div>
       </section>
 
-      {card && r.menu && (
-        <section id="carte" className="mt-8" data-menu>
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold">La carte</h2>
-            {r.allergenToken && <a href={`/allergenes/${r.allergenToken}`} className="text-sm text-accent hover:underline">Allergènes</a>}
-          </div>
-          <div className="space-y-4">{card.pages.map((pg) => (
-            <div key={pg.n} className="relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" style={{ aspectRatio: `${pg.w} / ${pg.h}` }}>
-              <Img src={`/carte/${r.menu!.token}/page/${pg.n}?v=${v}`} alt={`${r.name}, ${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading="lazy" />
-            </div>
-          ))}</div>
-          {menuLines.length > 0 && (
-            <details className="mt-3 rounded-xl border border-border bg-surface p-3 text-sm">
-              <summary className="cursor-pointer font-medium">Lire la carte en texte</summary>
-              <ul className="mt-2 space-y-0.5" data-menu-text>{menuLines.map((l, n) => <li key={n}>{l}</li>)}</ul>
-            </details>
-          )}
-        </section>
-      )}
+      {r.allergenToken && <p className="mt-6 text-sm"><a href={`/allergenes/${r.allergenToken}`} className="text-accent hover:underline" data-allergens>Allergènes</a></p>}
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.</p>
     </main>

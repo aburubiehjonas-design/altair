@@ -173,13 +173,13 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
 
   it("compte ALTAIR (v0.330) : chaque catégorie supervise tous les clients, sans planning ni « Nouveau salarié » à lui", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
-    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "ma-carte", "affichage", "finance", "administration"];
+    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "mes-fichiers", "finance", "administration"];
     const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformPoles: ["haccp", "rh", "achats", "marketing"], platformAdmin: true });
     const by = Object.fromEntries(all.map((c) => [c.code, c.entries.map((e) => e.href)]));
     expect(Object.keys(by)).toEqual(["haccp", "rh", "achats", "marketing", "reglages"]);
     expect(by.haccp).toEqual(["/plateforme/haccp", "/plateforme/haccp/releves", "/plateforme/haccp/actions"]);
     expect(by.rh).toEqual(["/plateforme/plannings", "/plateforme/salaries", "/plateforme/pointages", "/plateforme/contrats"]);
-    expect(by.marketing).toEqual(["/plateforme/marketing", "/plateforme/marketing/avis", "/plateforme/affichage"]);
+    expect(by.marketing).toEqual(["/plateforme/marketing", "/plateforme/marketing/avis"]);
     for (const h of ["/planning", "/equipe", "/equipe/nouveau", "/haccp", "/achats/catalogue"]) expect(Object.values(by).flat()).not.toContain(h);
     // Membre du pôle RH : sa seule catégorie de module, sans les fonds d'affiche.
     const rh = categoriesFor([], mods, () => true, { platformPoles: ["rh"] });

@@ -22,8 +22,8 @@ const PART_APPS: Record<AccessPart, readonly (ModuleAppCode | "altair" | "market
 export function appsForPart(part: AccessPart): InstallApp[] {
   return PART_APPS[part].map((code) => {
     if (code === "altair") return { name: "ALTAIR (espace salarié)", path: "/moi" };
-    // Marketing n'a pas d'icône de module installable (v0.224) : son application des stores ouvre « Ma carte ».
-    if (code === "marketing") return { name: "ALTAIR Marketing", path: "/ma-carte" };
+    // Marketing n'a pas d'icône de module installable (v0.224) : son application des stores ouvre « Mes fichiers ».
+    if (code === "marketing") return { name: "ALTAIR Marketing", path: "/mes-fichiers" };
     const app = MODULE_APPS.find((a) => a.code === code)!;
     // Même nom que l'application des stores « ALTAIR - COMMANDE » (v0.334).
     return { name: code === "achats" ? "ALTAIR Commande" : app.name, path: app.startUrl };

@@ -25,7 +25,7 @@ const PAGES = [
   // Pages visibles où l'audit UX v0.462 a mesuré le plus de petits textes, de petites cibles ou une violation axe.
   "/haccp/releves", "/haccp/historique", "/haccp/visite-blanche", "/haccp/receptions/nouvelle", "/achats/catalogue",
   "/rh", "/rh/affichages", "/rh/masse-salariale", "/pointeuse/emargement", "/finance/mon-argent", "/finance/simulations",
-  "/menus", "/affichage", "/notifications/preferences", "/aide/applications", "/ventes/analyse",
+  "/menus", "/mes-fichiers", "/notifications/preferences", "/aide/applications", "/ventes/analyse",
 ];
 /** Format téléphone (UX-007) : écrans de terrain, direction puis gérant. */
 const PHONE_PAGES = ["/haccp", "/haccp/registres", "/service/caisse", "/planning", "/stocks", "/acces-refuse?permission=finance.view",

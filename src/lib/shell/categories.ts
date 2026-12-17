@@ -30,7 +30,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
   { code: "finance", label: "Finance", icon: "LineChart", modules: ["mon-argent", "benefice", "factures-pennylane", "a-payer", "finance", "banque", "ventes", "comptabilite", "budget", "charges", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
   { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "commercial", "devis", "gmail"] },
-  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "reservations-google", "groupes", "clientele", "marketing", "studio", "reputation", "instagram", "facebook", "whatsapp", "referencement"] },
+  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["mes-fichiers", "reservations-google", "groupes", "clientele", "marketing", "studio", "reputation", "instagram", "facebook", "whatsapp", "referencement"] },
   { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
 ];
 
@@ -102,7 +102,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
     // « Mon espace » retiré du menu (demande du porteur, 05/12/2026) : planning et pointage du salarié restent dans les onglets du téléphone.
     if (c.code === "espace") continue;
     if (platform && c.code !== "reglages") {
-      entries.push(...platformEntries(c.code, platform, modules, !!opts.platformAdmin));
+      entries.push(...platformEntries(c.code, platform, modules));
     } else if (c.code === ("espace" as CategoryTone)) {
       for (const href of personal) {
         const d = PERSONAL_DEFS[href];
@@ -230,9 +230,8 @@ export function platformPurchasingEntries(modules: readonly string[]): NavEntry[
  * Menu du compte ALTAIR (v0.330, porteur 11/12/2026 : « il contrôle tout et voit tout ; pas besoin d'avoir un planning ou la
  * section d'ajout salarié ») : une catégorie par pôle tenu, chacune en lecture sur tous les comptes clients. Pilotage,
  * Finance et Salle & clients n'ont rien à superviser ; Réglages (Mon compte, Administration) reste le menu habituel.
- * `admin` : super-administrateur (les fonds d'affiche restent à lui seul, comme l'onglet de la console).
  */
-export function platformEntries(code: CategoryTone, poles: readonly string[], modules: readonly string[], admin = false): NavEntry[] {
+export function platformEntries(code: CategoryTone, poles: readonly string[], modules: readonly string[]): NavEntry[] {
   const e = (section: string, href: string, label: string, icon: string, exact = false): NavEntry => ({ href, label, icon, also: [], section, ...(exact ? { exact } : {}) });
   if (code === "haccp" && poles.includes("haccp")) return [
     e("Tous les établissements", "/plateforme/haccp", "Vue d'ensemble", "LayoutGrid", true),
@@ -249,7 +248,6 @@ export function platformEntries(code: CategoryTone, poles: readonly string[], mo
   if (code === "marketing" && poles.includes("marketing")) return [
     e("Tous les établissements", "/plateforme/marketing", "Vue d'ensemble", "LayoutGrid", true),
     e("Tous les établissements", "/plateforme/marketing/avis", "Avis clients", "Star"),
-    ...(admin ? [e("ALTAIR", "/plateforme/affichage", "Fonds d'affiche", "Image")] : []),
   ];
   return [];
 }

@@ -58,7 +58,7 @@ describe("règles de la base", () => {
       "leads_event_kind_ck", "quotes_event_kind_ck", "lead_activities_kind_ck", "customers_consent_source_ck", "purchase_items_unit_ck",
       "supplier_offer_prices_content_unit_ck", "price_request_lines_unit_ck", "platform_catalog_items_unit_ck",
       "platform_catalog_offers_content_unit_ck", "recipes_yield_unit_ck", "recipe_versions_yield_unit_ck", "quotes_event_time_ck",
-      "reservation_waitlist_offered_time_ck", "marketing_events_event_time_ck"]) expect(names, ck).toContain(ck);
+      "reservation_waitlist_offered_time_ck"]) expect(names, ck).toContain(ck);
   });
 
   it("les tables mortes ont disparu", async () => {

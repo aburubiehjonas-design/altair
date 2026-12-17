@@ -10,7 +10,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, type FontFace } from "@/lib/affichage/rules";
+import { MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, type FontFace } from "@/lib/typo/rules";
 import { cardSheet, cardSize, hasVerso, layoutCard, type CardOp, type CardSide, type ReviewCard } from "./review-card";
 
 const PT = 72 / 25.4;

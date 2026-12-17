@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
 import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon } from "./sidebar";
-import { Settings, Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
+import { Settings, Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, FolderOpen, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -49,8 +49,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/haccp/receptions": { label: "Livraisons", icon: Truck },
   "/haccp/nettoyage": { label: "Nettoyage", icon: Sparkles },
   "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
-  "/ma-carte": { label: "Ma carte", icon: UtensilsCrossed },
-  "/affichage": { label: "Affiches", icon: Image },
+  "/mes-fichiers": { label: "Fichiers", icon: FolderOpen },
   // Barre Réglages (audit Réglages RG-04, 16/12/2026).
   "/administration": { label: "Réglages", icon: Settings },
   "/administration/journal": { label: "Journal", icon: History },

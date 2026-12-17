@@ -80,11 +80,11 @@ describe("Accès salarié par modules exacts (v0.337)", () => {
     expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual(["commande", "rh"]);
   });
 
-  it("chaque case a son application ; Marketing ouvre « Ma carte »", () => {
+  it("chaque case a son application ; Marketing ouvre « Mes fichiers »", () => {
     expect(appsForPart("pointeuse").map((x) => x.path)).toEqual(["/pointeuse"]);
     expect(appsForPart("commande").map((x) => x.path)).toEqual(["/achats/accueil"]);
-    expect(appsForPart("marketing").map((x) => x.path)).toEqual(["/ma-carte"]);
-    expect(landingFor(subjectOf(["marketing"]).subject, { hasEmployee: true })).toBe("/ma-carte");
+    expect(appsForPart("marketing").map((x) => x.path)).toEqual(["/mes-fichiers"]);
+    expect(landingFor(subjectOf(["marketing"]).subject, { hasEmployee: true })).toBe("/mes-fichiers");
     expect(landingFor(subjectOf(["commande"]).subject, { hasEmployee: true })).toMatch(/^\/(achats|stocks)/);
   });
 
@@ -92,8 +92,8 @@ describe("Accès salarié par modules exacts (v0.337)", () => {
     expect(visibleParts([])).toEqual(["planning", "haccp", "pointeuse", "commande", "marketing", "rh"]);
     expect(visibleParts(["espace"])).not.toContain("espace");
     expect(formParts(["espace", "haccp"])).toEqual(["planning", "haccp"]);
-    expect(visibleParts([], (p) => p === "/ma-carte")).not.toContain("marketing");
-    expect(visibleParts(["marketing"], (p) => p === "/ma-carte")).toContain("marketing");
+    expect(visibleParts([], (p) => p === "/mes-fichiers")).not.toContain("marketing");
+    expect(visibleParts(["marketing"], (p) => p === "/mes-fichiers")).toContain("marketing");
     expect(OFFERED_PARTS).not.toContain("espace");
   });
 });
