@@ -11,7 +11,7 @@
 - [x] Audit Réglages lot 3 v0.527 (journal lisible, filtre par module, cartes téléphone, tests RG-18).
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
-- [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.533).
+- [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.535).
 - [ ] Groupes du Club : dépôt manuel d'une fiche PDF en secours ; confirmer la lecture des créneaux d'arrivée sur une vraie fiche qui en a.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
 - [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).

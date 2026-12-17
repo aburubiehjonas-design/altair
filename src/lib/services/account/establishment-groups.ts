@@ -4,7 +4,7 @@
  *
  * - Le super-administrateur ALTAIR crée un groupe, y coche des établissements (même de comptes clients différents) et lui
  *   donne un ou plusieurs gérants (nom + e-mail).
- * - Un gérant reçoit un seul compte : dans chaque compte client touché, un accès « Directeur » limité aux établissements de
+ * - Un gérant reçoit un seul compte : dans chaque compte client touché, un accès « Administrateur » limité aux établissements de
  *   ses groupes (memberships.via_group). Il passe de l'un à l'autre par le sélecteur sous le logo et le bouton « Restaurant ».
  * - Un accès donné par le restaurant lui-même (via_group faux) n'est jamais modifié ni retiré par un groupe.
  * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
@@ -26,7 +26,7 @@ import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platfor
 type Meta = { ip: string | null };
 
 /** Rôle donné au gérant dans chaque compte client du groupe. */
-export const GROUP_MANAGER_ROLE: Role = "director";
+export const GROUP_MANAGER_ROLE: Role = "admin";
 
 export type GroupEstablishment = { id: string; name: string; organizationId: string; organizationName: string };
 export type GroupManager = {
@@ -67,7 +67,7 @@ async function loadGroup(dbx: DB, groupId: string) {
 }
 
 /**
- * Recalcule les accès d'un gérant : pour chaque compte client, les établissements de tous ses groupes. Accès créé (Directeur,
+ * Recalcule les accès d'un gérant : pour chaque compte client, les établissements de tous ses groupes. Accès créé (Administrateur,
  * limité) s'il manque, établissements remplacés s'il vient d'un groupe, retiré s'il n'en reste aucun. Les accès propres au
  * restaurant ne bougent pas. Renvoie les comptes clients dont l'accès a changé.
  */
@@ -95,6 +95,7 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       id: schema.memberships.id,
       org: schema.memberships.organizationId,
       viaGroup: schema.memberships.viaGroup,
+      role: schema.memberships.role,
     })
     .from(schema.memberships)
     .where(eq(schema.memberships.userId, userId))
@@ -140,6 +141,22 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       });
       changed.push(org);
       continue;
+    }
+    // Gérants ajoutés en Directeur avant la v0.534 : passés Administrateur (choix de Jonas du 17/12).
+    if (m.role !== GROUP_MANAGER_ROLE) {
+      await tx.update(schema.memberships).set({ role: GROUP_MANAGER_ROLE }).where(eq(schema.memberships.id, m.id));
+      await closeSessions(org);
+      await writeAudit(tx, {
+        organizationId: org,
+        userId: adminUserId,
+        action: "platform.group_access_update",
+        entityType: "membership",
+        entityId: m.id,
+        before: { role: m.role },
+        after: { role: GROUP_MANAGER_ROLE },
+        ip: meta.ip,
+      });
+      changed.push(org);
     }
     const prev = (
       await tx
