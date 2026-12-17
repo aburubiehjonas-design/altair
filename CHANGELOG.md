@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.539.0] — 17/12/2026 — Site : les 5 applications sur l'App Store
+## [0.543.0] — 17/12/2026 — Site : les 5 applications sur l'App Store
 
 ### Modifié
 - **Liens App Store** sur le site public (accueil, partie Applications, pied de page, FAQ) : les 5 applications sont acceptées par Apple (« Prête pour la distribution », 17/12/2026). `src/lib/site/stores.ts` : `APPLE_APP_IDS` (identifiants App Store Connect), adresse `https://apps.apple.com/fr/app/id<identifiant>`. Bouton texte « Disponible sur l'App Store » (pas de badge officiel déposé).

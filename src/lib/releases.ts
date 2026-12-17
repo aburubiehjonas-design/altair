@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.539.0",
+    version: "0.543.0",
     date: "2026-12-17",
     title: "Les 5 applications ALTAIR sont sur l'App Store",
     highlights: [
