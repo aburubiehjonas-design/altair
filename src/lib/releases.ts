@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.536.0",
+    version: "0.537.0",
     date: "2026-12-17",
     title: "Confidentialité : ce qu'ALTAIR fait des données Google",
     highlights: [
