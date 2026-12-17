@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.551.0",
+    date: "2026-12-18",
+    title: "Sécurité : moins de détails publics",
+    highlights: [
+      { text: "Le site ne dévoile plus les règles de blocage des connexions." },
+      { text: "Les outils de mise en ligne sont à jour." },
+    ],
+  },
+  {
     version: "0.550.0",
     date: "2026-12-17",
     title: "Finitions : IA, clavier et noms",

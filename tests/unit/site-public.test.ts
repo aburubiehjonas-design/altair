@@ -235,3 +235,15 @@ describe("Passage sur altair.paris (v0.342)", () => {
     expect(src).toContain("AltairApp");
   });
 });
+
+// Audit 60 métiers A-04 (v0.551) : les seuils de blocage ne sont jamais publiés (SECURITY.md §1).
+describe("site public : seuils de connexion non publiés", () => {
+  it("aucun chiffre ni durée dans le bloc mots de passe", () => {
+    const bloc = SECURITY.find((s) => s.icon === "KeyRound");
+    expect(bloc).toBeDefined();
+    expect(bloc!.text.replace("argon2id", "")).not.toMatch(/\d|cinq|quinze|minute/i);
+  });
+  it("aucune page du site ne cite le nombre d'erreurs ou la durée de blocage", () => {
+    expect(SITE_TEXT).not.toMatch(/(cinq|5) erreurs|verrouill\S* (quinze|15) minutes/i);
+  });
+});
