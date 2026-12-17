@@ -17,6 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.532.0",
+    date: "2026-12-17",
+    title: "Admin ALTAIR : un espace rangé pour le fondateur",
+    highlights: [
+      {
+        text: "En haut de la page Clients : restaurants inscrits, nouveaux de la semaine, modules choisis, santé du site et inscriptions. Des chiffres, jamais le contenu des restaurants.",
+        href: "/plateforme",
+      },
+      { text: "Cinq onglets seulement : Clients, Groupes, Contenus partagés, Site et Technique." },
+      {
+        text: "Sur la fiche d'un client, ajoutez un établissement à un groupe ou retirez-le d'un clic.",
+      },
+      {
+        text: "Le sélecteur sous le logo s'appelle « Aider un restaurant », avec une recherche quand la liste est longue.",
+      },
+    ],
+  },
+  {
     version: "0.531.0",
     date: "2026-12-17",
     title: "Le lien d'un gérant de groupe marche",

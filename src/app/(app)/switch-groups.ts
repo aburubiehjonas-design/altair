@@ -1,5 +1,5 @@
 import "server-only";
-import type { SwitchGroup } from "@/components/shell/org-switcher";
+import { HELP_GROUP, type SwitchGroup } from "@/components/shell/org-switcher-groups";
 import { withoutTenant } from "@/lib/db/tenant";
 import { listUserOrganizations } from "@/lib/services/core/access";
 import { listSwitchTargets } from "@/lib/services/platform/platform-admin";
@@ -45,6 +45,6 @@ export async function organizationSwitchGroups(s: {
         { label: "Mon compte", options: own((mine ?? []).filter((o) => !shown.has(o.id))) },
       ]
     : [{ label: clients.length ? "Mon compte" : null, options: own(s.orgs) }];
-  if (clients.length) groups.push({ label: "Clients ALTAIR", options: clients });
+  if (clients.length) groups.push({ label: HELP_GROUP, options: clients });
   return groups.filter((g) => g.options.length);
 }

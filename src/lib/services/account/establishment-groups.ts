@@ -579,8 +579,36 @@ export const createEstablishmentGroup = (...a: Parameters<typeof createGroupUnsc
   withoutTenant(() => createGroupUnscoped(...a));
 export const renameEstablishmentGroup = (...a: Parameters<typeof renameGroupUnscoped>) =>
   withoutTenant(() => renameGroupUnscoped(...a));
+/**
+ * Ajoute un établissement à un groupe ou l'en retire, depuis la fiche d'un client (audit admin lot 3, AD-18). Même
+ * contrôle, même journal (« platform.group_establishments ») et même mise à jour des gérants que la page du groupe.
+ */
+async function setEstablishmentInGroupUnscoped(
+  adminUserId: string,
+  groupId: string,
+  establishmentId: string,
+  inGroup: boolean,
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  const g = await loadGroup(dbx, groupId);
+  const current = (
+    await dbx
+      .select({ id: schema.establishmentGroupEstablishments.establishmentId })
+      .from(schema.establishmentGroupEstablishments)
+      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
+  ).map((r) => r.id);
+  if (current.includes(establishmentId) === inGroup) return current;
+  const next = inGroup ? [...current, establishmentId] : current.filter((id) => id !== establishmentId);
+  return setGroupEstablishmentsUnscoped(adminUserId, g.id, next, meta, dbx);
+}
+
 export const setGroupEstablishments = (...a: Parameters<typeof setGroupEstablishmentsUnscoped>) =>
   withoutTenant(() => setGroupEstablishmentsUnscoped(...a));
+export const setEstablishmentInGroup = (...a: Parameters<typeof setEstablishmentInGroupUnscoped>) =>
+  withoutTenant(() => setEstablishmentInGroupUnscoped(...a));
 export const addGroupManager = (...a: Parameters<typeof addGroupManagerUnscoped>) =>
   withoutTenant(() => addGroupManagerUnscoped(...a));
 export const removeGroupManager = (...a: Parameters<typeof removeGroupManagerUnscoped>) =>
