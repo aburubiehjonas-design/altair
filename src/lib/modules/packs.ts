@@ -62,7 +62,7 @@ export const PACKS: readonly PackDef[] = [
     ],
   },
   {
-    // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.521
+    // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.523
     // (demande du porteur : ALTAIR ne remplace pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis.
     code: "marketing", label: "Marketing", dashboard: "/mes-fichiers",
     pitch: "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",

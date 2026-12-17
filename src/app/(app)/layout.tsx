@@ -1,7 +1,6 @@
-import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account-closure";
-import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
+import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
@@ -155,12 +154,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.</span>
           </div>
         )}
-        {mfaAvailable() && !s.org.isDemo && !s.user.mfaEnabled && !s.assistance && (
-          <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-warning/10 px-4 py-1.5 text-center text-xs font-medium text-warning">
-            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
-            <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>
-          </div>
-        )}
+        {/* RG-08 (audit Réglages, 16/12/2026) : plus de bandeau de double authentification pour les clients (aucune 2FA depuis le 04/12/2026 ; seul le compte administrateur ALTAIR garde son code). */}
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
@@ -184,6 +178,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
         finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
+        reglages={!storeApp ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") } : null}
         haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />
     </div>
   );

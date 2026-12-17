@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.521.0] — 17/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
+## [0.523.0] — 17/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
 
 ### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)
 - **Ma carte** (`/ma-carte`, carte PDF modifiable, cartes de l'année, carte en ligne `/carte/[jeton]` et QR des tables, épuisés, menu envoyé à la fiche Google, chat de la carte), **Affichage** (`/affichage`, éditeur d'affiches, modèles, phrase de description, formats réseaux, PDF imprimeur, Ma charte `/affichage/charte`, fonds d'affiche d'Admin ALTAIR `/plateforme/affichage`) et **Calendrier marketing** (`/calendrier-marketing`, préparation automatique des événements par le planificateur) : pages, actions, services, règles, étapes du planificateur (« menu Google », « calendrier marketing »), entrées de menu, onglets de l'application MARKETING, textes du site public et du comparateur, tests.
@@ -14,6 +14,21 @@
 ### Base de données
 - Migration 0246 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
 - Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-311. Limites : K-546.
+
+## [0.522.0] — 17/12/2026 — Réglages, lot 1 de l'audit : corriger et nettoyer
+
+### Corrigé (audit du module Réglages v0.499, 65/100 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-01 Confidentialité** : un accès limité à certains établissements ne voit que les sociétés qui les exploitent, sans les participations du groupe (`listCompanies`) ; il ne modifie pas une autre société (`updateCompany`) ni ne crée de participation (`createHolding`) ; la carte « Nouvelle participation » lui est cachée.
+- **RG-02 Tablette** : sous 1 280 px, le bouton « Module ▾ » remplace la bande des catégories, qui glissait sous le choix du restaurant (Réglages invisible en portrait).
+- **RG-03 Téléphone** : rôles par module en cartes, 3 gros boutons par module (avant : tableau plus large que l'écran, seule la colonne « Aucun » visible). Pastille du Marketing ajoutée.
+- **RG-04 / RG-05** : barre du bas propre à Réglages (Réglages, Journal, Mon compte, Alertes) ; Mon compte et Mes préférences de notification rangés dans Réglages (la colonne de gauche montrait HACCP) — `categoryOfPath`.
+
+### Modifié
+- **RG-06** : la page « Ajouter ou retirer des accès » ne propose que les droits des modules ouverts (`modules` dans `permission-catalog.ts`, `visiblePermissionGroups`) ; boîte à idées jamais proposée ; « codes PIN » retiré du libellé. Un droit masqué déjà accordé est gardé à l'enregistrement. Préférences de notification : sujets des modules ouverts seulement (`topicShown`), « Mes idées » et « Idées de l'équipe » retirés, colonne et carte SMS cachées tant qu'aucun prestataire réel n'existe.
+- **RG-07** : en-tête d'Administration au nom du client (avant « ALTAIR Groupe ») et phrase simple ; fiche établissement sans la phrase « sans consulter le répertoire Sirene » ; Mon profil : « Gratuit » et lien vers les applications à télécharger ; exemples neutres.
+- **RG-08** : carte « Double authentification obligatoire » et bandeau d'activation retirés pour les clients (aucune 2FA depuis le 04/12/2026) ; le code du compte administrateur ALTAIR reste.
+- Aucune migration. Tests : `tests/unit/reglages-lot1.test.ts`, `tests/integration/reglages-perimetre.test.ts`. Limites : K-551.
+
 
 ## [0.520.0] — 17/12/2026 — « Tout le HACCP » clair et visuel
 

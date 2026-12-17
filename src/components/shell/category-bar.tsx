@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LayoutDashboard } from "lucide-react";
-import { activeEntry, type NavCategory } from "@/lib/shell/categories";
+import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon, toneStyle } from "./sidebar";
 
 /**
@@ -11,11 +11,13 @@ import { NavIcon, toneStyle } from "./sidebar";
  * s'affichent dans la colonne de gauche. « Accueil » vient en premier (UX-04, audit UX v0.462).
  * Téléphone et tablette en portrait (UX-03) : plus de bande qui défile avec des noms coupés ; un bouton
  * « Module en cours ▾ » ouvre la liste des modules, une ligne de 56 px par module.
+ * Audit Réglages RG-02 (16/12/2026) : sous 1 280 px (tablette, petit portable) la bande ne tient pas et les dernières
+ * catégories (Réglages) glissaient sous le choix du restaurant ; le bouton « Module ▾ » prend le relais jusqu'à 1 280 px.
  */
 export function CategoryBar({ categories }: { categories: readonly NavCategory[] }) {
   const path = usePathname();
   const home = path === "/";
-  const active = home ? null : activeEntry(path, categories)?.category ?? null;
+  const active = home ? null : categoryOfPath(path, categories);
   // Ouvert pour une page donnée : changer de page le referme sans effet ni état en double.
   const [openAt, setOpenAt] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -33,7 +35,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   const pill = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-sm ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
     <>
-      <nav aria-label="Catégories" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:flex">
+      <nav aria-label="Catégories" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] xl:flex">
         <Link href="/" aria-current={home ? "page" : undefined} data-category="accueil" className={pill(home)}>
           <span className={`grid h-6 w-6 place-items-center rounded-full ${home ? "bg-surface-2 text-fg" : "text-fg/70"}`}><LayoutDashboard className="h-3.5 w-3.5" aria-hidden /></span>
           Accueil
@@ -48,7 +50,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           );
         })}
       </nav>
-      <div ref={box} className="relative min-w-0 lg:hidden" data-module-switcher>
+      <div ref={box} className="relative min-w-0 xl:hidden" data-module-switcher>
         <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)} style={current ? toneStyle(current.code) : undefined}
           className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full bg-surface pl-2 pr-3 font-display text-body font-semibold text-fg shadow-xs">
           <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}>

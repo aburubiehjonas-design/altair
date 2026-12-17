@@ -45,7 +45,7 @@ export function LoginForm({ email, username }: { email: string; username: string
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={round}>
       <div><Label htmlFor="lg-email" required>E-mail de connexion</Label><Input id="lg-email" name="email" type="email" autoComplete="email" required defaultValue={email} /></div>
-      <div><Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label><Input id="lg-user" name="username" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} defaultValue={username ?? ""} placeholder="ex. jonas" aria-describedby="lg-hint" /></div>
+      <div><Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label><Input id="lg-user" name="username" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} defaultValue={username ?? ""} placeholder="ex. camille" aria-describedby="lg-hint" /></div>
       <p id="lg-hint" className="text-xs text-muted">Pour vous connecter avec lui au lieu de l&apos;e-mail. Minuscules, chiffres, point ou tiret. Laissez vide pour n&apos;utiliser que l&apos;e-mail.</p>
       <div><Label htmlFor="lg-cur" required>Mot de passe actuel</Label><Input id="lg-cur" name="current" type="password" autoComplete="current-password" required /></div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer l'identifiant"}</Button>

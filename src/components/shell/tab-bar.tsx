@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { activeEntry as activeCategoryEntry, type NavCategory } from "@/lib/shell/categories";
+import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon } from "./sidebar";
-import { Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, FolderOpen, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
+import { Settings, Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, FolderOpen, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -50,6 +50,11 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/haccp/nettoyage": { label: "Nettoyage", icon: Sparkles },
   "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
   "/mes-fichiers": { label: "Fichiers", icon: FolderOpen },
+  // Barre Réglages (audit Réglages RG-04, 16/12/2026).
+  "/administration": { label: "Réglages", icon: Settings },
+  "/administration/journal": { label: "Journal", icon: History },
+  "/profil": { label: "Mon compte", icon: UserRound },
+  "/notifications/preferences": { label: "Alertes", icon: Bell },
 };
 
 /**
@@ -96,6 +101,17 @@ export function haccpTabs(path: string, record: boolean): string[] | null {
   return ["/haccp", ...(record ? ["/haccp/releves"] : []), "/haccp/receptions", "/haccp/nettoyage"];
 }
 
+/**
+ * Réglages (audit Réglages RG-04, 16/12/2026) : dans Administration, Mon compte et les préférences de notification, la barre
+ * du bas devient Administration · Journal · Mon compte · Notifications, au lieu des raccourcis de la fonction (Résultat, Inventaire…).
+ */
+const REGLAGES_PREFIXES = ["/administration", "/profil", "/notifications/preferences"];
+export type ReglagesTabsOptions = { admin: boolean; journal: boolean };
+export function reglagesTabs(path: string, opts: ReglagesTabsOptions | null): string[] | null {
+  if (!opts || !REGLAGES_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  return [...(opts.admin ? ["/administration"] : []), ...(opts.journal ? ["/administration/journal"] : []), "/profil", "/notifications/preferences"];
+}
+
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
   const hits = tabs.filter((h) => path === h || (h !== "/" && h !== "/moi" && path.startsWith(`${h}/`)));
@@ -113,13 +129,13 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null, haccpRecord = null, categories = [] }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null; haccpRecord?: boolean | null; categories?: readonly NavCategory[] }) {
+export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null, reglages = null, haccpRecord = null, categories = [] }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null; reglages?: ReglagesTabsOptions | null; haccpRecord?: boolean | null; categories?: readonly NavCategory[] }) {
   const path = usePathname();
   const moduleHrefs = purchasingTabs(path, purchasing);
   if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
-  const cat = activeCategoryEntry(path, categories)?.category ?? null;
+  const cat = categoryOfPath(path, categories);
   const marketing = cat === "marketing" ? categories.find((c) => c.code === "marketing")?.entries.slice(0, 4) ?? null : null;
-  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ?? (marketing?.length ? marketing.map((e) => e.href) : null) ?? baseTabs;
+  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? reglagesTabs(path, reglages) ?? (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ?? (marketing?.length ? marketing.map((e) => e.href) : null) ?? baseTabs;
   const current = activeTab(path, hrefs);
   type Tab = { href: string; label: string; icon: LucideIcon | null; iconName: string | null; match: () => boolean };
   const tabs = hrefs.flatMap((href): Tab[] => {

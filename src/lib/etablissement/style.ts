@@ -1,6 +1,6 @@
 /**
  * Type de restaurant (v0.270), choisi par l'administration ALTAIR sur la fiche du client : sert au ton des actualités
- * Google préparées. Déplacé d'Affichage en v0.521 (module retiré). Règles pures, sans base.
+ * Google préparées. Déplacé d'Affichage en v0.523 (module retiré). Règles pures, sans base.
  */
 export const RESTAURANT_STYLES = {
   gastronomique: "Gastronomique", bistronomique: "Bistronomique", brasserie: "Brasserie", bistrot: "Bistrot", cafe_bar: "Café, bar",

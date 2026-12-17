@@ -17,12 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.521.0",
+    version: "0.523.0",
     date: "2026-12-17",
     title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",
     highlights: [
       { text: "Nouveau : Marketing › Mes fichiers. Déposez vos menus, affiches et visuels d'événement finis (PDF ou image, faits sur Canva ou ailleurs) : ils restent rangés au même endroit, prêts à être rouverts, imprimés ou téléchargés.", href: "/mes-fichiers" },
       { text: "Ma carte, Affichage et le Calendrier marketing sont retirés : ALTAIR ne crée ni ne modifie d'images. Les cartes PDF déjà déposées ont été recopiées dans Mes fichiers." },
+    ],
+  },
+  {
+    version: "0.522.0",
+    date: "2026-12-17",
+    title: "Réglages plus clairs et plus sûrs",
+    highlights: [
+      { text: "Un gérant qui n'a accès qu'à un restaurant ne voit plus que sa société dans Administration, plus les autres sociétés ni les parts du groupe.", href: "/administration" },
+      { text: "Sur tablette, le menu « Module ▾ » remplace la bande du haut : Réglages ne se cache plus derrière le choix du restaurant." },
+      { text: "Sur téléphone, les rôles d'un membre se choisissent avec 3 gros boutons par module (Aucun, Lecture seule, Lecture et modification)." },
+      { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Alertes ; Mon compte et vos alertes sont rangés dans Réglages." },
+      { text: "Les droits et les notifications ne montrent plus que vos modules ouverts : plus de boîte à idées, de plan de salle ou de SMS simulés.", href: "/notifications/preferences" },
     ],
   },
   {
