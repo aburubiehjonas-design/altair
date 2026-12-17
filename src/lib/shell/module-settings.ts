@@ -11,20 +11,19 @@ export type ModuleSettingsCard = { module: string; label: string; tone: "haccp" 
 export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
   { module: "haccp", label: "HACCP", tone: "haccp", links: [
     { href: "/haccp/heures", label: "Heures et jours", hint: "Heures des relevés, jours d'ouverture, rappels", permission: "haccp.manage" },
-    { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs, plages de température", permission: "haccp.view" },
-    { href: "/haccp/parametres", label: "Paramètres HACCP", hint: "Plan de nettoyage, huiles, étiquettes", permission: "haccp.view" },
+    { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs et leurs températures", permission: "haccp.view" },
+    { href: "/haccp/parametres", label: "Paramètres HACCP", hint: "Contrôles, ouverture et fermeture, huiles, traçabilité, étiquettes", permission: "haccp.view" },
     { href: "/haccp/appareils", label: "Tablettes et téléphones", hint: "Relier une tablette HACCP", permission: "haccp.manage" },
   ] },
   { module: "achats", label: "Achats", tone: "achats", links: [
-    { href: "/achats/reglages", label: "Seuils d'achat", hint: "Seuils, budgets, alertes de prix", permission: "purchases.view" },
+    { href: "/achats/reglages", label: "Seuils d'achat", hint: "Hausse des prix signalée, tolérance de réception", permission: "purchases.view" },
     { href: "/achats/appareils", label: "Tablettes et téléphones", hint: "Relier une tablette Achats", permission: "purchases.manage" },
   ] },
   { module: "planning", label: "Planning", tone: "rh", links: [
-    { href: "/planning/modeles", label: "Horaires types", hint: "Shifts prédéfinis pour remplir vite", permission: "team.view" },
-    { href: "/planning/bande-heures", label: "Bande d'heures", hint: "Heures d'ouverture affichées dans la grille", permission: "team.view" },
+    { href: "/planning/modeles", label: "Horaires types", hint: "Shifts prédéfinis et absences en favori", permission: "team.view" },
   ] },
   { module: "pointeuse", label: "Pointeuse", tone: "rh", links: [
-    { href: "/pointeuse/reglages", label: "Réglages de la borne", hint: "Photo, signature, arrondis", permission: "clock.manage" },
+    { href: "/pointeuse/reglages", label: "Réglages de la borne", hint: "Photo à la borne, pointage par QR code", permission: "clock.manage" },
     { href: "/pointeuse/appareils", label: "Tablettes et téléphones", hint: "Relier une borne de pointage", permission: "clock.manage" },
   ] },
 ];
