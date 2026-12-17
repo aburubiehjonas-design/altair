@@ -11,7 +11,7 @@ import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from 
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 
-export const metadata: Metadata = { title: "Mon profil" };
+export const metadata: Metadata = { title: "Mon compte" };
 
 const fmt = (d: Date | null) =>
   d
@@ -47,8 +47,8 @@ export default async function ProfilePage({
   return (
     <>
       <PageHeader
-        eyebrow="Compte"
-        title="Mon profil"
+        eyebrow="Réglages"
+        title="Mon compte"
         description={
           mfaOn ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."
         }

@@ -110,6 +110,9 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
     await p.goto(BASE + "/administration");
     await p.getByText("Holding Démo SAS").first().waitFor();
+    // Audit Réglages lot 2 (v0.526) : les membres ont leur page « Équipe et accès », l'invitation derrière « + ».
+    await p.goto(BASE + "/administration/membres");
+    await p.locator("[data-invite-open]").click();
     const inv = p.locator("[data-invite]");
     await inv.locator("#inv-name").fill("Claire Comptable");
     await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
@@ -121,7 +124,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
     await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
     // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
-    await p.goto(BASE + "/administration");
+    await p.goto(BASE + "/administration/membres");
+    await p.locator("[data-invite-open]").click();
     const inv2 = p.locator("[data-invite]");
     await inv2.locator("#inv-name").fill("Karim Modules");
     await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
@@ -141,12 +145,73 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       0,
       "plus de journaux sur l'administration",
     );
-    await p.locator("[data-audit-journal-link]").click();
-    await p.waitForURL(/\/administration\/journal/);
+    await p.goto(BASE + "/administration/journal");
+    await p.locator("[data-export-all]").waitFor();
     await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
+    // Journal lisible (Réglages lot 3, RG-15) : actions en mots, codes rangés dans « Détail technique », filtre par module.
+    const firstRow = p.locator("table [data-audit-row]").first();
+    await firstRow.waitFor();
+    assert.doesNotMatch(
+      await firstRow.locator("[data-audit-label]").innerText(),
+      /^[a-z_]+\.[a-z_.]+$/,
+      "action en mots",
+    );
+    assert.equal(await p.locator("table [data-audit-row] td code:visible").count(), 0, "codes repliés");
+    await p.locator('[data-audit-module="compte"]').click();
+    await p.waitForURL(/module=compte/);
+    await p.locator('[data-audit-module="compte"][aria-current="page"]').waitFor();
+    // Téléphone : le journal passe en cartes, sans tableau à faire défiler de côté.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(BASE + "/administration/journal");
+    await p.locator("[data-audit-cards] [data-audit-card]").first().waitFor();
+    assert.equal(await p.locator("table:visible").count(), 0, "pas de tableau sur téléphone");
+    const jOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(jOverflow <= 1, `journal sans défilement de côté sur téléphone (${jOverflow} px)`);
+    await p.setViewportSize({ width: 1440, height: 900 });
     // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
     await p.goto(BASE + "/boite-mail/boites");
     await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
+  });
+
+  // RG-18 (Réglages lot 3) : gérant limité, lecture seule, téléphone et tablette sur les pages Réglages.
+  await step("Réglages : gérant limité au Café, lecture seule, téléphone, tablette en portrait", async () => {
+    const g = await loginAs("demo.gerant@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administration");
+    await g.page.getByRole("heading", { name: "Mes restaurants" }).waitFor();
+    assert.equal(
+      await g.page.getByText(/détient .* % de/).count(),
+      0,
+      "gérant limité : aucune participation du groupe",
+    );
+    assert.equal(
+      await g.page.locator('[data-add="holding"]').count(),
+      0,
+      "gérant limité : pas de participation à créer",
+    );
+    // Téléphone : Mes restaurants sans défilement de côté.
+    await g.page.setViewportSize({ width: 390, height: 844 });
+    await g.page.reload();
+    const overflow = await g.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `Mes restaurants sans défilement de côté sur téléphone (${overflow} px)`);
+    // Tablette en portrait (1024 px) : la catégorie Réglages reste visible (RG-02).
+    await g.page.setViewportSize({ width: 1024, height: 1366 });
+    await g.page.goto(BASE + "/administration");
+    // À 1024 px la barre des catégories devient un menu déroulant : il affiche « Réglages », et la colonne ses entrées.
+    await g.page.locator('text="Réglages" >> visible=true').first().waitFor();
+    await g.page
+      .locator('nav[aria-label="Navigation principale"] a[href="/administration"] >> visible=true')
+      .first()
+      .waitFor();
+    await g.ctx.close();
+    const ro = await loginAs("demo.lecture@altair.local");
+    await ro.page.waitForURL(BASE + "/");
+    await ro.page.goto(BASE + "/administration");
+    await ro.page.getByRole("heading", { name: "Mes restaurants" }).waitFor();
+    assert.equal(await ro.page.locator("[data-add], [data-delete-company]").count(), 0, "lecture seule : rien à créer");
+    await ro.page.goto(BASE + "/administration/membres");
+    assert.equal(await ro.page.locator("[data-invite-open]").count(), 0, "lecture seule : pas d'invitation");
+    await ro.ctx.close();
   });
 
   await step(

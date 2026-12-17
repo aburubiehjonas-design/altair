@@ -10,7 +10,31 @@
 - **AD-13** : le bandeau d'assistance affiche le temps restant (« 1 h 42 restantes »), en rouge sous 10 minutes.
 - **AD-14** : champ « Motif (facultatif) » à côté de « Se connecter » sur la fiche ; écrit au journal du client avec le début de l'assistance (200 caractères, une ligne). Aucun e-mail au client.
 - **AD-15** : CGU (article 8) et contrat de sous-traitance (article 3) : l'équipe ALTAIR n'ouvre un compte que pour aider, à la demande du client ou pour corriger un problème sur son compte ; 2 h au plus, chaque connexion au journal.
-- Règles pures `src/lib/platform/assistance.ts`, service `assistanceHistory`. Tests : `tests/unit/platform-assistance.test.ts`, `platform-admin`, `platform`. Aucune migration. Limites : K-553.
+- Règles pures `src/lib/platform/assistance.ts`, service `assistanceHistory`. Tests : `tests/unit/platform-assistance.test.ts`, `platform-admin`, `platform`. Aucune migration. Limites : K-555.
+
+## [0.527.0] — 17/12/2026 — Réglages, lot 3 de l'audit : un journal qui se lit
+
+### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-15 Journal en français simple** : chaque événement dit ce qui s'est passé (« Commande fournisseur envoyée », « Fournisseur : modification · Modifié : nom, franco ») au lieu du code `purchase_order.send` ; l'objet est nommé (salarié, membre, établissement, société, fournisseur, produit, fiche technique, équipement, ou le nom porté par l'événement) au lieu de son identifiant. Le code, l'identifiant, l'avant / après et l'adresse IP restent dans « Détail technique », replié. Libellés dans `src/lib/compliance/journal-labels.ts` (plus de 90 % des 714 codes d'action du code source, le reste affiché « autre action » avec son code).
+- **Filtre par module** : pastilles Tout, Compte et accès, HACCP, Achats, RH et Planning, Pointeuse, Réservations et clients, Marketing, Finance et pilotage, Administration ALTAIR, Autres (adresse `?module=`). L'objet se choisit par son nom en français ; le champ « Action commençant par » disparaît de l'écran (l'adresse `?action=` marche toujours). Les filtres sont rangés sous « Filtrer ou exporter », ouvert quand un filtre est actif.
+- **Export CSV** : colonnes « Module », « Ce qui s'est passé » et « Nom de l'objet » à côté du code d'origine.
+- **RG-16 Téléphone** : le journal passe en cartes (ce qui s'est passé, qui, quand, où, module), sans tableau à faire défiler de côté ; les pastilles de modules défilent sur une ligne.
+- **Barre du bas** : l'onglet « Restaurants » ne s'allume plus sur le Journal, les Modules ou les accès d'un membre.
+- **RG-18 Tests** : parcours e2e Pilotage « Réglages : gérant limité au Café, lecture seule, téléphone, tablette en portrait » ; `tests/integration/journal-lisible.test.ts` (libellés, module, nom, filtre, cloisonnement, export) ; `tests/unit/reglages-lot3.test.ts` (couverture des libellés, chaque code rangé dans un module, onglet actif).
+- Aucune migration. Limites : K-554.
+
+## [0.526.0] — 17/12/2026 — Réglages, lot 2 de l'audit : un vrai module Réglages
+
+### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-09 Menu Réglages en 6 entrées** : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules (« Réglages des modules »), Journal et données (`reglagesEntries` dans `src/lib/shell/categories.ts`, selon les droits `members.manage` et `audit.view`). Aucune adresse ne change.
+- **RG-09b Réglages des modules** (`/administration/modules`) : une carte par module ouvert (HACCP, Achats, Planning, Pointeuse) avec les liens vers ses réglages existants, selon les droits (`src/lib/shell/module-settings.ts`). Les tablettes restent une page par module (choix de la v0.202).
+- **RG-10 Pages courtes** : Administration devient « Mes restaurants » (sociétés et établissements seulement, 950 px au lieu de 3 909 px sur ordinateur) ; « Nouvelle société », « Nouvel établissement », « Nouvelle participation » derrière un bouton « + » ; suppression d'une société en bas de « Modifier la société », d'un établissement en bas de sa fiche, dans une zone à part. Les membres ont leur page `/administration/membres` ; « Mes données » passe dans Journal et données.
+- **RG-11 Un seul Mon compte** : la page `/profil` s'appelle « Mon compte » ; la carte en double en bas d'Administration est retirée.
+- **RG-12 Un seul écran d'accès par personne** (`/administration/membres/[id]`) : rôles par module et établissements en haut, « Réglage fin » replié dessous (propriétaire, modules ouverts, nombre de différences avec le rôle ; ouvert s'il y en a), transfert de direction et suppression dans une zone à part. Dans la liste, un seul bouton « Gérer l'accès » ; l'invitation est derrière « + Inviter un membre ».
+- **RG-13 Fiche établissement en 3 onglets** (Identité, Employeur, Signature ; `?onglet=`), un point orange sur l'onglet à compléter. Les liens « Compléter les mentions employeur » ouvrent l'onglet Employeur.
+- **RG-17** : « Ouvrir l'Équipe » sous l'invitation, pour l'accès d'un salarié.
+- Téléphone : barre du bas Réglages = Restaurants, Accès, Mon compte, Alertes (Journal à la place d'Accès sans gestion des membres).
+- Aucune migration. Tests : `tests/unit/reglages-lot2.test.ts` ; parcours e2e Pilotage, Équipe, RH mis à jour (invitation, accès d'un membre, onglets de la fiche). Limites : K-553.
 
 ## [0.525.0] — 17/12/2026 — Admin ALTAIR, lot 1 : le fondateur aide, il ne surveille plus
 

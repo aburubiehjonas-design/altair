@@ -192,7 +192,9 @@ describe("consultation du journal", () => {
     });
     const out = await exportAuditLogCsv(A.ctx, { action: "test.formula" });
     const lines = out.body.replace(/^﻿/, "").split("\r\n");
-    expect(lines[0]).toMatch(/^Date \(Paris\);N° dans la chaîne;Auteur;Action/);
+    expect(lines[0]).toMatch(
+      /^Date \(Paris\);N° dans la chaîne;Auteur;Module;Ce qui s'est passé;Action \(code\);Objet;Nom de l'objet/,
+    );
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain("'=HYPERLINK");
     expect(out).toMatchObject({ rows: 1, truncated: false });
@@ -219,6 +221,7 @@ describe("consultation du journal", () => {
       entityType: null,
       action: "purchase.",
       entityId: null,
+      module: null,
       page: 1,
     });
   });

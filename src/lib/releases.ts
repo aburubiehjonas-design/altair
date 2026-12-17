@@ -35,6 +35,45 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.527.0",
+    date: "2026-12-17",
+    title: "Un journal qui se lit",
+    highlights: [
+      {
+        text: "Le journal dit en mots ce qui s'est passé (« Commande fournisseur envoyée », « Fournisseur : modification · Modifié : franco ») et nomme le salarié, le fournisseur ou le restaurant concerné.",
+        href: "/administration/journal",
+      },
+      { text: "Un bouton par module (HACCP, Achats, RH et Planning, Pointeuse…) pour ne voir que ses événements." },
+      { text: "Sur téléphone, le journal se lit en cartes, sans tableau à faire glisser." },
+      { text: "Les codes techniques restent disponibles, repliés sous « Détail technique »." },
+    ],
+  },
+  {
+    version: "0.526.0",
+    date: "2026-12-17",
+    title: "Un vrai menu Réglages",
+    highlights: [
+      {
+        text: "Réglages a maintenant 6 entrées : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules, Journal et données.",
+        href: "/administration",
+      },
+      {
+        text: "Nouvelle page « Réglages des modules » : les heures HACCP, les équipements, les seuils d'achat, la borne et les tablettes de chaque module, au même endroit.",
+        href: "/administration/modules",
+      },
+      {
+        text: "Mes restaurants tient sur un écran : créer une société ou un restaurant se fait avec un bouton « + », et la suppression est rangée à part, en bas de la fiche.",
+      },
+      {
+        text: "Chaque membre a un seul écran d'accès : ses modules et ses restaurants en haut, le réglage fin replié dessous.",
+        href: "/administration/membres",
+      },
+      {
+        text: "La fiche d'un restaurant est en 3 onglets (Identité, Employeur, Signature) avec un point orange sur ce qu'il reste à compléter.",
+      },
+    ],
+  },
+  {
     version: "0.525.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : aider les restaurants sans les surveiller",
