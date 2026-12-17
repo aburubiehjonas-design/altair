@@ -187,14 +187,20 @@ export const TOKEN_GUIDE_FR = {
     "Devis",
     "Documents commerciaux",
     "Écritures comptables",
-    "Factures client",
     "Journaux",
     "Mandats clients",
     "Produits",
-    "Transactions",
   ],
   // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
-  readWrite: ["Catégories", "Demandes d'achat", "Factures fournisseurs", "Fournisseurs"],
+  // v0.544 : « Transactions » et « Factures client » en écriture, pour justifier et ranger les opérations bancaires.
+  readWrite: [
+    "Catégories",
+    "Demandes d'achat",
+    "Factures client",
+    "Factures fournisseurs",
+    "Fournisseurs",
+    "Transactions",
+  ],
   afnorReadOnly: ["AFNOR Flows"],
 } as const;
 
