@@ -208,7 +208,7 @@ export default async function PennylanePage({
                 <li>
                   Colonne « Lecture et écriture » :
                   <Chips items={TOKEN_GUIDE_FR.readWrite} />
-                  ALTAIR n&apos;écrit que sur les factures fournisseurs, et seulement sur votre clic.
+                  ALTAIR n&apos;écrit que sur votre clic : factures fournisseurs, et commandes reliées aux factures.
                 </li>
                 <li>
                   <strong className="text-fg">API AFNOR Flow</strong>, « Lecture seule » :

@@ -174,17 +174,16 @@ export const TOKEN_SCOPES: readonly string[] = READ_SCOPES.map((x) =>
 /**
  * Guide du token, choisi par Jonas le 17/12/2026 (captures de la page Pennylane « Générez un nouveau
  * Token API », API V2, en français), dans l'ordre où Pennylane affiche les cases.
- * ALTAIR n'écrit que sur les factures fournisseurs, et seulement sur un clic.
+ * ALTAIR n'écrit que sur un clic : factures fournisseurs, et commande envoyée comme demande d'achat (v0.540).
  */
 export const TOKEN_GUIDE_FR = {
   /** Cases carrées (une seule colonne). */
-  checkboxes: ["Balance générale", "Exercices fiscaux"],
+  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux"],
   readOnly: [
     "Abonnements de facturation",
     "Clients",
     "Comptes bancaires",
     "Comptes comptables",
-    "Demandes d'achat",
     "Devis",
     "Documents commerciaux",
     "Écritures comptables",
@@ -194,7 +193,8 @@ export const TOKEN_GUIDE_FR = {
     "Produits",
     "Transactions",
   ],
-  readWrite: ["Catégories", "Factures fournisseurs", "Fournisseurs"],
+  // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
+  readWrite: ["Catégories", "Demandes d'achat", "Factures fournisseurs", "Fournisseurs"],
   afnorReadOnly: ["AFNOR Flows"],
 } as const;
 

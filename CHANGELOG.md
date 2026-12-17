@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.540.0] — 17/12/2026 — Finance : la facture comme dans Pennylane
+
+### Ajouté (Jonas, 17/12/2026 16:49-16:51 : voir les factures, zoomer, changer, à payer, rapprocher commandes et factures dans Pennylane ; accord permanent pour le module Finance)
+- **Finance › Factures › une facture** (`/finance/factures/[id]`, en cliquant sur le fournisseur) : le fichier de la facture affiché en grand (zoom du navigateur, plein écran, téléchargement), relu chez Pennylane à chaque ouverture (lien valable 30 minutes) et servi par ALTAIR (`/finance/factures/[id]/fichier`, PDF, PNG ou JPEG reconnus à leurs premiers octets). Seule page qu'ALTAIR affiche dans un cadre, et seulement depuis ALTAIR (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN` sur ce chemin).
+- Gestes dans Pennylane, toujours sur un clic (droit « pennylane.write »), journalisés : **modifier** numéro, date, échéance et libellé (`PUT /supplier_invoices/{id}`) ; **Payée** ou **À payer** (`PUT …/payment_status`) ; **rapprocher un paiement bancaire** proposé au même montant (à 2 % près, 10 jours avant à 90 jours après la facture) (`POST …/matched_transactions`) ; **Relier dans Pennylane** : le bon de commande PDF est envoyé (`POST /file_attachments`), la commande devient une demande d'achat validée (`POST /purchase_requests/imports`) puis est reliée à la facture (`POST …/linked_purchase_requests`).
+- Montants et lignes de la facture restent ceux de Pennylane (comptabilité officielle). « En attente » et « Archiver » n'existent pas dans l'API Pennylane (lu le 17/12/2026).
+- Guide du token : « Fichiers » coché et « Demandes d'achat » en « Lecture et écriture ».
+- Tests : `tests/integration/pennylane-invoice-actions.test.ts`, `tests/unit/invoice-frame.test.ts`. Limites : K-559.
+
 ## [0.539.0] — 17/12/2026 — Finance : créer son token Pennylane, pas à pas
 
 ### Modifié (Jonas, 17/12/2026 16:43 : « change pour que les clients se retrouvent, comment activer la clé Pennylane »)

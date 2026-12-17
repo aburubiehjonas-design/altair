@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance › Factures : la facture en grand, modifier, payée ou à payer, rapprochement bancaire et commande reliée dans Pennylane (v0.540).
 - [x] Finance › Pennylane : guide du token en français, cases de la page Pennylane mot pour mot (v0.539).
 - [x] Admin ALTAIR lot 1 (audit du 16/12) : surveillance des restaurants retirée (AD-01 à AD-06), équipe par pôle retirée (AD-07), cube limité à l'activité (AD-08) (v0.525, migration 0247).
 - [x] Admin ALTAIR lot 2 « Aider vite » (AD-09 à AD-15) (v0.528).
