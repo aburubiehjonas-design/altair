@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { storeAppIcon } from "@/components/site/stores";
-import { STORES, anyStoreLive, storeLive, storesSentence, type StoreListing } from "@/lib/site/stores";
+import { APPLE_APP_IDS, STORES, anyStoreLive, storeLive, storesSentence, type StoreListing } from "@/lib/site/stores";
 
 // Site public : applications sur l'App Store et Google Play (demande du porteur, 14/12/2026).
 describe("site public : boutiques d'applications", () => {
@@ -16,6 +16,15 @@ describe("site public : boutiques d'applications", () => {
     expect(storeLive(play)).toBe(true);
     for (const a of STORE_APPS)
       expect(play.appUrl!(a.bundleId)).toBe(`https://play.google.com/store/apps/details?id=${a.bundleId}&hl=fr`);
+  });
+
+  it("App Store publié (17/12/2026) : un lien apps.apple.com par application, chacune son identifiant Apple", () => {
+    const apple = STORES.find((s) => s.id === "app-store")!;
+    expect(storeLive(apple)).toBe(true);
+    const urls = STORE_APPS.map((a) => apple.appUrl!(a.bundleId));
+    for (const u of urls) expect(u).toMatch(/^https:\/\/apps\.apple\.com\/fr\/app\/id\d{10}$/);
+    expect(new Set(urls).size).toBe(STORE_APPS.length);
+    expect(Object.keys(APPLE_APP_IDS).sort()).toEqual(STORE_APPS.map((a) => a.bundleId).sort());
   });
 
   it("n'utilise un badge officiel que pour une boutique publiée, et le fichier existe", () => {
@@ -37,7 +46,7 @@ describe("site public : boutiques d'applications", () => {
     const half = soon.map((s) => (s.id === "google-play" ? { ...s, appUrl: url } : s));
     expect(storesSentence(half)).toBe("Disponibles sur Google Play, bientôt sur l'App Store");
     expect(storesSentence(soon.map((s) => ({ ...s, appUrl: url })))).toBe("Disponibles sur l'App Store et Google Play");
-    expect(storesSentence()).toBe("Disponibles sur Google Play, bientôt sur l'App Store");
+    expect(storesSentence()).toBe("Disponibles sur l'App Store et Google Play");
   });
 
   it("chaque application a son icône de boutique devant son nom (demande du porteur, 14/12/2026)", () => {
