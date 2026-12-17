@@ -73,11 +73,11 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/instagram": { label: "Instagram", icon: Camera },
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
-  "/pointeuse/borne": { label: "Pointer", icon: Timer },
+  "/pointeuse/borne": { label: "Borne", icon: Timer },
   "/achats/accueil": { label: "Achats", icon: Boxes },
   "/achats/catalogue": { label: "Commandes", icon: ShoppingCart },
   "/achats/receptions": { label: "Réceptions", icon: Truck },
-  "/menus": { label: "Recettes", icon: UtensilsCrossed },
+  "/menus": { label: "Fiches", icon: UtensilsCrossed },
   // Barres du bas des applications des stores (v0.365).
   "/pointeuse/semaine": { label: "Semaine", icon: CalendarRange },
   "/pointeuse/emargement": { label: "Émargement", icon: ClipboardCheck },
@@ -91,12 +91,12 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/administration/membres": { label: "Accès", icon: Users },
   "/administration/journal": { label: "Journal", icon: History },
   "/profil": { label: "Mon compte", icon: UserRound },
-  "/notifications/preferences": { label: "Alertes", icon: Bell },
+  "/notifications/preferences": { label: "Notifications", icon: Bell },
 };
 
 /**
  * Module Achats autonome (v0.196, refait en v0.203 comme les captures du porteur) : dans ses pages, la barre du bas devient
- * Commandes · Réceptions · Menu (au centre, accueil du module) · Inventaires · Recettes.
+ * Commandes · Réceptions · Menu (au centre, accueil du module) · Inventaires · Fiches (techniques).
  */
 const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];
 export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean };

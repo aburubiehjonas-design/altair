@@ -41,7 +41,7 @@ export function RestaurantSwitcher({
           defaultValue={current}
           title="Changer de restaurant"
           onChange={() => form.current?.requestSubmit()}
-          className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0"
+          className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {groups.map((g) => (
             <optgroup key={g.label} label={g.label}>

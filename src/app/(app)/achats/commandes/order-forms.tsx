@@ -753,7 +753,7 @@ export function ReceptionForm({
                         inputMode="decimal"
                         value={v.q}
                         onChange={(e) => setV({ q: e.target.value })}
-                        className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none ${diffQ?.lt(0) ? "text-danger" : ""}`}
+                        className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffQ?.lt(0) ? "text-danger" : ""}`}
                       />
                       <button
                         type="button"
@@ -795,7 +795,7 @@ export function ReceptionForm({
                         inputMode="decimal"
                         value={v.p}
                         onChange={(e) => setV({ p: e.target.value })}
-                        className={`num w-full bg-transparent text-xl font-extrabold outline-none ${diffP?.gt(0) ? "text-danger" : ""}`}
+                        className={`num w-full bg-transparent text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffP?.gt(0) ? "text-danger" : ""}`}
                       />
                       <span className="text-xl font-extrabold">€</span>
                     </span>

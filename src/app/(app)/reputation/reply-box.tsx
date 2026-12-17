@@ -23,6 +23,7 @@ export function ReplyBox({
       <textarea
         id="reply"
         name={name}
+        aria-label="Votre réponse à l'avis"
         value={v}
         onChange={(e) => {
           setV(e.target.value);

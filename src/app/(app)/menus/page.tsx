@@ -282,7 +282,7 @@ export default async function MenusPage({
       </div>
       {/* Téléphone et tablette : cartes rangées par catégorie (après le tableau dans la page, pour que le texte visible sur ordinateur vienne en premier). */}
       <div className="lg:hidden" data-recipe-cards>
-        <ModuleHeader title="Recettes" addHref={canManage ? "/menus/nouvelle" : undefined} addLabel="Nouvelle fiche" />
+        <ModuleHeader title="Fiches techniques" addHref={canManage ? "/menus/nouvelle" : undefined} addLabel="Nouvelle fiche" />
         {strip}
         {canManage && (
           <Link href="/menus/importer" className="mb-3 inline-flex text-sm font-medium text-accent">

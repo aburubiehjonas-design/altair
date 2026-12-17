@@ -263,6 +263,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   return (
     <div className="app-grid min-h-dvh bg-bg lg:grid" data-store-app={storeApp?.code}>
+      {/* Lien d'évitement (audit A11Y-02) : premier arrêt du clavier, comme sur le site public. */}
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-fg focus:shadow-float"
+      >
+        Aller au contenu
+      </a>
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
@@ -370,7 +377,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-sheet lg:border-l lg:border-t lg:border-border">
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9">
+          <main
+            id="contenu"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 outline-none lg:px-10 lg:py-9"
+          >
             <Suspense fallback={null}>
               <KeepScroll />
               <ScrollRegions />
