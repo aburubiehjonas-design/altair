@@ -89,7 +89,7 @@ export function ConfirmBox() {
       )}
       {result === "throttled" && (
         <p role="alert" className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-warning">
-          Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes.
+          Trop de tentatives. Réessayez plus tard.
         </p>
       )}
       <Button type="submit" className="w-full" disabled={pending || !password}>

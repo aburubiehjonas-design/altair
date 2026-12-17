@@ -23,11 +23,11 @@ import {
   takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/account/login-devices";
+import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
-import { pluriel } from "@/lib/format/pluriel";
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
 async function checkDevice(userId: string) {
@@ -40,6 +40,24 @@ async function checkDevice(userId: string) {
   }
 }
 
+/** Alertes de sécurité après un refus (S-02, S-10) : jamais bloquantes pour la réponse. */
+async function sendLoginAlerts(a: { accountUserId: string | null; burst: boolean }) {
+  try {
+    if (a.accountUserId) {
+      const org = await alertAccountTargeted(a.accountUserId);
+      if (org) deliverAfterResponse(org);
+    }
+    if (a.burst) {
+      const org = await alertPlatformBurst();
+      if (org) deliverAfterResponse(org);
+    }
+  } catch (e) {
+    console.error("[auth] alerte de sécurité", e);
+  }
+}
+
+const LOGIN_REFUSED_MESSAGE =
+  "Identifiant ou mot de passe incorrect, ou trop d'essais. Réessayez plus tard, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ».";
 export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
 // Identifiant (v0.303) : l'adresse e-mail, ou le nom d'utilisateur choisi dans Mon compte.
@@ -64,17 +82,27 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   // les pages du module de l'appareil restent celles de l'appareil.
   let result;
   try {
-    result = await login(parsed.data.email, parsed.data.password, await requestMeta());
+    result = await login(parsed.data.email, parsed.data.password, {
+      ...(await requestMeta()),
+      deviceToken: await readDeviceToken(),
+    });
   } catch (e) {
     console.error("[auth] échec technique de connexion", e);
     return { error: "Service d'authentification indisponible. Réessayez dans un instant.", email };
   }
   if (!result.ok) {
+    if (result.alert) await sendLoginAlerts(result.alert);
+    // Enlisement : la réponse arrive d'autant plus tard que les échecs récents sont nombreux (test d'intrusion 17/12).
+    if (result.delayMs) await new Promise((r) => setTimeout(r, result.delayMs));
+    // Même message pour un mauvais mot de passe, un compte verrouillé ou protégé et une connexion bloquée : un script ne
+    // peut ni reconnaître l'état ni déduire les seuils (retour du test d'intrusion du 17/12/2026).
+    const refused = LOGIN_REFUSED_MESSAGE;
     const msg = {
-      invalid: "Identifiant ou mot de passe incorrect.",
-      locked: "Compte temporairement verrouillé après plusieurs échecs. Réessayez dans 15 minutes.",
+      invalid: refused,
+      locked: refused,
+      protected: refused,
       disabled: "Ce compte est désactivé.",
-      throttled: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes.",
+      throttled: refused,
       unverified: "Adresse e-mail pas encore confirmée : ouvrez le lien reçu par e-mail après l'inscription.",
       suspended: SUSPENDED_MESSAGE,
     }[result.reason];
@@ -112,9 +140,8 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
       await clearMfaCookie();
       redirect("/login?expire=1");
     }
-    if (r.reason === "throttled")
-      return { error: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes." };
-    return { error: `Code incorrect. ${pluriel(r.attemptsLeft, "essai restant")}.` };
+    if (r.reason === "throttled") return { error: "Code refusé. Réessayez plus tard." };
+    return { error: "Code incorrect." };
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);

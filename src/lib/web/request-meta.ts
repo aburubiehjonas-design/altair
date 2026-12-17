@@ -1,3 +1,4 @@
+import { clientIpFrom } from "@/lib/web/request-ip";
 /**
  * Contexte de la requête Next.js en cours (adresse IP, navigateur), lu dans la mémoire de requête de Next.js (celle que
  * suit headers()) sans dépendre d'un appel asynchrone : utilisable depuis n'importe quel service. Hors requête (planificateur,
@@ -26,7 +27,7 @@ export function currentRequestMeta(): RequestMeta {
       { type?: string; headers?: { get(name: string): string | null } } | undefined;
     if (!s || s.type !== "request") return { inRequest: false, ip: null, userAgent: null };
     const h = s.headers;
-    const ip = h?.get("x-forwarded-for")?.split(",")[0]?.trim() || h?.get("x-real-ip")?.trim() || null;
+    const ip = clientIpFrom(h?.get("x-forwarded-for")) || h?.get("x-real-ip")?.trim() || null;
     const ua = h?.get("user-agent")?.trim() || null;
     return {
       inRequest: true,

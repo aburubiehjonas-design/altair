@@ -265,6 +265,40 @@ describe("accords pris en réservant et réservations à venir", () => {
     expect(consent("Sans Accord")).toEqual({ e: false, w: false, s: null });
     expect(consent("Martin")).toEqual({ e: true, w: true, s: "reservation_en_ligne" });
     expect(consent("Petit")).toEqual({ e: false, w: true, s: "reservation_en_ligne" });
+    // MKT-06 : quelqu'un tape le téléphone de Léa avec une autre adresse : ni la fiche de Léa ni son adresse ne sont inscrites.
+    await db
+      .update(schema.customers)
+      .set({ consentEmail: false, consentWhatsapp: false })
+      .where(and(eq(schema.customers.organizationId, A.ctx.organizationId), eq(schema.customers.lastName, "Martin")));
+    await publicBook(
+      token,
+      {
+        day: "2026-12-16",
+        time: "21:00",
+        covers: 2,
+        name: "Intrus",
+        firstName: "X",
+        phone: "06 22 22 22 22",
+        email: "intrus@example.com",
+        consentEmail: "1",
+        consentWhatsapp: undefined,
+      },
+      { ...META, ip: "198.51.100.12" },
+      T0,
+    );
+    const [lea] = await db
+      .select()
+      .from(schema.customers)
+      .where(and(eq(schema.customers.organizationId, A.ctx.organizationId), eq(schema.customers.lastName, "Martin")));
+    expect(lea).toMatchObject({ consentEmail: false, email: "lea@example.com" });
+    // Remise en état pour les tests suivants (couverts comptés, accords).
+    await db
+      .delete(schema.reservations)
+      .where(and(eq(schema.reservations.organizationId, A.ctx.organizationId), eq(schema.reservations.time, "21:00")));
+    await db
+      .update(schema.customers)
+      .set({ consentEmail: true, consentWhatsapp: true })
+      .where(and(eq(schema.customers.organizationId, A.ctx.organizationId), eq(schema.customers.lastName, "Martin")));
   });
 
   it("à venir sur 14 jours : couverts par jour ; clients d'accord comptés ; autre organisation refusée", async () => {

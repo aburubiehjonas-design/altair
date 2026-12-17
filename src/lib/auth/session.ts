@@ -1,3 +1,4 @@
+import { clientIpFrom } from "@/lib/web/request-ip";
 import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { loginUrlFor } from "./return-path";
@@ -81,7 +82,7 @@ export async function readSessionToken() {
 }
 export async function requestMeta() {
   const h = await headers();
-  return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: h.get("user-agent") };
+  return { ip: clientIpFrom(h.get("x-forwarded-for")) ?? null, userAgent: h.get("user-agent") };
 }
 
 /* Appareil connu du compte (alerte de connexion depuis un nouvel appareil, ADR-181) : jeton aléatoire, empreinte seule en base. */

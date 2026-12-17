@@ -4,8 +4,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { withTenant } from "@/lib/db/tenant";
 import {
+  PLATFORM_FALLBACK_NEW_PER_DAY,
+  PLATFORM_FALLBACK_NEW_PER_HOUR,
   PLATFORM_FALLBACK_PER_HOUR,
   activeMailConfig,
+  fallbackLimits,
+  senderLabel,
   deliverOutbox,
   enqueueMailId,
   teamMailConfig,
@@ -35,7 +39,14 @@ beforeAll(async () => {
     .values({ id: 1, mailOrganizationId: T.org.id })
     .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
   R = await makeTenant("Bistrot");
+  await ageOrg(R.org.id);
 });
+/** Restaurant inscrit il y a 30 jours : quota normal de la boîte ALTAIR (S-03). */
+const ageOrg = (id: string) =>
+  db
+    .update(schema.organizations)
+    .set({ createdAt: new Date(Date.now() - 30 * 86_400_000) })
+    .where(eq(schema.organizations.id, id));
 afterAll(async () => {
   await pool.end();
 });
@@ -111,6 +122,7 @@ describe("boîte ALTAIR en secours", () => {
 
   it(`limite : au plus ${PLATFORM_FALLBACK_PER_HOUR} e-mails par heure et par restaurant`, async () => {
     const L = await makeTenant("Limite");
+    await ageOrg(L.org.id);
     const cfg = (await teamMailConfig(L.org.id))!;
     let n = 0;
     for (let i = 0; i < PLATFORM_FALLBACK_PER_HOUR + 5; i++) {
@@ -135,5 +147,31 @@ describe("boîte ALTAIR en secours", () => {
           .where(and(eq(O.organizationId, L.org.id), eq(O.via, "plateforme")))
       ).length,
     ).toBe(PLATFORM_FALLBACK_PER_HOUR);
+  });
+
+  it("restaurant inscrit depuis moins de 7 jours : petit quota (S-03, inscription sans vérification de l'adresse)", async () => {
+    const N = await makeTenant("Nouveau");
+    const cfg = (await teamMailConfig(N.org.id))!;
+    let n = 0;
+    for (let i = 0; i < PLATFORM_FALLBACK_NEW_PER_HOUR + 3; i++)
+      if (
+        await enqueueMailId(db, N.org.id, { kind: "planning", to: `n${i}@example.com`, subject: "P", text: "B" }, cfg)
+      )
+        n++;
+    expect(n).toBe(PLATFORM_FALLBACK_NEW_PER_HOUR);
+    const now = new Date("2026-12-17T12:00:00Z");
+    expect(fallbackLimits(new Date("2026-12-15T12:00:00Z"), now)).toEqual({
+      hour: PLATFORM_FALLBACK_NEW_PER_HOUR,
+      day: PLATFORM_FALLBACK_NEW_PER_DAY,
+    });
+    expect(fallbackLimits(new Date("2026-12-01T12:00:00Z"), now).hour).toBe(PLATFORM_FALLBACK_PER_HOUR);
+  });
+
+  it("le nom du restaurant dans l'expéditeur ne peut imiter ni une adresse ni un lien (S-03)", () => {
+    expect(senderLabel('Banque <securite@banque.fr> "Urgent"')).toBe("Banque Urgent");
+    expect(senderLabel("Votre colis https://arnaque.example/x")).toBe("Votre colis");
+    expect(senderLabel("  ")).toBe("Votre restaurant");
+    expect(senderLabel("Le Bistrot du Coin")).toBe("Le Bistrot du Coin");
+    expect(senderLabel("x".repeat(80)).length).toBe(40);
   });
 });
