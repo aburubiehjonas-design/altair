@@ -35,7 +35,7 @@ export default async function WhatsappPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · WhatsApp"
         title="WhatsApp"
         description="Annoncez vos soirées et vos menus à vos clients, et laissez-les vous écrire."
         actions={<EstablishmentPicker action="/whatsapp" establishments={scope.establishments} selected={est.id} />}

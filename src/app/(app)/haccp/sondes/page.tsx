@@ -83,7 +83,7 @@ export default async function SensorsPage({
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const canManage = hasPermission(s.ctx, "haccp.manage");
   const [sensors, equipment, demo] = est
     ? await Promise.all([listSensors(s.ctx, est.id), listEquipment(s.ctx, [est.id]), sensorsDemoMode(s.ctx)])
     : [[], [], false];

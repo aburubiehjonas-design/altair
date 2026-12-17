@@ -189,7 +189,7 @@ export default async function RecipePage({
               <dd className="num text-right">
                 {r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : "Non renseigné"}
               </dd>
-              <dt className="font-medium">Food cost</dt>
+              <dt className="font-medium">Coût nourriture</dt>
               <dd className="num text-right">
                 {cost.foodCostPct ? (
                   <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>

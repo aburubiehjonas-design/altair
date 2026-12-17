@@ -314,7 +314,7 @@ export const ALTERNATIVES: Alternative[] = [
       },
       {
         need: "Au-delà de l'HACCP",
-        altair: "Planning, pointeuse, commandes fournisseurs et affichage dans le même compte, gratuits.",
+        altair: "Planning, pointeuse, commandes fournisseurs et avis Google dans le même compte, gratuits.",
         them: "Application consacrée à l'HACCP.",
       },
     ],

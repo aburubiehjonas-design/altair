@@ -73,7 +73,7 @@ export default async function PurchasesPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Achats"
-        description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le food cost et le beverage cost du résultat estimé. Pennylane reste la comptabilité officielle."
+        description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le coût nourriture et le coût boissons du résultat estimé. Pennylane reste la comptabilité officielle."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <ScopeFilter

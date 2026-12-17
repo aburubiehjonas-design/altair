@@ -284,7 +284,9 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const before = money(r.operatingResult);
   const revenue = money(r.revenueHt);
   const rate = tax.ratePct === null ? null : new D(tax.ratePct);
-  const taxAmount = before && rate ? before.mul(rate.div(100)).round() : null;
+  // FIN-08 : pas d'impôt sur une tranche en perte (un déficit se reporte, il ne se rembourse pas).
+  const taxAmount =
+    before && rate ? (before.isNegative() || before.isZero() ? Money.zero() : before.mul(rate.div(100)).round()) : null;
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
   const taxWarnings = tax.notSubject
     ? [
@@ -303,6 +305,9 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           : []),
         ...(rate !== null && rate.isZero()
           ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."]
+          : []),
+        ...(before && before.isNegative() && rate !== null && !rate.isZero()
+          ? ["Perte sur la période : pas d'impôt sur une perte (l'impôt réel se calcule sur l'exercice entier)."]
           : []),
         ...(tax.partial && tax.covered
           ? [
@@ -604,7 +609,8 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const rate = input.taxRatePct === null ? null : new D(input.taxRatePct).div(100);
   const makeLine = (rev: Money | null, c: Money, p: Money, o: Money, what: string): ProfitLine => {
     const before = rev ? rev.sub(c).sub(p).sub(o) : null;
-    const tax = before && rate ? before.mul(rate).round() : null;
+    const tax =
+      before && rate ? (before.isNegative() || before.isZero() ? Money.zero() : before.mul(rate).round()) : null;
     const after = before && tax ? before.sub(tax) : null;
     const f = (key: string, l: string, v: Money | null, formula: string, src: Figure) =>
       fig(b, {

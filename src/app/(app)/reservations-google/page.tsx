@@ -65,7 +65,7 @@ export default async function ReservationsGooglePage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · Réservations Google"
         title="Réservations Google"
         description="Le bouton « Réserver » de votre fiche Google mène à votre page ALTAIR. Réservations et clients arrivent ici tout seuls, sans commission."
         actions={

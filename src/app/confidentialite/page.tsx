@@ -54,12 +54,16 @@ export default function PrivacyPage() {
             (contrat de travail, obligations légales).
           </li>
           <li>
-            <strong>Clients du restaurant</strong>, si le restaurant les saisit : avis, coordonnées, consentements.
+            <strong>Clients du restaurant</strong>, si le restaurant les saisit ou s&apos;ils réservent en ligne :
+            coordonnées, réservations, accords pour la newsletter, les SMS ou WhatsApp, allergies signalées (donnée de
+            santé, utilisée seulement pour le service), avis. Le restaurant en est responsable ; ALTAIR les traite pour
+            son compte (voir le contrat de sous-traitance).
           </li>
         </ul>
         <p>
-          Aucune publicité, aucune revente, aucune reconnaissance faciale. Un seul cookie, nécessaire à la connexion ;
-          aucun cookie de mesure d&apos;audience.
+          Aucune publicité, aucune revente, aucune reconnaissance faciale. Seulement des cookies nécessaires au
+          fonctionnement (connexion, appareil ou tablette reconnus, établissement choisi) ; aucun cookie de mesure
+          d&apos;audience ni de publicité.
         </p>
       </section>
       <section>
@@ -137,6 +141,10 @@ export default function PrivacyPage() {
             Données du restaurant (dont registres, plannings et relevés d&apos;hygiène) : tant que le compte existe. Le
             restaurant reste tenu de garder ce que la loi lui impose (par exemple le registre du personnel 5 ans après
             le départ du salarié) ; il les télécharge avant de fermer son compte.
+          </li>
+          <li id="clients">
+            Clients d&apos;un restaurant : tant que le restaurant garde la fiche. Il la supprime à votre demande ; la
+            CNIL recommande de ne plus envoyer de nouvelles 3 ans après le dernier contact.
           </li>
           <li>
             Compte fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données sensibles,

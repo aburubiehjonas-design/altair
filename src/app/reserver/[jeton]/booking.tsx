@@ -167,7 +167,11 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <p className="text-xs text-muted">
             Vos coordonnées servent à gérer cette réservation avec {info.restaurant}. Les nouvelles ne vous sont
             envoyées que si vous cochez une case ; vous pouvez arrêter à tout moment (lien dans chaque e-mail, ou en le
-            demandant au restaurant).
+            demandant au restaurant). Vos droits et la durée de conservation :{" "}
+            <a href="/confidentialite#clients" className="underline" target="_blank" rel="noopener">
+              confidentialité
+            </a>
+            .
           </p>
           {state.status === "error" && (
             <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">

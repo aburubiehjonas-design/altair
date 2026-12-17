@@ -343,7 +343,7 @@ export const NOT_REPLACED: { label: string; examples: string; status: "bientot" 
     label: "Création graphique (affiches, cartes, visuels)",
     examples: "Canva",
     status: "hors-champ",
-    note: "ALTAIR ne crée ni ne modifie d'images : vos affiches et menus faits ailleurs se rangent dans Marketing › Mes fichiers.",
+    note: "ALTAIR n'est pas un logiciel de création graphique : vos affiches et menus faits ailleurs se rangent dans Marketing › Mes fichiers.",
   },
   {
     label: "Bureautique, tâches et messagerie d'équipe",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { Money, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
@@ -187,6 +188,12 @@ function GroupTable({
 const SORTS = { ca: "CA HT", qte: "Quantité", tickets: "Tickets", evol: "Évolution" } as const;
 type SortKey = keyof typeof SORTS;
 
+const addDaysIso = (day: string, n: number) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
 export default async function SalesDetailPage({
   searchParams,
 }: {
@@ -208,11 +215,40 @@ export default async function SalesDetailPage({
   if (d instanceof SalesVolumeError)
     return (
       <>
-        <PageHeader eyebrow="ALTAIR Ventes" title="Ventes détaillées" />
-        <div data-sales-volume>
+        {/* FIN-15 : jamais d'impasse : les filtres restent là, avec deux raccourcis plus légers. */}
+        <PageHeader
+          eyebrow="ALTAIR Ventes"
+          title="Ventes détaillées"
+          actions={
+            <ScopeFilter
+              action="/ventes/analyse"
+              establishments={scope.establishments}
+              selected={scope.selection}
+              from={scope.period.from}
+              to={scope.period.to}
+            />
+          }
+        />
+        <div data-sales-volume className="space-y-3">
           <Alert tone="warning" title="Période trop volumineuse">
             {d.message}
           </Alert>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/ventes/analyse?${new URLSearchParams({ e: scope.selection, from: addDaysIso(scope.period.to, -6), to: scope.period.to })}`}
+              className={buttonClass("secondary", "sm")}
+            >
+              Les 7 derniers jours
+            </Link>
+            {scope.establishments.length > 1 && (
+              <Link
+                href={`/ventes/analyse?${new URLSearchParams({ e: scope.establishments[0]!.id, from: scope.period.from, to: scope.period.to })}`}
+                className={buttonClass("secondary", "sm")}
+              >
+                Même période, {scope.establishments[0]!.name}
+              </Link>
+            )}
+          </div>
         </div>
       </>
     );
@@ -314,7 +350,7 @@ export default async function SalesDetailPage({
         <div className="mb-4">
           <Alert
             tone="warning"
-            title="Ventes de la période au format simple (v1) : le détail par produit, heure, service, serveur et table n'est pas disponible."
+            title="Ventes de la période au format « fichier de caisse simple » : le détail par produit, heure, service, serveur et table n'est pas disponible."
           >
             Importez vos ventes au format ALTAIR v2 (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
             <Link href="/ventes" className="text-accent hover:underline">

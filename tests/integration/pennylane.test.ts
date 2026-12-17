@@ -173,6 +173,22 @@ describe("Pennylane en lecture seule", () => {
       (await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.id, c!.id)))[0]!
         .publicConfig,
     ).toMatchObject({ lastLineSync: { read: 0, pending: 3 } });
+    // FIN-03 : deux lectures lancées en même temps : la seconde est refusée clairement.
+    // La première lecture est retenue à son premier appel à Pennylane (verrou pris) tant que la seconde n'a pas été refusée.
+    let started!: () => void;
+    let release!: () => void;
+    const inFlight = new Promise<void>((r) => (started = r));
+    const gate = new Promise<void>((r) => (release = r));
+    const held: Fetcher = async (url, init) => {
+      started();
+      await gate;
+      return fake(url, init);
+    };
+    const first = syncPennylane(A.ctx, est, db, held);
+    await inFlight;
+    await expect(syncPennylane(A.ctx, est, db, fake)).rejects.toThrow(/déjà en cours/);
+    release();
+    await first;
     // Une deuxième lecture met à jour sans doublon.
     await syncPennylane(A.ctx, est, db, fake);
     expect(

@@ -30,7 +30,7 @@ export const GUIDES: Guide[] = [
     module: "haccp",
     metaTitle: "Logiciel de restaurant gratuit : HACCP, planning, pointeuse, commandes",
     metaDescription:
-      "ALTAIR est un logiciel de gestion de restaurant gratuit, sans abonnement ni carte bancaire : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et affichage.",
+      "ALTAIR est un logiciel de gestion de restaurant gratuit, sans abonnement ni carte bancaire : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google.",
     eyebrow: "Logiciel de restaurant gratuit",
     h1: "Un logiciel de restaurant complet. Gratuit, pour toujours.",
     lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Sans abonnement, sans carte bancaire, sans engagement.",
@@ -71,7 +71,7 @@ export const GUIDES: Guide[] = [
     faq: [
       {
         q: "Existe-t-il vraiment un logiciel de restaurant gratuit et complet ?",
-        a: "Oui : ALTAIR est gratuit, sans abonnement ni carte bancaire, et réunit HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et affichage. Il ne sera jamais payant.",
+        a: "Oui : ALTAIR est gratuit, sans abonnement ni carte bancaire, et réunit HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google. Il ne sera jamais payant.",
       },
       {
         q: "Puis-je n'utiliser qu'un seul module ?",

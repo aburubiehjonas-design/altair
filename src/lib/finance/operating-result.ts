@@ -312,8 +312,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
   // Prime cost (FIN-007) : jamais calculé sans masse salariale ni sans aucun coût des marchandises ; partiel = fiabilité faible.
   const primeMissing = [
-    ...(!byCat.has("food") ? ["food cost"] : []),
-    ...(!byCat.has("beverage") ? ["beverage cost"] : []),
+    ...(!byCat.has("food") ? ["coût nourriture"] : []),
+    ...(!byCat.has("beverage") ? ["coût boissons"] : []),
     ...(!byCat.has("payroll") ? ["masse salariale"] : []),
   ];
   const primeImpossible = !byCat.has("payroll") || (!byCat.has("food") && !byCat.has("beverage"));
@@ -327,7 +327,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
           unit: "percent",
           status: "missing",
           reliability: "none",
-          formula: `${label} = (food + beverage + masse salariale) ÷ CA HT × 100`,
+          formula: `${label} = (nourriture + boissons + personnel) ÷ CA HT × 100`,
           sources: [...salesSources, ...expenseSources],
           validation: "not_validated",
           evidence: [],
@@ -372,7 +372,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
                   : code === "payroll" && payrollUsed && pay
                     ? [...pay.warnings, ...payrollWarnings, PAYROLL_ESTIMATE_DISCLAIMER_RESULT]
                     : code === "prime" && primeMissing.length
-                      ? [`Prime cost partiel : composante absente sur la période (${primeMissing.join(", ")}).`]
+                      ? [`Coûts principaux partiel : composante absente sur la période (${primeMissing.join(", ")}).`]
                       : [],
         };
   const payrollMethodLabel = !pay
@@ -567,10 +567,10 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       evidence: [],
       warnings,
     },
-    foodCostRatio: mkRatio("food_cost", "Food cost", "food", cat("food")),
-    beverageCostRatio: mkRatio("beverage_cost", "Beverage cost", "beverage", cat("beverage")),
-    laborCostRatio: mkRatio("labor_cost", "Labor cost", "payroll", cat("payroll")),
-    primeCostRatio: mkRatio("prime_cost", "Prime cost", "prime", primeCost),
+    foodCostRatio: mkRatio("food_cost", "Coût nourriture", "food", cat("food")),
+    beverageCostRatio: mkRatio("beverage_cost", "Coût boissons", "beverage", cat("beverage")),
+    laborCostRatio: mkRatio("labor_cost", "Coût du personnel", "payroll", cat("payroll")),
+    primeCostRatio: mkRatio("prime_cost", "Coûts principaux", "prime", primeCost),
     chargesByCategory: [...byCat.entries()].map(([category, v]) => ({
       category,
       label: EXPENSE_CATEGORIES.find((c) => c.code === category)?.label ?? category,

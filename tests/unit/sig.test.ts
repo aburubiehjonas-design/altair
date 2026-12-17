@@ -63,6 +63,8 @@ describe("SIG depuis la balance Pennylane", () => {
       parseTrialBalanceLine({ formatted_number: "641000", label: "Salaires", debits: "10.5", credits: 0 }),
     ).toEqual({ number: "641000", label: "Salaires", debits: "10.5", credits: "0" });
     expect(parseTrialBalanceLine({ number: "", debits: "1" })).toBeNull();
-    expect(parseTrialBalanceLine({ number: "641000", debits: "abc" })!.debits).toBe("0");
+    // FIN-20 : un montant illisible écarte la ligne (jamais lu comme 0).
+    expect(parseTrialBalanceLine({ number: "641000", debits: "abc" })).toBeNull();
+    expect(parseTrialBalanceLine({ number: "641000", debits: "12" })!.credits).toBe("0");
   });
 });

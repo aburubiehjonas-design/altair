@@ -527,7 +527,7 @@ export interface Simulation {
 const LEVER_BOUNDS: Record<keyof SimulationLevers, [number, number, string]> = {
   pricePct: [-90, 300, "Variation des prix"],
   coversPct: [-100, 300, "Variation des couverts"],
-  foodCostPct: [0, 100, "Food cost visé"],
+  foodCostPct: [0, 100, "Coût nourriture visé"],
   payrollPct: [-100, 300, "Variation de la masse salariale"],
   fixedDeltaHt: [-10_000_000, 10_000_000, "Variation des charges fixes"],
 };
@@ -662,13 +662,13 @@ export function simulate(base: SimulationBase, levers: SimulationLevers): Simula
       m(cogs),
       m(cogs2),
       L.foodCostPct !== null
-        ? "CA HT simulé × food cost visé"
+        ? "CA HT simulé × coût nourriture visé"
         : "Coût actuel × (1 + variation des couverts) ; une hausse de prix ne change pas le coût matière",
       true,
     ),
     mk(
       "food_cost",
-      "Food cost (aliments + boissons)",
+      "Coût nourriture (aliments + boissons)",
       "percent",
       ratio(cogs, rev),
       ratio(cogs2, rev2),

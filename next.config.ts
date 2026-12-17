@@ -45,7 +45,8 @@ const nextConfig: NextConfig = {
       "./*.md",
     ],
   },
-  experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  // FIN-14 : 6 Mo (comme nginx) pour qu'un fichier de 5 Mo passe avec l'enveloppe du formulaire.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   // Ma carte, Affichage et le Calendrier marketing retirés (v0.523, demande du porteur) : les anciennes adresses (favoris,
   // application MARKETING déjà installée, liens des Nouveautés) ouvrent « Mes fichiers ».
   async redirects() {
