@@ -129,7 +129,13 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     await matchInvoiceToTransaction(A.ctx, txIn, cus, db, fake);
     await unmatchInvoiceFromTransaction(A.ctx, txOut, { type: "supplier", id: "4701" }, db, fake);
     const cats = await pennylaneAllCategories(A.ctx, est, db, fake);
-    await categorizeTransactionInPennylane(A.ctx, txOut, cats!.find((c) => c.id === "701")!, db, fake);
+    await categorizeTransactionInPennylane(
+      A.ctx,
+      txOut,
+      cats!.find((c) => c.id === "701")!,
+      db,
+      fake,
+    );
     expect(calls).toEqual([
       { method: "POST", path: "/supplier_invoices/4701/matched_transactions", body: { transaction_id: 8801 } },
       { method: "POST", path: "/customer_invoices/3301/matched_transactions", body: { transaction_id: 8802 } },

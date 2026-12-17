@@ -805,18 +805,16 @@ export async function suggestionsFromInvoice(ctx: AccessContext, invoiceId: stri
     .orderBy(asc(schema.purchaseInvoiceLines.position));
   return {
     invoice: inv,
-    received: lines.map(
-      (l): CreditSuggestion => ({
-        itemId: l.itemId,
-        label: l.label,
-        unit: l.unit,
-        category: l.category,
-        reason: "abime",
-        quantity: new D(l.quantity).toString(),
-        unitPriceHt: new D(l.unitPriceHt).toString(),
-        note: "",
-      }),
-    ),
+    received: lines.map((l): CreditSuggestion => ({
+      itemId: l.itemId,
+      label: l.label,
+      unit: l.unit,
+      category: l.category,
+      reason: "abime",
+      quantity: new D(l.quantity).toString(),
+      unitPriceHt: new D(l.unitPriceHt).toString(),
+      note: "",
+    })),
   };
 }
 
