@@ -1706,6 +1706,13 @@
     {
       "idx": 243,
       "version": "7",
+      "when": 1797453442633,
+      "tag": "0245_groupes_club",
+      "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
       "when": 1797456219662,
       "tag": "0246_retrait_carte_affichage",
       "breakpoints": true

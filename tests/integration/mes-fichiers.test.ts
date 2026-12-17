@@ -6,7 +6,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Mes fichiers (v0.519) : données fictives uniquement.
+// Mes fichiers (v0.520) : données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });

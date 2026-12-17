@@ -1,0 +1,40 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/services/group-bookings";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const PATH = "/groupes";
+function fail(e: unknown): FormState {
+  if (e instanceof GroupBookingError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[groupes]", e instanceof Error ? e.message : e);
+  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+}
+const done = (s: { created: number; updated: number; cancelled: number; skipped: { ref: string; reason: string }[] }) =>
+  `Lecture faite : ${s.created} nouveau(x), ${s.updated} modifié(s), ${s.cancelled} annulé(s).${s.skipped.length ? ` ${s.skipped.length} ligne(s) illisible(s) : ${[...new Set(s.skipped.map((x) => x.reason))].slice(0, 2).join(", ")}.` : ""}`;
+
+/** Relie le compte du Club (identifiant chiffré, jamais réaffiché) et lance la première lecture. */
+export async function connectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  let r;
+  try { r = await connectClub(s.ctx, str(f, "establishmentId"), { login: str(f, "login"), password: str(f, "password") }); } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: `Compte relié. ${done(r)}` };
+}
+
+export async function syncClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await syncClub(s.ctx, str(f, "establishmentId")); } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: done(r) };
+}
+
+export async function disconnectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await disconnectClub(s.ctx, str(f, "establishmentId")); } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: "Lecture arrêtée, identifiant effacé. Les groupes déjà reçus restent." };
+}

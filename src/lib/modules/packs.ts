@@ -62,7 +62,7 @@ export const PACKS: readonly PackDef[] = [
     ],
   },
   {
-    // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.519
+    // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.520
     // (demande du porteur : ALTAIR ne remplace pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis.
     code: "marketing", label: "Marketing", dashboard: "/mes-fichiers",
     pitch: "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
@@ -70,7 +70,7 @@ export const PACKS: readonly PackDef[] = [
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
     // Réservations Google, Clients, Newsletter et WhatsApp (v0.447) ; Instagram et Facebook (v0.449) sous Google, les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
-    modules: ["mes-fichiers", "reputation", "instagram", "facebook", "referencement", "reservations-google", "clientele", "marketing", "whatsapp"],
+    modules: ["mes-fichiers", "reputation", "instagram", "facebook", "referencement", "reservations-google", "groupes", "clientele", "marketing", "whatsapp"],
     shortcuts: [
       { href: "/mes-fichiers", label: "Mes fichiers", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },

@@ -24,7 +24,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
   { key: "finance", label: "Finance et ventes", hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
     match: [/^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|report_schedules)/] },
   { key: "clients", label: "Clients et marketing", hint: "Réservations, clients, avis, réseaux, affichage, carte",
-    match: [/^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|partner_booking|booking_|floor_|sales_challenges)/] },
+    match: [/^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|group_booking|partner_booking|booking_|floor_|sales_challenges)/] },
   { key: "outils", label: "Outils et automatisations", hint: "Mail, automatisations, intelligence, intégrations, documents",
     match: [/^(mail_|email_|automation_|ai_|integration_|business_document|feedback_)/] },
 ];

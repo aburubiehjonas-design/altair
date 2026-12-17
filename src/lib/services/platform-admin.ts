@@ -281,7 +281,7 @@ export const clientDeletionPreview = (...a: Parameters<typeof clientDeletionPrev
 /** Sans isolation (ADR-180) : effacement de toutes les lignes d'une autre organisation. */
 export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) => withoutTenant(() => deleteClientUnscoped(...a));
 
-/* ──────────────── Type de restaurant (déplacé des fonds d'affiche en v0.519) ──────────────── */
+/* ──────────────── Type de restaurant (déplacé des fonds d'affiche en v0.520) ──────────────── */
 
 async function setEstablishmentStyleUnscoped(adminUserId: string, input: { establishmentId: string; style: string }, meta: { ip: string | null } = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);

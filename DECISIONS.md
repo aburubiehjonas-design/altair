@@ -749,6 +749,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Historique par fiche : lu dans `audit_log` par (organisation, type, identifiant) avec un index dédié ; pas de table d'historique en double. Mêmes droits et cloisonnement que l'écran du journal. Les sous-objets (contrat d'un salarié, ligne d'une commande) gardent leur propre historique.
 - Contrôle de nuit : `altair_audit_verify` (existant) + comparaison de la fin de chaîne au contrôle précédent (numéro et empreinte complète gardés dans `audit_chain_checks`), seule façon de voir une suppression des dernières lignes. Une fois par 20 h par organisation, à partir de 3 h ; l'alerte passe par le centre de notifications, sujet « Sécurité du compte » (toujours dans ALTAIR).
 
+## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.519, 15/12/2026)
+
+**Contexte.** Le Club des restaurants apporte des groupes et les publie sur un site de planning (compte du restaurant : planning, journal des annulations, fiches à valider sous 48 h, fiche PDF par groupe). Aucune API ni export publiés (vérifié le 15/12/2026), robots.txt du site refusant les robots d'indexation. Le porteur refuse la voie e-mail et ne veut rien changer pour le Club.
+
+**Décision.** Choix du porteur par carte (15/12/2026) : ALTAIR lit le compte du restaurant avec l'identifiant que le restaurant saisit lui-même (chiffré), toutes les 15 minutes au plus, en lecture seule. Tables propres `group_bookings` / `group_booking_changes` (et non `reservations`) : un groupe porte un menu, un tarif confidentiel, des gratuités et des arrivées échelonnées que l'agenda de salle n'a pas. Rapprochement par la référence du Club, historique champ par champ, annulation sans suppression. Tarifs limités à `reservations.manage` ; couverts au planning avec `team.view`, sans prix (demande explicite du porteur, alors que l'idée avait été écartée le 14/12 pour les réservations Google).
+
+**Conséquences.** Le 16/12/2026, le porteur s'est connecté au compte de FCSOLEIL dans le navigateur de l'appli Claude : le site s'appuie sur son propre service de données (jeton de session, liste des réservations en JSON, fiche PDF). ALTAIR lit ce service, plus fiable qu'une lecture de page, sur trois adresses seulement (liste fermée, testée) : jamais la validation « OK » (qui est un simple appel GET chez le Club), le pointage ni les règlements. Si le Club change son site, la lecture échoue visiblement (erreur sur la page) : il faudra l'adapter. Conseil donné au porteur : prévenir le Club en une phrase.
 ## ADR-RH-ENTRETIENS — Entretiens retirés sans supprimer les données (v0.494, 16/12/2026)
 - Jonas juge les entretiens inutiles : l'onglet et les alertes disparaissent, la route `/rh/entretiens` renvoie à `/rh` par un layout (même méthode que la configuration guidée, ADR-213). Tables, services et fichiers déjà rangés sont gardés pour pouvoir rétablir.
 - L'obligation légale (L6315-1) lui a été rappelée ; ALTAIR ne la suit plus.
@@ -860,7 +867,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
-## ADR-311 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.519, 16/12/2026)
+## ADR-311 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.520, 16/12/2026)
 - Contexte : Jonas (16/12/2026) : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images, ce n'est pas son rôle » ; il veut à la place un endroit pour ranger ses menus, affiches et visuels d'événement finis pour les réimprimer. Règle : ne jamais réintroduire Ma carte, Affichage, le Calendrier marketing ni la liaison Canva.
 - Choix : code supprimé (pas masqué) ; tables supprimées par la migration 0246 (choix de Jonas par carte : « Supprimer les tables »), après recopie des PDF d'origine de Ma carte et des derniers PDF Canva dans `marketing_files`. Anciennes adresses redirigées vers `/mes-fichiers`.
 - Mes fichiers : fichiers gardés dans la base (comme les autres fichiers, ADR-282), jamais modifiés ; PDF, JPEG, PNG, WebP reconnus par leur signature ; 25 Mo au plus envoyés en morceaux (limite des actions serveur et du proxy) ; retrait = `archived_at` (rien n'est effacé par l'utilisateur).

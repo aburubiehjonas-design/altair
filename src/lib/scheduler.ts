@@ -14,6 +14,7 @@ import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp-weekly";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
+import { runClubSyncs } from "@/lib/services/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runAccountClosures } from "@/lib/services/account-closure";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
@@ -150,6 +151,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "brouillons expirés", run: async () => { const xp = await expireStaleDrafts(now); if (xp) info(`brouillons expirés : ${xp}`); } },
     // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
     { name: "réservations des plateformes", module: "reservations", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
+    // Groupes du Club des restaurants : compte du restaurant relu toutes les 15 minutes (nouveaux, modifiés, annulés).
+    { name: "groupes du Club", module: "groupes", run: async () => { const gc = await runClubSyncs(now); if (gc.changed) info(`groupes du Club : ${gc.changed} création(s), modification(s) ou annulation(s), ${gc.accounts} compte(s)`); } },
     { name: "rappels de réservation", module: "reservations", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
     // Planning à signer (v0.322) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.519.0] — 16/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
+## [0.520.0] — 16/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
 
 ### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)
 - **Ma carte** (`/ma-carte`, carte PDF modifiable, cartes de l'année, carte en ligne `/carte/[jeton]` et QR des tables, épuisés, menu envoyé à la fiche Google, chat de la carte), **Affichage** (`/affichage`, éditeur d'affiches, modèles, phrase de description, formats réseaux, PDF imprimeur, Ma charte `/affichage/charte`, fonds d'affiche d'Admin ALTAIR `/plateforme/affichage`) et **Calendrier marketing** (`/calendrier-marketing`, préparation automatique des événements par le planificateur) : pages, actions, services, règles, étapes du planificateur (« menu Google », « calendrier marketing »), entrées de menu, onglets de l'application MARKETING, textes du site public et du comparateur, tests.
@@ -15,6 +15,15 @@
 - Migration 0246 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
 - Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-311. Limites : K-546.
 
+## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
+
+### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)
+- **Marketing › Groupes** (`/groupes`) : groupes à venir par mois (agence, groupe, formule, personnes et gratuités, état Option / Réservé / Annulé, pastilles « Nouveau » et « Modifié » jusqu'à l'ouverture, « À valider » sous 48 h). Fiche du groupe (`/groupes/[id]`) : personnes, gratuités, total TTC, fiche PDF du Club, historique ; menu, arrivées échelonnées, prix par personne et TVA prévus (lus dans la fiche PDF au lot suivant) ; tarif confidentiel (prix par personne, parts TVA 10/20 %, personnes facturées, divers, total annoncé et contrôle du calcul, fiche PDF d'origine) réservé à `reservations.manage`, historique des changements (champ, avant, après, motif du Club).
+- **Compte du Club** : identifiant et mot de passe saisis par le restaurant, chiffrés (AES-256-GCM, `integration_connections.secret_enc`), jamais réaffichés ; lecture seule toutes les 15 minutes (étape « groupes du Club » du planificateur, au nom de la personne qui a relié, reprise progressive après échec) ; « Lire maintenant », « Arrêter la lecture » (identifiant effacé, groupes gardés). La validation « OK » reste sur le site du Club.
+- **Planning RH** : badge « 44 midi · 12 soir » sous chaque jour (grille, vue jour, téléphone), détail au survol ; annulés non comptés (`groupCoversForPlanning`, `team.view`, aucun prix).
+- Format pivot et règles pures (`src/lib/groups/club.ts`) : montants du Club en décimal (« 1 428,00 € » et « 1,428.00 € »), dates (« 16-Dec-2026 », « MAJ le 15/12/26 »), différences entre deux lectures, couverts par jour. Tables `group_bookings`, `group_booking_changes` (migration 0245, RLS).
+- **Lecture du Club** (`src/lib/integrations/club-groupes.ts`) : le site du Club s'appuie sur son propre service de données (relevé le 16/12/2026 sur le compte de FCSOLEIL, porteur connecté) ; ALTAIR s'y connecte avec l'identifiant du restaurant, lit le planning et les annulations, puis la fiche PDF des groupes nouveaux ou mis à jour. Trois adresses seulement (liste fermée, testée) : jamais la validation « OK », le pointage ni les règlements. Lignes illisibles écartées avec leur motif. Registre : « Club des restaurants (groupes) », vérifié le 16/12/2026.
+- Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`. Décision : ADR-310. Limites : K-544.
 ## [0.518.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)

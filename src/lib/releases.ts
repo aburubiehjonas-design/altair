@@ -17,12 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.519.0",
+    version: "0.520.0",
     date: "2026-12-16",
     title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",
     highlights: [
       { text: "Nouveau : Marketing › Mes fichiers. Déposez vos menus, affiches et visuels d'événement finis (PDF ou image, faits sur Canva ou ailleurs) : ils restent rangés au même endroit, prêts à être rouverts, imprimés ou téléchargés.", href: "/mes-fichiers" },
       { text: "Ma carte, Affichage et le Calendrier marketing sont retirés : ALTAIR ne crée ni ne modifie d'images. Les cartes PDF déjà déposées ont été recopiées dans Mes fichiers." },
+    ],
+  },
+  {
+    title: "Les groupes du Club arrivent dans ALTAIR",
+    highlights: [
+      { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés, à valider) avec les personnes, le service, la fiche PDF du Club et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
+      { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
     ],
   },
   {
