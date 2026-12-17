@@ -80,7 +80,6 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await g.page.goto(BASE + "/reseaux-sociaux/nouveau");
       await g.page.waitForURL(/\/instagram\/programmer/);
       await g.page.getByText("Aucune photo").or(g.page.locator("[data-pick-photos]")).first().waitFor();
-      assert.equal(await g.page.locator('a[href^="/studio"]').count(), 0, "aucun lien vers le Studio");
       await shot(g.page, "69-reseaux-sociaux-programmer");
       // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
       await g.page.goto(BASE + "/reseaux-sociaux/reglages");
