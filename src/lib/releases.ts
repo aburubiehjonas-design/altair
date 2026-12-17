@@ -21,7 +21,10 @@ export const RELEASES = [
     date: "2026-12-17",
     title: "Finance : relier Pennylane pas à pas",
     highlights: [
-      { text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.", href: "/banque/pennylane" },
+      {
+        text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.",
+        href: "/banque/pennylane",
+      },
     ],
   },
   {

@@ -191,8 +191,8 @@ export default async function PennylanePage({
               </ActionForm>
               <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-muted" data-token-guide>
                 <li>
-                  Dans Pennylane : <strong className="text-fg">Paramètres › Connectivité › Développeurs</strong>, puis
-                  « Générer un token ». Il faut être administrateur, abonnement Essentiel ou plus.
+                  Dans Pennylane : <strong className="text-fg">Paramètres › Connectivité › Développeurs</strong>, puis «
+                  Générer un token ». Il faut être administrateur, abonnement Essentiel ou plus.
                 </li>
                 <li>
                   Nom : <strong className="text-fg">ALTAIR</strong>.
