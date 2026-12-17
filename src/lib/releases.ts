@@ -25,6 +25,7 @@ export const RELEASES = [
       { text: "La borne de pointage et les tablettes gardent l'écran allumé." },
       { text: "Le HACCP s'ouvre plus vite : il ne relit plus tout l'historique." },
       { text: "Les copies des e-mails envoyés sont effacées au bout de 12 mois." },
+      { text: "Une copie chiffrée de la base peut partir chaque nuit hors du serveur." },
     ],
   },
   {

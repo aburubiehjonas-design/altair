@@ -10,6 +10,7 @@
 - **OPS-06** : mémoire par copie du serveur portée à 700 Mo (recommandation du test de charge).
 - **OPS-01**, **OPS-04**, **OPS-12** : règles écrites dans le RUNBOOK (heures de mise en ligne, migrations compatibles avec la version précédente, sonde extérieure).
 - **APP-06** à **APP-12** : 2e essai de compilation Android si Maven refuse, jeton de notification mal formé retiré, cache de Mon planning limité, écran gardé allumé sur la borne et les tablettes, textes des stores en français, README mobile sans contradiction, secrets Canva retirés de la CI et du serveur.
+- **OPS-03** (choix de Jonas, 17/12) : copie chiffrée de la base hors du serveur chaque nuit, vers Cloudflare R2, réglée par 4 secrets GitHub `BACKUP_R2_*` ; 14 jours gardés là-bas.
 - Migration 0250. K-568.
 
 ## [0.546.0] — 17/12/2026 — Audit complet, lot 3 : HACCP sans fausses alertes

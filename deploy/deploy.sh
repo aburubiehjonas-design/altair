@@ -15,7 +15,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (puis 2 lignes vides) (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
-GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
+GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -29,6 +29,11 @@ if [ ! -t 0 ]; then
   HC_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 10p)
   META_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 11p)
   META_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 12p)
+  # Copie de la base hors serveur (OPS-03, Jonas 17/12/2026) : stockage compatible S3 (Cloudflare R2), facultative.
+  OFF_END=$(printf '%s\n' "$STDIN_DATA" | sed -n 13p)
+  OFF_BUCKET=$(printf '%s\n' "$STDIN_DATA" | sed -n 14p)
+  OFF_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 15p)
+  OFF_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 16p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -66,6 +71,19 @@ elif [ -n "$META_ID$META_SECRET" ]; then
   echo "Application Meta : identifiants ignorés (forme inattendue)" >&2
 fi
 unset META_ID META_SECRET
+# Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
+# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ».
+if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \
+  && [[ "$OFF_KEY" =~ ^[A-Za-z0-9]{16,128}$ ]] && [[ "$OFF_SECRET" =~ ^[A-Za-z0-9/+=_-]{16,128}$ ]]; then
+  if [[ "$OFF_END" == *.r2.cloudflarestorage.com ]]; then set_var BACKUP_REMOTE_TYPE Cloudflare; set_var BACKUP_REMOTE_REGION auto
+  else set_var BACKUP_REMOTE_TYPE Other; fi
+  set_var BACKUP_REMOTE_ENDPOINT "$OFF_END"; set_var BACKUP_REMOTE_BUCKET "$OFF_BUCKET"
+  set_var BACKUP_REMOTE_ACCESS_KEY "$OFF_KEY"; set_var BACKUP_REMOTE_SECRET_KEY "$OFF_SECRET"
+  echo "Copie hors serveur : réglages à jour dans .env"
+elif [ -n "$OFF_END$OFF_BUCKET$OFF_KEY$OFF_SECRET" ]; then
+  echo "Copie hors serveur : réglages ignorés (forme inattendue)" >&2
+fi
+unset OFF_END OFF_BUCKET OFF_KEY OFF_SECRET
 
 # Contrôle d'une valeur base64 longue SANS expression régulière à répétition bornée : `[[ =~ ^[…]{100,12000}$ ]]` a bloqué
 # le bash du serveur et saturé le VPS aux déploiements du 13/12/2026 (19 h 09 et 19 h 50 UTC, K-482, ADR-283).

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit complet lot 6 (exploitation, v0.549) : OPS-01, 02, 04 à 09, 12 ; APP-06 à 12 (OPS-03 : choix du porteur ; OPS-10, OPS-11 : prochain passage sur le serveur).
+- [x] Audit complet lot 6 (exploitation, v0.549) : OPS-01, 02, 04 à 09, 12 ; APP-06 à 12 (OPS-03 : copie R2 prête, secrets à poser par Jonas ; OPS-10, OPS-11 : prochain passage sur le serveur).
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
 - [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).
