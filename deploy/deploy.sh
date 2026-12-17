@@ -12,17 +12,16 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
-# Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env,
+# Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (puis 2 lignes vides) (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
-GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
+GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
   GOOGLE_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 2p)
   GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
-  CANVA_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 4p)
-  CANVA_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 5p)
+  # Lignes 4 et 5 : ancienne application Canva (retirée, audit APP-12), laissées vides pour garder l'ordre.
   FCM_SA=$(printf '%s\n' "$STDIN_DATA" | sed -n 6p)
   APNS_P8=$(printf '%s\n' "$STDIN_DATA" | sed -n 7p)
   APNS_KID=$(printf '%s\n' "$STDIN_DATA" | sed -n 8p)
@@ -59,13 +58,6 @@ elif [ -n "$GOOGLE_ID$GOOGLE_SECRET" ]; then
 fi
 unset GOOGLE_ID GOOGLE_SECRET
 
-# Application Canva d'ALTAIR (v0.279, liaison Canva de Ma carte et Affichage) : même règle.
-if [[ "$CANVA_ID" =~ ^[A-Za-z0-9_-]{6,100}$ ]] && [[ "$CANVA_SECRET" =~ ^[A-Za-z0-9_.+/=-]{10,300}$ ]]; then
-  set_var CANVA_CLIENT_ID "$CANVA_ID"; set_var CANVA_CLIENT_SECRET "$CANVA_SECRET"; echo "Application Canva : identifiants à jour dans .env"
-elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
-  echo "Application Canva : identifiants ignorés (forme inattendue)" >&2
-fi
-unset CANVA_ID CANVA_SECRET
 
 # Application Meta d'ALTAIR (v0.449, Instagram et Facebook) : identifiant numérique et clé hexadécimale, même règle.
 if [[ "$META_ID" =~ ^[0-9]{5,25}$ ]] && [[ "$META_SECRET" =~ ^[a-f0-9]{20,64}$ ]]; then

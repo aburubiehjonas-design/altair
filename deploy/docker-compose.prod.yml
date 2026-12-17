@@ -108,8 +108,6 @@ services:
       APP_URL: ${APP_URL:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
-      CANVA_CLIENT_ID: ${CANVA_CLIENT_ID:-}
-      CANVA_CLIENT_SECRET: ${CANVA_CLIENT_SECRET:-}
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       # Notifications des applications des stores (v0.414) : Firebase (Android) et APNs (iPhone), en base64.

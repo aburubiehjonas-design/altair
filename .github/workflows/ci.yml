@@ -291,8 +291,6 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-          CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
-          CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
           # Notifications des applications des stores (v0.414), facultatives.
           FCM_SERVICE_ACCOUNT: ${{ secrets.ALTAIR_FCM_SERVICE_ACCOUNT }}
           APNS_KEY_P8: ${{ secrets.ALTAIR_APNS_KEY_P8 }}
@@ -304,9 +302,10 @@ jobs:
           META_APP_ID: ${{ secrets.META_APP_ID }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
         run: |
-          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis applications Google et Canva, notifications des stores, clé Healthchecks et application Meta, facultatives) :
+          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis application Google, deux lignes vides
+          # gardées à la place de l'ancienne application Canva retirée (audit APP-12, l'ordre des lignes ne change pas), notifications des stores, clé Healthchecks et application Meta, facultatives) :
           # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
           b64() { [ -n "$1" ] && printf '%s' "$1" | base64 -w0 || true; }
-          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "$CANVA_CLIENT_ID" "$CANVA_CLIENT_SECRET" \
+          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "" "" \
             "$(b64 "$FCM_SERVICE_ACCOUNT")" "$(b64 "$APNS_KEY_P8")" "$APNS_KEY_ID" "$(if [ -n "$APNS_KEY_P8" ]; then printf '%s' "$APNS_TEAM_ID"; fi)" "$HEALTHCHECKS_PING_KEY" "$META_APP_ID" "$META_APP_SECRET" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/watchdog.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"

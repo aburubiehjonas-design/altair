@@ -86,16 +86,12 @@ par le service d'Apple (iPhone), gratuits. Mise en route, une seule fois, par le
 Dans l'application, un bandeau propose une fois « Recevoir les alertes sur ce téléphone ? » ; Notifications › Préférences
 a aussi « Activer sur ce téléphone ». Les sujets (HACCP en retard, planning…) se règlent dans les mêmes préférences.
 
-## Ce qui reste (lot 2, avec l'accord du porteur)
+## Ce qui reste
 
-1. Le porteur crée les 5 fiches d'application dans App Store Connect (bouton « + ») et dans Play Console
-   (« Créer une application »), avec les textes de `mobile/store/<code>.md`.
-2. Le porteur crée lui-même les clés d'envoi et les colle dans GitHub (Settings › Secrets) : clé API App Store Connect
-   (rôle « App Manager ») et compte de service Google Play. Aucun mot de passe n'est jamais demandé.
-3. La CI signe et envoie les versions en **test** (TestFlight, test interne Google Play). La mise en production reste un
-   clic du porteur dans chaque console.
-4. Compte de démonstration pour les vérificateurs Apple et Google (identifiant à saisir dans la fiche, champ « Infos
-   de connexion »), dans un restaurant de test sans données réelles.
+La procédure vraie est celle de « Publier » ci-dessus (audit APP-11) : Apple reçoit chaque version dans App Store Connect
+(TestFlight), où le porteur la soumet ; Google reçoit un .aab signé que le porteur dépose lui-même dans Play Console. Il
+reste un compte de démonstration pour les vérificateurs Apple et Google (champ « Infos de connexion » de la fiche), dans
+un restaurant de test sans données réelles.
 
 Risque connu : Apple refuse parfois les applications qui ressemblent à un site (règle 4.2) ou plusieurs applications
 très proches (règle 4.3). Les ajouts natifs ci-dessus et un module distinct par application réduisent ce risque ; en
