@@ -11,7 +11,12 @@ import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
 import { eachDay } from "./period";
 import type { ExpenseInput } from "./operating-result";
-import { detectPayrollOverlap, type ExpenseForDedup, type PayrollInjectable, type PayrollOverlap } from "./double-count";
+import {
+  detectPayrollOverlap,
+  type ExpenseForDedup,
+  type PayrollInjectable,
+  type PayrollOverlap,
+} from "./double-count";
 import { EMPTY_SPLIT, addSplits, splitWeek, type WeekSplit } from "@/lib/team/payroll";
 import type { HoursMethod } from "@/lib/team/day-hours";
 import type { RateMethod } from "@/lib/team/planning";
@@ -79,7 +84,15 @@ export interface PayrollEstablishmentEstimate {
   warnings: string[];
 }
 
-export interface PayrollDetailRow { establishmentId: string; employeeId: string; name: string | null; minutes: number; missingMinutes: number; grossHt: string | null; rateMethod: RateMethod | null }
+export interface PayrollDetailRow {
+  establishmentId: string;
+  employeeId: string;
+  name: string | null;
+  minutes: number;
+  missingMinutes: number;
+  grossHt: string | null;
+  rateMethod: RateMethod | null;
+}
 
 export interface PayrollEstimate {
   byEstablishment: PayrollEstablishmentEstimate[];
@@ -103,7 +116,13 @@ export interface PayrollEstimate {
 }
 
 /** Prime saisie (module Équipe) ou repas validés (avantage en nature) : montant brut d'un jour donné. */
-export interface PayrollBonusInput { establishmentId: string; employeeId: string; date: string; amountGross: string; kind?: "prime" | "repas" }
+export interface PayrollBonusInput {
+  establishmentId: string;
+  employeeId: string;
+  date: string;
+  amountGross: string;
+  kind?: "prime" | "repas";
+}
 
 /** Provision de congés payés (FIN-011) : règle du dixième, 10 % de la rémunération brute de la période. */
 export const PAID_LEAVE_PROVISION_PCT = "10";
@@ -136,18 +155,24 @@ export interface PayrollEstimateInput {
   now?: string;
 }
 
-export const PAYROLL_ESTIMATE_DISCLAIMER = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
-export const PAYROLL_NOT_INCLUDED = "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
+export const PAYROLL_ESTIMATE_DISCLAIMER =
+  "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
+export const PAYROLL_NOT_INCLUDED =
+  "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
 export const PAYROLL_SOURCES = [
   "Shifts validés, pointages et planning publié — module ALTAIR Équipe",
   "Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe",
 ];
-export const CHARGE_RATE_SOURCE = "Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)";
-export const PAYROLL_NOT_DISCLOSED = "Non communiqué : moins de deux salariés ont des heures valorisées sur la période ; le montant et les heures révéleraient un salaire individuel (droit « Équipe » requis).";
-export const COEFFICIENT_MISSING = "Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.";
+export const CHARGE_RATE_SOURCE =
+  "Coefficient de charges patronales saisi par l'établissement (à valider par l'expert-comptable)";
+export const PAYROLL_NOT_DISCLOSED =
+  "Non communiqué : moins de deux salariés ont des heures valorisées sur la période ; le montant et les heures révéleraient un salaire individuel (droit « Équipe » requis).";
+export const COEFFICIENT_MISSING =
+  "Coefficient de charges patronales non renseigné : masse salariale chargée « Donnée manquante », rien n'est injecté dans le résultat estimé.";
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
-export const weakestReliability = (rs: readonly Reliability[]): Reliability => (rs.length ? rs.reduce((a, b) => (RANK[b] < RANK[a] ? b : a)) : "none");
+export const weakestReliability = (rs: readonly Reliability[]): Reliability =>
+  rs.length ? rs.reduce((a, b) => (RANK[b] < RANK[a] ? b : a)) : "none";
 
 /** « 12 h 30 » ; « 7 h ». */
 export const fmtPayrollHours = (min: number) => {
@@ -162,8 +187,12 @@ export const fmtPayrollHours = (min: number) => {
  */
 export function premiumMinutePct(worked: number, contract: number | null): D {
   const w = splitWeek(worked, contract);
-  return new D(w.comp10).times(10).plus(new D(w.comp25).times(25))
-    .plus(new D(w.ot10).times(10)).plus(new D(w.ot20).times(20)).plus(new D(w.ot50).times(50));
+  return new D(w.comp10)
+    .times(10)
+    .plus(new D(w.comp25).times(25))
+    .plus(new D(w.ot10).times(10))
+    .plus(new D(w.ot20).times(20))
+    .plus(new D(w.ot50).times(50));
 }
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -179,7 +208,11 @@ const mondayKey = (iso: string) => {
  * un coefficient. Une version qui ne porte que le seuil d'alerte ne remet pas le coefficient à « Donnée manquante » :
  * le coefficient de la version précédente continue de s'appliquer.
  */
-export function chargeRateAt(versions: readonly ChargeRateVersion[], establishmentId: string, date: string): ChargeRateVersion | null {
+export function chargeRateAt(
+  versions: readonly ChargeRateVersion[],
+  establishmentId: string,
+  date: string,
+): ChargeRateVersion | null {
   let best: ChargeRateVersion | null = null;
   for (const v of versions) {
     if (v.establishmentId !== establishmentId || v.effectiveFrom > date || v.employerChargePct === null) continue;
@@ -192,9 +225,14 @@ export function chargeRateAt(versions: readonly ChargeRateVersion[], establishme
  * L'estimation d'un établissement est injectée si, hors jours remplacés par une charge saisie, au moins une journée est
  * valorisée et chaque journée valorisée a un coefficient en vigueur (même règle que `loadedOk` ci-dessous).
  */
-export function payrollInjectable(days: readonly PayrollDayInput[], versions: readonly ChargeRateVersion[]): PayrollInjectable {
+export function payrollInjectable(
+  days: readonly PayrollDayInput[],
+  versions: readonly ChargeRateVersion[],
+): PayrollInjectable {
   return (est, replaced) => {
-    const valued = days.filter((d) => d.establishmentId === est && d.minutes > 0 && d.rate !== null && !replaced.has(d.date));
+    const valued = days.filter(
+      (d) => d.establishmentId === est && d.minutes > 0 && d.rate !== null && !replaced.has(d.date),
+    );
     return valued.length > 0 && valued.every((d) => chargeRateAt(versions, est, d.date) !== null);
   };
 }
@@ -219,8 +257,15 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const missing = new Map<string, number>();
     const loadedByDay = new Map<string, D>();
     const usedVersions = new Map<string, ChargeRateVersion>();
-    let gross = new D(0), loaded = new D(0), valued = 0, monthlyConverted = 0, noCoefMinutes = 0;
-    const weeks = new Map<string, { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string }>();
+    let gross = new D(0),
+      loaded = new D(0),
+      valued = 0,
+      monthlyConverted = 0,
+      noCoefMinutes = 0;
+    const weeks = new Map<
+      string,
+      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string }
+    >();
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
       hours[d.method] += d.minutes;
@@ -240,7 +285,10 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       pe.method = d.rateMethod;
       if (d.rateMethod === "monthly_converted") monthlyConverted += d.minutes;
       const v = chargeRateAt(input.versions, est, d.date);
-      if (!v || v.employerChargePct === null) { noCoefMinutes += d.minutes; continue; }
+      if (!v || v.employerChargePct === null) {
+        noCoefMinutes += d.minutes;
+        continue;
+      }
       usedVersions.set(v.effectiveFrom, v);
       const l = g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)));
       loaded = loaded.plus(l);
@@ -250,7 +298,9 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     // jour travaillé. La semaine est lue en entier (jours de la période, jours hors période fournis) : une semaine coupée par
     // la fin du mois n'est majorée qu'une fois, dans le mois qui contient son dernier jour travaillé. Durée du contrat :
     // celle de ce dernier jour.
-    const weekPool = [...input.days, ...(input.contextDays ?? [])].filter((d) => d.establishmentId === est && d.minutes > 0);
+    const weekPool = [...input.days, ...(input.contextDays ?? [])].filter(
+      (d) => d.establishmentId === est && d.minutes > 0,
+    );
     const seen = new Set<string>();
     for (const d of weekPool) {
       const id = `${d.employeeId}|${d.date}|${d.method}|${d.minutes}`;
@@ -259,8 +309,14 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       const wk = `${d.employeeId}|${mondayKey(d.date)}`;
       const w = weeks.get(wk) ?? { minutes: 0, contract: null, gross: new D(0), valued: 0, lastDay: "" };
       w.minutes += d.minutes;
-      if (d.date >= w.lastDay) { w.lastDay = d.date; w.contract = d.contractWeeklyMinutes; }
-      if (d.rate !== null) { w.gross = w.gross.plus(toDecimal(d.rate, "taux horaire").times(d.minutes).div(60)); w.valued += d.minutes; }
+      if (d.date >= w.lastDay) {
+        w.lastDay = d.date;
+        w.contract = d.contractWeeklyMinutes;
+      }
+      if (d.rate !== null) {
+        w.gross = w.gross.plus(toDecimal(d.rate, "taux horaire").times(d.minutes).div(60));
+        w.valued += d.minutes;
+      }
       weeks.set(wk, w);
     }
     for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
@@ -274,15 +330,21 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, w.lastDay);
       if (v && v.employerChargePct !== null) {
-        const l = amount.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)));
+        const l = amount.times(
+          new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
+        );
         loaded = loaded.plus(l);
         loadedByDay.set(w.lastDay, (loadedByDay.get(w.lastDay) ?? new D(0)).plus(l));
       }
     }
     // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
-    let bonusTotal = new D(0), mealTotal = new D(0), mealCharges = new D(0);
+    let bonusTotal = new D(0),
+      mealTotal = new D(0),
+      mealCharges = new D(0);
     const mealChargesByDay = new Map<string, D>();
-    for (const b of (input.bonuses ?? []).filter((x) => x.establishmentId === est && inWindow(x.date) && !replaced.has(x.date))) {
+    for (const b of (input.bonuses ?? []).filter(
+      (x) => x.establishmentId === est && inWindow(x.date) && !replaced.has(x.date),
+    )) {
       const amount = toDecimal(b.amountGross, "prime");
       if (b.kind === "repas") {
         // Repas en nature : la nourriture est déjà dans le coût des marchandises et l'avantage est repris sur le net du
@@ -299,7 +361,9 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, b.date);
       if (!v || v.employerChargePct === null) continue;
-      const l = amount.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)));
+      const l = amount.times(
+        new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
+      );
       loaded = loaded.plus(l);
       loadedByDay.set(b.date, (loadedByDay.get(b.date) ?? new D(0)).plus(l));
     }
@@ -312,15 +376,23 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     loaded = loaded.plus(mealCharges);
     for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
     const overtime = [...weeks.values()].reduce((s, w) => addSplits(s, splitWeek(w.minutes, w.contract)), EMPTY_SPLIT);
-    const missingRate = [...missing.entries()].map(([employeeId, minutes]) => ({ employeeId, minutes })).sort((a, b) => b.minutes - a.minutes);
-    const draftMinutes = note?.draftMinutes ?? 0, pendingClock = note?.pendingClock ?? 0, superseded = note?.supersededMinutes ?? 0;
+    const missingRate = [...missing.entries()]
+      .map(([employeeId, minutes]) => ({ employeeId, minutes }))
+      .sort((a, b) => b.minutes - a.minutes);
+    const draftMinutes = note?.draftMinutes ?? 0,
+      pendingClock = note?.pendingClock ?? 0,
+      superseded = note?.supersededMinutes ?? 0;
     const hasGross = valued > 0;
     const loadedOk = hasGross && noCoefMinutes === 0;
     const anyOvertime = overtime.complementary + overtime.ot10 + overtime.ot20 + overtime.ot50 > 0;
 
-    const grossRel: Reliability = !hasGross ? "none"
-      : missingRate.length || pendingClock > 0 ? "low"
-        : hours.planning > 0 || monthlyConverted > 0 || anyOvertime ? "medium" : "high";
+    const grossRel: Reliability = !hasGross
+      ? "none"
+      : missingRate.length || pendingClock > 0
+        ? "low"
+        : hours.planning > 0 || monthlyConverted > 0 || anyOvertime
+          ? "medium"
+          : "high";
     const loadedRel: Reliability = loadedOk ? grossRel : "none";
 
     // Coefficient : version en vigueur à la fin de la période (ou la dernière utilisée), toutes les versions utilisées citées.
@@ -328,26 +400,53 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const used = [...usedVersions.values()].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
     const shown = atEnd ?? used.at(-1) ?? null;
     const coefWarnings: string[] = [];
-    if (used.length > 1) coefWarnings.push(`Coefficients différents sur la période : ${used.map((v) => `${pctLabel(v.employerChargePct!)} à partir du ${ddmm(v.effectiveFrom)}`).join(", ")} (appliqués jour par jour).`);
-    if (hasGross && noCoefMinutes > 0) coefWarnings.push(noCoefMinutes === valued ? COEFFICIENT_MISSING : `${fmtPayrollHours(noCoefMinutes)} travaillées avant toute version du coefficient de charges patronales : ${COEFFICIENT_MISSING}`);
+    if (used.length > 1)
+      coefWarnings.push(
+        `Coefficients différents sur la période : ${used.map((v) => `${pctLabel(v.employerChargePct!)} à partir du ${ddmm(v.effectiveFrom)}`).join(", ")} (appliqués jour par jour).`,
+      );
+    if (hasGross && noCoefMinutes > 0)
+      coefWarnings.push(
+        noCoefMinutes === valued
+          ? COEFFICIENT_MISSING
+          : `${fmtPayrollHours(noCoefMinutes)} travaillées avant toute version du coefficient de charges patronales : ${COEFFICIENT_MISSING}`,
+      );
     const coefficient: Figure = {
-      ...base, key: "employer_charge_pct", label: "Coefficient de charges patronales",
-      value: shown?.employerChargePct ? new D(shown.employerChargePct).toFixed(2) : null, unit: "percent",
-      status: shown?.employerChargePct ? "estimated" : "missing", reliability: shown?.employerChargePct ? "low" : "none",
+      ...base,
+      key: "employer_charge_pct",
+      label: "Coefficient de charges patronales",
+      value: shown?.employerChargePct ? new D(shown.employerChargePct).toFixed(2) : null,
+      unit: "percent",
+      status: shown?.employerChargePct ? "estimated" : "missing",
+      reliability: shown?.employerChargePct ? "low" : "none",
       formula: "Pourcentage du brut saisi par l'établissement, version en vigueur le jour travaillé",
-      sources: [CHARGE_RATE_SOURCE], evidence: shown ? [`parametre-masse-salariale:${est}:${shown.effectiveFrom}`] : [],
+      sources: [CHARGE_RATE_SOURCE],
+      evidence: shown ? [`parametre-masse-salariale:${est}:${shown.effectiveFrom}`] : [],
       warnings: shown?.employerChargePct
         ? [`À valider par l'expert-comptable${shown.sourceNote ? ` — ${shown.sourceNote}` : ""}.`, ...coefWarnings]
-        : [`Coefficient de charges patronales : Donnée manquante — à renseigner (taux fourni par l'expert-comptable ou le cabinet de paie, ALTAIR ne propose aucun taux par défaut).`],
+        : [
+            `Coefficient de charges patronales : Donnée manquante — à renseigner (taux fourni par l'expert-comptable ou le cabinet de paie, ALTAIR ne propose aucun taux par défaut).`,
+          ],
     };
 
     const warnings: string[] = [];
-    if (draftMinutes > 0) warnings.push(`${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée, non comptées.`);
-    if (superseded > 0) warnings.push(`${fmtPayrollHours(superseded)} planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.`);
-    if (pendingClock > 0) warnings.push(`${pendingClock} pointage(s) à valider ignoré(s) : à valider dans la pointeuse.`);
-    if (missingRate.length) warnings.push(`${fmtPayrollHours(missingRate.reduce((t, m) => t + m.minutes, 0))} sans taux horaire (${missingRate.length} salarié(s) : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.`);
-    if (hours.planning > 0) warnings.push(`${fmtPayrollHours(hours.planning)} reprises du planning publié (ni validées, ni pointées).`);
-    if (monthlyConverted > 0) warnings.push(`${fmtPayrollHours(monthlyConverted)} valorisées au salaire mensuel converti à la durée hebdomadaire du contrat (salaire ÷ (heures × 52 ÷ 12)).`);
+    if (draftMinutes > 0)
+      warnings.push(`${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée, non comptées.`);
+    if (superseded > 0)
+      warnings.push(
+        `${fmtPayrollHours(superseded)} planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.`,
+      );
+    if (pendingClock > 0)
+      warnings.push(`${pendingClock} pointage(s) à valider ignoré(s) : à valider dans la pointeuse.`);
+    if (missingRate.length)
+      warnings.push(
+        `${fmtPayrollHours(missingRate.reduce((t, m) => t + m.minutes, 0))} sans taux horaire (${missingRate.length} salarié(s) : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.`,
+      );
+    if (hours.planning > 0)
+      warnings.push(`${fmtPayrollHours(hours.planning)} reprises du planning publié (ni validées, ni pointées).`);
+    if (monthlyConverted > 0)
+      warnings.push(
+        `${fmtPayrollHours(monthlyConverted)} valorisées au salaire mensuel converti à la durée hebdomadaire du contrat (salaire ÷ (heures × 52 ÷ 12)).`,
+      );
     if (anyOvertime) {
       const parts = [
         overtime.complementary ? `${fmtPayrollHours(overtime.complementary)} complémentaires` : null,
@@ -355,30 +454,72 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         overtime.ot20 ? `${fmtPayrollHours(overtime.ot20)} à +20 %` : null,
         overtime.ot50 ? `${fmtPayrollHours(overtime.ot50)} à +50 %` : null,
       ].filter(Boolean);
-      warnings.push(`Heures au-delà de 35 h ou complémentaires : ${parts.join(", ")} ; majorations valorisées${premium.gt(0) ? ` (${Money.of(premium).round().toFixed().replace(".", ",")} € brut)` : ""}.`);
+      warnings.push(
+        `Heures au-delà de 35 h ou complémentaires : ${parts.join(", ")} ; majorations valorisées${premium.gt(0) ? ` (${Money.of(premium).round().toFixed().replace(".", ",")} € brut)` : ""}.`,
+      );
     }
-    if (replaced.size) warnings.push(`${replaced.size} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.`);
-    if (bonusTotal.gt(0)) warnings.push(`Primes saisies comprises : ${Money.of(bonusTotal).round().toFixed().replace(".", ",")} € brut.`);
-    if (mealTotal.gt(0)) warnings.push(`Repas validés (avantage en nature, ${Money.of(mealTotal).round().toFixed().replace(".", ",")} €) : seules les cotisations patronales sur l'avantage sont comptées${mealCharges.gt(0) ? ` (${Money.of(mealCharges).round().toFixed().replace(".", ",")} €)` : ""}, la nourriture étant déjà dans le coût des marchandises.`);
-    if (note?.unvaluedMeals) warnings.push(`${note.unvaluedMeals} repas validé(s) non valorisé(s) : renseignez la valeur du repas dans les paramètres de masse salariale.`);
-    if (hasGross && leave.gt(0)) warnings.push(`Provision de congés payés comprise : ${Money.of(leave).round().toFixed().replace(".", ",")} € brut (${pctLabel(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT)} de la rémunération, règle du dixième).`);
-    if (shown?.employerChargePct && hasGross) coefWarnings.unshift(`Coefficient de charges patronales : ${pctLabel(shown.employerChargePct)} (à valider par l'expert-comptable${shown.sourceNote ? ` — ${shown.sourceNote}` : ""}).`);
+    if (replaced.size)
+      warnings.push(`${replaced.size} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.`);
+    if (bonusTotal.gt(0))
+      warnings.push(`Primes saisies comprises : ${Money.of(bonusTotal).round().toFixed().replace(".", ",")} € brut.`);
+    if (mealTotal.gt(0))
+      warnings.push(
+        `Repas validés (avantage en nature, ${Money.of(mealTotal).round().toFixed().replace(".", ",")} €) : seules les cotisations patronales sur l'avantage sont comptées${mealCharges.gt(0) ? ` (${Money.of(mealCharges).round().toFixed().replace(".", ",")} €)` : ""}, la nourriture étant déjà dans le coût des marchandises.`,
+      );
+    if (note?.unvaluedMeals)
+      warnings.push(
+        `${note.unvaluedMeals} repas validé(s) non valorisé(s) : renseignez la valeur du repas dans les paramètres de masse salariale.`,
+      );
+    if (hasGross && leave.gt(0))
+      warnings.push(
+        `Provision de congés payés comprise : ${Money.of(leave).round().toFixed().replace(".", ",")} € brut (${pctLabel(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT)} de la rémunération, règle du dixième).`,
+      );
+    if (shown?.employerChargePct && hasGross)
+      coefWarnings.unshift(
+        `Coefficient de charges patronales : ${pctLabel(shown.employerChargePct)} (à valider par l'expert-comptable${shown.sourceNote ? ` — ${shown.sourceNote}` : ""}).`,
+      );
     warnings.push(PAYROLL_NOT_INCLUDED);
 
     const grossHt: Figure = {
-      ...base, key: "payroll_gross", label: "Masse salariale brute estimée", value: hasGross ? Money.of(gross).round().toFixed() : null, unit: "EUR",
-      status: hasGross ? "estimated" : "missing", reliability: grossRel,
-      formula: "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
-      sources: PAYROLL_SOURCES, evidence: [], warnings: hasGross ? [...warnings, PAYROLL_ESTIMATE_DISCLAIMER]
-        : replaced.size && !counted.length ? ["Masse salariale estimée entièrement remplacée par des charges « salaires et cotisations » saisies sur la période."]
-          : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux).", ...warnings.filter((w) => w !== PAYROLL_NOT_INCLUDED)],
+      ...base,
+      key: "payroll_gross",
+      label: "Masse salariale brute estimée",
+      value: hasGross ? Money.of(gross).round().toFixed() : null,
+      unit: "EUR",
+      status: hasGross ? "estimated" : "missing",
+      reliability: grossRel,
+      formula:
+        "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
+      sources: PAYROLL_SOURCES,
+      evidence: [],
+      warnings: hasGross
+        ? [...warnings, PAYROLL_ESTIMATE_DISCLAIMER]
+        : replaced.size && !counted.length
+          ? [
+              "Masse salariale estimée entièrement remplacée par des charges « salaires et cotisations » saisies sur la période.",
+            ]
+          : [
+              "Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux).",
+              ...warnings.filter((w) => w !== PAYROLL_NOT_INCLUDED),
+            ],
     };
     const loadedHt: Figure = {
-      ...base, key: "payroll_loaded", label: "Masse salariale chargée estimée", value: loadedOk ? Money.of(loaded).round().toFixed() : null, unit: "EUR",
-      status: loadedOk ? "estimated" : "missing", reliability: loadedRel,
-      formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
-      sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE], evidence: [],
-      warnings: !hasGross ? grossHt.warnings : loadedOk ? [...coefficient.warnings, ...warnings, PAYROLL_ESTIMATE_DISCLAIMER] : coefWarnings,
+      ...base,
+      key: "payroll_loaded",
+      label: "Masse salariale chargée estimée",
+      value: loadedOk ? Money.of(loaded).round().toFixed() : null,
+      unit: "EUR",
+      status: loadedOk ? "estimated" : "missing",
+      reliability: loadedRel,
+      formula:
+        "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
+      sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE],
+      evidence: [],
+      warnings: !hasGross
+        ? grossHt.warnings
+        : loadedOk
+          ? [...coefficient.warnings, ...warnings, PAYROLL_ESTIMATE_DISCLAIMER]
+          : coefWarnings,
     };
 
     // Charges synthétiques : une par suite de jours non remplacés (jours entiers dans la fenêtre : prorata 1, FIN-ALLOC-001).
@@ -389,16 +530,31 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         const worked = run.filter((d) => loadedByDay.has(d));
         if (worked.length) {
           const amount = worked.reduce((t, d) => t.plus(loadedByDay.get(d)!), new D(0));
-          const from = worked[0]!, to = worked.at(-1)!;
-          expenses.push({ id: `masse:${est}:${from}:${to}`, source: "payroll_estimate", establishmentId: est, category: "payroll", periodStart: from, periodEnd: to, amountHt: amount.toFixed(), status: "estimated" });
+          const from = worked[0]!,
+            to = worked.at(-1)!;
+          expenses.push({
+            id: `masse:${est}:${from}:${to}`,
+            source: "payroll_estimate",
+            establishmentId: est,
+            category: "payroll",
+            periodStart: from,
+            periodEnd: to,
+            amountHt: amount.toFixed(),
+            status: "estimated",
+          });
           injected = true;
         }
         run = [];
       };
-      for (const d of window) { if (replaced.has(d)) flush(); else run.push(d); }
+      for (const d of window) {
+        if (replaced.has(d)) flush();
+        else run.push(d);
+      }
       flush();
       if (injected) {
-        loadedHt.evidence = expenses.filter((e) => e.establishmentId === est).map((e) => `masse-salariale:${e.id.slice("masse:".length)}`);
+        loadedHt.evidence = expenses
+          .filter((e) => e.establishmentId === est)
+          .map((e) => `masse-salariale:${e.id.slice("masse:".length)}`);
         grossHt.evidence = loadedHt.evidence;
       }
     }
@@ -406,7 +562,11 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const valuedEmployees = [...perEmployee.values()].filter((pe) => pe.minutes > pe.missing).length;
     const confidential = !!input.confidential && valuedEmployees === 1;
     if (confidential) {
-      const masked = [PAYROLL_NOT_DISCLOSED, ...(hasGross && noCoefMinutes > 0 ? [COEFFICIENT_MISSING] : []), PAYROLL_NOT_INCLUDED];
+      const masked = [
+        PAYROLL_NOT_DISCLOSED,
+        ...(hasGross && noCoefMinutes > 0 ? [COEFFICIENT_MISSING] : []),
+        PAYROLL_NOT_INCLUDED,
+      ];
       grossHt.value = null;
       grossHt.warnings = masked;
       loadedHt.value = null;
@@ -416,19 +576,40 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       warnings.splice(0, warnings.length, ...masked);
       coefWarnings.splice(0, coefWarnings.length);
       // Le nombre d'heures travaillées avant toute version du coefficient serait aussi une donnée individuelle.
-      coefficient.warnings = coefficient.warnings.map((w) => (w.includes("travaillées avant toute version") ? COEFFICIENT_MISSING : w));
+      coefficient.warnings = coefficient.warnings.map((w) =>
+        w.includes("travaillées avant toute version") ? COEFFICIENT_MISSING : w,
+      );
     }
     if (input.withDetail) {
       for (const [employeeId, pe] of perEmployee) {
-        detail.push({ establishmentId: est, employeeId, name: input.employeeNames?.[employeeId] ?? null, minutes: pe.minutes, missingMinutes: pe.missing,
-          grossHt: pe.minutes > pe.missing ? Money.of(pe.gross).round().toFixed() : null, rateMethod: pe.method });
+        detail.push({
+          establishmentId: est,
+          employeeId,
+          name: input.employeeNames?.[employeeId] ?? null,
+          minutes: pe.minutes,
+          missingMinutes: pe.missing,
+          grossHt: pe.minutes > pe.missing ? Money.of(pe.gross).round().toFixed() : null,
+          rateMethod: pe.method,
+        });
       }
     }
     return {
-      establishmentId: est, grossHt, loadedHt, coefficient, chargeRate: shown,
-      hours: confidential ? { validated: 0, clock: 0, planning: 0 } : hours, monthlyConvertedMinutes: confidential ? 0 : monthlyConverted,
-      missingRate: confidential ? [] : missingRate, draftMinutes, pendingClock, overtime: confidential ? EMPTY_SPLIT : overtime,
-      replacedDays: [...replaced].sort(), reliability: loadedRel, injected, confidential, warnings: [...warnings, ...coefWarnings],
+      establishmentId: est,
+      grossHt,
+      loadedHt,
+      coefficient,
+      chargeRate: shown,
+      hours: confidential ? { validated: 0, clock: 0, planning: 0 } : hours,
+      monthlyConvertedMinutes: confidential ? 0 : monthlyConverted,
+      missingRate: confidential ? [] : missingRate,
+      draftMinutes,
+      pendingClock,
+      overtime: confidential ? EMPTY_SPLIT : overtime,
+      replacedDays: [...replaced].sort(),
+      reliability: loadedRel,
+      injected,
+      confidential,
+      warnings: [...warnings, ...coefWarnings],
     };
   });
 
@@ -436,43 +617,105 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
   const hasGrossAny = byEstablishment.some((e) => e.confidential || e.grossHt.value !== null);
   const withGross = byEstablishment.filter((e) => e.grossHt.value !== null);
   const withLoaded = byEstablishment.filter((e) => e.loadedHt.value !== null);
-  const lacking = withGross.filter((e) => e.loadedHt.value === null).length + byEstablishment.filter((e) => e.confidential && !e.injected).length;
-  const sum = (xs: PayrollEstablishmentEstimate[], k: "grossHt" | "loadedHt") => Money.sum(xs.map((e) => Money.of(e[k].value!))).toFixed();
+  const lacking =
+    withGross.filter((e) => e.loadedHt.value === null).length +
+    byEstablishment.filter((e) => e.confidential && !e.injected).length;
+  const sum = (xs: PayrollEstablishmentEstimate[], k: "grossHt" | "loadedHt") =>
+    Money.sum(xs.map((e) => Money.of(e[k].value!))).toFixed();
   const totalRel = (xs: PayrollEstablishmentEstimate[], k: "grossHt" | "loadedHt"): Reliability =>
     !xs.length ? "none" : k === "loadedHt" && lacking ? "low" : weakestReliability(xs.map((e) => e[k].reliability));
   const totalWarnings = [
-    ...(lacking ? [`${lacking} établissement(s) sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.`] : []),
+    ...(lacking
+      ? [
+          `${lacking} établissement(s) sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.`,
+        ]
+      : []),
     ...[...new Set(byEstablishment.flatMap((e) => e.warnings))],
   ];
   const grossHt: Figure = {
-    ...base, key: "payroll_gross", label: "Masse salariale brute estimée", value: withGross.length ? sum(withGross, "grossHt") : null, unit: "EUR",
-    status: withGross.length ? "estimated" : "missing", reliability: totalRel(withGross, "grossHt"),
+    ...base,
+    key: "payroll_gross",
+    label: "Masse salariale brute estimée",
+    value: withGross.length ? sum(withGross, "grossHt") : null,
+    unit: "EUR",
+    status: withGross.length ? "estimated" : "missing",
+    reliability: totalRel(withGross, "grossHt"),
     formula: withGross[0]?.grossHt.formula ?? "Σ heures retenues × taux horaire brut du contrat",
-    sources: PAYROLL_SOURCES, evidence: [...new Set(withGross.flatMap((e) => e.grossHt.evidence))],
-    warnings: withGross.length ? [...[...new Set(byEstablishment.flatMap((e) => e.warnings))].filter((w) => !w.startsWith("Coefficient") && w !== COEFFICIENT_MISSING), PAYROLL_ESTIMATE_DISCLAIMER] : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux)."],
+    sources: PAYROLL_SOURCES,
+    evidence: [...new Set(withGross.flatMap((e) => e.grossHt.evidence))],
+    warnings: withGross.length
+      ? [
+          ...[...new Set(byEstablishment.flatMap((e) => e.warnings))].filter(
+            (w) => !w.startsWith("Coefficient") && w !== COEFFICIENT_MISSING,
+          ),
+          PAYROLL_ESTIMATE_DISCLAIMER,
+        ]
+      : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux)."],
   };
   const loadedHt: Figure = {
-    ...base, key: "payroll_loaded", label: "Masse salariale chargée estimée", value: withLoaded.length ? sum(withLoaded, "loadedHt") : null, unit: "EUR",
-    status: withLoaded.length ? "estimated" : "missing", reliability: totalRel(withLoaded, "loadedHt"),
-    formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
-    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE], evidence: [...new Set(withLoaded.flatMap((e) => e.loadedHt.evidence))],
-    warnings: withLoaded.length ? [...totalWarnings, PAYROLL_ESTIMATE_DISCLAIMER] : withGross.length ? [COEFFICIENT_MISSING] : grossHt.warnings,
+    ...base,
+    key: "payroll_loaded",
+    label: "Masse salariale chargée estimée",
+    value: withLoaded.length ? sum(withLoaded, "loadedHt") : null,
+    unit: "EUR",
+    status: withLoaded.length ? "estimated" : "missing",
+    reliability: totalRel(withLoaded, "loadedHt"),
+    formula:
+      "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
+    sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE],
+    evidence: [...new Set(withLoaded.flatMap((e) => e.loadedHt.evidence))],
+    warnings: withLoaded.length
+      ? [...totalWarnings, PAYROLL_ESTIMATE_DISCLAIMER]
+      : withGross.length
+        ? [COEFFICIENT_MISSING]
+        : grossHt.warnings,
   };
   if (confidential) {
     // Un total qui inclut un établissement masqué permettrait de retrouver son montant par différence.
     const grossEsts = byEstablishment.filter((e) => e.confidential || e.grossHt.value !== null);
     const loadedEsts = byEstablishment.filter((e) => e.injected || e.loadedHt.value !== null);
-    Object.assign(grossHt, { value: null, status: grossEsts.length ? "estimated" : "missing", reliability: weakestReliability(grossEsts.map((e) => e.grossHt.reliability)), evidence: [], warnings: [PAYROLL_NOT_DISCLOSED, PAYROLL_ESTIMATE_DISCLAIMER] });
+    Object.assign(grossHt, {
+      value: null,
+      status: grossEsts.length ? "estimated" : "missing",
+      reliability: weakestReliability(grossEsts.map((e) => e.grossHt.reliability)),
+      evidence: [],
+      warnings: [PAYROLL_NOT_DISCLOSED, PAYROLL_ESTIMATE_DISCLAIMER],
+    });
     Object.assign(loadedHt, {
-      value: null, status: loadedEsts.length ? "estimated" : "missing", reliability: loadedEsts.length ? (lacking ? "low" : weakestReliability(loadedEsts.map((e) => e.reliability))) : "none", evidence: [],
+      value: null,
+      status: loadedEsts.length ? "estimated" : "missing",
+      reliability: loadedEsts.length
+        ? lacking
+          ? "low"
+          : weakestReliability(loadedEsts.map((e) => e.reliability))
+        : "none",
+      evidence: [],
       warnings: [PAYROLL_NOT_DISCLOSED, ...(lacking ? [COEFFICIENT_MISSING] : []), PAYROLL_ESTIMATE_DISCLAIMER],
     });
   }
   const injectedEsts = byEstablishment.filter((e) => e.injected);
   return {
-    byEstablishment, grossHt, loadedHt, expenses, charges: overlap.kept, overlaps: overlap.overlaps,
-    reliability: injectedEsts.length ? (lacking ? "low" : weakestReliability(injectedEsts.map((e) => e.reliability))) : "none",
-    injected: injectedEsts.length > 0, hasGross: hasGrossAny, confidential, warnings: totalWarnings,
-    ...(input.withDetail ? { detail: detail.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "") || a.employeeId.localeCompare(b.employeeId)) } : {}),
+    byEstablishment,
+    grossHt,
+    loadedHt,
+    expenses,
+    charges: overlap.kept,
+    overlaps: overlap.overlaps,
+    reliability: injectedEsts.length
+      ? lacking
+        ? "low"
+        : weakestReliability(injectedEsts.map((e) => e.reliability))
+      : "none",
+    injected: injectedEsts.length > 0,
+    hasGross: hasGrossAny,
+    confidential,
+    warnings: totalWarnings,
+    ...(input.withDetail
+      ? {
+          detail: detail.sort(
+            (a, b) => (a.name ?? "").localeCompare(b.name ?? "") || a.employeeId.localeCompare(b.employeeId),
+          ),
+        }
+      : {}),
   };
 }

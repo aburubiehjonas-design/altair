@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/media";
+import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -19,7 +19,12 @@ export async function uploadGooglePhotoAction(f: FormData): Promise<{ ok: true }
   if (!(file instanceof File) || !file.size) return { ok: false, message: "Choisissez une photo." };
   try {
     const title = (file.name || "Photo").replace(/\.[a-z0-9]+$/i, "").slice(0, 120) || "Photo";
-    await uploadMedia(s.ctx, { bytes: new Uint8Array(await file.arrayBuffer()), title, tags: "google", establishmentId: str(f, "establishmentId") || null });
+    await uploadMedia(s.ctx, {
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      title,
+      tags: "google",
+      establishmentId: str(f, "establishmentId") || null,
+    });
     revalidatePath("/reputation/photos");
     return { ok: true };
   } catch (e) {
@@ -34,7 +39,9 @@ export async function renameGooglePhotoAction(_: FormState, f: FormData): Promis
     await updateMedia(s.ctx, str(f, "id"), { title: str(f, "title"), tags: str(f, "tags") });
     revalidatePath("/reputation/photos");
     return { status: "success", message: "Titre enregistré." };
-  } catch (e) { return fail(e, "le titre n'a pas été enregistré."); }
+  } catch (e) {
+    return fail(e, "le titre n'a pas été enregistré.");
+  }
 }
 
 export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
@@ -43,5 +50,7 @@ export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promi
     await setMediaArchived(s.ctx, str(f, "id"), true);
     revalidatePath("/reputation/photos");
     return { status: "success", message: "Photo retirée : elle ne sera plus utilisée." };
-  } catch (e) { return fail(e, "la photo n'a pas été retirée."); }
+  } catch (e) {
+    return fail(e, "la photo n'a pas été retirée.");
+  }
 }

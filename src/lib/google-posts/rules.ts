@@ -4,7 +4,13 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
-import { LOCAL_POST_ACTIONS, LOCAL_POST_SUMMARY_MAX, LOCAL_POST_TOPICS, type LocalPostAction, type LocalPostTopic } from "@/lib/google/business";
+import {
+  LOCAL_POST_ACTIONS,
+  LOCAL_POST_SUMMARY_MAX,
+  LOCAL_POST_TOPICS,
+  type LocalPostAction,
+  type LocalPostTopic,
+} from "@/lib/google/business";
 import { addDaysIso, frLongDay, isHHMM, parisInstant } from "@/lib/social/rules";
 
 export const SUMMARY_MAX = LOCAL_POST_SUMMARY_MAX;
@@ -36,20 +42,40 @@ export const STATUSES = {
   retire: { label: "Retirée de Google", tone: "neutral" },
 } as const;
 export type GooglePostStatus = keyof typeof STATUSES;
-export const statusInfo = (s: string) => (STATUSES as Record<string, { label: string; tone: "warning" | "info" | "success" | "danger" | "neutral" }>)[s] ?? { label: s, tone: "neutral" as const };
+export const statusInfo = (s: string) =>
+  (STATUSES as Record<string, { label: string; tone: "warning" | "info" | "success" | "danger" | "neutral" }>)[s] ?? {
+    label: s,
+    tone: "neutral" as const,
+  };
 /** Statuts modifiables par une personne (texte, bouton, image, annulation). */
 export const EDITABLE: readonly GooglePostStatus[] = ["brouillon", "planifie", "echec", "bloque"];
 
 export const CTA_LABELS: Record<LocalPostAction, string> = {
-  BOOK: "Réserver", ORDER: "Commander", SHOP: "Acheter", LEARN_MORE: "En savoir plus", SIGN_UP: "S'inscrire", CALL: "Appeler",
+  BOOK: "Réserver",
+  ORDER: "Commander",
+  SHOP: "Acheter",
+  LEARN_MORE: "En savoir plus",
+  SIGN_UP: "S'inscrire",
+  CALL: "Appeler",
 };
-export const TOPIC_LABELS: Record<LocalPostTopic, string> = { STANDARD: "Nouveauté", EVENT: "Événement", OFFER: "Offre" };
-export const isCta = (v: unknown): v is LocalPostAction => typeof v === "string" && (CTA_TYPES as readonly string[]).includes(v);
-export const isTopic = (v: unknown): v is LocalPostTopic => typeof v === "string" && (TOPICS as readonly string[]).includes(v);
+export const TOPIC_LABELS: Record<LocalPostTopic, string> = {
+  STANDARD: "Nouveauté",
+  EVENT: "Événement",
+  OFFER: "Offre",
+};
+export const isCta = (v: unknown): v is LocalPostAction =>
+  typeof v === "string" && (CTA_TYPES as readonly string[]).includes(v);
+export const isTopic = (v: unknown): v is LocalPostTopic =>
+  typeof v === "string" && (TOPICS as readonly string[]).includes(v);
 
 /* ──────────────── Créneaux ──────────────── */
 
-export interface ScheduleSettings { scheduleMode: "weekdays" | "per_week"; weekdays: number[]; perWeek: number; postTime: string }
+export interface ScheduleSettings {
+  scheduleMode: "weekdays" | "per_week";
+  weekdays: number[];
+  perWeek: number;
+  postTime: string;
+}
 
 /** Jour de la semaine ISO (1 = lundi … 7 = dimanche) d'un jour AAAA-MM-JJ. */
 export const isoWeekday = (day: string) => ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
@@ -58,13 +84,19 @@ export const isoWeekday = (day: string) => ((new Date(`${day}T12:00:00Z`).getUTC
 export function spreadWeekdays(n: number): number[] {
   const k = Math.min(7, Math.max(1, Math.trunc(n)));
   if (k === 7) return [1, 2, 3, 4, 5, 6, 7];
-  return Array.from({ length: k }, (_, i) => 1 + Math.floor((i * 7) / k + 7 / (2 * k))).filter((d, i, a) => a.indexOf(d) === i);
+  return Array.from({ length: k }, (_, i) => 1 + Math.floor((i * 7) / k + 7 / (2 * k))).filter(
+    (d, i, a) => a.indexOf(d) === i,
+  );
 }
 
 /** Créneaux (instants) des `days` jours à partir de `fromDay` inclus, à l'heure de Paris (heure d'été comprise), du plus proche au plus lointain. */
 export function slotsFor(s: ScheduleSettings, fromDay: string, days: number): Date[] {
   if (!isHHMM(s.postTime)) return [];
-  const wanted = new Set(s.scheduleMode === "per_week" ? spreadWeekdays(s.perWeek) : s.weekdays.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7));
+  const wanted = new Set(
+    s.scheduleMode === "per_week"
+      ? spreadWeekdays(s.perWeek)
+      : s.weekdays.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7),
+  );
   const out: Date[] = [];
   for (let i = 0; i < days; i++) {
     const d = addDaysIso(fromDay, i);
@@ -76,12 +108,29 @@ export function slotsFor(s: ScheduleSettings, fromDay: string, days: number): Da
 /* ──────────────── Contrôle d'une actualité ──────────────── */
 
 export interface PostDraft {
-  topicType: string; summary: string; ctaType?: string | null; ctaUrl?: string | null;
-  eventTitle?: string | null; eventStartDate?: string | null; eventStartTime?: string | null; eventEndDate?: string | null; eventEndTime?: string | null;
-  offerCoupon?: string | null; offerUrl?: string | null; offerTerms?: string | null;
+  topicType: string;
+  summary: string;
+  ctaType?: string | null;
+  ctaUrl?: string | null;
+  eventTitle?: string | null;
+  eventStartDate?: string | null;
+  eventStartTime?: string | null;
+  eventEndDate?: string | null;
+  eventEndTime?: string | null;
+  offerCoupon?: string | null;
+  offerUrl?: string | null;
+  offerTerms?: string | null;
 }
-const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
-export const isHttpsUrl = (v: unknown): v is string => { if (typeof v !== "string" || v.length > 2000) return false; try { return new URL(v).protocol === "https:"; } catch { return false; } };
+const isDay = (v: unknown): v is string =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isHttpsUrl = (v: unknown): v is string => {
+  if (typeof v !== "string" || v.length > 2000) return false;
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
 
 /** Problèmes bloquants avant enregistrement ou envoi (liste vide : publiable). */
 export function postProblems(p: PostDraft): string[] {
@@ -92,22 +141,26 @@ export function postProblems(p: PostDraft): string[] {
   if (summary.length > SUMMARY_MAX) out.push("Texte trop long (1 500 caractères au plus).");
   if (p.ctaType) {
     if (!isCta(p.ctaType)) out.push("Bouton d'action invalide.");
-    else if (p.ctaType === "CALL") { if (p.ctaUrl) out.push("Le bouton « Appeler » n'a pas d'adresse : Google utilise le téléphone de la fiche."); }
-    else if (!isHttpsUrl(p.ctaUrl)) out.push("Adresse du bouton invalide (https://… obligatoire).");
+    else if (p.ctaType === "CALL") {
+      if (p.ctaUrl) out.push("Le bouton « Appeler » n'a pas d'adresse : Google utilise le téléphone de la fiche.");
+    } else if (!isHttpsUrl(p.ctaUrl)) out.push("Adresse du bouton invalide (https://… obligatoire).");
   }
   if (p.topicType === "EVENT" || p.topicType === "OFFER") {
     const what = p.topicType === "EVENT" ? "l'événement" : "l'offre";
     if (!p.eventTitle?.trim()) out.push(`Titre de ${what} obligatoire.`);
     else if (p.eventTitle.trim().length > 58) out.push(`Titre de ${what} trop long (58 caractères au plus).`);
-    if (!isDay(p.eventStartDate) || !isDay(p.eventEndDate)) out.push(`Dates de début et de fin de ${what} obligatoires.`);
+    if (!isDay(p.eventStartDate) || !isDay(p.eventEndDate))
+      out.push(`Dates de début et de fin de ${what} obligatoires.`);
     else {
       if (p.eventStartTime && !isHHMM(p.eventStartTime)) out.push("Heure de début invalide (HH:MM).");
       if (p.eventEndTime && !isHHMM(p.eventEndTime)) out.push("Heure de fin invalide (HH:MM).");
-      const start = `${p.eventStartDate}T${p.eventStartTime || "00:00"}`, end = `${p.eventEndDate}T${p.eventEndTime || "23:59"}`;
+      const start = `${p.eventStartDate}T${p.eventStartTime || "00:00"}`,
+        end = `${p.eventEndDate}T${p.eventEndTime || "23:59"}`;
       if (end <= start) out.push("La fin doit être après le début.");
     }
   }
-  if (p.topicType === "OFFER" && p.offerUrl && !isHttpsUrl(p.offerUrl)) out.push("Adresse de l'offre invalide (https://… obligatoire).");
+  if (p.topicType === "OFFER" && p.offerUrl && !isHttpsUrl(p.offerUrl))
+    out.push("Adresse de l'offre invalide (https://… obligatoire).");
   if ((p.offerCoupon ?? "").length > 58) out.push("Code promo trop long (58 caractères au plus).");
   if ((p.offerTerms ?? "").length > 1000) out.push("Conditions de l'offre trop longues (1 000 caractères au plus).");
   return out;
@@ -115,11 +168,23 @@ export function postProblems(p: PostDraft): string[] {
 
 /* ──────────────── Faits et brouillons ──────────────── */
 
-export interface SeasonalMoment { code: string; label: string; day: string; hint: string }
+export interface SeasonalMoment {
+  code: string;
+  label: string;
+  day: string;
+  hint: string;
+}
 
 export type PostFacts =
   | { source: "menu_du_jour"; key: string; day: string; dishes: string[]; offers: string[]; visualId: string | null }
-  | { source: "evenement"; key: string; title: string; when: string | null; description: string | null; visualId: string | null }
+  | {
+      source: "evenement";
+      key: string;
+      title: string;
+      when: string | null;
+      description: string | null;
+      visualId: string | null;
+    }
   | { source: "horaires"; key: string; day: string; closed: boolean; note: string | null }
   | { source: "meilleures_ventes"; key: string; items: string[] }
   | { source: "saison"; key: string; moment: SeasonalMoment }
@@ -127,11 +192,19 @@ export type PostFacts =
   | { source: "photo"; key: string; title: string | null; mediaId: string };
 
 export interface EstablishmentInfo {
-  name: string; city: string | null; today: string;
+  name: string;
+  city: string | null;
+  today: string;
   /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.374). */
-  postalCode?: string | null; style?: string | null; keywords?: string[];
+  postalCode?: string | null;
+  style?: string | null;
+  keywords?: string[];
 }
-export interface GeneratedDraft { topicType: LocalPostTopic; summary: string; rationale: string }
+export interface GeneratedDraft {
+  topicType: LocalPostTopic;
+  summary: string;
+  rationale: string;
+}
 
 const list = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}`);
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
@@ -140,19 +213,61 @@ const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, 
 /** Faits lisibles (envoyés à l'IA, montrés comme « pourquoi » de la suggestion). Jamais de nom de client. */
 export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
   switch (f.source) {
-    case "menu_du_jour": return [`Menu du jour du ${frLongDay(f.day, e.today)} : ${list(f.dishes)}`, ...(f.offers.length ? [`Formules : ${list(f.offers)}`] : [])];
-    case "evenement": return [`Événement : ${f.title}`, ...(f.when ? [`Quand : ${f.when}`] : []), ...(f.description ? [`Description : ${f.description}`] : [])];
-    case "horaires": return [f.closed ? `Fermeture exceptionnelle le ${frLongDay(f.day, e.today)}` : `Horaires modifiés le ${frLongDay(f.day, e.today)}`, ...(f.note ? [`Précision : ${f.note}`] : [])];
-    case "meilleures_ventes": return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
-    case "saison": return [`Moment de l'année : ${f.moment.label} (${frLongDay(f.moment.day, e.today)})`, f.moment.hint];
-    case "avis": return [`Avis client ${f.rating} étoiles (extrait anonyme) : « ${f.excerpt} »`];
-    case "photo": return [f.title ? `Photo de l'établissement (jamais publiée sur Google) : ${f.title}` : "Photo de l'établissement (jamais publiée sur Google), sans titre"];
+    case "menu_du_jour":
+      return [
+        `Menu du jour du ${frLongDay(f.day, e.today)} : ${list(f.dishes)}`,
+        ...(f.offers.length ? [`Formules : ${list(f.offers)}`] : []),
+      ];
+    case "evenement":
+      return [
+        `Événement : ${f.title}`,
+        ...(f.when ? [`Quand : ${f.when}`] : []),
+        ...(f.description ? [`Description : ${f.description}`] : []),
+      ];
+    case "horaires":
+      return [
+        f.closed
+          ? `Fermeture exceptionnelle le ${frLongDay(f.day, e.today)}`
+          : `Horaires modifiés le ${frLongDay(f.day, e.today)}`,
+        ...(f.note ? [`Précision : ${f.note}`] : []),
+      ];
+    case "meilleures_ventes":
+      return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
+    case "saison":
+      return [`Moment de l'année : ${f.moment.label} (${frLongDay(f.moment.day, e.today)})`, f.moment.hint];
+    case "avis":
+      return [`Avis client ${f.rating} étoiles (extrait anonyme) : « ${f.excerpt} »`];
+    case "photo":
+      return [
+        f.title
+          ? `Photo de l'établissement (jamais publiée sur Google) : ${f.title}`
+          : "Photo de l'établissement (jamais publiée sur Google), sans titre",
+      ];
   }
 }
 
 /* ──────────────── Texte : nom, lieu, mots-clés, émojis (v0.374) ──────────────── */
 
-const LOWER_WORDS = new Set(["le", "la", "les", "de", "du", "des", "et", "à", "au", "aux", "en", "sur", "sous", "chez", "par", "pour", "un", "une"]);
+const LOWER_WORDS = new Set([
+  "le",
+  "la",
+  "les",
+  "de",
+  "du",
+  "des",
+  "et",
+  "à",
+  "au",
+  "aux",
+  "en",
+  "sur",
+  "sous",
+  "chez",
+  "par",
+  "pour",
+  "un",
+  "une",
+]);
 /**
  * Nom affiché : une raison sociale en capitales (« LE SOLEIL D'OR ») devient « Le Soleil d'Or » ; un nom déjà écrit avec des
  * minuscules est gardé tel quel.
@@ -162,7 +277,8 @@ export function displayName(name: string): string {
   if (!n || /\p{Ll}/u.test(n) || !/\p{Lu}.*\p{Lu}/u.test(n)) return n;
   let first = true;
   return n.toLowerCase().replace(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu, (w) => {
-    const isFirst = first; first = false;
+    const isFirst = first;
+    first = false;
     const ap = w.match(/^([dlj])(['’])(.+)$/u);
     if (ap) return `${isFirst ? ap[1]!.toUpperCase() : ap[1]}${ap[2]}${ap[3]!.replace(/^./u, (c) => c.toUpperCase())}`;
     if (!isFirst && LOWER_WORDS.has(w)) return w;
@@ -176,31 +292,56 @@ export function placeName(city: string | null | undefined, postalCode: string | 
   const pc = (postalCode ?? "").trim();
   const arr = (n: number) => (n === 1 ? "1er" : `${n}e`);
   let m = pc.match(/^750(\d{2})$/) ?? pc.match(/^75116$/);
-  if (m && (!c || /^paris\b/i.test(c))) { const n = pc === "75116" ? 16 : Number(m[1]); if (n >= 1 && n <= 20) return `Paris ${arr(n)}`; }
+  if (m && (!c || /^paris\b/i.test(c))) {
+    const n = pc === "75116" ? 16 : Number(m[1]);
+    if (n >= 1 && n <= 20) return `Paris ${arr(n)}`;
+  }
   m = pc.match(/^6900(\d)$/);
   if (m && (!c || /^lyon\b/i.test(c)) && Number(m[1]) >= 1) return `Lyon ${arr(Number(m[1]))}`;
   m = pc.match(/^130(\d{2})$/);
-  if (m && (!c || /^marseille\b/i.test(c)) && Number(m[1]) >= 1 && Number(m[1]) <= 16) return `Marseille ${arr(Number(m[1]))}`;
+  if (m && (!c || /^marseille\b/i.test(c)) && Number(m[1]) >= 1 && Number(m[1]) <= 16)
+    return `Marseille ${arr(Number(m[1]))}`;
   return c;
 }
 
 /** Genre d'établissement en toutes lettres (style choisi dans Affichage) ; « restaurant » par défaut. */
 const STYLE_WORDS: Record<string, { word: string; fem: boolean }> = {
-  gastronomique: { word: "restaurant gastronomique", fem: false }, bistronomique: { word: "restaurant bistronomique", fem: false },
-  brasserie: { word: "brasserie", fem: true }, bistrot: { word: "bistrot", fem: false }, cafe_bar: { word: "café-bar", fem: false },
-  pizzeria: { word: "pizzeria", fem: true }, fast_food: { word: "restaurant rapide", fem: false }, salon_de_the: { word: "salon de thé", fem: false },
+  gastronomique: { word: "restaurant gastronomique", fem: false },
+  bistronomique: { word: "restaurant bistronomique", fem: false },
+  brasserie: { word: "brasserie", fem: true },
+  bistrot: { word: "bistrot", fem: false },
+  cafe_bar: { word: "café-bar", fem: false },
+  pizzeria: { word: "pizzeria", fem: true },
+  fast_food: { word: "restaurant rapide", fem: false },
+  salon_de_the: { word: "salon de thé", fem: false },
 };
 const kindOf = (style: string | null | undefined) => STYLE_WORDS[style ?? ""] ?? { word: "restaurant", fem: false };
 
 /** Mots-clés de recherche Google utilisables (ceux qui ont fait apparaître la fiche) : 3 au plus, sans doublon ni nom de l'établissement. */
 export function cleanKeywords(raw: readonly string[] | null | undefined, name: string): string[] {
-  const out: string[] = [], seen = new Set<string>();
-  const nameKey = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "");
+  const out: string[] = [],
+    seen = new Set<string>();
+  const nameKey = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, "");
   for (const k of raw ?? []) {
     const t = k.replace(/\s+/g, " ").trim().toLowerCase();
-    const key = t.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "");
-    if (t.length < 4 || t.length > 40 || !/\p{L}{3,}/u.test(t) || seen.has(key) || (nameKey && (key.includes(nameKey) || nameKey.includes(key)))) continue;
-    seen.add(key); out.push(t);
+    const key = t
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^a-z0-9]+/g, "");
+    if (
+      t.length < 4 ||
+      t.length > 40 ||
+      !/\p{L}{3,}/u.test(t) ||
+      seen.has(key) ||
+      (nameKey && (key.includes(nameKey) || nameKey.includes(key)))
+    )
+      continue;
+    seen.add(key);
+    out.push(t);
     if (out.length >= 3) break;
   }
   return out;
@@ -208,14 +349,32 @@ export function cleanKeywords(raw: readonly string[] | null | undefined, name: s
 
 /** Émoji qui correspond à un plat ou à un mot (premier trouvé) ; null si rien ne correspond. */
 const FOOD_EMOJIS: [RegExp, string][] = [
-  [/pizza/, "🍕"], [/burger|hamburger/, "🍔"], [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/, "🍝"],
-  [/sushi|maki|sashimi/, "🍣"], [/salade/, "🥗"], [/soupe|velout[eé]|potage|bouillon/, "🍲"], [/poulet|volaille/, "🍗"],
-  [/steak|b[oœ]uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"], [/frites/, "🍟"], [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
-  [/crevette|gambas|homard|langouste/, "🦐"], [/hu[iî]tre|moule|fruits de mer/, "🦪"], [/fromage|burrata|camembert|raclette|fondue/, "🧀"],
-  [/cr[eê]pe|galette|pancake/, "🥞"], [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/, "🥐"], [/glace|sorbet/, "🍨"], [/chocolat|fondant|brownie/, "🍫"],
-  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"], [/caf[eé]|cappuccino|espresso/, "☕"],
-  [/th[eé]\b|tea time/, "🫖"], [/vin|beaujolais|champagne|ap[eé]ro/, "🍷"], [/bi[eè]re|pression/, "🍺"], [/cocktail|mojito|spritz/, "🍸"],
-  [/œuf|oeuf|omelette/, "🍳"], [/l[eé]gume|v[eé]g[eé]/, "🥦"], [/sandwich|croque/, "🥪"],
+  [/pizza/, "🍕"],
+  [/burger|hamburger/, "🍔"],
+  [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/, "🍝"],
+  [/sushi|maki|sashimi/, "🍣"],
+  [/salade/, "🥗"],
+  [/soupe|velout[eé]|potage|bouillon/, "🍲"],
+  [/poulet|volaille/, "🍗"],
+  [/steak|b[oœ]uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"],
+  [/frites/, "🍟"],
+  [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
+  [/crevette|gambas|homard|langouste/, "🦐"],
+  [/hu[iî]tre|moule|fruits de mer/, "🦪"],
+  [/fromage|burrata|camembert|raclette|fondue/, "🧀"],
+  [/cr[eê]pe|galette|pancake/, "🥞"],
+  [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/, "🥐"],
+  [/glace|sorbet/, "🍨"],
+  [/chocolat|fondant|brownie/, "🍫"],
+  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"],
+  [/caf[eé]|cappuccino|espresso/, "☕"],
+  [/th[eé]\b|tea time/, "🫖"],
+  [/vin|beaujolais|champagne|ap[eé]ro/, "🍷"],
+  [/bi[eè]re|pression/, "🍺"],
+  [/cocktail|mojito|spritz/, "🍸"],
+  [/œuf|oeuf|omelette/, "🍳"],
+  [/l[eé]gume|v[eé]g[eé]/, "🥦"],
+  [/sandwich|croque/, "🥪"],
 ];
 export function foodEmoji(text: string): string | null {
   const t = ` ${text.toLowerCase()} `;
@@ -223,8 +382,18 @@ export function foodEmoji(text: string): string | null {
   return null;
 }
 const MOMENT_EMOJIS: Record<string, string> = {
-  epiphanie: "👑", chandeleur: "🥞", "saint-valentin": "❤️", paques: "🐣", "fete-des-meres": "💐", "fete-des-peres": "👔", "fete-musique": "🎶",
-  ete: "☀️", rentree: "🍂", beaujolais: "🍷", fetes: "🎄", "nouvel-an": "🥂",
+  epiphanie: "👑",
+  chandeleur: "🥞",
+  "saint-valentin": "❤️",
+  paques: "🐣",
+  "fete-des-meres": "💐",
+  "fete-des-peres": "👔",
+  "fete-musique": "🎶",
+  ete: "☀️",
+  rentree: "🍂",
+  beaujolais: "🍷",
+  fetes: "🎄",
+  "nouvel-an": "🥂",
 };
 
 /** Variante stable pour une même actualité (même texte à chaque génération), différente d'une actualité à l'autre. */
@@ -236,12 +405,24 @@ function variant<T>(key: string, options: readonly T[]): T {
 
 /** Mots-dièse de fin : genre d'établissement + lieu, puis les recherches Google. Jamais de caractère interdit. */
 function hashtags(e: EstablishmentInfo, kw: string[]): string {
-  const tag = (s: string) => s.normalize("NFC").replace(/['’]/g, " ").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/^./u, (c) => c.toUpperCase())).join("");
+  const tag = (s: string) =>
+    s
+      .normalize("NFC")
+      .replace(/['’]/g, " ")
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean)
+      .map((w) => w.replace(/^./u, (c) => c.toUpperCase()))
+      .join("");
   const place = placeName(e.city, e.postalCode);
   const kind = kindOf(e.style).word;
   if (!place && !kw.length) return "";
-  const tags = [place ? `${kind} ${place}` : kind, ...(place ? [place] : []), ...kw.slice(0, 3)].map(tag).filter((t) => t.length >= 3 && t.length <= 40);
-  return [...new Set(tags)].slice(0, 5).map((t) => `#${t}`).join(" ");
+  const tags = [place ? `${kind} ${place}` : kind, ...(place ? [place] : []), ...kw.slice(0, 3)]
+    .map(tag)
+    .filter((t) => t.length >= 3 && t.length <= 40);
+  return [...new Set(tags)]
+    .slice(0, 5)
+    .map((t) => `#${t}`)
+    .join(" ");
 }
 
 /** Brouillon par modèle (sans IA) : déterministe, 1 500 caractères au plus, jamais de nom de client ni de nom de fichier. */
@@ -259,43 +440,67 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
     case "menu_du_jour": {
       const when = f.day === e.today ? "aujourd'hui" : `${frLongDay(f.day, e.today)}`;
       const lines = f.dishes.map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`).join("\n");
-      summary = end(`🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`);
+      summary = end(
+        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
+      );
       rationale = "Menu du jour enregistré dans le Studio.";
       break;
     }
     case "evenement":
-      summary = end(`🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`);
+      summary = end(
+        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`,
+      );
       rationale = "Nouvel événement créé dans le Studio.";
       break;
     case "horaires":
       summary = f.closed
-        ? end(`📢 Information : ${name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`)
-        : end(`⏰ Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\n📞 Pensez à réserver votre table chez ${where}.`);
+        ? end(
+            `📢 Information : ${name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
+          )
+        : end(
+            `⏰ Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\n📞 Pensez à réserver votre table chez ${where}.`,
+          );
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
     case "meilleures_ventes": {
       const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
-      summary = end(`❤️ Vos coups de cœur du moment chez ${where} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`);
+      summary = end(
+        `❤️ Vos coups de cœur du moment chez ${where} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
+      );
       rationale = "Plats les plus vendus ces 4 dernières semaines (ventes importées).";
       break;
     }
     case "saison": {
       const emoji = MOMENT_EMOJIS[f.moment.code.replace(/-\d{4}$/, "")] ?? "✨";
-      const arrive = f.moment.code.startsWith("ete-") ? "est là" : /^les\s/i.test(f.moment.label) ? "approchent" : "approche";
-      summary = end(`${emoji} ${cap(f.moment.label)} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`);
+      const arrive = f.moment.code.startsWith("ete-")
+        ? "est là"
+        : /^les\s/i.test(f.moment.label)
+          ? "approchent"
+          : "approche";
+      summary = end(
+        `${emoji} ${cap(f.moment.label)} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
+      );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
     }
     case "avis":
-      summary = end(`${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} Merci à nos clients !\n\n« ${f.excerpt} »\n\nToute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏\n📍 ${where}`);
+      summary = end(
+        `${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} Merci à nos clients !\n\n« ${f.excerpt} »\n\nToute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏\n📍 ${where}`,
+      );
       rationale = `Avis récent de ${f.rating} étoiles (extrait anonyme).`;
       break;
     case "photo": {
       const subject = f.title ? photoSubject(f.title) : null;
       summary = subject
-        ? end(`${foodEmoji(subject) ?? "📸"} ${cap(subject)} : à découvrir dès maintenant chez ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋"])}`)
-        : end(`📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} chez ${where} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`);
-      rationale = subject ? "Photo de votre photothèque, jamais encore publiée sur Google." : "Photo de votre photothèque, jamais encore publiée sur Google (sans titre : texte général, jamais le nom du fichier).";
+        ? end(
+            `${foodEmoji(subject) ?? "📸"} ${cap(subject)} : à découvrir dès maintenant chez ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋"])}`,
+          )
+        : end(
+            `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} chez ${where} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
+          );
+      rationale = subject
+        ? "Photo de votre photothèque, jamais encore publiée sur Google."
+        : "Photo de votre photothèque, jamais encore publiée sur Google (sans titre : texte général, jamais le nom du fichier).";
       break;
     }
   }
@@ -303,7 +508,12 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
 }
 
 /** Espaces propres : pas d'espace double, pas d'espace avant un retour à la ligne, 2 retours à la ligne au plus. */
-const tidy = (s: string) => s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+const tidy = (s: string) =>
+  s
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
 /** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, 200 caractères au plus. */
 export function anonymizeReviewExcerpt(text: string, author: string | null): string {
@@ -312,7 +522,11 @@ export function anonymizeReviewExcerpt(text: string, author: string | null): str
   for (const w of (author ?? "").split(/[\s.,'-]+/).filter((x) => x.length >= 2)) {
     t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), "");
   }
-  t = t.replace(/\s+([,.])/g, "$1").replace(/(\p{L})([!?;:])/gu, "$1 $2").replace(/\s+/g, " ").trim();
+  t = t
+    .replace(/\s+([,.])/g, "$1")
+    .replace(/(\p{L})([!?;:])/gu, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
   return clip(t, 200);
 }
 
@@ -322,8 +536,13 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
   if (!candidates.length) return null;
   const urgent = candidates.find((c) => c.source === "horaires") ?? candidates.find((c) => c.source === "evenement");
   if (urgent) return urgent;
-  const lastUse = (s: string) => { const i = recentSources.indexOf(s); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
-  const sorted = [...candidates].sort((a, b) => lastUse(b.source) - lastUse(a.source) || ROTATION.indexOf(a.source) - ROTATION.indexOf(b.source));
+  const lastUse = (s: string) => {
+    const i = recentSources.indexOf(s);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const sorted = [...candidates].sort(
+    (a, b) => lastUse(b.source) - lastUse(a.source) || ROTATION.indexOf(a.source) - ROTATION.indexOf(b.source),
+  );
   return sorted[0] ?? null;
 }
 
@@ -332,11 +551,27 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  * (« IMG_1234.jpg », « DSC0042 », « photo 3 »). Renvoie le titre nettoyé, ou null.
  */
 export function photoSubject(title: string | null | undefined): string | null {
-  const t = (title ?? "").replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "").replace(/[_]+/g, " ").replace(/\s*[(\[]\d+[)\]]\s*$/, "")
-    .replace(/^(copie de|copy of)\s+/i, "").replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "").replace(/\s+/g, " ").trim();
+  const t = (title ?? "")
+    .replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s*[(\[]\d+[)\]]\s*$/, "")
+    .replace(/^(copie de|copy of)\s+/i, "")
+    .replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (t.length < 3 || t.length > 80) return null;
-  if (/^(img|dsc|dscn|dcim|pxl|photo|image|images|img-|whatsapp image|wa|snapchat|mvimg|p|pic|picture|file|fichier|scan|edit|edited)[\s-]*[\d\s.:-]*$/i.test(t)) return null;
-  if (/^(unnamed|untitled|sans[ -]titre|sans[ -]nom|nouveau|new|t[ée]l[ée]chargement|download|image|images|photo|default|blob|tmp|temp)(\s*\d+)?$/i.test(t)) return null;
+  if (
+    /^(img|dsc|dscn|dcim|pxl|photo|image|images|img-|whatsapp image|wa|snapchat|mvimg|p|pic|picture|file|fichier|scan|edit|edited)[\s-]*[\d\s.:-]*$/i.test(
+      t,
+    )
+  )
+    return null;
+  if (
+    /^(unnamed|untitled|sans[ -]titre|sans[ -]nom|nouveau|new|t[ée]l[ée]chargement|download|image|images|photo|default|blob|tmp|temp)(\s*\d+)?$/i.test(
+      t,
+    )
+  )
+    return null;
   if (/^(screenshot|capture d['’]écran|capture)\b/i.test(t)) return null;
   if (!/\p{L}{3,}/u.test(t) || /^[\d\s-]+$/.test(t)) return null;
   if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;
@@ -347,15 +582,28 @@ export function photoSubject(title: string | null | undefined): string | null {
 
 /** Dimanche de Pâques (algorithme de Meeus / Jones / Butcher). */
 export function easterDay(year: number): string {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100,
+    d = Math.floor(b / 4),
+    e = b % 4,
+    f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4),
+    k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31),
+    day = ((h + l - 7 * m + 114) % 31) + 1;
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 /** n-ième jour de la semaine ISO `wd` d'un mois (n = -1 : le dernier). */
 function nthWeekday(year: number, month: number, wd: number, n: number): string {
-  const days = Array.from({ length: 31 }, (_, i) => `${year}-${String(month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`)
-    .filter((d) => new Date(`${d}T12:00:00Z`).getUTCMonth() === month - 1 && isoWeekday(d) === wd);
+  const days = Array.from(
+    { length: 31 },
+    (_, i) => `${year}-${String(month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`,
+  ).filter((d) => new Date(`${d}T12:00:00Z`).getUTCMonth() === month - 1 && isoWeekday(d) === wd);
   return n < 0 ? days[days.length - 1]! : days[n - 1]!;
 }
 
@@ -366,21 +614,98 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
   const candidates: (SeasonalMoment & { window: number })[] = [];
   for (const yy of [y, y + 1]) {
     candidates.push(
-      { code: `epiphanie-${yy}`, label: "l'Épiphanie", day: fixed("01-06", yy), hint: "La galette des rois est de retour.", window: 7 },
-      { code: `chandeleur-${yy}`, label: "la Chandeleur", day: fixed("02-02", yy), hint: "Place aux crêpes.", window: 7 },
-      { code: `saint-valentin-${yy}`, label: "la Saint-Valentin", day: fixed("02-14", yy), hint: "Un dîner en amoureux, ça se réserve.", window: 12 },
-      { code: `paques-${yy}`, label: "Pâques", day: easterDay(yy), hint: "Un repas en famille pour le week-end de Pâques.", window: 10 },
-      { code: `fete-des-meres-${yy}`, label: "la fête des mères", day: nthWeekday(yy, 5, 7, -1), hint: "Faites plaisir à votre maman autour d'une bonne table.", window: 10 },
-      { code: `fete-des-peres-${yy}`, label: "la fête des pères", day: nthWeekday(yy, 6, 7, 3), hint: "Un bon repas pour fêter les papas.", window: 10 },
-      { code: `fete-musique-${yy}`, label: "la fête de la musique", day: fixed("06-21", yy), hint: "Une soirée festive en perspective.", window: 7 },
-      { code: `ete-${yy}`, label: "l'été", day: fixed("06-21", yy), hint: "Les beaux jours sont là : profitez de nos tables.", window: 0 },
-      { code: `rentree-${yy}`, label: "la rentrée", day: fixed("09-01", yy), hint: "On vous retrouve avec plaisir pour la rentrée.", window: 5 },
-      { code: `beaujolais-${yy}`, label: "le beaujolais nouveau", day: nthWeekday(yy, 11, 4, 3), hint: "Le beaujolais nouveau arrive.", window: 7 },
-      { code: `fetes-${yy}`, label: "les fêtes de fin d'année", day: fixed("12-24", yy), hint: "Repas de fin d'année, entre amis ou entre collègues.", window: 23 },
-      { code: `nouvel-an-${yy}`, label: "le réveillon du Nouvel An", day: fixed("12-31", yy), hint: "Fêtez la nouvelle année avec nous.", window: 6 },
+      {
+        code: `epiphanie-${yy}`,
+        label: "l'Épiphanie",
+        day: fixed("01-06", yy),
+        hint: "La galette des rois est de retour.",
+        window: 7,
+      },
+      {
+        code: `chandeleur-${yy}`,
+        label: "la Chandeleur",
+        day: fixed("02-02", yy),
+        hint: "Place aux crêpes.",
+        window: 7,
+      },
+      {
+        code: `saint-valentin-${yy}`,
+        label: "la Saint-Valentin",
+        day: fixed("02-14", yy),
+        hint: "Un dîner en amoureux, ça se réserve.",
+        window: 12,
+      },
+      {
+        code: `paques-${yy}`,
+        label: "Pâques",
+        day: easterDay(yy),
+        hint: "Un repas en famille pour le week-end de Pâques.",
+        window: 10,
+      },
+      {
+        code: `fete-des-meres-${yy}`,
+        label: "la fête des mères",
+        day: nthWeekday(yy, 5, 7, -1),
+        hint: "Faites plaisir à votre maman autour d'une bonne table.",
+        window: 10,
+      },
+      {
+        code: `fete-des-peres-${yy}`,
+        label: "la fête des pères",
+        day: nthWeekday(yy, 6, 7, 3),
+        hint: "Un bon repas pour fêter les papas.",
+        window: 10,
+      },
+      {
+        code: `fete-musique-${yy}`,
+        label: "la fête de la musique",
+        day: fixed("06-21", yy),
+        hint: "Une soirée festive en perspective.",
+        window: 7,
+      },
+      {
+        code: `ete-${yy}`,
+        label: "l'été",
+        day: fixed("06-21", yy),
+        hint: "Les beaux jours sont là : profitez de nos tables.",
+        window: 0,
+      },
+      {
+        code: `rentree-${yy}`,
+        label: "la rentrée",
+        day: fixed("09-01", yy),
+        hint: "On vous retrouve avec plaisir pour la rentrée.",
+        window: 5,
+      },
+      {
+        code: `beaujolais-${yy}`,
+        label: "le beaujolais nouveau",
+        day: nthWeekday(yy, 11, 4, 3),
+        hint: "Le beaujolais nouveau arrive.",
+        window: 7,
+      },
+      {
+        code: `fetes-${yy}`,
+        label: "les fêtes de fin d'année",
+        day: fixed("12-24", yy),
+        hint: "Repas de fin d'année, entre amis ou entre collègues.",
+        window: 23,
+      },
+      {
+        code: `nouvel-an-${yy}`,
+        label: "le réveillon du Nouvel An",
+        day: fixed("12-31", yy),
+        hint: "Fêtez la nouvelle année avec nous.",
+        window: 6,
+      },
     );
   }
-  return candidates.filter((m) => (m.day >= day && addDaysIso(m.day, -m.window) <= day) || (m.code.startsWith("ete-") && day >= m.day && day <= addDaysIso(m.day, 14)))
+  return candidates
+    .filter(
+      (m) =>
+        (m.day >= day && addDaysIso(m.day, -m.window) <= day) ||
+        (m.code.startsWith("ete-") && day >= m.day && day <= addDaysIso(m.day, 14)),
+    )
     .map(({ window: _w, ...m }) => m);
 }
 

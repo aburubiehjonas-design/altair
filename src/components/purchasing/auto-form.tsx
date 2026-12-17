@@ -7,8 +7,15 @@ import type { ReactNode } from "react";
  */
 export function AutoForm({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
-    <form method="get" className={className} aria-label={label} data-auto-form
-      onChange={(e) => { if ((e.target as HTMLElement).tagName === "SELECT") e.currentTarget.requestSubmit(); }}>
+    <form
+      method="get"
+      className={className}
+      aria-label={label}
+      data-auto-form
+      onChange={(e) => {
+        if ((e.target as HTMLElement).tagName === "SELECT") e.currentTarget.requestSubmit();
+      }}
+    >
       {children}
     </form>
   );

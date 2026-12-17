@@ -12,13 +12,20 @@ export function SubmitOnChange() {
     if (!form) return;
     const onChange = (e: Event) => {
       const t = e.target as HTMLInputElement | HTMLSelectElement;
-      if (t.tagName === "SELECT" || ["date", "month", "week", "radio", "checkbox"].includes((t as HTMLInputElement).type)) form.requestSubmit();
+      if (
+        t.tagName === "SELECT" ||
+        ["date", "month", "week", "radio", "checkbox"].includes((t as HTMLInputElement).type)
+      )
+        form.requestSubmit();
     };
     form.addEventListener("change", onChange);
     const hasText = !!form.querySelector('input[type="text"], input[type="search"], input:not([type])');
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])');
     if (button && !hasText) button.hidden = true;
-    return () => { form.removeEventListener("change", onChange); if (button) button.hidden = false; };
+    return () => {
+      form.removeEventListener("change", onChange);
+      if (button) button.hidden = false;
+    };
   }, []);
   return <span ref={ref} hidden />;
 }

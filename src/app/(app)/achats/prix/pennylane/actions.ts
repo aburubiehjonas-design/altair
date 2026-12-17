@@ -5,16 +5,25 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PennylanePriceError, confirmInvoiceLabel, createItemFromInvoiceLabel } from "@/lib/services/pennylane-prices";
-import { ProductError } from "@/lib/services/products";
+import {
+  PennylanePriceError,
+  confirmInvoiceLabel,
+  createItemFromInvoiceLabel,
+} from "@/lib/services/finance/pennylane-prices";
+import { ProductError } from "@/lib/services/purchasing/products";
 import { pluriel } from "@/lib/format/pluriel";
 
-const str = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v : ""; };
-const back = (est: string, msg: string, tone: "ok" | "err") => `/achats/prix/pennylane?e=${encodeURIComponent(est)}&${tone}=${encodeURIComponent(msg)}`;
+const str = (f: FormData, k: string) => {
+  const v = f.get(k);
+  return typeof v === "string" ? v : "";
+};
+const back = (est: string, msg: string, tone: "ok" | "err") =>
+  `/achats/prix/pennylane?e=${encodeURIComponent(est)}&${tone}=${encodeURIComponent(msg)}`;
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return "Formulaire incomplet : choisissez un article (ou une unité et une catégorie).";
-  if (e instanceof PennylanePriceError || e instanceof ProductError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof PennylanePriceError || e instanceof ProductError || e instanceof PermissionDeniedError)
+    return e.message;
   console.error("[prix pennylane]", e);
   return "Erreur technique : rien n'a été enregistré.";
 }
@@ -27,9 +36,22 @@ export async function linkLabelAction(f: FormData) {
     let target: string;
     try {
       const choice = str(f, "itemId");
-      const r = await confirmInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), itemId: choice === "ignore" ? null : choice });
-      target = back(est, choice === "ignore" ? "Libellé ignoré pour les prochaines factures." : `Relié : ${pluriel(r.linked, "ligne")} de facture donnent maintenant un prix.`, "ok");
-    } catch (e) { target = back(est, message(e), "err"); }
+      const r = await confirmInvoiceLabel(s.ctx, {
+        establishmentId: est,
+        supplier: str(f, "supplier") || null,
+        label: str(f, "label"),
+        itemId: choice === "ignore" ? null : choice,
+      });
+      target = back(
+        est,
+        choice === "ignore"
+          ? "Libellé ignoré pour les prochaines factures."
+          : `Relié : ${pluriel(r.linked, "ligne")} de facture donnent maintenant un prix.`,
+        "ok",
+      );
+    } catch (e) {
+      target = back(est, message(e), "err");
+    }
     revalidatePath("/achats/prix/pennylane");
     redirect(target);
   });
@@ -42,10 +64,18 @@ export async function createItemAction(f: FormData) {
     const est = str(f, "establishmentId");
     let target: string;
     try {
-      await createItemFromInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), name: str(f, "name"),
-        unit: str(f, "unit") as never, category: str(f, "category") as never });
+      await createItemFromInvoiceLabel(s.ctx, {
+        establishmentId: est,
+        supplier: str(f, "supplier") || null,
+        label: str(f, "label"),
+        name: str(f, "name"),
+        unit: str(f, "unit") as never,
+        category: str(f, "category") as never,
+      });
       target = back(est, `Article « ${str(f, "name")} » créé et relié : son prix suit maintenant les factures.`, "ok");
-    } catch (e) { target = back(est, message(e), "err"); }
+    } catch (e) {
+      target = back(est, message(e), "err");
+    }
     revalidatePath("/achats/prix/pennylane");
     redirect(target);
   });

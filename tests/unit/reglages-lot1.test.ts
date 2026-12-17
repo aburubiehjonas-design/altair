@@ -8,11 +8,18 @@ import { reglagesTabs } from "@/components/shell/tab-bar";
 
 // Audit Réglages, lot 1 (16/12/2026) : règles pures.
 const slugs = new Set(MODULES.map((m) => m.slug));
-const cat = (code: NavCategory["code"], href: string): NavCategory => ({ code, label: code, icon: "Settings", href, entries: [{ href, label: code, icon: "Settings", also: [] }] });
+const cat = (code: NavCategory["code"], href: string): NavCategory => ({
+  code,
+  label: code,
+  icon: "Settings",
+  href,
+  entries: [{ href, label: code, icon: "Settings", also: [] }],
+});
 
 describe("RG-06 : droits et sujets des seuls modules ouverts", () => {
   it("chaque module cité par un droit ou un sujet existe dans le registre", () => {
-    for (const i of PERMISSION_GROUPS.flatMap((g) => g.items)) for (const m of i.modules ?? []) expect(slugs.has(m), `${i.code} → ${m}`).toBe(true);
+    for (const i of PERMISSION_GROUPS.flatMap((g) => g.items))
+      for (const m of i.modules ?? []) expect(slugs.has(m), `${i.code} → ${m}`).toBe(true);
     for (const t of TOPICS) for (const m of t.modules ?? []) expect(slugs.has(m), `${t.code} → ${m}`).toBe(true);
   });
 
@@ -22,7 +29,15 @@ describe("RG-06 : droits et sujets des seuls modules ouverts", () => {
     const shown = groups.flatMap((g) => g.items.map((i) => i.code));
     expect(shown).toContain("haccp.record");
     expect(shown).toContain("members.manage");
-    for (const p of ["feedback.use", "floor.view", "quotes.view", "cash.count", "logbook.use", "purchases.view"] as const) expect(shown).not.toContain(p);
+    for (const p of [
+      "feedback.use",
+      "floor.view",
+      "quotes.view",
+      "cash.count",
+      "logbook.use",
+      "purchases.view",
+    ] as const)
+      expect(shown).not.toContain(p);
     expect(hidden).toContain("feedback.use");
     expect(shown.length + hidden.length).toBe(PERMISSION_GROUPS.flatMap((g) => g.items).length);
   });
@@ -52,8 +67,16 @@ describe("RG-04 et RG-05 : Mon compte et notifications rangés dans Réglages", 
     expect(categoryOfPath("/profil", [cat("haccp", "/haccp")])).toBeNull();
   });
   it("barre du bas Réglages selon les droits", () => {
-    expect(reglagesTabs("/administration", { admin: true, journal: true })).toEqual(["/administration", "/administration/journal", "/profil", "/notifications/preferences"]);
-    expect(reglagesTabs("/profil", { admin: false, journal: false })).toEqual(["/profil", "/notifications/preferences"]);
+    expect(reglagesTabs("/administration", { admin: true, journal: true })).toEqual([
+      "/administration",
+      "/administration/journal",
+      "/profil",
+      "/notifications/preferences",
+    ]);
+    expect(reglagesTabs("/profil", { admin: false, journal: false })).toEqual([
+      "/profil",
+      "/notifications/preferences",
+    ]);
     expect(reglagesTabs("/haccp", { admin: true, journal: true })).toBeNull();
   });
 });

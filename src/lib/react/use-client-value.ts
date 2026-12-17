@@ -13,10 +13,16 @@ export function useClientValue<T extends string | number | boolean | null>(read:
 
 /** Vrai quand la page tourne dans l'application installée (icône sur l'écran d'accueil). */
 export function isInstalledApp(): boolean {
-  return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
 }
 
-const everySecond = (onChange: () => void) => { const t = setInterval(onChange, 1000); return () => clearInterval(t); };
+const everySecond = (onChange: () => void) => {
+  const t = setInterval(onChange, 1000);
+  return () => clearInterval(t);
+};
 const thisSecond = () => Math.floor(Date.now() / 1000) * 1000;
 
 /** Heure actuelle à la seconde (horloges de borne), `null` au rendu serveur. */

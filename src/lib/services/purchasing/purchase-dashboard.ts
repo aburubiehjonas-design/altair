@@ -1,0 +1,213 @@
+/**
+ * Tableau de bord des achats (lot Achats 1, v0.407) : ce que le restaurant a dépensé cette semaine et ce mois,
+ * comparé à la semaine d'avant et au même mois N-1, par fournisseur, par famille, les 10 produits qui coûtent le plus,
+ * douze mois d'historique et les commandes envoyées pas encore reçues.
+ * Source unique : les bons réceptionnés dans ALTAIR (quantités et prix livrés, frais de livraison du bon). Estimation de
+ * gestion : Pennylane reste la comptabilité officielle. Aucune écriture.
+ * Chaque fonction publique : permission, filtrage organization_id, contrôle d'établissement.
+ */
+import { and, eq, gte, inArray, lte, min, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, type Figure, type Period } from "@/lib/finance";
+import {
+  byFamily,
+  bySupplier,
+  dashboardPeriods,
+  periodCovered,
+  topProducts,
+  totalIn,
+  withPrevious,
+  type DashboardPeriods,
+  type ReceivedFee,
+  type ReceivedLine,
+} from "@/lib/purchasing/dashboard";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+export const DASHBOARD_SOURCE =
+  "Bons de commande réceptionnés dans ALTAIR Achats (quantités et prix livrés, frais de livraison)";
+
+export async function purchaseDashboard(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const periods = dashboardPeriods(today);
+  const [org] = await dbx
+    .select({ isDemo: schema.organizations.isDemo })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, ctx.organizationId));
+  const isDemo = !!org?.isDemo;
+  if (!establishmentIds.length) return build(periods, [], [], null, Money.zero(), 0, isDemo);
+
+  const received = and(
+    eq(schema.purchaseOrders.organizationId, ctx.organizationId),
+    inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+    eq(schema.purchaseOrders.status, "received"),
+  );
+  const [first] = await dbx
+    .select({ d: min(schema.purchaseOrders.receivedDate) })
+    .from(schema.purchaseOrders)
+    .where(received);
+  const lineRows = await dbx
+    .select({
+      date: schema.purchaseOrders.receivedDate,
+      supplierId: schema.purchaseOrders.supplierId,
+      supplierName: schema.suppliers.name,
+      itemId: schema.purchaseOrderLines.itemId,
+      itemName: schema.purchaseItems.name,
+      family: schema.purchaseItems.family,
+      unit: schema.purchaseItems.unit,
+      quantity: schema.purchaseOrderLines.receivedQuantity,
+      lineHt: schema.purchaseOrderLines.receivedLineHt,
+    })
+    .from(schema.purchaseOrderLines)
+    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(
+      and(
+        received,
+        eq(schema.purchaseOrderLines.organizationId, ctx.organizationId),
+        gte(schema.purchaseOrders.receivedDate, periods.from),
+        lte(schema.purchaseOrders.receivedDate, today),
+        sql`${schema.purchaseOrderLines.receivedLineHt} IS NOT NULL`,
+      ),
+    );
+  const feeRows = await dbx
+    .select({
+      date: schema.purchaseOrders.receivedDate,
+      supplierId: schema.purchaseOrders.supplierId,
+      supplierName: schema.suppliers.name,
+      feeHt: schema.purchaseOrders.deliveryFeeHt,
+    })
+    .from(schema.purchaseOrders)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .where(
+      and(
+        received,
+        gte(schema.purchaseOrders.receivedDate, periods.from),
+        lte(schema.purchaseOrders.receivedDate, today),
+        sql`${schema.purchaseOrders.deliveryFeeHt} <> 0`,
+      ),
+    );
+  const [pending] = await dbx
+    .select({
+      total: sql<string>`COALESCE(SUM(${schema.purchaseOrders.totalHt}), 0)`,
+      count: sql<number>`COUNT(*)::int`,
+    })
+    .from(schema.purchaseOrders)
+    .where(
+      and(
+        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
+        inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+        inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
+      ),
+    );
+  const lines: ReceivedLine[] = lineRows.map((r) => ({
+    ...r,
+    date: r.date!,
+    quantity: r.quantity ?? "0",
+    lineHt: r.lineHt!,
+  }));
+  const fees: ReceivedFee[] = feeRows.map((r) => ({ ...r, date: r.date! }));
+  return build(periods, lines, fees, first?.d ?? null, Money.of(pending?.total ?? "0"), pending?.count ?? 0, isDemo);
+}
+
+function build(
+  periods: DashboardPeriods,
+  lines: ReceivedLine[],
+  fees: ReceivedFee[],
+  firstReception: string | null,
+  pendingHt: Money,
+  pendingCount: number,
+  isDemo: boolean,
+) {
+  const computedAt = new Date().toISOString();
+  const fig = (key: string, label: string, p: Period, formula: string): Figure => {
+    const covered = periodCovered(p, firstReception);
+    const started = !!firstReception && firstReception <= p.to;
+    const value = started ? totalIn(lines, fees, p).toFixed() : null;
+    const warnings = !firstReception
+      ? [
+          "Aucune commande réceptionnée dans ALTAIR pour le moment : les achats apparaissent dès la première réception validée.",
+        ]
+      : !started
+        ? [
+            `Aucune réception dans ALTAIR à cette date (première réception le ${firstReception.split("-").reverse().join("/")}).`,
+          ]
+        : !covered
+          ? [`Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`]
+          : [];
+    return {
+      key,
+      label,
+      value,
+      unit: "EUR",
+      status: value === null ? "missing" : "real_unvalidated",
+      reliability: value === null ? "none" : covered ? "medium" : "low",
+      formula,
+      sources: [DASHBOARD_SOURCE],
+      period: p,
+      lastSyncAt: null,
+      computedAt,
+      validation: "not_validated",
+      evidence: [],
+      warnings: [
+        ...warnings,
+        ...(value !== null
+          ? ["Montants saisis à la réception, non rapprochés de la comptabilité : Pennylane fait foi."]
+          : []),
+      ],
+      isDemo,
+    };
+  };
+  const formula =
+    "Σ HT des lignes reçues (quantité livrée × prix livré) + frais de livraison HT des bons réceptionnés sur la période";
+  // Une comparaison n'a de sens que sur une période entièrement couverte : sinon « Donnée manquante » (jamais un faux 0).
+  const previous = (f: Figure) =>
+    periodCovered(f.period, firstReception)
+      ? f
+      : { ...f, value: null, status: "missing" as const, reliability: "none" as const };
+  // Comparaison du mois par fournisseur, famille et produit : seulement si le même mois N-1 est entièrement couvert.
+  const n1 = periodCovered(periods.monthLastYear, firstReception);
+  return {
+    periods,
+    firstReception,
+    isDemo,
+    week: fig("purchases_week", "Achats de la semaine", periods.week, formula),
+    previousWeek: previous(
+      fig("purchases_previous_week", "Mêmes jours la semaine d'avant", periods.previousWeek, formula),
+    ),
+    weekLastYear: previous(fig("purchases_week_n1", "Mêmes jours 52 semaines avant", periods.weekLastYear, formula)),
+    month: fig("purchases_month", "Achats du mois", periods.month, formula),
+    monthLastYear: previous(fig("purchases_month_n1", "Mêmes jours du même mois N-1", periods.monthLastYear, formula)),
+    year: fig("purchases_year", "Achats depuis le 1er janvier", periods.year, formula),
+    yearLastYear: previous(fig("purchases_year_n1", "Même période N-1", periods.yearLastYear, formula)),
+    pending: { ht: pendingHt, count: pendingCount },
+    bySupplier: withPrevious(
+      bySupplier(lines, fees, periods.month),
+      (r) => r.key,
+      n1 ? new Map(bySupplier(lines, fees, periods.monthLastYear).map((r) => [r.key, r.ht])) : null,
+    ),
+    byFamily: withPrevious(
+      byFamily(lines, periods.month),
+      (r) => r.key,
+      n1 ? new Map(byFamily(lines, periods.monthLastYear).map((r) => [r.key, r.ht])) : null,
+    ),
+    top: withPrevious(
+      topProducts(lines, periods.month, 10),
+      (r) => r.itemId,
+      n1
+        ? new Map(topProducts(lines, periods.monthLastYear, Number.MAX_SAFE_INTEGER).map((r) => [r.itemId, r.ht]))
+        : null,
+    ),
+    months: periods.months.map((p) => ({
+      period: p,
+      ht: firstReception && firstReception <= p.to ? totalIn(lines, fees, p) : null,
+    })),
+  };
+}

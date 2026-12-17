@@ -10,7 +10,19 @@ const idle: FormState = { status: "idle", message: null };
 /** Aide à la saisie : la conformité officielle est recalculée par le serveur. */
 const num = (v: string) => Number(v.replace(",", "."));
 
-export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: { establishmentId: string; fryers: { id: string; name: string }[]; kinds: readonly { code: string; label: string }[]; polarMax: string; tempMax: string }) {
+export function OilForm({
+  establishmentId,
+  fryers,
+  kinds,
+  polarMax,
+  tempMax,
+}: {
+  establishmentId: string;
+  fryers: { id: string; name: string }[];
+  kinds: readonly { code: string; label: string }[];
+  polarMax: string;
+  tempMax: string;
+}) {
   const [s, action, pending] = useActionState(recordOilAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
@@ -18,8 +30,15 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
   const [temp, setTemp] = useState("");
   const [polar, setPolar] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  if (useChanged(s) && s.status === "success") { setTemp(""); setPolar(""); }
-  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") {
+    setTemp("");
+    setPolar("");
+  }
+  useEffect(() => {
+    if (s.status === "success") {
+      ref.current?.reset();
+    }
+  }, [s]);
   const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
   const big = "h-12 text-base";
   return (
@@ -27,26 +46,95 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="equipmentId" value={fryer} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Friteuse</legend>
-        <div className="grid grid-cols-2 gap-2">{fryers.map((f) => (
-          <button key={f.id} type="button" aria-pressed={fryer === f.id} onClick={() => setFryer(f.id)} className={`h-12 rounded-btn border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}>{f.name}</button>
-        ))}</div>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-meta font-medium text-fg">Friteuse</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {fryers.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={fryer === f.id}
+              onClick={() => setFryer(f.id)}
+              className={`h-12 rounded-btn border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
-        <div className="grid grid-cols-3 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-12 rounded-btn border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>{k.label.split(" (")[0]}</button>
-        ))}</div>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {kinds.map((k) => (
+            <button
+              key={k.code}
+              type="button"
+              aria-pressed={kind === k.code}
+              onClick={() => setKind(k.code)}
+              className={`min-h-12 rounded-btn border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}
+            >
+              {k.label.split(" (")[0]}
+            </button>
+          ))}
+        </div>
       </fieldset>
       {kind === "controle" && (
         <div className="grid grid-cols-2 gap-3">
-          <div><Label htmlFor="oil-t">Température (°C)</Label><Input id="oil-t" name="temperature" className={big} inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} placeholder={`≤ ${tempMax}`} /></div>
-          <div><Label htmlFor="oil-p">Composés polaires (%)</Label><Input id="oil-p" name="polarPct" className={big} inputMode="decimal" value={polar} onChange={(e) => setPolar(e.target.value)} placeholder={`≤ ${polarMax}`} /></div>
+          <div>
+            <Label htmlFor="oil-t">Température (°C)</Label>
+            <Input
+              id="oil-t"
+              name="temperature"
+              className={big}
+              inputMode="decimal"
+              value={temp}
+              onChange={(e) => setTemp(e.target.value)}
+              placeholder={`≤ ${tempMax}`}
+            />
+          </div>
+          <div>
+            <Label htmlFor="oil-p">Composés polaires (%)</Label>
+            <Input
+              id="oil-p"
+              name="polarPct"
+              className={big}
+              inputMode="decimal"
+              value={polar}
+              onChange={(e) => setPolar(e.target.value)}
+              placeholder={`≤ ${polarMax}`}
+            />
+          </div>
         </div>
       )}
-      {out && <div><Label htmlFor="oil-a" required>Action corrective</Label><Input id="oil-a" name="correctiveAction" required className={`${big} border-danger`} maxLength={500} placeholder="Ex. huile changée, thermostat baissé" /></div>}
-      <div><Label htmlFor="oil-c">Commentaire</Label><Input id="oil-c" name="comment" className={big} maxLength={500} /></div>
-      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending || !fryer} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : "Enregistrer"}</button>
+      {out && (
+        <div>
+          <Label htmlFor="oil-a" required>
+            Action corrective
+          </Label>
+          <Input
+            id="oil-a"
+            name="correctiveAction"
+            required
+            className={`${big} border-danger`}
+            maxLength={500}
+            placeholder="Ex. huile changée, thermostat baissé"
+          />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="oil-c">Commentaire</Label>
+        <Input id="oil-c" name="comment" className={big} maxLength={500} />
+      </div>
+      <div aria-live="polite">
+        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+      </div>
+      <button
+        type="submit"
+        disabled={pending || !fryer}
+        className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent"
+      >
+        {pending ? "Enregistrement…" : "Enregistrer"}
+      </button>
     </form>
   );
 }

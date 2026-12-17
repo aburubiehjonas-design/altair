@@ -16,16 +16,33 @@ export const SUPPLIER_FILL_FIELDS: { key: SupplierFillKey; id: string; label: st
   { key: "city", id: "s-city", label: "Ville" },
 ];
 
-export interface SupplierFillChange { key: SupplierFillKey; id: string; label: string; current: string; proposed: string }
-export interface SupplierFillPlan { fill: SupplierFillChange[]; conflicts: SupplierFillChange[] }
+export interface SupplierFillChange {
+  key: SupplierFillKey;
+  id: string;
+  label: string;
+  current: string;
+  proposed: string;
+}
+export interface SupplierFillPlan {
+  fill: SupplierFillChange[];
+  conflicts: SupplierFillChange[];
+}
 
 const norm = (key: SupplierFillKey, v: string) => {
   const s = v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-  return key === "siret" || key === "vatNumber" || key === "postalCode" ? s.replace(/[^a-z0-9]/g, "") : s.replace(/[.,'’-]/g, " ").replace(/\s+/g, " ").trim();
+  return key === "siret" || key === "vatNumber" || key === "postalCode"
+    ? s.replace(/[^a-z0-9]/g, "")
+    : s
+        .replace(/[.,'’-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
 };
 
 /** Compare la saisie actuelle à la fiche trouvée : ce qui peut être rempli, et ce qui doit être proposé. */
-export function planSupplierFill(current: Partial<Record<SupplierFillKey, string | null>>, found: Partial<Record<SupplierFillKey, string | null>>): SupplierFillPlan {
+export function planSupplierFill(
+  current: Partial<Record<SupplierFillKey, string | null>>,
+  found: Partial<Record<SupplierFillKey, string | null>>,
+): SupplierFillPlan {
   const plan: SupplierFillPlan = { fill: [], conflicts: [] };
   for (const f of SUPPLIER_FILL_FIELDS) {
     const proposed = (found[f.key] ?? "").trim();

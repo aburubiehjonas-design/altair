@@ -1,4 +1,4 @@
-import { unsubscribe } from "@/lib/services/marketing";
+import { unsubscribe } from "@/lib/services/marketing/marketing";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -9,13 +9,23 @@ const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosnif
  */
 export async function POST(req: Request) {
   const token = new URL(req.url).searchParams.get("jeton") ?? "";
-  try { await unsubscribe(token); } catch (e) { console.error("[desabonnement un clic]", e); }
-  return new Response("Désabonnement pris en compte.", { status: 200, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+  try {
+    await unsubscribe(token);
+  } catch (e) {
+    console.error("[desabonnement un clic]", e);
+  }
+  return new Response("Désabonnement pris en compte.", {
+    status: 200,
+    headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 /** Ouvert dans un navigateur : renvoie vers la page de désabonnement (confirmation par un bouton, jeton hors des journaux suivants). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const token = url.searchParams.get("jeton") ?? "";
-  return new Response(null, { status: 303, headers: { ...headers, Location: `/desabonnement#jeton=${encodeURIComponent(token)}` } });
+  return new Response(null, {
+    status: 303,
+    headers: { ...headers, Location: `/desabonnement#jeton=${encodeURIComponent(token)}` },
+  });
 }

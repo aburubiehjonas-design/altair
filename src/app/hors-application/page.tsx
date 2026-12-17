@@ -17,9 +17,18 @@ export default async function OutsideApp() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">{app ? app.storeName : "ALTAIR"}</p>
         <h1 className="mt-2 text-xl font-semibold">Cette page appartient à un autre module.</h1>
         <p className="mt-2 text-sm text-muted">
-          {app ? <>L&apos;application {app.storeName} ne montre que son module. Ouvrez l&apos;application du module voulu, ou le site ALTAIR dans le navigateur.</> : <>Ouvrez-la depuis le site ALTAIR.</>}
+          {app ? (
+            <>
+              L&apos;application {app.storeName} ne montre que son module. Ouvrez l&apos;application du module voulu, ou
+              le site ALTAIR dans le navigateur.
+            </>
+          ) : (
+            <>Ouvrez-la depuis le site ALTAIR.</>
+          )}
         </p>
-        <Link href={app?.startUrl ?? "/"} className={buttonClass("primary") + " mt-6"}>{app ? `Retour à ${app.shortName}` : "Retour à l'accueil"}</Link>
+        <Link href={app?.startUrl ?? "/"} className={buttonClass("primary") + " mt-6"}>
+          {app ? `Retour à ${app.shortName}` : "Retour à l'accueil"}
+        </Link>
       </div>
     </main>
   );

@@ -10,9 +10,18 @@ import { SIGNUP_DONE } from "./texts";
 
 /** Champs remplis par l'annuaire public : identifiant HTML = nom du champ envoyé. */
 const FILL = {
-  legalName: "companyName", legalForm: "legalForm", vatNumber: "vatNumber", registeredAddress: "registeredAddress",
-  representativeName: "representativeName", representativeTitle: "representativeTitle", urssaf: "urssaf",
-  tradeName: "establishmentName", addressLine: "addressLine", postalCode: "postalCode", city: "city", apeCode: "apeCode",
+  legalName: "companyName",
+  legalForm: "legalForm",
+  vatNumber: "vatNumber",
+  registeredAddress: "registeredAddress",
+  representativeName: "representativeName",
+  representativeTitle: "representativeTitle",
+  urssaf: "urssaf",
+  tradeName: "establishmentName",
+  addressLine: "addressLine",
+  postalCode: "postalCode",
+  city: "city",
+  apeCode: "apeCode",
 } as const;
 
 const setIfEmpty = (id: string, v: string | null | undefined) => {
@@ -22,7 +31,14 @@ const setIfEmpty = (id: string, v: string | null | undefined) => {
   return true;
 };
 
-const Auto = () => <span className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-xs font-semibold text-success" data-auto-tag>auto</span>;
+const Auto = () => (
+  <span
+    className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-xs font-semibold text-success"
+    data-auto-tag
+  >
+    auto
+  </span>
+);
 
 /**
  * Inscription d'un restaurant (v0.348, demande du porteur du 12/12/2026) : le SIRET d'abord, puis la fiche se remplit toute seule
@@ -41,49 +57,101 @@ export function SignupForm({ stamp }: { stamp: string }) {
     const co = document.getElementById("contactEmail") as HTMLInputElement | null;
     if (!login || !co) return;
     let mirrored = co.value;
-    const sync = () => { if (!co.value.trim() || co.value === mirrored) { co.value = login.value; mirrored = login.value; } };
+    const sync = () => {
+      if (!co.value.trim() || co.value === mirrored) {
+        co.value = login.value;
+        mirrored = login.value;
+      }
+    };
     login.addEventListener("input", sync);
     return () => login.removeEventListener("input", sync);
   }, []);
 
-  if (state.done) return (
-    <div role="status" className="space-y-3 text-sm" data-signup-done>
-      <p className="font-medium text-fg">Merci ! Votre restaurant est inscrit.</p>
-      <p>{SIGNUP_DONE}</p>
-      <Link href="/login" className="text-accent hover:underline">Aller à la connexion</Link>
-    </div>
-  );
+  if (state.done)
+    return (
+      <div role="status" className="space-y-3 text-sm" data-signup-done>
+        <p className="font-medium text-fg">Merci ! Votre restaurant est inscrit.</p>
+        <p>{SIGNUP_DONE}</p>
+        <Link href="/login" className="text-accent hover:underline">
+          Aller à la connexion
+        </Link>
+      </div>
+    );
 
   const onFacts = (f: CompanyFacts): string[] => {
-    const done = new Set<string>(Object.entries(FILL).filter(([k]) => {
-      const v = k === "representativeName" ? f.representative?.name : k === "representativeTitle" ? f.representative?.title : k === "tradeName" ? f.tradeName ?? f.legalName : f[k as keyof CompanyFacts];
-      return typeof v === "string" && !!v;
-    }).map(([, id]) => id));
+    const done = new Set<string>(
+      Object.entries(FILL)
+        .filter(([k]) => {
+          const v =
+            k === "representativeName"
+              ? f.representative?.name
+              : k === "representativeTitle"
+                ? f.representative?.title
+                : k === "tradeName"
+                  ? (f.tradeName ?? f.legalName)
+                  : f[k as keyof CompanyFacts];
+          return typeof v === "string" && !!v;
+        })
+        .map(([, id]) => id),
+    );
     const extra: string[] = [];
-    if (f.idcc && setIfEmpty("idcc", f.idcc)) { done.add("idcc"); extra.push("convention collective"); }
+    if (f.idcc && setIfEmpty("idcc", f.idcc)) {
+      done.add("idcc");
+      extra.push("convention collective");
+    }
     // Dirigeant personne physique : son prénom et son nom deviennent ceux du compte, si la personne ne les a pas encore tapés.
     const r = f.representative;
     if (r && !r.isCompany) {
       const [first, ...rest] = r.name.split(" ");
       const last = rest.join(" ");
       if (first && last && setIfEmpty("firstName", first)) done.add("firstName");
-      const nice = last.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, p: string, c: string) => p + c.toUpperCase());
-      if (last && setIfEmpty("lastName", nice)) { done.add("lastName"); extra.push("prénom et nom"); }
+      const nice = last
+        .toLowerCase()
+        .replace(/(^|[\s'’-])(\p{L})/gu, (_m, p: string, c: string) => p + c.toUpperCase());
+      if (last && setIfEmpty("lastName", nice)) {
+        done.add("lastName");
+        extra.push("prénom et nom");
+      }
     }
     setAuto(done);
     return extra;
   };
 
-  const field = (id: string, label: string, max: number, extra: Record<string, string | boolean> = {}, help?: ReactNode) => (
+  const field = (
+    id: string,
+    label: string,
+    max: number,
+    extra: Record<string, string | boolean> = {},
+    help?: ReactNode,
+  ) => (
     <div>
-      <Label htmlFor={id} required={!!extra.required}>{label}{auto.has(id) && <Auto />}</Label>
-      <Input id={id} name={id} maxLength={max} {...extra}
+      <Label htmlFor={id} required={!!extra.required}>
+        {label}
+        {auto.has(id) && <Auto />}
+      </Label>
+      <Input
+        id={id}
+        name={id}
+        maxLength={max}
+        {...extra}
         className={auto.has(id) ? "border-success/50 bg-success/6" : undefined}
-        onInput={() => auto.has(id) && setAuto((s) => { const n = new Set(s); n.delete(id); return n; })} />
+        onInput={() =>
+          auto.has(id) &&
+          setAuto((s) => {
+            const n = new Set(s);
+            n.delete(id);
+            return n;
+          })
+        }
+      />
       {help && <p className="mt-1 text-xs text-muted">{help}</p>}
     </div>
   );
-  const legend = (n: number, t: string) => <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">{n} · {t}</legend>;
+  const legend = (n: number, t: string) => (
+    <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
+      {n} · {t}
+    </legend>
+  );
 
   return (
     <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
@@ -97,31 +165,62 @@ export function SignupForm({ stamp }: { stamp: string }) {
       <fieldset data-signup-siret>
         {legend(1, "Votre SIRET")}
         <Label htmlFor="siret">Numéro SIRET du restaurant (14 chiffres)</Label>
-        <Input id="siret" name="siret" inputMode="numeric" autoComplete="off" maxLength={20} placeholder="123 456 789 00012"
-          className="h-12! border-2! border-accent! text-lg! font-semibold tracking-[0.12em]" />
-        <SiretAutofill inputId="siret" lookup={signupSiretAction} fill={FILL} onFacts={onFacts}
+        <Input
+          id="siret"
+          name="siret"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={20}
+          placeholder="123 456 789 00012"
+          className="h-12! border-2! border-accent! text-lg! font-semibold tracking-[0.12em]"
+        />
+        <SiretAutofill
+          inputId="siret"
+          lookup={signupSiretAction}
+          fill={FILL}
+          onFacts={onFacts}
           hint="Tapez votre SIRET : société, dirigeant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Pas de SIRET sous la main ? Remplissez les cases à la main."
-          footnote="Relisez les cases remplies : tout reste modifiable. L'annuaire ne publie ni l'e-mail ni le téléphone de la société." />
+          footnote="Relisez les cases remplies : tout reste modifiable. L'annuaire ne publie ni l'e-mail ni le téléphone de la société."
+        />
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-company>
         {legend(2, "La société")}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("companyName", "Raison sociale", 120, { required: true, autoComplete: "organization", placeholder: "Ex. SAS Le Bon Coin" })}
+          {field("companyName", "Raison sociale", 120, {
+            required: true,
+            autoComplete: "organization",
+            placeholder: "Ex. SAS Le Bon Coin",
+          })}
           {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
           {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
           {field("registeredAddress", "Siège social", 200)}
           {field("representativeName", "Dirigeant", 120)}
           {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
-          {field("contactEmail", "E-mail de la société", 200, { type: "email", autoComplete: "off" }, "Reprend votre e-mail de connexion : modifiable.")}
-          {field("contactPhone", "Téléphone de la société", 25, { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" }, "L'annuaire public ne donne pas le téléphone.")}
+          {field(
+            "contactEmail",
+            "E-mail de la société",
+            200,
+            { type: "email", autoComplete: "off" },
+            "Reprend votre e-mail de connexion : modifiable.",
+          )}
+          {field(
+            "contactPhone",
+            "Téléphone de la société",
+            25,
+            { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
+            "L'annuaire public ne donne pas le téléphone.",
+          )}
         </div>
         <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-restaurant>
         {legend(3, "Le restaurant")}
-        {field("establishmentName", "Nom du restaurant (enseigne)", 120, { required: true, placeholder: "Ex. Le Bon Coin" })}
+        {field("establishmentName", "Nom du restaurant (enseigne)", 120, {
+          required: true,
+          placeholder: "Ex. Le Bon Coin",
+        })}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
           {field("postalCode", "Code postal", 5, { inputMode: "numeric", autoComplete: "postal-code" })}
@@ -129,7 +228,13 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {field("apeCode", "Code APE", 6, { placeholder: "Ex. 56.10A" })}
-          {field("idcc", "Convention collective (IDCC)", 4, { inputMode: "numeric", placeholder: "Ex. 1979 (HCR)" }, "À confirmer avec votre expert-comptable.")}
+          {field(
+            "idcc",
+            "Convention collective (IDCC)",
+            4,
+            { inputMode: "numeric", placeholder: "Ex. 1979 (HCR)" },
+            "À confirmer avec votre expert-comptable.",
+          )}
         </div>
       </fieldset>
 
@@ -141,19 +246,55 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </div>
         {field("email", "Adresse e-mail de connexion", 200, { required: true, type: "email", autoComplete: "email" })}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("password", "Mot de passe (6 caractères minimum)", 256, { required: true, type: "password", autoComplete: "new-password", minLength: "6" })}
-          {field("confirm", "Confirmer le mot de passe", 256, { required: true, type: "password", autoComplete: "new-password" })}
+          {field("password", "Mot de passe (6 caractères minimum)", 256, {
+            required: true,
+            type: "password",
+            autoComplete: "new-password",
+            minLength: "6",
+          })}
+          {field("confirm", "Confirmer le mot de passe", 256, {
+            required: true,
+            type: "password",
+            autoComplete: "new-password",
+          })}
         </div>
       </fieldset>
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[var(--accent)]" />
-        <span>J&apos;accepte les <Link href="/cgu" target="_blank" className="text-accent hover:underline">conditions générales d&apos;utilisation</Link> , la <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">politique de confidentialité</Link> et le <Link href="/sous-traitance" target="_blank" className="text-accent hover:underline">contrat de sous-traitance des données</Link>.</span>
+        <span>
+          J&apos;accepte les{" "}
+          <Link href="/cgu" target="_blank" className="text-accent hover:underline">
+            conditions générales d&apos;utilisation
+          </Link>{" "}
+          , la{" "}
+          <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">
+            politique de confidentialité
+          </Link>{" "}
+          et le{" "}
+          <Link href="/sous-traitance" target="_blank" className="text-accent hover:underline">
+            contrat de sous-traitance des données
+          </Link>
+          .
+        </span>
       </label>
-      {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création du compte…" : "Créer mon compte"}</Button>
-      <p className="text-center text-xs text-muted">Vos modules (HACCP, RH &amp; Planning, Achats, Marketing) se choisissent à la première connexion.</p>
-      <p className="text-center text-sm text-muted">Déjà un compte ? <Link href="/login" className="text-accent hover:underline">Se connecter</Link></p>
+      {state.error && (
+        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Création du compte…" : "Créer mon compte"}
+      </Button>
+      <p className="text-center text-xs text-muted">
+        Vos modules (HACCP, RH &amp; Planning, Achats, Marketing) se choisissent à la première connexion.
+      </p>
+      <p className="text-center text-sm text-muted">
+        Déjà un compte ?{" "}
+        <Link href="/login" className="text-accent hover:underline">
+          Se connecter
+        </Link>
+      </p>
     </form>
   );
 }

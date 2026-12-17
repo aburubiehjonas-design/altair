@@ -1,0 +1,1938 @@
+/**
+ * Réseaux sociaux : publication planifiée sur Instagram et Facebook à partir des visuels du Studio.
+ * - Calendrier des publications (programmées à la main ou générées automatiquement), validation, annulation, nouvel essai.
+ * - Génération automatique (désactivée par défaut, par établissement) : menu du jour enregistré dans le Studio, nouveaux
+ *   visuels Événement, fermetures exceptionnelles du calendrier des réservations, beaux avis clients.
+ * - Publication par l'API Graph de Meta, seulement si la connexion de l'établissement est vérifiée. Sans accès Meta
+ *   (cas actuel), rien n'est publié : la publication reste « planifiée, en attente d'accès ».
+ * - Statistiques lues chez Meta (Figures ; « Donnée manquante » tant que rien n'est lu).
+ * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
+ * Aucune publication pour une organisation de démonstration ou suspendue.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import {
+  DEFAULT_BRAND_COLORS,
+  isFont,
+  missingFields,
+  parseContent,
+  suggestCaption,
+  isTemplate,
+  formatOf,
+  type Brand,
+  type StudioContent,
+  type StudioTemplate,
+} from "@/lib/studio/rules";
+import { sourceLabel } from "@/lib/reputation/rules";
+import {
+  EDITABLE_STATUSES,
+  MAX_ATTEMPTS,
+  SOCIAL_SOURCES,
+  addDaysIso,
+  captionProblems,
+  closureEventContent,
+  isHHMM,
+  isNetwork,
+  isPostKind,
+  isPostableFormat,
+  isRenderFormat,
+  imageLooksWhole,
+  mediaCountProblem,
+  nextSlot,
+  parisDay,
+  parisInstant,
+  parisTime,
+  parseHashtags,
+  pngSize,
+  reviewVisualContent,
+  statFigures,
+  withHashtags,
+  type PostKind,
+  type SocialNetwork,
+  type SocialSource,
+  type SocialStatus,
+} from "@/lib/social/rules";
+import {
+  MetaError,
+  exchangeMetaCode,
+  facebookStats,
+  instagramProfile,
+  instagramStats,
+  listMetaPages,
+  metaLoginUrl,
+  publishFacebook,
+  publishInstagram,
+  readPageInfo,
+  updatePageInfo,
+  verifyPage,
+  type MetaConnection,
+  type MetaFetcher,
+  type MetaPage,
+  type PageHours,
+} from "@/lib/social/meta";
+import { photoSubject } from "@/lib/google-posts/rules";
+import { renderVisualPng } from "@/lib/social/render";
+import { writeAudit } from "@/lib/services/core/audit";
+import { notify } from "@/lib/services/core/feedback";
+import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { bestTimesUnchecked, postWarningsUnchecked, slotTime } from "@/lib/services/marketing/social-insights";
+
+export class SocialError extends Error {}
+export const META_PROVIDER = "meta";
+export const MAX_POST_IMAGE_BYTES = 8 * 1024 * 1024;
+const S = schema.socialSettings,
+  P = schema.socialPosts,
+  V = schema.studioVisuals,
+  IC = schema.integrationConnections,
+  M = schema.mediaAssets;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const newToken = () => randomBytes(24).toString("base64url");
+/** Photos acceptées depuis la photothèque (converties en JPEG pour Instagram). */
+const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
+
+/* ──────────────── Réglages ──────────────── */
+
+const hhmm = (label: string) => z.string().trim().refine(isHHMM, `${label} : heure invalide (HH:MM)`);
+export const settingsSchema = z.object({
+  networks: z
+    .array(z.string())
+    .transform((a) => [...new Set(a)])
+    .refine((a) => a.length > 0 && a.every(isNetwork), "Choisissez au moins un réseau"),
+  requireApproval: z.boolean(),
+  autoMenu: z.boolean(),
+  menuTime: hhmm("Menu du jour"),
+  autoEvents: z.boolean(),
+  eventTime: hhmm("Événements"),
+  closureDaysBefore: z.coerce.number().int().min(0, "Entre 0 et 14 jours").max(14, "Entre 0 et 14 jours"),
+  autoReviews: z.boolean(),
+  reviewMinRating: z.coerce.number().int().min(4, "Note minimale : 4 ou 5").max(5, "Note minimale : 4 ou 5"),
+  reviewTime: hhmm("Avis"),
+  hashtags: z
+    .string()
+    .trim()
+    .max(500, "Hashtags : 500 caractères au plus")
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  maxPostsPerDay: z.coerce
+    .number()
+    .int()
+    .min(1, "Publications par jour : de 1 à 5")
+    .max(5, "Publications par jour : de 1 à 5")
+    .optional()
+    .default(2),
+  repeatDays: z.coerce
+    .number()
+    .int()
+    .min(0, "Écart entre deux publications du même sujet : de 0 à 90 jours")
+    .max(90, "Écart entre deux publications du même sujet : de 0 à 90 jours")
+    .optional()
+    .default(14),
+  autoBestTimes: z.boolean().optional().default(false),
+  autoPhotos: z.boolean().optional().default(false),
+  photosPerWeek: z.coerce
+    .number()
+    .int()
+    .min(1, "Photos par semaine : de 1 à 7")
+    .max(7, "Photos par semaine : de 1 à 7")
+    .optional()
+    .default(3),
+  photoTime: hhmm("Photos").optional().default("12:00"),
+});
+export type SocialSettingsInput = z.input<typeof settingsSchema>;
+export const DEFAULT_SOCIAL_SETTINGS = {
+  networks: ["instagram", "facebook"],
+  requireApproval: true,
+  autoMenu: false,
+  menuTime: "11:00",
+  autoEvents: false,
+  eventTime: "18:00",
+  closureDaysBefore: 3,
+  autoReviews: false,
+  reviewMinRating: 5,
+  reviewTime: "17:30",
+  hashtags: null as string | null,
+  maxPostsPerDay: 2,
+  repeatDays: 14,
+  autoBestTimes: false,
+  autoPhotos: false,
+  photosPerWeek: 3,
+  photoTime: "12:00",
+};
+
+export async function getSocialSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx
+    .select()
+    .from(S)
+    .where(and(eq(S.establishmentId, e.id), eq(S.organizationId, ctx.organizationId)));
+  if (!r) return { configured: false, ...DEFAULT_SOCIAL_SETTINGS };
+  return {
+    configured: true,
+    networks: r.networks,
+    requireApproval: r.requireApproval,
+    autoMenu: r.autoMenu,
+    menuTime: r.menuTime,
+    autoEvents: r.autoEvents,
+    eventTime: r.eventTime,
+    closureDaysBefore: r.closureDaysBefore,
+    autoReviews: r.autoReviews,
+    reviewMinRating: r.reviewMinRating,
+    reviewTime: r.reviewTime,
+    hashtags: r.hashtags,
+    maxPostsPerDay: r.maxPostsPerDay,
+    repeatDays: r.repeatDays,
+    autoBestTimes: r.autoBestTimes,
+    autoPhotos: r.autoPhotos,
+    photosPerWeek: r.photosPerWeek,
+    photoTime: r.photoTime,
+  };
+}
+
+export async function saveSocialSettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: SocialSettingsInput,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const v = settingsSchema.parse(input);
+  const values = { ...v, updatedBy: ctx.userId, updatedAt: new Date() };
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(S)
+      .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
+      .onConflictDoUpdate({ target: S.establishmentId, set: values });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.settings_save",
+      entityType: "establishment",
+      entityId: e.id,
+      after: v,
+    });
+  });
+}
+
+/* ──────────────── Connexion Meta ──────────────── */
+
+type MetaConfig = {
+  pageId: string;
+  pageName: string | null;
+  igUserId: string | null;
+  igUsername: string | null;
+  tokenHint: string;
+  via?: "facebook" | "jeton";
+};
+/** Connexion en attente du choix de la page (la personne administre plusieurs pages) : pages proposées, sans jeton. */
+type MetaChoices = { choices: { id: string; name: string; igUsername: string | null }[] };
+
+async function metaRow(organizationId: string, establishmentId: string, dbx: DB) {
+  const [c] = await dbx
+    .select()
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.provider, META_PROVIDER),
+        eq(IC.establishmentId, establishmentId),
+      ),
+    );
+  return c ?? null;
+}
+
+/** État affichable de la connexion Meta (jamais le jeton). « awaiting » : aucun accès Meta enregistré. */
+export async function getMetaStatus(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await metaRow(ctx.organizationId, establishmentId, dbx);
+  const cfg = (c?.publicConfig ?? null) as (Partial<MetaConfig> & Partial<MetaChoices>) | null;
+  const choices = c?.status === "pending_verification" && Array.isArray(cfg?.choices) ? cfg.choices : [];
+  const state = choices.length
+    ? ("choose" as const)
+    : !c?.secretEnc
+      ? ("awaiting" as const)
+      : c.status === "connected"
+        ? ("connected" as const)
+        : c.status === "error"
+          ? ("error" as const)
+          : ("pending" as const);
+  const app = metaAppConfig();
+  return {
+    state,
+    choices,
+    pageId: cfg?.pageId ?? null,
+    pageName: cfg?.pageName ?? null,
+    igUsername: cfg?.igUsername ?? null,
+    hasInstagram: !!cfg?.igUserId,
+    tokenHint: cfg?.tokenHint ?? null,
+    lastError: c?.lastError ?? null,
+    lastSyncAt: c?.lastSyncAt ?? null,
+    appReady: app.ok,
+    appReason: app.ok ? null : app.reason,
+  };
+}
+
+/* ──────────────── Connexion Meta en un clic (v0.449) ──────────────── */
+
+export type MetaAppConfig =
+  { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
+/** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */
+export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConfig {
+  const appId = env.META_APP_ID?.trim(),
+    appSecret = env.META_APP_SECRET?.trim();
+  const base = env.APP_URL
+    ? env.APP_URL.replace(/\/$/, "")
+    : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
+      ? `https://${env.ALTAIR_DOMAIN}`
+      : null;
+  if (!appId || !appSecret || !/^\d{5,30}$/.test(appId))
+    return {
+      ok: false,
+      reason: "L'application Meta d'ALTAIR n'est pas encore créée : la connexion en un clic arrive dès qu'elle l'est.",
+    };
+  if (!base) return { ok: false, reason: "Adresse publique du site non configurée (APP_URL)." };
+  if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
+  return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
+}
+function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
+  const c = metaAppConfig();
+  if (!c.ok) throw new SocialError(c.reason);
+  return c;
+}
+const META_FLOW_TTL_MS = 10 * 60_000;
+interface MetaFlow {
+  s: string;
+  o: string;
+  u: string;
+  e: string;
+  b: string;
+  exp: number;
+}
+/** Page où revenir après la connexion : seulement Instagram, Facebook ou Réseaux sociaux. */
+export const metaBack = (back: string | null | undefined) =>
+  back && /^\/(instagram|facebook|reseaux-sociaux)(\/[a-z-]*)?$/.test(back) ? back : "/instagram/connexion";
+
+/** Début de connexion : adresse de la fenêtre Facebook et cookie chiffré qui protège le retour. */
+export async function beginMetaConnect(
+  ctx: AccessContext,
+  establishmentId: string,
+  back: string | null,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<{ url: string; cookie: string }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const flow: MetaFlow = {
+    s: randomBytes(24).toString("base64url"),
+    o: ctx.organizationId,
+    u: ctx.userId,
+    e: e.id,
+    b: metaBack(back),
+    exp: now.getTime() + META_FLOW_TTL_MS,
+  };
+  return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
+}
+
+function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
+  if (!raw) return null;
+  try {
+    const f = JSON.parse(open(raw)) as MetaFlow;
+    return f && typeof f.s === "string" && typeof f.e === "string" ? f : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Enregistre une page choisie (jeton de page chiffré) : la connexion est « connectée » d'emblée, la page vient d'être lue chez Meta. */
+async function storeMetaPage(ctx: AccessContext, establishmentId: string, page: MetaPage, dbx: DB, now: Date) {
+  const publicConfig: MetaConfig = {
+    pageId: page.id,
+    pageName: page.name,
+    igUserId: page.igUserId,
+    igUsername: page.igUsername,
+    tokenHint: page.token.slice(-4),
+    via: "facebook",
+  };
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: IC.id })
+      .from(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      )
+      .for("update");
+    const values = {
+      status: "connected" as const,
+      secretEnc: seal(page.token),
+      publicConfig,
+      lastError: null,
+      lastSyncAt: now,
+    };
+    if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
+    else
+      await tx
+        .insert(IC)
+        .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.meta_connect",
+      entityType: "integration",
+      entityId: establishmentId,
+      after: {
+        pageId: page.id,
+        pageName: page.name,
+        instagram: page.igUsername,
+        tokenHint: publicConfig.tokenHint,
+        via: "facebook",
+        ok: true,
+      },
+    });
+  });
+}
+
+/**
+ * Retour de la fenêtre Facebook : échange du code, jeton longue durée, pages administrées. Une seule page (ou une seule avec
+ * Instagram) : reliée tout de suite. Plusieurs : la personne choisit (jetons gardés chiffrés en attendant, jamais affichés).
+ */
+export async function finishMetaConnect(
+  ctx: AccessContext,
+  params: { code?: string | null; state?: string | null; error?: string | null },
+  flowCookie: string | null | undefined,
+  dbx: DB = defaultDb,
+  now = new Date(),
+  fetcher?: MetaFetcher,
+): Promise<{ back: string; linked: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const flow = readMetaFlow(flowCookie);
+  const back = flow?.b ?? "/instagram/connexion";
+  if (params.error)
+    throw new SocialError(
+      params.error === "access_denied"
+        ? "Connexion annulée sur Facebook : rien n'a été enregistré."
+        : "Facebook a refusé la connexion : réessayez.",
+    );
+  if (
+    !flow ||
+    flow.exp < now.getTime() ||
+    !params.state ||
+    flow.s !== params.state ||
+    flow.o !== ctx.organizationId ||
+    flow.u !== ctx.userId ||
+    !params.code
+  )
+    throw new SocialError("Demande de connexion expirée ou invalide : relancez « Relier Facebook et Instagram ».");
+  const e = await requireEstablishment(ctx, flow.e, dbx);
+  let pages: MetaPage[];
+  try {
+    const userToken = await exchangeMetaCode(app, params.code, fetcher);
+    pages = await listMetaPages(userToken, fetcher);
+  } catch (err) {
+    if (err instanceof MetaError) throw new SocialError(err.message);
+    throw err;
+  }
+  if (!pages.length)
+    throw new SocialError(
+      "Aucune page Facebook trouvée : vous devez être administrateur de la page du restaurant, et la cocher dans la fenêtre Facebook.",
+    );
+  const withIg = pages.filter((p) => p.igUserId);
+  const only = pages.length === 1 ? pages[0]! : withIg.length === 1 ? withIg[0]! : null;
+  if (only) {
+    await storeMetaPage(ctx, e.id, only, dbx, now);
+    return { back, linked: only.igUsername ? `${only.name} et @${only.igUsername}` : only.name };
+  }
+  // Plusieurs pages : choix à faire dans ALTAIR.
+  const choices: MetaChoices = {
+    choices: pages.slice(0, 25).map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
+  };
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: IC.id, status: IC.status })
+      .from(IC)
+      .where(
+        and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, META_PROVIDER), eq(IC.establishmentId, e.id)),
+      )
+      .for("update");
+    const values = {
+      status: "pending_verification" as const,
+      secretEnc: seal(JSON.stringify(pages.slice(0, 25))),
+      publicConfig: choices,
+      lastError: null,
+    };
+    if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
+    else
+      await tx
+        .insert(IC)
+        .values({ organizationId: ctx.organizationId, establishmentId: e.id, provider: META_PROVIDER, ...values });
+  });
+  return { back, linked: null };
+}
+
+/** Choix de la page parmi celles rendues par Facebook. */
+export async function chooseMetaPage(
+  ctx: AccessContext,
+  establishmentId: string,
+  pageId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  assertPermission(ctx, "connect.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await metaRow(ctx.organizationId, e.id, dbx);
+  if (!c?.secretEnc || c.status !== "pending_verification")
+    throw new SocialError("Aucun choix de page en attente : relancez « Relier Facebook et Instagram ».");
+  let pages: MetaPage[];
+  try {
+    pages = JSON.parse(open(c.secretEnc)) as MetaPage[];
+  } catch {
+    throw new SocialError("Choix expiré : relancez « Relier Facebook et Instagram ».");
+  }
+  const page = Array.isArray(pages) ? pages.find((p) => p.id === pageId) : undefined;
+  if (!page) throw new SocialError("Page introuvable dans la liste rendue par Facebook.");
+  await storeMetaPage(ctx, e.id, page, dbx, now);
+  return page.igUsername ? `${page.name} et @${page.igUsername}` : page.name;
+}
+
+/** Enregistre le jeton de page Meta (chiffré) et le vérifie aussitôt ; la connexion n'est « connectée » qu'après vérification. */
+export async function saveMetaConnection(
+  ctx: AccessContext,
+  establishmentId: string,
+  rawToken: string,
+  rawPageId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "connect.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const token = rawToken.trim(),
+    pageId = rawPageId.trim();
+  if (!/^[A-Za-z0-9_.|-]{30,600}$/.test(token))
+    throw new SocialError("Jeton Meta invalide : copiez-le en entier, sans espace.");
+  if (!/^\d{3,30}$/.test(pageId)) throw new SocialError("Identifiant de page Facebook invalide (chiffres seulement).");
+  if (!encryptionAvailable()) throw new SocialError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+  const existing = await metaRow(ctx.organizationId, establishmentId, dbx);
+  const base: MetaConfig = { pageId, pageName: null, igUserId: null, igUsername: null, tokenHint: token.slice(-4) };
+  const values = {
+    status: "pending_verification" as const,
+    secretEnc: seal(token),
+    lastError: null,
+    publicConfig: base,
+  };
+  if (existing) await dbx.update(IC).set(values).where(eq(IC.id, existing.id));
+  else
+    await dbx
+      .insert(IC)
+      .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+  let result: { ok: boolean; error: string | null };
+  try {
+    const v = await verifyPage(token, pageId, fetcher);
+    await dbx
+      .update(IC)
+      .set({
+        status: "connected",
+        lastError: null,
+        lastSyncAt: new Date(),
+        publicConfig: { ...base, pageName: v.pageName, igUserId: v.igUserId, igUsername: v.igUsername },
+      })
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    result = { ok: true, error: null };
+  } catch (e) {
+    const error = e instanceof MetaError ? e.message : "Erreur technique pendant la vérification.";
+    if (!(e instanceof MetaError)) console.error("[réseaux sociaux] vérification Meta", e);
+    await dbx
+      .update(IC)
+      .set({ status: "error", lastError: error })
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    result = { ok: false, error };
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.meta_connect",
+    entityType: "integration",
+    entityId: establishmentId,
+    after: { pageId, tokenHint: base.tokenHint, ...result },
+  });
+  return result;
+}
+
+/** Retire la connexion Meta : le jeton est effacé, les publications planifiées restent en attente d'accès. */
+export async function disconnectMeta(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx
+    .delete(IC)
+    .where(
+      and(
+        eq(IC.organizationId, ctx.organizationId),
+        eq(IC.provider, META_PROVIDER),
+        eq(IC.establishmentId, establishmentId),
+      ),
+    );
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.meta_disconnect",
+    entityType: "integration",
+    entityId: establishmentId,
+  });
+}
+
+async function activeConnection(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+): Promise<MetaConnection | null> {
+  const c = await metaRow(organizationId, establishmentId, dbx);
+  if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
+  const cfg = c.publicConfig as MetaConfig;
+  return { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+}
+
+/** Connexion vérifiée de l'établissement, sinon une erreur lisible (pages Profil et Ma page). */
+async function requireConnection(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<MetaConnection> {
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (onglet Connexion).");
+  return conn;
+}
+const metaMessage = (e: unknown) => {
+  if (e instanceof MetaError) return new SocialError(e.message);
+  return e;
+};
+
+/** Profil Instagram (lecture seule). null quand rien n'est relié. */
+export async function getInstagramProfile(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn?.igUserId) return null;
+  try {
+    return await instagramProfile(conn, fetcher);
+  } catch (err) {
+    throw metaMessage(err);
+  }
+}
+
+/** Infos de la page Facebook. null quand rien n'est relié. */
+export async function getFacebookPage(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) return null;
+  try {
+    return await readPageInfo(conn, fetcher);
+  } catch (err) {
+    throw metaMessage(err);
+  }
+}
+
+const pageSchema = z.object({
+  about: z.string().trim().max(255, "À propos : 255 caractères au plus"),
+  phone: z
+    .string()
+    .trim()
+    .max(40, "Téléphone trop long")
+    .refine((v) => !v || /^[+\d][\d .()-]{5,}$/.test(v), "Téléphone invalide"),
+  website: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => !v || /^https?:\/\/[^\s]+\.[^\s]+$/.test(v), "Site : adresse complète (https://…)"),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+  hours: z.record(z.string(), z.string()).optional(),
+});
+export type PageInput = z.input<typeof pageSchema>;
+
+/** Horaires « mar. 12:00-14:30 19:00-22:30 » saisis jour par jour → clés de la page Facebook. Jour vide = fermé. */
+export function pageHoursFrom(days: Record<string, string>): PageHours {
+  const out: PageHours = {};
+  for (const [day, raw] of Object.entries(days)) {
+    if (!/^(mon|tue|wed|thu|fri|sat|sun)$/.test(day)) continue;
+    const ranges = raw.trim()
+      ? raw
+          .trim()
+          .split(/[\s,;]+/)
+          .filter(Boolean)
+      : [];
+    if (ranges.length > 2) throw new SocialError("Deux plages horaires par jour au plus.");
+    ranges.forEach((r, i) => {
+      const m = /^(\d{1,2})[:h](\d{2})-(\d{1,2})[:h](\d{2})$/.exec(r);
+      if (!m) throw new SocialError(`Horaire « ${r} » : écrivez par exemple 12:00-14:30.`);
+      const open = `${m[1]!.padStart(2, "0")}:${m[2]}`,
+        close = `${m[3]!.padStart(2, "0")}:${m[4]}`;
+      if (!isHHMM(open) || !isHHMM(close)) throw new SocialError(`Horaire « ${r} » invalide.`);
+      out[`${day}_${i + 1}_open`] = open;
+      out[`${day}_${i + 1}_close`] = close;
+    });
+  }
+  return out;
+}
+
+/** Modifie les infos de la page Facebook (droit marketing.manage), avec trace. */
+export async function saveFacebookPage(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: PageInput,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const conn = await requireConnection(ctx, establishmentId, dbx);
+  const v = pageSchema.parse(input);
+  try {
+    await updatePageInfo(
+      conn,
+      { about: v.about, phone: v.phone, website: v.website, email: v.email, ...(v.hours ? { hours: v.hours } : {}) },
+      fetcher,
+    );
+  } catch (err) {
+    throw metaMessage(err);
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.page_update",
+    entityType: "integration",
+    entityId: establishmentId,
+    after: { about: v.about, phone: v.phone, website: v.website, email: v.email, hours: v.hours ?? null },
+  });
+}
+
+/* ──────────────── Publications ──────────────── */
+
+const postCols = {
+  id: P.id,
+  establishmentId: P.establishmentId,
+  visualId: P.visualId,
+  source: P.source,
+  kind: P.kind,
+  mediaIds: P.mediaIds,
+  sourceKey: P.sourceKey,
+  networks: P.networks,
+  caption: P.caption,
+  scheduledAt: P.scheduledAt,
+  status: P.status,
+  imageFormat: P.imageFormat,
+  hasImage: sql<boolean>`${P.image} IS NOT NULL`,
+  approvedAt: P.approvedAt,
+  publishedAt: P.publishedAt,
+  attempts: P.attempts,
+  lastError: P.lastError,
+  external: P.external,
+  stats: P.stats,
+  statsAt: P.statsAt,
+  createdAt: P.createdAt,
+  updatedAt: P.updatedAt,
+};
+
+async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new SocialError("Publication introuvable.");
+  const [r] = await dbx
+    .select(postCols)
+    .from(P)
+    .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  if (!r) throw new SocialError("Publication introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return r;
+}
+
+export async function getPost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const r = await getPostRow(ctx, id, dbx);
+  const visual = r.visualId
+    ? ((
+        await dbx
+          .select({ id: V.id, title: V.title, template: V.template, format: V.format })
+          .from(V)
+          .where(and(eq(V.id, r.visualId), eq(V.organizationId, ctx.organizationId)))
+      )[0] ?? null)
+    : null;
+  return { ...r, visual };
+}
+
+/** « 2026-12-01T11:30 » (heure de Paris, champ datetime-local) → instant. */
+export function parseLocalDateTime(v: string): Date {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(v.trim());
+  if (!m || !isHHMM(m[2])) throw new SocialError("Date et heure de publication invalides.");
+  return parisInstant(m[1]!, m[2]!);
+}
+
+const networksOf = (a: unknown): SocialNetwork[] => {
+  const n = [...new Set(Array.isArray(a) ? a : [])].filter(isNetwork);
+  if (!n.length) throw new SocialError("Choisissez au moins un réseau.");
+  return n;
+};
+function checkCaption(caption: string, networks: SocialNetwork[], kind: PostKind = "post") {
+  const p = captionProblems(caption, networks, kind);
+  if (p.length) throw new SocialError(p.join(" "));
+  return caption.trim();
+}
+
+export type ScheduleInput = {
+  visualId: string;
+  networks: string[];
+  caption: string;
+  scheduledAt: string;
+  kind?: string;
+};
+
+/** Programme la publication d'un visuel du Studio (planifiée directement : la personne qui programme valide). */
+export async function schedulePost(
+  ctx: AccessContext,
+  input: ScheduleInput,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(input.visualId)) throw new SocialError("Visuel introuvable.");
+  const [v] = await dbx
+    .select({
+      id: V.id,
+      establishmentId: V.establishmentId,
+      template: V.template,
+      format: V.format,
+      content: V.content,
+      hasPhoto: sql<boolean>`${V.photo} IS NOT NULL`,
+    })
+    .from(V)
+    .where(and(eq(V.id, input.visualId), eq(V.organizationId, ctx.organizationId)));
+  if (!v) throw new SocialError("Visuel introuvable.");
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const kind: PostKind = input.kind === "story" ? "story" : "post";
+  if (kind === "story" ? !isRenderFormat(v.format) : !isPostableFormat(v.format))
+    throw new SocialError(
+      `Le format « ${formatOf(v.format).label} » ne se publie pas dans le fil : choisissez le format carré, portrait ou Facebook dans le Studio.`,
+    );
+  if (!isTemplate(v.template)) throw new SocialError("Modèle invalide.");
+  const missing = missingFields(parseContent(v.template, v.content), v.hasPhoto);
+  if (missing.length) throw new SocialError(`Visuel incomplet : ${missing.join(", ")}.`);
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, kind);
+  const at = parseLocalDateTime(input.scheduledAt);
+  if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  const id = await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: v.establishmentId,
+        visualId: v.id,
+        source: "manuel",
+        kind,
+        networks,
+        caption,
+        scheduledAt: at,
+        status: "planifie",
+        imageFormat: v.format,
+        publicToken: newToken(),
+        approvedBy: ctx.userId,
+        approvedAt: new Date(),
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_schedule",
+      entityType: "social_post",
+      entityId: r!.id,
+      after: { visualId: v.id, networks, scheduledAt: at.toISOString() },
+    });
+    return r!.id;
+  });
+  // Image dessinée tout de suite par le serveur quand c'est possible (sinon par le navigateur à l'ouverture du calendrier).
+  await renderPendingImages(dbx, { postId: id }).catch((e) => console.error("[réseaux sociaux] dessin", e));
+  return id;
+}
+
+export type PhotoPostInput = {
+  establishmentId: string;
+  mediaIds: string[];
+  kind: string;
+  networks: string[];
+  caption: string;
+  scheduledAt: string;
+};
+
+/** Programme une publication à partir de photos de la photothèque : photo, carrousel (2 à 10) ou story. */
+export async function schedulePhotoPost(
+  ctx: AccessContext,
+  input: PhotoPostInput,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, input.establishmentId, dbx);
+  if (!isPostKind(input.kind)) throw new SocialError("Type de publication invalide.");
+  const kind = input.kind;
+  const ids = [...new Set(input.mediaIds)].filter(isUuid);
+  const pb = ids.length ? mediaCountProblem(kind, ids.length) : "Choisissez au moins une photo.";
+  if (pb) throw new SocialError(pb);
+  const found = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        inArray(M.id, ids),
+        isNull(M.archivedAt),
+        inArray(M.mime, PHOTO_MIMES),
+        ne(M.source, "produit"),
+        or(isNull(M.establishmentId), eq(M.establishmentId, e.id)),
+      ),
+    );
+  if (found.length !== ids.length) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, kind);
+  const at = parseLocalDateTime(input.scheduledAt);
+  if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        source: "manuel",
+        kind,
+        mediaIds: ids,
+        networks,
+        caption,
+        scheduledAt: at,
+        status: "planifie",
+        publicToken: newToken(),
+        approvedBy: ctx.userId,
+        approvedAt: new Date(),
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_schedule",
+      entityType: "social_post",
+      entityId: r!.id,
+      after: { kind, mediaIds: ids, networks, scheduledAt: at.toISOString() },
+    });
+    return r!.id;
+  });
+}
+
+/** Modifie la légende, les réseaux ou la date d'une publication non publiée. */
+export async function updatePost(
+  ctx: AccessContext,
+  id: string,
+  input: { networks: string[]; caption: string; scheduledAt: string },
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getPostRow(ctx, id, dbx);
+  if (!EDITABLE_STATUSES.includes(before.status as SocialStatus))
+    throw new SocialError("Cette publication n'est plus modifiable.");
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, isPostKind(before.kind) ? before.kind : "post");
+  const at = parseLocalDateTime(input.scheduledAt);
+  if (at.getTime() !== before.scheduledAt.getTime() && at.getTime() < now.getTime() - 60_000)
+    throw new SocialError("La date de publication est passée.");
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(P)
+      .set({
+        networks,
+        caption,
+        scheduledAt: at,
+        status: before.status === "echec" ? "planifie" : before.status,
+        attempts: before.status === "echec" ? 0 : before.attempts,
+        lastError: null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_update",
+      entityType: "social_post",
+      entityId: before.id,
+      before: { networks: before.networks, scheduledAt: before.scheduledAt.toISOString(), captionChanged: false },
+      after: { networks, scheduledAt: at.toISOString(), captionChanged: caption !== before.caption },
+    });
+  });
+}
+
+async function setStatus(
+  ctx: AccessContext,
+  id: string,
+  from: SocialStatus[],
+  to: SocialStatus,
+  action: string,
+  extra: Partial<typeof P.$inferInsert>,
+  dbx: DB,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getPostRow(ctx, id, dbx);
+  if (!from.includes(before.status as SocialStatus))
+    throw new SocialError("Action impossible dans l'état actuel de la publication.");
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(P)
+      .set({ status: to, updatedAt: new Date(), ...extra })
+      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId), eq(P.status, before.status)))
+      .returning({ id: P.id });
+    if (!done.length) throw new SocialError("La publication vient de changer : rechargez la page.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action,
+      entityType: "social_post",
+      entityId: before.id,
+      before: { status: before.status },
+      after: { status: to },
+    });
+  });
+}
+
+/** Valide une publication générée automatiquement (mode « à valider »). */
+export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
+  setStatus(
+    ctx,
+    id,
+    ["a_valider"],
+    "planifie",
+    "social.post_approve",
+    { approvedBy: ctx.userId, approvedAt: new Date() },
+    dbx,
+  );
+export const cancelPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
+  setStatus(ctx, id, ["a_valider", "planifie", "echec"], "annule", "social.post_cancel", {}, dbx);
+/** Nouvel essai après un échec (compteur remis à zéro). */
+export const retryPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
+  setStatus(ctx, id, ["echec"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
+
+/** Image PNG dessinée par le navigateur à partir du visuel : taille exacte du format vérifiée sur les octets. */
+export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uint8Array, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getPostRow(ctx, id, dbx);
+  if (!EDITABLE_STATUSES.includes(before.status as SocialStatus))
+    throw new SocialError("Cette publication n'est plus modifiable.");
+  if (!before.imageFormat || !isRenderFormat(before.imageFormat)) throw new SocialError("Format d'image invalide.");
+  if (!bytes.length || bytes.length > MAX_POST_IMAGE_BYTES)
+    throw new SocialError("Image vide ou trop lourde (8 Mo au plus).");
+  const size = pngSize(bytes),
+    f = formatOf(before.imageFormat);
+  if (!size) throw new SocialError("L'image doit être un PNG.");
+  if (size.w !== f.w || size.h !== f.h)
+    throw new SocialError(`Image de ${size.w}×${size.h} : ${f.w}×${f.h} attendu pour ce format.`);
+  await dbx
+    .update(P)
+    .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
+    .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.post_image",
+    entityType: "social_post",
+    entityId: before.id,
+    after: { bytes: bytes.length, format: before.imageFormat },
+  });
+}
+
+export async function readPostImage(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const r = await getPostRow(ctx, id, dbx);
+  const [p] = await dbx
+    .select({ data: P.image, mime: P.imageMime })
+    .from(P)
+    .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
+  if (!p?.data || !p.mime) throw new SocialError("Image introuvable.");
+  return { data: p.data, mime: p.mime };
+}
+
+/** Image en JPEG (Instagram n'accepte que le JPEG), réduite à 1 440 px de large au plus. null si illisible. */
+export async function toJpeg(data: Buffer, mime: string): Promise<Buffer | null> {
+  if (!imageLooksWhole(data)) return null;
+  try {
+    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImage(data);
+    if (mime === "image/jpeg" && img.width <= 1440 && data.length <= MAX_POST_IMAGE_BYTES) return data;
+    const k = Math.min(1, 1440 / img.width);
+    const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    const g = c.getContext("2d");
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return Buffer.from(await c.encode("jpeg", 90));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Image lue par Meta au moment de la publication (adresse publique non devinable), toujours en JPEG. Servie seulement pour
+ * une publication planifiée ou publiée ; jamais pour un brouillon à valider ou une publication annulée. `n` : rang de la
+ * photo (carrousel), à partir de 1.
+ */
+export async function readPublicPostImage(token: string, n = 1, dbx: DB = defaultDb) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token) || !Number.isInteger(n) || n < 1 || n > 10) return null;
+  const [p] = await dbx
+    .select({ organizationId: P.organizationId, data: P.image, mime: P.imageMime, mediaIds: P.mediaIds })
+    .from(P)
+    .where(and(eq(P.publicToken, token), inArray(P.status, ["planifie", "publie", "partiel"])));
+  if (!p) return null;
+  let raw: { data: Buffer; mime: string } | null = null;
+  if (p.mediaIds.length) {
+    const id = p.mediaIds[n - 1];
+    if (!id) return null;
+    const [m] = await dbx
+      .select({ data: M.data, mime: M.mime })
+      .from(M)
+      .where(and(eq(M.id, id), eq(M.organizationId, p.organizationId)));
+    raw = m ?? null;
+  } else if (n === 1 && p.data && p.mime) raw = { data: p.data, mime: p.mime };
+  if (!raw) return null;
+  const jpeg = await toJpeg(raw.data, raw.mime);
+  return jpeg ? { data: jpeg, mime: "image/jpeg" } : null;
+}
+
+/** Calendrier : publications des établissements choisis entre deux jours (heure de Paris, bornes incluses). */
+export async function listPosts(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const rows = await dbx
+    .select({ ...postCols, establishmentName: schema.establishments.name, visualTitle: V.title })
+    .from(P)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+    .leftJoin(V, eq(V.id, P.visualId))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        gte(P.scheduledAt, parisInstant(from, "00:00")),
+        lt(P.scheduledAt, parisInstant(addDaysIso(to, 1), "00:00")),
+      ),
+    )
+    .orderBy(asc(P.scheduledAt))
+    .limit(500);
+  const out = rows.map((r) => ({ ...r, day: parisDay(r.scheduledAt), time: parisTime(r.scheduledAt) }));
+  // Anti-répétition (v0.164) : trop de publications le même jour, même sujet trop rapproché.
+  const warnings = await postWarningsUnchecked(
+    ctx.organizationId,
+    out.filter((r) => r.status !== "annule" && r.status !== "publie"),
+    dbx,
+  );
+  return out.map((r) => ({ ...r, warnings: warnings.get(r.id) ?? [] }));
+}
+
+/** Nombre de publications à valider (pastille du menu). */
+export async function pendingApprovalCount(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "marketing.view");
+  if (!establishmentIds.length) return 0;
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        eq(P.status, "a_valider"),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
+/**
+ * Publications dont l'image n'est pas encore dessinée, avec ce qu'il faut au navigateur pour la dessiner
+ * (contenu du visuel, charte, adresses de la photo et du logo). Seulement pour qui peut modifier.
+ */
+export async function postsNeedingImage(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const rows = await dbx
+    .select({
+      id: P.id,
+      establishmentId: P.establishmentId,
+      format: P.imageFormat,
+      visualId: V.id,
+      template: V.template,
+      content: V.content,
+      hasPhoto: sql<boolean>`${V.photo} IS NOT NULL`,
+      visualUpdatedAt: V.updatedAt,
+    })
+    .from(P)
+    .innerJoin(V, eq(V.id, P.visualId))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(P.establishmentId, establishmentIds),
+        isNull(P.image),
+        inArray(P.status, [...EDITABLE_STATUSES]),
+      ),
+    )
+    .orderBy(asc(P.scheduledAt))
+    .limit(20);
+  const brands = new Map<string, Brand>();
+  for (const id of new Set(rows.map((r) => r.establishmentId)))
+    brands.set(id, await loadBrand(ctx.organizationId, id, dbx));
+  return rows
+    .filter((r) => r.format && isRenderFormat(r.format) && isTemplate(r.template))
+    .map((r) => ({
+      id: r.id,
+      format: r.format as "carre" | "portrait" | "facebook" | "story",
+      template: r.template as StudioTemplate,
+      content: r.content,
+      brand: brands.get(r.establishmentId)!,
+      photoUrl: r.hasPhoto ? `/studio/photo/${r.visualId}?v=${r.visualUpdatedAt.getTime()}` : null,
+      logoUrl: brands.get(r.establishmentId)!.hasLogo ? `/studio/logo/${r.establishmentId}` : null,
+    }));
+}
+
+/**
+ * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
+ * Rend le nombre d'images enregistrées ; 0 si le dessin serveur n'est pas disponible (le navigateur prend le relais).
+ */
+export async function renderPendingImages(
+  dbx: DB = defaultDb,
+  opts: { postId?: string; limit?: number } = {},
+): Promise<number> {
+  const rows = await dbx
+    .select({
+      id: P.id,
+      organizationId: P.organizationId,
+      establishmentId: P.establishmentId,
+      format: P.imageFormat,
+      template: V.template,
+      content: V.content,
+      photo: V.photo,
+    })
+    .from(P)
+    .innerJoin(V, eq(V.id, P.visualId))
+    .where(
+      and(isNull(P.image), inArray(P.status, [...EDITABLE_STATUSES]), ...(opts.postId ? [eq(P.id, opts.postId)] : [])),
+    )
+    .orderBy(asc(P.scheduledAt))
+    .limit(opts.limit ?? 20);
+  let n = 0;
+  for (const r of rows) {
+    if (!r.format || !isRenderFormat(r.format) || !isTemplate(r.template)) continue;
+    try {
+      const brand = await loadBrand(r.organizationId, r.establishmentId, dbx);
+      const [b] = brand.hasLogo
+        ? await dbx
+            .select({ logo: schema.studioBrands.logo })
+            .from(schema.studioBrands)
+            .where(eq(schema.studioBrands.establishmentId, r.establishmentId))
+        : [];
+      const png = await renderVisualPng({
+        template: r.template,
+        format: r.format,
+        content: r.content,
+        brand,
+        photo: r.photo ?? null,
+        logo: b?.logo ?? null,
+      });
+      if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
+      const size = pngSize(png),
+        f = formatOf(r.format);
+      if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
+      const done = await dbx
+        .update(P)
+        .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
+        .where(and(eq(P.id, r.id), isNull(P.image)))
+        .returning({ id: P.id });
+      if (done.length) {
+        await writeAudit(dbx, {
+          organizationId: r.organizationId,
+          userId: null,
+          action: "social.post_image",
+          entityType: "social_post",
+          entityId: r.id,
+          after: { bytes: png.length, format: r.format, renderer: "serveur" },
+        });
+        n++;
+      }
+    } catch (e) {
+      console.error("[réseaux sociaux] dessin de l'image", r.id, e);
+    }
+  }
+  return n;
+}
+
+/** Tuile de l'accueil : publications des 7 prochains jours et publications à valider. */
+export async function socialTile(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const today = parisDay(now);
+  const rows = (await listPosts(ctx, establishmentIds, today, addDaysIso(today, 6), dbx)).filter(
+    (p) => p.scheduledAt.getTime() >= now.getTime() && ["a_valider", "planifie"].includes(p.status),
+  );
+  const next = rows.find((p) => p.status === "planifie") ?? null;
+  return {
+    upcoming: rows.length,
+    toApprove: await pendingApprovalCount(ctx, establishmentIds, dbx),
+    next: next ? { day: next.day, time: next.time, title: next.visualTitle } : null,
+  };
+}
+
+/* ──────────────── Statistiques ──────────────── */
+
+export async function socialStats(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  from: string,
+  to: string,
+  network: SocialNetwork | "all",
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const rows = (await listPosts(ctx, establishmentIds, from, to, dbx)).filter(
+    (r) => r.publishedAt && (network === "all" || r.networks.includes(network)),
+  );
+  return { figures: statFigures(rows, { from, to }, network, now), posts: rows };
+}
+
+/* ──────────────── Génération automatique ──────────────── */
+
+export async function loadBrand(organizationId: string, establishmentId: string, dbx: DB): Promise<Brand> {
+  const B = schema.studioBrands;
+  const [e] = await dbx
+    .select({
+      name: schema.establishments.name,
+      addressLine: schema.establishments.addressLine,
+      city: schema.establishments.city,
+    })
+    .from(schema.establishments)
+    .where(
+      and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)),
+    );
+  const [b] = await dbx
+    .select()
+    .from(B)
+    .where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, organizationId)));
+  return {
+    name: b?.displayName ?? e?.name ?? "",
+    handle: b?.handle ?? null,
+    contact: b ? b.contact : [e?.addressLine, e?.city].filter(Boolean).join(", ") || null,
+    background: b?.background ?? DEFAULT_BRAND_COLORS.background,
+    primary: b?.primary ?? DEFAULT_BRAND_COLORS.primary,
+    text: b?.text ?? DEFAULT_BRAND_COLORS.text,
+    font: b && isFont(b.font) ? b.font : "classique",
+    hasLogo: !!b?.logoMime,
+  };
+}
+
+type Settings = typeof S.$inferSelect;
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Crée la publication automatique (et au besoin son visuel) ; rien si la même origine a déjà une publication. */
+async function createAutoPost(
+  dbx: DB,
+  st: Settings,
+  o: {
+    source: SocialSource;
+    sourceKey: string;
+    at: Date;
+    notAfter?: Date;
+    visualId?: string;
+    newVisual?: StudioContent;
+    format: "carre" | "portrait" | "facebook" | null;
+    caption: string;
+    mediaIds?: string[];
+  },
+): Promise<boolean> {
+  return dbx.transaction(async (tx: Tx) => {
+    const [exists] = await tx
+      .select({ id: P.id })
+      .from(P)
+      .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, o.source), eq(P.sourceKey, o.sourceKey)));
+    if (exists) return false;
+    // Anti-répétition (v0.164) : au-delà du nombre de publications par jour réglé, la publication glisse au jour suivant
+    // (même heure, 7 jours au plus). Le menu du jour n'a de sens que le jour même : il n'est jamais déplacé.
+    if (o.source !== "menu_du_jour") {
+      for (let i = 0; i < 7; i++) {
+        const day = parisDay(o.at);
+        const [n] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(P)
+          .where(
+            and(
+              eq(P.establishmentId, st.establishmentId),
+              ne(P.status, "annule"),
+              gte(P.scheduledAt, parisInstant(day, "00:00")),
+              lt(P.scheduledAt, parisInstant(addDaysIso(day, 1), "00:00")),
+            ),
+          );
+        if ((n?.n ?? 0) < st.maxPostsPerDay) break;
+        const next = new Date(o.at.getTime() + 86_400_000);
+        if (o.notAfter && next.getTime() >= o.notAfter.getTime()) break; // une annonce de fermeture reste avant la fermeture
+        o = { ...o, at: next };
+      }
+    }
+    let visualId = o.visualId ?? null;
+    if (o.newVisual) {
+      const [v] = await tx
+        .insert(V)
+        .values({
+          organizationId: st.organizationId,
+          establishmentId: st.establishmentId,
+          template: o.newVisual.template,
+          format: o.format ?? "carre",
+          title:
+            o.newVisual.template === "evenement"
+              ? `${o.newVisual.data.title ?? "Événement"} · ${o.newVisual.data.when ?? ""}`.slice(0, 120)
+              : (o.newVisual.template === "avis"
+                  ? `Avis ${o.newVisual.data.rating} ★${o.newVisual.data.author ? ` de ${o.newVisual.data.author}` : ""}`
+                  : "Visuel"
+                ).slice(0, 120),
+          content: o.newVisual.data as Record<string, unknown>,
+          caption: o.caption,
+          createdBy: st.updatedBy!,
+        })
+        .returning({ id: V.id });
+      visualId = v!.id;
+    }
+    const status: SocialStatus = st.requireApproval ? "a_valider" : "planifie";
+    const [p] = await tx
+      .insert(P)
+      .values({
+        organizationId: st.organizationId,
+        establishmentId: st.establishmentId,
+        visualId,
+        source: o.source,
+        sourceKey: o.sourceKey,
+        networks: st.networks,
+        caption: withHashtags(o.caption, parseHashtags(st.hashtags)),
+        scheduledAt: o.at,
+        status,
+        imageFormat: o.format,
+        publicToken: newToken(),
+        mediaIds: o.mediaIds ?? [],
+        ...(status === "planifie" ? { approvedAt: new Date() } : {}),
+      })
+      .onConflictDoNothing()
+      .returning({ id: P.id });
+    if (!p) return false;
+    await writeAudit(tx, {
+      organizationId: st.organizationId,
+      userId: null,
+      action: "social.post_auto",
+      entityType: "social_post",
+      entityId: p.id,
+      after: { source: o.source, sourceKey: o.sourceKey, scheduledAt: o.at.toISOString(), status },
+    });
+    return true;
+  });
+}
+
+/**
+ * Une passe de génération pour tous les établissements dont une règle automatique est active (organisations ni de
+ * démonstration ni suspendues). Rend le nombre de publications créées. Origines prises en compte :
+ * - menu du jour : visuel « Menu du jour » modifié aujourd'hui, publié à l'heure réglée (ou dans 10 minutes jusqu'à 14 h 30) ;
+ * - événement : visuel « Événement » créé dans les 2 derniers jours, publié au prochain créneau du soir ;
+ * - fermeture : fermeture exceptionnelle d'une journée entière à venir, annoncée N jours avant ;
+ * - avis : avis enregistré depuis 3 jours, note ≥ réglage, texte d'au moins 20 caractères, au plus un par jour.
+ */
+export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.organizations;
+  const list = await dbx
+    .select({ s: S })
+    .from(S)
+    .innerJoin(O, eq(O.id, S.organizationId))
+    .where(
+      and(
+        eq(O.isDemo, false),
+        isNull(O.suspendedAt),
+        isNotNull(S.updatedBy),
+        sql`(${S.autoMenu} OR ${S.autoEvents} OR ${S.autoReviews} OR ${S.autoPhotos})`,
+      ),
+    );
+  let created = 0;
+  const today = parisDay(now);
+  for (const { s: st } of list) {
+    const before = created;
+    try {
+      const brand = await loadBrand(st.organizationId, st.establishmentId, dbx);
+      // Horaires automatiques (v0.164) : meilleur horaire calculé du jour visé, sinon l'heure fixe réglée.
+      const best = st.autoBestTimes ? await bestTimesUnchecked(st.organizationId, st.establishmentId, now, dbx) : null;
+      const slot = (fixed: string, minDay?: string) => {
+        const first = minDay ?? today;
+        let at = nextSlot(now, slotTime(best, first, fixed), minDay);
+        const d = parisDay(at);
+        if (best && d !== first) at = nextSlot(now, slotTime(best, d, fixed), d);
+        return at;
+      };
+      const visuals = (template: string, since: Date) =>
+        dbx
+          .select({
+            id: V.id,
+            format: V.format,
+            content: V.content,
+            caption: V.caption,
+            hasPhoto: sql<boolean>`${V.photo} IS NOT NULL`,
+          })
+          .from(V)
+          .where(
+            and(
+              eq(V.organizationId, st.organizationId),
+              eq(V.establishmentId, st.establishmentId),
+              eq(V.template, template),
+              gte(V.updatedAt, since),
+            ),
+          );
+      const complete = (template: "menu_du_jour" | "evenement", v: { content: unknown; hasPhoto: boolean }) => {
+        try {
+          return missingFields(parseContent(template, v.content), v.hasPhoto).length === 0;
+        } catch {
+          return false;
+        }
+      };
+      if (st.autoMenu) {
+        for (const v of await visuals("menu_du_jour", parisInstant(today, "00:00"))) {
+          if (!isPostableFormat(v.format) || !complete("menu_du_jour", v)) continue;
+          let at = parisInstant(today, st.menuTime);
+          if (at.getTime() < now.getTime()) {
+            if (parisTime(now) >= "14:30") continue;
+            at = new Date(now.getTime() + 10 * 60_000);
+          }
+          const caption = v.caption?.trim() || suggestCaption(parseContent("menu_du_jour", v.content), brand);
+          if (
+            await createAutoPost(dbx, st, {
+              source: "menu_du_jour",
+              sourceKey: `${v.id}:${today}`,
+              at,
+              visualId: v.id,
+              format: v.format,
+              caption,
+            })
+          )
+            created++;
+        }
+      }
+      if (st.autoEvents) {
+        for (const v of await visuals("evenement", new Date(now.getTime() - 2 * 86_400_000))) {
+          // Un visuel déjà publié ou programmé (dont ceux créés pour une fermeture) n'est pas un nouvel événement.
+          const [used] = await dbx.select({ id: P.id }).from(P).where(eq(P.visualId, v.id)).limit(1);
+          if (used || !isPostableFormat(v.format) || !complete("evenement", v)) continue;
+          const caption = v.caption?.trim() || suggestCaption(parseContent("evenement", v.content), brand);
+          if (
+            await createAutoPost(dbx, st, {
+              source: "evenement",
+              sourceKey: v.id,
+              at: slot(st.eventTime),
+              visualId: v.id,
+              format: v.format,
+              caption,
+            })
+          )
+            created++;
+        }
+        const X = schema.reservationExceptions;
+        const closures = await dbx
+          .select({ id: X.id, day: X.day, note: X.note })
+          .from(X)
+          .where(
+            and(
+              eq(X.organizationId, st.organizationId),
+              eq(X.establishmentId, st.establishmentId),
+              eq(X.closed, true),
+              isNull(X.serviceId),
+              gte(X.day, addDaysIso(today, 1)),
+              lte(X.day, addDaysIso(today, 60)),
+            ),
+          );
+        for (const c of closures) {
+          const announce = addDaysIso(c.day, -st.closureDaysBefore);
+          if (announce > today) continue; // pas encore le moment : la passe d'un jour suivant s'en charge
+          const at = slot(st.eventTime);
+          if (at.getTime() >= parisInstant(c.day, "00:00").getTime()) continue;
+          const content: StudioContent = { template: "evenement", data: closureEventContent(c.day, c.note, today) };
+          if (
+            await createAutoPost(dbx, st, {
+              source: "fermeture",
+              sourceKey: c.id,
+              at,
+              notAfter: parisInstant(c.day, "00:00"),
+              newVisual: content,
+              format: "carre",
+              caption: suggestCaption(content, brand),
+            })
+          )
+            created++;
+        }
+      }
+      if (st.autoReviews) {
+        const RV = schema.reviews;
+        const reviews = await dbx
+          .select({ id: RV.id, rating: RV.rating, author: RV.author, text: RV.text, source: RV.source })
+          .from(RV)
+          .where(
+            and(
+              eq(RV.organizationId, st.organizationId),
+              eq(RV.establishmentId, st.establishmentId),
+              gte(RV.rating, st.reviewMinRating),
+              isNotNull(RV.text),
+              gte(RV.createdAt, new Date(now.getTime() - 3 * 86_400_000)),
+              sql`char_length(trim(${RV.text})) >= 20`,
+            ),
+          )
+          .orderBy(desc(RV.rating), asc(RV.createdAt))
+          .limit(10);
+        for (const r of reviews) {
+          const [done] = await dbx
+            .select({ id: P.id })
+            .from(P)
+            .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "avis"), eq(P.sourceKey, r.id)));
+          if (done) continue;
+          // Au plus un avis par jour : après le dernier avis déjà programmé.
+          const [last] = await dbx
+            .select({ at: P.scheduledAt })
+            .from(P)
+            .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "avis"), ne(P.status, "annule")))
+            .orderBy(desc(P.scheduledAt))
+            .limit(1);
+          const minDay =
+            last && last.at.getTime() >= now.getTime() - 86_400_000 ? addDaysIso(parisDay(last.at), 1) : undefined;
+          const content: StudioContent = {
+            template: "avis",
+            data: reviewVisualContent({
+              rating: r.rating,
+              author: r.author,
+              text: r.text!,
+              sourceLabel: sourceLabel(r.source),
+            }),
+          };
+          if (
+            await createAutoPost(dbx, st, {
+              source: "avis",
+              sourceKey: r.id,
+              at: slot(st.reviewTime, minDay),
+              newVisual: content,
+              format: "carre",
+              caption: suggestCaption(content, brand),
+            })
+          )
+            created++;
+        }
+      }
+      if (st.autoPhotos) {
+        // Ma photothèque : une photo tous les 7 / N jours, la moins récemment publiée d'abord (jamais deux fois avant d'avoir tout publié).
+        const gap = Math.max(1, Math.floor(7 / st.photosPerWeek));
+        const [last] = await dbx
+          .select({ at: P.scheduledAt })
+          .from(P)
+          .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "photo"), ne(P.status, "annule")))
+          .orderBy(desc(P.scheduledAt))
+          .limit(1);
+        const at = nextSlot(now, st.photoTime);
+        if (!last || parisDay(last.at) <= addDaysIso(parisDay(at), -gap)) {
+          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, 10)) {
+            const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
+            if (!m || !(await toJpeg(m.data, m.mime))) continue; // photo illisible : la suivante
+            const subject = photoSubject(ph.title);
+            const caption = subject ? `${subject}. À très vite !` : "À très vite chez nous !";
+            if (
+              await createAutoPost(dbx, st, {
+                source: "photo",
+                sourceKey: `${ph.id}:${parisDay(at)}`,
+                at,
+                format: null,
+                caption,
+                mediaIds: [ph.id],
+              })
+            )
+              created++;
+            break;
+          }
+        }
+      }
+    } catch (e) {
+      console.error("[réseaux sociaux] génération", st.establishmentId, e);
+    }
+    // Cloche : les personnes qui peuvent valider sont prévenues des publications préparées (une notification par passe).
+    if (created > before && st.requireApproval) {
+      try {
+        const to = (await membersWithAccess(dbx, st.organizationId, st.establishmentId))
+          .filter((m) => m.access && hasPermission(m.role, "marketing.manage"))
+          .map((m) => m.id);
+        const n = created - before;
+        await notify(dbx, st.organizationId, to, {
+          kind: "social_a_valider",
+          title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
+          body: "Préparée(s) automatiquement par ALTAIR : relisez puis validez ou écartez.",
+          href: "/instagram",
+        });
+      } catch (e) {
+        console.error("[réseaux sociaux] notification", e);
+      }
+    }
+  }
+  return created;
+}
+
+/**
+ * Photos de la photothèque pour Instagram et Facebook (même base que Google, sans les photos de produits) : d'abord celles
+ * jamais publiées sur les réseaux pour cet établissement, puis celles dont la dernière publication est la plus ancienne.
+ */
+async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
+  const lastUse = sql<Date | null>`(SELECT max(sp.scheduled_at) FROM social_posts sp WHERE "media_assets"."id" = ANY(sp.media_ids) AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule')`;
+  return dbx
+    .select({ id: M.id, title: M.title, lastUse })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, organizationId),
+        isNull(M.archivedAt),
+        ne(M.source, "produit"),
+        inArray(M.mime, PHOTO_MIMES),
+        or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
+      ),
+    )
+    .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
+    .limit(limit);
+}
+
+/** Page « Mes photos » d'Instagram et Facebook : photos dans l'ordre où ALTAIR les prendra, et dernière publication. */
+export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, 200);
+  const photos = rows.map((r, i) => ({
+    id: r.id,
+    title: r.title,
+    subject: photoSubject(r.title),
+    url: `/media/${r.id}`,
+    lastUse: r.lastUse ? new Date(r.lastUse) : null,
+    rank: i + 1,
+  }));
+  return { photos, unused: photos.filter((p) => !p.lastUse).length };
+}
+
+/* ──────────────── Publication et statistiques (planificateur) ──────────────── */
+
+/** Attente entre deux lectures de l'état d'un conteneur Instagram. */
+const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export const AWAITING_ACCESS =
+  "En attente d'accès Meta : rien n'est publié tant que l'application Meta n'est pas validée et reliée.";
+
+/**
+ * Publie les publications planifiées dont l'heure est passée. Sans connexion Meta vérifiée : rien n'est envoyé, la
+ * publication reste planifiée avec la mention « en attente d'accès ». Erreur passagère : nouvel essai à la passe
+ * suivante, jusqu'à 3 essais. Un réseau déjà publié n'est jamais republié.
+ */
+export async function runSocialPublisher(
+  now = new Date(),
+  appUrl: string | null,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  const O = schema.organizations;
+  const due = await dbx
+    .select({
+      id: P.id,
+      organizationId: P.organizationId,
+      establishmentId: P.establishmentId,
+      networks: P.networks,
+      caption: P.caption,
+      publicToken: P.publicToken,
+      kind: P.kind,
+      mediaIds: P.mediaIds,
+      hasImage: sql<boolean>`${P.image} IS NOT NULL`,
+      external: P.external,
+      attempts: P.attempts,
+      lastError: P.lastError,
+    })
+    .from(P)
+    .innerJoin(O, eq(O.id, P.organizationId))
+    .where(
+      and(
+        eq(P.status, "planifie"),
+        lte(P.scheduledAt, now),
+        eq(O.isDemo, false),
+        isNull(O.suspendedAt),
+        lt(P.attempts, MAX_ATTEMPTS),
+      ),
+    )
+    .orderBy(asc(P.scheduledAt))
+    .limit(50);
+  const out = { published: 0, waiting: 0, failed: 0 };
+  for (const p of due) {
+    const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
+    const wait = async (msg: string) => {
+      if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(eq(P.id, p.id));
+      out.waiting++;
+    };
+    if (!conn) {
+      await wait(AWAITING_ACCESS);
+      continue;
+    }
+    if (!p.hasImage && !p.mediaIds.length) {
+      await wait(
+        "Image pas encore dessinée : ouvrez le calendrier des réseaux sociaux sur un ordinateur ou une tablette pour la préparer.",
+      );
+      continue;
+    }
+    if (!appUrl) {
+      await wait("Adresse publique du site inconnue (APP_URL) : Meta ne peut pas lire l'image.");
+      continue;
+    }
+    const kind: PostKind = isPostKind(p.kind) ? p.kind : "post";
+    const count = p.mediaIds.length || 1;
+    const imageUrls = Array.from(
+      { length: count },
+      (_, i) => `${appUrl}/api/social/image/${p.publicToken}${i ? `?n=${i + 1}` : ""}`,
+    );
+    const external = { ...p.external };
+    const errors: string[] = [];
+    let retryable = false;
+    for (const n of p.networks as SocialNetwork[]) {
+      if (external[n]) continue;
+      try {
+        external[n] =
+          n === "instagram"
+            ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
+            : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
+      } catch (e) {
+        const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
+        if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
+        errors.push(`${n === "instagram" ? "Instagram" : "Facebook"} : ${me.message}`);
+        retryable ||= me.retryable;
+      }
+    }
+    const attempts = p.attempts + 1;
+    const allDone = p.networks.every((n) => external[n]);
+    const anyDone = p.networks.some((n) => external[n]);
+    const status: SocialStatus = allDone
+      ? "publie"
+      : retryable && attempts < MAX_ATTEMPTS
+        ? "planifie"
+        : anyDone
+          ? "partiel"
+          : "echec";
+    await dbx
+      .update(P)
+      .set({
+        external,
+        attempts,
+        status,
+        lastError: errors.join(" · ") || null,
+        publishedAt: anyDone ? now : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(P.id, p.id));
+    await writeAudit(dbx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "social.post_publish",
+      entityType: "social_post",
+      entityId: p.id,
+      after: { status, networks: Object.keys(external), errors },
+    });
+    if (allDone) out.published++;
+    else if (status !== "planifie") out.failed++;
+  }
+  return out;
+}
+
+/** Relit chez Meta les statistiques des publications des 30 derniers jours (au plus toutes les 6 heures). */
+export async function refreshSocialStats(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+): Promise<number> {
+  const rows = await dbx
+    .select({
+      id: P.id,
+      organizationId: P.organizationId,
+      establishmentId: P.establishmentId,
+      external: P.external,
+      stats: P.stats,
+    })
+    .from(P)
+    .where(
+      and(
+        inArray(P.status, ["publie", "partiel"]),
+        gte(P.publishedAt, new Date(now.getTime() - 30 * 86_400_000)),
+        sql`(${P.statsAt} IS NULL OR ${P.statsAt} < ${new Date(now.getTime() - 6 * 3_600_000)})`,
+      ),
+    )
+    .limit(50);
+  let n = 0;
+  for (const r of rows) {
+    const conn = await activeConnection(r.organizationId, r.establishmentId, dbx);
+    if (!conn) continue;
+    const stats = { ...r.stats };
+    for (const [net, ext] of Object.entries(r.external)) {
+      try {
+        stats[net] =
+          net === "instagram"
+            ? await instagramStats(conn, ext.id, fetcher)
+            : await facebookStats(conn, ext.id, fetcher);
+      } catch (e) {
+        if (!(e instanceof MetaError)) console.error("[réseaux sociaux] statistiques", r.id, e);
+      }
+    }
+    await dbx.update(P).set({ stats, statsAt: now }).where(eq(P.id, r.id));
+    n++;
+  }
+  return n;
+}
+
+/** Libellé lisible de l'origine. */
+export const sourceText = (s: string) => (SOCIAL_SOURCES as Record<string, string>)[s] ?? s;

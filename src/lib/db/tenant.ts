@@ -39,7 +39,9 @@ function nextRequest(): object | null {
   try {
     const s = workUnitAsyncStorage.getStore() as { type?: string } | undefined;
     return s && s.type === "request" ? s : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,7 +55,11 @@ export function bindTenant(orgId: string): void {
   if (!UUID.test(orgId)) return;
   const req = nextRequest();
   if (req) byRequest.set(req, { orgId });
-  try { requestScope().orgId = orgId; } catch { /* hors rendu React */ }
+  try {
+    requestScope().orgId = orgId;
+  } catch {
+    /* hors rendu React */
+  }
   bound.enterWith({ orgId });
 }
 
@@ -81,7 +87,11 @@ export function currentTenant(): string | null {
   if (req) return byRequest.get(req)?.orgId ?? null;
   const b = bound.getStore();
   if (b) return b.orgId;
-  try { return requestScope().orgId; } catch { return null; }
+  try {
+    return requestScope().orgId;
+  } catch {
+    return null;
+  }
 }
 
 /** État mémorisé sur chaque connexion du pool, pour ne changer de rôle que si nécessaire. */
@@ -94,8 +104,10 @@ export async function syncConnection(client: Queryable, orgId: string | null): P
   if ((client[STATE] ?? "") === want) return;
   delete client[STATE];
   // Un seul aller-retour (protocole simple, plusieurs instructions) ; l'identifiant est un uuid vérifié, sans guillemet possible.
-  await client.query(want
-    ? `SET ROLE altair_tenant; SELECT set_config('app.org_id', '${want}', false)`
-    : "RESET ROLE; SELECT set_config('app.org_id', '', false)");
+  await client.query(
+    want
+      ? `SET ROLE altair_tenant; SELECT set_config('app.org_id', '${want}', false)`
+      : "RESET ROLE; SELECT set_config('app.org_id', '', false)",
+  );
   client[STATE] = want;
 }

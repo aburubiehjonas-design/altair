@@ -2,24 +2,49 @@ import type { Metadata } from "next";
 import { AltairMark } from "@/components/brand/logo";
 import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
 import { statusLabel } from "@/lib/reservations/rules";
-import { publicReservationView } from "@/lib/services/reservation-self-service";
+import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { CancelForm } from "./cancel-form";
 
 export const metadata: Metadata = { title: "Ma réservation", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const frDate = (iso: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
-const frInstant = (d: Date) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(d).replace(":", " h ");
+const frDate = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+const frInstant = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Paris",
+  })
+    .format(d)
+    .replace(":", " h ");
 
 export default async function MyReservationPage({ params }: { params: Promise<{ jeton: string }> }) {
   const { jeton } = await params;
   const v = await publicReservationView(jeton);
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]"
+      />
       <div className="relative w-full max-w-md">
         {!v ? (
-          <div className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs" role="alert">Réservation introuvable : le lien est peut-être incomplet. Contactez directement le restaurant.</div>
+          <div
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
+            role="alert"
+          >
+            Réservation introuvable : le lien est peut-être incomplet. Contactez directement le restaurant.
+          </div>
         ) : (
           <>
             <div className="mb-6 text-center">
@@ -27,22 +52,44 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
               {v.address && <p className="mt-1 text-sm text-muted">{v.address}</p>}
               <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted">Votre réservation</p>
             </div>
-            <div className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6" data-my-reservation>
+            <div
+              className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6"
+              data-my-reservation
+            >
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm text-fg">
-                <dt className="text-muted">Au nom de</dt><dd className="font-medium">{v.name}</dd>
-                <dt className="text-muted">Date</dt><dd className="font-medium first-letter:uppercase">{frDate(v.day)}</dd>
-                <dt className="text-muted">Heure</dt><dd className="font-medium">{v.time.replace(":", " h ")}</dd>
-                <dt className="text-muted">Personnes</dt><dd className="font-medium">{v.covers}</dd>
-                <dt className="text-muted">Statut</dt><dd className="font-medium" data-status={v.status}>{statusLabel(v.status)}</dd>
-                {v.request && <><dt className="text-muted">Votre demande</dt><dd>{v.request}</dd></>}
+                <dt className="text-muted">Au nom de</dt>
+                <dd className="font-medium">{v.name}</dd>
+                <dt className="text-muted">Date</dt>
+                <dd className="font-medium first-letter:uppercase">{frDate(v.day)}</dd>
+                <dt className="text-muted">Heure</dt>
+                <dd className="font-medium">{v.time.replace(":", " h ")}</dd>
+                <dt className="text-muted">Personnes</dt>
+                <dd className="font-medium">{v.covers}</dd>
+                <dt className="text-muted">Statut</dt>
+                <dd className="font-medium" data-status={v.status}>
+                  {statusLabel(v.status)}
+                </dd>
+                {v.request && (
+                  <>
+                    <dt className="text-muted">Votre demande</dt>
+                    <dd>{v.request}</dd>
+                  </>
+                )}
               </dl>
-              {v.state.canCancel
-                ? <CancelForm token={jeton} deadline={frInstant(v.state.deadline)} />
-                : <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>{SELF_CANCEL_MESSAGES[v.state.reason]}</p>}
+              {v.state.canCancel ? (
+                <CancelForm token={jeton} deadline={frInstant(v.state.deadline)} />
+              ) : (
+                <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>
+                  {SELF_CANCEL_MESSAGES[v.state.reason]}
+                </p>
+              )}
             </div>
           </>
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+          <AltairMark className="h-4 w-4" />
+          Réservation gérée avec ALTAIR
+        </p>
       </div>
     </main>
   );

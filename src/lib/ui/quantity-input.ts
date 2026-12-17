@@ -20,7 +20,8 @@ export function stepValue(value: string, delta: string): string {
 
 /** Total en unités de stock d'un comptage « colis + unités » (null si rien n'est saisi ou si une saisie est invalide). */
 export function packTotal(packs: string, units: string, packSize: string | null): D | null {
-  const p = packs.trim(), u = units.trim();
+  const p = packs.trim(),
+    u = units.trim();
   if (!p && !u) return null;
   if ((p && !isNum(p)) || (u && !isNum(u))) return null;
   const fromPacks = p && packSize ? new D(normNum(p)).times(packSize) : new D(0);
@@ -30,7 +31,8 @@ export function packTotal(packs: string, units: string, packSize: string | null)
 /** Découpe une quantité en colis entiers + reste (pour reprendre un comptage enregistré). */
 export function splitPacks(quantity: string, packSize: string | null): { packs: string; units: string } {
   if (!packSize) return { packs: "", units: frNum(quantity) };
-  const q = new D(quantity), size = new D(packSize);
+  const q = new D(quantity),
+    size = new D(packSize);
   const packs = q.dividedToIntegerBy(size);
   const rest = q.minus(packs.times(size));
   return { packs: packs.isZero() ? "" : frNum(packs), units: rest.isZero() && !packs.isZero() ? "" : frNum(rest) };

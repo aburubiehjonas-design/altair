@@ -16,7 +16,8 @@ function toUTCDay(iso: string): number {
 }
 
 export function assertPeriod(p: Period): void {
-  if (toUTCDay(p.from) > toUTCDay(p.to)) throw new FinancialInputError("La date de début est postérieure à la date de fin");
+  if (toUTCDay(p.from) > toUTCDay(p.to))
+    throw new FinancialInputError("La date de début est postérieure à la date de fin");
 }
 
 /** Nombre de jours calendaires inclusifs. */

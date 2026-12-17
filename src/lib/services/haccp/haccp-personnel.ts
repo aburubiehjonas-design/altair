@@ -1,0 +1,360 @@
+/**
+ * HACCP › Personnel (v0.387, lot D) : qui est formé à l'hygiène, attestations en photo, rappels de recyclage choisis par le
+ * restaurant, et règles d'hygiène signées à l'écran par chaque salarié (tablette, téléphone ou ordinateur).
+ *
+ * Les formations restent celles du module Équipe (employee_trainings, catégorie « hygiene ») et l'attestation est rangée
+ * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
+ * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
+ */
+import { createHash } from "node:crypto";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import {
+  HYGIENE_PROOFS,
+  HYGIENE_RULES,
+  HYGIENE_RULES_VERSION,
+  hygieneProofOf,
+  hygieneRulesText,
+  personnelStatus,
+  renewalDate,
+  type StaffRow,
+} from "@/lib/haccp/personnel";
+import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
+import { todayParis } from "@/lib/web/scope";
+import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** Salarié actif de l'établissement, sinon refus (un autre établissement ou une autre organisation ne passent pas). */
+async function staffMember(ctx: AccessContext, establishmentId: string, employeeId: string, dbx: DB) {
+  if (!isUuid(employeeId)) throw new HaccpError("Choisissez le salarié.");
+  const E = schema.employees;
+  const [e] = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName })
+    .from(E)
+    .where(
+      and(
+        eq(E.id, employeeId),
+        eq(E.organizationId, ctx.organizationId),
+        eq(E.establishmentId, establishmentId),
+        isNull(E.archivedAt),
+      ),
+    );
+  if (!e) throw new HaccpError("Ce salarié ne fait pas partie de l'équipe de cet établissement.");
+  return e;
+}
+
+/** Tableau du personnel d'un établissement : formation hygiène (la plus récente), attestation, signature des règles. */
+export async function personnelBoard(
+  ctx: AccessContext,
+  establishmentId: string,
+  today = todayParis(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.employees,
+    T = schema.employeeTrainings,
+    S = schema.hygieneRuleSignatures;
+  const staff = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
+    .from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
+    .orderBy(E.lastName, E.firstName);
+  const ids = staff.map((s) => s.id);
+  const [trainings, signatures] = ids.length
+    ? await Promise.all([
+        dbx
+          .select({
+            id: T.id,
+            employeeId: T.employeeId,
+            title: T.title,
+            doneOn: T.doneOn,
+            validUntil: T.validUntil,
+            fileId: T.fileId,
+          })
+          .from(T)
+          .where(
+            and(
+              eq(T.organizationId, ctx.organizationId),
+              inArray(T.employeeId, ids),
+              eq(T.category, "hygiene"),
+              eq(T.status, "realisee"),
+            ),
+          )
+          .orderBy(desc(T.doneOn), desc(T.createdAt)),
+        dbx
+          .select({ employeeId: S.employeeId, version: S.rulesVersion, signedAt: S.signedAt })
+          .from(S)
+          .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
+          .orderBy(desc(S.signedAt)),
+      ])
+    : [[], []];
+  // La formation la plus récente compte ; une attestation déposée sur une plus ancienne reste une preuve.
+  const lastTraining = new Map<string, (typeof trainings)[number]>(),
+    anyFile = new Set<string>();
+  for (const t of trainings) {
+    if (!lastTraining.has(t.employeeId)) lastTraining.set(t.employeeId, t);
+    if (t.fileId) anyFile.add(t.employeeId);
+  }
+  const lastSignature = new Map<string, (typeof signatures)[number]>();
+  for (const s of signatures) if (!lastSignature.has(s.employeeId)) lastSignature.set(s.employeeId, s);
+  const rows: (StaffRow & { training: (StaffRow["training"] & { fileTrainingId: string | null }) | null })[] =
+    staff.map((s) => {
+      const t = lastTraining.get(s.id),
+        sig = lastSignature.get(s.id);
+      const withFile = trainings.find((x) => x.employeeId === s.id && x.fileId);
+      return {
+        employeeId: s.id,
+        name: `${s.firstName} ${s.lastName}`.trim(),
+        team: s.team,
+        training: t
+          ? {
+              id: t.id,
+              title: t.title,
+              doneOn: t.doneOn,
+              validUntil: t.validUntil,
+              hasFile: anyFile.has(s.id),
+              fileTrainingId: withFile?.id ?? null,
+            }
+          : null,
+        signedAt: sig?.signedAt ?? null,
+        signedVersion: sig?.version ?? null,
+      };
+    });
+  return { rows, status: personnelStatus(rows, today), version: HYGIENE_RULES_VERSION };
+}
+
+const proofSchema = z.object({
+  establishmentId: z.string().uuid("Établissement invalide"),
+  employeeId: z.string().min(1, "Choisissez le salarié"),
+  proof: z.enum(HYGIENE_PROOFS.map((p) => p.code) as [string, ...string[]]).default("formation_14h"),
+  provider: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  doneOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'attestation obligatoire"),
+  /** Rappel de recyclage en années (0 = aucun) ou date choisie. */
+  renewYears: z.coerce.number().int().min(0).max(10).default(0),
+  renewOn: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => v || null)
+    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de rappel invalide"),
+});
+
+/**
+ * Attestation de formation hygiène (ou dispense) d'un salarié, avec sa photo : enregistrée comme formation « Hygiène
+ * alimentaire » du module Équipe, la photo rangée dans ses documents (catégorie « Attestation de formation »).
+ */
+export async function addHygieneProof(
+  ctx: AccessContext,
+  input: z.input<typeof proofSchema>,
+  file: { fileName: string; bytes: Uint8Array } | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  const d = proofSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const e = await staffMember(ctx, d.establishmentId, d.employeeId, dbx);
+  if (d.doneOn > todayParis()) throw new HaccpError("La date de l'attestation est dans le futur.");
+  const validUntil = d.renewOn ?? renewalDate(d.doneOn, d.renewYears);
+  if (validUntil && validUntil <= d.doneOn)
+    throw new HaccpError("Le rappel doit tomber après la date de l'attestation.");
+  const p = hygieneProofOf(d.proof);
+  let mime: string | null = null;
+  if (file && file.bytes.length) {
+    if (file.bytes.length > MAX_FILE_BYTES) throw new HaccpError("Photo trop lourde : 5 Mo au maximum.");
+    mime = sniffMime(file.bytes);
+    if (!mime) throw new HaccpError("Format accepté : photo (JPEG, PNG, WebP) ou PDF.");
+  }
+  return dbx.transaction(async (tx) => {
+    let fileId: string | null = null;
+    if (file && mime) {
+      const fileName = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "attestation";
+      const [f] = await tx
+        .insert(schema.employeeFiles)
+        .values({
+          organizationId: ctx.organizationId,
+          employeeId: e.id,
+          category: "formation",
+          title: `Attestation : ${p.title}`.slice(0, 120),
+          fileName,
+          mime,
+          size: file.bytes.length,
+          data: Buffer.from(file.bytes),
+          sha256: createHash("sha256").update(file.bytes).digest("hex"),
+          visibleToEmployee: true,
+          uploadedBy: ctx.userId,
+        })
+        .returning({ id: schema.employeeFiles.id });
+      fileId = f!.id;
+    }
+    const [row] = await tx
+      .insert(schema.employeeTrainings)
+      .values({
+        organizationId: ctx.organizationId,
+        employeeId: e.id,
+        title: p.title,
+        category: "hygiene",
+        provider: d.provider,
+        status: "realisee",
+        doneOn: d.doneOn,
+        validUntil,
+        hours: p.hours,
+        fileId,
+        createdBy: ctx.userId,
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp.hygiene_training.create",
+      entityType: "employee_training",
+      entityId: row!.id,
+      establishmentId: d.establishmentId,
+      after: { employeeId: e.id, proof: d.proof, doneOn: d.doneOn, validUntil, provider: d.provider, fileId },
+    });
+    return row!;
+  });
+}
+
+/** Fixe ou retire le rappel de recyclage d'une formation hygiène (choix du restaurant, aucune durée légale). */
+export async function setHygieneRenewal(
+  ctx: AccessContext,
+  establishmentId: string,
+  trainingId: string,
+  validUntil: string | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.");
+  if (validUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) throw new HaccpError("Date de rappel invalide.");
+  const T = schema.employeeTrainings,
+    E = schema.employees;
+  const [t] = await dbx
+    .select({ id: T.id, doneOn: T.doneOn, validUntil: T.validUntil })
+    .from(T)
+    .innerJoin(E, eq(E.id, T.employeeId))
+    .where(
+      and(
+        eq(T.id, trainingId),
+        eq(T.organizationId, ctx.organizationId),
+        eq(T.category, "hygiene"),
+        eq(E.establishmentId, establishmentId),
+      ),
+    );
+  if (!t) throw new HaccpError("Formation introuvable.");
+  if (validUntil && t.doneOn && validUntil <= t.doneOn)
+    throw new HaccpError("Le rappel doit tomber après la date de l'attestation.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(T).set({ validUntil, updatedAt: new Date() }).where(eq(T.id, t.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp.hygiene_training.renewal",
+      entityType: "employee_training",
+      entityId: t.id,
+      establishmentId,
+      before: { validUntil: t.validUntil },
+      after: { validUntil },
+    });
+  });
+}
+
+/**
+ * Le salarié lit les règles d'hygiène et signe au doigt sur l'appareil (tablette HACCP comprise). Le texte signé est
+ * gardé avec la signature, l'appareil et l'heure : une preuve qui ne bouge pas si les règles changent ensuite.
+ */
+export async function signHygieneRules(
+  ctx: AccessContext,
+  input: { establishmentId: string; employeeId: string; drawing: string; agreed: boolean },
+  meta: { ip?: string | null; userAgent?: string | null } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, input.establishmentId, dbx);
+  const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx);
+  if (!input.agreed) throw new HaccpError("Cochez « J'ai lu et je m'engage à respecter ces règles ».");
+  let png: Uint8Array | null;
+  try {
+    png = parseDrawnSignature(input.drawing);
+  } catch (err) {
+    if (err instanceof DrawnSignatureError) throw new HaccpError(err.message);
+    throw err;
+  }
+  if (!png) throw new HaccpError("Signez dans le cadre avec le doigt.");
+  const ip = meta.ip?.slice(0, 64) ?? null,
+    userAgent = meta.userAgent?.slice(0, 300) ?? null;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.hygieneRuleSignatures)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: input.establishmentId,
+        employeeId: e.id,
+        rulesVersion: HYGIENE_RULES_VERSION,
+        rulesText: hygieneRulesText(HYGIENE_RULES),
+        signaturePng: Buffer.from(png!),
+        userId: ctx.userId,
+        ip,
+        userAgent,
+      })
+      .returning({ id: schema.hygieneRuleSignatures.id, signedAt: schema.hygieneRuleSignatures.signedAt });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp.hygiene_rules.sign",
+      entityType: "employee",
+      entityId: e.id,
+      establishmentId: input.establishmentId,
+      ip,
+      after: { version: HYGIENE_RULES_VERSION, signatureId: row!.id, userAgent },
+    });
+    return { ...row!, name: `${e.firstName} ${e.lastName}`.trim() };
+  });
+}
+
+/** Attestation d'une formation hygiène (photo ou PDF), lisible par qui voit l'HACCP de l'établissement. */
+export async function hygieneProofFile(ctx: AccessContext, trainingId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(trainingId)) return null;
+  const T = schema.employeeTrainings,
+    E = schema.employees,
+    F = schema.employeeFiles;
+  const [r] = await dbx
+    .select({ establishmentId: E.establishmentId, mime: F.mime, data: F.data, fileName: F.fileName })
+    .from(T)
+    .innerJoin(E, eq(E.id, T.employeeId))
+    .innerJoin(F, eq(F.id, T.fileId))
+    .where(and(eq(T.id, trainingId), eq(T.organizationId, ctx.organizationId), eq(T.category, "hygiene")));
+  if (!r) return null;
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return { mime: r.mime, data: r.data, fileName: r.fileName };
+}
+
+/** Signature tracée (PNG) de la dernière signature des règles d'un salarié, pour la montrer au contrôleur. */
+export async function hygieneSignatureImage(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(employeeId)) return null;
+  const S = schema.hygieneRuleSignatures;
+  const [r] = await dbx
+    .select({ png: S.signaturePng, establishmentId: S.establishmentId })
+    .from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, employeeId)))
+    .orderBy(desc(S.signedAt))
+    .limit(1);
+  if (!r) return null;
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return r.png;
+}

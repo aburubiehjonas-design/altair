@@ -1,0 +1,682 @@
+/**
+ * Marketing › Groupes : réservations de groupe apportées par le Club des restaurants.
+ *
+ * - Lecture du compte du restaurant sur le site du Club toutes les 15 minutes (planificateur), au nom de la personne qui
+ *   l'a relié. Lecture seule : la validation « OK » sous 48 h reste sur le site du Club (ALTAIR la signale).
+ * - Rapprochement par la référence du Club (index unique) : une nouvelle lecture met à jour le groupe et note ce qui a
+ *   changé (historique) ; une annulation chez le Club annule le groupe dans ALTAIR (jamais supprimé).
+ * - Tarifs confidentiels : prix, TVA et totaux renvoyés seulement avec reservations.manage.
+ * - Planning RH : couverts de groupe de chaque jour (team.view suffit, sans aucun prix).
+ */
+import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import {
+  CLUB_PROVIDER,
+  CLUB_SYNC_MINUTES,
+  ClubReadError,
+  clubReader,
+  clubUnavailableReason,
+  type ClubReader,
+} from "@/lib/integrations/club-groupes";
+import {
+  clubGroupSchema,
+  coversByDay,
+  planGroup,
+  type ClubGroup,
+  type ClubGroupInput,
+  type FieldChange,
+} from "@/lib/groups/club";
+import { Money } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+
+export class GroupBookingError extends Error {}
+export type GroupOrigin = "compte" | "pdf";
+
+const G = schema.groupBookings;
+const GC = schema.groupBookingChanges;
+const IC = schema.integrationConnections;
+type Row = typeof G.$inferSelect;
+
+const money4 = (v: string | null) => (v === null ? null : Money.of(v).toStorage());
+const money2 = (v: string | null) => (v === null ? null : Money.of(v).round().toFixed());
+
+/** Ligne enregistrée → format pivot (pour comparer avec une nouvelle lecture). */
+function toPivot(r: Row): ClubGroup {
+  return clubGroupSchema.parse({
+    externalRef: r.externalRef,
+    day: r.day,
+    time: r.time,
+    service: r.service,
+    state: r.state,
+    toValidate: r.toValidate,
+    pax: r.pax,
+    freePax: r.freePax,
+    childPax: r.childPax,
+    childFreePax: r.childFreePax,
+    agency: r.agency,
+    groupName: r.groupName,
+    nationality: r.nationality,
+    menuTitle: r.menuTitle,
+    menu: r.menu,
+    pricePerPax: money2(r.pricePerPax),
+    childPrice: money2(r.childPrice),
+    vat10PerPax: money2(r.vat10PerPax),
+    vat20PerPax: money2(r.vat20PerPax),
+    divers10: money2(r.divers10),
+    divers20: money2(r.divers20),
+    totalTtc: money2(r.totalTtc),
+    arrivals: r.arrivals,
+    info: r.info,
+    billing: r.billing,
+    sourceUpdatedOn: r.sourceUpdatedOn,
+    changeNote: r.changeNote,
+  });
+}
+
+function columns(g: ClubGroup) {
+  return {
+    day: g.day,
+    time: g.time,
+    service: g.service,
+    state: g.state,
+    toValidate: g.toValidate,
+    pax: g.pax,
+    freePax: g.freePax,
+    childPax: g.childPax,
+    childFreePax: g.childFreePax,
+    agency: g.agency,
+    groupName: g.groupName,
+    nationality: g.nationality,
+    menuTitle: g.menuTitle,
+    menu: g.menu,
+    pricePerPax: money4(g.pricePerPax),
+    childPrice: money4(g.childPrice),
+    vat10PerPax: money4(g.vat10PerPax),
+    vat20PerPax: money4(g.vat20PerPax),
+    divers10: money4(g.divers10),
+    divers20: money4(g.divers20),
+    totalTtc: money4(g.totalTtc),
+    arrivals: g.arrivals,
+    info: g.info,
+    billing: g.billing,
+    sourceUpdatedOn: g.sourceUpdatedOn,
+    changeNote: g.changeNote,
+  };
+}
+
+export interface GroupApplySummary {
+  created: number;
+  updated: number;
+  cancelled: number;
+  unchanged: number;
+  skipped: { ref: string; reason: string }[];
+}
+
+/**
+ * Verse une lecture du Club (compte ou fiche PDF) dans ALTAIR. Idempotent : relire la même chose ne change rien.
+ * Les fiches PDF éventuelles sont rangées sur le groupe de même référence.
+ */
+export async function applyClubGroups(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { groups: ClubGroupInput[]; pdfs?: { externalRef: string; name: string; bytes: Uint8Array }[] },
+  origin: GroupOrigin,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<GroupApplySummary> {
+  assertPermission(ctx, "reservations.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const out: GroupApplySummary = { created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: [] };
+  for (const raw of input.groups) {
+    const p = clubGroupSchema.safeParse(raw);
+    if (!p.success) {
+      out.skipped.push({
+        ref: String((raw as { externalRef?: unknown }).externalRef ?? "?"),
+        reason: [...new Set(p.error.issues.map((i) => i.message))].join(", "),
+      });
+      continue;
+    }
+    const g = p.data;
+    await dbx.transaction(async (tx) => {
+      const [ex] = await tx
+        .select()
+        .from(G)
+        .where(
+          and(
+            eq(G.organizationId, ctx.organizationId),
+            eq(G.establishmentId, establishmentId),
+            eq(G.source, CLUB_PROVIDER),
+            eq(G.externalRef, g.externalRef),
+          ),
+        )
+        .for("update");
+      const plan = planGroup(ex ? toPivot(ex) : null, g);
+      if (plan.kind === "unchanged") {
+        await tx.update(G).set({ lastSeenAt: now }).where(eq(G.id, ex!.id));
+        out.unchanged++;
+        return;
+      }
+      if (plan.kind === "create") {
+        const [row] = await tx
+          .insert(G)
+          .values({
+            organizationId: ctx.organizationId,
+            establishmentId,
+            source: CLUB_PROVIDER,
+            externalRef: g.externalRef,
+            origin,
+            ...columns(g),
+            cancelledAt: g.state === "annulee" ? now : null,
+            lastSeenAt: now,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: G.id });
+        await tx.insert(GC).values({
+          organizationId: ctx.organizationId,
+          groupBookingId: row!.id,
+          kind: "creation",
+          origin,
+          note: g.changeNote,
+          createdAt: now,
+        });
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "group_booking.create",
+          entityType: "group_booking",
+          entityId: row!.id,
+          establishmentId,
+          after: { ref: g.externalRef, day: g.day, pax: g.pax, origin },
+        });
+        out.created++;
+        return;
+      }
+      const changes: FieldChange[] = plan.kind === "cancel" ? [] : plan.changes;
+      const kind = plan.kind === "cancel" ? "annulation" : plan.kind === "restore" ? "reprise" : "modification";
+      await tx
+        .update(G)
+        .set({
+          ...columns(g),
+          origin,
+          unseen: true,
+          lastSeenAt: now,
+          updatedAt: now,
+          cancelledAt: g.state === "annulee" ? (ex!.cancelledAt ?? now) : null,
+        })
+        .where(eq(G.id, ex!.id));
+      await tx.insert(GC).values({
+        organizationId: ctx.organizationId,
+        groupBookingId: ex!.id,
+        kind,
+        changes,
+        origin,
+        note: g.changeNote,
+        createdAt: now,
+      });
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: `group_booking.${plan.kind}`,
+        entityType: "group_booking",
+        entityId: ex!.id,
+        establishmentId,
+        before: { day: ex!.day, pax: ex!.pax, state: ex!.state },
+        after: { day: g.day, pax: g.pax, state: g.state, fields: changes.map((c) => c.field), origin },
+      });
+      if (plan.kind === "cancel") out.cancelled++;
+      else out.updated++;
+    });
+  }
+  for (const f of input.pdfs ?? []) {
+    if (f.bytes.byteLength > 5 * 1024 * 1024) continue;
+    await dbx
+      .update(G)
+      .set({ pdf: Buffer.from(f.bytes), pdfName: f.name.slice(0, 200) })
+      .where(
+        and(
+          eq(G.organizationId, ctx.organizationId),
+          eq(G.establishmentId, establishmentId),
+          eq(G.source, CLUB_PROVIDER),
+          eq(G.externalRef, f.externalRef),
+        ),
+      );
+  }
+  return out;
+}
+
+export interface GroupListItem {
+  id: string;
+  externalRef: string;
+  day: string;
+  time: string;
+  service: string;
+  state: ClubGroup["state"];
+  toValidate: boolean;
+  pax: number;
+  freePax: number;
+  childPax: number;
+  agency: string;
+  groupName: string;
+  menuTitle: string | null;
+  totalTtc: string | null;
+  unseen: boolean;
+  lastChange: string | null;
+  hasPdf: boolean;
+  cancelledAt: Date | null;
+}
+
+/** Groupes à venir (et annulés des 30 derniers jours de mise à jour) d'un établissement. Totaux seulement avec reservations.manage. */
+export async function listGroupBookings(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string = todayParis(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const prices = hasPermission(ctx, "reservations.manage");
+  const rows = await dbx
+    .select({
+      id: G.id,
+      externalRef: G.externalRef,
+      day: G.day,
+      time: G.time,
+      service: G.service,
+      state: G.state,
+      toValidate: G.toValidate,
+      pax: G.pax,
+      freePax: G.freePax,
+      childPax: G.childPax,
+      agency: G.agency,
+      groupName: G.groupName,
+      menuTitle: G.menuTitle,
+      totalTtc: G.totalTtc,
+      unseen: G.unseen,
+      cancelledAt: G.cancelledAt,
+      hasPdf: sql<boolean>`${G.pdf} is not null`,
+      lastChange: sql<
+        string | null
+      >`(select c.kind from group_booking_changes c where c.group_booking_id = "group_bookings"."id" order by c.created_at desc limit 1)`,
+    })
+    .from(G)
+    .where(and(eq(G.organizationId, ctx.organizationId), eq(G.establishmentId, establishmentId), gte(G.day, today)))
+    .orderBy(asc(G.day), asc(G.time));
+  const items: GroupListItem[] = rows.map((r) => ({
+    ...r,
+    state: r.state as ClubGroup["state"],
+    totalTtc: prices ? money2(r.totalTtc) : null,
+  }));
+  const live = items.filter((i) => i.state !== "annulee");
+  return {
+    items,
+    prices,
+    stats: {
+      groups: live.length,
+      pax: live.reduce((a, i) => a + i.pax + i.childPax, 0),
+      toValidate: live.filter((i) => i.toValidate).length,
+      unseen: items.filter((i) => i.unseen).length,
+      total: prices
+        ? Money.sum(live.filter((i) => i.totalTtc !== null).map((i) => Money.of(i.totalTtc!)))
+            .round()
+            .toFixed()
+        : null,
+      totalComplete: live.every((i) => i.totalTtc !== null),
+    },
+  };
+}
+
+/** Fiche d'un groupe et son historique ; l'ouvrir efface la pastille « nouveau / modifié ». */
+export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  const [r] = await dbx
+    .select()
+    .from(G)
+    .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
+  if (!r) throw new GroupBookingError("Groupe introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  const prices = hasPermission(ctx, "reservations.manage");
+  const changes = await dbx
+    .select()
+    .from(GC)
+    .where(and(eq(GC.organizationId, ctx.organizationId), eq(GC.groupBookingId, id)))
+    .orderBy(desc(GC.createdAt))
+    .limit(50);
+  if (r.unseen) await dbx.update(G).set({ unseen: false }).where(eq(G.id, id));
+  const g = toPivot(r);
+  const hidden = ["pricePerPax", "childPrice", "vat10PerPax", "vat20PerPax", "divers10", "divers20", "totalTtc"];
+  return {
+    id: r.id,
+    establishmentId: r.establishmentId,
+    origin: r.origin as GroupOrigin,
+    hasPdf: !!r.pdf,
+    pdfName: r.pdfName,
+    cancelledAt: r.cancelledAt,
+    updatedAt: r.updatedAt,
+    prices,
+    group: prices
+      ? g
+      : {
+          ...g,
+          pricePerPax: null,
+          childPrice: null,
+          vat10PerPax: null,
+          vat20PerPax: null,
+          divers10: null,
+          divers20: null,
+          totalTtc: null,
+        },
+    changes: changes.map((c) => ({
+      kind: c.kind,
+      at: c.createdAt,
+      note: c.note,
+      origin: c.origin,
+      changes: prices ? c.changes : c.changes.filter((x) => !hidden.includes(x.field)),
+    })),
+  };
+}
+
+/** Fiche PDF d'origine (tarifs confidentiels : reservations.manage). */
+export async function groupBookingPdf(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const [r] = await dbx
+    .select({ pdf: G.pdf, name: G.pdfName, est: G.establishmentId })
+    .from(G)
+    .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
+  if (!r?.pdf) throw new GroupBookingError("Fiche PDF absente.");
+  await requireEstablishment(ctx, r.est, dbx);
+  return { bytes: r.pdf, name: r.name ?? "fiche-groupe.pdf" };
+}
+
+/** Couverts de groupe de chaque jour pour le planning RH (aucun prix). */
+export async function groupCoversForPlanning(
+  ctx: AccessContext,
+  establishmentId: string,
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx
+    .select({
+      day: G.day,
+      service: G.service,
+      pax: G.pax,
+      childPax: G.childPax,
+      state: G.state,
+      time: G.time,
+      groupName: G.groupName,
+      agency: G.agency,
+    })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, ctx.organizationId),
+        eq(G.establishmentId, establishmentId),
+        gte(G.day, from),
+        lte(G.day, to),
+        ne(G.state, "annulee"),
+      ),
+    )
+    .orderBy(asc(G.day), asc(G.time));
+  const byDay = coversByDay(
+    rows.map((r) => ({ ...r, service: r.service as ClubGroup["service"], state: r.state as ClubGroup["state"] })),
+  );
+  const detail = new Map<string, string[]>();
+  for (const r of rows)
+    detail.set(r.day, [
+      ...(detail.get(r.day) ?? []),
+      `${r.time.replace(":", "h")} · ${r.pax + r.childPax} pers. · ${[r.agency, r.groupName].filter(Boolean).join(" ")}`,
+    ]);
+  return { byDay, detail };
+}
+
+/* ── Compte du Club ── */
+
+async function connectionOf(dbx: DB, organizationId: string, establishmentId: string) {
+  const [c] = await dbx
+    .select()
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.establishmentId, establishmentId),
+        eq(IC.provider, CLUB_PROVIDER),
+      ),
+    );
+  return c ?? null;
+}
+
+/** État du compte du Club relié (jamais l'identifiant ni le mot de passe). */
+export async function getClubConnection(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await connectionOf(dbx, ctx.organizationId, establishmentId);
+  return {
+    unavailable: clubUnavailableReason(),
+    connected: c?.status === "connected",
+    hasSecret: !!c?.secretEnc,
+    lastSyncAt: c?.lastSyncAt ?? null,
+    lastError: c?.lastError ?? null,
+  };
+}
+
+/** Relie le compte du Club : identifiant et mot de passe saisis par le restaurant, chiffrés, puis première lecture. */
+export async function connectClub(
+  ctx: AccessContext,
+  establishmentId: string,
+  creds: { login: string; password: string },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  reader?: ClubReader,
+) {
+  assertPermission(ctx, "reservations.settings");
+  assertPermission(ctx, "reservations.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const reason = clubUnavailableReason();
+  if (reason) throw new GroupBookingError(reason);
+  const login = creds.login.trim(),
+    password = creds.password;
+  if (!login || !password)
+    throw new GroupBookingError("Saisissez l'identifiant et le mot de passe de votre compte du Club.");
+  if (login.length > 200 || password.length > 200)
+    throw new GroupBookingError("Identifiant ou mot de passe trop long.");
+  if (!encryptionAvailable())
+    throw new GroupBookingError("Chiffrement indisponible sur ce serveur : rien n'a été enregistré.");
+  const secretEnc = seal(JSON.stringify({ login, password }));
+  const cfg = { connectedBy: ctx.userId };
+  await dbx.transaction(async (tx) => {
+    const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId);
+    if (c)
+      await tx
+        .update(IC)
+        .set({
+          status: "connected",
+          secretEnc,
+          lastError: null,
+          publicConfig: cfg,
+          consecutiveFailures: 0,
+          nextSyncAt: null,
+          autoSync: true,
+        })
+        .where(eq(IC.id, c.id));
+    else
+      await tx.insert(IC).values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        provider: CLUB_PROVIDER,
+        status: "connected",
+        secretEnc,
+        publicConfig: cfg,
+        autoSync: true,
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "integration.club_groupes.connect",
+      entityType: "establishment",
+      entityId: establishmentId,
+    });
+  });
+  return syncClub(ctx, establishmentId, now, dbx, reader, "manual");
+}
+
+/** Arrête la lecture et efface l'identifiant. Les groupes déjà reçus restent (ce sont ceux du restaurant). */
+export async function disconnectClub(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(IC)
+      .set({ status: "disabled", secretEnc: null, lastError: null, autoSync: false })
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.establishmentId, establishmentId),
+          eq(IC.provider, CLUB_PROVIDER),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "integration.club_groupes.disconnect",
+      entityType: "establishment",
+      entityId: establishmentId,
+    });
+  });
+}
+
+/** Une lecture du compte du Club. L'erreur est gardée sur la connexion (affichée), jamais le mot de passe. */
+export async function syncClub(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  reader?: ClubReader,
+  trigger: "manual" | "auto" = "manual",
+) {
+  assertPermission(ctx, "reservations.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await connectionOf(dbx, ctx.organizationId, establishmentId);
+  if (!c?.secretEnc || c.status === "disabled") throw new GroupBookingError("Compte du Club non relié.");
+  const startedAt = new Date();
+  try {
+    const creds = JSON.parse(open(c.secretEnc)) as { login: string; password: string };
+    // Fiche PDF relue seulement pour un groupe nouveau, sans fiche, ou mis à jour par le Club depuis la dernière lecture.
+    const known = new Map(
+      (
+        await dbx
+          .select({ ref: G.externalRef, on: G.sourceUpdatedOn, pdf: sql<boolean>`${G.pdf} is not null` })
+          .from(G)
+          .where(
+            and(
+              eq(G.organizationId, ctx.organizationId),
+              eq(G.establishmentId, establishmentId),
+              eq(G.source, CLUB_PROVIDER),
+            ),
+          )
+      ).map((r) => [r.ref, r]),
+    );
+    const r =
+      reader ??
+      clubReader(process.env, {
+        wantPdf: (ref, on) => {
+          const k = known.get(ref);
+          return !k || !k.pdf || (on !== null && k.on !== on);
+        },
+      });
+    const read = await r.read(creds);
+    const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
+    s.skipped.push(...(read.skipped ?? []));
+    await dbx.update(IC).set({ status: "connected", lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+    await recordSyncRun(dbx, c, {
+      trigger,
+      outcome: "success",
+      startedAt,
+      userId: ctx.userId,
+      counts: { créés: s.created, modifiés: s.updated, annulés: s.cancelled, écartés: s.skipped.length },
+    });
+    return s;
+  } catch (e) {
+    const msg =
+      e instanceof ClubReadError || e instanceof GroupBookingError
+        ? e.message
+        : "Lecture du site du Club impossible pour le moment.";
+    if (!(e instanceof ClubReadError)) console.error("[groupes du Club]", e instanceof Error ? e.message : e);
+    await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
+    await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
+    throw new GroupBookingError(msg);
+  }
+}
+
+/** Passe du planificateur : chaque compte du Club relié, au plus toutes les 15 minutes, au nom de la personne qui l'a relié. */
+export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, reader?: ClubReader) {
+  if (clubUnavailableReason()) return { accounts: 0, changed: 0 };
+  const conns = await dbx
+    .select()
+    .from(IC)
+    .where(and(eq(IC.provider, CLUB_PROVIDER), eq(IC.status, "connected"), eq(IC.autoSync, true)));
+  let changed = 0,
+    accounts = 0;
+  for (const c of conns) {
+    const by = (c.publicConfig as { connectedBy?: string }).connectedBy;
+    if (!c.establishmentId || !by || !c.secretEnc) continue;
+    if (retryPending(c, now)) continue;
+    if (c.lastSyncAt && now.getTime() - c.lastSyncAt.getTime() < (CLUB_SYNC_MINUTES - 1) * 60_000) continue;
+    const [m] = await dbx
+      .select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(
+        and(
+          eq(schema.memberships.userId, by),
+          eq(schema.memberships.organizationId, c.organizationId),
+          sql`${schema.users.disabledAt} is null`,
+        ),
+      );
+    let allowed = !!m && hasPermission(m.role, "reservations.manage");
+    if (allowed && !m!.all) {
+      const [scoped] = await dbx
+        .select({ id: schema.membershipEstablishments.membershipId })
+        .from(schema.membershipEstablishments)
+        .where(
+          and(
+            eq(schema.membershipEstablishments.membershipId, m!.id),
+            eq(schema.membershipEstablishments.establishmentId, c.establishmentId),
+          ),
+        );
+      allowed = !!scoped;
+    }
+    if (!allowed) {
+      await dbx
+        .update(IC)
+        .set({
+          status: "error",
+          lastError:
+            "La personne qui a relié le compte du Club n'a plus accès aux réservations de cet établissement : reliez-le de nouveau.",
+        })
+        .where(eq(IC.id, c.id));
+      continue;
+    }
+    const ctx: AccessContext = {
+      userId: by,
+      organizationId: c.organizationId,
+      role: m!.role,
+      establishmentIds: [c.establishmentId],
+    };
+    accounts++;
+    try {
+      const s = await syncClub(ctx, c.establishmentId, now, dbx, reader, "auto");
+      changed += s.created + s.updated + s.cancelled;
+    } catch (e) {
+      if (!(e instanceof GroupBookingError)) console.error("[groupes du Club]", e);
+    }
+  }
+  return { accounts, changed };
+}

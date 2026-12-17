@@ -49,22 +49,36 @@ export const isNativeEndpoint = (endpoint: string) => endpoint.startsWith("fcm:"
 const fromB64 = (v: string | undefined) => {
   const s = (v ?? "").trim();
   if (!s) return null;
-  try { return Buffer.from(s, "base64").toString("utf8"); } catch { return null; }
+  try {
+    return Buffer.from(s, "base64").toString("utf8");
+  } catch {
+    return null;
+  }
 };
 
-interface ServiceAccount { project_id: string; client_email: string; private_key: string; token_uri?: string }
+interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
 function fcmAccount(): ServiceAccount | null {
   const raw = fromB64(process.env.ALTAIR_FCM_SERVICE_ACCOUNT);
   if (!raw) return null;
   try {
     const j = JSON.parse(raw) as Partial<ServiceAccount>;
     return j.project_id && j.client_email && j.private_key ? (j as ServiceAccount) : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 function apnsKey(): { p8: string; keyId: string; teamId: string } | null {
   const p8 = fromB64(process.env.ALTAIR_APNS_KEY_P8);
-  const keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(), teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
-  return p8?.includes("PRIVATE KEY") && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId) ? { p8, keyId, teamId } : null;
+  const keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(),
+    teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
+  return p8?.includes("PRIVATE KEY") && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId)
+    ? { p8, keyId, teamId }
+    : null;
 }
 
 /** Plateformes dont les clés d'envoi sont présentes sur ce serveur. */
@@ -88,8 +102,13 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
   const data = `${b64url({ alg: "RS256", typ: "JWT" })}.${b64url({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud, iat: now, exp: now + 3600 })}`;
   const sig = createSign("RSA-SHA256").update(data).sign(sa.private_key).toString("base64url");
   const r = await fetch(aud, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(15_000),
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${data}.${sig}` }),
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    signal: AbortSignal.timeout(15_000),
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${data}.${sig}`,
+    }),
   });
   const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
   if (!r.ok || !j.access_token) throw new Error(`Firebase : connexion refusée (${r.status})`);
@@ -99,22 +118,34 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
 
 async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome> {
   const sa = fcmAccount();
-  if (!sa) return { ok: false, gone: false, error: "Notifications Android non configurées sur le serveur (clé Firebase absente)." };
+  if (!sa)
+    return {
+      ok: false,
+      gone: false,
+      error: "Notifications Android non configurées sur le serveur (clé Firebase absente).",
+    };
   const access = await fcmAccessToken(sa);
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
-    method: "POST", headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({ message: {
-      token,
-      notification: { title: payload.title, body: payload.body },
-      data: payload.href ? { href: payload.href } : {},
-      android: { priority: "high", ttl: "86400s", notification: payload.tag ? { tag: payload.tag } : {} },
-    } }),
+    method: "POST",
+    headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      message: {
+        token,
+        notification: { title: payload.title, body: payload.body },
+        data: payload.href ? { href: payload.href } : {},
+        android: { priority: "high", ttl: "86400s", notification: payload.tag ? { tag: payload.tag } : {} },
+      },
+    }),
   });
   if (r.ok) return { ok: true };
-  const j = (await r.json().catch(() => ({}))) as { error?: { status?: string; message?: string; details?: { errorCode?: string }[] } };
+  const j = (await r.json().catch(() => ({}))) as {
+    error?: { status?: string; message?: string; details?: { errorCode?: string }[] };
+  };
   const code = j.error?.details?.find((d) => d.errorCode)?.errorCode ?? j.error?.status ?? "";
   // Jeton périmé (application désinstallée, notifications coupées) : l'appareil est retiré.
-  if (r.status === 404 || code === "UNREGISTERED") return { ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." };
+  if (r.status === 404 || code === "UNREGISTERED")
+    return { ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." };
   if (r.status === 401) fcmToken = null;
   return { ok: false, gone: false, error: short(`Firebase : erreur ${r.status}${code ? ` ${code}` : ""}`) };
 }
@@ -129,7 +160,10 @@ function apnsToken(k: { p8: string; keyId: string; teamId: string }): string {
   // Apple : jeton renouvelé entre 20 et 60 minutes.
   if (apnsJwt && now - apnsJwt.at < 40 * 60) return apnsJwt.value;
   const data = `${b64url({ alg: "ES256", kid: k.keyId })}.${b64url({ iss: k.teamId, iat: now })}`;
-  const sig = signData("sha256", Buffer.from(data), { key: createPrivateKey(k.p8), dsaEncoding: "ieee-p1363" }).toString("base64url");
+  const sig = signData("sha256", Buffer.from(data), {
+    key: createPrivateKey(k.p8),
+    dsaEncoding: "ieee-p1363",
+  }).toString("base64url");
   apnsJwt = { value: `${data}.${sig}`, at: now };
   return apnsJwt.value;
 }
@@ -137,8 +171,12 @@ function apnsToken(k: { p8: string; keyId: string; teamId: string }): string {
 function apnsClient(): ClientHttp2Session {
   if (apnsSession && !apnsSession.closed && !apnsSession.destroyed) return apnsSession;
   const s = connect("https://api.push.apple.com");
-  s.on("error", () => { if (apnsSession === s) apnsSession = null; });
-  s.on("close", () => { if (apnsSession === s) apnsSession = null; });
+  s.on("error", () => {
+    if (apnsSession === s) apnsSession = null;
+  });
+  s.on("close", () => {
+    if (apnsSession === s) apnsSession = null;
+  });
   s.setTimeout(5 * 60_000, () => s.close());
   s.unref();
   apnsSession = s;
@@ -147,31 +185,69 @@ function apnsClient(): ClientHttp2Session {
 
 async function sendApns(topic: string, token: string, payload: PushPayload): Promise<PushOutcome> {
   const k = apnsKey();
-  if (!k) return { ok: false, gone: false, error: "Notifications iPhone non configurées sur le serveur (clé APNs absente)." };
+  if (!k)
+    return { ok: false, gone: false, error: "Notifications iPhone non configurées sur le serveur (clé APNs absente)." };
   const body = JSON.stringify({
-    aps: { alert: { title: payload.title, body: payload.body }, sound: "default", ...(payload.tag ? { "thread-id": payload.tag } : {}) },
+    aps: {
+      alert: { title: payload.title, body: payload.body },
+      sound: "default",
+      ...(payload.tag ? { "thread-id": payload.tag } : {}),
+    },
     ...(payload.href ? { href: payload.href } : {}),
   });
   return new Promise<PushOutcome>((resolve) => {
     let done = false;
-    const finish = (o: PushOutcome) => { if (!done) { done = true; resolve(o); } };
+    const finish = (o: PushOutcome) => {
+      if (!done) {
+        done = true;
+        resolve(o);
+      }
+    };
     try {
       const req = apnsClient().request({
-        ":method": "POST", ":path": `/3/device/${token}`,
-        authorization: `bearer ${apnsToken(k)}`, "apns-topic": topic, "apns-push-type": "alert", "apns-priority": "10",
-        "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600), "content-type": "application/json",
+        ":method": "POST",
+        ":path": `/3/device/${token}`,
+        authorization: `bearer ${apnsToken(k)}`,
+        "apns-topic": topic,
+        "apns-push-type": "alert",
+        "apns-priority": "10",
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600),
+        "content-type": "application/json",
       });
-      let status = 0, text = "";
-      req.setTimeout(15_000, () => { req.close(); finish({ ok: false, gone: false, error: "Apple : pas de réponse." }); });
-      req.on("response", (h) => { status = Number(h[":status"] ?? 0); });
+      let status = 0,
+        text = "";
+      req.setTimeout(15_000, () => {
+        req.close();
+        finish({ ok: false, gone: false, error: "Apple : pas de réponse." });
+      });
+      req.on("response", (h) => {
+        status = Number(h[":status"] ?? 0);
+      });
       req.setEncoding("utf8");
-      req.on("data", (c: string) => { text += c; });
+      req.on("data", (c: string) => {
+        text += c;
+      });
       req.on("end", () => {
         if (status === 200) return finish({ ok: true });
-        const reason = (() => { try { return (JSON.parse(text) as { reason?: string }).reason ?? ""; } catch { return ""; } })();
+        const reason = (() => {
+          try {
+            return (JSON.parse(text) as { reason?: string }).reason ?? "";
+          } catch {
+            return "";
+          }
+        })();
         if (reason === "ExpiredProviderToken" || reason === "InvalidProviderToken") apnsJwt = null;
-        if (status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" || reason === "DeviceTokenNotForTopic")
-          return finish({ ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." });
+        if (
+          status === 410 ||
+          reason === "BadDeviceToken" ||
+          reason === "Unregistered" ||
+          reason === "DeviceTokenNotForTopic"
+        )
+          return finish({
+            ok: false,
+            gone: true,
+            error: "Appareil désinscrit (application désinstallée ou notifications coupées).",
+          });
         finish({ ok: false, gone: false, error: short(`Apple : erreur ${status}${reason ? ` ${reason}` : ""}`) });
       });
       req.on("error", (e) => finish({ ok: false, gone: false, error: short(`Apple : ${e.message}`) }));
@@ -183,10 +259,19 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
 }
 
 /** Envoi vers une application des stores. Ne lève jamais d'erreur. */
-export async function sendNativePush(target: NativeTarget, payload: PushPayload, logOnly: boolean): Promise<PushOutcome> {
-  if (logOnly) { sentNativeLog.push({ target, payload }); return { ok: true }; }
+export async function sendNativePush(
+  target: NativeTarget,
+  payload: PushPayload,
+  logOnly: boolean,
+): Promise<PushOutcome> {
+  if (logOnly) {
+    sentNativeLog.push({ target, payload });
+    return { ok: true };
+  }
   try {
-    return target.kind === "fcm" ? await sendFcm(target.token, payload) : await sendApns(target.topic, target.token, payload);
+    return target.kind === "fcm"
+      ? await sendFcm(target.token, payload)
+      : await sendApns(target.topic, target.token, payload);
   } catch (e) {
     return { ok: false, gone: false, error: short((e as Error).message ?? "Erreur inconnue") };
   }

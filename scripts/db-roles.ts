@@ -27,11 +27,14 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
       "GRANT USAGE ON SCHEMA public TO altair_tenant",
       "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO altair_tenant",
       "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
-    ]) await c.query(g);
+    ])
+      await c.query(g);
     const exists = (await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [user])).rowCount;
     const verb = exists ? "ALTER" : "CREATE";
     const { rows } = await c.query<{ q: string }>(
-      `SELECT format('${verb} ROLE %I LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L', $1::text, $2::text) AS q`, [user, password]);
+      `SELECT format('${verb} ROLE %I LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L', $1::text, $2::text) AS q`,
+      [user, password],
+    );
     await c.query(rows[0]!.q);
     const db = (await c.query<{ d: string }>("SELECT current_database() AS d")).rows[0]!.d;
     const grants = [

@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { addHygieneProof, hygieneProofFile, hygieneSignatureImage, personnelBoard, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp-personnel";
-import { listTrainings } from "@/lib/services/team-development";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import {
+  addHygieneProof,
+  hygieneProofFile,
+  hygieneSignatureImage,
+  personnelBoard,
+  setHygieneRenewal,
+  signHygieneRules,
+} from "@/lib/services/haccp/haccp-personnel";
+import { listTrainings } from "@/lib/services/team/team-development";
 import { HYGIENE_RULES_VERSION } from "@/lib/haccp/personnel";
 import { HaccpError } from "@/lib/haccp/errors";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -14,12 +21,19 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 const TODAY = "2026-12-13";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, nora: string, leo: string, other: string;
-const as = (role: AccessContext["role"], establishmentIds: string[] | null = null): AccessContext => ({ ...A.ctx, role, establishmentIds });
+const as = (role: AccessContext["role"], establishmentIds: string[] | null = null): AccessContext => ({
+  ...A.ctx,
+  role,
+  establishmentIds,
+});
 
 function pngDataUrl() {
   const b = Buffer.alloc(33);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-  b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(200, 16); b.writeUInt32BE(80, 20);
+  b.writeUInt32BE(13, 8);
+  b.write("IHDR", 12, "ascii");
+  b.writeUInt32BE(200, 16);
+  b.writeUInt32BE(80, 20);
   return `data:image/png;base64,${b.toString("base64")}`;
 }
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]);
@@ -31,11 +45,16 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Hygiène SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Hygiène Paris" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Hygiène Lyon" })).id;
-  nora = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Nora", birthName: "Petit" })).id;
-  leo = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Léo", birthName: "Martin" })).id;
-  other = (await createEmployee(A.ctx, { establishmentId: est2, team: "Cuisine", firstName: "Ana", birthName: "Roy" })).id;
+  nora = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Nora", birthName: "Petit" }))
+    .id;
+  leo = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Léo", birthName: "Martin" }))
+    .id;
+  other = (await createEmployee(A.ctx, { establishmentId: est2, team: "Cuisine", firstName: "Ana", birthName: "Roy" }))
+    .id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("HACCP › Personnel", () => {
   it("sans formation : rouge, tout le monde à signer", async () => {
@@ -46,8 +65,18 @@ describe("HACCP › Personnel", () => {
   });
 
   it("attestation photographiée : formation du module Équipe + document du salarié, rappel choisi", async () => {
-    const t = await addHygieneProof(A.ctx, { establishmentId: est, employeeId: nora, proof: "formation_14h", doneOn: "2025-03-10", renewYears: 5, provider: "Organisme fictif" },
-      { fileName: "photo.jpg", bytes: JPEG });
+    const t = await addHygieneProof(
+      A.ctx,
+      {
+        establishmentId: est,
+        employeeId: nora,
+        proof: "formation_14h",
+        doneOn: "2025-03-10",
+        renewYears: 5,
+        provider: "Organisme fictif",
+      },
+      { fileName: "photo.jpg", bytes: JPEG },
+    );
     expect(t).toMatchObject({ category: "hygiene", status: "realisee", validUntil: "2030-03-10", hours: "14.00" });
     const [f] = await db.select().from(schema.employeeFiles).where(eq(schema.employeeFiles.id, t.fileId!));
     expect(f).toMatchObject({ category: "formation", mime: "image/jpeg", employeeId: nora });
@@ -59,24 +88,44 @@ describe("HACCP › Personnel", () => {
     expect(audit?.action).toBe("haccp.hygiene_training.create");
     // Rappel modifié, puis retiré.
     await setHygieneRenewal(A.ctx, est, t.id, "2026-12-20");
-    expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([{ employeeId: nora, name: "Nora Petit", validUntil: "2026-12-20", state: "a_renouveler" }]);
+    expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([
+      { employeeId: nora, name: "Nora Petit", validUntil: "2026-12-20", state: "a_renouveler" },
+    ]);
     await setHygieneRenewal(A.ctx, est, t.id, null);
     expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([]);
     await expect(setHygieneRenewal(A.ctx, est, t.id, "2024-01-01")).rejects.toBeInstanceOf(HaccpError);
   });
 
   it("refus : salarié d'un autre établissement, fichier non reconnu, équipe sans droit de gestion, autre organisation", async () => {
-    await expect(addHygieneProof(A.ctx, { establishmentId: est, employeeId: other, doneOn: "2025-01-01" }, null)).rejects.toBeInstanceOf(HaccpError);
-    await expect(addHygieneProof(A.ctx, { establishmentId: est, employeeId: leo, doneOn: "2025-01-01" }, { fileName: "x.exe", bytes: new Uint8Array([1, 2, 3, 4]) })).rejects.toThrow("Format");
-    await expect(addHygieneProof(as("staff"), { establishmentId: est, employeeId: leo, doneOn: "2025-01-01" }, null)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      addHygieneProof(A.ctx, { establishmentId: est, employeeId: other, doneOn: "2025-01-01" }, null),
+    ).rejects.toBeInstanceOf(HaccpError);
+    await expect(
+      addHygieneProof(
+        A.ctx,
+        { establishmentId: est, employeeId: leo, doneOn: "2025-01-01" },
+        { fileName: "x.exe", bytes: new Uint8Array([1, 2, 3, 4]) },
+      ),
+    ).rejects.toThrow("Format");
+    await expect(
+      addHygieneProof(as("staff"), { establishmentId: est, employeeId: leo, doneOn: "2025-01-01" }, null),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(personnelBoard(B.ctx, est, TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(personnelBoard(as("manager", [est2]), est, TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it("l'équipe signe les règles à l'écran (rôle cuisine) ; texte et signature gardés", async () => {
-    await expect(signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: leo, drawing: pngDataUrl(), agreed: false })).rejects.toThrow("Cochez");
-    await expect(signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: leo, drawing: "", agreed: true })).rejects.toThrow("Signez");
-    const r = await signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: leo, drawing: pngDataUrl(), agreed: true }, { ip: "203.0.113.1", userAgent: "tablette" });
+    await expect(
+      signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: leo, drawing: pngDataUrl(), agreed: false }),
+    ).rejects.toThrow("Cochez");
+    await expect(
+      signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: leo, drawing: "", agreed: true }),
+    ).rejects.toThrow("Signez");
+    const r = await signHygieneRules(
+      as("cuisine"),
+      { establishmentId: est, employeeId: leo, drawing: pngDataUrl(), agreed: true },
+      { ip: "203.0.113.1", userAgent: "tablette" },
+    );
     expect(r.name).toBe("Léo Martin");
     const [sig] = await db.select().from(schema.hygieneRuleSignatures).where(eq(schema.hygieneRuleSignatures.id, r.id));
     expect(sig).toMatchObject({ rulesVersion: HYGIENE_RULES_VERSION, establishmentId: est, ip: "203.0.113.1" });
@@ -85,7 +134,9 @@ describe("HACCP › Personnel", () => {
     await signHygieneRules(A.ctx, { establishmentId: est, employeeId: nora, drawing: pngDataUrl(), agreed: true });
     const b = await personnelBoard(A.ctx, est, TODAY);
     expect(b.status).toMatchObject({ tone: "success", signed: 2, toSign: [] });
-    await expect(signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: other, drawing: pngDataUrl(), agreed: true })).rejects.toBeInstanceOf(HaccpError);
+    await expect(
+      signHygieneRules(as("cuisine"), { establishmentId: est, employeeId: other, drawing: pngDataUrl(), agreed: true }),
+    ).rejects.toBeInstanceOf(HaccpError);
     await expect(hygieneSignatureImage(B.ctx, leo)).resolves.toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CampaignError, smsExport } from "@/lib/services/marketing";
+import { CampaignError, smsExport } from "@/lib/services/marketing/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { csvTable } from "@/lib/web/csv";
 
@@ -11,10 +11,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!hasPermission(s.ctx, "marketing.manage")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   let r;
-  try { r = await smsExport(s.ctx, id, todayParis()); } catch (e) {
+  try {
+    r = await smsExport(s.ctx, id, todayParis());
+  } catch (e) {
     if (e instanceof CampaignError) return new Response(e.message, { status: 404 });
     throw e;
   }
-  const body = "﻿" + csvTable(["Téléphone", "Prénom", "Message"], r.rows.map((x) => [x.phone, x.firstName, x.message]));
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-sms-${todayParis()}.csv"`, "Cache-Control": "no-store" } });
+  const body =
+    "﻿" +
+    csvTable(
+      ["Téléphone", "Prénom", "Message"],
+      r.rows.map((x) => [x.phone, x.firstName, x.message]),
+    );
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="altair-sms-${todayParis()}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

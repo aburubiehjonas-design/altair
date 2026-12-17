@@ -12,35 +12,104 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Supplier = { id: string; name: string; defaultCategory: string; paymentTermsDays: number | null };
 type Item = { name: string; unit: string; category: string };
-type Line = { key: number; label: string; category: string; quantity: string; unit: string; unitPriceHt: string; vatRate: string; trackPrice: boolean };
+type Line = {
+  key: number;
+  label: string;
+  category: string;
+  quantity: string;
+  unit: string;
+  unitPriceHt: string;
+  vatRate: string;
+  trackPrice: boolean;
+};
 
-const UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "colis", "bouteille", "fût", "lot", "heure", "forfait"];
+const UNITS = [
+  "kg",
+  "g",
+  "L",
+  "cl",
+  "pièce",
+  "botte",
+  "carton",
+  "colis",
+  "bouteille",
+  "fût",
+  "lot",
+  "heure",
+  "forfait",
+];
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
 const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food" ? "0.055" : "0.20");
 const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
-const lab = "max-sm:p-0 max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted";
+const lab =
+  "max-sm:p-0 max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted";
 
 let seq = 1;
-const newLine = (category: string): Line => ({ key: seq++, label: "", category, quantity: "1", unit: "kg", unitPriceHt: "", vatRate: defaultVat(category), trackPrice: true });
+const newLine = (category: string): Line => ({
+  key: seq++,
+  label: "",
+  category,
+  quantity: "1",
+  unit: "kg",
+  unitPriceHt: "",
+  vatRate: defaultVat(category),
+  trackPrice: true,
+});
 
-export type InvoicePrefill = { purchaseOrderId?: string; orderNumber?: string; creditRequestId?: string; requestNumber?: string; kind?: "invoice" | "credit_note"; lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[] };
+export type InvoicePrefill = {
+  purchaseOrderId?: string;
+  orderNumber?: string;
+  creditRequestId?: string;
+  requestNumber?: string;
+  kind?: "invoice" | "credit_note";
+  lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[];
+};
 
-export function InvoiceForm({ establishments, suppliers, items, defaults, prefill }: {
-  establishments: { id: string; name: string }[]; suppliers: Supplier[]; items: Item[];
+export function InvoiceForm({
+  establishments,
+  suppliers,
+  items,
+  defaults,
+  prefill,
+}: {
+  establishments: { id: string; name: string }[];
+  suppliers: Supplier[];
+  items: Item[];
   defaults: { establishmentId: string; supplierId: string; invoiceDate: string };
   prefill?: InvoicePrefill;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(createInvoiceAction, { status: "idle", message: null, fieldErrors: {} });
+  const [state, action, pending] = useActionState<ActionState, FormData>(createInvoiceAction, {
+    status: "idle",
+    message: null,
+    fieldErrors: {},
+  });
   const actionSubmit = useKeptSubmit(state, action);
   const [supplierId, setSupplierId] = useState(defaults.supplierId);
   const supplier = suppliers.find((s) => s.id === supplierId);
-  const [lines, setLines] = useState<Line[]>(() => prefill?.lines.length
-    ? prefill.lines.map((l) => ({ ...newLine(l.category), label: l.label, quantity: l.quantity.replace(".", ","), unit: l.unit, unitPriceHt: l.unitPriceHt.replace(".", ",") }))
-    : [newLine(supplier?.defaultCategory ?? "food")]);
-  const [head, setHead] = useState({ establishmentId: defaults.establishmentId, kind: (prefill?.kind ?? "invoice") as string, invoiceNumber: "", invoiceDate: defaults.invoiceDate, dueDate: "", printedTtc: "", notes: "" });
+  const [lines, setLines] = useState<Line[]>(() =>
+    prefill?.lines.length
+      ? prefill.lines.map((l) => ({
+          ...newLine(l.category),
+          label: l.label,
+          quantity: l.quantity.replace(".", ","),
+          unit: l.unit,
+          unitPriceHt: l.unitPriceHt.replace(".", ","),
+        }))
+      : [newLine(supplier?.defaultCategory ?? "food")],
+  );
+  const [head, setHead] = useState({
+    establishmentId: defaults.establishmentId,
+    kind: (prefill?.kind ?? "invoice") as string,
+    invoiceNumber: "",
+    invoiceDate: defaults.invoiceDate,
+    dueDate: "",
+    printedTtc: "",
+    notes: "",
+  });
 
-  const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const update = (key: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const pickItem = (key: number, label: string) => {
     const it = items.find((i) => i.name.toLowerCase() === label.trim().toLowerCase());
     update(key, it ? { label, unit: it.unit, category: it.category, vatRate: defaultVat(it.category) } : { label });
@@ -49,8 +118,13 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   // Aperçu calculé par le même moteur que le serveur (decimal.js, aucun flottant).
   const preview = useMemo(() => {
     try {
-      const t = computePurchaseTotals(lines.map((l) => ({ quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt), vatRate: l.vatRate })));
-      const gap = head.printedTtc && /^\d+(\.\d{1,2})?$/.test(norm(head.printedTtc)) ? Money.of(norm(head.printedTtc)).sub(t.ttc) : null;
+      const t = computePurchaseTotals(
+        lines.map((l) => ({ quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt), vatRate: l.vatRate })),
+      );
+      const gap =
+        head.printedTtc && /^\d+(\.\d{1,2})?$/.test(norm(head.printedTtc))
+          ? Money.of(norm(head.printedTtc)).sub(t.ttc)
+          : null;
       return { ok: true as const, t, lineHt: t.lines.map((l) => l.lineHt), gap };
     } catch (e) {
       return { ok: false as const, error: (e as Error).message };
@@ -58,7 +132,10 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   }, [lines, head.printedTtc]);
 
   const payload = JSON.stringify({
-    ...head, supplierId, purchaseOrderId: prefill?.purchaseOrderId ?? null, creditRequestId: prefill?.creditRequestId ?? null,
+    ...head,
+    supplierId,
+    purchaseOrderId: prefill?.purchaseOrderId ?? null,
+    creditRequestId: prefill?.creditRequestId ?? null,
     lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })),
   });
   const fe = state.fieldErrors;
@@ -66,47 +143,118 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
-      <datalist id="known-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={i.name}>{i.unit}</option>)}</datalist>
+      <datalist id="known-items">
+        {items.map((i) => (
+          <option key={`${i.name}|${i.unit}`} value={i.name}>
+            {i.unit}
+          </option>
+        ))}
+      </datalist>
 
-      {prefill?.purchaseOrderId && <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le stock et ne seront pas comptées deux fois.</Alert>}
-      {prefill?.creditRequestId && <Alert tone="info" title={`Avoir de la demande ${prefill.requestNumber}`}>Lignes préremplies depuis la demande : corrigez-les selon l&apos;avoir reçu (montants et TVA). À l&apos;enregistrement, la demande passe en « Avoir reçu ».</Alert>}
+      {prefill?.purchaseOrderId && (
+        <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>
+          Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le
+          stock et ne seront pas comptées deux fois.
+        </Alert>
+      )}
+      {prefill?.creditRequestId && (
+        <Alert tone="info" title={`Avoir de la demande ${prefill.requestNumber}`}>
+          Lignes préremplies depuis la demande : corrigez-les selon l&apos;avoir reçu (montants et TVA). À
+          l&apos;enregistrement, la demande passe en « Avoir reçu ».
+        </Alert>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <Label htmlFor="i-sup" required>Fournisseur</Label>
+          <Label htmlFor="i-sup" required>
+            Fournisseur
+          </Label>
           <Select id="i-sup" disabled={!!prefill} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </Select>
         </div>
         <div>
-          <Label htmlFor="i-est" required>Établissement</Label>
-          <Select id="i-est" disabled={!!prefill} value={head.establishmentId} onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}>
-            {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          <Label htmlFor="i-est" required>
+            Établissement
+          </Label>
+          <Select
+            id="i-est"
+            disabled={!!prefill}
+            value={head.establishmentId}
+            onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}
+          >
+            {establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
           </Select>
         </div>
         <div>
-          <Label htmlFor="i-kind" required>Type de pièce</Label>
-          <Select id="i-kind" disabled={!!prefill} value={head.kind} onChange={(e) => setHead({ ...head, kind: e.target.value })}>
+          <Label htmlFor="i-kind" required>
+            Type de pièce
+          </Label>
+          <Select
+            id="i-kind"
+            disabled={!!prefill}
+            value={head.kind}
+            onChange={(e) => setHead({ ...head, kind: e.target.value })}
+          >
             <option value="invoice">Facture</option>
             <option value="credit_note">Avoir (diminue les achats)</option>
           </Select>
         </div>
         <div>
-          <Label htmlFor="i-num" required>Numéro</Label>
-          <Input id="i-num" value={head.invoiceNumber} onChange={(e) => setHead({ ...head, invoiceNumber: e.target.value })} placeholder="FA-2026-0142" aria-invalid={!!fe.invoiceNumber} />
+          <Label htmlFor="i-num" required>
+            Numéro
+          </Label>
+          <Input
+            id="i-num"
+            value={head.invoiceNumber}
+            onChange={(e) => setHead({ ...head, invoiceNumber: e.target.value })}
+            placeholder="FA-2026-0142"
+            aria-invalid={!!fe.invoiceNumber}
+          />
           {fe.invoiceNumber && <p className="mt-1 text-xs text-danger">{fe.invoiceNumber}</p>}
         </div>
         <div>
-          <Label htmlFor="i-date" required>Date de la pièce</Label>
-          <Input id="i-date" type="date" value={head.invoiceDate} onChange={(e) => setHead({ ...head, invoiceDate: e.target.value })} />
+          <Label htmlFor="i-date" required>
+            Date de la pièce
+          </Label>
+          <Input
+            id="i-date"
+            type="date"
+            value={head.invoiceDate}
+            onChange={(e) => setHead({ ...head, invoiceDate: e.target.value })}
+          />
         </div>
         <div>
           <Label htmlFor="i-due">Échéance</Label>
-          <Input id="i-due" type="date" value={head.dueDate} onChange={(e) => setHead({ ...head, dueDate: e.target.value })} aria-describedby="i-due-hint" />
-          <p id="i-due-hint" className="mt-1 text-xs text-muted">{supplier?.paymentTermsDays != null ? `Vide = date + ${supplier.paymentTermsDays} jours (délai du fournisseur)` : "Facultatif"}</p>
+          <Input
+            id="i-due"
+            type="date"
+            value={head.dueDate}
+            onChange={(e) => setHead({ ...head, dueDate: e.target.value })}
+            aria-describedby="i-due-hint"
+          />
+          <p id="i-due-hint" className="mt-1 text-xs text-muted">
+            {supplier?.paymentTermsDays != null
+              ? `Vide = date + ${supplier.paymentTermsDays} jours (délai du fournisseur)`
+              : "Facultatif"}
+          </p>
         </div>
         <div>
           <Label htmlFor="i-printed">TTC imprimé sur la pièce</Label>
-          <Input id="i-printed" inputMode="decimal" value={head.printedTtc} onChange={(e) => setHead({ ...head, printedTtc: e.target.value })} placeholder="Pour contrôle" />
+          <Input
+            id="i-printed"
+            inputMode="decimal"
+            value={head.printedTtc}
+            onChange={(e) => setHead({ ...head, printedTtc: e.target.value })}
+            placeholder="Pour contrôle"
+          />
         </div>
         <div>
           <Label htmlFor="i-notes">Note</Label>
@@ -117,48 +265,176 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-sm max-sm:block sm:min-w-[1080px]">
           <thead className="bg-surface-2/70 text-xs font-semibold text-muted max-sm:sr-only [&_th]:font-semibold">
-            <tr><th className="py-2.5 pl-3 pr-2 text-left">Désignation</th><th className="px-2 text-left">Catégorie</th><th className="px-2 text-left">Quantité</th><th className="px-2 text-left">Unité</th><th className="px-2 text-left">Prix unitaire HT</th><th className="px-2 text-left">TVA</th><th className="px-2 text-right">Total HT</th><th className="px-2 text-center" title="Suivre le prix de cet article">Suivi prix</th><th className="px-2"><span className="sr-only">Supprimer</span></th></tr>
+            <tr>
+              <th className="py-2.5 pl-3 pr-2 text-left">Désignation</th>
+              <th className="px-2 text-left">Catégorie</th>
+              <th className="px-2 text-left">Quantité</th>
+              <th className="px-2 text-left">Unité</th>
+              <th className="px-2 text-left">Prix unitaire HT</th>
+              <th className="px-2 text-left">TVA</th>
+              <th className="px-2 text-right">Total HT</th>
+              <th className="px-2 text-center" title="Suivre le prix de cet article">
+                Suivi prix
+              </th>
+              <th className="px-2">
+                <span className="sr-only">Supprimer</span>
+              </th>
+            </tr>
           </thead>
           <tbody className="max-sm:block">
             {lines.map((l, i) => (
-              <tr key={l.key} className="border-t border-border/60 max-sm:grid max-sm:grid-cols-2 max-sm:gap-3 max-sm:p-3 max-sm:first:border-t-0">
-                <td className={`p-2 pl-3 max-sm:col-span-2 ${lab} max-sm:before:content-['Désignation']`}><Input aria-label={`Désignation ligne ${i + 1}`} list="known-items" value={l.label} onChange={(e) => pickItem(l.key, e.target.value)} className={cell + " sm:min-w-56"} placeholder="Ex. Beurre doux AOP" /></td>
-                <td className={`p-2 max-sm:col-span-2 ${lab} max-sm:before:content-['Catégorie']`}><Select aria-label={`Catégorie ligne ${i + 1}`} value={l.category} onChange={(e) => update(l.key, { category: e.target.value })} className={cell + " w-full sm:w-48"}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Quantité']`}><Input aria-label={`Quantité ligne ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} className={cell + " w-full sm:w-24"} /></td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Unité']`}><Select aria-label={`Unité ligne ${i + 1}`} value={l.unit} onChange={(e) => update(l.key, { unit: e.target.value })} className={cell + " w-full sm:w-32"}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Prix_unitaire_HT']`}><Input aria-label={`Prix unitaire HT ligne ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} className={cell + " w-full sm:w-28"} placeholder="0,00" /></td>
-                <td className={`p-2 ${lab} max-sm:before:content-['TVA']`}><Select aria-label={`TVA ligne ${i + 1}`} value={l.vatRate} onChange={(e) => update(l.key, { vatRate: e.target.value })} className={cell + " w-full sm:w-24"}>{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></td>
-                <td className={`num whitespace-nowrap px-2 text-right max-sm:text-left max-sm:font-semibold ${lab} max-sm:before:font-sans max-sm:before:content-['Total_HT']`}>{preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}</td>
-                <td className={`px-2 text-center max-sm:text-left ${lab} max-sm:before:content-['Suivi_prix']`}><input type="checkbox" aria-label={`Suivre le prix ligne ${i + 1}`} checked={l.trackPrice} onChange={(e) => update(l.key, { trackPrice: e.target.checked })} className="h-4 w-4 align-middle" /></td>
-                <td className="p-2 pr-3 max-sm:col-span-2 max-sm:flex max-sm:justify-end max-sm:border-t max-sm:border-border/60 max-sm:p-0 max-sm:pt-2"><button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} disabled={lines.length === 1} className="grid h-8 w-8 place-items-center rounded-btn text-fg/70 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Supprimer la ligne ${i + 1}`}><Trash2 className="h-4 w-4" /></button></td>
+              <tr
+                key={l.key}
+                className="border-t border-border/60 max-sm:grid max-sm:grid-cols-2 max-sm:gap-3 max-sm:p-3 max-sm:first:border-t-0"
+              >
+                <td className={`p-2 pl-3 max-sm:col-span-2 ${lab} max-sm:before:content-['Désignation']`}>
+                  <Input
+                    aria-label={`Désignation ligne ${i + 1}`}
+                    list="known-items"
+                    value={l.label}
+                    onChange={(e) => pickItem(l.key, e.target.value)}
+                    className={cell + " sm:min-w-56"}
+                    placeholder="Ex. Beurre doux AOP"
+                  />
+                </td>
+                <td className={`p-2 max-sm:col-span-2 ${lab} max-sm:before:content-['Catégorie']`}>
+                  <Select
+                    aria-label={`Catégorie ligne ${i + 1}`}
+                    value={l.category}
+                    onChange={(e) => update(l.key, { category: e.target.value })}
+                    className={cell + " w-full sm:w-48"}
+                  >
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Quantité']`}>
+                  <Input
+                    aria-label={`Quantité ligne ${i + 1}`}
+                    inputMode="decimal"
+                    value={l.quantity}
+                    onChange={(e) => update(l.key, { quantity: e.target.value })}
+                    className={cell + " w-full sm:w-24"}
+                  />
+                </td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Unité']`}>
+                  <Select
+                    aria-label={`Unité ligne ${i + 1}`}
+                    value={l.unit}
+                    onChange={(e) => update(l.key, { unit: e.target.value })}
+                    className={cell + " w-full sm:w-32"}
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u}>{u}</option>
+                    ))}
+                  </Select>
+                </td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Prix_unitaire_HT']`}>
+                  <Input
+                    aria-label={`Prix unitaire HT ligne ${i + 1}`}
+                    inputMode="decimal"
+                    value={l.unitPriceHt}
+                    onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
+                    className={cell + " w-full sm:w-28"}
+                    placeholder="0,00"
+                  />
+                </td>
+                <td className={`p-2 ${lab} max-sm:before:content-['TVA']`}>
+                  <Select
+                    aria-label={`TVA ligne ${i + 1}`}
+                    value={l.vatRate}
+                    onChange={(e) => update(l.key, { vatRate: e.target.value })}
+                    className={cell + " w-full sm:w-24"}
+                  >
+                    {FR_VAT_RATES.map((r) => (
+                      <option key={r.code} value={r.rate}>
+                        {formatVatRate(r.rate)}
+                      </option>
+                    ))}
+                  </Select>
+                </td>
+                <td
+                  className={`num whitespace-nowrap px-2 text-right max-sm:text-left max-sm:font-semibold ${lab} max-sm:before:font-sans max-sm:before:content-['Total_HT']`}
+                >
+                  {preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}
+                </td>
+                <td className={`px-2 text-center max-sm:text-left ${lab} max-sm:before:content-['Suivi_prix']`}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Suivre le prix ligne ${i + 1}`}
+                    checked={l.trackPrice}
+                    onChange={(e) => update(l.key, { trackPrice: e.target.checked })}
+                    className="h-4 w-4 align-middle"
+                  />
+                </td>
+                <td className="p-2 pr-3 max-sm:col-span-2 max-sm:flex max-sm:justify-end max-sm:border-t max-sm:border-border/60 max-sm:p-0 max-sm:pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                    disabled={lines.length === 1}
+                    className="grid h-8 w-8 place-items-center rounded-btn text-fg/70 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label={`Supprimer la ligne ${i + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, newLine(ls.at(-1)?.category ?? supplier?.defaultCategory ?? "food")])}><Plus className="h-4 w-4" /> Ajouter une ligne</Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => setLines((ls) => [...ls, newLine(ls.at(-1)?.category ?? supplier?.defaultCategory ?? "food")])}
+      >
+        <Plus className="h-4 w-4" /> Ajouter une ligne
+      </Button>
 
       <div className="flex flex-wrap items-start justify-between gap-6 border-t border-border pt-4">
         <div className="min-w-64 text-sm" aria-live="polite">
           {preview.ok ? (
             <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1">
               {preview.t.byRate.map((r) => (
-                <div key={r.rate.toString()} className="contents text-muted"><dt>TVA {formatVatRate(r.rate)} sur {formatEUR(r.ht)}</dt><dd className="num text-right">{formatEUR(r.vat)}</dd></div>
+                <div key={r.rate.toString()} className="contents text-muted">
+                  <dt>
+                    TVA {formatVatRate(r.rate)} sur {formatEUR(r.ht)}
+                  </dt>
+                  <dd className="num text-right">{formatEUR(r.vat)}</dd>
+                </div>
               ))}
-              <dt className="font-medium">Total HT</dt><dd className="num text-right font-medium">{formatEUR(preview.t.ht)}</dd>
-              <dt>Total TVA</dt><dd className="num text-right">{formatEUR(preview.t.vat)}</dd>
-              <dt className="font-semibold">Total TTC</dt><dd className="num text-right font-semibold">{formatEUR(preview.t.ttc)}</dd>
+              <dt className="font-medium">Total HT</dt>
+              <dd className="num text-right font-medium">{formatEUR(preview.t.ht)}</dd>
+              <dt>Total TVA</dt>
+              <dd className="num text-right">{formatEUR(preview.t.vat)}</dd>
+              <dt className="font-semibold">Total TTC</dt>
+              <dd className="num text-right font-semibold">{formatEUR(preview.t.ttc)}</dd>
             </dl>
-          ) : <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-meta leading-snug text-muted">Totaux : {preview.error}</p>}
+          ) : (
+            <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-meta leading-snug text-muted">
+              Totaux : {preview.error}
+            </p>
+          )}
           {preview.ok && preview.gap && !preview.gap.isZero() && (
-            <p className="mt-2 rounded-xl border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
+            <p className="mt-2 rounded-xl border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-warning">
+              Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et
+              signalé si vous enregistrez.
+            </p>
           )}
         </div>
         <div className="space-y-2">
-          <Button type="submit" disabled={pending || !preview.ok || !suppliers.length}>{pending ? "Enregistrement…" : head.kind === "invoice" ? "Enregistrer la facture" : "Enregistrer l'avoir"}</Button>
+          <Button type="submit" disabled={pending || !preview.ok || !suppliers.length}>
+            {pending ? "Enregistrement…" : head.kind === "invoice" ? "Enregistrer la facture" : "Enregistrer l'avoir"}
+          </Button>
         </div>
       </div>
-      <div aria-live="polite">{state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}</div>
+      <div aria-live="polite">
+        {state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}
+      </div>
     </form>
   );
 }

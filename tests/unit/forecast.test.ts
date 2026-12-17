@@ -1,12 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
-  FinancialInputError, computeBreakEven, computeRevenueForecast, historyWindow, parseLever, referenceDates, simulate, weekdayOf,
-  type DailyActual, type SimulationBase,
+  FinancialInputError,
+  computeBreakEven,
+  computeRevenueForecast,
+  historyWindow,
+  parseLever,
+  referenceDates,
+  simulate,
+  weekdayOf,
+  type DailyActual,
+  type SimulationBase,
 } from "@/lib/finance";
 
 const E = "est-1";
 const NOW = "2026-11-30T10:00:00.000Z";
-const day = (date: string, amountHt: string, covers: number | null = null): DailyActual => ({ establishmentId: E, date, amountHt, covers, status: "real_unvalidated" });
+const day = (date: string, amountHt: string, covers: number | null = null): DailyActual => ({
+  establishmentId: E,
+  date,
+  amountHt,
+  covers,
+  status: "real_unvalidated",
+});
 
 describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
   it("jours de référence : même jour de semaine, J − 364 ± 3 semaines", () => {
@@ -19,8 +33,23 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
 
   it("moyenne, écart type et fourchette en décimal exact", () => {
     // Vendredi 04/12/2026 : références 14/11 … 26/12/2025. Quatre jours connus : 1 000, 1 200, 800, 1 000 → moyenne 1 000, σ = √20 000 ≈ 141,42.
-    const history = [day("2025-11-14", "1000"), day("2025-11-21", "1200"), day("2025-11-28", "800"), day("2025-12-05", "1000"), day("2025-12-06", "99999")];
-    const f = computeRevenueForecast({ period: { from: "2026-12-04", to: "2026-12-04" }, establishmentIds: [E], history, reservations: [], closures: [], lastSyncAt: null, isDemo: false, now: NOW });
+    const history = [
+      day("2025-11-14", "1000"),
+      day("2025-11-21", "1200"),
+      day("2025-11-28", "800"),
+      day("2025-12-05", "1000"),
+      day("2025-12-06", "99999"),
+    ];
+    const f = computeRevenueForecast({
+      period: { from: "2026-12-04", to: "2026-12-04" },
+      establishmentIds: [E],
+      history,
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     const d = f.days[0]!;
     expect(d.revenue).toMatchObject({ value: "1000.00", status: "forecast", reliability: "low", unit: "EUR" });
     expect(d.low).toBe("858.58");
@@ -32,7 +61,16 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
   });
 
   it("sans historique : Donnée manquante, jamais zéro, total non calculé", () => {
-    const f = computeRevenueForecast({ period: { from: "2026-12-04", to: "2026-12-05" }, establishmentIds: [E], history: [day("2025-11-14", "500")], reservations: [], closures: [], lastSyncAt: null, isDemo: false, now: NOW });
+    const f = computeRevenueForecast({
+      period: { from: "2026-12-04", to: "2026-12-05" },
+      establishmentIds: [E],
+      history: [day("2025-11-14", "500")],
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     expect(f.days[0]!.revenue.value).toBe("500.00");
     expect(f.days[1]!.revenue).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(f.total).toMatchObject({ value: null, status: "missing" });
@@ -44,8 +82,14 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
     // Moyenne 600 € pour 20 couverts (30 €/couvert) ; 30 couverts réservés → 900 €.
     const history = [day("2025-11-14", "500", 20), day("2025-11-21", "700", 20)];
     const f = computeRevenueForecast({
-      period: { from: "2026-12-04", to: "2026-12-04" }, establishmentIds: [E], history,
-      reservations: [{ establishmentId: E, date: "2026-12-04", covers: 30, bookings: 6 }], closures: [], lastSyncAt: null, isDemo: false, now: NOW,
+      period: { from: "2026-12-04", to: "2026-12-04" },
+      establishmentIds: [E],
+      history,
+      reservations: [{ establishmentId: E, date: "2026-12-04", covers: 30, bookings: 6 }],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
     });
     const d = f.days[0]!;
     expect(d.revenue.value).toBe("900.00");
@@ -56,29 +100,68 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
   });
 
   it("fermeture exceptionnelle : zéro prévu, signalé", () => {
-    const f = computeRevenueForecast({ period: { from: "2026-12-04", to: "2026-12-04" }, establishmentIds: [E], history: [], reservations: [], closures: [{ establishmentId: E, date: "2026-12-04" }], lastSyncAt: null, isDemo: false, now: NOW });
+    const f = computeRevenueForecast({
+      period: { from: "2026-12-04", to: "2026-12-04" },
+      establishmentIds: [E],
+      history: [],
+      reservations: [],
+      closures: [{ establishmentId: E, date: "2026-12-04" }],
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     expect(f.days[0]).toMatchObject({ closed: true, low: "0.00", high: "0.00" });
     expect(f.days[0]!.revenue.value).toBe("0.00");
   });
 
   it("plusieurs établissements : un établissement sans historique rend le jour manquant", () => {
-    const f = computeRevenueForecast({ period: { from: "2026-12-04", to: "2026-12-04" }, establishmentIds: [E, "est-2"], history: [day("2025-11-14", "500")], reservations: [], closures: [], lastSyncAt: null, isDemo: false, now: NOW });
+    const f = computeRevenueForecast({
+      period: { from: "2026-12-04", to: "2026-12-04" },
+      establishmentIds: [E, "est-2"],
+      history: [day("2025-11-14", "500")],
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     expect(f.days[0]!.revenue.value).toBeNull();
   });
 
   it("horizon limité à 92 jours", () => {
-    expect(() => computeRevenueForecast({ period: { from: "2026-01-01", to: "2026-12-31" }, establishmentIds: [E], history: [], reservations: [], closures: [], lastSyncAt: null, isDemo: false })).toThrow(FinancialInputError);
+    expect(() =>
+      computeRevenueForecast({
+        period: { from: "2026-01-01", to: "2026-12-31" },
+        establishmentIds: [E],
+        history: [],
+        reservations: [],
+        closures: [],
+        lastSyncAt: null,
+        isDemo: false,
+      }),
+    ).toThrow(FinancialInputError);
   });
 });
 
 describe("FIN-FORECAST-002 : seuil de rentabilité et point mort", () => {
   const charges = [
-    { category: "food" as const, amountHt: "3000.00" }, { category: "beverage" as const, amountHt: "1000.00" }, { category: "bank_fees" as const, amountHt: "200.00" },
-    { category: "rent" as const, amountHt: "2500.00" }, { category: "payroll" as const, amountHt: "4000.00" },
+    { category: "food" as const, amountHt: "3000.00" },
+    { category: "beverage" as const, amountHt: "1000.00" },
+    { category: "bank_fees" as const, amountHt: "200.00" },
+    { category: "rent" as const, amountHt: "2500.00" },
+    { category: "payroll" as const, amountHt: "4000.00" },
   ];
   it("charges fixes ÷ taux de marge, point mort au rythme moyen", () => {
     // CA 14 000 ; variables 4 200 → taux 70 % ; fixes 6 500 → seuil 9 285,71 ; 30 jours → jour ⌈19,9⌉ = 20.
-    const b = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "14000.00", revenueStatus: "real_unvalidated", chargesByCategory: charges, lastSyncAt: null, isDemo: false, now: NOW });
+    const b = computeBreakEven({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      revenueHt: "14000.00",
+      revenueStatus: "real_unvalidated",
+      chargesByCategory: charges,
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     expect(b.fixedCharges.value).toBe("6500.00");
     expect(b.variableCharges.value).toBe("4200.00");
     expect(b.contributionMarginRate.value).toBe("70.00");
@@ -87,15 +170,37 @@ describe("FIN-FORECAST-002 : seuil de rentabilité et point mort", () => {
     expect(b.safetyMargin.value).toBe("33.67");
   });
   it("sous le seuil : pas de point mort, marge de sécurité négative", () => {
-    const b = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "8000.00", revenueStatus: "real_unvalidated", chargesByCategory: charges, lastSyncAt: null, isDemo: false, now: NOW });
+    const b = computeBreakEven({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      revenueHt: "8000.00",
+      revenueStatus: "real_unvalidated",
+      chargesByCategory: charges,
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+    });
     expect(b).toMatchObject({ reached: false, breakEvenDay: null, breakEvenDate: null });
     expect(b.safetyMargin.value?.startsWith("-")).toBe(true);
   });
   it("sans CA : Donnée manquante ; coûts variables au-dessus du CA : seuil inatteignable", () => {
-    const none = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: null, revenueStatus: "missing", chargesByCategory: charges, lastSyncAt: null, isDemo: false });
+    const none = computeBreakEven({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      revenueHt: null,
+      revenueStatus: "missing",
+      chargesByCategory: charges,
+      lastSyncAt: null,
+      isDemo: false,
+    });
     expect(none.breakEvenRevenue).toMatchObject({ value: null, status: "missing" });
     expect(none.fixedCharges.value).toBeNull();
-    const bad = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "4000.00", revenueStatus: "real_unvalidated", chargesByCategory: charges, lastSyncAt: null, isDemo: false });
+    const bad = computeBreakEven({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      revenueHt: "4000.00",
+      revenueStatus: "real_unvalidated",
+      chargesByCategory: charges,
+      lastSyncAt: null,
+      isDemo: false,
+    });
     expect(bad.breakEvenRevenue.value).toBeNull();
     expect(bad.breakEvenRevenue.warnings[0]).toMatch(/inatteignable|dépassent/);
   });
@@ -103,8 +208,20 @@ describe("FIN-FORECAST-002 : seuil de rentabilité et point mort", () => {
 
 describe("FIN-015 : commissions des plateformes et redevances sont des charges variables", () => {
   it("seuil de rentabilité : 10 000 € de CA, 3 000 € de marchandises, 1 500 € de commissions et redevances, 4 000 € de fixes", () => {
-    const b = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "10000.00", revenueStatus: "real_unvalidated", lastSyncAt: null, isDemo: false, now: NOW,
-      chargesByCategory: [{ category: "food", amountHt: "3000.00" }, { category: "platform_commissions", amountHt: "1000.00" }, { category: "franchise_royalties", amountHt: "500.00" }, { category: "rent", amountHt: "4000.00" }] });
+    const b = computeBreakEven({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      revenueHt: "10000.00",
+      revenueStatus: "real_unvalidated",
+      lastSyncAt: null,
+      isDemo: false,
+      now: NOW,
+      chargesByCategory: [
+        { category: "food", amountHt: "3000.00" },
+        { category: "platform_commissions", amountHt: "1000.00" },
+        { category: "franchise_royalties", amountHt: "500.00" },
+        { category: "rent", amountHt: "4000.00" },
+      ],
+    });
     expect(b.variableCharges.value).toBe("4500.00");
     expect(b.fixedCharges.value).toBe("4000.00");
     // 4 000 ÷ 55 % = 7 272,73 (et non 5 500 ÷ 70 % = 7 857,14 en les comptant comme fixes).
@@ -114,9 +231,18 @@ describe("FIN-015 : commissions des plateformes et redevances sont des charges v
 
 describe("FIN-FORECAST-003 : simulateur « et si »", () => {
   const base: SimulationBase = {
-    period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "10000.00", covers: 400, revenueStatus: "real_unvalidated",
-    chargesByCategory: [{ category: "food", amountHt: "3000.00" }, { category: "payroll", amountHt: "3500.00" }, { category: "rent", amountHt: "2000.00" }],
-    lastSyncAt: null, isDemo: false, now: NOW,
+    period: { from: "2026-11-01", to: "2026-11-30" },
+    revenueHt: "10000.00",
+    covers: 400,
+    revenueStatus: "real_unvalidated",
+    chargesByCategory: [
+      { category: "food", amountHt: "3000.00" },
+      { category: "payroll", amountHt: "3500.00" },
+      { category: "rent", amountHt: "2000.00" },
+    ],
+    lastSyncAt: null,
+    isDemo: false,
+    now: NOW,
   };
   const line = (s: ReturnType<typeof simulate>, k: string) => s.lines.find((l) => l.key === k)!;
 

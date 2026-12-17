@@ -12,8 +12,8 @@ describe("bouton Catégories de Mercuriales (v0.419)", () => {
   it("toujours affiché pour qui gère les achats, même avec une seule catégorie", () => {
     expect(page).toContain("(families.length > 1 || canEditCategories)");
     expect(page).toMatch(/canEditCategories = canImport \|\| canDelete/);
-    expect(page).toMatch(/\{canEditCategories && \(\s*<Link href="\/achats\/mercuriales\/categories"/);
-    expect(page).toContain("Catégories</Link>");
+    expect(page).toMatch(/\{canEditCategories && \(\s*<Link\s+href="\/achats\/mercuriales\/categories"/);
+    expect(page).toMatch(/Catégories\s*<\/Link>/);
   });
 });
 

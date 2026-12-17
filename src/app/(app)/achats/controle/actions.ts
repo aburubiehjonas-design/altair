@@ -2,8 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { remindCreditRequest } from "@/lib/services/credit-auto";
-import { CreditRequestError } from "@/lib/services/credit-requests";
+import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
+import { CreditRequestError } from "@/lib/services/finance/credit-requests";
 
 /** « Relancer » (ou « Envoyer » si la demande n'est pas encore partie) depuis le contrôle des commandes : un seul clic. */
 export async function remindCreditAction(f: FormData): Promise<void> {

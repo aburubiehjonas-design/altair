@@ -1,7 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { TOPICS, latestByTopic, proposedNextDue, topicOf, vigilanceConcerned, vigilanceState } from "@/lib/admin/registers";
-import { ASSET_THRESHOLD_HT, days360, depreciationSchedule, dotationForYear, fiscalYearOf, leaseRemaining, netBookValueAt, reachesAssetThreshold } from "@/lib/admin/assets";
-import { HEADCOUNT_THRESHOLDS, RETENTION_RULES, buildDeadlines, deadlinesToIcs, dsnDayFor, thresholdStatus, type CalendarCompany } from "@/lib/admin/calendar";
+import {
+  TOPICS,
+  latestByTopic,
+  proposedNextDue,
+  topicOf,
+  vigilanceConcerned,
+  vigilanceState,
+} from "@/lib/admin/registers";
+import {
+  ASSET_THRESHOLD_HT,
+  days360,
+  depreciationSchedule,
+  dotationForYear,
+  fiscalYearOf,
+  leaseRemaining,
+  netBookValueAt,
+  reachesAssetThreshold,
+} from "@/lib/admin/assets";
+import {
+  HEADCOUNT_THRESHOLDS,
+  RETENTION_RULES,
+  buildDeadlines,
+  deadlinesToIcs,
+  dsnDayFor,
+  thresholdStatus,
+  type CalendarCompany,
+} from "@/lib/admin/calendar";
 import { checkConform, deltaText, weightVerdict } from "@/lib/quality/dish";
 import { pickWaitlistMatch } from "@/lib/reservations/rules";
 import { Money } from "@/lib/finance";
@@ -15,17 +39,28 @@ describe("registres : périodicités et échéances", () => {
     expect(proposedNextDue("controle", "inconnu", "2026-01-10")).toBeNull();
   });
   it("toute périodicité proposée cite une source à valider", () => {
-    for (const list of Object.values(TOPICS)) for (const t of list) if (t.months) expect(t.source).toMatch(/valider|Selon/);
+    for (const list of Object.values(TOPICS))
+      for (const t of list) if (t.months) expect(t.source).toMatch(/valider|Selon/);
     expect(topicOf("controle", "hotte")?.checklistCode).toBe("hotte");
   });
   it("dernière réalisation par type : la plus récente compte, un type attendu jamais fait est signalé", () => {
-    const rows = latestByTopic([
-      { topic: "evacuation", performedOn: "2026-01-10", nextDueOn: "2026-07-10" },
-      { topic: "evacuation", performedOn: "2026-06-20", nextDueOn: "2026-12-20" },
-    ], ["evacuation", "consignes"], "2026-12-01");
-    expect(rows.find((r) => r.topic === "evacuation")).toMatchObject({ state: "soon", days: 19, last: { performedOn: "2026-06-20" } });
+    const rows = latestByTopic(
+      [
+        { topic: "evacuation", performedOn: "2026-01-10", nextDueOn: "2026-07-10" },
+        { topic: "evacuation", performedOn: "2026-06-20", nextDueOn: "2026-12-20" },
+      ],
+      ["evacuation", "consignes"],
+      "2026-12-01",
+    );
+    expect(rows.find((r) => r.topic === "evacuation")).toMatchObject({
+      state: "soon",
+      days: 19,
+      last: { performedOn: "2026-06-20" },
+    });
     expect(rows.find((r) => r.topic === "consignes")).toMatchObject({ state: "never", last: null });
-    expect(latestByTopic([{ topic: "gaz", performedOn: "2025-01-01", nextDueOn: "2026-01-01" }], [], "2026-12-01")[0]!.state).toBe("expired");
+    expect(
+      latestByTopic([{ topic: "gaz", performedOn: "2025-01-01", nextDueOn: "2026-01-01" }], [], "2026-12-01")[0]!.state,
+    ).toBe("expired");
   });
   it("vigilance : seuil de 5 000 € HT inclus, attestation de 6 mois", () => {
     expect(vigilanceConcerned("4999.99")).toBe(false);
@@ -49,7 +84,12 @@ describe("immobilisations : amortissement linéaire indicatif", () => {
   it("prorata la première année, total amorti égal au coût, au centime", () => {
     const a = { acquiredOn: "2026-07-01", amountHt: "10000", usefulLifeMonths: 60 };
     const plan = depreciationSchedule(a);
-    expect(plan[0]).toMatchObject({ from: "2026-07-01", to: "2026-12-31", dotation: "1000.00", netBookValue: "9000.00" });
+    expect(plan[0]).toMatchObject({
+      from: "2026-07-01",
+      to: "2026-12-31",
+      dotation: "1000.00",
+      netBookValue: "9000.00",
+    });
     expect(plan[1]!.dotation).toBe("2000.00");
     expect(plan.at(-1)).toMatchObject({ to: "2031-06-30", netBookValue: "0.00", cumulated: "10000.00" });
     expect(plan).toHaveLength(6);
@@ -78,8 +118,14 @@ describe("immobilisations : amortissement linéaire indicatif", () => {
 });
 
 describe("calendrier fiscal et social", () => {
-  const company = (over: Partial<CalendarCompany> = {}): CalendarCompany => ({ id: "c1", name: "Soleil SAS", settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: null }, headcount: 8,
-    establishments: [{ id: "e1", name: "Brasserie", vatRegime: "monthly", vatDueDay: 19 }], ...over });
+  const company = (over: Partial<CalendarCompany> = {}): CalendarCompany => ({
+    id: "c1",
+    name: "Soleil SAS",
+    settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: null },
+    headcount: 8,
+    establishments: [{ id: "e1", name: "Brasserie", vatRegime: "monthly", vatDueDay: 19 }],
+    ...over,
+  });
   it("TVA mensuelle, DSN le 15 sous 50 salariés, acomptes d'IS, CFE, liasse", () => {
     const { deadlines, missing } = buildDeadlines([company()], "2026-12-01", "2027-06-01");
     expect(missing).toEqual([]);
@@ -94,18 +140,49 @@ describe("calendrier fiscal et social", () => {
   });
   it("DSN le 5 à partir de 50 salariés ou si réglée ; aucune DSN sans salarié", () => {
     expect(dsnDayFor(company({ headcount: 50 }))).toBe(5);
-    expect(dsnDayFor(company({ headcount: 3, settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: 5 } }))).toBe(5);
-    expect(buildDeadlines([company({ headcount: 0 })], "2026-12-01", "2027-03-01").deadlines.some((d) => d.kind === "social")).toBe(false);
+    expect(
+      dsnDayFor(company({ headcount: 3, settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: 5 } })),
+    ).toBe(5);
+    expect(
+      buildDeadlines([company({ headcount: 0 })], "2026-12-01", "2027-03-01").deadlines.some(
+        (d) => d.kind === "social",
+      ),
+    ).toBe(false);
   });
   it("réglages absents : signalés, jamais inventés", () => {
-    const { deadlines, missing } = buildDeadlines([company({ settings: null, establishments: [{ id: "e1", name: "Brasserie", vatRegime: null, vatDueDay: null }] })], "2026-12-01", "2027-12-01");
-    expect(missing.map((m) => m.what)).toEqual(["Brasserie : régime et jour d'échéance de la TVA", "Soleil SAS : mois de clôture de l'exercice", "Soleil SAS : soumise ou non à l'impôt sur les sociétés"]);
+    const { deadlines, missing } = buildDeadlines(
+      [
+        company({
+          settings: null,
+          establishments: [{ id: "e1", name: "Brasserie", vatRegime: null, vatDueDay: null }],
+        }),
+      ],
+      "2026-12-01",
+      "2027-12-01",
+    );
+    expect(missing.map((m) => m.what)).toEqual([
+      "Brasserie : régime et jour d'échéance de la TVA",
+      "Soleil SAS : mois de clôture de l'exercice",
+      "Soleil SAS : soumise ou non à l'impôt sur les sociétés",
+    ]);
     expect(deadlines.some((d) => d.kind === "tva" || d.kind === "impot_societes" || d.kind === "liasse")).toBe(false);
     expect(deadlines.every((d) => d.source.length > 10)).toBe(true);
   });
   it("exercice clos en juin : acomptes en septembre, décembre, mars, juin ; liasse dans les 3 mois", () => {
-    const { deadlines } = buildDeadlines([company({ settings: { fiscalYearEndMonth: 6, corporateTax: true, dsnDay: null } })], "2026-07-01", "2027-10-31");
-    expect(deadlines.filter((d) => d.kind === "impot_societes").map((d) => d.date)).toEqual(["2026-09-15", "2026-10-15", "2026-12-15", "2027-03-15", "2027-06-15", "2027-09-15", "2027-10-15"]);
+    const { deadlines } = buildDeadlines(
+      [company({ settings: { fiscalYearEndMonth: 6, corporateTax: true, dsnDay: null } })],
+      "2026-07-01",
+      "2027-10-31",
+    );
+    expect(deadlines.filter((d) => d.kind === "impot_societes").map((d) => d.date)).toEqual([
+      "2026-09-15",
+      "2026-10-15",
+      "2026-12-15",
+      "2027-03-15",
+      "2027-06-15",
+      "2027-09-15",
+      "2027-10-15",
+    ]);
     expect(deadlines.filter((d) => d.kind === "liasse").map((d) => d.date)).toEqual(["2026-09-30", "2027-09-30"]);
   });
   it("seuils d'effectif : atteint, proche, non atteint", () => {
@@ -146,10 +223,26 @@ describe("contrôle qualité par plat", () => {
 });
 
 describe("liste d'attente", () => {
-  const e = (name: string, o: Partial<{ status: string; timeFrom: string; timeTo: string; covers: number; at: number }> = {}) => ({ name, status: o.status ?? "en_attente", day: "2027-03-12",
-    timeFrom: o.timeFrom ?? "19:00", timeTo: o.timeTo ?? "21:00", covers: o.covers ?? 2, createdAt: new Date(1_000 + (o.at ?? 0)) });
+  const e = (
+    name: string,
+    o: Partial<{ status: string; timeFrom: string; timeTo: string; covers: number; at: number }> = {},
+  ) => ({
+    name,
+    status: o.status ?? "en_attente",
+    day: "2027-03-12",
+    timeFrom: o.timeFrom ?? "19:00",
+    timeTo: o.timeTo ?? "21:00",
+    covers: o.covers ?? 2,
+    createdAt: new Date(1_000 + (o.at ?? 0)),
+  });
   it("premier inscrit qui convient (heure dans sa plage, couverts suffisants)", () => {
-    const list = [e("Trop tard", { timeFrom: "21:00", timeTo: "22:00", at: 1 }), e("Trop nombreux", { covers: 6, at: 2 }), e("Deuxième", { at: 4 }), e("Premier", { at: 3 }), e("Déjà prévenu", { status: "proposee", at: 0 })];
+    const list = [
+      e("Trop tard", { timeFrom: "21:00", timeTo: "22:00", at: 1 }),
+      e("Trop nombreux", { covers: 6, at: 2 }),
+      e("Deuxième", { at: 4 }),
+      e("Premier", { at: 3 }),
+      e("Déjà prévenu", { status: "proposee", at: 0 }),
+    ];
     expect(pickWaitlistMatch(list, { day: "2027-03-12", time: "20:00", covers: 4 })?.name).toBe("Premier");
     expect(pickWaitlistMatch(list, { day: "2027-03-13", time: "20:00", covers: 4 })).toBeNull();
     expect(pickWaitlistMatch(list, { day: "2027-03-12", time: "20:00", covers: 1 })).toBeNull();

@@ -20,7 +20,11 @@ export interface LearnCandidate {
   /** La référence fournisseur de la fiche n'est apprise que pour son fournisseur habituel (ou une fiche sans fournisseur). */
   itemDefaultSupplierId: string | null;
 }
-export interface Learned { itemId: string; kind: LearnedKind; code: string }
+export interface Learned {
+  itemId: string;
+  kind: LearnedKind;
+  code: string;
+}
 
 /** Référence propre (espaces retirés), ou null si ce n'est pas une référence plausible (au moins un chiffre, 3 à 20 signes). */
 export function cleanReference(raw: string | null | undefined): string | null {
@@ -33,30 +37,45 @@ export function cleanReference(raw: string | null | undefined): string | null {
 export function barcodeOrNull(raw: string | null | undefined): string | null {
   const v = (raw ?? "").replace(/[\s-]/g, "");
   if (!/^\d{8,14}$/.test(v)) return null;
-  try { return normalizeBarcode(v); } catch { return null; }
+  try {
+    return normalizeBarcode(v);
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Ce qu'il faut apprendre. `takenBarcodes` : codes-barres déjà portés par un produit de l'organisation. Un même code lu
  * pour deux produits du bon n'est appris pour aucun (ambigu).
  */
-export function referencesToLearn(cands: readonly LearnCandidate[], orderSupplierId: string, takenBarcodes: ReadonlySet<string>): Learned[] {
+export function referencesToLearn(
+  cands: readonly LearnCandidate[],
+  orderSupplierId: string,
+  takenBarcodes: ReadonlySet<string>,
+): Learned[] {
   const out: Learned[] = [];
   const seen = new Map<string, number>();
-  const picks = cands.filter((c) => c.score >= LEARN_MIN_SCORE && c.score <= 1).map((c) => {
-    const bc = barcodeOrNull(c.docReference);
-    if (bc) return { c, kind: "barcode" as const, code: bc };
-    const ref = cleanReference(c.docReference);
-    // Un nombre de 8 à 14 chiffres à clé fausse est un code-barres mal lu : pas une référence fournisseur.
-    if (ref && !/^\d{8,14}$/.test(ref)) return { c, kind: "supplier_ref" as const, code: ref };
-    return null;
-  }).filter((p): p is NonNullable<typeof p> => p !== null);
+  const picks = cands
+    .filter((c) => c.score >= LEARN_MIN_SCORE && c.score <= 1)
+    .map((c) => {
+      const bc = barcodeOrNull(c.docReference);
+      if (bc) return { c, kind: "barcode" as const, code: bc };
+      const ref = cleanReference(c.docReference);
+      // Un nombre de 8 à 14 chiffres à clé fausse est un code-barres mal lu : pas une référence fournisseur.
+      if (ref && !/^\d{8,14}$/.test(ref)) return { c, kind: "supplier_ref" as const, code: ref };
+      return null;
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null);
   for (const p of picks) seen.set(`${p.kind}:${p.code}`, (seen.get(`${p.kind}:${p.code}`) ?? 0) + 1);
   for (const p of picks) {
     if (seen.get(`${p.kind}:${p.code}`)! > 1) continue;
     if (p.kind === "barcode") {
       if (p.c.itemBarcode || takenBarcodes.has(p.code)) continue;
-    } else if (p.c.itemSupplierRef || (p.c.itemDefaultSupplierId !== null && p.c.itemDefaultSupplierId !== orderSupplierId)) continue;
+    } else if (
+      p.c.itemSupplierRef ||
+      (p.c.itemDefaultSupplierId !== null && p.c.itemDefaultSupplierId !== orderSupplierId)
+    )
+      continue;
     out.push({ itemId: p.c.itemId, kind: p.kind, code: p.code });
   }
   return out;

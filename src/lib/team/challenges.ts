@@ -29,9 +29,27 @@ export const isChallengeMetric = (v: string): v is ChallengeMetric => CHALLENGE_
 export const CHALLENGE_PRESETS = [
   { code: "doubles", label: "Challenge des doubles", metric: "quantite", keywords: ["double"], categories: [] },
   { code: "desserts", label: "Challenge des desserts", metric: "quantite", keywords: [], categories: ["dessert"] },
-  { code: "aperitifs", label: "Challenge des apéritifs", metric: "quantite", keywords: ["apéritif", "aperitif", "spritz", "kir", "pastis", "cocktail", "coupe de champagne"], categories: ["apéritif", "aperitif"] },
-  { code: "digestifs", label: "Challenge des digestifs", metric: "quantite", keywords: ["digestif", "cognac", "armagnac", "calvados", "limoncello", "get 27", "poire williams", "whisky"], categories: ["digestif"] },
-  { code: "vins", label: "Challenge des vins", metric: "ca_ht", keywords: ["vin", "verre de", "bouteille", "magnum", "pichet"], categories: ["vin"] },
+  {
+    code: "aperitifs",
+    label: "Challenge des apéritifs",
+    metric: "quantite",
+    keywords: ["apéritif", "aperitif", "spritz", "kir", "pastis", "cocktail", "coupe de champagne"],
+    categories: ["apéritif", "aperitif"],
+  },
+  {
+    code: "digestifs",
+    label: "Challenge des digestifs",
+    metric: "quantite",
+    keywords: ["digestif", "cognac", "armagnac", "calvados", "limoncello", "get 27", "poire williams", "whisky"],
+    categories: ["digestif"],
+  },
+  {
+    code: "vins",
+    label: "Challenge des vins",
+    metric: "ca_ht",
+    keywords: ["vin", "verre de", "bouteille", "magnum", "pichet"],
+    categories: ["vin"],
+  },
   { code: "ca", label: "Meilleur vendeur (CA)", metric: "ca_ht", keywords: [], categories: [] },
   { code: "ca_heure", label: "Meilleur CA par heure", metric: "ca_heure", keywords: [], categories: [] },
   { code: "perso", label: "Challenge personnalisé", metric: "quantite", keywords: [], categories: [] },
@@ -43,39 +61,93 @@ export const isChallengePreset = (v: string): v is ChallengePreset => CHALLENGE_
  * Ligne de vente, ou groupe de lignes agrégé en base : `lines` lignes au total dont `withoutQuantity` sans quantité,
  * `quantity` = somme des quantités renseignées (null si aucune). Sans ces champs : une seule ligne.
  */
-export interface ChallengeLine { establishmentId: string; businessDate: string; serverName: string | null; product: string | null; category: string | null; quantity: string | null; amountHt: string; lines?: number; withoutQuantity?: number }
-export interface ChallengeServer { serverKey: string; label: string; employeeId: string | null; employeeName: string | null; /** Minutes travaillées sur la période, null si inconnues. */ minutes: number | null }
-export interface ChallengeDef { establishmentId: string; metric: ChallengeMetric; keywords: string[]; categories: string[]; fromDay: string; toDay: string; rewards: { rank: number; label: string }[]; targetValue: string | null }
+export interface ChallengeLine {
+  establishmentId: string;
+  businessDate: string;
+  serverName: string | null;
+  product: string | null;
+  category: string | null;
+  quantity: string | null;
+  amountHt: string;
+  lines?: number;
+  withoutQuantity?: number;
+}
+export interface ChallengeServer {
+  serverKey: string;
+  label: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  /** Minutes travaillées sur la période, null si inconnues. */ minutes: number | null;
+}
+export interface ChallengeDef {
+  establishmentId: string;
+  metric: ChallengeMetric;
+  keywords: string[];
+  categories: string[];
+  fromDay: string;
+  toDay: string;
+  rewards: { rank: number; label: string }[];
+  targetValue: string | null;
+}
 
 export interface ChallengeRow {
-  serverKey: string; label: string; employeeId: string | null; employeeName: string | null;
-  rank: number | null; score: string | null; quantity: string; ht: string; minutes: number | null; lines: number; linesWithoutQuantity: number;
+  serverKey: string;
+  label: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  rank: number | null;
+  score: string | null;
+  quantity: string;
+  ht: string;
+  minutes: number | null;
+  lines: number;
+  linesWithoutQuantity: number;
   reward: string | null;
 }
-export interface ChallengeBoard { rows: ChallengeRow[]; total: string | null; targetValue: string | null; progressPct: string | null; matchedLines: number; warnings: string[] }
+export interface ChallengeBoard {
+  rows: ChallengeRow[];
+  total: string | null;
+  targetValue: string | null;
+  progressPct: string | null;
+  matchedLines: number;
+  warnings: string[];
+}
 
 const norm = (s: string) => normalizeLabelKey(s);
 
-export function lineMatches(def: Pick<ChallengeDef, "keywords" | "categories">, l: Pick<ChallengeLine, "product" | "category">): boolean {
-  const kws = def.keywords.map(norm).filter(Boolean), cats = def.categories.map(norm).filter(Boolean);
+export function lineMatches(
+  def: Pick<ChallengeDef, "keywords" | "categories">,
+  l: Pick<ChallengeLine, "product" | "category">,
+): boolean {
+  const kws = def.keywords.map(norm).filter(Boolean),
+    cats = def.categories.map(norm).filter(Boolean);
   if (!kws.length && !cats.length) return true;
   const product = l.product ? ` ${norm(l.product)} ` : "";
   const category = l.category ? norm(l.category) : "";
   // Mots entiers (« vin » ne compte pas « vinaigrette »), pluriel en « s » ou « x » accepté.
-  return kws.some((k) => product.includes(` ${k} `) || product.includes(` ${k}s `) || product.includes(` ${k}x `)) || cats.some((c) => category.includes(c));
+  return (
+    kws.some((k) => product.includes(` ${k} `) || product.includes(` ${k}s `) || product.includes(` ${k}x `)) ||
+    cats.some((c) => category.includes(c))
+  );
 }
 
 /** Classement d'un challenge à partir des lignes de vente et des serveurs reliés. */
-export function computeChallenge(def: ChallengeDef, lines: readonly ChallengeLine[], servers: readonly ChallengeServer[]): ChallengeBoard {
+export function computeChallenge(
+  def: ChallengeDef,
+  lines: readonly ChallengeLine[],
+  servers: readonly ChallengeServer[],
+): ChallengeBoard {
   const warnings: string[] = [];
   const byKey = new Map(servers.map((s) => [s.serverKey, s]));
   const acc = new Map<string, { label: string; qty: D; ht: D; lines: number; noQty: number }>();
   let matched = 0;
   for (const l of lines) {
-    if (l.establishmentId !== def.establishmentId || l.businessDate < def.fromDay || l.businessDate > def.toDay) continue;
+    if (l.establishmentId !== def.establishmentId || l.businessDate < def.fromDay || l.businessDate > def.toDay)
+      continue;
     const label = l.serverName?.trim();
     if (!label || !lineMatches(def, l)) continue;
-    const n = l.lines ?? 1, nq = l.withoutQuantity ?? (l.quantity === null ? 1 : 0);
+    const n = l.lines ?? 1,
+      nq = l.withoutQuantity ?? (l.quantity === null ? 1 : 0);
     matched += n;
     const key = norm(label);
     const a = acc.get(key) ?? { label, qty: new D(0), ht: new D(0), lines: 0, noQty: 0 };
@@ -94,17 +166,33 @@ export function computeChallenge(def: ChallengeDef, lines: readonly ChallengeLin
     else if (def.metric === "ca_ht") score = a.ht;
     else score = minutes && minutes > 0 ? a.ht.div(minutes).times(60) : null;
     return {
-      serverKey: key, label: s?.label ?? a.label, employeeId: s?.employeeId ?? null, employeeName: s?.employeeName ?? null,
-      rank: null, score: score === null ? null : def.metric === "quantite" ? score.toDecimalPlaces(3).toFixed() : Money.of(score).round().toFixed(),
-      quantity: a.qty.toDecimalPlaces(3).toFixed(), ht: Money.of(a.ht).round().toFixed(), minutes, lines: a.lines, linesWithoutQuantity: a.noQty, reward: null,
+      serverKey: key,
+      label: s?.label ?? a.label,
+      employeeId: s?.employeeId ?? null,
+      employeeName: s?.employeeName ?? null,
+      rank: null,
+      score:
+        score === null
+          ? null
+          : def.metric === "quantite"
+            ? score.toDecimalPlaces(3).toFixed()
+            : Money.of(score).round().toFixed(),
+      quantity: a.qty.toDecimalPlaces(3).toFixed(),
+      ht: Money.of(a.ht).round().toFixed(),
+      minutes,
+      lines: a.lines,
+      linesWithoutQuantity: a.noQty,
+      reward: null,
     };
   });
   rows.sort((x, y) => {
-    if (x.score === null || y.score === null) return x.score === null ? (y.score === null ? x.label.localeCompare(y.label) : 1) : -1;
+    if (x.score === null || y.score === null)
+      return x.score === null ? (y.score === null ? x.label.localeCompare(y.label) : 1) : -1;
     const c = new D(y.score).comparedTo(x.score);
     return c !== 0 ? c : x.label.localeCompare(y.label);
   });
-  let rank = 0, prev: string | null = null;
+  let rank = 0,
+    prev: string | null = null;
   rows.forEach((r, i) => {
     if (r.score === null) return;
     if (r.score !== prev) rank = i + 1;
@@ -113,18 +201,42 @@ export function computeChallenge(def: ChallengeDef, lines: readonly ChallengeLin
     r.reward = def.rewards.find((w) => w.rank === rank)?.label ?? null;
   });
   const noQty = rows.reduce((n, r) => n + r.linesWithoutQuantity, 0);
-  if (def.metric === "quantite" && noQty) warnings.push(`${noQty} ligne(s) sans quantité comptée(s) pour 1 (format de ventes v1 ou colonne quantité vide).`);
-  if (def.metric === "ca_heure" && rows.some((r) => r.score === null)) warnings.push("Serveur(s) sans heures connues : reliez le nom de caisse au salarié dans Ventes › Serveurs et posez le planning.");
-  if (rows.some((r) => !r.employeeId)) warnings.push("Nom(s) de caisse non relié(s) à un salarié : ils apparaissent sous le nom de la caisse.");
-  if (!matched) warnings.push("Aucune vente attribuée à un serveur ne correspond encore à ce challenge (ventes importées avec la colonne serveur, format v2).");
-  const total = def.metric === "ca_heure" || !rows.length ? null
-    : def.metric === "quantite" ? rows.reduce((a, r) => a.plus(r.quantity), new D(0)).toDecimalPlaces(3).toFixed() : Money.sum(rows.map((r) => Money.of(r.ht))).toFixed();
-  const progressPct = total !== null && def.targetValue !== null && new D(def.targetValue).gt(0) ? new D(total).div(def.targetValue).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) : null;
+  if (def.metric === "quantite" && noQty)
+    warnings.push(`${noQty} ligne(s) sans quantité comptée(s) pour 1 (format de ventes v1 ou colonne quantité vide).`);
+  if (def.metric === "ca_heure" && rows.some((r) => r.score === null))
+    warnings.push(
+      "Serveur(s) sans heures connues : reliez le nom de caisse au salarié dans Ventes › Serveurs et posez le planning.",
+    );
+  if (rows.some((r) => !r.employeeId))
+    warnings.push("Nom(s) de caisse non relié(s) à un salarié : ils apparaissent sous le nom de la caisse.");
+  if (!matched)
+    warnings.push(
+      "Aucune vente attribuée à un serveur ne correspond encore à ce challenge (ventes importées avec la colonne serveur, format v2).",
+    );
+  const total =
+    def.metric === "ca_heure" || !rows.length
+      ? null
+      : def.metric === "quantite"
+        ? rows
+            .reduce((a, r) => a.plus(r.quantity), new D(0))
+            .toDecimalPlaces(3)
+            .toFixed()
+        : Money.sum(rows.map((r) => Money.of(r.ht))).toFixed();
+  const progressPct =
+    total !== null && def.targetValue !== null && new D(def.targetValue).gt(0)
+      ? new D(total).div(def.targetValue).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1)
+      : null;
   return { rows, total, targetValue: def.targetValue, progressPct, matchedLines: matched, warnings };
 }
 
 export type ChallengeState = "a_venir" | "en_cours" | "termine";
-export const challengeState = (c: { fromDay: string; toDay: string }, today: string): ChallengeState => (today < c.fromDay ? "a_venir" : today > c.toDay ? "termine" : "en_cours");
+export const challengeState = (c: { fromDay: string; toDay: string }, today: string): ChallengeState =>
+  today < c.fromDay ? "a_venir" : today > c.toDay ? "termine" : "en_cours";
 
 /** Score affiché : quantité, montant ou montant par heure ; « Donnée manquante » sinon. */
-export const scoreText = (metric: string, v: string | null) => (v === null ? "Donnée manquante" : metric === "quantite" ? Number(v).toLocaleString("fr-FR") : `${formatEUR(Money.of(v))}${metric === "ca_heure" ? " / h" : ""}`);
+export const scoreText = (metric: string, v: string | null) =>
+  v === null
+    ? "Donnée manquante"
+    : metric === "quantite"
+      ? Number(v).toLocaleString("fr-FR")
+      : `${formatEUR(Money.of(v))}${metric === "ca_heure" ? " / h" : ""}`;

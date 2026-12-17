@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listRecipeCategories } from "@/lib/services/recipe-categories";
+import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { CategoryEditor } from "./category-editor";
@@ -14,10 +14,20 @@ export default async function RecipeCategoriesPage() {
   const categories = await listRecipeCategories(s.ctx);
   return (
     <>
-      <PageHeader eyebrow="Fiches techniques" title="Catégories"
-        actions={<Link href="/menus" className="text-sm text-muted hover:text-fg">← Toutes les fiches</Link>} />
+      <PageHeader
+        eyebrow="Fiches techniques"
+        title="Catégories"
+        actions={
+          <Link href="/menus" className="text-sm text-muted hover:text-fg">
+            ← Toutes les fiches
+          </Link>
+        }
+      />
       <Card>
-        <CategoryEditor icons={[...RECIPE_CATEGORY_ICONS]} categories={categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))} />
+        <CategoryEditor
+          icons={[...RECIPE_CATEGORY_ICONS]}
+          categories={categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
+        />
       </Card>
     </>
   );

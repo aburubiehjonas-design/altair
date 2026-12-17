@@ -1,7 +1,12 @@
 import { ZodError } from "zod";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
-import { PrivacyError, PrivacyExportTooLargeError, exportCustomerData, exportEmployeeData } from "@/lib/services/privacy";
+import {
+  PrivacyError,
+  PrivacyExportTooLargeError,
+  exportCustomerData,
+  exportEmployeeData,
+} from "@/lib/services/compliance/privacy";
 import { zipStream } from "@/lib/files/zip";
 import { requestIp } from "@/lib/web/request-ip";
 
@@ -14,13 +19,24 @@ export async function GET(req: Request) {
   const ip = requestIp(req);
   const opts = { requestId: sp.get("demande") || null, ip };
   try {
-    const out = sp.get("salarie") ? await exportEmployeeData(s.ctx, sp.get("salarie")!, opts)
-      : sp.get("client") ? await exportCustomerData(s.ctx, sp.get("client")!, opts) : null;
+    const out = sp.get("salarie")
+      ? await exportEmployeeData(s.ctx, sp.get("salarie")!, opts)
+      : sp.get("client")
+        ? await exportCustomerData(s.ctx, sp.get("client")!, opts)
+        : null;
     if (!out) return new Response("Précisez le salarié ou le client.", { status: 400 });
-    return new Response(zipStream(out.entries), { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${out.fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    return new Response(zipStream(out.entries), {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${out.fileName}"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    if (e instanceof PrivacyExportTooLargeError) return new Response(e.message, { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (e instanceof PrivacyExportTooLargeError)
+      return new Response(e.message, { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     if (e instanceof PrivacyError || e instanceof ZodError) return new Response("Introuvable", { status: 404 });
     throw e;
   }

@@ -5,13 +5,35 @@ import { lookupSiretAction, type SiretLookupResult } from "@/app/(app)/administr
 import type { CompanyFacts } from "@/lib/structure/company-facts";
 
 /** Champs de la fiche que l'annuaire peut remplir. */
-export type FillKey = "legalName" | "legalForm" | "siren" | "vatNumber" | "tradeName" | "addressLine" | "postalCode" | "city" | "apeCode"
-  | "representativeName" | "representativeTitle" | "registeredAddress" | "urssaf";
+export type FillKey =
+  | "legalName"
+  | "legalForm"
+  | "siren"
+  | "vatNumber"
+  | "tradeName"
+  | "addressLine"
+  | "postalCode"
+  | "city"
+  | "apeCode"
+  | "representativeName"
+  | "representativeTitle"
+  | "registeredAddress"
+  | "urssaf";
 
 const LABELS: Record<FillKey, string> = {
-  legalName: "raison sociale", legalForm: "forme juridique", siren: "SIREN", vatNumber: "TVA intracommunautaire", tradeName: "nom",
-  addressLine: "adresse", postalCode: "code postal", city: "ville", apeCode: "code APE", representativeName: "représentant légal",
-  representativeTitle: "qualité", registeredAddress: "siège social", urssaf: "URSSAF",
+  legalName: "raison sociale",
+  legalForm: "forme juridique",
+  siren: "SIREN",
+  vatNumber: "TVA intracommunautaire",
+  tradeName: "nom",
+  addressLine: "adresse",
+  postalCode: "code postal",
+  city: "ville",
+  apeCode: "code APE",
+  representativeName: "représentant légal",
+  representativeTitle: "qualité",
+  registeredAddress: "siège social",
+  urssaf: "URSSAF",
 };
 
 function valueOf(f: CompanyFacts, k: FillKey): string | null {
@@ -21,7 +43,8 @@ function valueOf(f: CompanyFacts, k: FillKey): string | null {
   return f[k] ?? null;
 }
 
-const fmtDate = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : null);
+const fmtDate = (iso: string | null) =>
+  iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : null;
 
 /**
  * Remplissage par le SIRET : surveille le champ `inputId` ; dès qu'un SIRET valide (ou un SIREN si `allowSiren`) y est tapé,
@@ -29,7 +52,16 @@ const fmtDate = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) 
  * `onlyIfEmpty` ne sont remplis que s'ils sont vides (ex. le nom choisi pour l'établissement). Tout reste modifiable ; rien
  * n'est enregistré avant le bouton du formulaire.
  */
-export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = false, onFacts, lookup = lookupSiretAction, hint, footnote }: {
+export function SiretAutofill({
+  inputId,
+  fill,
+  onlyIfEmpty = [],
+  allowSiren = false,
+  onFacts,
+  lookup = lookupSiretAction,
+  hint,
+  footnote,
+}: {
   inputId: string;
   fill: Partial<Record<FillKey, string>>;
   onlyIfEmpty?: FillKey[];
@@ -49,7 +81,9 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
   const last = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cfg = useRef({ fill, onlyIfEmpty, onFacts, lookup });
-  useEffect(() => { cfg.current = { fill, onlyIfEmpty, onFacts, lookup }; });
+  useEffect(() => {
+    cfg.current = { fill, onlyIfEmpty, onFacts, lookup };
+  });
 
   useEffect(() => {
     const input = document.getElementById(inputId) as HTMLInputElement | null;
@@ -62,7 +96,13 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
       last.current = n;
       start(async () => {
         const r = await cfg.current.lookup(n);
-        if (!r.ok) { last.current = null; setFacts(null); setFilled([]); setError(r.error); return; }
+        if (!r.ok) {
+          last.current = null;
+          setFacts(null);
+          setFilled([]);
+          setError(r.error);
+          return;
+        }
         const done: string[] = [];
         for (const [k, id] of Object.entries(cfg.current.fill) as [FillKey, string][]) {
           const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
@@ -74,37 +114,105 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
           done.push(LABELS[k]);
         }
         done.push(...(cfg.current.onFacts?.(r.facts) ?? []));
-        setError(null); setFacts(r.facts); setFilled(done);
+        setError(null);
+        setFacts(r.facts);
+        setFilled(done);
       });
     };
-    const onInput = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(run, 300); };
+    const onInput = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(run, 300);
+    };
     input.addEventListener("input", onInput);
-    return () => { input.removeEventListener("input", onInput); if (timer.current) clearTimeout(timer.current); };
+    return () => {
+      input.removeEventListener("input", onInput);
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, [inputId, allowSiren]);
 
   if (!pending && !facts && !error) {
-    return <p className="mt-1 text-xs text-muted" data-siret-hint>{hint ?? "Tapez le SIRET : la fiche se remplit toute seule depuis l'annuaire public des entreprises."}</p>;
+    return (
+      <p className="mt-1 text-xs text-muted" data-siret-hint>
+        {hint ?? "Tapez le SIRET : la fiche se remplit toute seule depuis l'annuaire public des entreprises."}
+      </p>
+    );
   }
   return (
-    <div className="mt-2 rounded-xl border border-accent/25 bg-accent-soft/40 p-3 text-xs" aria-live="polite" data-siret-autofill>
-      {pending && <p className="flex items-center gap-2 text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Recherche dans l&apos;annuaire des entreprises…</p>}
-      {!pending && error && <p className="text-warning" role="status">{error}</p>}
+    <div
+      className="mt-2 rounded-xl border border-accent/25 bg-accent-soft/40 p-3 text-xs"
+      aria-live="polite"
+      data-siret-autofill
+    >
+      {pending && (
+        <p className="flex items-center gap-2 text-muted">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          Recherche dans l&apos;annuaire des entreprises…
+        </p>
+      )}
+      {!pending && error && (
+        <p className="text-warning" role="status">
+          {error}
+        </p>
+      )}
       {!pending && facts && (
         <div className="space-y-1.5" data-siret-facts={facts.siret}>
-          <p className="flex items-start gap-2 text-meta font-semibold text-fg"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-            {facts.legalName}{facts.legalForm ? ` · ${facts.legalForm}` : ""}</p>
-          {(facts.closed || facts.companyClosed) && <p className="font-semibold text-danger">{facts.companyClosed ? "Société cessée" : "Établissement fermé"} selon l&apos;annuaire : vérifiez le numéro.</p>}
+          <p className="flex items-start gap-2 text-meta font-semibold text-fg">
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+            {facts.legalName}
+            {facts.legalForm ? ` · ${facts.legalForm}` : ""}
+          </p>
+          {(facts.closed || facts.companyClosed) && (
+            <p className="font-semibold text-danger">
+              {facts.companyClosed ? "Société cessée" : "Établissement fermé"} selon l&apos;annuaire : vérifiez le
+              numéro.
+            </p>
+          )}
           <dl className="grid gap-x-4 gap-y-0.5 text-muted sm:grid-cols-2">
-            <div>SIREN <span className="num text-fg">{facts.siren}</span> · SIRET <span className="num text-fg">{facts.siret}</span></div>
-            <div>TVA <span className="num text-fg">{facts.vatNumber}</span>{facts.vatComputed ? " (calculée depuis le SIREN)" : ""}</div>
-            <div>Créée le <span className="text-fg">{fmtDate(facts.createdOn) ?? "Donnée manquante"}</span></div>
-            <div>Effectif <span className="text-fg">{facts.headcount ?? "Donnée manquante"}</span></div>
-            <div>Code APE <span className="num text-fg">{facts.apeCode ?? "Donnée manquante"}</span>{facts.idcc ? <> · IDCC <span className="num text-fg">{facts.idcc}</span></> : null}</div>
-            <div>Représentant <span className="text-fg">{facts.representative ? `${facts.representative.name}${facts.representative.title ? `, ${facts.representative.title}` : ""}` : "Donnée manquante"}</span></div>
-            <div className="sm:col-span-2">Siège <span className="text-fg">{facts.registeredAddress ?? "Donnée manquante"}</span></div>
-            {facts.urssaf && <div className="sm:col-span-2">URSSAF <span className="text-fg">{facts.urssaf}</span> (déduite du département, à vérifier sur un bordereau)</div>}
+            <div>
+              SIREN <span className="num text-fg">{facts.siren}</span> · SIRET{" "}
+              <span className="num text-fg">{facts.siret}</span>
+            </div>
+            <div>
+              TVA <span className="num text-fg">{facts.vatNumber}</span>
+              {facts.vatComputed ? " (calculée depuis le SIREN)" : ""}
+            </div>
+            <div>
+              Créée le <span className="text-fg">{fmtDate(facts.createdOn) ?? "Donnée manquante"}</span>
+            </div>
+            <div>
+              Effectif <span className="text-fg">{facts.headcount ?? "Donnée manquante"}</span>
+            </div>
+            <div>
+              Code APE <span className="num text-fg">{facts.apeCode ?? "Donnée manquante"}</span>
+              {facts.idcc ? (
+                <>
+                  {" "}
+                  · IDCC <span className="num text-fg">{facts.idcc}</span>
+                </>
+              ) : null}
+            </div>
+            <div>
+              Représentant{" "}
+              <span className="text-fg">
+                {facts.representative
+                  ? `${facts.representative.name}${facts.representative.title ? `, ${facts.representative.title}` : ""}`
+                  : "Donnée manquante"}
+              </span>
+            </div>
+            <div className="sm:col-span-2">
+              Siège <span className="text-fg">{facts.registeredAddress ?? "Donnée manquante"}</span>
+            </div>
+            {facts.urssaf && (
+              <div className="sm:col-span-2">
+                URSSAF <span className="text-fg">{facts.urssaf}</span> (déduite du département, à vérifier sur un
+                bordereau)
+              </div>
+            )}
           </dl>
-          <p className="text-muted">{filled.length ? `Rempli : ${filled.join(", ")}.` : "Aucun champ à remplir."} {footnote ?? "Relisez puis enregistrez. Capital social et ville du RCS ne sont pas publiés par l'annuaire."}</p>
+          <p className="text-muted">
+            {filled.length ? `Rempli : ${filled.join(", ")}.` : "Aucun champ à remplir."}{" "}
+            {footnote ?? "Relisez puis enregistrez. Capital social et ville du RCS ne sont pas publiés par l'annuaire."}
+          </p>
         </div>
       )}
     </div>

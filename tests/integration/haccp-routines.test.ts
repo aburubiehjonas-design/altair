@@ -1,12 +1,30 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { saveEquipment } from "@/lib/services/haccp";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
-  archiveCleaning, deleteCleaning, moveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
-  listCleaningRecords, listFryers, listOilChecks, recordCleaning, recordOilCheck, routineStats, saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
-} from "@/lib/services/haccp-routines";
+  archiveCleaning,
+  deleteCleaning,
+  moveCleaning,
+  cancelChecklistRun,
+  cancelCleaningRecord,
+  cancelOilCheck,
+  cleaningPlan,
+  createCleaningPreset,
+  listChecklistRuns,
+  listChecklistTemplates,
+  listCleaningRecords,
+  listFryers,
+  listOilChecks,
+  recordCleaning,
+  recordOilCheck,
+  routineStats,
+  saveChecklistTemplate,
+  saveCleaningTask,
+  saveZone,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-routines";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -22,7 +40,9 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
   cook = { ...A.ctx, role: "staff" };
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("plan de nettoyage", () => {
   it("plan type, puis zone et poste personnalisés", async () => {
@@ -31,7 +51,13 @@ describe("plan de nettoyage", () => {
     const z = await saveZone(A.ctx, null, { establishmentId: est, name: "Cave" });
     await saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Rayonnages", frequency: "mois" });
     const plan = await cleaningPlan(A.ctx, est);
-    expect(plan.map((p) => p.zone.name)).toEqual(["Cuisine", "Plonge", "Salle et bar", "Sanitaires et vestiaires", "Cave"]);
+    expect(plan.map((p) => p.zone.name)).toEqual([
+      "Cuisine",
+      "Plonge",
+      "Salle et bar",
+      "Sanitaires et vestiaires",
+      "Cave",
+    ]);
     expect(plan.flatMap((p) => p.tasks).every((t) => t.due)).toBe(true);
     await expect(saveZone(cook, null, { establishmentId: est, name: "X" })).rejects.toThrow(PermissionDeniedError);
   });
@@ -50,11 +76,15 @@ describe("plan de nettoyage", () => {
   it("archivage, historique, annulation et garde en base", async () => {
     const plan = await cleaningPlan(A.ctx, est);
     await archiveCleaning(A.ctx, "task", plan[0]!.tasks[6]!.id, true);
-    await expect(recordCleaning(cook, { establishmentId: est, taskIds: [plan[0]!.tasks[6]!.id] })).rejects.toThrow(/archivé/);
+    await expect(recordCleaning(cook, { establishmentId: est, taskIds: [plan[0]!.tasks[6]!.id] })).rejects.toThrow(
+      /archivé/,
+    );
     const rows = await listCleaningRecords(A.ctx, [est], all);
     expect(rows).toHaveLength(2);
     await cancelCleaningRecord(A.ctx, rows[0]!.record.id, "Coché par erreur");
-    await expect(db.execute(sql`update cleaning_records set comment = 'x' where id = ${rows[1]!.record.id}`)).rejects.toThrow();
+    await expect(
+      db.execute(sql`update cleaning_records set comment = 'x' where id = ${rows[1]!.record.id}`),
+    ).rejects.toThrow();
     await expect(listCleaningRecords(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
   });
   it("monter, descendre et supprimer (retiré si déjà nettoyé, passages gardés)", async () => {
@@ -80,15 +110,34 @@ describe("plan de nettoyage", () => {
 
 describe("listes de contrôle", () => {
   it("liste de contrôle créée puis remplissage oui / non / non évalué (pas de liste de contrôle type d'ouverture ni de fermeture)", async () => {
-    await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Contrôles cuisine", items: ["Frigos relevés", "Frigo 2 relevé", "Plans désinfectés", "Poubelles vidées"] });
+    await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Contrôles cuisine",
+      items: ["Frigos relevés", "Frigo 2 relevé", "Plans désinfectés", "Poubelles vidées"],
+    });
     const [open] = await listChecklistTemplates(A.ctx, est);
     expect(open!.template.name).toBe("Contrôles cuisine");
     const n = open!.template.items.length;
-    const answers: { answer: "oui" | "non" | "na"; comment?: string }[] = Array.from({ length: n }, () => ({ answer: "oui" }));
+    const answers: { answer: "oui" | "non" | "na"; comment?: string }[] = Array.from({ length: n }, () => ({
+      answer: "oui",
+    }));
     answers[1] = { answer: "non" as const };
-    await expect(submitChecklist(cook, { templateId: open!.template.id, answers })).rejects.toThrow(/indiquez ce qui a été fait/);
-    await expect(submitChecklist(cook, { templateId: open!.template.id, answers: answers.slice(1) })).rejects.toThrow(/rechargez/);
-    const run = await submitChecklist(cook, { templateId: open!.template.id, answers: answers.map((a, i) => (i === 1 ? { answer: "non" as const, comment: "Frigo 2 relevé à 10 h" } : i === 2 ? { answer: "na" as const } : a)) });
+    await expect(submitChecklist(cook, { templateId: open!.template.id, answers })).rejects.toThrow(
+      /indiquez ce qui a été fait/,
+    );
+    await expect(submitChecklist(cook, { templateId: open!.template.id, answers: answers.slice(1) })).rejects.toThrow(
+      /rechargez/,
+    );
+    const run = await submitChecklist(cook, {
+      templateId: open!.template.id,
+      answers: answers.map((a, i) =>
+        i === 1
+          ? { answer: "non" as const, comment: "Frigo 2 relevé à 10 h" }
+          : i === 2
+            ? { answer: "na" as const }
+            : a,
+      ),
+    });
     expect([run.yesCount, run.noCount, run.naCount]).toEqual([n - 2, 1, 1]);
     expect(run.answers[1]!.comment).toBe("Frigo 2 relevé à 10 h");
     const t = await listChecklistTemplates(A.ctx, est);
@@ -96,30 +145,65 @@ describe("listes de contrôle", () => {
   });
   it("modifier un modèle ne change pas les listes de contrôle déjà remplies", async () => {
     const [open] = await listChecklistTemplates(A.ctx, est);
-    await saveChecklistTemplate(A.ctx, open!.template.id, { establishmentId: est, name: "Contrôles du matin", items: ["Point unique"] });
+    await saveChecklistTemplate(A.ctx, open!.template.id, {
+      establishmentId: est,
+      name: "Contrôles du matin",
+      items: ["Point unique"],
+    });
     const runs = await listChecklistRuns(A.ctx, [est], all);
     expect(runs[0]!.run.templateName).toBe("Contrôles cuisine");
     expect(runs[0]!.run.answers.length).toBeGreaterThan(1);
-    await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Vide", items: [" "] })).rejects.toThrow(/au moins un point/);
+    await expect(
+      saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Vide", items: [" "] }),
+    ).rejects.toThrow(/au moins un point/);
     await cancelChecklistRun(A.ctx, runs[0]!.run.id, "Doublon");
   });
 });
 
 describe("huiles de friture", () => {
   it("contrôle conforme, puis non conforme avec action", async () => {
-    fryer = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Friteuse 1", kind: "friteuse", tempTracked: false })).id;
+    fryer = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: est,
+        name: "Friteuse 1",
+        kind: "friteuse",
+        tempTracked: false,
+      })
+    ).id;
     expect((await listFryers(A.ctx, est)).map((f) => f.name)).toEqual(["Friteuse 1"]);
-    const ok = await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", temperature: "170", polarPct: "18" });
+    const ok = await recordOilCheck(cook, {
+      establishmentId: est,
+      equipmentId: fryer,
+      kind: "controle",
+      temperature: "170",
+      polarPct: "18",
+    });
     expect(ok.conform).toBe(true);
-    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", polarPct: "27,5" })).rejects.toThrow(/action corrective/);
-    const bad = await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", polarPct: "27,5", correctiveAction: "Huile changée" });
+    await expect(
+      recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", polarPct: "27,5" }),
+    ).rejects.toThrow(/action corrective/);
+    const bad = await recordOilCheck(cook, {
+      establishmentId: est,
+      equipmentId: fryer,
+      kind: "controle",
+      polarPct: "27,5",
+      correctiveAction: "Huile changée",
+    });
     expect(bad.conform).toBe(false);
-    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle" })).rejects.toThrow(/saisissez/);
-    expect((await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "changement" })).conform).toBe(true);
+    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle" })).rejects.toThrow(
+      /saisissez/,
+    );
+    expect((await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "changement" })).conform).toBe(
+      true,
+    );
   });
   it("seule une friteuse accepte un contrôle d'huile", async () => {
-    const frigo = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo", kind: "refrigerateur", tempMax: "4" })).id;
-    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: frigo, kind: "changement" })).rejects.toThrow(/Friteuse introuvable/);
+    const frigo = (
+      await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo", kind: "refrigerateur", tempMax: "4" })
+    ).id;
+    await expect(
+      recordOilCheck(cook, { establishmentId: est, equipmentId: frigo, kind: "changement" }),
+    ).rejects.toThrow(/Friteuse introuvable/);
   });
   it("historique et annulation", async () => {
     const rows = await listOilChecks(A.ctx, [est], all);
@@ -142,21 +226,40 @@ describe("tableau de bord", () => {
   });
 
   it("heure limite d'une liste de contrôle : contrôle de saisie et retard du jour", async () => {
-    await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Midi", items: ["Point"], dueBy: "25:00" })).rejects.toThrow(/Heure limite/);
-    const t = await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "11:30" });
+    await expect(
+      saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Midi", items: ["Point"], dueBy: "25:00" }),
+    ).rejects.toThrow(/Heure limite/);
+    const t = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Avant service",
+      items: ["Point"],
+      dueBy: "11:30",
+    });
     expect(t.dueBy).toBe("11:30");
     const morning = await routineStats(A.ctx, est, new Date("2026-06-15T08:00:00Z")); // 10:00 à Paris
     expect(morning.checklists.lateToday).not.toContain("Avant service (avant 11:30)");
     const noon = await routineStats(A.ctx, est, new Date("2026-06-15T10:00:00Z")); // 12:00 à Paris
     expect(noon.checklists.lateToday).toContain("Avant service (avant 11:30)");
-    const cleared = await saveChecklistTemplate(A.ctx, t.id, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "" });
+    const cleared = await saveChecklistTemplate(A.ctx, t.id, {
+      establishmentId: est,
+      name: "Avant service",
+      items: ["Point"],
+      dueBy: "",
+    });
     expect(cleared.dueBy).toBeNull();
   });
 
   it("heure limite d'un poste de nettoyage : retard le jour où il est à faire", async () => {
     const z = await saveZone(A.ctx, null, { establishmentId: est, name: "Terrasse" });
-    await expect(saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Sol", frequency: "jour", dueBy: "9h" })).rejects.toThrow(/Heure limite/);
-    const t = await saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Tables terrasse", frequency: "jour", dueBy: "11:00" });
+    await expect(
+      saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Sol", frequency: "jour", dueBy: "9h" }),
+    ).rejects.toThrow(/Heure limite/);
+    const t = await saveCleaningTask(A.ctx, null, {
+      zoneId: z.id,
+      name: "Tables terrasse",
+      frequency: "jour",
+      dueBy: "11:00",
+    });
     expect(t.dueBy).toBe("11:00");
     const at10 = await routineStats(A.ctx, est, new Date("2026-06-15T08:00:00Z")); // 10:00 à Paris
     expect(at10.cleaning.lateToday).not.toContain("Tables terrasse (avant 11:00)");
@@ -164,8 +267,12 @@ describe("tableau de bord", () => {
     expect(at12.cleaning.lateToday).toContain("Tables terrasse (avant 11:00)");
     const plan = await cleaningPlan(A.ctx, est, { now: new Date("2026-06-15T10:00:00Z") });
     expect(plan.flatMap((p) => p.tasks).find((x) => x.id === t.id)).toMatchObject({ due: true, late: true });
-    const cleared = await saveCleaningTask(A.ctx, t.id, { zoneId: z.id, name: "Tables terrasse", frequency: "jour", dueBy: "" });
+    const cleared = await saveCleaningTask(A.ctx, t.id, {
+      zoneId: z.id,
+      name: "Tables terrasse",
+      frequency: "jour",
+      dueBy: "",
+    });
     expect(cleared.dueBy).toBeNull();
   });
 });
-

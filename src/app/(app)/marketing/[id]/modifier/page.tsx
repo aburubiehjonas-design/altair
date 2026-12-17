@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { CampaignError, getCampaign, segmentCounts } from "@/lib/services/marketing";
+import { CampaignError, getCampaign, segmentCounts } from "@/lib/services/marketing/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, PageHeader } from "@/components/ui/primitives";
@@ -15,7 +15,10 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const s = await requirePage("marketing.manage");
   const { id } = await params;
   const today = todayParis();
-  const c = await getCampaign(s.ctx, id, today).catch((e) => { if (e instanceof CampaignError) notFound(); throw e; });
+  const c = await getCampaign(s.ctx, id, today).catch((e) => {
+    if (e instanceof CampaignError) notFound();
+    throw e;
+  });
   if (c.status !== "brouillon") redirect(`/marketing/${id}`);
   const scope = await loadScope(s.ctx, {}, { allowAll: false });
   const counts = await segmentCounts(s.ctx, c.establishmentId, today);
@@ -23,7 +26,13 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title={`Modifier « ${c.title} »`} />
       <Card className="max-w-3xl">
-        <ActionForm action={updateCampaignAction} hidden={{ id }} submit="Enregistrer" pending="Enregistrement…" buttonClass="inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <ActionForm
+          action={updateCampaignAction}
+          hidden={{ id }}
+          submit="Enregistrer"
+          pending="Enregistrement…"
+          buttonClass="inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
+        >
           <CampaignFields c={c} establishments={scope.establishments} counts={counts} />
         </ActionForm>
       </Card>

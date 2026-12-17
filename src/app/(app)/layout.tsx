@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { closureDate } from "@/lib/services/account-closure";
+import { closureDate } from "@/lib/services/account/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
-import { unreadNotificationCount } from "@/lib/services/feedback";
-import { countPendingDrafts } from "@/lib/services/automation-drafts";
+import { unreadNotificationCount } from "@/lib/services/core/feedback";
+import { countPendingDrafts } from "@/lib/services/steering/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { ActiveSidebar } from "./active-sidebar";
-import { seenRelease } from "@/lib/services/account";
+import { seenRelease } from "@/lib/services/account/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -31,8 +31,12 @@ import { KeepScroll } from "@/components/shell/keep-scroll";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { listEstablishments } from "@/lib/services/structure";
-import { ESTABLISHMENT_COOKIE, PAGE_ESTABLISHMENT_HEADER, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { listEstablishments } from "@/lib/services/account/structure";
+import {
+  ESTABLISHMENT_COOKIE,
+  PAGE_ESTABLISHMENT_HEADER,
+  rememberedEstablishment,
+} from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
@@ -42,53 +46,137 @@ import { QuickSearch } from "@/components/shell/quick-search";
 import { switchRestaurantAction } from "./restaurant-actions";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
-const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+const initials = (name: string) =>
+  name
+    .replace(/[^\p{L}\s-]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "?";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
-  if (s.tablet) return (
-    <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
-      {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
-      <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
-        <AltairMark className="h-8 w-8 shrink-0" title="ALTAIR" />
-        <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}</span>
-        <span className="ml-auto" />
-        <div className="hidden min-w-0 sm:block"><OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} /></div>
-        <DeviceLogout mode={s.tablet.device.mode} deviceName={s.tablet.device.name} establishment={s.tablet.device.establishmentName} moduleLabel={s.tablet.device.mode === "achats" ? "Achats" : s.tablet.device.mode === "haccp" ? "HACCP" : "la pointeuse"} />
-      </header>
-      <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{children}</main>
-      {s.tablet.device.mode === "achats" ? <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} /> : <TabletTabs />}
-    </div>
-  );
+  if (s.tablet)
+    return (
+      <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
+        {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
+        <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
+          <AltairMark className="h-8 w-8 shrink-0" title="ALTAIR" />
+          <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
+            {s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}
+          </span>
+          <span className="ml-auto" />
+          <div className="hidden min-w-0 sm:block">
+            <OperatorBar
+              name={s.tablet.operator?.name ?? s.user.displayName}
+              establishment={s.tablet.device.establishmentName}
+            />
+          </div>
+          <DeviceLogout
+            mode={s.tablet.device.mode}
+            deviceName={s.tablet.device.name}
+            establishment={s.tablet.device.establishmentName}
+            moduleLabel={
+              s.tablet.device.mode === "achats" ? "Achats" : s.tablet.device.mode === "haccp" ? "HACCP" : "la pointeuse"
+            }
+          />
+        </header>
+        <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
+          <Suspense fallback={null}>
+            <KeepScroll />
+            <ScrollRegions />
+          </Suspense>
+          {children}
+        </main>
+        {s.tablet.device.mode === "achats" ? (
+          <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} />
+        ) : (
+          <TabletTabs />
+        )}
+      </div>
+    );
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [notes, seen, drafts, me, layout] = await Promise.all([unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
+  const [notes, seen, drafts, me, layout] = await Promise.all([
+    unreadNotificationCount(s.ctx),
+    seenRelease(s.ctx.userId),
     limited ? 0 : countPendingDrafts(s.ctx),
-    hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
+    hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null,
+    limited ? null : requestDashboardLayout(s.ctx),
+  ]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
+  const nav = navigationFor(s.ctx, {
+    hasEmployee: !!me,
+    preset: layout?.saved ? layout.preset : null,
+    view: viewOf(s.org),
+    centralPurchasing: isCentralPurchasing(s.user),
+  });
   // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
   // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
-  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  const allCategories = categoriesFor(
+    nav.personal,
+    nav.modules,
+    (slug) => {
+      const m = MODULES.find((x) => x.slug === slug);
+      return !m || isModuleStarted(m);
+    },
+    {
+      centralPurchasing: isCentralPurchasing(s.user),
+      platformPoles: s.org.isTest ? s.user.platformPoles : null,
+      platformAdmin: s.user.platformAdmin,
+      purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+    },
+  );
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = storeApp
-    ? allCategories.map((c) => { const entries = c.entries.filter((e) => storeAppAllows(storeApp, e.href)); return { ...c, entries, href: entries[0]?.href ?? c.href }; }).filter((c) => c.entries.length)
+    ? allCategories
+        .map((c) => {
+          const entries = c.entries.filter((e) => storeAppAllows(storeApp, e.href));
+          return { ...c, entries, href: entries[0]?.href ?? c.href };
+        })
+        .filter((c) => c.entries.length)
     : allCategories;
   // Barre du bas d'une application des stores (v0.365) : les écrans de son module seulement, selon les droits ; avant, la
   // barre de l'ordinateur filtrée ne laissait souvent que « Menu ».
-  const tabs = storeApp ? storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ?? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
+  const tabs = storeApp
+    ? (storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ??
+      nav.tabs.filter((h) => storeAppAllows(storeApp, h)))
+    : nav.tabs;
   // Un seul choix du restaurant (UX-10, lot 2c) : le bouton « Restaurant » est aussi dans l'en-tête du site.
   const restaurants = await restaurantChoices(s);
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);
   const tools = (
-    <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
-      <OrgSwitcher action={switchOrganizationAction} current={s.org.id} groups={switchGroups} back={await requestPath()} />
-      {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-xs font-semibold text-info" title="Société qui exploite ALTAIR : ce n'est pas un restaurant client.">Compte ALTAIR</p>}
-    </>} />
+    <SideTools
+      search={nav.search}
+      unread={notes}
+      version={CURRENT_RELEASE.version}
+      seenRelease={seen}
+      platformAdmin={s.user.platformAdmin}
+      platformTeam={s.user.platformTeam}
+      before={
+        <>
+          <OrgSwitcher
+            action={switchOrganizationAction}
+            current={s.org.id}
+            groups={switchGroups}
+            back={await requestPath()}
+          />
+          {s.org.isTest && (
+            <p
+              className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-xs font-semibold text-info"
+              title="Société qui exploite ALTAIR : ce n'est pas un restaurant client."
+            >
+              Compte ALTAIR
+            </p>
+          )}
+        </>
+      }
+    />
   );
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).
   const account = (
@@ -96,15 +184,43 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
-      {storeApp?.code !== "commande" && <Link href="/notifications" className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg" title="Notifications" aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}>
-        <Bell className="h-[18px] w-[18px]" aria-hidden />
-        {notes > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">{notes > 99 ? "99+" : notes}</span>}
-      </Link>}
-      <AccountMenu initials={initials(s.user.displayName)} name={s.user.displayName} role={ROLE_LABEL[s.ctx.role]} logout={
-        <form action={logoutAction}>
-          <InstalledAppField />
-          <button type="submit" role="menuitem" data-header-logout className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-danger hover:bg-danger/10"><LogOut className="h-4 w-4" aria-hidden />Se déconnecter</button>
-        </form>} />
+      {storeApp?.code !== "commande" && (
+        <Link
+          href="/notifications"
+          className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg"
+          title="Notifications"
+          aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}
+        >
+          <Bell className="h-[18px] w-[18px]" aria-hidden />
+          {notes > 0 && (
+            <span
+              aria-hidden
+              className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white"
+            >
+              {notes > 99 ? "99+" : notes}
+            </span>
+          )}
+        </Link>
+      )}
+      <AccountMenu
+        initials={initials(s.user.displayName)}
+        name={s.user.displayName}
+        role={ROLE_LABEL[s.ctx.role]}
+        logout={
+          <form action={logoutAction}>
+            <InstalledAppField />
+            <button
+              type="submit"
+              role="menuitem"
+              data-header-logout
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-danger hover:bg-danger/10"
+            >
+              <LogOut className="h-4 w-4" aria-hidden />
+              Se déconnecter
+            </button>
+          </form>
+        }
+      />
     </div>
   );
   // Bas du menu (tiroir du téléphone) : qui est connecté et « Se déconnecter » en toutes
@@ -112,14 +228,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // seulement (v0.372) : à l'ordinateur, la déconnexion reste en haut à droite.
   const drawerAccount = (
     <div className="flex min-w-0 items-center gap-2 lg:hidden">
-      <Link href="/profil" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70" title="Mon profil">
-        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white">{initials(s.user.displayName)}</span>
-        <span className="nav-label min-w-0"><span className="block truncate text-meta font-semibold text-fg">{s.user.displayName}</span><span className="block truncate text-xs text-muted">{ROLE_LABEL[s.ctx.role]}</span></span>
+      <Link
+        href="/profil"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70"
+        title="Mon profil"
+      >
+        <span
+          aria-hidden
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white"
+        >
+          {initials(s.user.displayName)}
+        </span>
+        <span className="nav-label min-w-0">
+          <span className="block truncate text-meta font-semibold text-fg">{s.user.displayName}</span>
+          <span className="block truncate text-xs text-muted">{ROLE_LABEL[s.ctx.role]}</span>
+        </span>
       </Link>
       <form action={logoutAction} className="shrink-0">
         <InstalledAppField />
-        <button type="submit" data-drawer-logout className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg/80 hover:text-fg" aria-label="Se déconnecter" title="Se déconnecter">
-          <LogOut className="h-4 w-4" aria-hidden /><span className="nav-label">Se déconnecter</span>
+        <button
+          type="submit"
+          data-drawer-logout
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg/80 hover:text-fg"
+          aria-label="Se déconnecter"
+          title="Se déconnecter"
+        >
+          <LogOut className="h-4 w-4" aria-hidden />
+          <span className="nav-label">Se déconnecter</span>
         </button>
       </form>
     </div>
@@ -130,28 +265,59 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
       </aside>
-      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
+      <label
+        htmlFor="nav-toggle"
+        className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden"
+        aria-hidden
+      />
       <div className="flex min-w-0 flex-col">
         {/* Assistance de l'administrateur ALTAIR (connecté sur le compte du client) : toujours visible, « Quitter » ramène à la console. */}
         {s.assistance && (
-          <div role="status" data-assistance className="print:hidden flex items-center justify-center gap-3 bg-accent px-4 py-1.5 text-xs font-medium text-white">
+          <div
+            role="status"
+            data-assistance
+            className="print:hidden flex items-center justify-center gap-3 bg-accent px-4 py-1.5 text-xs font-medium text-white"
+          >
             <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="truncate">Assistance · {s.org.name} · {s.user.displayName}</span>
+            <span className="truncate">
+              Assistance · {s.org.name} · {s.user.displayName}
+            </span>
             <form action={logoutAction}>
-              <button type="submit" className="rounded-full bg-white px-3 py-0.5 text-xs font-semibold text-accent hover:bg-white/90">Quitter</button>
+              <button
+                type="submit"
+                className="rounded-full bg-white px-3 py-0.5 text-xs font-semibold text-accent hover:bg-white/90"
+              >
+                Quitter
+              </button>
             </form>
           </div>
         )}
         {/* Fermeture demandée par le propriétaire (AUTONOMIE-004) : rappel visible, annulable jusqu'au jour J. */}
         {s.org.closureRequestedAt && s.ctx?.role === "owner" && (
-          <div role="status" data-closure-banner className="print:hidden flex items-center justify-center gap-2 bg-danger/10 px-4 py-1.5 text-center text-xs font-medium text-danger">
-            <span>Fermeture du compte le {closureDate(s.org.closureRequestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. <Link href="/administration/fermer" className="underline underline-offset-2">Annuler</Link></span>
+          <div
+            role="status"
+            data-closure-banner
+            className="print:hidden flex items-center justify-center gap-2 bg-danger/10 px-4 py-1.5 text-center text-xs font-medium text-danger"
+          >
+            <span>
+              Fermeture du compte le{" "}
+              {closureDate(s.org.closureRequestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.{" "}
+              <Link href="/administration/fermer" className="underline underline-offset-2">
+                Annuler
+              </Link>
+            </span>
           </div>
         )}
         {s.org.isDemo && (
-          <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo">
+          <div
+            role="status"
+            className="print:hidden flex items-center justify-center gap-2 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo"
+          >
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
-            <span>ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.</span>
+            <span>
+              ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives
+              isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.
+            </span>
           </div>
         )}
         {/* RG-08 (audit Réglages, 16/12/2026) : plus de bandeau de double authentification pour les clients (aucune 2FA depuis le 04/12/2026 ; seul le compte administrateur ALTAIR garde son code). */}
@@ -159,27 +325,78 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
         <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[72px] lg:px-6">
-          <Link href="/" className={`shrink-0 lg:hidden ${storeApp ? "hidden sm:block" : ""}`} aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
+          <Link
+            href="/"
+            className={`shrink-0 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
+            aria-label="ALTAIR, accueil"
+          >
+            <AltairMark className="h-8 w-8" title="" />
+          </Link>
           {storeApp ? (
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" style={{ background: storeApp.color }} data-store-app={storeApp.code}>{storeApp.shortName}</span>
-              {restaurants && <RestaurantSwitcher action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
+              <span
+                className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
+                style={{ background: storeApp.color }}
+                data-store-app={storeApp.code}
+              >
+                {storeApp.shortName}
+              </span>
+              {restaurants && (
+                <RestaurantSwitcher
+                  action={switchRestaurantAction}
+                  current={restaurants.current}
+                  groups={restaurants.groups}
+                  back={await requestPath()}
+                />
+              )}
             </div>
-          ) : <div className="flex min-w-0 flex-1"><CategoryBar categories={categories} /></div>}
-          {!storeApp && restaurants && <RestaurantSwitcher compact action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
+          ) : (
+            <div className="flex min-w-0 flex-1">
+              <CategoryBar categories={categories} />
+            </div>
+          )}
+          {!storeApp && restaurants && (
+            <RestaurantSwitcher
+              compact
+              action={switchRestaurantAction}
+              current={restaurants.current}
+              groups={restaurants.groups}
+              back={await requestPath()}
+            />
+          )}
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-sheet lg:border-l lg:border-t lg:border-border">
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{storeApp && <AppPushBridge />}<Breadcrumbs categories={categories} />{children}</main>
+          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9">
+            <Suspense fallback={null}>
+              <KeepScroll />
+              <ScrollRegions />
+            </Suspense>
+            {storeApp && <AppPushBridge />}
+            <Breadcrumbs categories={categories} />
+            {children}
+          </main>
           {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
-      <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
+      <TabBar
+        tabs={tabs}
+        purchasing={
+          hasPermission(s.ctx, "purchases.view")
+            ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") }
+            : null
+        }
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
         finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
-        reglages={!storeApp ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") } : null}
-        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />
+        reglages={
+          !storeApp
+            ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") }
+            : null
+        }
+        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
+        categories={storeApp ? [] : categories}
+      />
     </div>
   );
 }
@@ -188,20 +405,35 @@ export default async function AppLayout({ children }: { children: React.ReactNod
  * Choix du bouton « Restaurant » (v0.333) : les établissements de la société en cours (et « Tous » s'il y en a plusieurs),
  * puis les autres sociétés du compte. Rien à choisir (un seul restaurant) : pas de bouton.
  */
-async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Promise<{ current: string; groups: RestaurantGroup[] } | null> {
+async function restaurantChoices(
+  s: Awaited<ReturnType<typeof requirePage>>,
+): Promise<{ current: string; groups: RestaurantGroup[] } | null> {
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const others = s.orgs.filter((o) => o.id !== s.org.id);
   if (ests.length < 2 && !others.length) return null;
   // L'en-tête montre le restaurant de la page (« ?e= », UX-10), sinon le choix retenu.
   const ids = ests.map((e) => e.id);
-  const remembered = rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ?? rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
-  const groups: RestaurantGroup[] = [{ label: s.org.name, options: [
-    // « Tous » (audit ACHATS-002) : le bouton reste lisible sur un téléphone étroit.
-    ...(ests.length > 1 ? [{ value: "e:all", label: "Tous" }] : []),
-    ...ests.map((e) => ({ value: `e:${e.id}`, label: e.name })),
-  ] }];
-  if (others.length) groups.push({ label: "Autres sociétés", options: others.map((o) => ({ value: `o:${o.id}`, label: o.name })) });
-  const current = remembered ? `e:${remembered}` : ests.length > 1 ? "e:all" : ests[0] ? `e:${ests[0].id}` : `o:${s.org.id}`;
+  const remembered =
+    rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ??
+    rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
+  const groups: RestaurantGroup[] = [
+    {
+      label: s.org.name,
+      options: [
+        // « Tous » (audit ACHATS-002) : le bouton reste lisible sur un téléphone étroit.
+        ...(ests.length > 1 ? [{ value: "e:all", label: "Tous" }] : []),
+        ...ests.map((e) => ({ value: `e:${e.id}`, label: e.name })),
+      ],
+    },
+  ];
+  if (others.length)
+    groups.push({ label: "Autres sociétés", options: others.map((o) => ({ value: `o:${o.id}`, label: o.name })) });
+  const current = remembered
+    ? `e:${remembered}`
+    : ests.length > 1
+      ? "e:all"
+      : ests[0]
+        ? `e:${ests[0].id}`
+        : `o:${s.org.id}`;
   return { current, groups: groups.filter((g) => g.options.length) };
 }
-

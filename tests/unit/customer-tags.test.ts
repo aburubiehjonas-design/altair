@@ -4,7 +4,11 @@ import { inSegment, isSegment, segmentLabel } from "@/lib/marketing/rules";
 
 describe("étiquettes des fiches clients", () => {
   it("minuscules, espaces nettoyés, sans doublon, séparées par virgule, point-virgule ou ligne", () => {
-    expect(normalizeTags(" Vin  nature, Entreprise ;vin nature\n#Famille,, ")).toEqual(["vin nature", "entreprise", "famille"]);
+    expect(normalizeTags(" Vin  nature, Entreprise ;vin nature\n#Famille,, ")).toEqual([
+      "vin nature",
+      "entreprise",
+      "famille",
+    ]);
     expect(normalizeTags(["Écoles", "écoles"])).toEqual(["écoles"]);
     expect(normalizeTags(null)).toEqual([]);
   });
@@ -14,7 +18,12 @@ describe("étiquettes des fiches clients", () => {
   });
   it("fusion de deux fiches : union limitée à 10", () => {
     expect(mergeTags(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
-    expect(mergeTags(Array.from({ length: 8 }, (_, i) => `a${i}`), ["x", "y", "z"])).toHaveLength(MAX_TAGS);
+    expect(
+      mergeTags(
+        Array.from({ length: 8 }, (_, i) => `a${i}`),
+        ["x", "y", "z"],
+      ),
+    ).toHaveLength(MAX_TAGS);
   });
   it("segment de campagne par étiquette", () => {
     expect(tagSegment("vin nature")).toBe("tag:vin nature");

@@ -40,7 +40,16 @@ describe("valorisation du stock", () => {
   });
 
   it("un lot sans prix prend le dernier prix ; sans entrée, CUMP = dernier prix", () => {
-    expect(valueStock("cump", "4", { baseline: null, lots: [{ date: "2026-11-01", quantity: "2", unitPrice: null }, { date: "2026-11-02", quantity: "2", unitPrice: "1" }], lastPrice: "3" }).unitCost!.toString()).toBe("2");
+    expect(
+      valueStock("cump", "4", {
+        baseline: null,
+        lots: [
+          { date: "2026-11-01", quantity: "2", unitPrice: null },
+          { date: "2026-11-02", quantity: "2", unitPrice: "1" },
+        ],
+        lastPrice: "3",
+      }).unitCost!.toString(),
+    ).toBe("2");
     expect(valueStock("cump", "4", { baseline: null, lots: [], lastPrice: "1.5" }).value!.toFixed()).toBe("6.00");
   });
 

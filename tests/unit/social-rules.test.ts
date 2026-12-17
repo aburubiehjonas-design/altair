@@ -1,9 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
-  captionProblems, cleanStats, closureEventContent, countHashtags, nextSlot, parisDay, parisInstant, parisTime, parseHashtags, pngSize, reviewVisualContent, statFigures, withHashtags,
+  captionProblems,
+  cleanStats,
+  closureEventContent,
+  countHashtags,
+  nextSlot,
+  parisDay,
+  parisInstant,
+  parisTime,
+  parseHashtags,
+  pngSize,
+  reviewVisualContent,
+  statFigures,
+  withHashtags,
 } from "@/lib/social/rules";
 import {
-  MetaError, exchangeMetaCode, facebookStats, instagramStats, listMetaPages, metaLoginUrl, publishFacebook, publishInstagram, readPageInfo, updatePageInfo, verifyPage, type MetaFetcher,
+  MetaError,
+  exchangeMetaCode,
+  facebookStats,
+  instagramStats,
+  listMetaPages,
+  metaLoginUrl,
+  publishFacebook,
+  publishInstagram,
+  readPageInfo,
+  updatePageInfo,
+  verifyPage,
+  type MetaFetcher,
 } from "@/lib/social/meta";
 
 describe("heure de Paris", () => {
@@ -25,7 +48,12 @@ describe("heure de Paris", () => {
 
 describe("légendes", () => {
   it("hashtags nettoyés, sans doublon, ajoutés sans dépasser 30", () => {
-    expect(parseHashtags("#Bistrot Paris, #fait-maison ; café\n#bistrotparis")).toEqual(["#BistrotParis", "#faitmaison", "#cafe", "#bistrotparis"]);
+    expect(parseHashtags("#Bistrot Paris, #fait-maison ; café\n#bistrotparis")).toEqual([
+      "#BistrotParis",
+      "#faitmaison",
+      "#cafe",
+      "#bistrotparis",
+    ]);
     expect(parseHashtags(null)).toEqual([]);
     expect(withHashtags("Bonjour #cafe", ["#cafe", "#paris"])).toBe("Bonjour #cafe\n\n#paris");
     const full = Array.from({ length: 30 }, (_, i) => `#t${i}`).join(" ");
@@ -43,20 +71,38 @@ describe("légendes", () => {
 
 describe("contenus automatiques", () => {
   it("fermeture exceptionnelle : date en toutes lettres, motif ou phrase par défaut", () => {
-    expect(closureEventContent("2026-12-24", "Réveillon en famille", "2026-12-01")).toMatchObject({ title: "Fermeture exceptionnelle", when: "Jeudi 24 décembre", description: "Réveillon en famille" });
+    expect(closureEventContent("2026-12-24", "Réveillon en famille", "2026-12-01")).toMatchObject({
+      title: "Fermeture exceptionnelle",
+      when: "Jeudi 24 décembre",
+      description: "Réveillon en famille",
+    });
     expect(closureEventContent("2027-01-02", null, "2026-12-30").when).toBe("Samedi 2 janvier 2027");
     expect(closureEventContent("2027-01-02", "  ", "2026-12-30").description).toMatch(/fermés/);
   });
   it("avis : prénom et initiale seulement", () => {
-    expect(reviewVisualContent({ rating: 5, author: "Marie Dupont", text: " Super ! ", sourceLabel: "Google" })).toEqual({ text: "Super !", author: "Marie D.", rating: 5, source: "Google" });
+    expect(
+      reviewVisualContent({ rating: 5, author: "Marie Dupont", text: " Super ! ", sourceLabel: "Google" }),
+    ).toEqual({ text: "Super !", author: "Marie D.", rating: 5, source: "Google" });
   });
 });
 
 describe("statistiques", () => {
   const at = new Date("2026-12-02T10:00:00Z");
   it("jamais 0 inventé : manquant sans lecture, total partiel signalé", () => {
-    const rows: { id: string; networks: string[]; publishedAt: Date | null; statsAt: Date | null; stats: Record<string, Record<string, string>> }[] = [
-      { id: "a", networks: ["instagram", "facebook"], publishedAt: at, statsAt: at, stats: { instagram: { reach: "100", likes: "5" }, facebook: { likes: "2" } } },
+    const rows: {
+      id: string;
+      networks: string[];
+      publishedAt: Date | null;
+      statsAt: Date | null;
+      stats: Record<string, Record<string, string>>;
+    }[] = [
+      {
+        id: "a",
+        networks: ["instagram", "facebook"],
+        publishedAt: at,
+        statsAt: at,
+        stats: { instagram: { reach: "100", likes: "5" }, facebook: { likes: "2" } },
+      },
       { id: "b", networks: ["instagram"], publishedAt: at, statsAt: null, stats: {} },
       { id: "c", networks: ["instagram"], publishedAt: null, statsAt: null, stats: {} },
     ];
@@ -65,16 +111,26 @@ describe("statistiques", () => {
     expect(reach).toMatchObject({ value: "100", status: "real_unvalidated", reliability: "medium", evidence: ["a"] });
     expect(reach.warnings[0]).toMatch(/1 publication\(s\) sur 3/);
     expect(f.find((x) => x.key === "social.likes")!.value).toBe("7");
-    expect(f.find((x) => x.key === "social.saved")).toMatchObject({ value: null, status: "missing", reliability: "none" });
-    expect(statFigures([], { from: "2026-12-01", to: "2026-12-31" }, "facebook", at)[0]).toMatchObject({ value: null, status: "missing" });
+    expect(f.find((x) => x.key === "social.saved")).toMatchObject({
+      value: null,
+      status: "missing",
+      reliability: "none",
+    });
+    expect(statFigures([], { from: "2026-12-01", to: "2026-12-31" }, "facebook", at)[0]).toMatchObject({
+      value: null,
+      status: "missing",
+    });
   });
   it("seuls les entiers positifs de Meta sont gardés", () => {
-    expect(cleanStats({ views: 30, reach: 12, likes: "4", comments: 1.5, shares: -1, saved: "abc", other: 3 })).toEqual({ views: "30", reach: "12", likes: "4" });
+    expect(cleanStats({ views: 30, reach: 12, likes: "4", comments: 1.5, shares: -1, saved: "abc", other: 3 })).toEqual(
+      { views: "30", reach: "12", likes: "4" },
+    );
   });
   it("taille d'un PNG lue dans l'en-tête", () => {
     const b = new Uint8Array(24);
     b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
-    new DataView(b.buffer).setUint32(16, 1080); new DataView(b.buffer).setUint32(20, 1350);
+    new DataView(b.buffer).setUint32(16, 1080);
+    new DataView(b.buffer).setUint32(20, 1350);
     expect(pngSize(b)).toEqual({ w: 1080, h: 1350 });
     expect(pngSize(new Uint8Array([0xff, 0xd8, 0xff]))).toBeNull();
   });
@@ -82,45 +138,134 @@ describe("statistiques", () => {
 
 describe("client Meta (requêtes simulées)", () => {
   const calls: { url: string; method: string; body?: string; auth: string }[] = [];
-  const reply = (map: (u: URL, m: string) => [number, unknown]): MetaFetcher => async (url, init) => {
-    calls.push({ url, method: init.method, body: init.body, auth: init.headers.Authorization! });
-    const [status, body] = map(new URL(url), init.method);
-    return { status, text: async () => JSON.stringify(body) };
-  };
+  const reply =
+    (map: (u: URL, m: string) => [number, unknown]): MetaFetcher =>
+    async (url, init) => {
+      calls.push({ url, method: init.method, body: init.body, auth: init.headers.Authorization! });
+      const [status, body] = map(new URL(url), init.method);
+      return { status, text: async () => JSON.stringify(body) };
+    };
   const conn = { token: "TOKEN", pageId: "111", igUserId: "222" };
 
   it("Instagram : conteneur puis publication, jeton en en-tête, jamais dans l'adresse", async () => {
     calls.length = 0;
-    const f = reply((u, m) => m === "POST" && u.pathname.endsWith("/media") ? [200, { id: "333" }] : m === "POST" ? [200, { id: "444" }] : [200, { permalink: "https://www.instagram.com/p/abc/" }]);
-    expect(await publishInstagram(conn, ["https://altair.test/api/social/image/x"], "Bonjour", "post", f)).toEqual({ id: "444", permalink: "https://www.instagram.com/p/abc/" });
-    expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(["POST /v25.0/222/media", "GET /v25.0/333", "POST /v25.0/222/media_publish", "GET /v25.0/444"]);
+    const f = reply((u, m) =>
+      m === "POST" && u.pathname.endsWith("/media")
+        ? [200, { id: "333" }]
+        : m === "POST"
+          ? [200, { id: "444" }]
+          : [200, { permalink: "https://www.instagram.com/p/abc/" }],
+    );
+    expect(await publishInstagram(conn, ["https://altair.test/api/social/image/x"], "Bonjour", "post", f)).toEqual({
+      id: "444",
+      permalink: "https://www.instagram.com/p/abc/",
+    });
+    expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual([
+      "POST /v25.0/222/media",
+      "GET /v25.0/333",
+      "POST /v25.0/222/media_publish",
+      "GET /v25.0/444",
+    ]);
     expect(new URLSearchParams(calls[0]!.body).get("caption")).toBe("Bonjour");
     expect(new URLSearchParams(calls[2]!.body).get("creation_id")).toBe("333");
     expect(calls.every((c) => c.auth === "Bearer TOKEN" && !c.url.includes("TOKEN"))).toBe(true);
-    await expect(publishInstagram({ ...conn, igUserId: null }, ["u"], "c", "post", f)).rejects.toThrow(/Aucun compte Instagram/);
+    await expect(publishInstagram({ ...conn, igUserId: null }, ["u"], "c", "post", f)).rejects.toThrow(
+      /Aucun compte Instagram/,
+    );
   });
 
   it("Facebook : photo et légende ; erreurs traduites (jeton expiré, permission, indisponible)", async () => {
-    const ok = reply((_u, m) => m === "POST" ? [200, { id: "555", post_id: "111_555" }] : [200, { permalink_url: "https://www.facebook.com/111_555" }]);
-    expect(await publishFacebook(conn, ["https://x/img"], "Salut", "post", ok)).toEqual({ id: "111_555", permalink: "https://www.facebook.com/111_555" });
-    await expect(publishFacebook(conn, ["u"], "c", "post", reply(() => [401, { error: { message: "expired", code: 190 } }]))).rejects.toThrow(/refusé ou expiré/);
-    await expect(publishFacebook(conn, ["u"], "c", "post", reply(() => [403, { error: { message: "no", code: 10 } }]))).rejects.toThrow(/Permission Meta manquante/);
-    const down = await publishFacebook(conn, ["u"], "c", "post", reply(() => [503, {}])).catch((e: unknown) => e);
+    const ok = reply((_u, m) =>
+      m === "POST"
+        ? [200, { id: "555", post_id: "111_555" }]
+        : [200, { permalink_url: "https://www.facebook.com/111_555" }],
+    );
+    expect(await publishFacebook(conn, ["https://x/img"], "Salut", "post", ok)).toEqual({
+      id: "111_555",
+      permalink: "https://www.facebook.com/111_555",
+    });
+    await expect(
+      publishFacebook(
+        conn,
+        ["u"],
+        "c",
+        "post",
+        reply(() => [401, { error: { message: "expired", code: 190 } }]),
+      ),
+    ).rejects.toThrow(/refusé ou expiré/);
+    await expect(
+      publishFacebook(
+        conn,
+        ["u"],
+        "c",
+        "post",
+        reply(() => [403, { error: { message: "no", code: 10 } }]),
+      ),
+    ).rejects.toThrow(/Permission Meta manquante/);
+    const down = await publishFacebook(
+      conn,
+      ["u"],
+      "c",
+      "post",
+      reply(() => [503, {}]),
+    ).catch((e: unknown) => e);
     expect(down).toBeInstanceOf(MetaError);
     expect((down as MetaError).retryable).toBe(true);
-    await expect(publishFacebook(conn, ["u"], "c", "post", async () => { throw new Error("réseau"); })).rejects.toMatchObject({ retryable: true });
+    await expect(
+      publishFacebook(conn, ["u"], "c", "post", async () => {
+        throw new Error("réseau");
+      }),
+    ).rejects.toMatchObject({ retryable: true });
   });
 
   it("vérification de la page et statistiques", async () => {
-    const v = await verifyPage("T", "111", reply(() => [200, { name: "Le Soleil", instagram_business_account: { id: "17841", username: "soleil" } }]));
+    const v = await verifyPage(
+      "T",
+      "111",
+      reply(() => [200, { name: "Le Soleil", instagram_business_account: { id: "17841", username: "soleil" } }]),
+    );
     expect(v).toEqual({ pageName: "Le Soleil", igUserId: "17841", igUsername: "soleil" });
-    await expect(verifyPage("T", "abc", reply(() => [200, {}]))).rejects.toThrow(/invalide/);
-    const ig = await instagramStats(conn, "444", reply(() => [200, { data: [{ name: "reach", values: [{ value: 50 }] }, { name: "likes", total_value: { value: 7 } }] }]));
+    await expect(
+      verifyPage(
+        "T",
+        "abc",
+        reply(() => [200, {}]),
+      ),
+    ).rejects.toThrow(/invalide/);
+    const ig = await instagramStats(
+      conn,
+      "444",
+      reply(() => [
+        200,
+        {
+          data: [
+            { name: "reach", values: [{ value: 50 }] },
+            { name: "likes", total_value: { value: 7 } },
+          ],
+        },
+      ]),
+    );
     expect(ig).toEqual({ reach: "50", likes: "7" });
-    const fb = await facebookStats(conn, "111_555", reply((u) => u.pathname.endsWith("/insights") ? [403, { error: { code: 10 } }] : [200, { comments: { summary: { total_count: 3 } }, reactions: { summary: { total_count: 9 } } }]));
+    const fb = await facebookStats(
+      conn,
+      "111_555",
+      reply((u) =>
+        u.pathname.endsWith("/insights")
+          ? [403, { error: { code: 10 } }]
+          : [200, { comments: { summary: { total_count: 3 } }, reactions: { summary: { total_count: 9 } } }],
+      ),
+    );
     expect(fb).toEqual({ likes: "9", comments: "3", shares: "0" });
     calls.length = 0;
-    const fb2 = await facebookStats(conn, "111_555", reply((u) => u.pathname.endsWith("/insights") ? [200, { data: [{ name: "post_total_media_view_unique", values: [{ value: 42 }] }] }] : [200, {}]));
+    const fb2 = await facebookStats(
+      conn,
+      "111_555",
+      reply((u) =>
+        u.pathname.endsWith("/insights")
+          ? [200, { data: [{ name: "post_total_media_view_unique", values: [{ value: 42 }] }] }]
+          : [200, {}],
+      ),
+    );
     expect(fb2.reach).toBe("42");
     expect(new URL(calls[1]!.url).searchParams.get("metric")).toBe("post_total_media_view_unique");
   });
@@ -128,7 +273,11 @@ describe("client Meta (requêtes simulées)", () => {
   it("carrousel Instagram : une photo par élément, puis le carrousel avec la légende", async () => {
     calls.length = 0;
     let n = 600;
-    const f = reply((u, m) => m === "POST" ? [200, { id: String(++n) }] : [200, u.searchParams.get("fields") === "status_code" ? { status_code: "FINISHED" } : {}]);
+    const f = reply((u, m) =>
+      m === "POST"
+        ? [200, { id: String(++n) }]
+        : [200, u.searchParams.get("fields") === "status_code" ? { status_code: "FINISHED" } : {}],
+    );
     await publishInstagram(conn, ["https://a/1", "https://a/2", "https://a/3"], "Trois plats", "carrousel", f);
     const posts = calls.filter((c) => c.method === "POST").map((c) => new URLSearchParams(c.body));
     expect(posts.slice(0, 3).every((b) => b.get("is_carousel_item") === "true" && !b.get("caption"))).toBe(true);
@@ -140,24 +289,36 @@ describe("client Meta (requêtes simulées)", () => {
 
   it("story Instagram sans légende ; conteneur en erreur signalé", async () => {
     calls.length = 0;
-    const ok = reply((u, m) => m === "POST" ? [200, { id: "701" }] : [200, {}]);
+    const ok = reply((u, m) => (m === "POST" ? [200, { id: "701" }] : [200, {}]));
     await publishInstagram(conn, ["https://a/1"], "ignorée", "story", ok);
     const b = new URLSearchParams(calls[0]!.body);
     expect(b.get("media_type")).toBe("STORIES");
     expect(b.get("caption")).toBeNull();
-    const bad = reply((u, m) => m === "POST" ? [200, { id: "702" }] : [200, { status_code: "ERROR" }]);
+    const bad = reply((u, m) => (m === "POST" ? [200, { id: "702" }] : [200, { status_code: "ERROR" }]));
     await expect(publishInstagram(conn, ["https://a/1"], "x", "post", bad)).rejects.toThrow(/JPEG/);
   });
 
   it("Facebook : plusieurs photos dans une publication, story photo", async () => {
     calls.length = 0;
     let n = 800;
-    const f = reply((u, m) => m === "POST" && u.pathname.endsWith("/feed") ? [200, { id: "111_900" }] : m === "POST" && u.pathname.endsWith("/photo_stories") ? [200, { success: true, post_id: "111_901" }] : m === "POST" ? [200, { id: String(++n) }] : [200, {}]);
+    const f = reply((u, m) =>
+      m === "POST" && u.pathname.endsWith("/feed")
+        ? [200, { id: "111_900" }]
+        : m === "POST" && u.pathname.endsWith("/photo_stories")
+          ? [200, { success: true, post_id: "111_901" }]
+          : m === "POST"
+            ? [200, { id: String(++n) }]
+            : [200, {}],
+    );
     expect((await publishFacebook(conn, ["https://a/1", "https://a/2"], "Deux", "carrousel", f)).id).toBe("111_900");
     const feed = new URLSearchParams(calls.find((c) => c.url.endsWith("/feed"))!.body);
     expect(feed.get("attached_media[0]")).toBe(JSON.stringify({ media_fbid: "801" }));
     expect(feed.get("attached_media[1]")).toBe(JSON.stringify({ media_fbid: "802" }));
-    expect(calls.filter((c) => c.url.endsWith("/photos")).every((c) => new URLSearchParams(c.body).get("published") === "false")).toBe(true);
+    expect(
+      calls
+        .filter((c) => c.url.endsWith("/photos"))
+        .every((c) => new URLSearchParams(c.body).get("published") === "false"),
+    ).toBe(true);
     expect((await publishFacebook(conn, ["https://a/1"], "", "story", f)).id).toBe("111_901");
   });
 
@@ -168,16 +329,50 @@ describe("client Meta (requêtes simulées)", () => {
     expect(url.searchParams.get("scope")).toContain("instagram_content_publish");
     expect(url.searchParams.get("state")).toBe("ETAT");
     calls.length = 0;
-    const f = reply((u) => u.pathname.endsWith("/oauth/access_token") ? [200, { access_token: u.searchParams.get("grant_type") ? "LONG" : "SHORT" }]
-      : [200, { data: [{ id: "111", name: "Le Soleil", access_token: "PAGE", instagram_business_account: { id: "17841", username: "soleil" } }, { id: "x", access_token: "bad" }] }]);
-    expect(await exchangeMetaCode({ appId: "1234567", appSecret: "S", redirectUri: "https://r" }, "CODE", f)).toBe("LONG");
+    const f = reply((u) =>
+      u.pathname.endsWith("/oauth/access_token")
+        ? [200, { access_token: u.searchParams.get("grant_type") ? "LONG" : "SHORT" }]
+        : [
+            200,
+            {
+              data: [
+                {
+                  id: "111",
+                  name: "Le Soleil",
+                  access_token: "PAGE",
+                  instagram_business_account: { id: "17841", username: "soleil" },
+                },
+                { id: "x", access_token: "bad" },
+              ],
+            },
+          ],
+    );
+    expect(await exchangeMetaCode({ appId: "1234567", appSecret: "S", redirectUri: "https://r" }, "CODE", f)).toBe(
+      "LONG",
+    );
     expect(new URL(calls[1]!.url).searchParams.get("fb_exchange_token")).toBe("SHORT");
-    expect(await listMetaPages("LONG", f)).toEqual([{ id: "111", name: "Le Soleil", token: "PAGE", igUserId: "17841", igUsername: "soleil" }]);
+    expect(await listMetaPages("LONG", f)).toEqual([
+      { id: "111", name: "Le Soleil", token: "PAGE", igUserId: "17841", igUsername: "soleil" },
+    ]);
   });
 
   it("page Facebook : lecture des infos, modification des seuls champs fournis", async () => {
     calls.length = 0;
-    const f = reply((u, m) => m === "POST" ? [200, { success: true }] : [200, { name: "Le Soleil", about: "Bistrot", emails: ["a@b.fr"], hours: { tue_1_open: "12:00", bad: "x" }, followers_count: 12, link: "https://www.facebook.com/soleil" }]);
+    const f = reply((u, m) =>
+      m === "POST"
+        ? [200, { success: true }]
+        : [
+            200,
+            {
+              name: "Le Soleil",
+              about: "Bistrot",
+              emails: ["a@b.fr"],
+              hours: { tue_1_open: "12:00", bad: "x" },
+              followers_count: 12,
+              link: "https://www.facebook.com/soleil",
+            },
+          ],
+    );
     const info = await readPageInfo(conn, f);
     expect(info).toMatchObject({ about: "Bistrot", email: "a@b.fr", hours: { tue_1_open: "12:00" }, followers: 12 });
     await updatePageInfo(conn, { about: "Nouveau", hours: { tue_1_open: "12:00", tue_1_close: "14:30" } }, f);

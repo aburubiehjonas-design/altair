@@ -1,13 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createUser } from "@/lib/services/auth";
-import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/clock";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createUser } from "@/lib/services/core/auth";
+import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/team/clock";
 import {
-  TabletError, createTablet, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
-  tabletAllowedPath, unpairOwnDevice,
-} from "@/lib/services/tablets";
+  TabletError,
+  createTablet,
+  listTablets,
+  loadTabletSession,
+  normalizePairingCode,
+  pairTablet,
+  PAIRING_MAX_FAILURES,
+  renewPairingCode,
+  revokeTablet,
+  setTabletPhoto,
+  tabletAllowedPath,
+  unpairOwnDevice,
+} from "@/lib/services/account/tablets";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -20,7 +30,9 @@ const T0 = new Date("2026-11-24T09:00:00+01:00");
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 // JPEG minimal (signature FF D8 FF) : suffit au contrôle de type.
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+const JPEG = new Uint8Array([
+  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
+]);
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -29,23 +41,57 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Tablettes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Tablettes Paris" })).id;
   other = (await createEstablishment(A.ctx, { companyId: co.id, name: "Tablettes Lyon" })).id;
-  const contract = { kind: "cdi" as const, startDate: "2026-01-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "12" };
-  lea = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Léa", birthName: "Exemple", contract })).id;
-  tom = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Tom", birthName: "Fictif", contract })).id;
+  const contract = {
+    kind: "cdi" as const,
+    startDate: "2026-01-01",
+    position: "Commis",
+    weeklyHours: "35",
+    hourlyRateGross: "12",
+  };
+  lea = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Léa",
+      birthName: "Exemple",
+      contract,
+    })
+  ).id;
+  tom = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Tom",
+      birthName: "Fictif",
+      contract,
+    })
+  ).id;
   // Léa a un accès salarié (compte relié à sa fiche) ; Tom n'en a pas.
-  leaUser = await createUser({ email: "lea-tablette@test.local", displayName: "Léa Exemple", password: "MotDePasseTest-123" });
+  leaUser = await createUser({
+    email: "lea-tablette@test.local",
+    displayName: "Léa Exemple",
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId: leaUser, organizationId: A.org.id, role: "staff" });
   await db.update(schema.employees).set({ userId: leaUser }).where(eq(schema.employees.id, lea));
   await setPin(A.ctx, lea, "4827");
   await setPin(A.ctx, tom, "5931");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Tablettes de l'établissement", () => {
   it("création : droits du type de tablette, établissement du tenant", async () => {
-    await expect(createTablet(as("staff"), { establishmentId: est, mode: "pointeuse", name: "Entrée" })).rejects.toThrow(PermissionDeniedError);
-    await expect(createTablet(as("chef"), { establishmentId: est, mode: "pointeuse", name: "Entrée" })).rejects.toThrow(PermissionDeniedError);
-    await expect(createTablet(B.ctx, { establishmentId: est, mode: "pointeuse", name: "Entrée" })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      createTablet(as("staff"), { establishmentId: est, mode: "pointeuse", name: "Entrée" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(createTablet(as("chef"), { establishmentId: est, mode: "pointeuse", name: "Entrée" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
+    await expect(createTablet(B.ctx, { establishmentId: est, mode: "pointeuse", name: "Entrée" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: " " })).rejects.toThrow(/nom/);
     const r = await createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: "Entrée" }, T0);
     expect(r.code).toMatch(/^[A-HJ-KMNP-Z2-9]{8}$/);
@@ -56,7 +102,11 @@ describe("Tablettes de l'établissement", () => {
   });
 
   it("borne : appairage à usage unique, droits réduits au pointage, photo facultative", async () => {
-    const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: "Borne", photoOnPunch: true }, T0);
+    const { id, code } = await createTablet(
+      A.ctx,
+      { establishmentId: est, mode: "pointeuse", name: "Borne", photoOnPunch: true },
+      T0,
+    );
     await expect(pairTablet("ZZZZZZZZ", at(1))).rejects.toThrow(TabletError);
     const paired = await pairTablet(`${code.slice(0, 4).toLowerCase()}-${code.slice(4)}`, at(1));
     await expect(pairTablet(code, at(2))).rejects.toThrow(/inconnu ou expiré/);
@@ -65,9 +115,16 @@ describe("Tablettes de l'établissement", () => {
     expect(t.ctx.role).toBe("staff");
     expect(t.ctx.establishmentIds).toEqual([est]);
     expect(hasPermission(t.ctx, "clock.kiosk")).toBe(true);
-    for (const p of ["clock.manage", "team.view", "haccp.view", "dashboard.view"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    for (const p of ["clock.manage", "team.view", "haccp.view", "dashboard.view"] as const)
+      expect(hasPermission(t.ctx, p)).toBe(false);
     // Pointage avec photo depuis la borne ; la photo n'est lisible que par le responsable.
-    const r = await punch(t.ctx, { establishmentId: est, employeeId: tom, kind: "in", pin: "5931" }, at(3), undefined, JPEG);
+    const r = await punch(
+      t.ctx,
+      { establishmentId: est, employeeId: tom, kind: "in", pin: "5931" },
+      at(3),
+      undefined,
+      JPEG,
+    );
     expect(r.photo).toBe(true);
     expect((await dayBoard(A.ctx, est, "2026-11-24", at(4))).photos).toContain(r.id);
     expect((await clockEventPhoto(A.ctx, r.id))!.mime).toBe("image/jpeg");
@@ -110,7 +167,8 @@ describe("Tablettes de l'établissement", () => {
 
   it("appairage : essais limités par connexion, sans gêner une autre connexion", async () => {
     const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: "Essais" }, T0);
-    for (let i = 0; i < PAIRING_MAX_FAILURES; i++) await expect(pairTablet("ZZZZZZZZ", at(1), undefined, "10.9.0.1")).rejects.toThrow(/inconnu ou expiré/);
+    for (let i = 0; i < PAIRING_MAX_FAILURES; i++)
+      await expect(pairTablet("ZZZZZZZZ", at(1), undefined, "10.9.0.1")).rejects.toThrow(/inconnu ou expiré/);
     await expect(pairTablet(code, at(1), undefined, "10.9.0.1")).rejects.toThrow(/Trop d'essais/);
     expect((await pairTablet(code, at(1), undefined, "10.9.0.2")).token).toBeTruthy();
   });
@@ -132,10 +190,26 @@ describe("Tablettes de l'établissement", () => {
   });
 
   it("la tablette s'arrête si son créateur perd le droit de la gérer", async () => {
-    const managerUser = await createUser({ email: "resp-tablette@test.local", displayName: "Responsable", password: "MotDePasseTest-123" });
-    const [m] = await db.insert(schema.memberships).values({ userId: managerUser, organizationId: A.org.id, role: "manager" }).returning();
-    const manager: AccessContext = { userId: managerUser, organizationId: A.org.id, role: "manager", establishmentIds: null };
-    const { code } = await createTablet(manager, { establishmentId: est, mode: "pointeuse", name: "Du responsable" }, T0);
+    const managerUser = await createUser({
+      email: "resp-tablette@test.local",
+      displayName: "Responsable",
+      password: "MotDePasseTest-123",
+    });
+    const [m] = await db
+      .insert(schema.memberships)
+      .values({ userId: managerUser, organizationId: A.org.id, role: "manager" })
+      .returning();
+    const manager: AccessContext = {
+      userId: managerUser,
+      organizationId: A.org.id,
+      role: "manager",
+      establishmentIds: null,
+    };
+    const { code } = await createTablet(
+      manager,
+      { establishmentId: est, mode: "pointeuse", name: "Du responsable" },
+      T0,
+    );
     const { token } = await pairTablet(code, at(1));
     expect(await loadTabletSession(token, null, at(2))).not.toBeNull();
     await db.update(schema.memberships).set({ role: "staff" }).where(eq(schema.memberships.id, m!.id));
@@ -143,7 +217,13 @@ describe("Tablettes de l'établissement", () => {
   });
 
   it("tablette HACCP : ouverte directement, sans code ni salarié, signée par l'appareil, HACCP seulement", async () => {
-    await expect(setTabletPhoto(A.ctx, (await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Essai" }, T0)).id, true)).rejects.toThrow(/borne/);
+    await expect(
+      setTabletPhoto(
+        A.ctx,
+        (await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Essai" }, T0)).id,
+        true,
+      ),
+    ).rejects.toThrow(/borne/);
     const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine" }, T0);
     const { token } = await pairTablet(code, at(1));
     const t = (await loadTabletSession(token, null, at(2)))!;
@@ -153,7 +233,8 @@ describe("Tablettes de l'établissement", () => {
     expect(t.ctx.establishmentIds).toEqual([est]);
     expect(hasPermission(t.ctx, "haccp.view")).toBe(true);
     expect(hasPermission(t.ctx, "haccp.record")).toBe(true);
-    for (const p of ["self.view", "haccp.manage", "clock.kiosk", "team.view"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    for (const p of ["self.view", "haccp.manage", "clock.kiosk", "team.view"] as const)
+      expect(hasPermission(t.ctx, p)).toBe(false);
     // Compte technique propre à l'appareil, désactivé pour la connexion, réutilisé à chaque ouverture.
     const [dev] = await db.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, id));
     expect(t.ctx.userId).toBe(dev!.serviceUserId);
@@ -166,15 +247,19 @@ describe("Tablettes de l'établissement", () => {
   });
 
   it("tablette Achats : ouverte directement sur les achats, compte technique, rien d'autre", async () => {
-    await expect(createTablet(as("staff"), { establishmentId: est, mode: "achats", name: "Réserve" })).rejects.toThrow(PermissionDeniedError);
+    await expect(createTablet(as("staff"), { establishmentId: est, mode: "achats", name: "Réserve" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "achats", name: "Réserve" }, T0);
     const { token, mode } = await pairTablet(code, at(1));
     expect(mode).toBe("achats");
     const t = (await loadTabletSession(token, null, at(2)))!;
     expect(t.user.displayName).toBe("Tablette Achats · Réserve");
     expect(t.ctx.establishmentIds).toEqual([est]);
-    for (const p of ["purchases.view", "purchases.manage", "stock.view", "stock.manage", "recipes.view"] as const) expect(hasPermission(t.ctx, p)).toBe(true);
-    for (const p of ["haccp.view", "clock.kiosk", "team.view", "expenses.view", "purchases.cancel"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    for (const p of ["purchases.view", "purchases.manage", "stock.view", "stock.manage", "recipes.view"] as const)
+      expect(hasPermission(t.ctx, p)).toBe(true);
+    for (const p of ["haccp.view", "clock.kiosk", "team.view", "expenses.view", "purchases.cancel"] as const)
+      expect(hasPermission(t.ctx, p)).toBe(false);
     const [dev] = await db.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, id));
     expect(t.ctx.userId).toBe(dev!.serviceUserId);
     expect((await listTablets(A.ctx)).find((x) => x.id === id)?.mode).toBe("achats");
@@ -191,15 +276,36 @@ describe("Tablettes de l'établissement", () => {
     expect(tabletAllowedPath("haccp", true, "/haccpx")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/equipe")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/")).toBe(false);
-    for (const p of ["/achats/accueil", "/achats/catalogue", "/fournisseurs/x", "/stocks/inventaires", "/menus"]) expect(tabletAllowedPath("achats", true, p)).toBe(true);
+    for (const p of ["/achats/accueil", "/achats/catalogue", "/fournisseurs/x", "/stocks/inventaires", "/menus"])
+      expect(tabletAllowedPath("achats", true, p)).toBe(true);
     for (const p of ["/produits/photo/tomate", "/media/x"]) expect(tabletAllowedPath("achats", true, p)).toBe(true);
     expect(tabletAllowedPath("haccp", true, "/media/x")).toBe(false);
     for (const p of ["/haccp", "/equipe", "/", "/finance"]) expect(tabletAllowedPath("achats", true, p)).toBe(false);
     // Chaque appareil reste dans son module : ni les autres modules, ni la gestion des appareils (v0.213).
-    for (const p of ["/achats", "/pointeuse", "/planning", "/maintenance/panne", "/taches", "/alertes", "/ventes", "/connect"]) expect(tabletAllowedPath("haccp", true, p)).toBe(false);
-    for (const p of ["/pointeuse", "/pointeuse/borne", "/maintenance/panne", "/ventes", "/connect", "/banque/pennylane", "/alertes"]) expect(tabletAllowedPath("achats", true, p)).toBe(false);
+    for (const p of [
+      "/achats",
+      "/pointeuse",
+      "/planning",
+      "/maintenance/panne",
+      "/taches",
+      "/alertes",
+      "/ventes",
+      "/connect",
+    ])
+      expect(tabletAllowedPath("haccp", true, p)).toBe(false);
+    for (const p of [
+      "/pointeuse",
+      "/pointeuse/borne",
+      "/maintenance/panne",
+      "/ventes",
+      "/connect",
+      "/banque/pennylane",
+      "/alertes",
+    ])
+      expect(tabletAllowedPath("achats", true, p)).toBe(false);
     for (const m of ["haccp", "achats", "pointeuse"] as const) {
-      for (const p of ["/tablettes", "/haccp/appareils", "/achats/appareils", "/pointeuse/appareils"]) expect(tabletAllowedPath(m, true, p)).toBe(false);
+      for (const p of ["/tablettes", "/haccp/appareils", "/achats/appareils", "/pointeuse/appareils"])
+        expect(tabletAllowedPath(m, true, p)).toBe(false);
     }
   });
 });

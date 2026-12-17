@@ -14,7 +14,8 @@ const DDM_KEY = String.raw`(?:DDM|DLUO|DE\s?PREFERENCE\s?AVANT|BEST\s?BEFORE|BBE
 /** « 05/03/27 » → « 2027-03-05 » si la date existe et tombe entre un an avant et six ans après aujourd'hui. */
 function isoDate(d: string, m: string, y: string, today: string): string | null {
   const year = y.length === 2 ? 2000 + Number(y) : Number(y);
-  const day = Number(d), month = Number(m);
+  const day = Number(d),
+    month = Number(m);
   const t = new Date(Date.UTC(year, month - 1, day));
   if (t.getUTCFullYear() !== year || t.getUTCMonth() !== month - 1 || t.getUTCDate() !== day) return null;
   const iso = t.toISOString().slice(0, 10);
@@ -36,17 +37,27 @@ export function parseLabelText(raw: string, today: string): LabelRead {
   const text = fold(raw);
   let dlc = keyed(text, DLC_KEY, today);
   let dateKind: LabelRead["dateKind"] = dlc ? "dlc" : null;
-  if (!dlc) { dlc = keyed(text, DDM_KEY, today); if (dlc) dateKind = "ddm"; }
+  if (!dlc) {
+    dlc = keyed(text, DDM_KEY, today);
+    if (dlc) dateKind = "ddm";
+  }
   if (!dlc) {
     // Sans mot-clé : une seule date plausible sur l'étiquette (souvent la DLC imprimée à côté du lot).
-    const dates = new Set([...text.matchAll(new RegExp(DATE, "g"))].map((m) => isoDate(m[1]!, m[2]!, m[3]!, today)).filter((x): x is string => !!x && x >= today));
+    const dates = new Set(
+      [...text.matchAll(new RegExp(DATE, "g"))]
+        .map((m) => isoDate(m[1]!, m[2]!, m[3]!, today))
+        .filter((x): x is string => !!x && x >= today),
+    );
     if (dates.size === 1) dlc = [...dates][0]!;
   }
   let lot: string | null = null;
   const lotRe = /\bLOT\s?(?:N\s?[°O.]?\s?)?[:.\-#]?\s?([A-Z0-9][A-Z0-9\-\/.]{2,24})/g;
   for (const m of text.matchAll(lotRe)) {
     const v = m[1]!.replace(/[.\-\/]+$/, "");
-    if (/\d/.test(v) && !new RegExp(`^${DATE}$`).test(v)) { lot = v; break; }
+    if (/\d/.test(v) && !new RegExp(`^${DATE}$`).test(v)) {
+      lot = v;
+      break;
+    }
   }
   if (!lot) {
     const m = text.match(/(?:^|[\s(])L\s?[:.]?\s?(\d[A-Z0-9]{3,15})\b/);

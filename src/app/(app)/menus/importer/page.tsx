@@ -9,9 +9,14 @@ export default async function ImportRecipesPage() {
   await requirePage("recipes.manage");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Menus" title="Importer des fiches techniques"
-        description="Vos fiches sont déjà faites dans Excel ou un autre logiciel ? Déposez le fichier : chaque ingrédient est relié à vos produits, le coût se calcule seul." />
-      <Card><RecipeImport /></Card>
+      <PageHeader
+        eyebrow="ALTAIR Menus"
+        title="Importer des fiches techniques"
+        description="Vos fiches sont déjà faites dans Excel ou un autre logiciel ? Déposez le fichier : chaque ingrédient est relié à vos produits, le coût se calcule seul."
+      />
+      <Card>
+        <RecipeImport />
+      </Card>
     </>
   );
 }

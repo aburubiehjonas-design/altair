@@ -7,10 +7,15 @@ export default async function DocumentsLayout({ children }: { children: ReactNod
   const s = await requirePage("documents.view");
   return (
     <>
-      <SubNav label="Sections documents" items={[
-        { href: "/documents", label: "Documents et échéances", exact: true },
-        ...(hasPermission(s.ctx, "documents.manage") ? [{ href: "/documents/nouveau", label: "Ajouter un document" }] : []),
-      ]} />
+      <SubNav
+        label="Sections documents"
+        items={[
+          { href: "/documents", label: "Documents et échéances", exact: true },
+          ...(hasPermission(s.ctx, "documents.manage")
+            ? [{ href: "/documents/nouveau", label: "Ajouter un document" }]
+            : []),
+        ]}
+      />
       {children}
     </>
   );

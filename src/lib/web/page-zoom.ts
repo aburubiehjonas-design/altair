@@ -7,6 +7,9 @@
 export function pageZoom(el?: Element | null): number {
   if (typeof window === "undefined") return 1;
   const target = (el ?? document.documentElement) as Element & { currentCSSZoom?: number };
-  const z = typeof target.currentCSSZoom === "number" ? target.currentCSSZoom : parseFloat(getComputedStyle(document.documentElement).zoom || "1");
+  const z =
+    typeof target.currentCSSZoom === "number"
+      ? target.currentCSSZoom
+      : parseFloat(getComputedStyle(document.documentElement).zoom || "1");
   return Number.isFinite(z) && z > 0 ? z : 1;
 }

@@ -10,15 +10,51 @@ export function LoginForm({ suite }: { suite?: string | null }) {
     <form action={action} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
       <div>
-        <Label htmlFor="email" required>E-mail ou nom d&apos;utilisateur</Label>
-        <Input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required defaultValue={state.email} aria-invalid={!!state.error} />
+        <Label htmlFor="email" required>
+          E-mail ou nom d&apos;utilisateur
+        </Label>
+        <Input
+          id="email"
+          name="email"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoComplete="username"
+          required
+          defaultValue={state.email}
+          aria-invalid={!!state.error}
+        />
       </div>
       <div>
-        <Label htmlFor="password" required>Mot de passe</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required aria-invalid={!!state.error} />
+        <Label htmlFor="password" required>
+          Mot de passe
+        </Label>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          aria-invalid={!!state.error}
+        />
       </div>
-      {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}{state.unverified && <> <Link href="/inscription/renvoyer" className="underline">Recevoir un nouveau lien</Link></>}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>{pending ? "Connexion…" : "Se connecter"}</Button>
+      {state.error && (
+        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+          {state.error}
+          {state.unverified && (
+            <>
+              {" "}
+              <Link href="/inscription/renvoyer" className="underline">
+                Recevoir un nouveau lien
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Connexion…" : "Se connecter"}
+      </Button>
     </form>
   );
 }

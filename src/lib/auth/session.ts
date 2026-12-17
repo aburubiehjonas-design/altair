@@ -6,23 +6,45 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getSession } from "@/lib/services/auth";
-import { loadAccessContext, listUserOrganizations } from "@/lib/services/access";
-import { getOrganization } from "@/lib/services/structure";
+import { getSession } from "@/lib/services/core/auth";
+import { loadAccessContext, listUserOrganizations } from "@/lib/services/core/access";
+import { getOrganization } from "@/lib/services/account/structure";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
-import { TABLET_MODES, isTabletRoot, tabletOwnsPath, loadTabletSession, tabletAllowedPath, tabletTokenOrder, type TabletMode, type TabletSession } from "@/lib/services/tablets";
+import {
+  TABLET_MODES,
+  isTabletRoot,
+  tabletOwnsPath,
+  loadTabletSession,
+  tabletAllowedPath,
+  tabletTokenOrder,
+  type TabletMode,
+  type TabletSession,
+} from "@/lib/services/account/tablets";
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
-import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
-import { PLATFORM_POLES, assistanceAdmin, assistanceModules, clientInScope, type PlatformAccess, type PlatformPole } from "@/lib/services/platform";
+import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
+import {
+  PLATFORM_POLES,
+  assistanceAdmin,
+  assistanceModules,
+  clientInScope,
+  type PlatformAccess,
+  type PlatformPole,
+} from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
 
 export async function setSessionCookie(token: string, expiresAt: Date) {
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", expires: expiresAt });
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
 }
 export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
@@ -30,7 +52,13 @@ export async function clearSessionCookie() {
 /* Assistance de l'administrateur ALTAIR : sa propre session, gardée à part le temps d'être connecté sur le compte d'un client. */
 const RETURN_COOKIE = PROD ? "__Host-altair_admin_return" : "altair_admin_return";
 export async function setAdminReturnCookie(token: string, expiresAt: Date) {
-  (await cookies()).set(RETURN_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", expires: expiresAt });
+  (await cookies()).set(RETURN_COOKIE, token, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
 }
 export async function readAdminReturnToken() {
   return (await cookies()).get(RETURN_COOKIE)?.value ?? null;
@@ -40,7 +68,13 @@ export async function clearAdminReturnCookie() {
 }
 const MFA_COOKIE = PROD ? "__Host-altair_mfa" : "altair_mfa";
 export async function setMfaCookie(token: string, expiresAt: Date) {
-  (await cookies()).set(MFA_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "strict", path: "/", expires: expiresAt });
+  (await cookies()).set(MFA_COOKIE, token, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "strict",
+    path: "/",
+    expires: expiresAt,
+  });
 }
 export async function clearMfaCookie() {
   (await cookies()).delete(MFA_COOKIE);
@@ -63,7 +97,13 @@ export async function readDeviceToken() {
 }
 export async function setDeviceCookie(token: string) {
   // 400 jours : durée maximale acceptée par les navigateurs ; renouvelée à chaque connexion.
-  (await cookies()).set(DEVICE_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
+  (await cookies()).set(DEVICE_COOKIE, token, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 86400,
+  });
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
@@ -76,7 +116,13 @@ export const TABLET_OPERATOR_COOKIE = PROD ? "__Host-altair_tablet_op" : "altair
 export const tabletCookieName = (mode: TabletMode) => `${TABLET_COOKIE}_${mode}`;
 export async function setTabletCookie(token: string, mode: TabletMode) {
   // 400 jours : durée maximale acceptée par les navigateurs ; la tablette est retirée depuis l'administration.
-  (await cookies()).set(tabletCookieName(mode), token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
+  (await cookies()).set(tabletCookieName(mode), token, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 86400,
+  });
 }
 export async function clearTabletOperatorCookie() {
   (await cookies()).delete(TABLET_OPERATOR_COOKIE);
@@ -91,7 +137,10 @@ export async function requestPath(): Promise<string> {
 /** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
 export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   const c = await cookies();
-  const tokens = tabletTokenOrder(TABLET_MODES.map((m) => ({ mode: m, token: c.get(tabletCookieName(m))?.value ?? null })), c.get(TABLET_COOKIE)?.value ?? null);
+  const tokens = tabletTokenOrder(
+    TABLET_MODES.map((m) => ({ mode: m, token: c.get(tabletCookieName(m))?.value ?? null })),
+    c.get(TABLET_COOKIE)?.value ?? null,
+  );
   if (tokens.length === 0) return null;
   const op = c.get(TABLET_OPERATOR_COOKIE)?.value ?? null;
   const path = await requestPath();
@@ -101,7 +150,11 @@ export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   for (const token of tokens) {
     const t = await loadTabletSession(token, op);
     if (!t) continue;
-    if (tabletAllowedPath(t.device.mode, !!t.operator, path) && (tokens.length === 1 || !isTabletRoot(path) || t.device.mode === "pointeuse")) return t;
+    if (
+      tabletAllowedPath(t.device.mode, !!t.operator, path) &&
+      (tokens.length === 1 || !isTabletRoot(path) || t.device.mode === "pointeuse")
+    )
+      return t;
     first ??= t;
   }
   return first;
@@ -129,7 +182,10 @@ export const currentSession = cache(async () => {
     markAssistanceRequest();
   }
   const orgs = await listUserOrganizations(s.user.id);
-  const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
+  const orgId =
+    s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId)
+      ? s.session.organizationId
+      : (orgs[0]?.id ?? null);
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
@@ -141,10 +197,43 @@ export const currentSession = cache(async () => {
     if (!clientInScope(assistance.access, org.modulePacks, org.id) || !modules.length) return null;
     org = { ...org, modulePacks: modules, assistanceRestricted: true };
   }
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance, platformPurchasing: s.user.platformPurchasing && !assistance,
-    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh || s.user.platformMarketing),
-    // Pôles Admin ALTAIR (v0.330) : menu de supervision du compte ALTAIR, module par module ; aucun pendant une assistance.
-    platformPoles: (assistance ? [] : s.user.platformAdmin ? [...PLATFORM_POLES] : PLATFORM_POLES.filter((p) => ({ haccp: s.user.platformHaccp, rh: s.user.platformRh, achats: s.user.platformPurchasing, marketing: s.user.platformMarketing })[p])) as PlatformPole[] }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
+  return {
+    user: {
+      id: s.user.id,
+      email: s.user.email,
+      displayName: s.user.displayName,
+      mfaEnabled: !!s.user.totpEnabledAt,
+      platformAdmin: s.user.platformAdmin && !assistance,
+      platformPurchasing: s.user.platformPurchasing && !assistance,
+      platformTeam:
+        !assistance &&
+        (s.user.platformAdmin ||
+          s.user.platformPurchasing ||
+          s.user.platformHaccp ||
+          s.user.platformRh ||
+          s.user.platformMarketing),
+      // Pôles Admin ALTAIR (v0.330) : menu de supervision du compte ALTAIR, module par module ; aucun pendant une assistance.
+      platformPoles: (assistance
+        ? []
+        : s.user.platformAdmin
+          ? [...PLATFORM_POLES]
+          : PLATFORM_POLES.filter(
+              (p) =>
+                ({
+                  haccp: s.user.platformHaccp,
+                  rh: s.user.platformRh,
+                  achats: s.user.platformPurchasing,
+                  marketing: s.user.platformMarketing,
+                })[p],
+            )) as PlatformPole[],
+    },
+    sessionId: s.session.id,
+    orgs,
+    ctx,
+    org,
+    tablet: null as TabletSession | null,
+    assistance,
+  };
 });
 
 /** Organisation ouverte ; `assistanceRestricted` : assistance d'un membre de pôle (modules de ses pôles, sans Administration). */
@@ -160,8 +249,21 @@ async function tabletAsSession() {
   if (!org) return null;
   return {
     // La tablette elle-même est le second facteur : pas de double authentification à imposer.
-    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false, platformTeam: false, platformPoles: [] as PlatformPole[] },
-    sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
+    user: {
+      id: t.user.id,
+      email: t.user.email,
+      displayName: t.user.displayName,
+      mfaEnabled: true,
+      platformAdmin: false,
+      platformPurchasing: false,
+      platformTeam: false,
+      platformPoles: [] as PlatformPole[],
+    },
+    sessionId: `tablet:${t.device.id}`,
+    orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }],
+    ctx: t.ctx as AccessContext | null,
+    org,
+    tablet: t,
     assistance: null as { adminId: string; adminName: string; access: PlatformAccess } | null,
   };
 }
@@ -173,7 +275,13 @@ async function tabletAsSession() {
 export async function routeSession() {
   const s = await currentSession();
   if (!s) return null;
-  if (s.ctx && s.org && mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) return null;
+  if (
+    s.ctx &&
+    s.org &&
+    mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) &&
+    encryptionAvailable()
+  )
+    return null;
   return s;
 }
 
@@ -213,11 +321,17 @@ export async function requirePage(permission?: Permission) {
   }
   // Salarié sans « Voir l'équipe et le planning » qui ouvre le planning (application des stores PLANNING, dont c'est la page
   // de départ) : son propre planning plutôt qu'« Accès refusé » (v0.376, l'application restait bloquée sur ce refus).
-  if (permission === "team.view" && !s.tablet && !hasPermission(s.ctx, permission) && hasPermission(s.ctx, "self.view")) {
+  if (
+    permission === "team.view" &&
+    !s.tablet &&
+    !hasPermission(s.ctx, permission) &&
+    hasPermission(s.ctx, "self.view")
+  ) {
     const path = await requestPath();
     if (path === "/planning" || path.startsWith("/planning/")) redirect(PLANNING_APP);
   }
-  if (permission && !hasPermission(s.ctx, permission)) redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
+  if (permission && !hasPermission(s.ctx, permission))
+    redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {
     const path = await requestPath();
@@ -229,6 +343,7 @@ export async function requirePage(permission?: Permission) {
 /** Garde de page : comme requirePage (connexion, organisation, double authentification), avec au moins une des permissions. */
 export async function requireAnyPage(permissions: readonly Permission[]) {
   const s = await requirePage();
-  if (!permissions.some((p) => hasPermission(s.ctx, p))) redirect(`/acces-refuse?permission=${encodeURIComponent(permissions[0] ?? "")}`);
+  if (!permissions.some((p) => hasPermission(s.ctx, p)))
+    redirect(`/acces-refuse?permission=${encodeURIComponent(permissions[0] ?? "")}`);
   return s;
 }

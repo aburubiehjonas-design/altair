@@ -1,15 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { haccpWeeklyText, weeklyLines } from "@/lib/haccp/weekly";
-import type { DailyGrid } from "@/lib/services/haccp-daily";
+import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 const days = ["2026-12-07", "2026-12-08", "2026-12-09"].map((day, i) => ({ day, open: i !== 2, today: false }));
 const grid: DailyGrid = {
   days,
   rows: [
-    { module: "temperatures", label: "Relevés de température", href: "", cells: [{ done: 4, expected: 4 }, { done: 5, expected: 4 }, { done: 0, expected: 4 }] },
-    { module: "nettoyage", label: "Nettoyage quotidien", href: "", cells: [{ done: 3, expected: 5 }, { done: 5, expected: 5 }, { done: 0, expected: 5 }] },
-    { module: "tracabilite", label: "Étiquettes (traçabilité)", href: "", cells: [{ done: 2, expected: null }, { done: 1, expected: null }, { done: 0, expected: null }] },
-    { module: "huiles", label: "Contrôles d'huile", href: "", cells: [{ done: 0, expected: null }, { done: 0, expected: null }, { done: 0, expected: null }] },
+    {
+      module: "temperatures",
+      label: "Relevés de température",
+      href: "",
+      cells: [
+        { done: 4, expected: 4 },
+        { done: 5, expected: 4 },
+        { done: 0, expected: 4 },
+      ],
+    },
+    {
+      module: "nettoyage",
+      label: "Nettoyage quotidien",
+      href: "",
+      cells: [
+        { done: 3, expected: 5 },
+        { done: 5, expected: 5 },
+        { done: 0, expected: 5 },
+      ],
+    },
+    {
+      module: "tracabilite",
+      label: "Étiquettes (traçabilité)",
+      href: "",
+      cells: [
+        { done: 2, expected: null },
+        { done: 1, expected: null },
+        { done: 0, expected: null },
+      ],
+    },
+    {
+      module: "huiles",
+      label: "Contrôles d'huile",
+      href: "",
+      cells: [
+        { done: 0, expected: null },
+        { done: 0, expected: null },
+        { done: 0, expected: null },
+      ],
+    },
   ],
 };
 
@@ -25,7 +61,15 @@ describe("Résumé HACCP du lundi (H-14)", () => {
     expect(w.missedDays).toEqual(["2026-12-07"]);
   });
   it("e-mail court : sujet avec le pourcentage, jours incomplets, lien", () => {
-    const m = haccpWeeklyText({ organizationName: "Le Bistrot", week: { from: "2026-12-07", to: "2026-12-13" }, establishments: [{ name: "Cuisine", grid }], link: "https://altair.paris/haccp/suivi" }, "Léa");
+    const m = haccpWeeklyText(
+      {
+        organizationName: "Le Bistrot",
+        week: { from: "2026-12-07", to: "2026-12-13" },
+        establishments: [{ name: "Cuisine", grid }],
+        link: "https://altair.paris/haccp/suivi",
+      },
+      "Léa",
+    );
     expect(m.subject).toBe("HACCP : 88 % fait la semaine dernière");
     expect(m.text).toContain("Bonjour Léa,");
     expect(m.text).toContain("Cuisine : 88 % fait");

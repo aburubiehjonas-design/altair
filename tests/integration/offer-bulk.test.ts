@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchases";
-import { createProduct } from "@/lib/services/products";
-import { bulkOffers, saveOffer } from "@/lib/services/supplier-offers";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { bulkOffers, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -19,26 +19,78 @@ beforeAll(async () => {
   beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", family: "Crèmerie" })).id;
   vin = (await createProduct(A.ctx, { name: "Bordeaux rouge", unit: "bouteille", category: "food" })).id;
   await db.update(schema.purchaseItems).set({ defaultSupplierId: s1 }).where(eq(schema.purchaseItems.id, beurre));
-  o1 = (await saveOffer(A.ctx, { itemId: beurre, supplierId: s1, supplierRef: "B1", priceHt: "8", contentQuantity: "1", contentUnit: "kg" })).id;
-  o2 = (await saveOffer(A.ctx, { itemId: vin, supplierId: s2, supplierRef: "V1", priceHt: "6", contentQuantity: "1", contentUnit: "bouteille" })).id;
-  o3 = (await saveOffer(A.ctx, { itemId: vin, supplierId: s2, supplierRef: "V6", priceHt: "33", contentQuantity: "6", contentUnit: "bouteille" })).id;
+  o1 = (
+    await saveOffer(A.ctx, {
+      itemId: beurre,
+      supplierId: s1,
+      supplierRef: "B1",
+      priceHt: "8",
+      contentQuantity: "1",
+      contentUnit: "kg",
+    })
+  ).id;
+  o2 = (
+    await saveOffer(A.ctx, {
+      itemId: vin,
+      supplierId: s2,
+      supplierRef: "V1",
+      priceHt: "6",
+      contentQuantity: "1",
+      contentUnit: "bouteille",
+    })
+  ).id;
+  o3 = (
+    await saveOffer(A.ctx, {
+      itemId: vin,
+      supplierId: s2,
+      supplierRef: "V6",
+      priceHt: "33",
+      contentQuantity: "6",
+      contentUnit: "bouteille",
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 const O = schema.supplierOffers;
-const offers = () => db.select({ id: O.id, hiddenAt: O.hiddenAt, archivedAt: O.archivedAt }).from(O).where(eq(O.organizationId, A.ctx.organizationId));
-const items = (ids: string[]) => db.select({ id: schema.purchaseItems.id, family: schema.purchaseItems.family, category: schema.purchaseItems.category, defaultSupplierId: schema.purchaseItems.defaultSupplierId })
-  .from(schema.purchaseItems).where(inArray(schema.purchaseItems.id, ids));
+const offers = () =>
+  db
+    .select({ id: O.id, hiddenAt: O.hiddenAt, archivedAt: O.archivedAt })
+    .from(O)
+    .where(eq(O.organizationId, A.ctx.organizationId));
+const items = (ids: string[]) =>
+  db
+    .select({
+      id: schema.purchaseItems.id,
+      family: schema.purchaseItems.family,
+      category: schema.purchaseItems.category,
+      defaultSupplierId: schema.purchaseItems.defaultSupplierId,
+    })
+    .from(schema.purchaseItems)
+    .where(inArray(schema.purchaseItems.id, ids));
 
 describe("Références fournisseurs en lot (v0.425)", () => {
   it("masque puis réaffiche plusieurs références d'un coup, audité", async () => {
     expect((await bulkOffers(A.ctx, [o1, o2], { kind: "hide" })).offers).toBe(2);
     // Déjà masquées : rien ne change.
     expect((await bulkOffers(A.ctx, [o1, o2], { kind: "hide" })).offers).toBe(0);
-    const hidden = (await offers()).filter((o) => o.hiddenAt).map((o) => o.id).sort();
+    const hidden = (await offers())
+      .filter((o) => o.hiddenAt)
+      .map((o) => o.id)
+      .sort();
     expect(hidden).toEqual([o1, o2].sort());
     expect((await bulkOffers(A.ctx, [o1, o2, o3], { kind: "show" })).offers).toBe(2);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "supplier_offer.bulk_hide")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          eq(schema.auditLog.action, "supplier_offer.bulk_hide"),
+        ),
+      );
     expect(audit).toHaveLength(2);
   });
 
@@ -62,7 +114,9 @@ describe("Références fournisseurs en lot (v0.425)", () => {
     await expect(bulkOffers(B.ctx, [o1], { kind: "family", family: "Autres" })).rejects.toThrow(/introuvables/);
     const viewer: AccessContext = { ...A.ctx, role: "viewer" };
     await expect(bulkOffers(viewer, [o1], { kind: "hide" })).rejects.toThrow(PermissionDeniedError);
-    await expect(bulkOffers(viewer, [o1], { kind: "family", family: "Crèmerie" })).rejects.toThrow(PermissionDeniedError);
+    await expect(bulkOffers(viewer, [o1], { kind: "family", family: "Crèmerie" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(bulkOffers(A.ctx, [], { kind: "hide" })).rejects.toThrow(/au moins une/);
   });
 

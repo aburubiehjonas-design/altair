@@ -12,41 +12,107 @@ export class SetupFileError extends Error {}
 type FieldDef = { key: string; label: string; aliases: string[]; required?: boolean };
 
 export const EMPLOYEE_FIELDS: FieldDef[] = [
-  { key: "firstName", label: "Prénom", aliases: ["prenom", "prenoms", "first name", "firstname", "prenom usuel"], required: true },
-  { key: "birthName", label: "Nom", aliases: ["nom", "nom de naissance", "nom de famille", "last name", "lastname", "patronyme", "nom salarie"], required: true },
+  {
+    key: "firstName",
+    label: "Prénom",
+    aliases: ["prenom", "prenoms", "first name", "firstname", "prenom usuel"],
+    required: true,
+  },
+  {
+    key: "birthName",
+    label: "Nom",
+    aliases: ["nom", "nom de naissance", "nom de famille", "last name", "lastname", "patronyme", "nom salarie"],
+    required: true,
+  },
   { key: "lastName", label: "Nom d'usage", aliases: ["nom d usage", "nom usuel", "nom marital"] },
   { key: "team", label: "Équipe", aliases: ["equipe", "service", "departement", "secteur", "team"] },
-  { key: "email", label: "E-mail", aliases: ["email", "e mail", "mail", "adresse email", "adresse e mail", "courriel"] },
+  {
+    key: "email",
+    label: "E-mail",
+    aliases: ["email", "e mail", "mail", "adresse email", "adresse e mail", "courriel"],
+  },
   { key: "phone", label: "Téléphone", aliases: ["telephone", "tel", "portable", "mobile", "phone"] },
-  { key: "birthDate", label: "Date de naissance", aliases: ["date de naissance", "naissance", "ne le", "ne e le", "birth date", "date naissance"] },
+  {
+    key: "birthDate",
+    label: "Date de naissance",
+    aliases: ["date de naissance", "naissance", "ne le", "ne e le", "birth date", "date naissance"],
+  },
   { key: "addressLine", label: "Adresse", aliases: ["adresse", "rue", "address"] },
   { key: "postalCode", label: "Code postal", aliases: ["code postal", "cp", "postal code"] },
   { key: "city", label: "Ville", aliases: ["ville", "commune", "city"] },
   { key: "gender", label: "Sexe", aliases: ["sexe", "genre", "civilite"] },
   // Audit RH R-22 (v0.438) : le contrat vient avec le salarié quand le fichier le donne (poste, type, entrée, heures, taux).
-  { key: "position", label: "Poste", aliases: ["poste", "emploi", "fonction", "intitule du poste", "poste occupe", "job"] },
-  { key: "contractKind", label: "Type de contrat", aliases: ["type de contrat", "contrat", "nature du contrat", "type contrat"] },
-  { key: "startDate", label: "Date d'entrée", aliases: ["date d entree", "entree", "date d embauche", "embauche", "debut du contrat", "date de debut", "debut"] },
-  { key: "endDate", label: "Date de fin", aliases: ["date de fin", "fin du contrat", "fin de contrat", "date de sortie", "sortie", "fin"] },
-  { key: "weeklyHours", label: "Heures par semaine", aliases: ["heures", "heures hebdo", "heures par semaine", "duree hebdomadaire", "horaire hebdomadaire", "heures semaine"] },
-  { key: "hourlyRateGross", label: "Taux horaire brut", aliases: ["taux horaire", "taux horaire brut", "taux", "salaire horaire", "taux brut"] },
+  {
+    key: "position",
+    label: "Poste",
+    aliases: ["poste", "emploi", "fonction", "intitule du poste", "poste occupe", "job"],
+  },
+  {
+    key: "contractKind",
+    label: "Type de contrat",
+    aliases: ["type de contrat", "contrat", "nature du contrat", "type contrat"],
+  },
+  {
+    key: "startDate",
+    label: "Date d'entrée",
+    aliases: ["date d entree", "entree", "date d embauche", "embauche", "debut du contrat", "date de debut", "debut"],
+  },
+  {
+    key: "endDate",
+    label: "Date de fin",
+    aliases: ["date de fin", "fin du contrat", "fin de contrat", "date de sortie", "sortie", "fin"],
+  },
+  {
+    key: "weeklyHours",
+    label: "Heures par semaine",
+    aliases: [
+      "heures",
+      "heures hebdo",
+      "heures par semaine",
+      "duree hebdomadaire",
+      "horaire hebdomadaire",
+      "heures semaine",
+    ],
+  },
+  {
+    key: "hourlyRateGross",
+    label: "Taux horaire brut",
+    aliases: ["taux horaire", "taux horaire brut", "taux", "salaire horaire", "taux brut"],
+  },
   { key: "cddReason", label: "Motif du CDD", aliases: ["motif", "motif du cdd", "motif cdd", "motif du contrat"] },
 ];
 
 export const SUPPLIER_FIELDS: FieldDef[] = [
-  { key: "name", label: "Nom", aliases: ["nom", "fournisseur", "raison sociale", "societe", "nom du fournisseur", "denomination", "tiers", "name"], required: true },
+  {
+    key: "name",
+    label: "Nom",
+    aliases: ["nom", "fournisseur", "raison sociale", "societe", "nom du fournisseur", "denomination", "tiers", "name"],
+    required: true,
+  },
   { key: "siret", label: "SIRET", aliases: ["siret", "n siret", "numero siret"] },
-  { key: "vatNumber", label: "N° de TVA", aliases: ["tva", "n tva", "numero de tva", "tva intracommunautaire", "tva intra", "vat"] },
+  {
+    key: "vatNumber",
+    label: "N° de TVA",
+    aliases: ["tva", "n tva", "numero de tva", "tva intracommunautaire", "tva intra", "vat"],
+  },
   { key: "contactName", label: "Contact", aliases: ["contact", "interlocuteur", "commercial", "representant"] },
   { key: "email", label: "E-mail", aliases: ["email", "e mail", "mail", "adresse email", "courriel"] },
   { key: "phone", label: "Téléphone", aliases: ["telephone", "tel", "portable", "mobile", "phone"] },
   { key: "addressLine", label: "Adresse", aliases: ["adresse", "rue", "address"] },
   { key: "postalCode", label: "Code postal", aliases: ["code postal", "cp", "postal code"] },
   { key: "city", label: "Ville", aliases: ["ville", "commune", "city"] },
-  { key: "paymentTermsDays", label: "Délai de paiement (jours)", aliases: ["delai de paiement", "delai paiement", "conditions de paiement", "echeance jours", "jours"] },
+  {
+    key: "paymentTermsDays",
+    label: "Délai de paiement (jours)",
+    aliases: ["delai de paiement", "delai paiement", "conditions de paiement", "echeance jours", "jours"],
+  },
 ];
 
-const norm = (s: string) => normalizeLabelKey(s).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const norm = (s: string) =>
+  normalizeLabelKey(s)
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 export type ParsedRow = { line: number; values: Record<string, string> };
 export type ParsedFile = { rows: ParsedRow[]; columns: Record<string, string>; headerLine: number };
@@ -54,13 +120,19 @@ export type ParsedFile = { rows: ParsedRow[]; columns: Record<string, string>; h
 /** Lit le fichier et associe chaque colonne reconnue à un champ. Les colonnes inconnues sont ignorées. */
 export function parseSetupFile(fileName: string, bytes: Uint8Array, fields: FieldDef[]): ParsedFile {
   let table: string[][];
-  try { table = readTable(fileName, bytes); } catch (e) { throw new SetupFileError(e instanceof Error ? e.message : "Fichier illisible."); }
+  try {
+    table = readTable(fileName, bytes);
+  } catch (e) {
+    throw new SetupFileError(e instanceof Error ? e.message : "Fichier illisible.");
+  }
   const required = fields.filter((f) => f.required);
   for (let h = 0; h < Math.min(10, table.length); h++) {
     const head = (table[h] ?? []).map((c) => norm(String(c ?? "")));
     const columns: Record<string, number> = {};
     for (const f of fields) {
-      const idx = head.findIndex((c, i) => c && !Object.values(columns).includes(i) && (f.aliases.includes(c) || norm(f.label) === c));
+      const idx = head.findIndex(
+        (c, i) => c && !Object.values(columns).includes(i) && (f.aliases.includes(c) || norm(f.label) === c),
+      );
       if (idx >= 0) columns[f.key] = idx;
     }
     if (!required.every((f) => f.key in columns)) continue;
@@ -73,10 +145,14 @@ export function parseSetupFile(fileName: string, bytes: Uint8Array, fields: Fiel
       rows.push({ line: i + 1, values });
     }
     if (rows.length > MAX_SETUP_ROWS) throw new SetupFileError(`Fichier trop long : ${MAX_SETUP_ROWS} lignes au plus.`);
-    const labels = Object.fromEntries(Object.entries(columns).map(([k, idx]) => [k, String(table[h]![idx] ?? "").trim()]));
+    const labels = Object.fromEntries(
+      Object.entries(columns).map(([k, idx]) => [k, String(table[h]![idx] ?? "").trim()]),
+    );
     return { rows, columns: labels, headerLine: h + 1 };
   }
-  throw new SetupFileError(`En-tête introuvable : le fichier doit contenir au moins les colonnes ${required.map((f) => `« ${f.label} »`).join(" et ")}.`);
+  throw new SetupFileError(
+    `En-tête introuvable : le fichier doit contenir au moins les colonnes ${required.map((f) => `« ${f.label} »`).join(" et ")}.`,
+  );
 }
 
 /** Date JJ/MM/AAAA, JJ-MM-AAAA, AAAA-MM-JJ ou numéro de série Excel → AAAA-MM-JJ ; vide → null ; illisible → undefined. */
@@ -86,7 +162,8 @@ export function parseFrDate(raw: string): string | null | undefined {
   let y: number, m: number, d: number;
   let r: RegExpMatchArray | null;
   if ((r = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, m, d] = [Number(r[1]), Number(r[2]), Number(r[3])];
-  else if ((r = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/))) [y, m, d] = [Number(r[3]), Number(r[2]), Number(r[1])];
+  else if ((r = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)))
+    [y, m, d] = [Number(r[3]), Number(r[2]), Number(r[1])];
   else if (/^\d{4,5}$/.test(v)) {
     // Numéro de série Excel (jours depuis le 30/12/1899), calcul en entiers.
     const dt = new Date(Date.UTC(1899, 11, 30) + Number(v) * 86_400_000);
@@ -110,9 +187,23 @@ export function parseContractKind(raw: string): string | null | undefined {
   const v = norm(raw).replace(/ /g, "");
   if (!v) return null;
   const map: Record<string, string> = {
-    cdi: "cdi", cdd: "cdd", extra: "extra", extras: "extra", cdddusage: "extra", usage: "extra", saisonnier: "saisonnier", saison: "saisonnier",
-    apprentissage: "apprentissage", apprenti: "apprentissage", professionnalisation: "professionnalisation", contratpro: "professionnalisation", pro: "professionnalisation",
-    stage: "stage", stagiaire: "stage", dirigeant: "dirigeant", gerant: "dirigeant",
+    cdi: "cdi",
+    cdd: "cdd",
+    extra: "extra",
+    extras: "extra",
+    cdddusage: "extra",
+    usage: "extra",
+    saisonnier: "saisonnier",
+    saison: "saisonnier",
+    apprentissage: "apprentissage",
+    apprenti: "apprentissage",
+    professionnalisation: "professionnalisation",
+    contratpro: "professionnalisation",
+    pro: "professionnalisation",
+    stage: "stage",
+    stagiaire: "stage",
+    dirigeant: "dirigeant",
+    gerant: "dirigeant",
   };
   return map[v] ?? undefined;
 }
@@ -130,7 +221,10 @@ export function parseCddReason(raw: string): string | null | undefined {
 
 /** Nombre écrit à la française (« 35 », « 11,88 € », « 39 h ») → chaîne décimale « 11.88 » ; vide → null ; illisible → undefined. */
 export function parseFrDecimal(raw: string): string | null | undefined {
-  const v = raw.replace(/\s|€|eur|h$|heures?$/gi, "").replace(",", ".").trim();
+  const v = raw
+    .replace(/\s|€|eur|h$|heures?$/gi, "")
+    .replace(",", ".")
+    .trim();
   if (!v) return null;
   return /^\d+(\.\d+)?$/.test(v) ? v : undefined;
 }

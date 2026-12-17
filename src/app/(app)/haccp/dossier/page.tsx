@@ -3,13 +3,18 @@ import { requirePage } from "@/lib/auth/session";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { listSealedExports } from "@/lib/services/haccp-seal";
+import { listSealedExports } from "@/lib/services/haccp/haccp-seal";
 
 export const metadata: Metadata = { title: "Dossier HACCP" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
-const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const minus = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
-export default async function DossierPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function DossierPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const today = todayParis();
@@ -18,25 +23,68 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
   const input = "h-12 w-full rounded-btn border border-border px-3 text-base text-fg";
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Dossier HACCP"
-        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, allergènes de la carte, nuisibles et actions correctives." />
-      {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Dossier HACCP"
+        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, allergènes de la carte, nuisibles et actions correctives."
+      />
+      {!scope.establishments.length ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <Card className="max-w-xl">
           <CardTitle>Éditer le dossier</CardTitle>
           <form method="get" action="/haccp/dossier/pdf" className="space-y-4">
-            <div><label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+            <div>
+              <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
+                Établissement
+              </label>
               <select id="d-e" name="e" defaultValue={scope.selection ?? scope.establishments[0]!.id} className={input}>
-                {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </select></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><label htmlFor="d-f" className="mb-1.5 block text-meta font-medium text-fg">Du</label><input id="d-f" name="from" type="date" required defaultValue={minus(today, 30)} max={today} className={input} /></div>
-              <div><label htmlFor="d-t" className="mb-1.5 block text-meta font-medium text-fg">Au</label><input id="d-t" name="to" type="date" required defaultValue={today} max={today} className={input} /></div>
+                {scope.establishments.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <p className="text-xs text-muted">Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans Traçabilité.</p>
-            <button type="submit" className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong shadow-accent">Télécharger le PDF</button>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="d-f" className="mb-1.5 block text-meta font-medium text-fg">
+                  Du
+                </label>
+                <input
+                  id="d-f"
+                  name="from"
+                  type="date"
+                  required
+                  defaultValue={minus(today, 30)}
+                  max={today}
+                  className={input}
+                />
+              </div>
+              <div>
+                <label htmlFor="d-t" className="mb-1.5 block text-meta font-medium text-fg">
+                  Au
+                </label>
+                <input id="d-t" name="to" type="date" required defaultValue={today} max={today} className={input} />
+              </div>
+            </div>
+            <p className="text-xs text-muted">
+              Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le
+              téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les
+              enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans
+              Traçabilité.
+            </p>
+            <button
+              type="submit"
+              className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong shadow-accent"
+            >
+              Télécharger le PDF
+            </button>
           </form>
           <p className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
-            <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et voit tout de suite s&apos;il a été modifié après son édition.
+            <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de
+            vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et
+            voit tout de suite s&apos;il a été modifié après son édition.
           </p>
         </Card>
       )}
@@ -46,8 +94,26 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
           <ul className="divide-y divide-border text-sm">
             {sealed.map(({ s: x, by }) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-fg">
-                <span>Du {fr(x.periodFrom)} au {fr(x.periodTo)} <span className="text-muted">· édité le {x.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} par {by}</span></span>
-                <a href={`/verifier/${x.verifyToken}`} className="font-medium text-accent underline underline-offset-2" target="_blank" rel="noopener">Vérifier</a>
+                <span>
+                  Du {fr(x.periodFrom)} au {fr(x.periodTo)}{" "}
+                  <span className="text-muted">
+                    · édité le{" "}
+                    {x.createdAt.toLocaleString("fr-FR", {
+                      timeZone: "Europe/Paris",
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}{" "}
+                    par {by}
+                  </span>
+                </span>
+                <a
+                  href={`/verifier/${x.verifyToken}`}
+                  className="font-medium text-accent underline underline-offset-2"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Vérifier
+                </a>
               </li>
             ))}
           </ul>

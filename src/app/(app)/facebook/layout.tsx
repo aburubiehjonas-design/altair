@@ -7,14 +7,17 @@ export default async function FacebookLayout({ children }: { children: ReactNode
   await requirePage("marketing.view");
   return (
     <>
-      <SubNav label="Sections Facebook" items={[
-        { href: "/facebook", label: "Publications", exact: true },
-        { href: "/facebook/programmer", label: "Programmer" },
-        { href: "/facebook/photos", label: "Mes photos" },
-        { href: "/facebook/statistiques", label: "Statistiques" },
-        { href: "/facebook/page", label: "Ma page" },
-        { href: "/facebook/connexion", label: "Connexion" },
-      ]} />
+      <SubNav
+        label="Sections Facebook"
+        items={[
+          { href: "/facebook", label: "Publications", exact: true },
+          { href: "/facebook/programmer", label: "Programmer" },
+          { href: "/facebook/photos", label: "Mes photos" },
+          { href: "/facebook/statistiques", label: "Statistiques" },
+          { href: "/facebook/page", label: "Ma page" },
+          { href: "/facebook/connexion", label: "Connexion" },
+        ]}
+      />
       {children}
     </>
   );

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PRICE_RISE, annualRiseImpact, fmtThreshold, isPriceRise, isRiseAlert, measureRise, priceChangePct, priceRiseStatus, resolvePurchaseControl, toDecimal } from "@/lib/finance";
+import {
+  DEFAULT_PRICE_RISE,
+  annualRiseImpact,
+  fmtThreshold,
+  isPriceRise,
+  isRiseAlert,
+  measureRise,
+  priceChangePct,
+  priceRiseStatus,
+  resolvePurchaseControl,
+  toDecimal,
+} from "@/lib/finance";
 
 describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
   it("défaut du cahier des charges : 5 % strict sur 90 jours", () => {
@@ -16,17 +27,34 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
 
   it("résout champ par champ : établissement, sinon organisation, sinon cahier des charges", () => {
     expect(resolvePurchaseControl(null, null)).toEqual({
-      riseThresholdPct: "5", riseWindowDays: 90, receptionTolerancePct: null,
-      origin: { riseThresholdPct: "cahier_des_charges", riseWindowDays: "cahier_des_charges", receptionTolerancePct: "defaut" },
+      riseThresholdPct: "5",
+      riseWindowDays: 90,
+      receptionTolerancePct: null,
+      origin: {
+        riseThresholdPct: "cahier_des_charges",
+        riseWindowDays: "cahier_des_charges",
+        receptionTolerancePct: "defaut",
+      },
     });
     const org = { riseThresholdPct: "20.00", riseWindowDays: null, receptionTolerancePct: "2.50" };
     const est = { riseThresholdPct: null, riseWindowDays: 30, receptionTolerancePct: null };
     expect(resolvePurchaseControl(org, est)).toEqual({
-      riseThresholdPct: "20", riseWindowDays: 30, receptionTolerancePct: "2.5",
-      origin: { riseThresholdPct: "organisation", riseWindowDays: "etablissement", receptionTolerancePct: "organisation" },
+      riseThresholdPct: "20",
+      riseWindowDays: 30,
+      receptionTolerancePct: "2.5",
+      origin: {
+        riseThresholdPct: "organisation",
+        riseWindowDays: "etablissement",
+        receptionTolerancePct: "organisation",
+      },
     });
-    expect(resolvePurchaseControl(org, { riseThresholdPct: "7.5", riseWindowDays: null, receptionTolerancePct: "0" }).origin)
-      .toEqual({ riseThresholdPct: "etablissement", riseWindowDays: "cahier_des_charges", receptionTolerancePct: "etablissement" });
+    expect(
+      resolvePurchaseControl(org, { riseThresholdPct: "7.5", riseWindowDays: null, receptionTolerancePct: "0" }).origin,
+    ).toEqual({
+      riseThresholdPct: "etablissement",
+      riseWindowDays: "cahier_des_charges",
+      receptionTolerancePct: "etablissement",
+    });
     expect(fmtThreshold("20")).toBe("20");
     expect(fmtThreshold("7.50")).toBe("7,5");
   });
@@ -41,14 +69,27 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
   });
 
   it("mesure sur la fenêtre : P0 au début (sinon premier prix de la fenêtre), alerte si P1 dans la fenêtre", () => {
-    const m = measureRise({ reference: { price: "20", date: "2026-08-01", source: "facture" }, current: { price: "26", date: "2026-11-20", source: "facture" }, windowStart: "2026-08-30" });
+    const m = measureRise({
+      reference: { price: "20", date: "2026-08-01", source: "facture" },
+      current: { price: "26", date: "2026-11-20", source: "facture" },
+      windowStart: "2026-08-30",
+    });
     expect(m.pct!.toString()).toBe("30");
     expect(isRiseAlert(m, "5")).toBe(true);
     expect(m.referenceInsideWindow).toBe(false);
-    const inside = measureRise({ reference: null, firstInWindow: { price: "0.30", date: "2026-11-01", source: "facture" }, current: { price: "0.45", date: "2026-11-25", source: "catalogue" }, windowStart: "2026-08-30" });
+    const inside = measureRise({
+      reference: null,
+      firstInWindow: { price: "0.30", date: "2026-11-01", source: "facture" },
+      current: { price: "0.45", date: "2026-11-25", source: "catalogue" },
+      windowStart: "2026-08-30",
+    });
     expect(inside.pct!.toString()).toBe("50");
     expect(inside.method).toMatch(/premier prix connu dans la fenêtre/);
-    const old = measureRise({ reference: { price: "10", date: "2026-01-01", source: "facture" }, current: { price: "20", date: "2026-05-01", source: "facture" }, windowStart: "2026-08-30" });
+    const old = measureRise({
+      reference: { price: "10", date: "2026-01-01", source: "facture" },
+      current: { price: "20", date: "2026-05-01", source: "facture" },
+      windowStart: "2026-08-30",
+    });
     expect(isRiseAlert(old, "5")).toBe(false); // P1 hors fenêtre
   });
 });
@@ -56,7 +97,13 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
 describe("Impact annuel d'une hausse (FIN-PURCH-005)", () => {
   const base = { unit: "kg", today: "2026-11-28", isDemo: false, computedAt: "2026-11-28T00:00:00.000Z" };
   it("(26 − 20) × 10 = 60,00 €, estimation, à volume constant", () => {
-    const f = annualRiseImpact({ ...base, reference: "20", current: "26", quantity12m: "10", firstPurchaseDate: "2025-01-01" });
+    const f = annualRiseImpact({
+      ...base,
+      reference: "20",
+      current: "26",
+      quantity12m: "10",
+      firstPurchaseDate: "2025-01-01",
+    });
     expect(f.value).toBe("60.00");
     expect(f.status).toBe("estimated");
     expect(f.validation).toBe("not_validated");
@@ -67,16 +114,34 @@ describe("Impact annuel d'une hausse (FIN-PURCH-005)", () => {
     expect(f.period).toEqual({ from: "2025-11-29", to: "2026-11-28" });
   });
   it("moins de 12 mois d'historique : fiabilité moyenne et avertissement", () => {
-    const f = annualRiseImpact({ ...base, reference: "20", current: "26", quantity12m: "10", firstPurchaseDate: "2026-11-01" });
+    const f = annualRiseImpact({
+      ...base,
+      reference: "20",
+      current: "26",
+      quantity12m: "10",
+      firstPurchaseDate: "2026-11-01",
+    });
     expect(f.reliability).toBe("medium");
     expect(f.warnings[0]).toMatch(/moins de 12 mois/i);
   });
   it("Donnée manquante : quantité nulle, baisse, hausse inconnue", () => {
-    expect(annualRiseImpact({ ...base, reference: "20", current: "26", quantity12m: "0", firstPurchaseDate: null })).toMatchObject({ value: null, status: "missing", reliability: "none" });
-    const down = annualRiseImpact({ ...base, reference: "26", current: "20", quantity12m: "10", firstPurchaseDate: null });
+    expect(
+      annualRiseImpact({ ...base, reference: "20", current: "26", quantity12m: "0", firstPurchaseDate: null }),
+    ).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    const down = annualRiseImpact({
+      ...base,
+      reference: "26",
+      current: "20",
+      quantity12m: "10",
+      firstPurchaseDate: null,
+    });
     expect(down.value).toBeNull();
     expect(down.warnings[0]).toMatch(/pas de hausse/i);
-    expect(annualRiseImpact({ ...base, reference: null, current: "20", quantity12m: "10", firstPurchaseDate: null }).value).toBeNull();
-    expect(annualRiseImpact({ ...base, reference: "0", current: "20", quantity12m: "10", firstPurchaseDate: null }).value).toBeNull();
+    expect(
+      annualRiseImpact({ ...base, reference: null, current: "20", quantity12m: "10", firstPurchaseDate: null }).value,
+    ).toBeNull();
+    expect(
+      annualRiseImpact({ ...base, reference: "0", current: "20", quantity12m: "10", firstPurchaseDate: null }).value,
+    ).toBeNull();
   });
 });

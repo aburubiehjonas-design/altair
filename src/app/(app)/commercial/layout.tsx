@@ -7,12 +7,17 @@ export default async function CommercialLayout({ children }: { children: ReactNo
   const s = await requirePage("quotes.view");
   return (
     <>
-      <SubNav label="Sections commercial" items={[
-        { href: "/commercial", label: "Demandes", exact: true, exclude: ["/commercial/menus"] },
-        ...(hasPermission(s.ctx, "quotes.manage") ? [{ href: "/commercial/nouveau", label: "Nouvelle demande" }] : []),
-        { href: "/commercial/menus", label: "Menus prédéfinis" },
-        { href: "/devis", label: "Devis" },
-      ]} />
+      <SubNav
+        label="Sections commercial"
+        items={[
+          { href: "/commercial", label: "Demandes", exact: true, exclude: ["/commercial/menus"] },
+          ...(hasPermission(s.ctx, "quotes.manage")
+            ? [{ href: "/commercial/nouveau", label: "Nouvelle demande" }]
+            : []),
+          { href: "/commercial/menus", label: "Menus prédéfinis" },
+          { href: "/devis", label: "Devis" },
+        ]}
+      />
       {children}
     </>
   );

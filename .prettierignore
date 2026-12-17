@@ -1,0 +1,19 @@
+# Formateur (lot 4 de l'audit du code, v0.524) : code TypeScript et JavaScript seulement.
+*.md
+*.json
+*.yml
+*.yaml
+*.css
+*.html
+*.sql
+drizzle/
+# Schéma de la base : appartient au chantier « Base de données », qui le formatera lui-même.
+src/lib/db/schema.ts
+public/
+mobile/build/
+mobile/**/android/
+mobile/**/ios/
+.next/
+coverage/
+node_modules/
+pnpm-lock.yaml

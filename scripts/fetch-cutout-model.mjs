@@ -18,10 +18,14 @@ for (let i = 0; i < 3; i++) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const b = Buffer.from(await r.arrayBuffer());
     if (sha(b) !== SHA) throw new Error("empreinte SHA-256 inattendue");
-    writeFileSync(`${file}.tmp`, b); renameSync(`${file}.tmp`, file);
+    writeFileSync(`${file}.tmp`, b);
+    renameSync(`${file}.tmp`, file);
     console.log(`Modèle de détourage : ${file} (${b.length} octets)`);
     process.exit(0);
-  } catch (e) { last = e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+  } catch (e) {
+    last = e;
+    await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+  }
 }
 console.error("Téléchargement du modèle de détourage impossible :", last);
 process.exit(1);

@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MailError, deliverOutbox, disconnectMail, retryFailedMails, saveMailSettings, testMail } from "@/lib/services/mail";
+import {
+  MailError,
+  deliverOutbox,
+  disconnectMail,
+  retryFailedMails,
+  saveMailSettings,
+  testMail,
+} from "@/lib/services/core/mail";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -23,10 +30,22 @@ function fail(e: unknown, where: string): FormState {
 export async function saveMailAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("connect.manage");
   try {
-    const r = await saveMailSettings(s.ctx, { address: String(f.get("address") ?? ""), senderName: String(f.get("senderName") ?? ""), appPassword: String(f.get("appPassword") ?? "") }, await origin());
+    const r = await saveMailSettings(
+      s.ctx,
+      {
+        address: String(f.get("address") ?? ""),
+        senderName: String(f.get("senderName") ?? ""),
+        appPassword: String(f.get("appPassword") ?? ""),
+      },
+      await origin(),
+    );
     revalidatePath("/equipe/emails");
-    return r.ok ? { status: "success", message: "Connexion réussie : un e-mail de test vient d'être envoyé à cette adresse." } : { status: "error", message: `Enregistré, mais le test a échoué : ${r.error}` };
-  } catch (e) { return fail(e, "enregistrement"); }
+    return r.ok
+      ? { status: "success", message: "Connexion réussie : un e-mail de test vient d'être envoyé à cette adresse." }
+      : { status: "error", message: `Enregistré, mais le test a échoué : ${r.error}` };
+  } catch (e) {
+    return fail(e, "enregistrement");
+  }
 }
 
 export async function testMailAction(_p: FormState): Promise<FormState> {
@@ -35,8 +54,12 @@ export async function testMailAction(_p: FormState): Promise<FormState> {
     const r = await testMail(s.ctx);
     if (r.ok) await deliverOutbox(s.ctx.organizationId);
     revalidatePath("/equipe/emails");
-    return r.ok ? { status: "success", message: "E-mail de test envoyé. Les e-mails en attente sont partis." } : { status: "error", message: r.error ?? "Échec du test." };
-  } catch (e) { return fail(e, "test"); }
+    return r.ok
+      ? { status: "success", message: "E-mail de test envoyé. Les e-mails en attente sont partis." }
+      : { status: "error", message: r.error ?? "Échec du test." };
+  } catch (e) {
+    return fail(e, "test");
+  }
 }
 
 export async function disconnectMailAction(_p: FormState): Promise<FormState> {
@@ -45,7 +68,9 @@ export async function disconnectMailAction(_p: FormState): Promise<FormState> {
     await disconnectMail(s.ctx);
     revalidatePath("/equipe/emails");
     return { status: "success", message: "Envoi d'e-mails désactivé, mot de passe effacé." };
-  } catch (e) { return fail(e, "désactivation"); }
+  } catch (e) {
+    return fail(e, "désactivation");
+  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +83,18 @@ export async function retryMailAction(_p: FormState, f: FormData): Promise<FormS
   try {
     const r = await retryFailedMails(s.ctx, id || null);
     revalidatePath("/equipe/emails");
-    if (r.failed && !r.sent) return { status: "error", message: "Nouvel essai en échec : ALTAIR réessaiera automatiquement dans 5 minutes." };
-    return { status: "success", message: r.requeued > 1 ? `${pluriel(r.sent, "e-mail envoyé")} sur ${r.requeued}.` : r.sent ? "E-mail envoyé." : "E-mail remis en file." };
-  } catch (e) { return fail(e, "renvoi"); }
+    if (r.failed && !r.sent)
+      return { status: "error", message: "Nouvel essai en échec : ALTAIR réessaiera automatiquement dans 5 minutes." };
+    return {
+      status: "success",
+      message:
+        r.requeued > 1
+          ? `${pluriel(r.sent, "e-mail envoyé")} sur ${r.requeued}.`
+          : r.sent
+            ? "E-mail envoyé."
+            : "E-mail remis en file.",
+    };
+  } catch (e) {
+    return fail(e, "renvoi");
+  }
 }

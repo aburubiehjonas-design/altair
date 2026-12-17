@@ -7,7 +7,11 @@ import { NextResponse, type NextRequest } from "next/server";
  * derrière le proxy, le navigateur était renvoyé vers 0.0.0.0 (audit du code, v0.467). Un en-tête Location relatif est
  * résolu par le navigateur sur l'adresse qu'il affiche (RFC 9110 §10.2.2), quel que soit le proxy.
  */
-export function redirectTo(path: string, status: 301 | 302 | 303 | 307 | 308 = 302, headers: Record<string, string> = {}): Response {
+export function redirectTo(
+  path: string,
+  status: 301 | 302 | 303 | 307 | 308 = 302,
+  headers: Record<string, string> = {},
+): Response {
   if (!path.startsWith("/") || path.startsWith("//")) throw new Error("redirectTo : chemin interne attendu (« /… »).");
   return new Response(null, { status, headers: { Location: path, ...headers } });
 }
@@ -21,8 +25,13 @@ export function redirectTo(path: string, status: 301 | 302 | 303 | 307 | 308 = 3
  * construite sur celle de la requête puis Next.js la remet lui-même en chemin relatif (même hôte) : le navigateur ne voit
  * jamais l'adresse d'écoute du serveur (0.0.0.0).
  */
-export function proxyRedirectTo(request: NextRequest, path: string, status: 301 | 302 | 303 | 307 | 308 = 302): NextResponse {
-  if (!path.startsWith("/") || path.startsWith("//")) throw new Error("proxyRedirectTo : chemin interne attendu (« /… »).");
+export function proxyRedirectTo(
+  request: NextRequest,
+  path: string,
+  status: 301 | 302 | 303 | 307 | 308 = 302,
+): NextResponse {
+  if (!path.startsWith("/") || path.startsWith("//"))
+    throw new Error("proxyRedirectTo : chemin interne attendu (« /… »).");
   const target = request.nextUrl.clone();
   const [pathname, search = ""] = path.split("?", 2) as [string, string?];
   target.pathname = pathname;

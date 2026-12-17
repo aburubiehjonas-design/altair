@@ -32,7 +32,12 @@ export interface ReceptionLineControl {
 
 const pct = (gap: D, ref: D) => (ref.isZero() ? null : gap.div(ref).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP));
 
-export function receptionLineControl(input: { ordered: DecimalInput; received: DecimalInput | null; invoiced: DecimalInput | null; tolerancePct: DecimalInput | null }): ReceptionLineControl {
+export function receptionLineControl(input: {
+  ordered: DecimalInput;
+  received: DecimalInput | null;
+  invoiced: DecimalInput | null;
+  tolerancePct: DecimalInput | null;
+}): ReceptionLineControl {
   const ordered = toDecimal(input.ordered, "quantité commandée");
   const received = input.received === null ? new D(0) : toDecimal(input.received, "quantité reçue");
   const invoiced = input.invoiced === null ? null : toDecimal(input.invoiced, "quantité facturée");
@@ -44,14 +49,20 @@ export function receptionLineControl(input: { ordered: DecimalInput; received: D
   const invoicedGap = invoiced === null ? null : invoiced.minus(received);
   const invoicedNotDelivered = invoiced !== null && received.isZero() && invoiced.gt(0);
   const invoicedOutside = invoicedGap !== null && (invoicedNotDelivered || outside(invoicedGap, received));
-  const status: ReceptionLineStatus = receivedOutside || invoicedOutside ? "ecart" : invoiced === null ? "donnee_manquante" : "ok";
+  const status: ReceptionLineStatus =
+    receivedOutside || invoicedOutside ? "ecart" : invoiced === null ? "donnee_manquante" : "ok";
   const erreurQuantite = invoicedGap !== null && invoicedGap.gt(0) && invoicedOutside ? invoicedGap : new D(0);
   // Manquant proposé seulement si l'écart de réception sort de la tolérance (une ligne « OK » ne génère aucune demande).
   const manquant = receivedOutside ? D.max(new D(0), ordered.minus(D.max(received, invoiced ?? received))) : new D(0);
   return {
-    receivedGap, receivedGapPct: pct(receivedGap, ordered),
-    invoicedGap, invoicedGapPct: invoicedGap === null || invoicedNotDelivered ? null : pct(invoicedGap, received),
-    receivedOutside, invoicedOutside, invoicedNotDelivered, status,
+    receivedGap,
+    receivedGapPct: pct(receivedGap, ordered),
+    invoicedGap,
+    invoicedGapPct: invoicedGap === null || invoicedNotDelivered ? null : pct(invoicedGap, received),
+    receivedOutside,
+    invoicedOutside,
+    invoicedNotDelivered,
+    status,
     creditSuggestions: { erreurQuantite, manquant },
   };
 }

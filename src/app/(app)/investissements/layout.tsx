@@ -7,10 +7,15 @@ export default async function InvestmentsLayout({ children }: { children: ReactN
   const s = await requirePage("investments.view");
   return (
     <>
-      <SubNav label="Sections investissements" items={[
-        { href: "/investissements", label: "Simulations", exact: true },
-        ...(hasPermission(s.ctx, "investments.manage") ? [{ href: "/investissements/nouveau", label: "Nouvelle simulation" }] : []),
-      ]} />
+      <SubNav
+        label="Sections investissements"
+        items={[
+          { href: "/investissements", label: "Simulations", exact: true },
+          ...(hasPermission(s.ctx, "investments.manage")
+            ? [{ href: "/investissements/nouveau", label: "Nouvelle simulation" }]
+            : []),
+        ]}
+      />
       {children}
     </>
   );

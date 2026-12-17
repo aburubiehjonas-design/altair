@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { COSTS, DIRECTORY_CATALOG, DIRECTORY_CATEGORIES, DIRECTORY_PAGE_SIZE, detectListings, listingState, paginate } from "@/lib/seo/directories";
+import {
+  COSTS,
+  DIRECTORY_CATALOG,
+  DIRECTORY_CATEGORIES,
+  DIRECTORY_PAGE_SIZE,
+  detectListings,
+  listingState,
+  paginate,
+} from "@/lib/seo/directories";
 import { DIRECTORIES, LINK_KEYS, isDirectory } from "@/lib/seo/rules";
 
 describe("référencement : catalogue des sites", () => {
@@ -16,7 +24,8 @@ describe("référencement : catalogue des sites", () => {
       expect(d.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
     expect(DIRECTORIES).toBe(DIRECTORY_CATALOG);
-    for (const code of ["google", "apple", "bing", "tripadvisor", "thefork", "pagesjaunes", "facebook", "instagram"]) expect(isDirectory(code)).toBe(true);
+    for (const code of ["google", "apple", "bing", "tripadvisor", "thefork", "pagesjaunes", "facebook", "instagram"])
+      expect(isDirectory(code)).toBe(true);
     for (const l of LINK_KEYS) expect(isDirectory(l.code)).toBe(true);
   });
 
@@ -39,11 +48,24 @@ describe("référencement : catalogue des sites", () => {
   });
 
   it("détection à partir des autres modules", () => {
-    const d = detectListings({ links: { tripadvisor: "https://tripadvisor.fr/x", tiktok: "" }, booking: { thefork: "https://thefork.fr/r", opentable: null, zenchef: null },
-      reviewSources: ["google", "direct"], googleLocation: null, metaConnected: true });
+    const d = detectListings({
+      links: { tripadvisor: "https://tripadvisor.fr/x", tiktok: "" },
+      booking: { thefork: "https://thefork.fr/r", opentable: null, zenchef: null },
+      reviewSources: ["google", "direct"],
+      googleLocation: null,
+      metaConnected: true,
+    });
     expect(Object.keys(d).sort()).toEqual(["facebook", "google", "thefork", "tripadvisor"]);
     expect(d.tripadvisor!.url).toBe("https://tripadvisor.fr/x");
     expect(d.thefork!.url).toBe("https://thefork.fr/r");
-    expect(detectListings({ links: {}, booking: { thefork: null, opentable: null, zenchef: null }, reviewSources: [], googleLocation: "locations/1", metaConnected: false }).google!.evidence).toMatch(/Google/);
+    expect(
+      detectListings({
+        links: {},
+        booking: { thefork: null, opentable: null, zenchef: null },
+        reviewSources: [],
+        googleLocation: "locations/1",
+        metaConnected: false,
+      }).google!.evidence,
+    ).toMatch(/Google/);
   });
 });

@@ -34,7 +34,8 @@ export const THERMO_ACTIONS = [
   { code: "remplace", label: "Remplacé par un thermomètre neuf" },
 ] as const;
 export type ThermoAction = (typeof THERMO_ACTIONS)[number]["code"];
-export const thermoActionLabel = (c: string | null | undefined) => (c ? THERMO_ACTIONS.find((a) => a.code === c)?.label ?? c : null);
+export const thermoActionLabel = (c: string | null | undefined) =>
+  c ? (THERMO_ACTIONS.find((a) => a.code === c)?.label ?? c) : null;
 
 /** Écart à 0 °C (1 décimale) et conformité. `measured` est déjà validé par parseTemperature (« -0.4 »). */
 export function thermoCheck(measured: string): { deviation: string; conform: boolean } {
@@ -45,13 +46,17 @@ export function thermoCheck(measured: string): { deviation: string; conform: boo
 export type ThermoStatus = "a_jour" | "bientot" | "a_verifier" | "non_fiable";
 
 const dayMs = 86_400_000;
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / dayMs);
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / dayMs);
 
 /**
  * État d'un thermomètre au jour `today` (AAAA-MM-JJ, Paris) d'après sa dernière vérification non annulée.
  * Dernière vérification hors tolérance = « non fiable » (à remplacer ou recaler puis revérifier), quelle que soit sa date.
  */
-export function thermoStatus(last: { day: string; conform: boolean } | null, today: string): { status: ThermoStatus; dueOn: string | null; daysLeft: number | null } {
+export function thermoStatus(
+  last: { day: string; conform: boolean } | null,
+  today: string,
+): { status: ThermoStatus; dueOn: string | null; daysLeft: number | null } {
   if (!last) return { status: "a_verifier", dueOn: null, daysLeft: null };
   if (!last.conform) return { status: "non_fiable", dueOn: null, daysLeft: null };
   const dueOn = new Date(Date.parse(`${last.day}T12:00:00Z`) + THERMO_EVERY_DAYS * dayMs).toISOString().slice(0, 10);

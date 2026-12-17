@@ -44,7 +44,11 @@ describe("site public : référencement", () => {
   });
 
   it("les données structurées ne publient ni note, ni avis, ni nombre d'utilisateurs", () => {
-    const json = JSON.stringify([siteGraph(), breadcrumb([{ name: "x", path: "/decouvrir/faq" }]), faqPage(GUIDES[0]!.faq)]);
+    const json = JSON.stringify([
+      siteGraph(),
+      breadcrumb([{ name: "x", path: "/decouvrir/faq" }]),
+      faqPage(GUIDES[0]!.faq),
+    ]);
     expect(json).not.toMatch(/aggregateRating|"review"|userInteractionCount|ratingValue/);
     expect(json).toContain('"price":"0"');
     expect(json).toContain('"foundingDate":"2021"');
@@ -68,7 +72,11 @@ describe("site public : pages alternatives", () => {
     expect(ALT_LINKS.map((l) => l.href)).toEqual(ALTERNATIVES.map((a) => alternativePath(a.slug)));
     expect(ALT_LINKS.map((l) => l.label)).toEqual(ALTERNATIVES.map((a) => a.label));
     expect(ALT_CHECKED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const titles = [...ALTERNATIVES.map((a) => a.metaTitle), ...GUIDES.map((g) => g.metaTitle), ...MODULES.map((m) => m.seoTitle)];
+    const titles = [
+      ...ALTERNATIVES.map((a) => a.metaTitle),
+      ...GUIDES.map((g) => g.metaTitle),
+      ...MODULES.map((m) => m.seoTitle),
+    ];
     expect(new Set(titles).size).toBe(titles.length);
     for (const a of ALTERNATIVES) {
       expect(a.metaTitle.length, a.slug).toBeLessThanOrEqual(85);
@@ -88,7 +96,9 @@ describe("site public : pages alternatives", () => {
   });
 
   it("aucun dénigrement, aucun avis, aucun restaurant réel, aucun chiffre d'utilisateurs", () => {
-    const text = readFileSync("src/lib/site/alternatives.ts", "utf8") + readFileSync("src/app/decouvrir/alternatives/[slug]/page.tsx", "utf8");
+    const text =
+      readFileSync("src/lib/site/alternatives.ts", "utf8") +
+      readFileSync("src/app/decouvrir/alternatives/[slug]/page.tsx", "utf8");
     // « 2 utilisateurs » décrit la limite d'une offre concurrente, pas un nombre de membres d'ALTAIR.
     expect(text).not.toMatch(/Soleil d'Or|\d+\s*(restaurants|membres|clients)\b/i);
     expect(text).not.toMatch(/arnaque|nul\b|médiocre|mauvais|pire|trop cher|escroquerie|avis clients?\s*:/i);

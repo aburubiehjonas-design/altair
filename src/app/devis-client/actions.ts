@@ -1,22 +1,42 @@
 "use server";
 import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
-import { QuoteError, answerQuote, publicQuoteView } from "@/lib/services/quotes";
+import { QuoteError, answerQuote, publicQuoteView } from "@/lib/services/finance/quotes";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type AnswerState = { status: "idle" | "success" | "error"; message: string | null; accepted?: boolean };
 
 export async function quoteInfoAction(token: string) {
-  try { return await publicQuoteView(String(token), todayParis()); } catch { return null; }
+  try {
+    return await publicQuoteView(String(token), todayParis());
+  } catch {
+    return null;
+  }
 }
 
 export async function answerAction(token: string, _p: AnswerState, f: FormData): Promise<AnswerState> {
   const accept = f.get("decision") === "accept";
   try {
-    const r = await answerQuote(String(token), { accept, name: String(f.get("name") ?? ""), consent: f.get("consent") === "on", note: String(f.get("note") ?? "") }, await requestMeta(), todayParis());
+    const r = await answerQuote(
+      String(token),
+      {
+        accept,
+        name: String(f.get("name") ?? ""),
+        consent: f.get("consent") === "on",
+        note: String(f.get("note") ?? ""),
+      },
+      await requestMeta(),
+      todayParis(),
+    );
     deliverAfterResponse(r.organizationId);
-    return { status: "success", accepted: r.accepted, message: r.accepted ? "Merci ! Votre accord est enregistré. Le restaurant revient vers vous pour la suite (acompte, détails)." : "Votre réponse est enregistrée. Merci de nous avoir consultés." };
+    return {
+      status: "success",
+      accepted: r.accepted,
+      message: r.accepted
+        ? "Merci ! Votre accord est enregistré. Le restaurant revient vers vous pour la suite (acompte, détails)."
+        : "Votre réponse est enregistrée. Merci de nous avoir consultés.",
+    };
   } catch (e) {
     if (e instanceof QuoteError) return { status: "error", message: e.message };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };

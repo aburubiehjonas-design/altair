@@ -33,11 +33,21 @@ export interface Recommendation {
   proposal?: { kind: "price_change"; matchKey: string };
 }
 
-export const RECO_DOMAIN_LABEL: Record<RecoDomain, string> = { achats: "Achats", carte: "Carte et prix", ventes: "Ventes", budget: "Objectifs du mois" };
-export const RECO_SEVERITY_LABEL: Record<RecoSeverity, string> = { urgent: "Urgent", important: "Important", conseil: "Conseil" };
+export const RECO_DOMAIN_LABEL: Record<RecoDomain, string> = {
+  achats: "Achats",
+  carte: "Carte et prix",
+  ventes: "Ventes",
+  budget: "Objectifs du mois",
+};
+export const RECO_SEVERITY_LABEL: Record<RecoSeverity, string> = {
+  urgent: "Urgent",
+  important: "Important",
+  conseil: "Conseil",
+};
 
 /** Mention portée par toutes les recommandations chiffrées. */
-export const RECO_DISCLAIMER = "Estimation de gestion calculée par ALTAIR, pas un résultat comptable (Pennylane reste la comptabilité officielle).";
+export const RECO_DISCLAIMER =
+  "Estimation de gestion calculée par ALTAIR, pas un résultat comptable (Pennylane reste la comptabilité officielle).";
 
 /* ───────── Ventes : jours anormalement bas ───────── */
 
@@ -49,7 +59,10 @@ export const SALES_MIN_REFERENCE_DAYS = 3;
 /** Jours analysés : les 7 jours qui précèdent aujourd'hui (aujourd'hui est incomplet). */
 export const SALES_LOOKBACK_DAYS = 7;
 
-export interface DailySales { date: string; revenueHt: DecimalInput }
+export interface DailySales {
+  date: string;
+  revenueHt: DecimalInput;
+}
 export interface SalesAnomaly {
   date: string;
   kind: "baisse" | "aucune_vente";
@@ -87,21 +100,35 @@ export function salesAnomalies(days: readonly DailySales[], today: string): Sale
       out.push({ date, kind: "aucune_vente", actual, reference, referenceDays: refs.length, gapPct: null });
       continue;
     }
-    const gap = actual.amount.minus(reference.amount).div(reference.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
-    if (gap.lte(SALES_DROP_PCT.negated())) out.push({ date, kind: "baisse", actual, reference, referenceDays: refs.length, gapPct: gap });
+    const gap = actual.amount
+      .minus(reference.amount)
+      .div(reference.amount)
+      .times(100)
+      .toDecimalPlaces(1, D.ROUND_HALF_UP);
+    if (gap.lte(SALES_DROP_PCT.negated()))
+      out.push({ date, kind: "baisse", actual, reference, referenceDays: refs.length, gapPct: gap });
   }
   return out;
 }
 
 /* ───────── Objectif de chiffre d'affaires du mois ───────── */
 
-export interface MonthPace { remaining: Money; daysLeft: number; perDay: Money }
+export interface MonthPace {
+  remaining: Money;
+  daysLeft: number;
+  perDay: Money;
+}
 
 /**
  * Reste à réaliser pour atteindre l'objectif de CA HT du mois, réparti sur les jours calendaires restants
  * (aujourd'hui compris dans le réalisé à date). null si l'objectif est atteint, le mois terminé ou une donnée absente.
  */
-export function monthPace(input: { target: DecimalInput | null; actualToDate: DecimalInput | null; elapsed: number; daysInMonth: number }): MonthPace | null {
+export function monthPace(input: {
+  target: DecimalInput | null;
+  actualToDate: DecimalInput | null;
+  elapsed: number;
+  daysInMonth: number;
+}): MonthPace | null {
   if (input.target === null || input.actualToDate === null) return null;
   const daysLeft = input.daysInMonth - input.elapsed;
   if (daysLeft <= 0) return null;
@@ -116,7 +143,11 @@ export function monthPace(input: { target: DecimalInput | null; actualToDate: De
  * Prix moyen HT qui ramène la marge unitaire d'un plat au niveau de la marge moyenne de son groupe :
  * coût matière unitaire + marge moyenne pondérée du groupe. null si le prix actuel y est déjà.
  */
-export function priceToGroupMargin(input: { unitPriceHt: Money; unitCost: Money; groupMargin: Money }): { priceHt: Money; deltaHt: Money } | null {
+export function priceToGroupMargin(input: {
+  unitPriceHt: Money;
+  unitCost: Money;
+  groupMargin: Money;
+}): { priceHt: Money; deltaHt: Money } | null {
   const target = input.unitCost.add(input.groupMargin).round();
   const delta = target.sub(input.unitPriceHt);
   if (!delta.amount.gt(0)) return null;
@@ -132,32 +163,56 @@ export function annualize(amount: Money, periodDays: number): Money {
 /* ───────── Figures d'impact ───────── */
 
 export function impactFigure(input: {
-  key: string; label: string; value: Money | null; formula: string; sources: string[]; period: Period;
-  reliability: Reliability; warnings?: string[]; isDemo: boolean; computedAt?: string;
+  key: string;
+  label: string;
+  value: Money | null;
+  formula: string;
+  sources: string[];
+  period: Period;
+  reliability: Reliability;
+  warnings?: string[];
+  isDemo: boolean;
+  computedAt?: string;
 }): Figure {
   return {
-    key: input.key, label: input.label, value: input.value ? input.value.toFixed() : null, unit: "EUR",
-    status: input.value ? "estimated" : "missing", reliability: input.value ? input.reliability : "none",
-    formula: input.formula, sources: input.sources, period: input.period, lastSyncAt: null,
-    computedAt: input.computedAt ?? new Date().toISOString(), validation: "not_validated", evidence: [],
-    warnings: [...(input.warnings ?? []), RECO_DISCLAIMER], isDemo: input.isDemo,
+    key: input.key,
+    label: input.label,
+    value: input.value ? input.value.toFixed() : null,
+    unit: "EUR",
+    status: input.value ? "estimated" : "missing",
+    reliability: input.value ? input.reliability : "none",
+    formula: input.formula,
+    sources: input.sources,
+    period: input.period,
+    lastSyncAt: null,
+    computedAt: input.computedAt ?? new Date().toISOString(),
+    validation: "not_validated",
+    evidence: [],
+    warnings: [...(input.warnings ?? []), RECO_DISCLAIMER],
+    isDemo: input.isDemo,
   };
 }
 
 /* ───────── Libellés ───────── */
 
-export function salesAnomalyText(a: SalesAnomaly, establishment: string): { title: string; finding: string; action: string } {
+export function salesAnomalyText(
+  a: SalesAnomaly,
+  establishment: string,
+): { title: string; finding: string; action: string } {
   const day = `${weekdayFr(a.date)} ${frDate(a.date)}`;
   const ref = `${a.reference.toFixed().replace(".", ",")} € HT en moyenne les ${a.referenceDays} ${weekdayFr(a.date)}s précédents`;
-  if (a.kind === "aucune_vente") return {
-    title: `${establishment} : aucune vente importée le ${day}`,
-    finding: `Aucune vente dans ALTAIR ce jour-là, contre ${ref}.`,
-    action: "Vérifiez que l'export de caisse de ce jour a bien été importé ; s'il s'agit d'une fermeture exceptionnelle, rien à faire.",
-  };
+  if (a.kind === "aucune_vente")
+    return {
+      title: `${establishment} : aucune vente importée le ${day}`,
+      finding: `Aucune vente dans ALTAIR ce jour-là, contre ${ref}.`,
+      action:
+        "Vérifiez que l'export de caisse de ce jour a bien été importé ; s'il s'agit d'une fermeture exceptionnelle, rien à faire.",
+    };
   return {
     title: `${establishment} : ${day} en baisse de ${a.gapPct!.abs().toString().replace(".", ",")} %`,
     finding: `${a.actual!.toFixed().replace(".", ",")} € HT de ventes, contre ${ref}.`,
-    action: "Comparez avec les réservations, la météo, l'équipe présente et les annulations de ce service ; si la baisse se répète, ajustez le planning.",
+    action:
+      "Comparez avec les réservations, la météo, l'équipe présente et les annulations de ce service ; si la baisse se répète, ajustez le planning.",
   };
 }
 
@@ -169,7 +224,8 @@ export function rankRecommendations(list: readonly Recommendation[]): Recommenda
   return [...list].sort((a, b) => {
     const s = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
     if (s) return s;
-    const va = val(a), vb = val(b);
+    const va = val(a),
+      vb = val(b);
     if (va && vb && !va.eq(vb)) return vb.comparedTo(va);
     if (va && !vb) return -1;
     if (!va && vb) return 1;

@@ -12,9 +12,23 @@ import { D } from "@/lib/finance/decimal";
 export const MIN_POSTS_WITH_STATS = 8;
 export const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 export type BestTimeMethod = "statistiques" | "ventes" | "defaut";
-export interface BestTime { weekday: number; time: string; method: BestTimeMethod; reason: string }
-export interface PostStat { weekday: number; hour: number; reach: number | null; interactions: number | null }
-export interface TicketSlot { weekday: number; hour: number; tickets: number }
+export interface BestTime {
+  weekday: number;
+  time: string;
+  method: BestTimeMethod;
+  reason: string;
+}
+export interface PostStat {
+  weekday: number;
+  hour: number;
+  reach: number | null;
+  interactions: number | null;
+}
+export interface TicketSlot {
+  weekday: number;
+  hour: number;
+  tickets: number;
+}
 
 const hh = (h: number) => `${String(Math.max(0, Math.min(23, h))).padStart(2, "0")}:00`;
 const POST_HOURS = { min: 8, max: 21 };
@@ -40,37 +54,77 @@ export function bestPostingTimes(input: { posts: readonly PostStat[]; tickets: r
     if (overall) {
       const day = bestHour(withStats.filter((p) => p.weekday === wd));
       const pick = day ?? overall;
-      return { weekday: wd, time: hh(pick.hour), method: "statistiques" as const,
-        reason: `${pick.rate.times(100).toDecimalPlaces(1).toString().replace(".", ",")} % d'interactions par personne touchée à cette heure${day ? ` le ${WEEKDAYS[wd]}` : " (tous jours confondus)"}, d'après ${withStats.length} publications.` };
+      return {
+        weekday: wd,
+        time: hh(pick.hour),
+        method: "statistiques" as const,
+        reason: `${pick.rate.times(100).toDecimalPlaces(1).toString().replace(".", ",")} % d'interactions par personne touchée à cette heure${day ? ` le ${WEEKDAYS[wd]}` : " (tous jours confondus)"}, d'après ${withStats.length} publications.`,
+      };
     }
     const day = input.tickets.filter((t) => t.weekday === wd && t.tickets > 0);
     if (day.length) {
-      const peak = day.reduce((a, t) => (t.tickets > a.tickets || (t.tickets === a.tickets && t.hour < a.hour) ? t : a));
+      const peak = day.reduce((a, t) =>
+        t.tickets > a.tickets || (t.tickets === a.tickets && t.hour < a.hour) ? t : a,
+      );
       const h = Math.max(POST_HOURS.min, Math.min(POST_HOURS.max, peak.hour - 2));
-      return { weekday: wd, time: hh(h), method: "ventes" as const, reason: `Heure de pointe du ${WEEKDAYS[wd]} : ${hh(peak.hour).replace(":", " h ")} (${peak.tickets} vente(s) sur la période) ; publier 2 h avant.` };
+      return {
+        weekday: wd,
+        time: hh(h),
+        method: "ventes" as const,
+        reason: `Heure de pointe du ${WEEKDAYS[wd]} : ${hh(peak.hour).replace(":", " h ")} (${peak.tickets} vente(s) sur la période) ; publier 2 h avant.`,
+      };
     }
-    return { weekday: wd, time: "11:00", method: "defaut" as const, reason: "Pas encore assez de ventes horodatées ni de statistiques : repère courant avant le déjeuner." };
+    return {
+      weekday: wd,
+      time: "11:00",
+      method: "defaut" as const,
+      reason: "Pas encore assez de ventes horodatées ni de statistiques : repère courant avant le déjeuner.",
+    };
   });
 }
 
 /** Normalise un nom de plat ou un titre de visuel pour repérer une répétition. */
-export const repeatKey = (title: string) => title.replace(/œ/gi, "oe").replace(/æ/gi, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const repeatKey = (title: string) =>
+  title
+    .replace(/œ/gi, "oe")
+    .replace(/æ/gi, "ae")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
-export interface PlannedPost { id: string; day: string; key: string | null; status: string }
+export interface PlannedPost {
+  id: string;
+  day: string;
+  key: string | null;
+  status: string;
+}
 
 /**
  * Avertissements d'anti-répétition d'une publication : trop de publications le même jour, ou même plat / même visuel
  * publié moins de `repeatDays` jours avant ou après. Les publications annulées ne comptent pas.
  */
-export function repetitionWarnings(post: PlannedPost, all: readonly PlannedPost[], rules: { maxPerDay: number; repeatDays: number }): string[] {
+export function repetitionWarnings(
+  post: PlannedPost,
+  all: readonly PlannedPost[],
+  rules: { maxPerDay: number; repeatDays: number },
+): string[] {
   const live = all.filter((p) => p.status !== "annule" && p.id !== post.id);
   const out: string[] = [];
   const sameDay = live.filter((p) => p.day === post.day).length + 1;
-  if (sameDay > rules.maxPerDay) out.push(`${sameDay} publications ce jour-là (au plus ${rules.maxPerDay} conseillée(s)).`);
+  if (sameDay > rules.maxPerDay)
+    out.push(`${sameDay} publications ce jour-là (au plus ${rules.maxPerDay} conseillée(s)).`);
   if (post.key && rules.repeatDays > 0) {
-    const dist = (a: string, b: string) => Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000;
-    const near = live.filter((p) => p.key === post.key && dist(p.day, post.day) < rules.repeatDays).sort((a, b) => dist(a.day, post.day) - dist(b.day, post.day))[0];
-    if (near) out.push(`Même sujet publié à ${Math.round(dist(near.day, post.day))} jour(s) d'écart (au moins ${rules.repeatDays} conseillés).`);
+    const dist = (a: string, b: string) =>
+      Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000;
+    const near = live
+      .filter((p) => p.key === post.key && dist(p.day, post.day) < rules.repeatDays)
+      .sort((a, b) => dist(a.day, post.day) - dist(b.day, post.day))[0];
+    if (near)
+      out.push(
+        `Même sujet publié à ${Math.round(dist(near.day, post.day))} jour(s) d'écart (au moins ${rules.repeatDays} conseillés).`,
+      );
   }
   return out;
 }

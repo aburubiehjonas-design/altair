@@ -16,13 +16,32 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf", "onnxruntime-node"],
   // Détourage des photos (v0.239) : bibliothèques natives d'onnxruntime chargées à l'exécution (sans les pilotes GPU).
-  outputFileTracingIncludes: { "/**": ["./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node"] },
+  outputFileTracingIncludes: {
+    "/**": [
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1",
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node",
+    ],
+  },
   // Audit du code C-05 (v0.467) : rien du dépôt hors du code compilé dans le serveur autonome. public/, models/, trames/ et le journal
   // des migrations sont copiés à part par le Dockerfile ; le reste (instantanés des migrations, docs, tests…) n'a rien à faire en production.
-  outputFileTracingExcludes: { "/**": [
-    "./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so", "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**",
-    "./drizzle/**", "./docs/**", "./tests/**", "./loadtest/**", "./mobile/**", "./deploy/**", "./scripts/**", "./src/**", "./trames/**", "./public/**", "./*.md",
-  ] },
+  outputFileTracingExcludes: {
+    "/**": [
+      "./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**",
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so",
+      "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**",
+      "./drizzle/**",
+      "./docs/**",
+      "./tests/**",
+      "./loadtest/**",
+      "./mobile/**",
+      "./deploy/**",
+      "./scripts/**",
+      "./src/**",
+      "./trames/**",
+      "./public/**",
+      "./*.md",
+    ],
+  },
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   // Ma carte, Affichage et le Calendrier marketing retirés (v0.523, demande du porteur) : les anciennes adresses (favoris,
   // application MARKETING déjà installée, liens des Nouveautés) ouvrent « Mes fichiers ».
@@ -36,10 +55,22 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Images du site public et logos (v0.321) : gardés un jour par le navigateur au lieu d'être redemandés à chaque page.
-      { source: "/site/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
-      { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      {
+        source: "/site/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+      {
+        source: "/brand/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       // Service worker des notifications push : toujours relu (une nouvelle version s'installe sans attendre).
-      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
     ];
   },
 };

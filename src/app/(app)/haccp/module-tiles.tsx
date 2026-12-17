@@ -1,7 +1,18 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Camera, CheckCircle2, CircleAlert, CircleDashed, Clock3, Droplets, ListChecks, Sparkles, Thermometer, Truck } from "lucide-react";
-import { dailyStatus, type DailyGrid, type DailyModule } from "@/lib/services/haccp-daily";
+import {
+  Camera,
+  CheckCircle2,
+  CircleAlert,
+  CircleDashed,
+  Clock3,
+  Droplets,
+  ListChecks,
+  Sparkles,
+  Thermometer,
+  Truck,
+} from "lucide-react";
+import { dailyStatus, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
 import { cn } from "@/components/ui/cn";
 
 /**
@@ -14,12 +25,54 @@ export type TileStatus = "complet" | "partiel" | "rien" | "info" | "ferme";
 /** Une seule couleur pour l'HACCP (H-22, audit v0.429) : l'état se lit à la pastille, pas à l'icône. */
 const HACCP_CHIP = "bg-emerald-600/12 text-emerald-700";
 
-export const MODULE_TILES: { module: DailyModule; title: string; path: string; unit: string; icon: LucideIcon; chip: string }[] = [
-  { module: "temperatures", title: "Températures", path: "/haccp/releves", unit: "relevé(s)", icon: Thermometer, chip: HACCP_CHIP },
-  { module: "receptions", title: "Livraisons", path: "/haccp/receptions/nouvelle", unit: "livraison(s) contrôlée(s)", icon: Truck, chip: HACCP_CHIP },
-  { module: "nettoyage", title: "Nettoyage", path: "/haccp/nettoyage", unit: "poste(s)", icon: Sparkles, chip: HACCP_CHIP },
-  { module: "tracabilite", title: "Traçabilité", path: "/haccp/tracabilite", unit: "étiquette(s)", icon: Camera, chip: HACCP_CHIP },
-  { module: "checklists", title: "Contrôles", path: "/haccp/checklists", unit: "liste(s)", icon: ListChecks, chip: HACCP_CHIP },
+export const MODULE_TILES: {
+  module: DailyModule;
+  title: string;
+  path: string;
+  unit: string;
+  icon: LucideIcon;
+  chip: string;
+}[] = [
+  {
+    module: "temperatures",
+    title: "Températures",
+    path: "/haccp/releves",
+    unit: "relevé(s)",
+    icon: Thermometer,
+    chip: HACCP_CHIP,
+  },
+  {
+    module: "receptions",
+    title: "Livraisons",
+    path: "/haccp/receptions/nouvelle",
+    unit: "livraison(s) contrôlée(s)",
+    icon: Truck,
+    chip: HACCP_CHIP,
+  },
+  {
+    module: "nettoyage",
+    title: "Nettoyage",
+    path: "/haccp/nettoyage",
+    unit: "poste(s)",
+    icon: Sparkles,
+    chip: HACCP_CHIP,
+  },
+  {
+    module: "tracabilite",
+    title: "Traçabilité",
+    path: "/haccp/tracabilite",
+    unit: "étiquette(s)",
+    icon: Camera,
+    chip: HACCP_CHIP,
+  },
+  {
+    module: "checklists",
+    title: "Contrôles",
+    path: "/haccp/checklists",
+    unit: "liste(s)",
+    icon: ListChecks,
+    chip: HACCP_CHIP,
+  },
   { module: "huiles", title: "Huiles", path: "/haccp/huiles", unit: "contrôle(s)", icon: Droplets, chip: HACCP_CHIP },
 ];
 
@@ -28,11 +81,41 @@ export const MODULE_TILES: { module: DailyModule; title: string; path: string; u
  * lisibles à deux mètres. Plus de fond teinté (il donnait du beige et un orange qui se lisait marron).
  */
 const STATUS: Record<TileStatus, { card: string; bar: string; pill: string; icon: LucideIcon; ink: string }> = {
-  complet: { card: "border-2 border-green-700/50 bg-surface", bar: "bg-green-700", pill: "bg-green-700 text-white", icon: CheckCircle2, ink: "text-green-700" },
-  partiel: { card: "border-2 border-orange-700/55 bg-surface", bar: "bg-orange-700", pill: "bg-orange-700 text-white", icon: Clock3, ink: "text-orange-700" },
-  rien: { card: "border-2 border-red-600/60 bg-surface", bar: "bg-red-600", pill: "bg-red-600 text-white", icon: CircleAlert, ink: "text-red-600" },
-  info: { card: "border border-border bg-surface", bar: "bg-border-strong", pill: "bg-surface-3 text-fg", icon: CircleDashed, ink: "text-muted" },
-  ferme: { card: "border border-border bg-surface", bar: "bg-border", pill: "bg-surface-3 text-muted", icon: CircleDashed, ink: "text-muted" },
+  complet: {
+    card: "border-2 border-green-700/50 bg-surface",
+    bar: "bg-green-700",
+    pill: "bg-green-700 text-white",
+    icon: CheckCircle2,
+    ink: "text-green-700",
+  },
+  partiel: {
+    card: "border-2 border-orange-700/55 bg-surface",
+    bar: "bg-orange-700",
+    pill: "bg-orange-700 text-white",
+    icon: Clock3,
+    ink: "text-orange-700",
+  },
+  rien: {
+    card: "border-2 border-red-600/60 bg-surface",
+    bar: "bg-red-600",
+    pill: "bg-red-600 text-white",
+    icon: CircleAlert,
+    ink: "text-red-600",
+  },
+  info: {
+    card: "border border-border bg-surface",
+    bar: "bg-border-strong",
+    pill: "bg-surface-3 text-fg",
+    icon: CircleDashed,
+    ink: "text-muted",
+  },
+  ferme: {
+    card: "border border-border bg-surface",
+    bar: "bg-border",
+    pill: "bg-surface-3 text-muted",
+    icon: CircleDashed,
+    ink: "text-muted",
+  },
 };
 
 /** Texte de la pastille d'état : court, lisible de loin. */
@@ -47,36 +130,77 @@ export function statusLabel(st: TileStatus, done: number, expected: number | nul
 
 /** État d'aujourd'hui d'un module, d'après la grille jour par jour (dernière colonne = aujourd'hui). */
 export function todayCells(grid: DailyGrid) {
-  const i = Math.max(0, grid.days.findIndex((d) => d.today));
+  const i = Math.max(
+    0,
+    grid.days.findIndex((d) => d.today),
+  );
   const idx = grid.days[i]?.today ? i : grid.days.length - 1;
   const open = grid.days[idx]?.open ?? true;
-  return new Map(grid.rows.map((r) => {
-    const c = r.cells[idx] ?? { done: 0, expected: null };
-    return [r.module, { ...c, status: dailyStatus(c, open) as TileStatus }] as const;
-  }));
+  return new Map(
+    grid.rows.map((r) => {
+      const c = r.cells[idx] ?? { done: 0, expected: null };
+      return [r.module, { ...c, status: dailyStatus(c, open) as TileStatus }] as const;
+    }),
+  );
 }
 
-export function ModuleTiles({ grid, query, large = false, hide }: { grid: DailyGrid; query: string; large?: boolean; hide?: Set<DailyModule> }) {
+export function ModuleTiles({
+  grid,
+  query,
+  large = false,
+  hide,
+}: {
+  grid: DailyGrid;
+  query: string;
+  large?: boolean;
+  hide?: Set<DailyModule>;
+}) {
   const cells = todayCells(grid);
   const tiles = MODULE_TILES.filter((t) => !hide?.has(t.module));
   return (
-    <section aria-label="Modules HACCP" className={cn("grid gap-3", large ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-6")}>
+    <section
+      aria-label="Modules HACCP"
+      className={cn("grid gap-3", large ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-6")}
+    >
       {tiles.map((t) => {
         const c = cells.get(t.module) ?? { done: 0, expected: null, status: "info" as TileStatus };
         const st = STATUS[c.status];
         const pct = c.expected ? Math.min(100, Math.round((c.done / c.expected) * 100)) : c.done ? 100 : 0;
         return (
-          <Link key={t.module} href={`${t.path}${query}`} data-module-tile={t.module} data-status={c.status}
-            className={cn("lift relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-xs touch-manipulation", large ? "min-h-40" : "min-h-32", st.card)}>
+          <Link
+            key={t.module}
+            href={`${t.path}${query}`}
+            data-module-tile={t.module}
+            data-status={c.status}
+            className={cn(
+              "lift relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-xs touch-manipulation",
+              large ? "min-h-40" : "min-h-32",
+              st.card,
+            )}
+          >
             <span className="flex items-start justify-between gap-2">
-              <span className={cn("grid shrink-0 place-items-center rounded-2xl", large ? "h-14 w-14" : "h-11 w-11", t.chip)}><t.icon className={large ? "h-7 w-7" : "h-5 w-5"} aria-hidden /></span>
+              <span
+                className={cn(
+                  "grid shrink-0 place-items-center rounded-2xl",
+                  large ? "h-14 w-14" : "h-11 w-11",
+                  t.chip,
+                )}
+              >
+                <t.icon className={large ? "h-7 w-7" : "h-5 w-5"} aria-hidden />
+              </span>
               <st.icon className={cn("h-6 w-6", st.ink)} aria-hidden />
             </span>
             <span className="mt-3 block">
-              <span className={cn("block font-semibold leading-tight", large ? "text-lg" : "text-base")}>{t.title}</span>
-              <span className={cn("mt-1.5 inline-flex rounded-full px-2.5 py-1 text-meta font-bold", st.pill)}>{statusLabel(c.status, c.done, c.expected, t.unit)}</span>
+              <span className={cn("block font-semibold leading-tight", large ? "text-lg" : "text-base")}>
+                {t.title}
+              </span>
+              <span className={cn("mt-1.5 inline-flex rounded-full px-2.5 py-1 text-meta font-bold", st.pill)}>
+                {statusLabel(c.status, c.done, c.expected, t.unit)}
+              </span>
             </span>
-            <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/5" aria-hidden><span className={cn("block h-full", st.bar)} style={{ width: `${pct}%` }} /></span>
+            <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/5" aria-hidden>
+              <span className={cn("block h-full", st.bar)} style={{ width: `${pct}%` }} />
+            </span>
           </Link>
         );
       })}
@@ -89,7 +213,8 @@ export function ModuleTiles({ grid, query, large = false, hide }: { grid: DailyG
  * Elles restent dans « Tout le HACCP ».
  */
 export function unusedTiles(grid: DailyGrid, fryers: number): Set<DailyModule> {
-  const none = (m: DailyModule) => grid.rows.find((r) => r.module === m)?.cells.every((c) => !c.done && !c.expected) ?? true;
+  const none = (m: DailyModule) =>
+    grid.rows.find((r) => r.module === m)?.cells.every((c) => !c.done && !c.expected) ?? true;
   const out = new Set<DailyModule>();
   if (!fryers && none("huiles")) out.add("huiles");
   if (none("checklists")) out.add("checklists");

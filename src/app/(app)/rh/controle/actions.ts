@@ -4,13 +4,20 @@ import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { RhInspectionError, createRhShare, revokeRhShare } from "@/lib/services/rh-inspection";
+import { RhInspectionError, createRhShare, revokeRhShare } from "@/lib/services/team/rh-inspection";
 import { publicOrigin } from "@/lib/http/public-origin";
 
-export type RhShareState = { status: "idle" | "success" | "error"; message: string | null; link?: string; qr?: string; until?: string };
+export type RhShareState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  link?: string;
+  qr?: string;
+  until?: string;
+};
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): RhShareState {
-  if (e instanceof RhInspectionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof RhInspectionError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[rh contrôle]", e);
   return { status: "error", message: "Erreur technique : aucun lien n'a été créé." };
 }
@@ -19,19 +26,37 @@ function fail(e: unknown): RhShareState {
 export async function createRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {
   const s = await requirePage("team.manage");
   try {
-    const r = await createRhShare(s.ctx, { establishmentId: str(f, "establishmentId"), inspector: str(f, "inspector"), from: str(f, "from"), to: str(f, "to"),
-      hours: Number(str(f, "hours")), label: str(f, "label"), authorName: s.user.displayName || s.user.email });
+    const r = await createRhShare(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      inspector: str(f, "inspector"),
+      from: str(f, "from"),
+      to: str(f, "to"),
+      hours: Number(str(f, "hours")),
+      label: str(f, "label"),
+      authorName: s.user.displayName || s.user.email,
+    });
     const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
     const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
     revalidatePath("/rh/controle");
-    return { status: "success", message: "Lien créé. Il ne sera plus affiché.", link, qr,
-      until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) };
-  } catch (e) { return fail(e); }
+    return {
+      status: "success",
+      message: "Lien créé. Il ne sera plus affiché.",
+      link,
+      qr,
+      until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }),
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function revokeRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {
   const s = await requirePage("team.manage");
-  try { await revokeRhShare(s.ctx, str(f, "establishmentId"), str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await revokeRhShare(s.ctx, str(f, "establishmentId"), str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/rh/controle");
   return { status: "success", message: "Lien coupé." };
 }

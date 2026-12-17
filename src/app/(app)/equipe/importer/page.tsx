@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listEstablishments } from "@/lib/services/structure";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { Card, EmptyState, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { importEmployeesAction } from "../../configuration/import-actions";
 import { SetupImportForm } from "../../configuration/import-form";
@@ -17,23 +17,62 @@ export default async function ImportTeamPage() {
   const ests = await listEstablishments(s.ctx);
   return (
     <>
-      <PageHeader eyebrow="RH & Planning" title="Importer son équipe"
+      <PageHeader
+        eyebrow="RH & Planning"
+        title="Importer son équipe"
         description="Déposez la liste de vos salariés : ALTAIR reconnaît les colonnes, montre un aperçu, puis crée les fiches et les contrats."
-        actions={<Link href="/equipe" className={buttonClass("secondary", "sm")}>Retour à l&apos;équipe</Link>} />
-      {!ests.length ? <EmptyState title="Aucun établissement accessible" /> : (
+        actions={
+          <Link href="/equipe" className={buttonClass("secondary", "sm")}>
+            Retour à l&apos;équipe
+          </Link>
+        }
+      />
+      {!ests.length ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <Card className="max-w-3xl" data-team-import>
           <ol className="mb-4 space-y-1 text-sm text-fg/90">
-            <li>1. <a href="/equipe/importer/modele" download className="font-semibold text-accent hover:underline" data-import-model>Téléchargez le modèle</a> ou prenez l&apos;export de votre ancien logiciel.</li>
+            <li>
+              1.{" "}
+              <a
+                href="/equipe/importer/modele"
+                download
+                className="font-semibold text-accent hover:underline"
+                data-import-model
+              >
+                Téléchargez le modèle
+              </a>{" "}
+              ou prenez l&apos;export de votre ancien logiciel.
+            </li>
             <li>2. Déposez le fichier et regardez l&apos;aperçu : rien n&apos;est créé.</li>
             <li>3. Cliquez « Importer ».</li>
           </ol>
-          <SetupImportForm action={importEmployeesAction}
-            hint={<>Obligatoire : Prénom et Nom. Pour créer le contrat : Poste, Type de contrat, Date d&apos;entrée (et Heures par semaine, Taux horaire brut, Date de fin pour un CDD). Les personnes déjà présentes sont ignorées. Sécurité sociale et IBAN ne sont jamais lus depuis un fichier.</>}>
+          <SetupImportForm
+            action={importEmployeesAction}
+            hint={
+              <>
+                Obligatoire : Prénom et Nom. Pour créer le contrat : Poste, Type de contrat, Date d&apos;entrée (et
+                Heures par semaine, Taux horaire brut, Date de fin pour un CDD). Les personnes déjà présentes sont
+                ignorées. Sécurité sociale et IBAN ne sont jamais lus depuis un fichier.
+              </>
+            }
+          >
             {ests.length > 1 ? (
-              <div className="max-w-sm"><Label htmlFor="imp-est" required>Établissement</Label>
+              <div className="max-w-sm">
+                <Label htmlFor="imp-est" required>
+                  Établissement
+                </Label>
                 <Select id="imp-est" name="establishmentId" defaultValue={ests[0]!.e.id}>
-                  {ests.map((r) => <option key={r.e.id} value={r.e.id}>{r.e.name}</option>)}</Select></div>
-            ) : <input type="hidden" name="establishmentId" value={ests[0]!.e.id} />}
+                  {ests.map((r) => (
+                    <option key={r.e.id} value={r.e.id}>
+                      {r.e.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : (
+              <input type="hidden" name="establishmentId" value={ests[0]!.e.id} />
+            )}
           </SetupImportForm>
         </Card>
       )}

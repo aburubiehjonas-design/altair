@@ -12,25 +12,36 @@ export async function PurchasingGroupTabs() {
   if (!s.ctx || isCentralPurchasing(s.user)) return null;
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx!, p);
   const groups: PurchasingGroup[] = [
-    { label: "Inventaire", items: can("stock.view") ? [
-      { href: "/stocks/inventaires", label: "Inventaires" },
-      { href: "/stocks/pertes", label: "Pertes" },
-      { href: "/stocks/ratio-matiere", label: "Ratio matière", also: ["/stocks/ecarts"] },
-    ] : [] },
-    { label: "Fournisseurs et prix", items: [
-      { href: "/fournisseurs", label: "Fournisseurs" },
-      { href: "/achats/mercuriales", label: "Mercuriales" },
-      { href: "/achats/comparatif", label: "Meilleur prix" },
-    ] },
-    { label: "Suivi des achats", items: [
-      { href: "/achats/tableau-de-bord", label: "Tableau de bord" },
-      { href: "/achats/commandes", label: "Commandes" },
-      { href: "/achats/controle", label: "Contrôle" },
-      { href: "/achats/avoirs", label: "Avoirs" },
-      { href: "/achats/prix/hausses", label: "Hausses de prix" },
-      ...(can("purchases.approve") || can("budget.manage") ? [{ href: "/achats/budgets", label: "Budgets" }] : []),
-      { href: "/achats/etablissements", label: "Établissements" },
-    ] },
+    {
+      label: "Inventaire",
+      items: can("stock.view")
+        ? [
+            { href: "/stocks/inventaires", label: "Inventaires" },
+            { href: "/stocks/pertes", label: "Pertes" },
+            { href: "/stocks/ratio-matiere", label: "Ratio matière", also: ["/stocks/ecarts"] },
+          ]
+        : [],
+    },
+    {
+      label: "Fournisseurs et prix",
+      items: [
+        { href: "/fournisseurs", label: "Fournisseurs" },
+        { href: "/achats/mercuriales", label: "Mercuriales" },
+        { href: "/achats/comparatif", label: "Meilleur prix" },
+      ],
+    },
+    {
+      label: "Suivi des achats",
+      items: [
+        { href: "/achats/tableau-de-bord", label: "Tableau de bord" },
+        { href: "/achats/commandes", label: "Commandes" },
+        { href: "/achats/controle", label: "Contrôle" },
+        { href: "/achats/avoirs", label: "Avoirs" },
+        { href: "/achats/prix/hausses", label: "Hausses de prix" },
+        ...(can("purchases.approve") || can("budget.manage") ? [{ href: "/achats/budgets", label: "Budgets" }] : []),
+        { href: "/achats/etablissements", label: "Établissements" },
+      ],
+    },
   ];
   return <PurchasingGroupTabsClient groups={groups} />;
 }

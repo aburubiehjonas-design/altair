@@ -1,37 +1,110 @@
 import { describe, expect, it } from "vitest";
 import {
-  Money, computeOperatingResult, costOfGoodsInputs, inventoryChain,
-  type CogsPurchaseInput, type ExpenseInput, type InventorySnapshot, type SaleInput,
+  Money,
+  computeOperatingResult,
+  costOfGoodsInputs,
+  inventoryChain,
+  type CogsPurchaseInput,
+  type ExpenseInput,
+  type InventorySnapshot,
+  type SaleInput,
 } from "@/lib/finance";
 
 const nov = { from: "2026-11-01", to: "2026-11-30" };
 const now = "2026-11-29T12:00:00.000Z";
-const inv = (id: string, countDate: string, byCategory: Record<string, string>, establishmentId = "E1"): InventorySnapshot => ({ id, establishmentId, countDate, byCategory });
-const buy = (invoiceId: string, date: string, amountHt: string, category: CogsPurchaseInput["category"] = "food", establishmentId = "E1"): CogsPurchaseInput =>
-  ({ invoiceId, establishmentId, category, date, amountHt, supplier: "Grossiste", status: "real_unvalidated" });
-const sale = (date: string, ht: string): SaleInput => ({ id: `s-${date}`, businessDate: date, amountHt: ht, amountTtc: ht, covers: null, status: "real_unvalidated", batchId: "b1" });
-const run = (inventories: InventorySnapshot[], purchases: CogsPurchaseInput[], establishmentIds = ["E1"], period = nov) => costOfGoodsInputs({ period, establishmentIds, inventories, purchases });
+const inv = (
+  id: string,
+  countDate: string,
+  byCategory: Record<string, string>,
+  establishmentId = "E1",
+): InventorySnapshot => ({ id, establishmentId, countDate, byCategory });
+const buy = (
+  invoiceId: string,
+  date: string,
+  amountHt: string,
+  category: CogsPurchaseInput["category"] = "food",
+  establishmentId = "E1",
+): CogsPurchaseInput => ({
+  invoiceId,
+  establishmentId,
+  category,
+  date,
+  amountHt,
+  supplier: "Grossiste",
+  status: "real_unvalidated",
+});
+const sale = (date: string, ht: string): SaleInput => ({
+  id: `s-${date}`,
+  businessDate: date,
+  amountHt: ht,
+  amountTtc: ht,
+  covers: null,
+  status: "real_unvalidated",
+  batchId: "b1",
+});
+const run = (
+  inventories: InventorySnapshot[],
+  purchases: CogsPurchaseInput[],
+  establishmentIds = ["E1"],
+  period = nov,
+) => costOfGoodsInputs({ period, establishmentIds, inventories, purchases });
 const result = (c: ReturnType<typeof run>, extra: ExpenseInput[] = [], period = nov) =>
-  computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales: [sale(period.from, "10000.00")], expenses: [...extra, ...c.expenses], cogs: c.detail, valuationLabel: "Dernier prix d'achat" });
+  computeOperatingResult({
+    period,
+    now,
+    isDemo: false,
+    lastSyncAt: null,
+    sales: [sale(period.from, "10000.00")],
+    expenses: [...extra, ...c.expenses],
+    cogs: c.detail,
+    valuationLabel: "Dernier prix d'achat",
+  });
 
 describe("Chaîne d'inventaires (FIN-RESULT-001)", () => {
   it("I0 au plus tard la veille du début, In le dernier jour ou après, intermédiaires inclus", () => {
-    const c = inventoryChain([inv("c", "2026-11-30", {}), inv("a", "2026-10-31", {}), inv("old", "2026-09-30", {}), inv("b", "2026-11-15", {}), inv("after", "2026-12-31", {})], nov);
+    const c = inventoryChain(
+      [
+        inv("c", "2026-11-30", {}),
+        inv("a", "2026-10-31", {}),
+        inv("old", "2026-09-30", {}),
+        inv("b", "2026-11-15", {}),
+        inv("after", "2026-12-31", {}),
+      ],
+      nov,
+    );
     expect(c.chain?.map((i) => i.id)).toEqual(["a", "b", "c"]);
   });
   it("donne le motif quand la chaîne est incomplète", () => {
-    expect(inventoryChain([inv("a", "2026-11-01", {}), inv("c", "2026-11-30", {})], nov)).toEqual({ chain: null, reason: "aucun inventaire validé avant le 01/11/2026" });
-    expect(inventoryChain([inv("a", "2026-10-31", {}), inv("c", "2026-11-29", {})], nov)).toEqual({ chain: null, reason: "aucun inventaire validé le 30/11/2026 ou après" });
+    expect(inventoryChain([inv("a", "2026-11-01", {}), inv("c", "2026-11-30", {})], nov)).toEqual({
+      chain: null,
+      reason: "aucun inventaire validé avant le 01/11/2026",
+    });
+    expect(inventoryChain([inv("a", "2026-10-31", {}), inv("c", "2026-11-29", {})], nov)).toEqual({
+      chain: null,
+      reason: "aucun inventaire validé le 30/11/2026 ou après",
+    });
     expect(inventoryChain([], nov).chain).toBeNull();
   });
 });
 
 describe("Coût des marchandises par variation de stock", () => {
   it("31/10 → 30/11 : consommation = initial + achats − final, les achats datés ne sont pas comptés une seconde fois", () => {
-    const c = run([inv("I0", "2026-10-31", { food: "1000.00", beverage: "500.00" }), inv("I1", "2026-11-30", { food: "800.00", beverage: "600.00" })],
-      [buy("F1", "2026-11-10", "2000.00"), buy("F2", "2026-11-20", "300.00", "beverage"), buy("F0", "2026-10-31", "999.00"), buy("X", "2026-11-12", "50.00", "cleaning_maintenance")]);
+    const c = run(
+      [
+        inv("I0", "2026-10-31", { food: "1000.00", beverage: "500.00" }),
+        inv("I1", "2026-11-30", { food: "800.00", beverage: "600.00" }),
+      ],
+      [
+        buy("F1", "2026-11-10", "2000.00"),
+        buy("F2", "2026-11-20", "300.00", "beverage"),
+        buy("F0", "2026-10-31", "999.00"),
+        buy("X", "2026-11-12", "50.00", "cleaning_maintenance"),
+      ],
+    );
     expect(c.detail[0]).toMatchObject({ method: "stock_variation", reliability: "high", fallbackCategories: [] });
-    expect(c.detail[0]!.segments.map((s) => [s.category, s.opening, s.purchases, s.closing, s.consumption, s.from, s.to])).toEqual([
+    expect(
+      c.detail[0]!.segments.map((s) => [s.category, s.opening, s.purchases, s.closing, s.consumption, s.from, s.to]),
+    ).toEqual([
       ["food", "1000.0000", "2000.0000", "800.0000", "2200.0000", "2026-11-01", "2026-11-30"],
       ["beverage", "500.0000", "300.0000", "600.0000", "200.0000", "2026-11-01", "2026-11-30"],
     ]);
@@ -50,15 +123,24 @@ describe("Coût des marchandises par variation de stock", () => {
   });
 
   it("chaîne de 3 inventaires : somme de 2 segments", () => {
-    const c = run([inv("A", "2026-10-31", { food: "100" }), inv("B", "2026-11-15", { food: "200" }), inv("C", "2026-11-30", { food: "50" })],
-      [buy("F1", "2026-11-05", "400"), buy("F2", "2026-11-15", "10"), buy("F3", "2026-11-16", "30")]);
+    const c = run(
+      [
+        inv("A", "2026-10-31", { food: "100" }),
+        inv("B", "2026-11-15", { food: "200" }),
+        inv("C", "2026-11-30", { food: "50" }),
+      ],
+      [buy("F1", "2026-11-05", "400"), buy("F2", "2026-11-15", "10"), buy("F3", "2026-11-16", "30")],
+    );
     const seg = c.detail[0]!.segments;
     expect(seg.map((s) => s.consumption)).toEqual(["310.0000", "180.0000"]); // 100 + 410 − 200 ; 200 + 30 − 50
     expect(result(c).chargesByCategory.find((x) => x.category === "food")?.amountHt).toBe("490.00");
   });
 
   it("inventaires plus larges (25/10 → 05/12) : prorata aux jours, méthode « proratisée », fiabilité moyenne", () => {
-    const c = run([inv("A", "2026-10-25", { food: "0" }), inv("B", "2026-12-05", { food: "0" })], [buy("F1", "2026-11-03", "4100.00")]);
+    const c = run(
+      [inv("A", "2026-10-25", { food: "0" }), inv("B", "2026-12-05", { food: "0" })],
+      [buy("F1", "2026-11-03", "4100.00")],
+    );
     expect(c.detail[0]).toMatchObject({ method: "stock_variation_prorata", reliability: "medium" });
     const r = result(c);
     // 4 100 € sur 41 jours (26/10 → 05/12), 30 jours en novembre.
@@ -69,8 +151,14 @@ describe("Coût des marchandises par variation de stock", () => {
   });
 
   it("aucun inventaire avant ou après : repli sur les achats à la date de facture, motif dans les alertes", () => {
-    const c = run([inv("B", "2026-11-30", { food: "10" })], [buy("F1", "2026-11-03", "100.00"), buy("F0", "2026-10-30", "999.00")]);
-    expect(c.detail[0]).toMatchObject({ method: "purchases", reason: expect.stringMatching(/aucun inventaire validé avant le 01\/11\/2026/) });
+    const c = run(
+      [inv("B", "2026-11-30", { food: "10" })],
+      [buy("F1", "2026-11-03", "100.00"), buy("F0", "2026-10-30", "999.00")],
+    );
+    expect(c.detail[0]).toMatchObject({
+      method: "purchases",
+      reason: expect.stringMatching(/aucun inventaire validé avant le 01\/11\/2026/),
+    });
     expect(c.expenses.map((e) => [e.id, e.source])).toEqual([["F1", "purchase"]]);
     const r = result(c);
     expect(r.costOfGoods.value).toBe("100.00");
@@ -79,23 +167,42 @@ describe("Coût des marchandises par variation de stock", () => {
   });
 
   it("catégorie absente d'un inventaire : repli pour cette catégorie seulement", () => {
-    const c = run([inv("A", "2026-10-31", { food: "100" }), inv("B", "2026-11-30", { food: "50", beverage: "20" })],
-      [buy("F1", "2026-11-10", "200"), buy("W1", "2026-11-10", "80", "beverage")]);
+    const c = run(
+      [inv("A", "2026-10-31", { food: "100" }), inv("B", "2026-11-30", { food: "50", beverage: "20" })],
+      [buy("F1", "2026-11-10", "200"), buy("W1", "2026-11-10", "80", "beverage")],
+    );
     expect(c.detail[0]!.method).toBe("stock_variation");
-    expect(c.detail[0]!.fallbackCategories).toEqual([{ category: "beverage", reason: "Boissons : achats à la date de facture (catégorie absente de l'inventaire du 31/10/2026)" }]);
-    expect(c.expenses.map((e) => [e.category, e.source, e.amountHt])).toEqual([["food", "consumption", "250.0000"], ["beverage", "purchase", "80"]]);
+    expect(c.detail[0]!.fallbackCategories).toEqual([
+      {
+        category: "beverage",
+        reason: "Boissons : achats à la date de facture (catégorie absente de l'inventaire du 31/10/2026)",
+      },
+    ]);
+    expect(c.expenses.map((e) => [e.category, e.source, e.amountHt])).toEqual([
+      ["food", "consumption", "250.0000"],
+      ["beverage", "purchase", "80"],
+    ]);
     const r = result(c);
     expect(r.beverageCostRatio.formula).toMatch(/achats à la date de facture/);
     expect(r.foodCostRatio.formula).toMatch(/consommation/);
   });
 
   it("avoir déduit des achats (montant signé)", () => {
-    const c = run([inv("A", "2026-10-31", { food: "100" }), inv("B", "2026-11-30", { food: "100" })], [buy("F1", "2026-11-10", "200.00"), buy("AV1", "2026-11-12", "-30.00")]);
+    const c = run(
+      [inv("A", "2026-10-31", { food: "100" }), inv("B", "2026-11-30", { food: "100" })],
+      [buy("F1", "2026-11-10", "200.00"), buy("AV1", "2026-11-12", "-30.00")],
+    );
     expect(c.detail[0]!.segments[0]!.consumption).toBe("170.0000");
   });
 
   it("consommation négative : conservée, alerte et fiabilité faible", () => {
-    const c = run([inv("A", "2026-10-31", { food: "100", beverage: "10" }), inv("B", "2026-11-30", { food: "500", beverage: "10" })], [buy("F1", "2026-11-10", "50")]);
+    const c = run(
+      [
+        inv("A", "2026-10-31", { food: "100", beverage: "10" }),
+        inv("B", "2026-11-30", { food: "500", beverage: "10" }),
+      ],
+      [buy("F1", "2026-11-10", "50")],
+    );
     expect(c.detail[0]!.segments[0]!.consumption).toBe("-350.0000");
     expect(c.detail[0]!.reliability).toBe("low");
     const r = result(c);
@@ -109,7 +216,11 @@ describe("Coût des marchandises par variation de stock", () => {
   });
 
   it("deux établissements aux méthodes différentes : « mixed »", () => {
-    const c = run([inv("A", "2026-10-31", { food: "0" }), inv("B", "2026-11-30", { food: "0" })], [buy("F1", "2026-11-10", "100"), buy("G1", "2026-11-10", "70", "food", "E2")], ["E1", "E2"]);
+    const c = run(
+      [inv("A", "2026-10-31", { food: "0" }), inv("B", "2026-11-30", { food: "0" })],
+      [buy("F1", "2026-11-10", "100"), buy("G1", "2026-11-10", "70", "food", "E2")],
+      ["E1", "E2"],
+    );
     expect(c.detail.map((d) => d.method)).toEqual(["stock_variation", "purchases"]);
     const r = result(c);
     expect(r.cogsMethod.method).toBe("mixed");
@@ -118,7 +229,10 @@ describe("Coût des marchandises par variation de stock", () => {
   });
 
   it("aucun flottant : montants en chaînes décimales, cohérents au centime avec Money", () => {
-    const c = run([inv("A", "2026-10-31", { food: "0.10" }), inv("B", "2026-11-30", { food: "0.20" })], [buy("F1", "2026-11-10", "0.30")]);
+    const c = run(
+      [inv("A", "2026-10-31", { food: "0.10" }), inv("B", "2026-11-30", { food: "0.20" })],
+      [buy("F1", "2026-11-10", "0.30")],
+    );
     const e = c.expenses[0]!;
     expect(typeof e.amountHt).toBe("string");
     expect(Money.of(e.amountHt).toFixed()).toBe("0.20");
@@ -128,9 +242,32 @@ describe("Coût des marchandises par variation de stock", () => {
 
 describe("Marge brute (FIN-MARGIN-001)", () => {
   it("sans ventes ou sans coût des marchandises : Donnée manquante, jamais 0", () => {
-    const noSales = computeOperatingResult({ period: nov, now, isDemo: false, lastSyncAt: null, sales: [], expenses: [{ id: "e", category: "food", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "10", status: "real_unvalidated" }] });
+    const noSales = computeOperatingResult({
+      period: nov,
+      now,
+      isDemo: false,
+      lastSyncAt: null,
+      sales: [],
+      expenses: [
+        {
+          id: "e",
+          category: "food",
+          periodStart: "2026-11-01",
+          periodEnd: "2026-11-30",
+          amountHt: "10",
+          status: "real_unvalidated",
+        },
+      ],
+    });
     expect(noSales.grossMargin).toMatchObject({ value: null, status: "missing" });
-    const noCogs = computeOperatingResult({ period: nov, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "100")], expenses: [] });
+    const noCogs = computeOperatingResult({
+      period: nov,
+      now,
+      isDemo: false,
+      lastSyncAt: null,
+      sales: [sale("2026-11-02", "100")],
+      expenses: [],
+    });
     expect(noCogs.grossMargin).toMatchObject({ value: null, status: "missing" });
     expect(noCogs.costOfGoods).toMatchObject({ value: null, status: "missing" });
     expect(noCogs.grossMarginRate.value).toBeNull();
@@ -138,14 +275,29 @@ describe("Marge brute (FIN-MARGIN-001)", () => {
 });
 
 describe("Transferts entre établissements dans le coût des marchandises (FIN-STOCK-008)", () => {
-  const tr = (est: string, amount: string): CogsPurchaseInput => ({ invoiceId: "transfert:T1", establishmentId: est, category: "food", date: "2026-11-10", amountHt: amount, supplier: null, status: "estimated", source: "transfer" });
+  const tr = (est: string, amount: string): CogsPurchaseInput => ({
+    invoiceId: "transfert:T1",
+    establishmentId: est,
+    category: "food",
+    date: "2026-11-10",
+    amountHt: amount,
+    supplier: null,
+    status: "estimated",
+    source: "transfer",
+  });
   const invs = [
-    inv("A0", "2026-10-31", { food: "1000.00", beverage: "0" }, "A"), inv("A1", "2026-11-30", { food: "500.00", beverage: "0" }, "A"),
-    inv("B0", "2026-10-31", { food: "200.00", beverage: "0" }, "B"), inv("B1", "2026-11-30", { food: "400.00", beverage: "0" }, "B"),
+    inv("A0", "2026-10-31", { food: "1000.00", beverage: "0" }, "A"),
+    inv("A1", "2026-11-30", { food: "500.00", beverage: "0" }, "A"),
+    inv("B0", "2026-10-31", { food: "200.00", beverage: "0" }, "B"),
+    inv("B1", "2026-11-30", { food: "400.00", beverage: "0" }, "B"),
   ];
   const purchases = [buy("FA", "2026-11-05", "300.00", "food", "A"), buy("FB", "2026-11-06", "100.00", "food", "B")];
-  const food = (c: ReturnType<typeof run>, est: string) => Money.sum(c.expenses.filter((e) => e.establishmentId === est && e.category === "food").map((e) => Money.of(e.amountHt)));
-  const total = (c: ReturnType<typeof run>) => Money.sum(c.expenses.filter((e) => e.category === "food").map((e) => Money.of(e.amountHt)));
+  const food = (c: ReturnType<typeof run>, est: string) =>
+    Money.sum(
+      c.expenses.filter((e) => e.establishmentId === est && e.category === "food").map((e) => Money.of(e.amountHt)),
+    );
+  const total = (c: ReturnType<typeof run>) =>
+    Money.sum(c.expenses.filter((e) => e.category === "food").map((e) => Money.of(e.amountHt)));
   const cases: [string, InventorySnapshot[]][] = [
     ["chaque établissement a sa chaîne", invs],
     ["les deux en repli sur les achats", []],
@@ -163,14 +315,18 @@ describe("Transferts entre établissements dans le coût des marchandises (FIN-S
   it("repli : charge « stock_transfer » estimée, citée dans les sources et les pièces", () => {
     const c = run([], [...purchases, tr("A", "-80.00"), tr("B", "80.00")], ["A", "B"]);
     const t = c.expenses.filter((e) => e.source === "stock_transfer");
-    expect(t.map((e) => [e.establishmentId, e.amountHt, e.status])).toEqual([["A", "-80.00", "estimated"], ["B", "80.00", "estimated"]]);
+    expect(t.map((e) => [e.establishmentId, e.amountHt, e.status])).toEqual([
+      ["A", "-80.00", "estimated"],
+      ["B", "80.00", "estimated"],
+    ]);
     const r = result(c);
     expect(r.chargesHt.sources.join(" ")).toMatch(/Transferts de stock entre établissements/);
     expect(r.costOfGoods.evidence).toContain("transfert:T1");
   });
   it("A proratisé (inventaires du 15/10, 15/11, 15/12), B en repli : le transfert du 05/11 s'annule sur novembre", () => {
     const prorated = [
-      inv("P0", "2026-10-15", { food: "4000.00", beverage: "0" }, "A"), inv("P1", "2026-11-15", { food: "1000.00", beverage: "0" }, "A"),
+      inv("P0", "2026-10-15", { food: "4000.00", beverage: "0" }, "A"),
+      inv("P1", "2026-11-15", { food: "1000.00", beverage: "0" }, "A"),
       inv("P2", "2026-12-15", { food: "1000.00", beverage: "0" }, "A"),
     ];
     const buys = [buy("FA", "2026-10-20", "500.00", "food", "A"), buy("FB", "2026-11-06", "100.00", "food", "B")];
@@ -179,11 +335,21 @@ describe("Transferts entre établissements dans le coût des marchandises (FIN-S
     const withT = run(prorated, [...buys, t("A", "-3200.00"), t("B", "3200.00")], ["A", "B"]);
     expect(withT.detail.find((d) => d.establishmentId === "A")!.method).toBe("stock_variation_prorata");
     // Consommation du segment inchangée sur sa durée (transfert compris), mais le transfert est compté au jour du transfert.
-    const seg = withT.detail.find((d) => d.establishmentId === "A")!.segments.find((x) => x.category === "food" && x.to === "2026-11-15")!;
+    const seg = withT.detail
+      .find((d) => d.establishmentId === "A")!
+      .segments.find((x) => x.category === "food" && x.to === "2026-11-15")!;
     expect([seg.transfers, seg.consumption]).toEqual(["-3200.0000", "300.0000"]);
     expect(result(withT).costOfGoods.value).toBe(result(without).costOfGoods.value);
-    const onlyA = (c: ReturnType<typeof run>) => result({ expenses: c.expenses.filter((e) => e.establishmentId === "A"), detail: c.detail.filter((d) => d.establishmentId === "A") }).costOfGoods.value!;
-    expect(Money.of(onlyA(withT)).sub(Money.of(onlyA(without))).toFixed()).toBe("-3200.00");
+    const onlyA = (c: ReturnType<typeof run>) =>
+      result({
+        expenses: c.expenses.filter((e) => e.establishmentId === "A"),
+        detail: c.detail.filter((d) => d.establishmentId === "A"),
+      }).costOfGoods.value!;
+    expect(
+      Money.of(onlyA(withT))
+        .sub(Money.of(onlyA(without)))
+        .toFixed(),
+    ).toBe("-3200.00");
   });
   it("chaîne : le transfert entre dans le segment (part « transfers ») et dans les pièces", () => {
     const c = run(invs, [...purchases, tr("A", "-80.00"), tr("B", "80.00")], ["A", "B"]);

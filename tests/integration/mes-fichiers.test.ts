@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { MarketingFileError, addMarketingFile, archiveMarketingFile, listMarketingFiles, readMarketingFile, updateMarketingFile } from "@/lib/services/marketing-files";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  MarketingFileError,
+  addMarketingFile,
+  archiveMarketingFile,
+  listMarketingFiles,
+  readMarketingFile,
+  updateMarketingFile,
+} from "@/lib/services/marketing/marketing-files";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -21,33 +28,73 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot Test" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie Test" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Mes fichiers", () => {
   it("range un PDF et une image, les liste par établissement, les rend tels quels, audite", async () => {
-    const id = await addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "carte_ete-2026.pdf", fileDate: "2026-06-01", bytes: PDF });
-    const img = await addMarketingFile(A.ctx, { establishmentId: est, kind: "affiche", title: "Soirée match", fileName: "match.png", bytes: PNG });
+    const id = await addMarketingFile(A.ctx, {
+      establishmentId: est,
+      kind: "menu",
+      fileName: "carte_ete-2026.pdf",
+      fileDate: "2026-06-01",
+      bytes: PDF,
+    });
+    const img = await addMarketingFile(A.ctx, {
+      establishmentId: est,
+      kind: "affiche",
+      title: "Soirée match",
+      fileName: "match.png",
+      bytes: PNG,
+    });
     await addMarketingFile(A.ctx, { establishmentId: est2, kind: "autre", fileName: "autre.pdf", bytes: PDF });
     const rows = await listMarketingFiles(as("viewer"), est);
-    expect(rows.map((r) => [r.title, r.kind, r.mime, r.fileDate])).toEqual([["Soirée match", "affiche", "image/png", null], ["carte ete 2026", "menu", "application/pdf", "2026-06-01"]]);
+    expect(rows.map((r) => [r.title, r.kind, r.mime, r.fileDate])).toEqual([
+      ["Soirée match", "affiche", "image/png", null],
+      ["carte ete 2026", "menu", "application/pdf", "2026-06-01"],
+    ]);
     const f = await readMarketingFile(as("viewer"), id);
     expect(f).toMatchObject({ mime: "application/pdf", fileName: "carte_ete-2026.pdf" });
     expect(Buffer.from(f.data).equals(Buffer.from(PDF))).toBe(true);
     expect((await readMarketingFile(A.ctx, img)).mime).toBe("image/png");
-    const audit = await db.select({ action: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    const audit = await db
+      .select({ action: schema.auditLog.action })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.entityId, id));
     expect(audit.map((a) => a.action)).toContain("marketing_file.add");
   });
 
   it("refuse les formats inconnus, les fichiers vides et les types inventés", async () => {
-    await expect(addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "x.txt", bytes: new TextEncoder().encode("bonjour") })).rejects.toThrow(MarketingFileError);
-    await expect(addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "x.pdf", bytes: new Uint8Array() })).rejects.toThrow(/vide/);
-    await expect(addMarketingFile(A.ctx, { establishmentId: est, kind: "video", fileName: "x.pdf", bytes: PDF })).rejects.toThrow();
+    await expect(
+      addMarketingFile(A.ctx, {
+        establishmentId: est,
+        kind: "menu",
+        fileName: "x.txt",
+        bytes: new TextEncoder().encode("bonjour"),
+      }),
+    ).rejects.toThrow(MarketingFileError);
+    await expect(
+      addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "x.pdf", bytes: new Uint8Array() }),
+    ).rejects.toThrow(/vide/);
+    await expect(
+      addMarketingFile(A.ctx, { establishmentId: est, kind: "video", fileName: "x.pdf", bytes: PDF }),
+    ).rejects.toThrow();
   });
 
   it("renomme, change le rangement et la date, retire ; le fichier retiré disparaît de la liste", async () => {
-    const id = await addMarketingFile(A.ctx, { establishmentId: est, kind: "autre", fileName: "brunch.pdf", bytes: PDF });
+    const id = await addMarketingFile(A.ctx, {
+      establishmentId: est,
+      kind: "autre",
+      fileName: "brunch.pdf",
+      bytes: PDF,
+    });
     await updateMarketingFile(A.ctx, id, { title: "Brunch du dimanche", kind: "evenement", fileDate: "2026-12-20" });
-    expect((await listMarketingFiles(A.ctx, est)).find((r) => r.id === id)).toMatchObject({ title: "Brunch du dimanche", kind: "evenement", fileDate: "2026-12-20" });
+    expect((await listMarketingFiles(A.ctx, est)).find((r) => r.id === id)).toMatchObject({
+      title: "Brunch du dimanche",
+      kind: "evenement",
+      fileDate: "2026-12-20",
+    });
     await expect(updateMarketingFile(A.ctx, id, { title: "", kind: "menu" })).rejects.toThrow();
     await archiveMarketingFile(A.ctx, id);
     expect((await listMarketingFiles(A.ctx, est)).some((r) => r.id === id)).toBe(false);
@@ -56,7 +103,9 @@ describe("Mes fichiers", () => {
 
   it("droits et cloisonnement : lecture seule pour un lecteur, rien d'une autre organisation", async () => {
     const id = await addMarketingFile(A.ctx, { establishmentId: est, kind: "menu", fileName: "menu.pdf", bytes: PDF });
-    await expect(addMarketingFile(as("viewer"), { establishmentId: est, kind: "menu", fileName: "menu.pdf", bytes: PDF })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addMarketingFile(as("viewer"), { establishmentId: est, kind: "menu", fileName: "menu.pdf", bytes: PDF }),
+    ).rejects.toThrow(PermissionDeniedError);
     await expect(archiveMarketingFile(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
     await expect(listMarketingFiles(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
     await expect(readMarketingFile(B.ctx, id)).rejects.toThrow(MarketingFileError);

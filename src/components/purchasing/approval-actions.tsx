@@ -11,22 +11,60 @@ export function ApprovalActions({ orderId, compact = false }: { orderId: string;
   const [no, reject, rejecting] = useActionState(rejectOrderAction, IDLE);
   const [ask, setAsk] = useState(false);
   const done = ok.status === "success" ? ok : no.status === "success" ? no : null;
-  if (done) return <p className="text-meta font-semibold text-success" data-approval-done>{done.message}</p>;
+  if (done)
+    return (
+      <p className="text-meta font-semibold text-success" data-approval-done>
+        {done.message}
+      </p>
+    );
   return (
     <div className="space-y-2" data-approval-actions={orderId}>
       {!ask ? (
         <div className="flex gap-2">
-          <form action={approve} className="flex-1"><input type="hidden" name="id" value={orderId} />
-            <Button type="submit" className="w-full" size={compact ? "sm" : undefined} disabled={approving} data-approve>{approving ? "Envoi…" : "Valider"}</Button></form>
-          <Button type="button" variant="secondary" size={compact ? "sm" : undefined} onClick={() => setAsk(true)} data-reject-open>Refuser</Button>
+          <form action={approve} className="flex-1">
+            <input type="hidden" name="id" value={orderId} />
+            <Button
+              type="submit"
+              className="w-full"
+              size={compact ? "sm" : undefined}
+              disabled={approving}
+              data-approve
+            >
+              {approving ? "Envoi…" : "Valider"}
+            </Button>
+          </form>
+          <Button
+            type="button"
+            variant="secondary"
+            size={compact ? "sm" : undefined}
+            onClick={() => setAsk(true)}
+            data-reject-open
+          >
+            Refuser
+          </Button>
         </div>
       ) : (
-        <form action={reject} className="flex gap-2"><input type="hidden" name="id" value={orderId} />
-          <input name="reason" required minLength={3} maxLength={300} autoFocus placeholder="Motif" aria-label="Motif du refus" className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-field px-3 text-sm" data-reject-reason />
-          <Button type="submit" variant="secondary" size="sm" className="h-10" disabled={rejecting} data-reject>Refuser</Button>
+        <form action={reject} className="flex gap-2">
+          <input type="hidden" name="id" value={orderId} />
+          <input
+            name="reason"
+            required
+            minLength={3}
+            maxLength={300}
+            autoFocus
+            placeholder="Motif"
+            aria-label="Motif du refus"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-field px-3 text-sm"
+            data-reject-reason
+          />
+          <Button type="submit" variant="secondary" size="sm" className="h-10" disabled={rejecting} data-reject>
+            Refuser
+          </Button>
         </form>
       )}
-      {(ok.status === "error" || no.status === "error") && <Alert tone="danger" title={(ok.status === "error" ? ok.message : no.message) ?? ""} />}
+      {(ok.status === "error" || no.status === "error") && (
+        <Alert tone="danger" title={(ok.status === "error" ? ok.message : no.message) ?? ""} />
+      )}
     </div>
   );
 }

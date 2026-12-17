@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { defaultFolderLabel, folderKey, libraryEntries, libraryFolder, libraryKey, libraryMatch, parseAliases } from "@/lib/services/product-photo-library";
+import {
+  defaultFolderLabel,
+  folderKey,
+  libraryEntries,
+  libraryFolder,
+  libraryKey,
+  libraryMatch,
+  parseAliases,
+} from "@/lib/services/purchasing/product-photo-library";
 
 // Noms fictifs, aucune image réelle.
 const lib = (id: string, name: string) => ({ id, words: libraryKey(name).split(" ") });
-const entries = [lib("a", "carotte"), lib("b", "carotte jaune"), lib("c", "sac sous vide 200x300"), lib("d", "sac sous vide 300x400"), lib("e", "jambon blanc"), lib("f", "jambon cuit")];
+const entries = [
+  lib("a", "carotte"),
+  lib("b", "carotte jaune"),
+  lib("c", "sac sous vide 200x300"),
+  lib("d", "sac sous vide 300x400"),
+  lib("e", "jambon blanc"),
+  lib("f", "jambon cuit"),
+];
 
 describe("photothèque ALTAIR des produits (v0.366)", () => {
   it("chaque produit prend la photo la plus précise à son nom", () => {
@@ -24,7 +39,10 @@ describe("photothèque ALTAIR des produits (v0.366)", () => {
 
 describe("photothèque : autres noms et catégories (v0.440)", () => {
   it("un autre nom rapproche aussi la photo, sans créer d'égalité avec elle-même", () => {
-    const e = libraryEntries([{ id: "p", key: libraryKey("pomme de terre"), aliases: ["patate", "pomme terre grenaille"] }, { id: "g", key: libraryKey("pomme golden"), aliases: [] }]);
+    const e = libraryEntries([
+      { id: "p", key: libraryKey("pomme de terre"), aliases: ["patate", "pomme terre grenaille"] },
+      { id: "g", key: libraryKey("pomme golden"), aliases: [] },
+    ]);
     expect(libraryMatch("Patates 10kg", e)).toBe("p");
     expect(libraryMatch("Pomme de terre grenaille", e)).toBe("p");
     expect(libraryMatch("Pomme golden", e)).toBe("g");

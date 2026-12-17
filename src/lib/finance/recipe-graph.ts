@@ -15,7 +15,13 @@ export const PORTION_UNIT = "portion";
 export const MAX_RECIPE_DEPTH = 5;
 
 /** `wastePct` : perte de préparation de la ligne (épluchage, parage, cuisson), en % de la quantité brute ; `quantity` est alors la quantité nette. */
-export interface GraphLine { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }
+export interface GraphLine {
+  itemId: string | null;
+  subRecipeId: string | null;
+  quantity: string;
+  unit: string;
+  wastePct?: string | null;
+}
 
 /**
  * Quantité brute à acheter et à sortir du stock pour obtenir la quantité nette d'une ligne : nette ÷ (1 − perte %).
@@ -26,11 +32,25 @@ export function grossQuantity(quantity: string, wastePct: string | null | undefi
   const w = toDecimal(wastePct, "perte");
   if (w.isZero()) return quantity;
   if (w.lt(0) || w.gte(100)) throw new Error("Perte de préparation hors de [0 ; 100[");
-  return toDecimal(quantity, "quantité").div(new D(1).minus(w.div(100))).toString();
+  return toDecimal(quantity, "quantité")
+    .div(new D(1).minus(w.div(100)))
+    .toString();
 }
-export interface GraphRecipe { id: string; portions: string; yieldQuantity: string | null; yieldUnit: string | null; sellingPriceTtc: string | null; vatRate: string; lines: GraphLine[] }
+export interface GraphRecipe {
+  id: string;
+  portions: string;
+  yieldQuantity: string | null;
+  yieldUnit: string | null;
+  sellingPriceTtc: string | null;
+  vatRate: string;
+  lines: GraphLine[];
+}
 /** `content` : contenance d'une unité achetée au compte (1 bouteille = 75 cl), pour doser en L, cl, ml, kg ou g. */
-export interface GraphItem { unit: string; price: string | null; content?: ItemContent | null }
+export interface GraphItem {
+  unit: string;
+  price: string | null;
+  content?: ItemContent | null;
+}
 
 export interface GraphCost extends RecipeCost {
   /** true si la fiche dépend d'elle-même (directement ou non) : coût non calculable. */
@@ -45,14 +65,28 @@ export function subRecipeUnits(r: { yieldQuantity: string | null; yieldUnit: str
 }
 
 /** Coût unitaire d'une sous-recette dans la base de l'unité demandée (par portion, ou par unité de rendement). */
-function subUnitCost(sub: GraphRecipe, cost: Money | null, unit: string): { itemUnit: string; unitPriceHt: string | null } {
-  if (unit === PORTION_UNIT) return { itemUnit: PORTION_UNIT, unitPriceHt: cost ? cost.amount.div(toDecimal(sub.portions, "portions")).toString() : null };
+function subUnitCost(
+  sub: GraphRecipe,
+  cost: Money | null,
+  unit: string,
+): { itemUnit: string; unitPriceHt: string | null } {
+  if (unit === PORTION_UNIT)
+    return {
+      itemUnit: PORTION_UNIT,
+      unitPriceHt: cost ? cost.amount.div(toDecimal(sub.portions, "portions")).toString() : null,
+    };
   if (!sub.yieldQuantity || !sub.yieldUnit) throw new Error("rendement absent");
-  return { itemUnit: sub.yieldUnit, unitPriceHt: cost ? cost.amount.div(toDecimal(sub.yieldQuantity, "rendement")).toString() : null };
+  return {
+    itemUnit: sub.yieldUnit,
+    unitPriceHt: cost ? cost.amount.div(toDecimal(sub.yieldQuantity, "rendement")).toString() : null,
+  };
 }
 
 /** Calcule le coût de chaque fiche, sous-recettes comprises ; une fiche en boucle ou trop imbriquée n'a pas de coût. */
-export function costRecipeGraph(recipes: readonly GraphRecipe[], items: ReadonlyMap<string, GraphItem>): Map<string, GraphCost> {
+export function costRecipeGraph(
+  recipes: readonly GraphRecipe[],
+  items: ReadonlyMap<string, GraphItem>,
+): Map<string, GraphCost> {
   const byId = new Map(recipes.map((r) => [r.id, r]));
   const done = new Map<string, GraphCost>();
   const visiting = new Set<string>();
@@ -64,25 +98,52 @@ export function costRecipeGraph(recipes: readonly GraphRecipe[], items: Readonly
     if (!r) return null;
     if (visiting.has(id)) return null; // boucle : signalée par l'appelant
     visiting.add(id);
-    let cycle = false, tooDeep = depth > MAX_RECIPE_DEPTH;
+    let cycle = false,
+      tooDeep = depth > MAX_RECIPE_DEPTH;
     const lines: RecipeLineCost[] = r.lines.map((l) => {
       if (l.itemId) {
         const it = items.get(l.itemId);
-        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null, itemContent: it?.content ?? null };
+        return {
+          quantity: grossQuantity(l.quantity, l.wastePct),
+          unit: l.unit,
+          itemUnit: it?.unit ?? l.unit,
+          unitPriceHt: it?.price ?? null,
+          itemContent: it?.content ?? null,
+        };
       }
       const sub = l.subRecipeId ? byId.get(l.subRecipeId) : undefined;
-      if (!sub || visiting.has(sub.id)) { cycle = cycle || !!sub; return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+      if (!sub || visiting.has(sub.id)) {
+        cycle = cycle || !!sub;
+        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null };
+      }
       const c = tooDeep ? null : visit(sub.id, depth + 1);
       if (c?.cycle) cycle = true;
       if (c?.tooDeep) tooDeep = true;
-      try { return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, ...subUnitCost(sub, c?.totalCost ?? null, l.unit) }; }
-      catch { return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+      try {
+        return {
+          quantity: grossQuantity(l.quantity, l.wastePct),
+          unit: l.unit,
+          ...subUnitCost(sub, c?.totalCost ?? null, l.unit),
+        };
+      } catch {
+        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null };
+      }
     });
     visiting.delete(id);
     const base = computeRecipeCost(lines, r.portions, r.sellingPriceTtc, r.vatRate);
-    const result: GraphCost = cycle || tooDeep
-      ? { ...base, totalCost: null, costPerPortion: null, foodCostPct: null, marginPerPortionHt: null, coefficient: null, cycle, tooDeep }
-      : { ...base, cycle, tooDeep };
+    const result: GraphCost =
+      cycle || tooDeep
+        ? {
+            ...base,
+            totalCost: null,
+            costPerPortion: null,
+            foodCostPct: null,
+            marginPerPortionHt: null,
+            coefficient: null,
+            cycle,
+            tooDeep,
+          }
+        : { ...base, cycle, tooDeep };
     done.set(id, result);
     return result;
   };
@@ -92,10 +153,15 @@ export function costRecipeGraph(recipes: readonly GraphRecipe[], items: Readonly
 }
 
 /** Vrai si faire utiliser `candidateId` par `recipeId` créerait une boucle. */
-export function createsCycle(recipes: readonly Pick<GraphRecipe, "id" | "lines">[], recipeId: string, candidateId: string): boolean {
+export function createsCycle(
+  recipes: readonly Pick<GraphRecipe, "id" | "lines">[],
+  recipeId: string,
+  candidateId: string,
+): boolean {
   if (recipeId === candidateId) return true;
   const byId = new Map(recipes.map((r) => [r.id, r]));
-  const stack = [candidateId], seen = new Set<string>();
+  const stack = [candidateId],
+    seen = new Set<string>();
   while (stack.length) {
     const cur = stack.pop()!;
     if (cur === recipeId) return true;
@@ -107,7 +173,11 @@ export function createsCycle(recipes: readonly Pick<GraphRecipe, "id" | "lines">
 }
 
 /** Profondeur d'imbrication d'une fiche (1 = sans sous-recette). */
-export function recipeDepth(recipes: readonly Pick<GraphRecipe, "id" | "lines">[], id: string, seen: Set<string> = new Set()): number {
+export function recipeDepth(
+  recipes: readonly Pick<GraphRecipe, "id" | "lines">[],
+  id: string,
+  seen: Set<string> = new Set(),
+): number {
   if (seen.has(id)) return Infinity;
   const r = recipes.find((x) => x.id === id);
   if (!r) return 0;
@@ -120,7 +190,11 @@ export function recipeDepth(recipes: readonly Pick<GraphRecipe, "id" | "lines">[
  * Prix de vente conseillé pour atteindre une marge brute minimum (en %) :
  * HT = coût par portion ÷ (1 − marge) ; TTC = HT × (1 + TVA), arrondi aux 10 centimes supérieurs.
  */
-export function suggestedPrice(costPerPortion: Money, marginPct: string, vatRate: string): { ht: Money; ttc: Money; ttcRounded: Money } | null {
+export function suggestedPrice(
+  costPerPortion: Money,
+  marginPct: string,
+  vatRate: string,
+): { ht: Money; ttc: Money; ttcRounded: Money } | null {
   const m = toDecimal(marginPct, "marge");
   if (m.lt(0) || m.gte(100)) return null;
   const ht = costPerPortion.div(new D(1).minus(m.div(100)));

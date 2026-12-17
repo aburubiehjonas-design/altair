@@ -7,7 +7,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     // Bug v0.499 : à partir de 1536 px, les marges « 2xl » élargissaient le menu au-delà de la colonne de 1240 px et
     // « FAQ » s'affichait sous « Connexion ». Le dernier lien du menu doit finir avant le début des boutons de droite.
     for (const width of [1280, 1440, 1536, 1920]) {
-      const ctx = await browser.newContext({ viewport: { width, height: 800 } }); const p = await ctx.newPage();
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+      const p = await ctx.newPage();
       await p.goto(BASE + "/decouvrir");
       const gap = await p.evaluate(() => {
         const items = [...document.querySelectorAll('header nav[aria-label="Navigation principale"] > *')];
@@ -20,7 +21,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
   });
 
   await step("redirection vers /login sans session", async () => {
-    const ctx = await browser.newContext(); const p = await ctx.newPage();
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
     await p.goto(BASE + "/finance/resultat");
     // v0.224 : la page demandée est gardée pour y revenir après la connexion.
     assert.match(p.url(), /\/login\?suite=%2Ffinance%2Fresultat$/);
@@ -29,7 +31,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
   });
 
   await step("icône d'un module : manifeste propre et retour sur le module après connexion", async () => {
-    const ctx = await browser.newContext(); const p = await ctx.newPage();
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
     const res = await p.request.get(BASE + "/api/pwa/haccp");
     assert.equal(res.status(), 200);
     const m = await res.json();

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
-import { hasAnyUser, setupTokenConfigured } from "@/lib/services/setup";
+import { hasAnyUser, setupTokenConfigured } from "@/lib/services/account/setup";
 import { SetupForm } from "./setup-form";
 
 export const metadata: Metadata = { title: "Installation", robots: { index: false, follow: false } };
@@ -18,8 +18,15 @@ export default async function InstallationPage() {
           <p className="mt-1 text-sm text-muted">Création du premier compte propriétaire.</p>
         </div>
         <div className="rounded-[var(--radius-card)] border border-border bg-surface p-6 shadow-card">
-          {open ? <SetupForm /> : (
-            <p className="text-sm text-muted">ALTAIR est déjà installé. <Link href="/login" className="text-accent underline">Se connecter</Link></p>
+          {open ? (
+            <SetupForm />
+          ) : (
+            <p className="text-sm text-muted">
+              ALTAIR est déjà installé.{" "}
+              <Link href="/login" className="text-accent underline">
+                Se connecter
+              </Link>
+            </p>
           )}
         </div>
       </div>

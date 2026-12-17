@@ -10,13 +10,30 @@ export type CodeArea = { key: string; label: string; role: string; paths: string
 export type CodeModule = { path: string; pages: number; files: number; lines: number };
 export type CodeDoc = { path: string; title: string; lines: number };
 export type CodeMeasures = {
-  sourceFiles: number; sourceLines: number; pages: number; services: number; testFiles: number; testCases: number;
-  migrations: number; any: number; tsIgnore: number; eslintDisable: number; eslintDisableWithoutReason: number;
-  todo: number; longLines: number; bigFiles: number; rootDocs: number;
+  sourceFiles: number;
+  sourceLines: number;
+  pages: number;
+  services: number;
+  testFiles: number;
+  testCases: number;
+  migrations: number;
+  any: number;
+  tsIgnore: number;
+  eslintDisable: number;
+  eslintDisableWithoutReason: number;
+  todo: number;
+  longLines: number;
+  bigFiles: number;
+  rootDocs: number;
 };
 export type CodeMap = {
-  generatedAt: string; version: string; areas: CodeArea[]; modules: CodeModule[];
-  largestServices: { path: string; lines: number }[]; measures: CodeMeasures; docs: CodeDoc[];
+  generatedAt: string;
+  version: string;
+  areas: CodeArea[];
+  modules: CodeModule[];
+  largestServices: { path: string; lines: number }[];
+  measures: CodeMeasures;
+  docs: CodeDoc[];
 };
 
 /** Nom du fichier produit par `pnpm code:map` (à la racine de l'application, ou `ALTAIR_CODE_MAP`). */
@@ -25,14 +42,23 @@ export const CODE_MAP_FILE = "code-map.json";
 function isCodeMap(v: unknown): v is CodeMap {
   if (!v || typeof v !== "object") return false;
   const m = v as Partial<CodeMap>;
-  return typeof m.generatedAt === "string" && typeof m.version === "string" && Array.isArray(m.areas)
-    && Array.isArray(m.modules) && Array.isArray(m.docs) && !!m.measures && typeof m.measures.sourceLines === "number";
+  return (
+    typeof m.generatedAt === "string" &&
+    typeof m.version === "string" &&
+    Array.isArray(m.areas) &&
+    Array.isArray(m.modules) &&
+    Array.isArray(m.docs) &&
+    !!m.measures &&
+    typeof m.measures.sourceLines === "number"
+  );
 }
 
 /** Carte du code de la version en ligne, ou `null` si elle n'a pas été produite. */
 export async function loadCodeMap(file = process.env.ALTAIR_CODE_MAP || CODE_MAP_FILE): Promise<CodeMap | null> {
   try {
-    const parsed: unknown = JSON.parse(await readFile(isAbsolute(file) ? file : join(/* turbopackIgnore: true */ process.cwd(), file), "utf8"));
+    const parsed: unknown = JSON.parse(
+      await readFile(isAbsolute(file) ? file : join(/* turbopackIgnore: true */ process.cwd(), file), "utf8"),
+    );
     return isCodeMap(parsed) ? parsed : null;
   } catch {
     return null;
@@ -40,4 +66,5 @@ export async function loadCodeMap(file = process.env.ALTAIR_CODE_MAP || CODE_MAP
 }
 
 /** Lien vers un fichier du dépôt public. */
-export const repoUrl = (path: string) => `https://github.com/aburubiehjonas-design/altair/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`;
+export const repoUrl = (path: string) =>
+  `https://github.com/aburubiehjonas-design/altair/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`;

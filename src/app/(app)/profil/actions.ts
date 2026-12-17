@@ -4,11 +4,23 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
 import {
-  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changeLogin, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes,
-} from "@/lib/services/account";
+  AccountError,
+  beginTotpEnrollment,
+  cancelTotpEnrollment,
+  changeLogin,
+  changePassword,
+  confirmTotpEnrollment,
+  disableTotp,
+  regenerateRecoveryCodes,
+} from "@/lib/services/account/account";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
-export type EnrollState = FormState & { step: "start" | "scan" | "codes"; secret?: string; qrSvg?: string; codes?: string[] };
+export type EnrollState = FormState & {
+  step: "start" | "scan" | "codes";
+  secret?: string;
+  qrSvg?: string;
+  codes?: string[];
+};
 
 async function guard<T extends FormState>(fn: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -25,31 +37,50 @@ const pw = z.string().min(1, "Mot de passe actuel obligatoire").max(256);
 export async function changePasswordAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage();
   const next = String(f.get("next") ?? "");
-  if (next !== String(f.get("confirm") ?? "")) return { status: "error", message: "La confirmation ne correspond pas au nouveau mot de passe." };
+  if (next !== String(f.get("confirm") ?? ""))
+    return { status: "error", message: "La confirmation ne correspond pas au nouveau mot de passe." };
   const cur = pw.safeParse(f.get("current"));
   if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
-  return guard(async () => {
-    await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
-    revalidatePath("/profil");
-    return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
-  }, { status: "idle", message: null });
+  return guard(
+    async () => {
+      await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
+      revalidatePath("/profil");
+      return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
+    },
+    { status: "idle", message: null },
+  );
 }
 
 export async function changeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage();
   const cur = pw.safeParse(f.get("current"));
   if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
-  return guard(async () => {
-    const r = await changeLogin(s.user.id, { current: cur.data, email: String(f.get("email") ?? ""), username: String(f.get("username") ?? "") }, await requestMeta());
-    revalidatePath("/profil");
-    revalidatePath("/administration");
-    const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
-    return { status: "success", message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.` } as FormState;
-  }, { status: "idle", message: null });
+  return guard(
+    async () => {
+      const r = await changeLogin(
+        s.user.id,
+        { current: cur.data, email: String(f.get("email") ?? ""), username: String(f.get("username") ?? "") },
+        await requestMeta(),
+      );
+      revalidatePath("/profil");
+      revalidatePath("/administration");
+      const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
+      return {
+        status: "success",
+        message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.`,
+      } as FormState;
+    },
+    { status: "idle", message: null },
+  );
 }
 
 async function qr(uri: string) {
-  return QRCode.toString(uri, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
+  return QRCode.toString(uri, {
+    type: "svg",
+    margin: 1,
+    errorCorrectionLevel: "M",
+    color: { dark: "#000000", light: "#ffffff" },
+  });
 }
 
 export async function enrollAction(prev: EnrollState, f: FormData): Promise<EnrollState> {
@@ -83,20 +114,29 @@ export async function regenerateCodesAction(_p: CodesState, f: FormData): Promis
   const s = await requirePage();
   const p = pw.safeParse(f.get("password"));
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
-  return guard(async () => {
-    const codes = await regenerateRecoveryCodes(s.user.id, p.data, await requestMeta());
-    return { status: "success", message: "Nouveaux codes générés. Les anciens ne fonctionnent plus.", codes } as CodesState;
-  }, { status: "idle", message: null });
+  return guard(
+    async () => {
+      const codes = await regenerateRecoveryCodes(s.user.id, p.data, await requestMeta());
+      return {
+        status: "success",
+        message: "Nouveaux codes générés. Les anciens ne fonctionnent plus.",
+        codes,
+      } as CodesState;
+    },
+    { status: "idle", message: null },
+  );
 }
 
 export async function disableMfaAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage();
   const p = pw.safeParse(f.get("password"));
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
-  return guard(async () => {
-    await disableTotp(s.user.id, p.data, await requestMeta());
-    revalidatePath("/", "layout");
-    return { status: "success", message: "Double authentification désactivée." } as FormState;
-  }, { status: "idle", message: null });
+  return guard(
+    async () => {
+      await disableTotp(s.user.id, p.data, await requestMeta());
+      revalidatePath("/", "layout");
+      return { status: "success", message: "Double authentification désactivée." } as FormState;
+    },
+    { status: "idle", message: null },
+  );
 }
-

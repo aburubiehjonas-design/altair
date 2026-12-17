@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { dbGuardCheck, dbGuardOverview, growthWarnings, isolationProblems, runDbGuard } from "@/lib/services/db-guard";
+import {
+  dbGuardCheck,
+  dbGuardOverview,
+  growthWarnings,
+  isolationProblems,
+  runDbGuard,
+} from "@/lib/services/platform/db-guard";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 6 Base de données (v0.497, ADR-308) : garde de nuit du cloisonnement et de la croissance des tables. */
@@ -13,7 +19,9 @@ beforeAll(async () => {
   admin = await makeTenant("Plateforme");
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("garde de la base", () => {
   it("base neuve : cloisonnement intact sur toutes les tables", async () => {
@@ -61,8 +69,19 @@ describe("garde de la base", () => {
 
   it("croissance : plus de 1 Go en 7 jours, ou taille × 3 au-delà de 100 Mo", () => {
     const MB = 1024 ** 2;
-    const w = growthWarnings([{ t: "a", bytes: 1500 * MB }, { t: "b", bytes: 400 * MB }, { t: "c", bytes: 50 * MB }, { t: "d", bytes: 10 * MB }],
-      new Map([["a", 300 * MB], ["b", 100 * MB], ["c", 1 * MB]]));
+    const w = growthWarnings(
+      [
+        { t: "a", bytes: 1500 * MB },
+        { t: "b", bytes: 400 * MB },
+        { t: "c", bytes: 50 * MB },
+        { t: "d", bytes: 10 * MB },
+      ],
+      new Map([
+        ["a", 300 * MB],
+        ["b", 100 * MB],
+        ["c", 1 * MB],
+      ]),
+    );
     expect(w).toEqual(["a : +1200 Mo en 7 jours", "b : taille × 4 en 7 jours"]);
   });
 

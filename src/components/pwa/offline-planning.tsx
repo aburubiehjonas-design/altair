@@ -11,12 +11,20 @@ export function OfflinePlanning() {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     const update = () => setOffline(!navigator.onLine);
     update();
-    window.addEventListener("online", update); window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
   }, []);
   if (!offline) return null;
   return (
-    <p role="status" data-offline-banner className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink">
+    <p
+      role="status"
+      data-offline-banner
+      className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink"
+    >
       Hors connexion : vous voyez le dernier planning enregistré sur ce téléphone.
     </p>
   );
@@ -24,6 +32,8 @@ export function OfflinePlanning() {
 
 /** Page de connexion : efface la copie de Mon planning gardée sur l'appareil (déconnexion, session expirée). */
 export function ClearOfflineCopy() {
-  useEffect(() => { if ("caches" in window) caches.delete("altair-mon-planning-v1").catch(() => {}); }, []);
+  useEffect(() => {
+    if ("caches" in window) caches.delete("altair-mon-planning-v1").catch(() => {});
+  }, []);
   return null;
 }

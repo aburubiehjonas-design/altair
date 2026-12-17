@@ -39,43 +39,78 @@ const EVENT_LABEL: Record<string, string> = {
 };
 export const signatureEventLabel = (e: string) => EVENT_LABEL[e] ?? e;
 
-const paris = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " (heure de Paris)";
+const paris = (d: Date) =>
+  d.toLocaleString("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }) + " (heure de Paris)";
 
 export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise<Uint8Array> {
   const doc = await PDFDocument.load(original);
-  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const reg = await doc.embedFont(StandardFonts.Helvetica),
+    bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
-  const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'")].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
-  const stamp = clean(`Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`);
+  const clean = (t: string) =>
+    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'")].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  const stamp = clean(
+    `Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`,
+  );
   for (const p of doc.getPages()) p.drawText(stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
   const img = s.drawing ? await doc.embedPng(s.drawing) : null;
   if (img) {
     // Dernière page du document : la signature tracée, en bas à droite (zone libre sous la marge basse).
     const last = doc.getPages()[doc.getPageCount() - 1]!;
     const k = Math.min(110 / img.width, 28 / img.height, 1);
-    last.drawImage(img, { x: last.getWidth() - 56 - img.width * k, y: 40, width: img.width * k, height: img.height * k });
+    last.drawImage(img, {
+      x: last.getWidth() - 56 - img.width * k,
+      y: 40,
+      width: img.width * k,
+      height: img.height * k,
+    });
     // v0.272 : date et heure de la signature sous la signature tracée.
     const cap = clean(signedAtCaption(s.signedAt));
-    last.drawText(cap, { x: last.getWidth() - 56 - reg.widthOfTextAtSize(cap, 7), y: 31, size: 7, font: reg, color: rgb(0.35, 0.35, 0.4) });
+    last.drawText(cap, {
+      x: last.getWidth() - 56 - reg.widthOfTextAtSize(cap, 7),
+      y: 31,
+      size: 7,
+      font: reg,
+      color: rgb(0.35, 0.35, 0.4),
+    });
   }
 
   const page = doc.addPage([595.28, 841.89]);
-  const left = 56, width = 595.28 - 112;
+  const left = 56,
+    width = 595.28 - 112;
   let y = 841.89 - 64;
   const wrap = (text: string, size: number, font = reg) => {
     const out: string[] = [];
     let line = "";
     for (const w of clean(text).split(/ +/)) {
       const t = line ? `${line} ${w}` : w;
-      if (font.widthOfTextAtSize(t, size) <= width - 150 || !line) line = t; else { out.push(line); line = w; }
+      if (font.widthOfTextAtSize(t, size) <= width - 150 || !line) line = t;
+      else {
+        out.push(line);
+        line = w;
+      }
     }
     out.push(line);
     return out;
   };
-  const title = (t: string) => { page.drawText(clean(t), { x: left, y, size: 15, font: bold }); y -= 28; };
+  const title = (t: string) => {
+    page.drawText(clean(t), { x: left, y, size: 15, font: bold });
+    y -= 28;
+  };
   const row = (label: string, value: string) => {
     page.drawText(clean(label), { x: left, y, size: 9, font: bold, color: rgb(0.35, 0.35, 0.4) });
-    for (const l of wrap(value, 9)) { page.drawText(l, { x: left + 150, y, size: 9, font: reg }); y -= 13; }
+    for (const l of wrap(value, 9)) {
+      page.drawText(l, { x: left + 150, y, size: 9, font: reg });
+      y -= 13;
+    }
     y -= 4;
   };
   title("CERTIFICAT DE SIGNATURE ÉLECTRONIQUE");
@@ -94,16 +129,30 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
   row("Date de signature", paris(s.signedAt));
   row("Adresse IP", s.ip ?? "non transmise");
   row("Appareil", (s.userAgent ?? "non transmis").slice(0, 180));
-  row("Méthode", `Signature électronique simple (règlement eIDAS n° 910/2014, art. 3 ; Code civil, art. 1366 et 1367) : lien personnel envoyé à l'adresse e-mail du signataire, code à usage unique envoyé à la même adresse, consentement exprès et saisie du nom${img ? ", signature tracée à l'écran" : ""}.`);
+  row(
+    "Méthode",
+    `Signature électronique simple (règlement eIDAS n° 910/2014, art. 3 ; Code civil, art. 1366 et 1367) : lien personnel envoyé à l'adresse e-mail du signataire, code à usage unique envoyé à la même adresse, consentement exprès et saisie du nom${img ? ", signature tracée à l'écran" : ""}.`,
+  );
   y -= 6;
-  page.drawText(clean("Journal"), { x: left, y, size: 11, font: bold }); y -= 18;
+  page.drawText(clean("Journal"), { x: left, y, size: 11, font: bold });
+  y -= 18;
   for (const e of s.events.slice(-30)) {
     if (y < 70) break;
     page.drawText(clean(paris(new Date(e.at))), { x: left, y, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
-    page.drawText(clean(`${signatureEventLabel(e.event)}${e.ip ? ` · IP ${e.ip}` : ""}`), { x: left + 180, y, size: 8, font: reg });
+    page.drawText(clean(`${signatureEventLabel(e.event)}${e.ip ? ` · IP ${e.ip}` : ""}`), {
+      x: left + 180,
+      y,
+      size: 8,
+      font: reg,
+    });
     y -= 12;
   }
-  page.drawText(clean("Les pages précédentes sont identiques au document envoyé, à la mention de signature près. Document généré par ALTAIR."), { x: left, y: 40, size: 7, font: reg, color: rgb(0.45, 0.45, 0.5) });
+  page.drawText(
+    clean(
+      "Les pages précédentes sont identiques au document envoyé, à la mention de signature près. Document généré par ALTAIR.",
+    ),
+    { x: left, y: 40, size: 7, font: reg, color: rgb(0.45, 0.45, 0.5) },
+  );
   page.drawText(stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
   doc.setSubject(`Signé électroniquement · ${s.title}`);
   doc.setModificationDate(s.signedAt);

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { anonymizeCustomer, createCustomer, setConsent } from "@/lib/services/customers";
-import { customerAnalysis } from "@/lib/services/customer-analytics";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { anonymizeCustomer, createCustomer, setConsent } from "@/lib/services/reservations/customers";
+import { customerAnalysis } from "@/lib/services/reservations/customer-analytics";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -13,7 +13,19 @@ const ids: Record<string, string> = {};
 
 async function visit(customerId: string, day: string, status = "terminee", establishmentId = est) {
   const at = new Date(`${day}T19:00:00Z`);
-  await db.insert(schema.reservations).values({ organizationId: A.ctx.organizationId, establishmentId, customerId, day, time: "20:00", startsAt: at, endsAt: new Date(at.getTime() + 7_200_000), covers: 2, status, name: "Client test", createdBy: A.ctx.userId });
+  await db.insert(schema.reservations).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId,
+    customerId,
+    day,
+    time: "20:00",
+    startsAt: at,
+    endsAt: new Date(at.getTime() + 7_200_000),
+    covers: 2,
+    status,
+    name: "Client test",
+    createdBy: A.ctx.userId,
+  });
 }
 
 beforeAll(async () => {
@@ -23,7 +35,8 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Bistrot SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Cave" })).id;
-  for (const k of ["perdu", "fidele", "nouveau", "efface"]) ids[k] = (await createCustomer(A.ctx, { lastName: `An ${k}`, email: `${k}.an@example.com` })).id;
+  for (const k of ["perdu", "fidele", "nouveau", "efface"])
+    ids[k] = (await createCustomer(A.ctx, { lastName: `An ${k}`, email: `${k}.an@example.com` })).id;
   await setConsent(A.ctx, ids.perdu!, { email: true, sms: false, source: "ecrit" });
   for (const d of ["2026-01-01", "2026-02-01", "2026-03-01"]) await visit(ids.perdu!, d);
   for (const d of ["2026-10-01", "2026-11-01"]) await visit(ids.fidele!, d);
@@ -32,7 +45,9 @@ beforeAll(async () => {
   await visit(ids.efface!, "2026-11-21");
   await anonymizeCustomer(A.ctx, ids.efface!);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("analyse de la clientèle (service)", () => {
   it("Figures sur 12 mois, clients anonymisés exclus, périmètre d'établissement", async () => {

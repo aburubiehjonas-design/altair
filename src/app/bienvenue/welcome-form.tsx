@@ -8,7 +8,9 @@ import { Button, Input, Label } from "@/components/ui/primitives";
 export function WelcomeForm() {
   const urlToken = useUrlToken();
   const token = urlToken ?? "";
-  const [loaded, setInfo] = useState<{ name: string; email: string; organization: string } | null | undefined>(undefined);
+  const [loaded, setInfo] = useState<{ name: string; email: string; organization: string } | null | undefined>(
+    undefined,
+  );
   const info = urlToken === null ? null : loaded;
   useEffect(() => {
     if (!token) return;
@@ -16,17 +18,52 @@ export function WelcomeForm() {
     void inviteInfoAction(token).then(setInfo);
   }, [token]);
   const [state, action, pending] = useActionState<WelcomeState, FormData>(acceptInviteAction, { error: null });
-  if (info === undefined) return <p role="status" className="text-sm text-muted">Vérification du lien…</p>;
-  if (!info) return <p role="alert" className="text-sm text-muted">Ce lien n&apos;est plus valable (déjà utilisé ou expiré). Demandez-en un nouveau à votre responsable.</p>;
+  if (info === undefined)
+    return (
+      <p role="status" className="text-sm text-muted">
+        Vérification du lien…
+      </p>
+    );
+  if (!info)
+    return (
+      <p role="alert" className="text-sm text-muted">
+        Ce lien n&apos;est plus valable (déjà utilisé ou expiré). Demandez-en un nouveau à votre responsable.
+      </p>
+    );
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="token" value={token} />
-      <p className="text-sm">Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace de <strong>{info.organization}</strong>.</p>
-      <div><Label htmlFor="email">Identifiant</Label><Input id="email" name="username" value={info.email} readOnly autoComplete="username" /></div>
-      <div><Label htmlFor="password" required>Mot de passe (6 caractères minimum)</Label><Input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" /></div>
-      <div><Label htmlFor="confirm" required>Confirmer le mot de passe</Label><Input id="confirm" name="confirm" type="password" required autoComplete="new-password" /></div>
-      {state.error && <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création…" : "Créer mon accès"}</Button>
+      <p className="text-sm">
+        Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace de{" "}
+        <strong>{info.organization}</strong>.
+      </p>
+      <div>
+        <Label htmlFor="email">Identifiant</Label>
+        <Input id="email" name="username" value={info.email} readOnly autoComplete="username" />
+      </div>
+      <div>
+        <Label htmlFor="password" required>
+          Mot de passe (6 caractères minimum)
+        </Label>
+        <Input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" />
+      </div>
+      <div>
+        <Label htmlFor="confirm" required>
+          Confirmer le mot de passe
+        </Label>
+        <Input id="confirm" name="confirm" type="password" required autoComplete="new-password" />
+      </div>
+      {state.error && (
+        <p
+          role="alert"
+          className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger"
+        >
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Création…" : "Créer mon accès"}
+      </Button>
     </form>
   );
 }

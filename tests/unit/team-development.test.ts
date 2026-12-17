@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, candidateExpired, latestTrainings, onboardingProgress, pipelineStats, reviewsDue, skillCoverage, suggestedValidUntil, trainingState,
+  addMonths,
+  candidateExpired,
+  latestTrainings,
+  onboardingProgress,
+  pipelineStats,
+  reviewsDue,
+  skillCoverage,
+  suggestedValidUntil,
+  trainingState,
 } from "@/lib/team/development";
 
 describe("dates", () => {
@@ -17,25 +25,39 @@ describe("entretiens (loi du 24/10/2025)", () => {
   it("premier entretien de parcours dans l'année de l'embauche, puis tous les 4 ans", () => {
     const [pro] = reviewsDue("2026-03-01", [], today);
     expect(pro).toMatchObject({ kind: "professionnel", dueOn: "2027-03-01", late: false, planned: null });
-    const [after] = reviewsDue("2020-01-01", [{ id: "a", kind: "professionnel", status: "realise", doneOn: "2025-06-10", scheduledOn: null }], today);
+    const [after] = reviewsDue(
+      "2020-01-01",
+      [{ id: "a", kind: "professionnel", status: "realise", doneOn: "2025-06-10", scheduledOn: null }],
+      today,
+    );
     expect(after!.dueOn).toBe("2029-06-10");
   });
   it("en retard si aucun entretien un an après l'embauche ; un entretien prévu est rattaché", () => {
     const [late] = reviewsDue("2025-06-01", [], today);
     expect(late).toMatchObject({ dueOn: "2026-06-01", late: true });
-    const [planned] = reviewsDue("2025-06-01", [{ id: "p", kind: "professionnel", status: "prevu", doneOn: null, scheduledOn: "2026-12-10" }], today);
+    const [planned] = reviewsDue(
+      "2025-06-01",
+      [{ id: "p", kind: "professionnel", status: "prevu", doneOn: null, scheduledOn: "2026-12-10" }],
+      today,
+    );
     expect(planned!.planned).toEqual({ id: "p", scheduledOn: "2026-12-10" });
   });
   it("état des lieux à 8 ans d'ancienneté, proposé seulement à moins d'un an", () => {
     expect(reviewsDue("2024-01-01", [], today).some((d) => d.kind === "etat_des_lieux")).toBe(false);
     const d = reviewsDue("2019-06-01", [], today).find((x) => x.kind === "etat_des_lieux");
     expect(d).toMatchObject({ dueOn: "2027-06-01", late: false });
-    const done = reviewsDue("2018-01-01", [{ id: "e", kind: "etat_des_lieux", status: "realise", doneOn: "2026-01-15", scheduledOn: null }], today);
+    const done = reviewsDue(
+      "2018-01-01",
+      [{ id: "e", kind: "etat_des_lieux", status: "realise", doneOn: "2026-01-15", scheduledOn: null }],
+      today,
+    );
     expect(done.some((x) => x.kind === "etat_des_lieux")).toBe(false);
   });
   it("entretien annuel seulement si la maison en fait", () => {
     expect(reviewsDue("2026-01-10", [], today).some((d) => d.kind === "annuel")).toBe(false);
-    expect(reviewsDue("2026-01-10", [], today, { withAnnual: true }).find((d) => d.kind === "annuel")!.dueOn).toBe("2027-01-10");
+    expect(reviewsDue("2026-01-10", [], today, { withAnnual: true }).find((d) => d.kind === "annuel")!.dueOn).toBe(
+      "2027-01-10",
+    );
   });
   it("sans date d'embauche : aucune échéance inventée", () => {
     expect(reviewsDue(null, [], today)).toEqual([]);
@@ -61,7 +83,11 @@ describe("formations", () => {
       { id: "2", employeeId: "e", category: "sst", title: "sst ", status: "realisee", doneOn: "2024-01-01" },
       { id: "3", employeeId: "f", category: "sst", title: "SST", status: "realisee", doneOn: "2022-01-01" },
     ];
-    expect(latestTrainings(rows).map((r) => r.id).sort()).toEqual(["2", "3"]);
+    expect(
+      latestTrainings(rows)
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(["2", "3"]);
   });
 });
 
@@ -73,7 +99,10 @@ describe("recrutement", () => {
   });
   it("délai moyen d'embauche : Donnée manquante (null) sans embauche", () => {
     const d = (s: string) => new Date(s);
-    expect(pipelineStats([{ stage: "nouveau", createdAt: d("2026-11-01"), stageChangedAt: d("2026-11-01") }]).averageDaysToHire).toBeNull();
+    expect(
+      pipelineStats([{ stage: "nouveau", createdAt: d("2026-11-01"), stageChangedAt: d("2026-11-01") }])
+        .averageDaysToHire,
+    ).toBeNull();
     const s = pipelineStats([
       { stage: "embauche", createdAt: d("2026-11-01"), stageChangedAt: d("2026-11-11") },
       { stage: "embauche", createdAt: d("2026-11-01"), stageChangedAt: d("2026-11-21") },
@@ -86,7 +115,14 @@ describe("recrutement", () => {
 
 describe("intégration et compétences", () => {
   it("progression : faites, en retard, prochaine échéance", () => {
-    const p = onboardingProgress([{ dueOn: "2026-11-20", doneAt: null }, { dueOn: "2026-12-05", doneAt: null }, { dueOn: "2026-11-01", doneAt: new Date() }], "2026-12-01");
+    const p = onboardingProgress(
+      [
+        { dueOn: "2026-11-20", doneAt: null },
+        { dueOn: "2026-12-05", doneAt: null },
+        { dueOn: "2026-11-01", doneAt: new Date() },
+      ],
+      "2026-12-01",
+    );
     expect(p).toEqual({ total: 3, done: 1, late: 1, nextDue: "2026-11-20" });
   });
   it("une compétence tenue par moins de 2 personnes autonomes est fragile", () => {

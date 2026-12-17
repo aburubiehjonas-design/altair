@@ -50,7 +50,7 @@ Auditeur : agent « finance » (regard expert-comptable / contrôleur de gestion
 - Reproduction : 3 factures Pennylane « Food » de 3 000 € HT en février + 1 facture ALTAIR « food » de 50 € (bon de livraison du boulanger saisi par OCR).
 - Comportement actuel : coût des marchandises = **50,00 €** au lieu de 9 050 € ; aucun avertissement (seul « Estimation de gestion… »). Food cost, marge brute, bénéfice, IS et pré-bilan surestimés de 9 000 €.
 - Attendu : ne dédoublonner que les **mêmes pièces** (fournisseur + numéro + montant), ou n'écarter Pennylane que pour les jours/pièces effectivement couverts ; afficher le montant écarté et son motif.
-- Fichiers : `src/lib/pennylane/categories.ts:200-203`, `src/lib/services/reporting.ts:127-133,182-197`.
+- Fichiers : `src/lib/pennylane/categories.ts:200-203`, `src/lib/services/steering/reporting.ts:127-133,182-197`.
 - Preuve : **TESTÉ** (`pure.out` : « food février — Pennylane seul : 9000.00 | + 1 facture ALTAIR de 50 € : 50.00 »).
 - Impact : résultat faux de plusieurs milliers d'euros par mois, sans signal. Même mécanisme pour les commissions de plateforme estimées : une facture d'achat du poste neutralise l'estimation **du mois entier** (`reporting.ts:156-160`, `monthOf(p.date)`), alors qu'Uber Eats/Deliveroo facturent à la semaine (LU, SUPPOSÉ pour la fréquence de facturation).
 - Solution : rapprochement pièce à pièce (numéro, fournisseur, HT) ; sinon somme des deux sources avec signalement des doublons probables (comme FIN-RESULT-002). Complexité M. Dépendances : format Pennylane réel (K-074). Tests : facture ALTAIR partielle + Pennylane complet → total = Pennylane ; même pièce dans les deux → une seule fois.

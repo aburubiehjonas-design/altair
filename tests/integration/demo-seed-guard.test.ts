@@ -6,13 +6,19 @@ import { resetTestDatabase } from "./helpers";
 
 const dev = { ALTAIR_ENV: "development", DATABASE_URL: "postgres://altair:x@localhost:5432/altair_test" };
 
-beforeAll(async () => { await resetTestDatabase(); });
-afterAll(async () => { await pool.end(); });
+beforeAll(async () => {
+  await resetTestDatabase();
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("seed de démonstration : base visée", () => {
   it("refuse la production avant même de lire la base", async () => {
     await expect(assertDemoSeedAllowed({ ALTAIR_ENV: "production" }, db)).rejects.toBeInstanceOf(DemoSeedRefused);
-    await expect(assertDemoSeedAllowed({ ...dev, DATABASE_URL: "postgres://altair:x@db:5432/altair_prod" }, db)).rejects.toThrow(/base de production/);
+    await expect(
+      assertDemoSeedAllowed({ ...dev, DATABASE_URL: "postgres://altair:x@db:5432/altair_prod" }, db),
+    ).rejects.toThrow(/base de production/);
     expect(await db.select().from(schema.organizations)).toHaveLength(0);
   });
 
@@ -21,7 +27,10 @@ describe("seed de démonstration : base visée", () => {
   });
 
   it("refuse d'écrire dans une organisation réelle qui porterait l'adresse de la démonstration", async () => {
-    const [org] = await db.insert(schema.organizations).values({ name: "Restaurant réel (fictif pour le test)", slug: DEMO_SLUG }).returning();
+    const [org] = await db
+      .insert(schema.organizations)
+      .values({ name: "Restaurant réel (fictif pour le test)", slug: DEMO_SLUG })
+      .returning();
     await expect(demoSeedTarget(db)).rejects.toThrow(/n'est pas une démonstration/);
     await expect(assertDemoSeedAllowed(dev, db)).rejects.toBeInstanceOf(DemoSeedRefused);
     await db.delete(schema.organizations).where(eq(schema.organizations.id, org!.id));

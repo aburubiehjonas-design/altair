@@ -43,7 +43,9 @@ export function normalizeSupplier(s: string | null | undefined): string {
 const isPositive = (amount: string) => !Money.of(amount).isNegative() && !Money.of(amount).isZero();
 
 /** Une charge (ou échéance) manuelle d'une catégorie qui recoupe les factures d'achat (K-020). */
-export const isDedupCandidate = (e: ExpenseInput) => (e.source === undefined || e.source === "expense") && (PURCHASE_LIKE_CATEGORIES as readonly string[]).includes(e.category);
+export const isDedupCandidate = (e: ExpenseInput) =>
+  (e.source === undefined || e.source === "expense") &&
+  (PURCHASE_LIKE_CATEGORIES as readonly string[]).includes(e.category);
 
 /**
  * Fenêtre de factures d'achat à charger pour {@link detectDoubleCounting} : la fenêtre analysée étendue aux périodes
@@ -61,7 +63,11 @@ export function dedupPurchaseWindow(expenses: readonly ExpenseInput[], period: P
  * `purchases` doit couvrir au moins {@link dedupPurchaseWindow} : une facture est recherchée sur toute la période de la charge.
  * `period` ne sert qu'à proratiser le montant exclu affiché (FIN-ALLOC-001).
  */
-export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purchases: readonly CogsPurchaseInput[], period: Period): { kept: ExpenseInput[]; flags: DoubleCountFlag[] } {
+export function detectDoubleCounting(
+  expenses: readonly ExpenseForDedup[],
+  purchases: readonly CogsPurchaseInput[],
+  period: Period,
+): { kept: ExpenseInput[]; flags: DoubleCountFlag[] } {
   const kept: ExpenseInput[] = [];
   const flags = new Map<string, DoubleCountFlag & { amount: Money; certain: boolean; invoices: Set<string> }>();
   const strip = (e: ExpenseForDedup): ExpenseInput => {
@@ -69,14 +75,31 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
     return rest;
   };
   for (const e of expenses) {
-    if (!isDedupCandidate(e)) { kept.push(strip(e)); continue; }
+    if (!isDedupCandidate(e)) {
+      kept.push(strip(e));
+      continue;
+    }
     // Recherche sur toute la période de la charge (ou de l'échéance), indépendamment de la fenêtre affichée :
     // la décision d'exclure ne dépend pas du filtre de dates (les moitiés d'un mois s'additionnent au mois).
-    const matches = purchases.filter((p) => p.establishmentId === e.establishmentId && p.category === e.category
-      && p.date >= e.periodStart && p.date <= e.periodEnd && isPositive(p.amountHt));
-    if (!matches.length) { kept.push(strip(e)); continue; }
+    const matches = purchases.filter(
+      (p) =>
+        p.establishmentId === e.establishmentId &&
+        p.category === e.category &&
+        p.date >= e.periodStart &&
+        p.date <= e.periodEnd &&
+        isPositive(p.amountHt),
+    );
+    if (!matches.length) {
+      kept.push(strip(e));
+      continue;
+    }
     const supplier = normalizeSupplier(e.supplier);
-    const certain = matches.some((p) => Money.of(p.amountHt).equals(Money.of(e.amountHt)) && supplier !== "" && normalizeSupplier(p.supplier) === supplier);
+    const certain = matches.some(
+      (p) =>
+        Money.of(p.amountHt).equals(Money.of(e.amountHt)) &&
+        supplier !== "" &&
+        normalizeSupplier(p.supplier) === supplier,
+    );
     const excluded = e.decision !== "keep";
     const share = Money.of(e.amountHt).mul(prorataFactor({ from: e.periodStart, to: e.periodEnd }, period));
     const cur = flags.get(e.id);
@@ -86,8 +109,18 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
       for (const p of matches) cur.invoices.add(p.invoiceId);
     } else {
       flags.set(e.id, {
-        expenseId: e.id, establishmentId: e.establishmentId, category: e.category, confidence: "probable", invoiceIds: [], excluded, decision: e.decision,
-        amountHt: "0", reason: "", amount: share, certain, invoices: new Set(matches.map((p) => p.invoiceId)),
+        expenseId: e.id,
+        establishmentId: e.establishmentId,
+        category: e.category,
+        confidence: "probable",
+        invoiceIds: [],
+        excluded,
+        decision: e.decision,
+        amountHt: "0",
+        reason: "",
+        amount: share,
+        certain,
+        invoices: new Set(matches.map((p) => p.invoiceId)),
       });
     }
     if (!excluded) kept.push(strip(e));
@@ -96,11 +129,12 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
     const n = invoices.size;
     const confidence = certain ? "certain" : "probable";
     const what = `${n} facture(s) d'achat de la même catégorie sur la période de la charge`;
-    const reason = f.decision === "keep"
-      ? `Conservée par décision de l'utilisateur malgré ${what} (double comptage ${confidence === "certain" ? "certain" : "probable"}).`
-      : f.decision === "exclude"
-        ? `Exclue du résultat estimé (décision confirmée) : ${what}.`
-        : `Exclue du résultat estimé : ${what} (même montant HT et même fournisseur : ${confidence === "certain" ? "oui" : "non"}). La charge reste enregistrée ; confirmez s'il s'agit d'un autre achat.`;
+    const reason =
+      f.decision === "keep"
+        ? `Conservée par décision de l'utilisateur malgré ${what} (double comptage ${confidence === "certain" ? "certain" : "probable"}).`
+        : f.decision === "exclude"
+          ? `Exclue du résultat estimé (décision confirmée) : ${what}.`
+          : `Exclue du résultat estimé : ${what} (même montant HT et même fournisseur : ${confidence === "certain" ? "oui" : "non"}). La charge reste enregistrée ; confirmez s'il s'agit d'un autre achat.`;
     return { ...f, confidence, invoiceIds: [...invoices].sort(), amountHt: amount.toStorage(), reason };
   });
   return { kept, flags: out };
@@ -136,7 +170,8 @@ export interface PayrollOverlap {
 }
 
 /** Charge (ou échéance) saisie de la catégorie « salaires et cotisations ». */
-export const isPayrollCharge = (e: ExpenseInput) => (e.source === undefined || e.source === "expense") && e.category === "payroll";
+export const isPayrollCharge = (e: ExpenseInput) =>
+  (e.source === undefined || e.source === "expense") && e.category === "payroll";
 
 /**
  * L'estimation d'un établissement entre-t-elle dans le résultat, une fois retirés les jours remplacés par une charge saisie ?
@@ -149,7 +184,8 @@ const eur = (m: Money) => `${formatEUR(m)} HT`;
 const DAY_MS = 86_400_000;
 const isoDays = (from: string, to: string) => {
   const out: string[] = [];
-  for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
+  for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end; t += DAY_MS)
+    out.push(new Date(t).toISOString().slice(0, 10));
   return out;
 };
 /** Les 7 jours (lundi → dimanche) de la semaine d'un jour. */
@@ -184,7 +220,8 @@ export function detectPayrollOverlap(
     if (d.date < period.from || d.date > period.to) continue;
     byEst.set(d.establishmentId, [...(byEst.get(d.establishmentId) ?? []), d.date]);
   }
-  const datesOf = (e: ExpenseForDedup) => [...new Set((byEst.get(e.establishmentId) ?? []).filter((d) => d >= e.periodStart && d <= e.periodEnd))].sort();
+  const datesOf = (e: ExpenseForDedup) =>
+    [...new Set((byEst.get(e.establishmentId) ?? []).filter((d) => d >= e.periodStart && d <= e.periodEnd))].sort();
   const replaces = (e: ExpenseForDedup) => e.decision === null && e.status !== "forecast";
 
   // 1. Jours remplacés par une charge réelle (sans décision) : connus avant de savoir si l'estimation restante est injectée.
@@ -214,21 +251,37 @@ export function detectPayrollOverlap(
     if (c) return c;
     const replaced = replacedDays.get(est) ?? new Set<string>();
     c = new Set(realPeriods.get(est) ?? []);
-    if (isInjected(est)) for (const d of byEst.get(est) ?? []) if (!replaced.has(d)) for (const w of weekOf(d)) c.add(w);
+    if (isInjected(est))
+      for (const d of byEst.get(est) ?? []) if (!replaced.has(d)) for (const w of weekOf(d)) c.add(w);
     coverage.set(est, c);
     return c;
   };
 
   // 3. Traitement de chaque charge, dans l'ordre reçu.
-  const acc = new Map<string, Omit<PayrollOverlap, "amountHt" | "keptHt" | "reason" | "days"> & { amount: Money; keptAmount: Money; dates: Set<string> }>();
+  const acc = new Map<
+    string,
+    Omit<PayrollOverlap, "amountHt" | "keptHt" | "reason" | "days"> & {
+      amount: Money;
+      keptAmount: Money;
+      dates: Set<string>;
+    }
+  >();
   for (const e of charges) {
     const { supplier: _s, decision: _d, label: _l, ...plain } = e;
-    if (!isPayrollCharge(e)) { kept.push(plain); continue; }
+    if (!isPayrollCharge(e)) {
+      kept.push(plain);
+      continue;
+    }
     const dates = datesOf(e);
-    if (!dates.length) { kept.push(plain); continue; }
+    if (!dates.length) {
+      kept.push(plain);
+      continue;
+    }
     const estimateInjected = isInjected(e.establishmentId);
     const share = Money.of(e.amountHt).mul(prorataFactor({ from: e.periodStart, to: e.periodEnd }, period));
-    let keptShare = share, excluded = false, partial = false;
+    let keptShare = share,
+      excluded = false,
+      partial = false;
     const replaced = replaces(e);
     if (e.decision === "exclude" && estimateInjected) {
       excluded = true;
@@ -248,12 +301,22 @@ export function detectPayrollOverlap(
         let run: string[] = [];
         const flush = () => {
           if (!run.length) return;
-          const piece: ExpenseInput = { ...plain, periodStart: run[0]!, periodEnd: run.at(-1)!, amountHt: new D(e.amountHt).times(run.length).div(all.length).toFixed() };
+          const piece: ExpenseInput = {
+            ...plain,
+            periodStart: run[0]!,
+            periodEnd: run.at(-1)!,
+            amountHt: new D(e.amountHt).times(run.length).div(all.length).toFixed(),
+          };
           kept.push(piece);
-          keptShare = keptShare.add(Money.of(piece.amountHt).mul(prorataFactor({ from: piece.periodStart, to: piece.periodEnd }, period)));
+          keptShare = keptShare.add(
+            Money.of(piece.amountHt).mul(prorataFactor({ from: piece.periodStart, to: piece.periodEnd }, period)),
+          );
           run = [];
         };
-        for (const d of all) { if (covered.has(d)) flush(); else run.push(d); }
+        for (const d of all) {
+          if (covered.has(d)) flush();
+          else run.push(d);
+        }
         flush();
       }
     }
@@ -266,29 +329,55 @@ export function detectPayrollOverlap(
       cur.partial ||= partial;
       for (const d of dates) cur.dates.add(d);
     } else {
-      acc.set(e.id, { expenseId: e.id, establishmentId: e.establishmentId, label: e.label ?? null, from: dates[0]!, to: dates.at(-1)!, decision: e.decision, status: e.status, replaced, excluded, partial, estimateInjected, amount: share, keptAmount: keptShare, dates: new Set(dates) });
+      acc.set(e.id, {
+        expenseId: e.id,
+        establishmentId: e.establishmentId,
+        label: e.label ?? null,
+        from: dates[0]!,
+        to: dates.at(-1)!,
+        decision: e.decision,
+        status: e.status,
+        replaced,
+        excluded,
+        partial,
+        estimateInjected,
+        amount: share,
+        keptAmount: keptShare,
+        dates: new Set(dates),
+      });
     }
   }
   const overlaps: PayrollOverlap[] = [...acc.values()].map(({ amount, keptAmount, dates, ...o }) => {
     const sorted = [...dates].sort();
-    const from = sorted[0]!, to = sorted.at(-1)!;
+    const from = sorted[0]!,
+      to = sorted.at(-1)!;
     const name = `« ${o.label ?? "Salaires et cotisations"} » (${eur(amount)} sur la période)`;
     const span = `du ${ddmm(from)} au ${ddmm(to)}`;
-    const noEstimate = "aucune masse salariale chargée estimée n'est injectée pour cet établissement (coefficient de charges patronales non renseigné)";
-    const reason = o.decision === "keep"
-      ? `Charge ${name} ajoutée à la masse salariale estimée ${span} (décision de l'utilisateur : prime, cotisation ou autre élément hors heures).`
-      : o.decision === "exclude"
-        ? o.excluded
-          ? `Charge ${name} exclue du résultat estimé (décision confirmée) : la masse salariale estimée est retenue ${span}. La charge reste enregistrée.`
-          : `Charge ${name} comptée malgré la décision « exclure » : ${noEstimate}, rien ne la remplacerait.`
-        : o.status === "forecast"
-          ? o.partial
-            ? `Charge prévisionnelle ${name} exclue sur les semaines couvertes par des heures validées, pointées ou planifiées (${span}) ou par une charge réelle ; ${eur(keptAmount)} restent comptés pour les autres jours de sa période. La charge reste enregistrée.`
-            : !o.excluded
-              ? `Charge prévisionnelle ${name} comptée : ${noEstimate}.`
-              : `Charge prévisionnelle ${name} exclue : les heures validées, pointées ou planifiées ${span} (ou une charge réelle) priment sur une prévision sur toute sa période. La charge reste enregistrée.`
-          : `Masse salariale estimée remplacée par la charge ${name} ${span} : la charge saisie fait foi. Choisissez « S'ajoute à l'estimation » s'il s'agit d'un autre élément (prime, mutuelle, médecine du travail).`;
-    return { ...o, from, to, days: sorted.length, amountHt: amount.toStorage(), keptHt: keptAmount.toStorage(), reason };
+    const noEstimate =
+      "aucune masse salariale chargée estimée n'est injectée pour cet établissement (coefficient de charges patronales non renseigné)";
+    const reason =
+      o.decision === "keep"
+        ? `Charge ${name} ajoutée à la masse salariale estimée ${span} (décision de l'utilisateur : prime, cotisation ou autre élément hors heures).`
+        : o.decision === "exclude"
+          ? o.excluded
+            ? `Charge ${name} exclue du résultat estimé (décision confirmée) : la masse salariale estimée est retenue ${span}. La charge reste enregistrée.`
+            : `Charge ${name} comptée malgré la décision « exclure » : ${noEstimate}, rien ne la remplacerait.`
+          : o.status === "forecast"
+            ? o.partial
+              ? `Charge prévisionnelle ${name} exclue sur les semaines couvertes par des heures validées, pointées ou planifiées (${span}) ou par une charge réelle ; ${eur(keptAmount)} restent comptés pour les autres jours de sa période. La charge reste enregistrée.`
+              : !o.excluded
+                ? `Charge prévisionnelle ${name} comptée : ${noEstimate}.`
+                : `Charge prévisionnelle ${name} exclue : les heures validées, pointées ou planifiées ${span} (ou une charge réelle) priment sur une prévision sur toute sa période. La charge reste enregistrée.`
+            : `Masse salariale estimée remplacée par la charge ${name} ${span} : la charge saisie fait foi. Choisissez « S'ajoute à l'estimation » s'il s'agit d'un autre élément (prime, mutuelle, médecine du travail).`;
+    return {
+      ...o,
+      from,
+      to,
+      days: sorted.length,
+      amountHt: amount.toStorage(),
+      keptHt: keptAmount.toStorage(),
+      reason,
+    };
   });
   return { kept, overlaps, replacedDays };
 }

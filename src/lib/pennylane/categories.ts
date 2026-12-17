@@ -10,7 +10,12 @@
  */
 import { D, Money, allocate, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/finance";
 
-export interface PennylaneCategoryLink { id: string; label: string; weight: string | null; groupId: string | null }
+export interface PennylaneCategoryLink {
+  id: string;
+  label: string;
+  weight: string | null;
+  groupId: string | null;
+}
 
 /** Cible d'une catégorie Pennylane : un poste de charges ALTAIR, ou « ignorer » (encaissement, TVA, virement interne…). */
 export type CategoryTarget = ExpenseCategory | "ignore";
@@ -20,7 +25,8 @@ export const CATEGORY_TARGETS: { code: CategoryTarget; label: string }[] = [
 ];
 export const isCategoryTarget = (v: unknown): v is CategoryTarget => CATEGORY_TARGETS.some((t) => t.code === v);
 
-const text = (v: unknown, max = 200) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null);
+const text = (v: unknown, max = 200) =>
+  typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null;
 
 /** Lecture tolérante d'une liste de catégories (items d'un endpoint ou tableau embarqué). */
 export function parseCategoryLinks(items: unknown): PennylaneCategoryLink[] {
@@ -33,7 +39,14 @@ export function parseCategoryLinks(items: unknown): PennylaneCategoryLink[] {
     const label = text(r.label ?? r.name);
     if (!id || !label) continue;
     let weight = text(r.weight, 30);
-    if (weight !== null) { try { const w = new D(weight.replace(",", ".")); weight = w.isNegative() ? null : w.toString(); } catch { weight = null; } }
+    if (weight !== null) {
+      try {
+        const w = new D(weight.replace(",", "."));
+        weight = w.isNegative() ? null : w.toString();
+      } catch {
+        weight = null;
+      }
+    }
     const g = r.category_group as Record<string, unknown> | undefined;
     out.push({ id, label, weight, groupId: g && typeof g === "object" ? text(g.id, 60) : null });
   }
@@ -47,32 +60,63 @@ export function embeddedCategories(raw: Record<string, unknown>): PennylaneCateg
 
 /** Clé de rapprochement d'un libellé : minuscules, sans accents ni ponctuation. */
 export function categoryKey(label: string): string {
-  return label.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return label
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 /** « Non catégorisé » ou équivalent : jamais rangé automatiquement, toujours signalé. */
 export function isUncategorized(label: string): boolean {
-  return /^(non categorise|a categoriser|sans categorie|uncategori[sz]ed|divers a classer|attente)/.test(categoryKey(label));
+  return /^(non categorise|a categoriser|sans categorie|uncategori[sz]ed|divers a classer|attente)/.test(
+    categoryKey(label),
+  );
 }
 
 /** Règles de correspondance par nom (premier motif trouvé), à partir des catégories courantes en restauration. */
 const RULES: { re: RegExp; target: CategoryTarget }[] = [
   { re: /\b(boisson|beverage|vin|vins|biere|alcool|spiritueux|cave|soft|cafe the)\b/, target: "beverage" },
-  { re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|primeur)/, target: "food" },
-  { re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interim|mutuelle|prevoyance|retraite)\b/, target: "payroll" },
+  {
+    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|primeur)/,
+    target: "food",
+  },
+  {
+    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interim|mutuelle|prevoyance|retraite)\b/,
+    target: "payroll",
+  },
   { re: /\b(loyer|loyers|bail|charges locatives|copropriete)\b/, target: "rent" },
   { re: /\b(energie|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
   { re: /\b(assurance|assurances)\b/, target: "insurance" },
-  { re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecom|telephone|internet|saas|informatique|licence)\b/, target: "telecom_software" },
-  { re: /\b(maintenance|entretien|reparation|nettoyage|menage|petit materiel|consommable|consommables|blanchisserie|hygiene)\b/, target: "cleaning_maintenance" },
-  { re: /\b(comptable|comptabilite|expert comptable|juridique|avocat|honoraire|honoraires|prestataire|prestataires|conseil|notaire)\b/, target: "fees" },
-  { re: /\b(uber ?eats|deliveroo|just ?eat|thefork|the fork|lafourchette|zenchef|opentable|plateforme|plateformes|livraison commission)\b/, target: "platform_commissions" },
-  { re: /\b(franchise|franchiseur|redevance|redevances|royalties|royalty|droit d entree)\b/, target: "franchise_royalties" },
+  {
+    re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecom|telephone|internet|saas|informatique|licence)\b/,
+    target: "telecom_software",
+  },
+  {
+    re: /\b(maintenance|entretien|reparation|nettoyage|menage|petit materiel|consommable|consommables|blanchisserie|hygiene)\b/,
+    target: "cleaning_maintenance",
+  },
+  {
+    re: /\b(comptable|comptabilite|expert comptable|juridique|avocat|honoraire|honoraires|prestataire|prestataires|conseil|notaire)\b/,
+    target: "fees",
+  },
+  {
+    re: /\b(uber ?eats|deliveroo|just ?eat|thefork|the fork|lafourchette|zenchef|opentable|plateforme|plateformes|livraison commission)\b/,
+    target: "platform_commissions",
+  },
+  {
+    re: /\b(franchise|franchiseur|redevance|redevances|royalties|royalty|droit d entree)\b/,
+    target: "franchise_royalties",
+  },
   { re: /\b(frais bancaires|banque|commission|commissions|tpe|terminal de paiement|agios)\b/, target: "bank_fees" },
   { re: /\b(marketing|publicite|communication|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
   { re: /\b(impot|impots|taxe|taxes|cfe|cvae)\b/, target: "taxes" },
   { re: /\b(amende|amendes|penalite|penalites|divers|autre|autres)\b/, target: "other" },
-  { re: /\b(vente|ventes|chiffre d affaires|encaissement|recette|recettes|tva|virement interne|apport|emprunt|remboursement|capital|dividende|caisse)\b/, target: "ignore" },
+  {
+    re: /\b(vente|ventes|chiffre d affaires|encaissement|recette|recettes|tva|virement interne|apport|emprunt|remboursement|capital|dividende|caisse)\b/,
+    target: "ignore",
+  },
 ];
 
 /** Poste ALTAIR proposé pour un libellé Pennylane ; null si aucun motif ne correspond (à ranger à la main). */
@@ -84,7 +128,15 @@ export function suggestTarget(label: string): CategoryTarget | null {
 
 /** Montant HT d'une facture fournisseur Pennylane (champs v2 tolérants) ; null si introuvable (jamais le TTC à la place). */
 export function supplierInvoiceHt(raw: Record<string, unknown>): string | null {
-  const read = (k: string) => { const v = raw[k]; if (typeof v !== "string" && typeof v !== "number") return null; try { return Money.of(String(v)); } catch { return null; } };
+  const read = (k: string) => {
+    const v = raw[k];
+    if (typeof v !== "string" && typeof v !== "number") return null;
+    try {
+      return Money.of(String(v));
+    } catch {
+      return null;
+    }
+  };
   const before = read("currency_amount_before_tax") ?? read("amount_before_tax") ?? read("amount_without_tax");
   if (before) return before.toFixed();
   const total = read("amount") ?? read("currency_amount");
@@ -92,22 +144,43 @@ export function supplierInvoiceHt(raw: Record<string, unknown>): string | null {
   return total && tax ? total.sub(tax).toFixed() : null;
 }
 
-export interface CategorizedPart { target: CategoryTarget; amountHt: Money; label: string }
-export interface UncategorizedPart { amountHt: Money; label: string; reason: "uncategorized" | "unmapped" | "no_category" }
+export interface CategorizedPart {
+  target: CategoryTarget;
+  amountHt: Money;
+  label: string;
+}
+export interface UncategorizedPart {
+  amountHt: Money;
+  label: string;
+  reason: "uncategorized" | "unmapped" | "no_category";
+}
 
 /**
  * Ventile le HT d'une pièce entre ses catégories au prorata des poids (plus fort reste, au centime). Poids absents :
  * parts égales. Une catégorie « Non catégorisé », sans correspondance, ou une pièce sans catégorie part en « à ranger ».
  */
-export function splitByCategories(amountHt: Money, links: readonly PennylaneCategoryLink[], mapping: ReadonlyMap<string, CategoryTarget | null>): { parts: CategorizedPart[]; unsorted: UncategorizedPart[] } {
+export function splitByCategories(
+  amountHt: Money,
+  links: readonly PennylaneCategoryLink[],
+  mapping: ReadonlyMap<string, CategoryTarget | null>,
+): { parts: CategorizedPart[]; unsorted: UncategorizedPart[] } {
   if (!links.length) return { parts: [], unsorted: [{ amountHt, label: "Aucune catégorie", reason: "no_category" }] };
   const weights = links.map((l) => (l.weight ? new D(l.weight) : new D(1)));
-  const shares = weights.some((w) => !w.isZero()) ? allocate(amountHt, weights) : allocate(amountHt, links.map(() => 1));
-  const parts: CategorizedPart[] = [], unsorted: UncategorizedPart[] = [];
+  const shares = weights.some((w) => !w.isZero())
+    ? allocate(amountHt, weights)
+    : allocate(
+        amountHt,
+        links.map(() => 1),
+      );
+  const parts: CategorizedPart[] = [],
+    unsorted: UncategorizedPart[] = [];
   links.forEach((l, i) => {
     const share = shares[i]!;
     if (share.isZero()) return;
-    if (isUncategorized(l.label)) { unsorted.push({ amountHt: share, label: l.label, reason: "uncategorized" }); return; }
+    if (isUncategorized(l.label)) {
+      unsorted.push({ amountHt: share, label: l.label, reason: "uncategorized" });
+      return;
+    }
     const key = categoryKey(l.label);
     const target = mapping.has(key) ? mapping.get(key)! : suggestTarget(l.label);
     if (!target) unsorted.push({ amountHt: share, label: l.label, reason: "unmapped" });
@@ -163,7 +236,8 @@ export interface AltairPurchaseDoc {
 }
 
 export const SPREAD_MONTHS = [1, 3, 6, 12] as const;
-export const spreadLabel = (m: number) => (m === 1 ? "Mois de la facture" : m === 3 ? "Trimestre (3 mois)" : m === 6 ? "Semestre (6 mois)" : "Année (12 mois)");
+export const spreadLabel = (m: number) =>
+  m === 1 ? "Mois de la facture" : m === 3 ? "Trimestre (3 mois)" : m === 6 ? "Semestre (6 mois)" : "Année (12 mois)";
 
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 const addMonths = (first: string, n: number) => {
@@ -177,26 +251,53 @@ const monthOf = (d: string) => {
   return { periodStart: `${d.slice(0, 7)}-01`, periodEnd: `${d.slice(0, 7)}-${String(last).padStart(2, "0")}` };
 };
 
-export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored"; matchedInvoiceId?: string;
+export interface PennylaneSkipped {
+  recordId: string;
+  establishmentId: string;
+  date: string;
+  amountHt: string;
+  label: string;
+  reason:
+    "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored";
+  matchedInvoiceId?: string;
   /** Dernier jour que la pièce aurait couvert une fois étalée (NEW-003) : le signalement vaut pour chacun de ces mois. */
   until?: string;
   supplier?: string | null;
   /** Relevé mensuel (NEW-006) : factures d'achat ALTAIR (livraisons) qu'il récapitule. */
   statementOf?: string[];
   /** Décision « même pièce » devenue caduque (une livraison couverte a disparu d'ALTAIR) : la pièce est de nouveau à trancher. */
-  staleDecision?: boolean }
+  staleDecision?: boolean;
+}
 
-const normRef = (v: string | null | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
+const normRef = (v: string | null | undefined) =>
+  (v ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .replace(/^0+/, "");
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
-const normName = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(LEGAL, " ").replace(/\s+/g, " ").trim();
-const sameSupplier = (a: string | null, b: string | null) => { const x = normName(a), y = normName(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))); };
-const dayGap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
+const normName = (v: string | null | undefined) =>
+  (v ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(LEGAL, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const sameSupplier = (a: string | null, b: string | null) => {
+  const x = normName(a),
+    y = normName(b);
+  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
+};
+const dayGap = (a: string, b: string) =>
+  Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 /** Montants signés (un avoir ne correspond jamais à une facture du même montant). */
 const sameAmount = (a: string | null, b: string) => a !== null && new D(a).minus(new D(b)).abs().lte("0.01");
 /** Montant proche : écart d'au plus 1 € ou 2 %, même signe. */
 const closeAmount = (a: string | null, b: string) => {
   if (a === null) return false;
-  const x = new D(a), y = new D(b);
+  const x = new D(a),
+    y = new D(b);
   if (x.isNegative() !== y.isNegative()) return false;
   const tol = D.max(new D(1), y.abs().times("0.02"));
   return x.minus(y).abs().lte(tol);
@@ -204,13 +305,17 @@ const closeAmount = (a: string | null, b: string) => {
 
 /** Montant à `pct` près (même signe), pour reconnaître un relevé dont la somme des livraisons est proche. */
 const closeAmountPct = (a: string, b: string, pct: string) => {
-  const x = new D(a), y = new D(b);
+  const x = new D(a),
+    y = new D(b);
   return x.isNegative() === y.isNegative() && !y.isZero() && x.minus(y).abs().lte(y.abs().times(pct));
 };
 
 /** Avoir Pennylane : HT signé négativement pour le rapprochement (champs v2 tolérants). */
 export function signedSupplierHt(raw: Record<string, unknown>, ht: string): string {
-  const flag = raw.is_credit_note === true || raw.credit_note === true || /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
+  const flag =
+    raw.is_credit_note === true ||
+    raw.credit_note === true ||
+    /credit/i.test(String(raw.document_type ?? raw.invoice_type ?? raw.type ?? ""));
   const v = new D(ht);
   return flag && v.isPositive() ? v.negated().toFixed(2) : ht;
 }
@@ -218,11 +323,27 @@ export function signedSupplierHt(raw: Record<string, unknown>, ht: string): stri
 type InvRef = { establishmentId: string; date: string; number: string | null; thirdParty: string | null };
 function matchByNumber(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]) {
   const ref = normRef(inv.number);
-  return ref.length < 3 ? null : docs.find((d) => d.establishmentId === inv.establishmentId && normRef(d.number) === ref && (sameSupplier(d.supplier, inv.thirdParty) || sameAmount(d.totalHt, ht))) ?? null;
+  return ref.length < 3
+    ? null
+    : (docs.find(
+        (d) =>
+          d.establishmentId === inv.establishmentId &&
+          normRef(d.number) === ref &&
+          (sameSupplier(d.supplier, inv.thirdParty) || sameAmount(d.totalHt, ht)),
+      ) ?? null);
 }
 function matchByAmount(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]) {
-  return docs.filter((d) => d.establishmentId === inv.establishmentId && sameSupplier(d.supplier, inv.thirdParty) && sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 3)
-    .sort((a, b) => dayGap(a.date, inv.date) - dayGap(b.date, inv.date))[0] ?? null;
+  return (
+    docs
+      .filter(
+        (d) =>
+          d.establishmentId === inv.establishmentId &&
+          sameSupplier(d.supplier, inv.thirdParty) &&
+          sameAmount(d.totalHt, ht) &&
+          dayGap(d.date, inv.date) <= 3,
+      )
+      .sort((a, b) => dayGap(a.date, inv.date) - dayGap(b.date, inv.date))[0] ?? null
+  );
 }
 
 /**
@@ -232,28 +353,57 @@ function matchByAmount(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc
  * de fournisseurs différents qui se croisent) ou un montant seul à plusieurs jours ne suffisent plus. La pièce n'est pas
  * comptée tant que ce n'est pas tranché (décision gardée par pièce) : un achat compté deux fois doublerait la consommation.
  */
-export function nearAltairPurchase(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]): AltairPurchaseDoc | null {
+export function nearAltairPurchase(
+  inv: InvRef,
+  ht: string,
+  docs: readonly AltairPurchaseDoc[],
+): AltairPurchaseDoc | null {
   const ref = normRef(inv.number);
   const mine = docs.filter((d) => d.establishmentId === inv.establishmentId);
-  const byDate = (xs: AltairPurchaseDoc[]) => xs.sort((a, b) => dayGap(a.date, inv.date) - dayGap(b.date, inv.date))[0] ?? null;
-  return byDate(mine.filter((d) => ref.length >= 3 && normRef(d.number) === ref && (sameSupplier(d.supplier, inv.thirdParty) || closeAmount(d.totalHt, ht))))
-    ?? byDate(mine.filter((d) => sameSupplier(d.supplier, inv.thirdParty) && closeAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 5))
-    ?? byDate(mine.filter((d) => sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 1));
+  const byDate = (xs: AltairPurchaseDoc[]) =>
+    xs.sort((a, b) => dayGap(a.date, inv.date) - dayGap(b.date, inv.date))[0] ?? null;
+  return (
+    byDate(
+      mine.filter(
+        (d) =>
+          ref.length >= 3 &&
+          normRef(d.number) === ref &&
+          (sameSupplier(d.supplier, inv.thirdParty) || closeAmount(d.totalHt, ht)),
+      ),
+    ) ??
+    byDate(
+      mine.filter(
+        (d) => sameSupplier(d.supplier, inv.thirdParty) && closeAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 5,
+      ),
+    ) ??
+    byDate(mine.filter((d) => sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 1))
+  );
 }
 
 /**
  * Jumelles de toutes les pièces, une facture ALTAIR au plus par pièce Pennylane (et inversement) : d'abord les numéros
  * communs, puis fournisseur + montant. Une facture ALTAIR déjà prise n'écarte pas une seconde pièce Pennylane.
  */
-export function pairAltairPurchases(invs: readonly (InvRef & { id: string; signedHt: string; exclude?: string | null })[], docs: readonly AltairPurchaseDoc[]): Map<string, AltairPurchaseDoc> {
-  const used = new Set<string>(), out = new Map<string, AltairPurchaseDoc>();
+export function pairAltairPurchases(
+  invs: readonly (InvRef & { id: string; signedHt: string; exclude?: string | null })[],
+  docs: readonly AltairPurchaseDoc[],
+): Map<string, AltairPurchaseDoc> {
+  const used = new Set<string>(),
+    out = new Map<string, AltairPurchaseDoc>();
   const idx = new DocIndex(docs);
   const passes = [(inv: InvRef) => idx.ref(inv), (inv: InvRef) => idx.around(inv, 3)] as const;
   [matchByNumber, matchByAmount].forEach((pass, k) => {
     for (const inv of invs) {
       if (out.has(inv.id)) continue;
-      const d = pass(inv, inv.signedHt, passes[k]!(inv).filter((x) => !used.has(x.invoiceId) && x.invoiceId !== inv.exclude));
-      if (d) { out.set(inv.id, d); used.add(d.invoiceId); }
+      const d = pass(
+        inv,
+        inv.signedHt,
+        passes[k]!(inv).filter((x) => !used.has(x.invoiceId) && x.invoiceId !== inv.exclude),
+      );
+      if (d) {
+        out.set(inv.id, d);
+        used.add(d.invoiceId);
+      }
     }
   });
   return out;
@@ -270,34 +420,53 @@ class DocIndex {
   constructor(docs: readonly AltairPurchaseDoc[]) {
     for (const d of docs) {
       const ref = normRef(d.number);
-      if (ref.length >= 3) { const k = `${d.establishmentId}|${ref}`; const xs = this.byRef.get(k); if (xs) xs.push(d); else this.byRef.set(k, [d]); }
-      const xs = this.byEst.get(d.establishmentId); const e = { t: Date.parse(`${d.date}T00:00:00Z`), d };
-      if (xs) xs.push(e); else this.byEst.set(d.establishmentId, [e]);
+      if (ref.length >= 3) {
+        const k = `${d.establishmentId}|${ref}`;
+        const xs = this.byRef.get(k);
+        if (xs) xs.push(d);
+        else this.byRef.set(k, [d]);
+      }
+      const xs = this.byEst.get(d.establishmentId);
+      const e = { t: Date.parse(`${d.date}T00:00:00Z`), d };
+      if (xs) xs.push(e);
+      else this.byEst.set(d.establishmentId, [e]);
     }
     for (const xs of this.byEst.values()) xs.sort((a, b) => a.t - b.t);
   }
   ref(inv: InvRef): AltairPurchaseDoc[] {
     const ref = normRef(inv.number);
-    return ref.length >= 3 ? this.byRef.get(`${inv.establishmentId}|${ref}`) ?? [] : [];
+    return ref.length >= 3 ? (this.byRef.get(`${inv.establishmentId}|${ref}`) ?? []) : [];
   }
   around(inv: InvRef, days: number): AltairPurchaseDoc[] {
     const xs = this.byEst.get(inv.establishmentId);
     if (!xs) return [];
-    const t = Date.parse(`${inv.date}T00:00:00Z`), lo = t - days * 86_400_000, hi = t + days * 86_400_000;
-    let a = 0, b = xs.length;
-    while (a < b) { const m = (a + b) >> 1; if (xs[m]!.t < lo) a = m + 1; else b = m; }
+    const t = Date.parse(`${inv.date}T00:00:00Z`),
+      lo = t - days * 86_400_000,
+      hi = t + days * 86_400_000;
+    let a = 0,
+      b = xs.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (xs[m]!.t < lo) a = m + 1;
+      else b = m;
+    }
     const out: AltairPurchaseDoc[] = [];
     for (let i = a; i < xs.length && xs[i]!.t <= hi; i++) out.push(xs[i]!.d);
     return out;
   }
   /** Candidats d'une quasi-jumelle : même numéro (toute date) ou à 5 jours près. */
-  nearCandidates(inv: InvRef): AltairPurchaseDoc[] { return [...new Set([...this.ref(inv), ...this.around(inv, 5)])]; }
+  nearCandidates(inv: InvRef): AltairPurchaseDoc[] {
+    return [...new Set([...this.ref(inv), ...this.around(inv, 5)])];
+  }
 }
 
 /** Décision gardée sur une quasi-jumelle (NEW-002), par pièce Pennylane. */
-export interface MatchDecision { purchaseInvoiceId: string; decision: "same" | "distinct";
+export interface MatchDecision {
+  purchaseInvoiceId: string;
+  decision: "same" | "distinct";
   /** Relevé mensuel tranché « même pièce » : toutes les factures ALTAIR qu'il couvre (NEW-006). */
-  coveredInvoiceIds?: readonly string[] | null }
+  coveredInvoiceIds?: readonly string[] | null;
+}
 
 /**
  * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR.
@@ -319,8 +488,15 @@ export function pennylaneChargeLines(input: {
   /** Décisions « même pièce / distincte » par pièce Pennylane (NEW-002). */
   decisions?: ReadonlyMap<string, MatchDecision>;
 }): { lines: PennylaneChargeLine[]; purchases: PennylanePurchase[]; skipped: PennylaneSkipped[] } {
-  const lines: PennylaneChargeLine[] = [], purchases: PennylanePurchase[] = [], skipped: PennylaneSkipped[] = [];
-  const signed = new Map(input.invoices.map((inv) => { const ht = supplierInvoiceHt(inv.raw); return [inv.id, ht ? signedSupplierHt(inv.raw, ht) : null] as const; }));
+  const lines: PennylaneChargeLine[] = [],
+    purchases: PennylanePurchase[] = [],
+    skipped: PennylaneSkipped[] = [];
+  const signed = new Map(
+    input.invoices.map((inv) => {
+      const ht = supplierInvoiceHt(inv.raw);
+      return [inv.id, ht ? signedSupplierHt(inv.raw, ht) : null] as const;
+    }),
+  );
   // Décisions « même pièce » : la jumelle est imposée (facture ALTAIR encore présente, même établissement).
   const docById = new Map(input.altairPurchases.map((d) => [d.invoiceId, d]));
   const forced = new Map<string, AltairPurchaseDoc>();
@@ -333,8 +509,11 @@ export function pennylaneChargeLines(input: {
   for (const inv of input.invoices) {
     const dec = input.decisions?.get(inv.id);
     if (dec?.decision !== "same") continue;
-    const ids = dec.coveredInvoiceIds?.length ? [...new Set(dec.coveredInvoiceIds.map((x) => x.toLowerCase()))] : [dec.purchaseInvoiceId.toLowerCase()];
-    const usable = (d: AltairPurchaseDoc | undefined): d is AltairPurchaseDoc => !!d && d.establishmentId === inv.establishmentId && !forcedDocs.has(d.invoiceId);
+    const ids = dec.coveredInvoiceIds?.length
+      ? [...new Set(dec.coveredInvoiceIds.map((x) => x.toLowerCase()))]
+      : [dec.purchaseInvoiceId.toLowerCase()];
+    const usable = (d: AltairPurchaseDoc | undefined): d is AltairPurchaseDoc =>
+      !!d && d.establishmentId === inv.establishmentId && !forcedDocs.has(d.invoiceId);
     const docs = ids.map((id) => docById.get(id));
     if (docs.every(usable)) {
       for (const d of docs) forcedDocs.add(d.invoiceId);
@@ -349,10 +528,16 @@ export function pennylaneChargeLines(input: {
       staleStatements.set(inv.id, remaining);
     }
   }
-  const distinctOf = (id: string) => (input.decisions?.get(id)?.decision === "distinct" ? input.decisions.get(id)!.purchaseInvoiceId : null);
+  const distinctOf = (id: string) =>
+    input.decisions?.get(id)?.decision === "distinct" ? input.decisions.get(id)!.purchaseInvoiceId : null;
   const twins = new Map(forced);
-  for (const [k, v] of pairAltairPurchases(input.invoices.filter((i) => !forced.has(i.id) && signed.get(i.id) && i.categories !== null).map((i) => ({ ...i, signedHt: signed.get(i.id)!, exclude: distinctOf(i.id) })),
-    input.altairPurchases.filter((d) => !forcedDocs.has(d.invoiceId)))) twins.set(k, v);
+  for (const [k, v] of pairAltairPurchases(
+    input.invoices
+      .filter((i) => !forced.has(i.id) && signed.get(i.id) && i.categories !== null)
+      .map((i) => ({ ...i, signedHt: signed.get(i.id)!, exclude: distinctOf(i.id) })),
+    input.altairPurchases.filter((d) => !forcedDocs.has(d.invoiceId)),
+  ))
+    twins.set(k, v);
   const paired = new Set([...twins.values()].map((d) => d.invoiceId).concat([...forcedDocs]));
   // Quasi-jumelles une pour une : une facture ALTAIR ne met « à confirmer » qu'une seule pièce Pennylane.
   const nearPool = new DocIndex(input.altairPurchases.filter((d) => !paired.has(d.invoiceId)));
@@ -364,17 +549,28 @@ export function pennylaneChargeLines(input: {
   // Bornes par établissement : relevés reconnus ou tranchés (et pièces tranchées « distinctes »), puis pièces positives lisibles.
   const statements = new Map<string, { supplier: string | null; date: string }[]>();
   const positives = new Map<string, { supplier: string | null; date: string }[]>();
-  const pushBound = (m: typeof statements, inv: PennylaneInvoiceInput) => { const l = m.get(inv.establishmentId) ?? []; l.push({ supplier: inv.thirdParty, date: inv.date }); m.set(inv.establishmentId, l); };
+  const pushBound = (m: typeof statements, inv: PennylaneInvoiceInput) => {
+    const l = m.get(inv.establishmentId) ?? [];
+    l.push({ supplier: inv.thirdParty, date: inv.date });
+    m.set(inv.establishmentId, l);
+  };
   const latestBefore = (m: typeof statements, inv: PennylaneInvoiceInput) => {
     let best: string | null = null;
-    for (const s of m.get(inv.establishmentId) ?? []) if (s.date < inv.date && (!best || s.date > best) && sameSupplier(s.supplier, inv.thirdParty)) best = s.date;
+    for (const s of m.get(inv.establishmentId) ?? [])
+      if (s.date < inv.date && (!best || s.date > best) && sameSupplier(s.supplier, inv.thirdParty)) best = s.date;
     return best;
   };
   for (const inv of ordered) {
     const ht = supplierInvoiceHt(inv.raw);
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
-    if (!ht) { skipped.push({ ...base, amountHt: "0", label: inv.number ?? "Facture", reason: "no_ht" }); continue; }
-    if (inv.categories === null) { skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" }); continue; }
+    if (!ht) {
+      skipped.push({ ...base, amountHt: "0", label: inv.number ?? "Facture", reason: "no_ht" });
+      continue;
+    }
+    if (inv.categories === null) {
+      skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" });
+      continue;
+    }
     // Montant signé : un avoir (drapeau Pennylane) diminue le coût, il n'est jamais compté en charge positive (NEW-005).
     const amount = signed.get(inv.id)!;
     if (new D(amount).isPositive()) pushBound(positives, inv);
@@ -385,29 +581,66 @@ export function pennylaneChargeLines(input: {
     const statement = forcedStatements.get(inv.id);
     if (statement) {
       pushBound(statements, inv);
-      skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "altair_purchases", until, supplier: inv.thirdParty,
-        matchedInvoiceId: statement[0]!.invoiceId, statementOf: statement.map((d) => d.invoiceId) });
+      skipped.push({
+        ...base,
+        amountHt: amount,
+        label: `Relevé ${inv.number ?? ""}`.trim(),
+        reason: "altair_purchases",
+        until,
+        supplier: inv.thirdParty,
+        matchedInvoiceId: statement[0]!.invoiceId,
+        statementOf: statement.map((d) => d.invoiceId),
+      });
       continue;
     }
     const stale = staleStatements.get(inv.id);
     if (stale) {
       pushBound(statements, inv);
-      skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "to_confirm", until, supplier: inv.thirdParty,
-        matchedInvoiceId: stale[0]!.invoiceId, statementOf: stale.map((d) => d.invoiceId), staleDecision: true });
+      skipped.push({
+        ...base,
+        amountHt: amount,
+        label: `Relevé ${inv.number ?? ""}`.trim(),
+        reason: "to_confirm",
+        until,
+        supplier: inv.thirdParty,
+        matchedInvoiceId: stale[0]!.invoiceId,
+        statementOf: stale.map((d) => d.invoiceId),
+        staleDecision: true,
+      });
       continue;
     }
     const twin = twins.get(inv.id);
     if (twin) {
-      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", until, supplier: inv.thirdParty, matchedInvoiceId: twin.invoiceId });
+      skipped.push({
+        ...base,
+        amountHt: amount,
+        label: inv.number ?? "Facture",
+        reason: "altair_purchases",
+        until,
+        supplier: inv.thirdParty,
+        matchedInvoiceId: twin.invoiceId,
+      });
       continue;
     }
     const excluded = distinctOf(inv.id);
     // Une pièce tranchée « distincte » borne la fenêtre du relevé suivant comme un relevé (elle a été vue et décidée).
     if (excluded) pushBound(statements, inv);
-    const near = nearAltairPurchase(inv, amount, nearPool.nearCandidates(inv).filter((d) => !nearUsed.has(d.invoiceId) && d.invoiceId !== excluded));
+    const near = nearAltairPurchase(
+      inv,
+      amount,
+      nearPool.nearCandidates(inv).filter((d) => !nearUsed.has(d.invoiceId) && d.invoiceId !== excluded),
+    );
     if (near) {
       nearUsed.add(near.invoiceId);
-      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", until, supplier: inv.thirdParty, matchedInvoiceId: near.invoiceId });
+      skipped.push({
+        ...base,
+        amountHt: amount,
+        label: inv.number ?? "Facture",
+        reason: "to_confirm",
+        until,
+        supplier: inv.thirdParty,
+        matchedInvoiceId: near.invoiceId,
+      });
       continue;
     }
     // Relevé mensuel (NEW-006) : une pièce Pennylane d'un fournisseur qui récapitule des livraisons déjà saisies une à une
@@ -417,8 +650,16 @@ export function pennylaneChargeLines(input: {
     // Une décision « pièce distincte » sur la pièce l'emporte toujours.
     if (!excluded) {
       const t = Date.parse(`${inv.date}T00:00:00Z`);
-      const window = nearPool.around(inv, 35).filter((d) => !nearUsed.has(d.invoiceId) && !statementUsed.has(d.invoiceId) && d.totalHt !== null
-        && Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 && sameSupplier(d.supplier, inv.thirdParty))
+      const window = nearPool
+        .around(inv, 35)
+        .filter(
+          (d) =>
+            !nearUsed.has(d.invoiceId) &&
+            !statementUsed.has(d.invoiceId) &&
+            d.totalHt !== null &&
+            Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 &&
+            sameSupplier(d.supplier, inv.thirdParty),
+        )
         .sort((a, b) => a.date.localeCompare(b.date) || a.invoiceId.localeCompare(b.invoiceId));
       const matches = (ds: AltairPurchaseDoc[]) => {
         if (ds.length < 2) return false;
@@ -432,33 +673,74 @@ export function pennylaneChargeLines(input: {
       // Pièces positives du fournisseur dans la fenêtre, de la plus récente à la plus ancienne : une facture ordinaire
       // postérieure au vrai relevé précédent ne masque pas la borne de celui-ci.
       const lo = window[0]?.date ?? inv.date;
-      const plain = (positives.get(inv.establishmentId) ?? []).filter((s) => s.date < inv.date && s.date >= lo && sameSupplier(s.supplier, inv.thirdParty))
-        .map((s) => s.date).sort().reverse().slice(0, 5);
+      const plain = (positives.get(inv.establishmentId) ?? [])
+        .filter((s) => s.date < inv.date && s.date >= lo && sameSupplier(s.supplier, inv.thirdParty))
+        .map((s) => s.date)
+        .sort()
+        .reverse()
+        .slice(0, 5);
       const deliveries = [after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null;
       if (deliveries) {
         for (const d of deliveries) statementUsed.add(d.invoiceId);
         pushBound(statements, inv);
-        skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "to_confirm", until, supplier: inv.thirdParty,
-          matchedInvoiceId: deliveries[0]!.invoiceId, statementOf: deliveries.map((d) => d.invoiceId) });
+        skipped.push({
+          ...base,
+          amountHt: amount,
+          label: `Relevé ${inv.number ?? ""}`.trim(),
+          reason: "to_confirm",
+          until,
+          supplier: inv.thirdParty,
+          matchedInvoiceId: deliveries[0]!.invoiceId,
+          statementOf: deliveries.map((d) => d.invoiceId),
+        });
         continue;
       }
     }
     const { parts, unsorted } = splitByCategories(Money.of(amount), inv.categories, input.mapping);
-    for (const u of unsorted) skipped.push({ ...base, amountHt: u.amountHt.toFixed(), label: u.label, reason: u.reason });
+    for (const u of unsorted)
+      skipped.push({ ...base, amountHt: u.amountHt.toFixed(), label: u.label, reason: u.reason });
     for (const p of parts) {
       const amountHt = p.amountHt.toFixed();
-      if (p.target === "ignore") { skipped.push({ ...base, amountHt, label: p.label, reason: "ignored" }); continue; }
-      if (p.target === "payroll") { skipped.push({ ...base, amountHt, label: p.label, reason: "payroll" }); continue; }
+      if (p.target === "ignore") {
+        skipped.push({ ...base, amountHt, label: p.label, reason: "ignored" });
+        continue;
+      }
+      if (p.target === "payroll") {
+        skipped.push({ ...base, amountHt, label: p.label, reason: "payroll" });
+        continue;
+      }
       if (p.target === "food" || p.target === "beverage") {
-        purchases.push({ invoiceId: `pennylane:${inv.id}:${p.target}`, establishmentId: inv.establishmentId, category: p.target, date: inv.date, amountHt, supplier: inv.thirdParty });
+        purchases.push({
+          invoiceId: `pennylane:${inv.id}:${p.target}`,
+          establishmentId: inv.establishmentId,
+          category: p.target,
+          date: inv.date,
+          amountHt,
+          supplier: inv.thirdParty,
+        });
         continue;
       }
       const months = input.spreads?.get(categoryKey(p.label)) ?? 1;
-      const shares = months > 1 ? allocate(p.amountHt, Array.from({ length: months }, () => 1)) : [p.amountHt];
+      const shares =
+        months > 1
+          ? allocate(
+              p.amountHt,
+              Array.from({ length: months }, () => 1),
+            )
+          : [p.amountHt];
       shares.forEach((share, i) => {
         const first = addMonths(monthStart(inv.date), i);
-        lines.push({ id: months > 1 ? `pennylane:${inv.id}:${p.target}:${i + 1}` : `pennylane:${inv.id}:${p.target}`, recordId: inv.id, establishmentId: inv.establishmentId,
-          category: p.target as ExpenseCategory, date: inv.date, ...monthOf(first), amountHt: share.toFixed(), label: months > 1 ? `${p.label} (${i + 1}/${months})` : p.label, supplier: inv.thirdParty });
+        lines.push({
+          id: months > 1 ? `pennylane:${inv.id}:${p.target}:${i + 1}` : `pennylane:${inv.id}:${p.target}`,
+          recordId: inv.id,
+          establishmentId: inv.establishmentId,
+          category: p.target as ExpenseCategory,
+          date: inv.date,
+          ...monthOf(first),
+          amountHt: share.toFixed(),
+          label: months > 1 ? `${p.label} (${i + 1}/${months})` : p.label,
+          supplier: inv.thirdParty,
+        });
       });
     }
   }
@@ -466,11 +748,30 @@ export function pennylaneChargeLines(input: {
 }
 
 /** Charges saisies à la main remplacées par Pennylane : même établissement, même poste, périodes qui se chevauchent. */
-export function replacedByPennylane<T extends { id: string; establishmentId?: string; category: string; periodStart: string; periodEnd: string; source?: string }>(expenses: readonly T[], lines: readonly PennylaneChargeLine[]): { kept: T[]; replaced: T[] } {
-  const kept: T[] = [], replaced: T[] = [];
+export function replacedByPennylane<
+  T extends {
+    id: string;
+    establishmentId?: string;
+    category: string;
+    periodStart: string;
+    periodEnd: string;
+    source?: string;
+  },
+>(expenses: readonly T[], lines: readonly PennylaneChargeLine[]): { kept: T[]; replaced: T[] } {
+  const kept: T[] = [],
+    replaced: T[] = [];
   for (const e of expenses) {
     const manual = e.source === undefined || e.source === "expense";
-    const hit = manual && e.category !== "payroll" && lines.some((l) => l.establishmentId === e.establishmentId && l.category === e.category && l.periodStart <= e.periodEnd && l.periodEnd >= e.periodStart);
+    const hit =
+      manual &&
+      e.category !== "payroll" &&
+      lines.some(
+        (l) =>
+          l.establishmentId === e.establishmentId &&
+          l.category === e.category &&
+          l.periodStart <= e.periodEnd &&
+          l.periodEnd >= e.periodStart,
+      );
     (hit ? replaced : kept).push(e);
   }
   return { kept, replaced };

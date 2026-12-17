@@ -1,18 +1,43 @@
 import Link from "next/link";
-import { Boxes, CalendarRange, Check, ChevronRight, LineChart, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  Boxes,
+  CalendarRange,
+  Check,
+  ChevronRight,
+  LineChart,
+  Megaphone,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { RecentPagesStrip } from "@/components/shell/quick-search";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
-import { LEVELS, TIME_CHOICES, fitInTime, formatMinutes, plural, totalMinutes, type TodoLevel, type TodoModule } from "@/lib/home/todo";
-import type { HomeTodo } from "@/lib/services/home-todo";
+import {
+  LEVELS,
+  TIME_CHOICES,
+  fitInTime,
+  formatMinutes,
+  plural,
+  totalMinutes,
+  type TodoLevel,
+  type TodoModule,
+} from "@/lib/home/todo";
+import type { HomeTodo } from "@/lib/services/steering/home-todo";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 
-const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
+const PACK_ICON: Record<PackCode, LucideIcon> = {
+  haccp: ShieldCheck,
+  rh: CalendarRange,
+  achats: Boxes,
+  marketing: Megaphone,
+  finance: LineChart,
+};
 /** Couleur du module (jetons --mod-* de globals.css), transmise aux enfants par variables CSS. */
-const toneStyle = (c: PackCode | TodoModule) => ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
+const toneStyle = (c: PackCode | TodoModule) =>
+  ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
 
 /** Couleur de pastille par niveau (mêmes tons que RH « À surveiller »). */
 const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
@@ -20,7 +45,13 @@ const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
   semaine: { text: "text-warning", dot: "bg-wait" },
   temps: { text: "text-accent", dot: "bg-navy-dot" },
 };
-const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
+const MODULE_ICON: Record<TodoModule, LucideIcon> = {
+  haccp: ShieldCheck,
+  rh: CalendarRange,
+  achats: Boxes,
+  marketing: Megaphone,
+  finance: LineChart,
+};
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 
 /**
@@ -28,8 +59,26 @@ const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
  * importance (src/lib/home/todo.ts), avec « J'ai 15 min / 30 min / 1 h / Tout ». « Mes modules » devient une rangée de
  * tuiles en bas (nombre de tâches par module) ; la direction coche ses modules dans « Gérer mes modules ».
  */
-export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, longDay, manageOpen = false, central = true }: {
-  ctx: AccessContext; firstName: string; packs: readonly PackCode[]; hiddenNotice: boolean; todo: HomeTodo; time: number | null; longDay: string; manageOpen?: boolean; central?: boolean;
+export function PacksHome({
+  ctx,
+  firstName,
+  packs,
+  hiddenNotice,
+  todo,
+  time,
+  longDay,
+  manageOpen = false,
+  central = true,
+}: {
+  ctx: AccessContext;
+  firstName: string;
+  packs: readonly PackCode[];
+  hiddenNotice: boolean;
+  todo: HomeTodo;
+  time: number | null;
+  longDay: string;
+  manageOpen?: boolean;
+  central?: boolean;
 }) {
   const mine = PACKS.filter((p) => packs.includes(p.code));
   const canManage = hasPermission(ctx, "structure.manage");
@@ -39,31 +88,60 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
     <>
       <div className="mb-5 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-end lg:justify-between" data-home-todo-head>
         <div className="min-w-0">
-          <p className="text-meta font-medium text-muted">Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}</p>
+          <p className="text-meta font-medium text-muted">
+            Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}
+          </p>
           <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">À faire</h1>
           {todo.tasks.length > 0 && (
             <p className="mt-1 text-sm text-muted" data-home-todo-total>
-              {time === null ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}` : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
+              {time === null
+                ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}`
+                : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
             </p>
           )}
-          {todo.tasks.length > 1 && <p className="mt-0.5 text-meta text-muted" data-home-moment={todo.moment.code}>{todo.moment.label}</p>}
+          {todo.tasks.length > 1 && (
+            <p className="mt-0.5 text-meta text-muted" data-home-moment={todo.moment.code}>
+              {todo.moment.label}
+            </p>
+          )}
         </div>
         {todo.tasks.length > 1 && (
-          <nav aria-label="Temps dont je dispose" className="flex flex-wrap items-center gap-1.5 text-meta text-muted" data-home-time>
+          <nav
+            aria-label="Temps dont je dispose"
+            className="flex flex-wrap items-center gap-1.5 text-meta text-muted"
+            data-home-time
+          >
             <span className="mr-0.5 hidden sm:inline">J&apos;ai</span>
             {TIME_CHOICES.map((c) => (
-              <Link key={c.label} href={timeHref(c.minutes)} aria-current={c.minutes === time ? "true" : undefined}
-                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}>{c.label}</Link>
+              <Link
+                key={c.label}
+                href={timeHref(c.minutes)}
+                aria-current={c.minutes === time ? "true" : undefined}
+                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}
+              >
+                {c.label}
+              </Link>
             ))}
           </nav>
         )}
       </div>
-      {hiddenNotice && <div className="mb-6"><Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">Elle fait partie d&apos;un module qui n&apos;est pas activé sur ce compte.</Alert></div>}
+      {hiddenNotice && (
+        <div className="mb-6">
+          <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">
+            Elle fait partie d&apos;un module qui n&apos;est pas activé sur ce compte.
+          </Alert>
+        </div>
+      )}
 
       {todo.tasks.length === 0 ? (
         <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
-          <div><p className="text-lg font-semibold">Rien à faire</p><p className="text-sm">Tout est à jour dans vos modules.</p></div>
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white">
+            <Check className="h-5 w-5" strokeWidth={3} />
+          </span>
+          <div>
+            <p className="text-lg font-semibold">Rien à faire</p>
+            <p className="text-sm">Tout est à jour dans vos modules.</p>
+          </div>
         </div>
       ) : (
         <div className="space-y-5" data-home-todo>
@@ -73,8 +151,11 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
             const tone = LEVEL_TONE[l.code];
             return (
               <section key={l.code} aria-label={l.label} data-level={l.code}>
-                <h2 className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] ${tone.text}`}>
-                  <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />{l.label}
+                <h2
+                  className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] ${tone.text}`}
+                >
+                  <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />
+                  {l.label}
                   {l.hint && <span className="font-medium normal-case tracking-normal text-muted">· {l.hint}</span>}
                 </h2>
                 <ul className="space-y-2">
@@ -83,14 +164,34 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
                     const urgent = t.level === "urgent";
                     return (
                       <li key={t.key} style={toneStyle(t.module)} data-todo={t.key}>
-                        <Link href={t.href} className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}>
-                          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
-                          <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg sm:truncate">{t.title}</span>
-                            <span className={`line-clamp-2 block text-meta leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}>{t.detail}</span>
+                        <Link
+                          href={t.href}
+                          className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
+                        >
+                          <span
+                            aria-hidden
+                            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
+                          >
+                            <I className="h-5 w-5" />
                           </span>
-                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
-                          <span className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg sm:truncate">
+                              {t.title}
+                            </span>
+                            <span
+                              className={`line-clamp-2 block text-meta leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}
+                            >
+                              {t.detail}
+                            </span>
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">
+                            {formatMinutes(t.minutes)}
+                          </span>
+                          <span
+                            className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
+                          >
+                            {t.action}
+                          </span>
                           <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
                         </Link>
                       </li>
@@ -101,7 +202,11 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
             );
           })}
           {hidden > 0 && (
-            <Link href="/" className="block rounded-2xl bg-surface-2 p-3.5 text-center text-meta text-muted hover:text-fg" data-home-todo-more>
+            <Link
+              href="/"
+              className="block rounded-2xl bg-surface-2 p-3.5 text-center text-meta text-muted hover:text-fg"
+              data-home-todo-more
+            >
               {hidden > 1 ? `${hidden} autres tâches` : "1 autre tâche"} quand vous aurez plus de temps
             </Link>
           )}
@@ -112,56 +217,120 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
 
       <div className="mt-8 flex items-baseline justify-between gap-3">
         <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>
-        {canManage && (manageOpen
-          ? <Link href="/" className="text-meta font-semibold text-accent">Fermer</Link>
-          : <Link href="/?modules=1#gerer-modules" className="inline-flex min-h-6 items-center text-meta font-semibold text-accent">Gérer mes modules</Link>)}
+        {canManage &&
+          (manageOpen ? (
+            <Link href="/" className="text-meta font-semibold text-accent">
+              Fermer
+            </Link>
+          ) : (
+            <Link
+              href="/?modules=1#gerer-modules"
+              className="inline-flex min-h-6 items-center text-meta font-semibold text-accent"
+            >
+              Gérer mes modules
+            </Link>
+          ))}
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" data-packs-home>
         {mine.map((p) => {
           const I = PACK_ICON[p.code];
           // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
-          const links = p.shortcuts.filter((x) => hasPermission(ctx, x.permission) && (central || !isCentralPurchasingPath(x.href)));
+          const links = p.shortcuts.filter(
+            (x) => hasPermission(ctx, x.permission) && (central || !isCentralPurchasingPath(x.href)),
+          );
           const main = links.find((x) => x.href === p.dashboard) ?? links[0];
           const n = todo.byModule[p.code] ?? 0;
           const body = (
             <>
-              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-4 w-4" /></span>
+              <span
+                aria-hidden
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"
+              >
+                <I className="h-4 w-4" />
+              </span>
               <span className="min-w-0 flex-1 truncate">{p.label}</span>
-              {n > 0 && <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>{n}</span>}
+              {n > 0 && (
+                <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>
+                  {n}
+                </span>
+              )}
             </>
           );
-          return main
-            ? <Link key={p.code} href={main.href} data-pack={p.code} style={toneStyle(p.code)} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)]">{body}</Link>
-            : <span key={p.code} data-pack={p.code} style={toneStyle(p.code)} title="Votre accès ne comprend aucun écran de ce module." className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-meta font-semibold text-muted">{body}</span>;
+          return main ? (
+            <Link
+              key={p.code}
+              href={main.href}
+              data-pack={p.code}
+              style={toneStyle(p.code)}
+              className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)]"
+            >
+              {body}
+            </Link>
+          ) : (
+            <span
+              key={p.code}
+              data-pack={p.code}
+              style={toneStyle(p.code)}
+              title="Votre accès ne comprend aucun écran de ce module."
+              className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-meta font-semibold text-muted"
+            >
+              {body}
+            </span>
+          );
         })}
       </div>
       {canManage && manageOpen && (
         <Card className="mt-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
           <CardTitle hint="Cochez les modules à afficher.">Modules de votre compte</CardTitle>
-          <ActionForm action={saveModulePacksAction} submit="Enregistrer les modules" buttonClass={buttonClass("primary", "md")}
-            className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full">
+          <ActionForm
+            action={saveModulePacksAction}
+            submit="Enregistrer les modules"
+            buttonClass={buttonClass("primary", "md")}
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full"
+          >
             <div className="grid w-full basis-full gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {PACK_CODES.map((c) => {
                 const p = PACKS.find((x) => x.code === c)!;
                 const I = PACK_ICON[c];
                 return (
-                  <label key={c} style={toneStyle(c)}
-                    className="group/opt flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-[var(--tone)] has-[:checked]:border-[var(--tone)] has-[:checked]:bg-[var(--tone-soft)]/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--tone)] has-[:focus-visible]:ring-offset-2">
-                    <input type="checkbox" name="packs" value={c} defaultChecked={packs.includes(c)} className="peer sr-only" />
-                    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-[18px] w-[18px]" /></span>
+                  <label
+                    key={c}
+                    style={toneStyle(c)}
+                    className="group/opt flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-[var(--tone)] has-[:checked]:border-[var(--tone)] has-[:checked]:bg-[var(--tone-soft)]/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--tone)] has-[:focus-visible]:ring-offset-2"
+                  >
+                    <input
+                      type="checkbox"
+                      name="packs"
+                      value={c}
+                      defaultChecked={packs.includes(c)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
+                    >
+                      <I className="h-[18px] w-[18px]" />
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-fg">{p.label}</span>
                       <span className="block text-xs text-muted group-has-[:checked]/opt:hidden">Masqué</span>
-                      <span className="hidden text-xs font-medium text-[var(--tone)] group-has-[:checked]/opt:block">Affiché</span>
+                      <span className="hidden text-xs font-medium text-[var(--tone)] group-has-[:checked]/opt:block">
+                        Affiché
+                      </span>
                     </span>
-                    <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]">
+                    <span
+                      aria-hidden
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]"
+                    >
                       <Check className="h-3 w-3" strokeWidth={3} />
                     </span>
                   </label>
                 );
               })}
             </div>
-            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">Un module retiré garde ses données.</p>
+            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
+              Un module retiré garde ses données.
+            </p>
           </ActionForm>
         </Card>
       )}

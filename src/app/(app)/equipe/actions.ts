@@ -4,43 +4,123 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, addContract, correctContract, deleteContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
+import {
+  TeamError,
+  addContract,
+  correctContract,
+  deleteContract,
+  createEmployee,
+  deleteEmployee,
+  endContract,
+  recordDpae,
+  setEmployeeArchived,
+  setEmployeePlanningHidden,
+  updateEmployee,
+} from "@/lib/services/team/team";
 import type { FormState } from "@/components/ui/action-form";
-import type { ExitOutcome } from "@/lib/services/employee-exit";
+import type { ExitOutcome } from "@/lib/services/team/employee-exit";
 import { parseWorkPermitsField } from "@/lib/team/work-permits";
-import { quickHire } from "@/lib/services/onboarding";
-import { AddressDirectoryError, searchAddresses, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
+import { quickHire } from "@/lib/services/account/onboarding";
+import {
+  AddressDirectoryError,
+  searchAddresses,
+  type AddressKind,
+  type AddressSuggestion,
+} from "@/lib/structure/address-directory";
 
-export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
+export type ActionState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  fieldErrors: Record<string, string>;
+};
 const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
 
 function toError(e: unknown): ActionState {
   if (e instanceof ZodError) {
     const fieldErrors: Record<string, string> = {};
     for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
-    return { status: "error", message: "Le formulaire contient des erreurs : " + [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
+    return {
+      status: "error",
+      message:
+        "Le formulaire contient des erreurs : " + [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "),
+      fieldErrors,
+    };
   }
-  if (e instanceof TeamError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, fieldErrors: {} };
+  if (e instanceof TeamError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[equipe]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 
-const EMPLOYEE_FIELDS = ["establishmentId", "team", "gender", "firstName", "birthName", "lastName", "birthDate", "birthPlace", "birthCountry", "birthDepartment", "nationality", "familySituation",
-  "workPermitType", "workPermitNumber", "workPermitExpiry", "email", "phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone",
-  "bic", "accountHolder", "disability", "medicalVisitDate", "reinforcedMedical", "notes"] as const;
-const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "partTimeSchedule", "internTutor", "internPlace", "mealBenefit", "hireTime"] as const;
+const EMPLOYEE_FIELDS = [
+  "establishmentId",
+  "team",
+  "gender",
+  "firstName",
+  "birthName",
+  "lastName",
+  "birthDate",
+  "birthPlace",
+  "birthCountry",
+  "birthDepartment",
+  "nationality",
+  "familySituation",
+  "workPermitType",
+  "workPermitNumber",
+  "workPermitExpiry",
+  "email",
+  "phone",
+  "addressLine",
+  "postalCode",
+  "city",
+  "emergencyContact",
+  "emergencyPhone",
+  "bic",
+  "accountHolder",
+  "disability",
+  "medicalVisitDate",
+  "reinforcedMedical",
+  "notes",
+] as const;
+const CONTRACT_FIELDS = [
+  "kind",
+  "startDate",
+  "endDate",
+  "trialEndDate",
+  "position",
+  "level",
+  "step",
+  "category",
+  "weeklyHours",
+  "hourlyRateGross",
+  "monthlyGross",
+  "cddReason",
+  "replacedPerson",
+  "partTimeSchedule",
+  "internTutor",
+  "internPlace",
+  "mealBenefit",
+  "hireTime",
+] as const;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function employeeValues(f: FormData, prefix = "", sensitive = false) {
   const v: Record<string, unknown> = Object.fromEntries(EMPLOYEE_FIELDS.map((k) => [k, str(f, prefix + k)]));
   // Titre de séjour et dernière visite (ADR-095) : réservés à team.sensitive ; absents pour les autres rôles (valeurs conservées).
-  if (!sensitive) for (const k of ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate"] as const) delete v[k];
+  if (!sensitive)
+    for (const k of ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate"] as const)
+      delete v[k];
   // Prochaine visite médicale (ADR-095) : transmise seulement pour un rôle team.sensitive dont le formulaire affiche le champ ;
   // sinon la clé est absente et la date enregistrée reste inchangée.
   if (sensitive && f.has("medicalVisitNextDue")) v.medicalVisitNextDue = str(f, "medicalVisitNextDue");
   // Autorisations de travail (v0.322) : liste JSON du formulaire ; elle remplace les trois anciens champs, déduits côté service.
   const permits = sensitive ? parseWorkPermitsField(f.get("workPermits")) : undefined;
-  if (permits !== undefined) { v.workPermits = permits; delete v.workPermitType; delete v.workPermitNumber; delete v.workPermitExpiry; }
+  if (permits !== undefined) {
+    v.workPermits = permits;
+    delete v.workPermitType;
+    delete v.workPermitNumber;
+    delete v.workPermitExpiry;
+  }
   // Champs sensibles : absents du formulaire = inchangés ; case « effacer » = vidés.
   for (const k of ["socialSecurity", "iban"] as const) {
     const raw = f.get(k);
@@ -49,18 +129,26 @@ function employeeValues(f: FormData, prefix = "", sensitive = false) {
   }
   return v;
 }
-const contractValues = (f: FormData, prefix = "") => Object.fromEntries(CONTRACT_FIELDS.map((k) => [k, str(f, prefix + k)])) as Record<string, string>;
+const contractValues = (f: FormData, prefix = "") =>
+  Object.fromEntries(CONTRACT_FIELDS.map((k) => [k, str(f, prefix + k)])) as Record<string, string>;
 
 export async function createEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   let id: string;
   try {
     const withContract = f.get("withContract") === "on";
-    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
+    id = (
+      await createEmployee(s.ctx, {
+        ...employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")),
+        ...(withContract ? { contract: contractValues(f, "c_") } : {}),
+      } as never)
+    ).id;
   } catch (e) {
     const r = toError(e);
     // Les erreurs du contrat initial portent le préfixe « contract. » : on les rattache aux champs c_*.
-    r.fieldErrors = Object.fromEntries(Object.entries(r.fieldErrors).map(([k, m]) => [k.startsWith("contract.") ? "c_" + k.slice(9) : k, m]));
+    r.fieldErrors = Object.fromEntries(
+      Object.entries(r.fieldErrors).map(([k, m]) => [k.startsWith("contract.") ? "c_" + k.slice(9) : k, m]),
+    );
     return r;
   }
   revalidatePath("/equipe");
@@ -72,13 +160,35 @@ export async function quickHireAction(_p: ActionState, f: FormData): Promise<Act
   const s = await requirePage("team.manage");
   let target: string;
   try {
-    const keys = ["establishmentId", "firstName", "birthName", "position", "kind", "startDate", "endDate", "weeklyHours", "hourlyRateGross", "email", "sendAccess"] as const;
+    const keys = [
+      "establishmentId",
+      "firstName",
+      "birthName",
+      "position",
+      "kind",
+      "startDate",
+      "endDate",
+      "weeklyHours",
+      "hourlyRateGross",
+      "email",
+      "sendAccess",
+    ] as const;
     const r = await quickHire(s.ctx, Object.fromEntries(keys.map((k) => [k, str(f, k)])) as never);
-    const flag = !r.access ? "sans-acces" : r.access.error ? "acces-refuse" : r.access.emailed ? "invite" : r.access.invited ? "lien" : "compte";
+    const flag = !r.access
+      ? "sans-acces"
+      : r.access.error
+        ? "acces-refuse"
+        : r.access.emailed
+          ? "invite"
+          : r.access.invited
+            ? "lien"
+            : "compte";
     target = `/equipe/${r.employee.id}?embauche-rapide=${flag}`;
   } catch (e) {
     const r = toError(e);
-    r.fieldErrors = Object.fromEntries(Object.entries(r.fieldErrors).map(([k, m]) => [k.startsWith("contract.") ? k.slice(9) : k, m]));
+    r.fieldErrors = Object.fromEntries(
+      Object.entries(r.fieldErrors).map(([k, m]) => [k.startsWith("contract.") ? k.slice(9) : k, m]),
+    );
     return r;
   }
   revalidatePath("/equipe");
@@ -91,7 +201,9 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
     await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
-  } catch (e) { return toError(e); }
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function addContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -99,10 +211,17 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   const employeeId = str(f, "employeeId");
   let impact = "";
   try {
-    const row = await addContract(s.ctx, employeeId, { ...contractValues(f), amendsId: str(f, "amendsId") || null, retroReason: str(f, "retroReason") || null } as never);
+    const row = await addContract(s.ctx, employeeId, {
+      ...contractValues(f),
+      amendsId: str(f, "amendsId") || null,
+      retroReason: str(f, "retroReason") || null,
+    } as never);
     // Avenant rétroactif (FIN-013) : l'effet chiffré est affiché sur la fiche après redirection.
-    if (row.retroImpact) impact = `&avenant=${encodeURIComponent([row.retroImpact.weeks, row.retroImpact.loadedDelta ?? row.retroImpact.grossDelta ?? "", row.retroImpact.loadedDelta ? "charge" : "brut"].join("~"))}`;
-  } catch (e) { return toError(e); }
+    if (row.retroImpact)
+      impact = `&avenant=${encodeURIComponent([row.retroImpact.weeks, row.retroImpact.loadedDelta ?? row.retroImpact.grossDelta ?? "", row.retroImpact.loadedDelta ? "charge" : "brut"].join("~"))}`;
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/equipe", "layout");
   redirect(`/equipe/${employeeId}?onglet=contrats${impact}`);
 }
@@ -112,8 +231,13 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   try {
-    await correctContract(s.ctx, str(f, "correctId"), { ...contractValues(f), reason: str(f, "correctReason") || null } as never);
-  } catch (e) { return toError(e); }
+    await correctContract(s.ctx, str(f, "correctId"), {
+      ...contractValues(f),
+      reason: str(f, "correctReason") || null,
+    } as never);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/equipe", "layout");
   redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige`);
 }
@@ -122,31 +246,51 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
 export async function deleteContractAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
-  try { await deleteContract(s.ctx, str(f, "contractId"), str(f, "reason")); }
-  catch (e) { const r = toError(e); return { status: "error", message: r.message ?? "Erreur." }; }
+  try {
+    await deleteContract(s.ctx, str(f, "contractId"), str(f, "reason"));
+  } catch (e) {
+    const r = toError(e);
+    return { status: "error", message: r.message ?? "Erreur." };
+  }
   revalidatePath("/equipe", "layout");
   redirect(`/equipe/${employeeId}?onglet=contrats&ok=supprime`);
 }
 
 /** Ce que la sortie a retiré (accès ALTAIR, code PIN), en français simple. */
 function exitMessage(o: ExitOutcome): string {
-  const access = o.membership === "revoked" ? "Accès à ALTAIR retiré."
-    : o.membership === "kept_owner" ? "Accès conservé : le propriétaire ne se retire pas ici."
-    : o.membership === "kept_self" ? "Votre propre accès est conservé."
-    : o.membership === "kept_admin" ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
-    : o.membership === "kept_role" ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Administration › Membres)."
-    : o.membership === "kept_scope" ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
-    : "";
+  const access =
+    o.membership === "revoked"
+      ? "Accès à ALTAIR retiré."
+      : o.membership === "kept_owner"
+        ? "Accès conservé : le propriétaire ne se retire pas ici."
+        : o.membership === "kept_self"
+          ? "Votre propre accès est conservé."
+          : o.membership === "kept_admin"
+            ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
+            : o.membership === "kept_role"
+              ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Administration › Membres)."
+              : o.membership === "kept_scope"
+                ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
+                : "";
   return [access, o.pinRemoved ? "Code PIN de pointeuse supprimé." : ""].filter(Boolean).join(" ");
 }
 
 export async function endContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    const r = await endContract(s.ctx, str(f, "contractId"), { endDate: str(f, "endDate"), endReason: str(f, "endReason") });
+    const r = await endContract(s.ctx, str(f, "contractId"), {
+      endDate: str(f, "endDate"),
+      endReason: str(f, "endReason"),
+    });
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée." };
-  } catch (e) { return toError(e); }
+    return {
+      ...idle,
+      status: "success",
+      message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée.",
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -154,8 +298,16 @@ export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promi
   try {
     const r = await setEmployeeArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: r.exited ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}` : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office." };
-  } catch (e) { return toError(e); }
+    return {
+      ...idle,
+      status: "success",
+      message: r.exited
+        ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}`
+        : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office.",
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function planningHiddenAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -165,15 +317,25 @@ export async function planningHiddenAction(_p: ActionState, f: FormData): Promis
     await setEmployeePlanningHidden(s.ctx, str(f, "id"), hidden);
     revalidatePath("/equipe", "layout");
     revalidatePath("/planning", "layout");
-    return { ...idle, status: "success", message: hidden ? "Salarié masqué du planning. Il reste dans les effectifs." : "Salarié de nouveau affiché au planning." };
-  } catch (e) { return toError(e); }
+    return {
+      ...idle,
+      status: "success",
+      message: hidden
+        ? "Salarié masqué du planning. Il reste dans les effectifs."
+        : "Salarié de nouveau affiché au planning.",
+    };
+  } catch (e) {
+    return toError(e);
+  }
 }
 
 export async function deleteEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
     await deleteEmployee(s.ctx, str(f, "id"));
-  } catch (e) { return toError(e); }
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/equipe", "layout");
   revalidatePath("/planning", "layout");
   redirect("/equipe?supprime=1");
@@ -183,22 +345,33 @@ export async function deleteEmployeeAction(_p: ActionState, f: FormData): Promis
 export async function recordDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   try {
-    await recordDpae(s.ctx, str(f, "contractId"), { status: str(f, "status") || null, declaredOn: str(f, "declaredOn"), reference: str(f, "reference"), note: str(f, "note") });
-  } catch (e) { const r = toError(e); return { status: "error", message: r.message }; }
+    await recordDpae(s.ctx, str(f, "contractId"), {
+      status: str(f, "status") || null,
+      declaredOn: str(f, "declaredOn"),
+      reference: str(f, "reference"),
+      note: str(f, "note"),
+    });
+  } catch (e) {
+    const r = toError(e);
+    return { status: "error", message: r.message };
+  }
   revalidatePath("/equipe", "layout");
   revalidatePath("/conformite", "layout");
   revalidatePath("/alertes");
   return { status: "success", message: str(f, "status") ? "DPAE enregistrée dans ALTAIR." : "Saisie DPAE effacée." };
 }
 
-
 export type AddressLookupState = { ok: true; results: AddressSuggestion[] } | { ok: false; error: string };
 
 /** Suggestions d'adresses (ou de communes de naissance) pendant la saisie de la fiche salarié. Seul le texte tapé est envoyé. */
 export async function lookupAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
   await requirePage("team.manage");
-  try { return { ok: true, results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address") }; }
-  catch (e) {
+  try {
+    return {
+      ok: true,
+      results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address"),
+    };
+  } catch (e) {
     if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
     console.error("[equipe] adresses", e);
     return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };

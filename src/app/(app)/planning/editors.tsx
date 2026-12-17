@@ -1,7 +1,25 @@
 "use client";
 import { UtensilsCrossed } from "lucide-react";
 import { useActionState } from "react";
-import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, toggleFavoriteAbsenceAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
+import {
+  addFromTemplateAction,
+  bulkDeleteAction,
+  deleteShiftAction,
+  deleteTemplateAction,
+  duplicateWeekAction,
+  saveTemplateAction,
+  toggleFavoriteAbsenceAction,
+  publishWeekAction,
+  removeAbsenceAction,
+  saveDayNoteAction,
+  saveShiftAction,
+  setAbsenceAction,
+  setBudgetAction,
+  unvalidateShiftAction,
+  validateDayAction,
+  validateShiftAction,
+  type ActionState,
+} from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -10,16 +28,43 @@ import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
-const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+const Msg = ({ s }: { s: ActionState }) => (
+  <div aria-live="polite">
+    {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+  </div>
+);
 
 type Ctx = { establishmentId: string; vue: string };
-const Hidden = ({ c }: { c: Ctx }) => <><input type="hidden" name="establishmentId" value={c.establishmentId} /><input type="hidden" name="vue" value={c.vue} /></>;
+const Hidden = ({ c }: { c: Ctx }) => (
+  <>
+    <input type="hidden" name="establishmentId" value={c.establishmentId} />
+    <input type="hidden" name="vue" value={c.vue} />
+  </>
+);
 
-export function ShiftEditor({ c, employees, teams, shift, defaults, templates = [] }: {
+export function ShiftEditor({
+  c,
+  employees,
+  teams,
+  shift,
+  defaults,
+  templates = [],
+}: {
   c: Ctx;
   employees: { id: string; name: string; team: string }[];
   teams: string[];
-  shift?: { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; note: string | null; color: string | null };
+  shift?: {
+    id: string;
+    employeeId: string | null;
+    team: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    tag: string | null;
+    note: string | null;
+    color: string | null;
+  };
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
@@ -28,10 +73,22 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
   const [ds, da, dp] = useActionState(deleteShiftAction, init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
-  const v = shift ?? { employeeId: defaults?.employeeId ?? null, team: defaults?.team ?? "", date: defaults?.date ?? "", startTime: "", endTime: "", breakMinutes: 0, tag: null, note: null, color: null };
+  const v = shift ?? {
+    employeeId: defaults?.employeeId ?? null,
+    team: defaults?.team ?? "",
+    date: defaults?.date ?? "",
+    startTime: "",
+    endTime: "",
+    breakMinutes: 0,
+    tag: null,
+    note: null,
+    color: null,
+  };
   return (
     <div className="space-y-3">
-      {!shift && defaults && templates.length > 0 && <TemplateQuickAdd c={c} templates={templates} defaults={defaults} />}
+      {!shift && defaults && templates.length > 0 && (
+        <TemplateQuickAdd c={c} templates={templates} defaults={defaults} />
+      )}
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
@@ -40,33 +97,86 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
             <Label htmlFor="sh-emp">Salarié</Label>
             <Select id="sh-emp" name="employeeId" defaultValue={v.employeeId ?? ""}>
               <option value="">À pourvoir (sans salarié)</option>
-              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.team}</option>)}
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {e.team}
+                </option>
+              ))}
             </Select>
           </div>
           <div>
             <Label htmlFor="sh-team">Équipe (si à pourvoir)</Label>
             <Input id="sh-team" name="team" list="sh-teams" defaultValue={v.team} />
-            <datalist id="sh-teams">{teams.map((t) => <option key={t} value={t} />)}</datalist>
+            <datalist id="sh-teams">
+              {teams.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
           </div>
-          <div><Label htmlFor="sh-date" required>Jour</Label><Input id="sh-date" name="date" type="date" defaultValue={v.date} aria-invalid={!!fe.date} /></div>
-          <div><Label htmlFor="sh-start" required>Début</Label><Input id="sh-start" name="startTime" type="time" defaultValue={v.startTime} aria-invalid={!!fe.startTime} /></div>
-          <div><Label htmlFor="sh-end" required>Fin</Label><Input id="sh-end" name="endTime" type="time" defaultValue={v.endTime} aria-invalid={!!fe.endTime} /><p className="mt-1 text-xs text-muted">Avant le début = après minuit</p></div>
-          <div><Label htmlFor="sh-break">Pause (minutes)</Label><Input id="sh-break" name="breakMinutes" inputMode="numeric" defaultValue={String(v.breakMinutes || "")} placeholder="0" aria-invalid={!!fe.breakMinutes} /></div>
+          <div>
+            <Label htmlFor="sh-date" required>
+              Jour
+            </Label>
+            <Input id="sh-date" name="date" type="date" defaultValue={v.date} aria-invalid={!!fe.date} />
+          </div>
+          <div>
+            <Label htmlFor="sh-start" required>
+              Début
+            </Label>
+            <Input
+              id="sh-start"
+              name="startTime"
+              type="time"
+              defaultValue={v.startTime}
+              aria-invalid={!!fe.startTime}
+            />
+          </div>
+          <div>
+            <Label htmlFor="sh-end" required>
+              Fin
+            </Label>
+            <Input id="sh-end" name="endTime" type="time" defaultValue={v.endTime} aria-invalid={!!fe.endTime} />
+            <p className="mt-1 text-xs text-muted">Avant le début = après minuit</p>
+          </div>
+          <div>
+            <Label htmlFor="sh-break">Pause (minutes)</Label>
+            <Input
+              id="sh-break"
+              name="breakMinutes"
+              inputMode="numeric"
+              defaultValue={String(v.breakMinutes || "")}
+              placeholder="0"
+              aria-invalid={!!fe.breakMinutes}
+            />
+          </div>
           <div>
             <Label htmlFor="sh-tag">Étiquette</Label>
             <Input id="sh-tag" name="tag" list="sh-tags" defaultValue={v.tag ?? ""} placeholder="Matin, Fermeture…" />
-            <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
+            <datalist id="sh-tags">
+              {SHIFT_TAGS.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
           </div>
-          <div><Label htmlFor="sh-note">Note</Label><Input id="sh-note" name="note" defaultValue={v.note ?? ""} /></div>
+          <div>
+            <Label htmlFor="sh-note">Note</Label>
+            <Input id="sh-note" name="note" defaultValue={v.note ?? ""} />
+          </div>
           <ColorPicker name="color" value={v.color} />
         </div>
-        <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : shift ? "Enregistrer le shift" : "Ajouter le shift"}</Button>
+        <Button type="submit" size="sm" disabled={p}>
+          {p ? "Enregistrement…" : shift ? "Enregistrer le shift" : "Ajouter le shift"}
+        </Button>
         <Msg s={s} />
       </form>
       {shift && (
         <form action={da} onSubmit={daSubmit}>
-          <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
-          <Button type="submit" size="sm" variant="danger" disabled={dp}>Supprimer ce shift</Button>
+          <Hidden c={c} />
+          <input type="hidden" name="id" value={shift.id} />
+          <input type="hidden" name="date" value={shift.date} />
+          <Button type="submit" size="sm" variant="danger" disabled={dp}>
+            Supprimer ce shift
+          </Button>
           <Msg s={ds} />
         </form>
       )}
@@ -74,7 +184,17 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
   );
 }
 
-export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employee: { id: string; name: string }; date: string; existing: { id: string; label: string }[] }) {
+export function AbsenceEditor({
+  c,
+  employee,
+  date,
+  existing,
+}: {
+  c: Ctx;
+  employee: { id: string; name: string };
+  date: string;
+  existing: { id: string; label: string }[];
+}) {
   const [s, a, p] = useActionState(setAbsenceAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const [rs, ra] = useActionState(removeAbsenceAction, init);
@@ -86,7 +206,12 @@ export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employe
           {existing.map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-2">
               <span>{x.label}</span>
-              <form action={ra} onSubmit={raSubmit}><Hidden c={c} /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="date" value={date} /><button className="text-xs text-muted hover:text-danger">Retirer</button></form>
+              <form action={ra} onSubmit={raSubmit}>
+                <Hidden c={c} />
+                <input type="hidden" name="id" value={x.id} />
+                <input type="hidden" name="date" value={date} />
+                <button className="text-xs text-muted hover:text-danger">Retirer</button>
+              </form>
             </li>
           ))}
           <Msg s={rs} />
@@ -96,13 +221,46 @@ export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employe
         <Hidden c={c} />
         <input type="hidden" name="employeeId" value={employee.id} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><Label htmlFor="ab-kind" required>Type</Label><Select id="ab-kind" name="kind" defaultValue="repos_hebdo">{ABSENCE_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
-          <div><Label htmlFor="ab-part">Durée</Label><Select id="ab-part" name="part" defaultValue="journee">{ABSENCE_PARTS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
-          <div><Label htmlFor="ab-date" required>Du</Label><Input id="ab-date" name="date" type="date" defaultValue={date} /></div>
-          <div><Label htmlFor="ab-until">Au (inclus)</Label><Input id="ab-until" name="until" type="date" /></div>
-          <div className="sm:col-span-2"><Label htmlFor="ab-note">Note</Label><Input id="ab-note" name="note" /></div>
+          <div>
+            <Label htmlFor="ab-kind" required>
+              Type
+            </Label>
+            <Select id="ab-kind" name="kind" defaultValue="repos_hebdo">
+              {ABSENCE_KINDS.map((k) => (
+                <option key={k.code} value={k.code}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="ab-part">Durée</Label>
+            <Select id="ab-part" name="part" defaultValue="journee">
+              {ABSENCE_PARTS.map((k) => (
+                <option key={k.code} value={k.code}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="ab-date" required>
+              Du
+            </Label>
+            <Input id="ab-date" name="date" type="date" defaultValue={date} />
+          </div>
+          <div>
+            <Label htmlFor="ab-until">Au (inclus)</Label>
+            <Input id="ab-until" name="until" type="date" />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="ab-note">Note</Label>
+            <Input id="ab-note" name="note" />
+          </div>
         </div>
-        <Button type="submit" size="sm" variant="secondary" disabled={p}>Poser pour {employee.name}</Button>
+        <Button type="submit" size="sm" variant="secondary" disabled={p}>
+          Poser pour {employee.name}
+        </Button>
         <Msg s={s} />
       </form>
     </div>
@@ -116,13 +274,41 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
   return (
     <div className="flex items-center gap-2" data-week-actions>
       {published && (
-        <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp} className="h-9 text-danger">Dépublier</Button></form>
+        <form action={pa} onSubmit={paSubmit}>
+          <Hidden c={c} />
+          <input type="hidden" name="week" value={week} />
+          <input type="hidden" name="publish" value="0" />
+          <Button type="submit" size="sm" variant="ghost" disabled={pp} className="h-9 text-danger">
+            Dépublier
+          </Button>
+        </form>
       )}
       <form action={pa} onSubmit={paSubmit}>
-        <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
-        <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : <><span className="sm:hidden">Publier</span><span className="hidden sm:inline">Publier la semaine</span></>}</Button>
+        <Hidden c={c} />
+        <input type="hidden" name="week" value={week} />
+        <input type="hidden" name="publish" value="1" />
+        <Button type="submit" size="sm" disabled={pp} className="h-9">
+          {published ? (
+            "Republier"
+          ) : (
+            <>
+              <span className="sm:hidden">Publier</span>
+              <span className="hidden sm:inline">Publier la semaine</span>
+            </>
+          )}
+        </Button>
       </form>
-      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
+      {ps.message && (
+        <p
+          role="status"
+          className={cn(
+            "fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
+            ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger",
+          )}
+        >
+          {ps.message}
+        </p>
+      )}
     </div>
   );
 }
@@ -133,22 +319,59 @@ export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
   const daSubmit = useKeptSubmit(ds, da);
   return (
     <form action={da} onSubmit={daSubmit}>
-      <Hidden c={c} /><input type="hidden" name="week" value={week} />
-      <button type="submit" disabled={dp} className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50">{dp ? "Copie…" : "Dupliquer la semaine précédente"}</button>
-      {ds.message && <p className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}>{ds.message}</p>}
+      <Hidden c={c} />
+      <input type="hidden" name="week" value={week} />
+      <button
+        type="submit"
+        disabled={dp}
+        className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50"
+      >
+        {dp ? "Copie…" : "Dupliquer la semaine précédente"}
+      </button>
+      {ds.message && (
+        <p className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}>
+          {ds.message}
+        </p>
+      )}
     </form>
   );
 }
 
 /** Publier ou dépublier une seule équipe (bandeau d'équipe du planning). */
-export function TeamPublishButton({ c, week, team, published }: { c: Ctx; week: string; team: string; published: boolean }) {
+export function TeamPublishButton({
+  c,
+  week,
+  team,
+  published,
+}: {
+  c: Ctx;
+  week: string;
+  team: string;
+  published: boolean;
+}) {
   const [s, a, p] = useActionState(publishWeekAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
-      <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="team" value={team} /><input type="hidden" name="publish" value={published ? "0" : "1"} />
-      <button type="submit" disabled={p} className="rounded-md border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
-      {s.message && <span role="status" className={cn("text-xs font-normal", s.status === "success" ? "text-success" : "text-danger")}>{s.message}</span>}
+      <Hidden c={c} />
+      <input type="hidden" name="week" value={week} />
+      <input type="hidden" name="team" value={team} />
+      <input type="hidden" name="publish" value={published ? "0" : "1"} />
+      <button
+        type="submit"
+        disabled={p}
+        className="rounded-md border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
+      >
+        {published ? `Dépublier ${team}` : `Publier ${team}`}
+      </button>
+      {s.message && (
+        <span
+          role="status"
+          className={cn("text-xs font-normal", s.status === "success" ? "text-success" : "text-danger")}
+        >
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }
@@ -159,42 +382,123 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
-      <Hidden c={c} /><input type="hidden" name="date" value={date} />
-      <input name="text" defaultValue={text} maxLength={500} placeholder="+ note" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none" />
-      <button type="submit" disabled={p} className="rounded px-1 text-xs text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
-      {s.status === "error" && <span role="status" className="text-xs text-danger">{s.message}</span>}
+      <Hidden c={c} />
+      <input type="hidden" name="date" value={date} />
+      <input
+        name="text"
+        defaultValue={text}
+        maxLength={500}
+        placeholder="+ note"
+        aria-label={`Note du ${date.split("-").reverse().join("/")}`}
+        className="h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none"
+      />
+      <button
+        type="submit"
+        disabled={p}
+        className="rounded px-1 text-xs text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100"
+        aria-label="Enregistrer la note"
+      >
+        OK
+      </button>
+      {s.status === "error" && (
+        <span role="status" className="text-xs text-danger">
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }
 
-export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number; noShow: boolean; validated: boolean } }) {
+export function ValidationForm({
+  c,
+  shift,
+}: {
+  c: Ctx;
+  shift: {
+    id: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    actualStart: string | null;
+    actualEnd: string | null;
+    actualBreakMinutes: number | null;
+    meals: number;
+    noShow: boolean;
+    validated: boolean;
+  };
+}) {
   const [s, a, p] = useActionState(validateShiftAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const [us, ua, up] = useActionState(unvalidateShiftAction, init);
   const uaSubmit = useKeptSubmit(us, ua);
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-body font-semibold text-fg">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
+      <h3 className="text-body font-semibold text-fg">
+        {shift.validated ? "Shift validé" : "Valider les heures réelles"}
+      </h3>
       <form action={a} onSubmit={aSubmit} className="space-y-3">
-        <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
+        <Hidden c={c} />
+        <input type="hidden" name="id" value={shift.id} />
+        <input type="hidden" name="date" value={shift.date} />
         <div className="grid gap-3 sm:grid-cols-4">
-          <div><Label htmlFor="va-start">Arrivée</Label><Input id="va-start" name="actualStart" type="time" defaultValue={shift.actualStart ?? shift.startTime} /></div>
-          <div><Label htmlFor="va-end">Départ</Label><Input id="va-end" name="actualEnd" type="time" defaultValue={shift.actualEnd ?? shift.endTime} /></div>
-          <div><Label htmlFor="va-break">Pause (min)</Label><Input id="va-break" name="actualBreakMinutes" inputMode="numeric" defaultValue={String(shift.actualBreakMinutes ?? shift.breakMinutes)} /></div>
-          <div><Label htmlFor="va-meals">Repas pris</Label><Select id="va-meals" name="meals" defaultValue={String(shift.meals)}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+          <div>
+            <Label htmlFor="va-start">Arrivée</Label>
+            <Input id="va-start" name="actualStart" type="time" defaultValue={shift.actualStart ?? shift.startTime} />
+          </div>
+          <div>
+            <Label htmlFor="va-end">Départ</Label>
+            <Input id="va-end" name="actualEnd" type="time" defaultValue={shift.actualEnd ?? shift.endTime} />
+          </div>
+          <div>
+            <Label htmlFor="va-break">Pause (min)</Label>
+            <Input
+              id="va-break"
+              name="actualBreakMinutes"
+              inputMode="numeric"
+              defaultValue={String(shift.actualBreakMinutes ?? shift.breakMinutes)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="va-meals">Repas pris</Label>
+            <Select id="va-meals" name="meals" defaultValue={String(shift.meals)}>
+              {[0, 1, 2].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="noShow" defaultChecked={shift.noShow} /> N&apos;est pas venu(e)</label>
-        {shift.validated && <div><Label htmlFor="va-reason">Motif de la correction (obligatoire, gardé au journal)</Label><Input id="va-reason" name="reason" required minLength={5} maxLength={500} /></div>}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="noShow" defaultChecked={shift.noShow} /> N&apos;est pas venu(e)
+        </label>
+        {shift.validated && (
+          <div>
+            <Label htmlFor="va-reason">Motif de la correction (obligatoire, gardé au journal)</Label>
+            <Input id="va-reason" name="reason" required minLength={5} maxLength={500} />
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={p}>{shift.validated ? "Mettre à jour la validation" : "Valider le shift"}</Button>
+          <Button type="submit" size="sm" disabled={p}>
+            {shift.validated ? "Mettre à jour la validation" : "Valider le shift"}
+          </Button>
         </div>
         <Msg s={s} />
       </form>
       {shift.validated && (
-        <form action={ua} onSubmit={uaSubmit} className="space-y-2"><Hidden c={c} /><input type="hidden" name="id" value={shift.id} />
-          <div><Label htmlFor="un-reason">Motif de l&apos;annulation (obligatoire, gardé au journal)</Label><Input id="un-reason" name="reason" required minLength={5} maxLength={500} /></div>
-          <Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
+        <form action={ua} onSubmit={uaSubmit} className="space-y-2">
+          <Hidden c={c} />
+          <input type="hidden" name="id" value={shift.id} />
+          <div>
+            <Label htmlFor="un-reason">Motif de l&apos;annulation (obligatoire, gardé au journal)</Label>
+            <Input id="un-reason" name="reason" required minLength={5} maxLength={500} />
+          </div>
+          <Button type="submit" size="sm" variant="ghost" disabled={up}>
+            Annuler la validation
+          </Button>
+          <Msg s={us} />
+        </form>
       )}
     </div>
   );
@@ -205,26 +509,60 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-1">
-      <Hidden c={c} /><input type="hidden" name="date" value={date} />
+      <Hidden c={c} />
+      <input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
-        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
-        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-xs">Valider {pluriel(pending, "shift")}</Button>
+        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs">
+          <option value="0">0 repas</option>
+          <option value="1">1 repas</option>
+          <option value="2">2 repas</option>
+        </Select>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-xs">
+          Valider {pluriel(pending, "shift")}
+        </Button>
       </div>
-      {s.message && <p className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}>{s.message}</p>}
+      {s.message && (
+        <p className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}>{s.message}</p>
+      )}
     </form>
   );
 }
 
-export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; week: string; salesForecastHt: string; hoursBudget: string }) {
+export function BudgetForm({
+  c,
+  week,
+  salesForecastHt,
+  hoursBudget,
+}: {
+  c: Ctx;
+  week: string;
+  salesForecastHt: string;
+  hoursBudget: string;
+}) {
   const [s, a, p] = useActionState(setBudgetAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-2">
-      <Hidden c={c} /><input type="hidden" name="week" value={week} />
+      <Hidden c={c} />
+      <input type="hidden" name="week" value={week} />
       <div className="flex flex-wrap items-end gap-2">
-        <div><Label htmlFor="bu-sales">CA HT prévu (€)</Label><Input id="bu-sales" name="salesForecastHt" inputMode="decimal" defaultValue={salesForecastHt} className="h-9 w-36" /></div>
-        <div><Label htmlFor="bu-hours">Heures prévues</Label><Input id="bu-hours" name="hoursBudget" inputMode="decimal" defaultValue={hoursBudget} className="h-9 w-28" /></div>
-        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-9">Enregistrer le budget</Button>
+        <div>
+          <Label htmlFor="bu-sales">CA HT prévu (€)</Label>
+          <Input
+            id="bu-sales"
+            name="salesForecastHt"
+            inputMode="decimal"
+            defaultValue={salesForecastHt}
+            className="h-9 w-36"
+          />
+        </div>
+        <div>
+          <Label htmlFor="bu-hours">Heures prévues</Label>
+          <Input id="bu-hours" name="hoursBudget" inputMode="decimal" defaultValue={hoursBudget} className="h-9 w-28" />
+        </div>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-9">
+          Enregistrer le budget
+        </Button>
       </div>
       <Msg s={s} />
     </form>
@@ -237,9 +575,16 @@ export function ColorPicker({ name, value }: { name: string; value: string | nul
     <fieldset className="sm:col-span-3">
       <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
       <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0">
+          <input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe
+        </label>
         {SHIFT_COLORS.map((c) => (
-          <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-btn border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
+          <label
+            key={c.key}
+            className={`flex h-9 cursor-pointer items-center gap-2 rounded-btn border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}
+          >
+            <input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}
+          </label>
         ))}
       </div>
     </fieldset>
@@ -247,18 +592,42 @@ export function ColorPicker({ name, value }: { name: string; value: string | nul
 }
 
 /** Ajout en un clic d'un shift prédéfini sur la case choisie. */
-function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[]; defaults: { employeeId?: string; team?: string; date: string } }) {
+function TemplateQuickAdd({
+  c,
+  templates,
+  defaults,
+}: {
+  c: Ctx;
+  templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
+  defaults: { employeeId?: string; team?: string; date: string };
+}) {
   const [s, a, p] = useActionState(addFromTemplateAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" data-template-quick>
+    <form
+      action={a}
+      onSubmit={aSubmit}
+      className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
+      data-template-quick
+    >
       <Hidden c={c} />
       <input type="hidden" name="date" value={defaults.date} />
-      {defaults.employeeId ? <input type="hidden" name="employeeId" value={defaults.employeeId} /> : <input type="hidden" name="team" value={defaults.team ?? ""} />}
+      {defaults.employeeId ? (
+        <input type="hidden" name="employeeId" value={defaults.employeeId} />
+      ) : (
+        <input type="hidden" name="team" value={defaults.team ?? ""} />
+      )}
       <p className="text-meta font-medium text-fg">Horaires types : un clic suffit</p>
       <div className="flex flex-wrap gap-1.5">
         {templates.map((t) => (
-          <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
+          <button
+            key={t.id}
+            type="submit"
+            name="templateId"
+            value={t.id}
+            disabled={p}
+            className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
+          >
             {t.name} <span className="num text-muted">{templateHours(t)}</span>
           </button>
         ))}
@@ -269,12 +638,31 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
 }
 
 /** Suppression de shifts sur plusieurs salariés et plusieurs jours à la fois (les shifts validés restent). */
-export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id: string; name: string; team: string }[]; days: { date: string; label: string }[] }) {
+export function BulkDeleteForm({
+  c,
+  employees,
+  days,
+}: {
+  c: Ctx;
+  employees: { id: string; name: string; team: string }[];
+  days: { date: string; label: string }[];
+}) {
   const [s, a, p] = useActionState(bulkDeleteAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const teams = [...new Set(employees.map((e) => e.team))];
   return (
-    <form action={a} onSubmit={(e) => confirmSubmit(e, "Supprimer les shifts sélectionnés ? Les shifts déjà validés sont supprimés aussi (trace au journal).", aSubmit)} className="space-y-3" data-bulk-delete>
+    <form
+      action={a}
+      onSubmit={(e) =>
+        confirmSubmit(
+          e,
+          "Supprimer les shifts sélectionnés ? Les shifts déjà validés sont supprimés aussi (trace au journal).",
+          aSubmit,
+        )
+      }
+      className="space-y-3"
+      data-bulk-delete
+    >
       <Hidden c={c} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">
@@ -283,25 +671,59 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
             <div key={t}>
               <p className="text-xs font-semibold text-muted">{t}</p>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {employees.filter((e) => e.team === t).map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="employeeIds" value={e.id} /> {e.name}</label>)}
+                {employees
+                  .filter((e) => e.team === t)
+                  .map((e) => (
+                    <label key={e.id} className="flex items-center gap-1.5">
+                      <input type="checkbox" name="employeeIds" value={e.id} /> {e.name}
+                    </label>
+                  ))}
               </div>
             </div>
           ))}
-          <label className="flex items-center gap-1.5"><input type="checkbox" name="unassigned" /> Shifts à pourvoir</label>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" name="unassigned" /> Shifts à pourvoir
+          </label>
         </fieldset>
         <fieldset className="space-y-1 text-sm">
           <legend className="mb-1.5 text-meta font-medium text-fg">Jours</legend>
-          {days.map((d) => <label key={d.date} className="flex items-center gap-1.5"><input type="checkbox" name="dates" value={d.date} defaultChecked /> {d.label}</label>)}
+          {days.map((d) => (
+            <label key={d.date} className="flex items-center gap-1.5">
+              <input type="checkbox" name="dates" value={d.date} defaultChecked /> {d.label}
+            </label>
+          ))}
         </fieldset>
       </div>
-      <Button type="submit" size="sm" variant="danger" disabled={p}>{p ? "Suppression…" : "Supprimer les shifts sélectionnés"}</Button>
+      <Button type="submit" size="sm" variant="danger" disabled={p}>
+        {p ? "Suppression…" : "Supprimer les shifts sélectionnés"}
+      </Button>
       <Msg s={s} />
     </form>
   );
 }
 
 /** Création ou modification d'un shift prédéfini. */
-export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; tag: string | null; color: string | null; meals?: number } }) {
+export function TemplateForm({
+  c,
+  teams,
+  template,
+}: {
+  c: Ctx;
+  teams: string[];
+  template?: {
+    id: string;
+    name: string;
+    team: string | null;
+    startTime: string;
+    endTime: string;
+    resumeStart?: string | null;
+    resumeEnd?: string | null;
+    breakMinutes: number;
+    tag: string | null;
+    color: string | null;
+    meals?: number;
+  };
+}) {
   const [s, a, p] = useActionState(saveTemplateAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const pre = template ? `tp-${template.id.slice(0, 8)}` : "tp-new";
@@ -310,28 +732,92 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
       <Hidden c={c} />
       {template && <input type="hidden" name="id" value={template.id} />}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div><Label htmlFor={`${pre}-name`} required>Nom</Label><Input id={`${pre}-name`} name="name" defaultValue={template?.name ?? ""} placeholder="Matin, Soir, Coupure…" /></div>
-        <div><Label htmlFor={`${pre}-team`}>Équipe</Label><Select id={`${pre}-team`} name="team" defaultValue={template?.team ?? ""}><option value="">Toutes</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</Select></div>
-        <div><Label htmlFor={`${pre}-tag`}>Étiquette</Label><Input id={`${pre}-tag`} name="tag" list="sh-tags" defaultValue={template?.tag ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-start`} required>Début</Label><Input id={`${pre}-start`} name="startTime" type="time" defaultValue={template?.startTime ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-end`} required>Fin</Label><Input id={`${pre}-end`} name="endTime" type="time" defaultValue={template?.endTime ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-break`}>Pause (minutes)</Label><Input id={`${pre}-break`} name="breakMinutes" inputMode="numeric" defaultValue={String(template?.breakMinutes || "")} placeholder="0" /></div>
+        <div>
+          <Label htmlFor={`${pre}-name`} required>
+            Nom
+          </Label>
+          <Input
+            id={`${pre}-name`}
+            name="name"
+            defaultValue={template?.name ?? ""}
+            placeholder="Matin, Soir, Coupure…"
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-team`}>Équipe</Label>
+          <Select id={`${pre}-team`} name="team" defaultValue={template?.team ?? ""}>
+            <option value="">Toutes</option>
+            {teams.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-tag`}>Étiquette</Label>
+          <Input id={`${pre}-tag`} name="tag" list="sh-tags" defaultValue={template?.tag ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-start`} required>
+            Début
+          </Label>
+          <Input id={`${pre}-start`} name="startTime" type="time" defaultValue={template?.startTime ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-end`} required>
+            Fin
+          </Label>
+          <Input id={`${pre}-end`} name="endTime" type="time" defaultValue={template?.endTime ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-break`}>Pause (minutes)</Label>
+          <Input
+            id={`${pre}-break`}
+            name="breakMinutes"
+            inputMode="numeric"
+            defaultValue={String(template?.breakMinutes || "")}
+            placeholder="0"
+          />
+        </div>
         <ColorPicker name="color" value={template?.color ?? null} />
       </div>
       {/* v0.273 : coupure, second service du même jour (laisser vide sans coupure). */}
-      <fieldset className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3" data-template-coupure>
+      <fieldset
+        className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3"
+        data-template-coupure
+      >
         <legend className="px-1 text-xs font-semibold text-muted">Coupure (facultatif)</legend>
-        <div><Label htmlFor={`${pre}-rstart`}>Reprise</Label><Input id={`${pre}-rstart`} name="resumeStart" type="time" defaultValue={template?.resumeStart ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-rend`}>Fin</Label><Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} /></div>
+        <div>
+          <Label htmlFor={`${pre}-rstart`}>Reprise</Label>
+          <Input id={`${pre}-rstart`} name="resumeStart" type="time" defaultValue={template?.resumeStart ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`${pre}-rend`}>Fin</Label>
+          <Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} />
+        </div>
         <p className="self-end text-xs text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
       </fieldset>
       {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
       <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>
-        <input type="checkbox" name="meals" value="1" defaultChecked={(template?.meals ?? 0) > 0} className="h-4 w-4 accent-[var(--accent)]" />
-        <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Repas sur place compris <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+        <input
+          type="checkbox"
+          name="meals"
+          value="1"
+          defaultChecked={(template?.meals ?? 0) > 0}
+          className="h-4 w-4 accent-[var(--accent)]"
+        />
+        <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Repas sur place compris{" "}
+        <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
       </label>
-      <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
-      <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
+      <datalist id="sh-tags">
+        {SHIFT_TAGS.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+      <Button type="submit" size="sm" disabled={p}>
+        {template ? "Enregistrer" : "Ajouter le shift prédéfini"}
+      </Button>
       <Msg s={s} />
     </form>
   );
@@ -343,10 +829,23 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} data-favorite-toggle={kind}>
-      <Hidden c={c} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="on" value={on ? "0" : "1"} />
-      <button type="submit" disabled={p} aria-pressed={on} title={on ? "Retirer des favoris" : "Mettre en favori"}
-        className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2")}>
-        <span aria-hidden className="text-body leading-none">{on ? "★" : "☆"}</span>{label}
+      <Hidden c={c} />
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="on" value={on ? "0" : "1"} />
+      <button
+        type="submit"
+        disabled={p}
+        aria-pressed={on}
+        title={on ? "Retirer des favoris" : "Mettre en favori"}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50",
+          on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2",
+        )}
+      >
+        <span aria-hidden className="text-body leading-none">
+          {on ? "★" : "☆"}
+        </span>
+        {label}
       </button>
       {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
     </form>
@@ -358,8 +857,11 @@ export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit}>
-      <Hidden c={c} /><input type="hidden" name="id" value={id} />
-      <Button type="submit" size="sm" variant="ghost" disabled={p}>Supprimer</Button>
+      <Hidden c={c} />
+      <input type="hidden" name="id" value={id} />
+      <Button type="submit" size="sm" variant="ghost" disabled={p}>
+        Supprimer
+      </Button>
       {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
     </form>
   );

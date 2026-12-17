@@ -14,7 +14,19 @@ import { subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
  * Au téléphone et à la tablette en portrait, un seul bouton « Page ▾ » ouvre la liste des pages du module.
  */
 /** `register={false}` : la page inscrit elle-même ses niveaux (onglets RH) ; seul le bouton du téléphone est rendu. */
-export function SubNav({ items, label, phoneHiddenAt = [], depth = 0, register = true }: { items: SubPage[]; label: string; phoneHiddenAt?: string[]; depth?: number; register?: boolean }) {
+export function SubNav({
+  items,
+  label,
+  phoneHiddenAt = [],
+  depth = 0,
+  register = true,
+}: {
+  items: SubPage[];
+  label: string;
+  phoneHiddenAt?: string[];
+  depth?: number;
+  register?: boolean;
+}) {
   const path = usePathname();
   useRegisterSubPages(label, items, depth, register);
   const current = items.find((i) => subPageActive(path, i));
@@ -23,23 +35,49 @@ export function SubNav({ items, label, phoneHiddenAt = [], depth = 0, register =
   return (
     <div className="print:hidden" data-subnav>
       <div className={`relative mb-4 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`} data-subnav-picker>
-        <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpenAt(open ? null : path)}
-          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-fg ring-1 ring-border touch-manipulation">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpenAt(open ? null : path)}
+          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-fg ring-1 ring-border touch-manipulation"
+        >
           <span className="sr-only">{label} : </span>
           <span className="truncate">{current?.label ?? label}</span>
-          <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
         </button>
         {open && (
           <>
-            <button type="button" aria-label="Fermer la liste des pages" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenAt(null)} />
-            <nav aria-label={label} className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 shadow-lg">
+            <button
+              type="button"
+              aria-label="Fermer la liste des pages"
+              tabIndex={-1}
+              className="fixed inset-0 z-30 cursor-default"
+              onClick={() => setOpenAt(null)}
+            />
+            <nav
+              aria-label={label}
+              className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 shadow-lg"
+            >
               {items.map((i) => {
                 const active = i === current;
                 return (
-                  <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} onClick={() => setOpenAt(null)}
-                    className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-body touch-manipulation ${active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-fg hover:bg-surface-2"}`}>
+                  <Link
+                    key={i.href}
+                    href={i.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setOpenAt(null)}
+                    className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-body touch-manipulation ${active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-fg hover:bg-surface-2"}`}
+                  >
                     <span className="flex-1 truncate">{i.label}</span>
-                    {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ko-bright px-1 text-xs font-bold text-white">{i.badge}</span> : null}
+                    {i.badge ? (
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ko-bright px-1 text-xs font-bold text-white">
+                        {i.badge}
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -48,16 +86,22 @@ export function SubNav({ items, label, phoneHiddenAt = [], depth = 0, register =
         )}
       </div>
       {/* Colonne repliée en icônes (ou planning sur tablette paysage) : les sous-pages restent en onglets dans la page. */}
-      {register && <div className="page-subnav relative mb-7 hidden border-b border-border">
-        <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
-          {items.map((i) => (
-            <Link key={i.href} href={i.href} aria-current={i === current ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2.5 text-sm ${i === current ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:bg-surface-2/60 hover:text-fg"}`}>
-              {i.label}
-            </Link>
-          ))}
-        </nav>
-      </div>}
+      {register && (
+        <div className="page-subnav relative mb-7 hidden border-b border-border">
+          <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
+            {items.map((i) => (
+              <Link
+                key={i.href}
+                href={i.href}
+                aria-current={i === current ? "page" : undefined}
+                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2.5 text-sm ${i === current ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:bg-surface-2/60 hover:text-fg"}`}
+              >
+                {i.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      )}
     </div>
   );
 }

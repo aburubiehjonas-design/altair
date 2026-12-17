@@ -6,7 +6,11 @@ import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
 type Db = NodePgDatabase<typeof schema> & { $client: Pool };
 const globalForDb = globalThis as unknown as { altairPool?: Pool; altairDb?: Db };
 
-type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, done: (release?: unknown) => void) => void;
+type ConnectCallback = (
+  err: Error | undefined,
+  client: PoolClient | undefined,
+  done: (release?: unknown) => void,
+) => void;
 
 /**
  * Pool qui applique l'isolation des restaurants (tenant.ts) à chaque connexion prise : rôle altair_tenant et
@@ -21,12 +25,23 @@ class TenantPool extends Pool {
     if (cb) {
       super.connect((err, client, done) => {
         if (err || !client) return cb(err, client, done);
-        syncConnection(client, orgId).then(() => cb(undefined, client, done), (e: Error) => { done(e); cb(e, undefined, () => {}); });
+        syncConnection(client, orgId).then(
+          () => cb(undefined, client, done),
+          (e: Error) => {
+            done(e);
+            cb(e, undefined, () => {});
+          },
+        );
       });
       return;
     }
     return super.connect().then(async (client) => {
-      try { await syncConnection(client, orgId); } catch (e) { client.release(e as Error); throw e; }
+      try {
+        await syncConnection(client, orgId);
+      } catch (e) {
+        client.release(e as Error);
+        throw e;
+      }
       return client;
     });
   }
@@ -41,7 +56,12 @@ export function poolLimits(env: Record<string, string | undefined> = process.env
   const raw = Number(env.ALTAIR_DB_STATEMENT_TIMEOUT_MS);
   // Plafonné à 2 min ; sous 1 s ou invalide (0 = illimité) : 30 s. Une connexion n'est jamais monopolisable sans fin.
   const statementTimeout = Number.isInteger(raw) && raw >= 1000 ? Math.min(raw, 120_000) : 30_000;
-  return { max: 10, statement_timeout: statementTimeout, idle_in_transaction_session_timeout: 60_000, connectionTimeoutMillis: 15_000 };
+  return {
+    max: 10,
+    statement_timeout: statementTimeout,
+    idle_in_transaction_session_timeout: 60_000,
+    connectionTimeoutMillis: 15_000,
+  };
 }
 
 /** Connexion créée à la première utilisation (et non à l'import) : le build n'exige pas de base. */

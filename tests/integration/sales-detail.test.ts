@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { importSalesFile, revertImport } from "@/lib/services/sales";
-import { getSalesDetail, getTicket, listTickets } from "@/lib/services/sales-detail";
-import { globalSearch } from "@/lib/services/search";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile, revertImport } from "@/lib/services/finance/sales";
+import { getSalesDetail, getTicket, listTickets } from "@/lib/services/finance/sales-detail";
+import { globalSearch } from "@/lib/services/core/search";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -20,13 +20,30 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Detail");
   B = await makeTenant("Voisin");
-  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Détail SAS" })).id, name: "Détail Paris" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
-  const r = await importSalesFile(A.ctx, { establishmentId: est, fileName: "ventes-v2.csv", content: FIXTURE, today: TODAY });
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Détail SAS" })).id,
+      name: "Détail Paris",
+    })
+  ).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  const r = await importSalesFile(A.ctx, {
+    establishmentId: est,
+    fileName: "ventes-v2.csv",
+    content: FIXTURE,
+    today: TODAY,
+  });
   if (!r.ok) throw new Error(JSON.stringify(r.errors));
   batchId = r.batchId;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Ventes détaillées (FIN-SALES-006 à 009)", () => {
   it("analyse à partir des ventes importées : tickets, produits, services, serveurs, tables, canaux", async () => {

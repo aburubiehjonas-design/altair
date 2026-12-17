@@ -17,5 +17,7 @@ describe("ExactSum", () => {
   it("refuse une chaîne invalide comme le moteur financier", () => {
     expect(() => new ExactSum().add("12,5")).toThrow(/format décimal invalide/);
   });
-  it("somme vide = 0", () => { expect(new ExactSum().toMoney().toFixed()).toBe("0.00"); });
+  it("somme vide = 0", () => {
+    expect(new ExactSum().toMoney().toFixed()).toBe("0.00");
+  });
 });

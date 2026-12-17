@@ -14,7 +14,9 @@ describe("Zoom (UX-14) : rendu au site, bloqué sur tablettes appairées et appl
     expect(l).toMatch(/\? \{ \.\.\.base, maximumScale: 1, userScalable: false \} : base/);
   });
   it("double-tap désactivé partout, pincement bloqué pour Safari seulement là où le zoom l'est", () => {
-    expect(readFileSync(path.join(root, "src/app/globals.css"), "utf8")).toMatch(/html \{ touch-action: manipulation; \}/);
+    expect(readFileSync(path.join(root, "src/app/globals.css"), "utf8")).toMatch(
+      /html \{ touch-action: manipulation; \}/,
+    );
     expect(layout()).toContain("{locked && <NoZoom />}");
     const c = readFileSync(path.join(root, "src/components/shell/no-zoom.tsx"), "utf8");
     expect(c).toContain('"gesturestart"');

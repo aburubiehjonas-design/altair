@@ -2,13 +2,21 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { ComplianceError } from "@/lib/services/compliance";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
-  archiveDuerpRisk, archiveDuerpUnit, duerpPdf, getDuerp, getDuerpVersion, loadDuerpTemplate, publishDuerp, saveDuerpRisk, saveDuerpUnit,
-} from "@/lib/services/compliance-duerp";
-import { sosDossier } from "@/lib/services/compliance-sos";
-import { deleteEstablishment } from "@/lib/services/establishment-deletion";
+  archiveDuerpRisk,
+  archiveDuerpUnit,
+  duerpPdf,
+  getDuerp,
+  getDuerpVersion,
+  loadDuerpTemplate,
+  publishDuerp,
+  saveDuerpRisk,
+  saveDuerpUnit,
+} from "@/lib/services/compliance/compliance-duerp";
+import { sosDossier } from "@/lib/services/compliance/compliance-sos";
+import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
 import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
 
@@ -27,9 +35,16 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "DUERP SAS" });
   paris = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Paris" })).id;
   lyon = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Lyon" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("DUERP : modèle et brouillon", () => {
   it("modèle restaurant : unités et dangers proposés, aucune cotation ni mesure présumée ; un seul chargement", async () => {
@@ -38,7 +53,16 @@ describe("DUERP : modèle et brouillon", () => {
     const d = await getDuerp(A.ctx, paris);
     expect(d.units.map((u) => u.name)).toEqual(DUERP_TEMPLATE.map((t) => t.unit));
     const risks = d.units.flatMap((u) => u.risks);
-    expect(risks.every((x) => x.fromTemplate && x.gravity === null && x.probability === null && x.existingMeasures === null && x.priority === "a_evaluer")).toBe(true);
+    expect(
+      risks.every(
+        (x) =>
+          x.fromTemplate &&
+          x.gravity === null &&
+          x.probability === null &&
+          x.existingMeasures === null &&
+          x.priority === "a_evaluer",
+      ),
+    ).toBe(true);
     expect(d.counts.toEvaluate).toBe(risks.length);
     await expect(loadDuerpTemplate(A.ctx, paris)).rejects.toThrow(/déjà des unités/);
     expect(await audits("duerp.template_load")).toHaveLength(1);
@@ -48,14 +72,38 @@ describe("DUERP : modèle et brouillon", () => {
     const d = await getDuerp(A.ctx, paris);
     const cuisine = d.units.find((u) => u.name === "Cuisine")!;
     const r = cuisine.risks[0]!;
-    await saveDuerpRisk(A.ctx, { id: r.id, unitId: cuisine.id, hazard: r.hazard, situation: r.situation, existingMeasures: "Gants anti-coupure", gravity: "3", probability: "3", plannedAction: "Formation aux couteaux", actionOwner: "Chef" });
-    const after = (await getDuerp(A.ctx, paris)).units.find((u) => u.id === cuisine.id)!.risks.find((x) => x.id === r.id)!;
+    await saveDuerpRisk(A.ctx, {
+      id: r.id,
+      unitId: cuisine.id,
+      hazard: r.hazard,
+      situation: r.situation,
+      existingMeasures: "Gants anti-coupure",
+      gravity: "3",
+      probability: "3",
+      plannedAction: "Formation aux couteaux",
+      actionOwner: "Chef",
+    });
+    const after = (await getDuerp(A.ctx, paris)).units
+      .find((u) => u.id === cuisine.id)!
+      .risks.find((x) => x.id === r.id)!;
     expect(after).toMatchObject({ score: 9, priority: "elevee", actionStatus: "a_faire" });
     await expect(saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "inconnu", situation: "x" })).rejects.toThrow();
-    await expect(saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "chute", situation: "x", gravity: "5" })).rejects.toThrow();
-    await expect(saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "chute", situation: "x", actionStatus: "faite" })).rejects.toThrow(/action prévue/);
-    await expect(db.update(schema.duerpRisks).set({ gravity: 7 }).where(eq(schema.duerpRisks.id, r.id))).rejects.toThrow();
-    const added = await saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "bruit", situation: "Hotte bruyante", gravity: 1, probability: 2 });
+    await expect(
+      saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "chute", situation: "x", gravity: "5" }),
+    ).rejects.toThrow();
+    await expect(
+      saveDuerpRisk(A.ctx, { unitId: cuisine.id, hazard: "chute", situation: "x", actionStatus: "faite" }),
+    ).rejects.toThrow(/action prévue/);
+    await expect(
+      db.update(schema.duerpRisks).set({ gravity: 7 }).where(eq(schema.duerpRisks.id, r.id)),
+    ).rejects.toThrow();
+    const added = await saveDuerpRisk(A.ctx, {
+      unitId: cuisine.id,
+      hazard: "bruit",
+      situation: "Hotte bruyante",
+      gravity: 1,
+      probability: 2,
+    });
     expect(added.fromTemplate).toBe(false);
     await archiveDuerpRisk(A.ctx, added.id);
     await expect(archiveDuerpRisk(A.ctx, added.id)).rejects.toThrow(ComplianceError);
@@ -73,12 +121,18 @@ describe("DUERP : modèle et brouillon", () => {
 
   it("droits et isolation : lecture seule, autre organisation, gérant hors périmètre", async () => {
     await expect(getDuerp({ ...A.ctx, role: "chef" }, paris)).rejects.toThrow(PermissionDeniedError);
-    await expect(saveDuerpUnit({ ...A.ctx, role: "viewer" }, { establishmentId: paris, name: "X" })).rejects.toThrow(PermissionDeniedError);
+    await expect(saveDuerpUnit({ ...A.ctx, role: "viewer" }, { establishmentId: paris, name: "X" })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(getDuerp(B.ctx, paris)).rejects.toThrow(PermissionDeniedError);
     await expect(loadDuerpTemplate(A.ctx, estB)).rejects.toThrow(PermissionDeniedError);
-    await expect(getDuerp({ ...A.ctx, role: "manager", establishmentIds: [lyon] }, paris)).rejects.toThrow(PermissionDeniedError);
+    await expect(getDuerp({ ...A.ctx, role: "manager", establishmentIds: [lyon] }, paris)).rejects.toThrow(
+      PermissionDeniedError,
+    );
     const risk = (await getDuerp(A.ctx, paris)).units[0]!.risks[0]!;
-    await expect(saveDuerpRisk(B.ctx, { id: risk.id, unitId: risk.unitId, hazard: "chute", situation: "x" })).rejects.toThrow();
+    await expect(
+      saveDuerpRisk(B.ctx, { id: risk.id, unitId: risk.unitId, hazard: "chute", situation: "x" }),
+    ).rejects.toThrow();
   });
 });
 
@@ -91,7 +145,12 @@ describe("DUERP : versions publiées", () => {
     // Le brouillon évolue : la version 1 ne change pas.
     const d = await getDuerp(A.ctx, paris);
     const r = d.units[0]!.risks[0]!;
-    await saveDuerpRisk(A.ctx, { id: r.id, unitId: r.unitId, hazard: r.hazard, situation: "Situation modifiée après publication" });
+    await saveDuerpRisk(A.ctx, {
+      id: r.id,
+      unitId: r.unitId,
+      hazard: r.hazard,
+      situation: "Situation modifiée après publication",
+    });
     const v2 = await publishDuerp(A.ctx, paris, { note: "Mise à jour", authorName: "Test" });
     expect(v2.versionNo).toBe(2);
     const old = await getDuerpVersion(A.ctx, paris, 1);
@@ -123,6 +182,8 @@ describe("DUERP : versions publiées", () => {
     await loadDuerpTemplate(A.ctx, tmp);
     await publishDuerp(A.ctx, tmp, { note: "Création", authorName: "Test" });
     await deleteEstablishment(A.ctx, { establishmentId: tmp, confirmName: "Éphémère" });
-    expect(await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, tmp))).toHaveLength(0);
+    expect(
+      await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, tmp)),
+    ).toHaveLength(0);
   });
 });

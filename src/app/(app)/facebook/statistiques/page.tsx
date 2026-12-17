@@ -5,7 +5,11 @@ import { NetworkStats } from "@/components/social/network-views";
 export const metadata: Metadata = { title: "Statistiques · Facebook" };
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("marketing.view");
   return <NetworkStats s={s} network="facebook" sp={await searchParams} />;
 }

@@ -1,17 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createProduct } from "@/lib/services/products";
-import { saveOffer } from "@/lib/services/supplier-offers";
-import { saveRecipe } from "@/lib/services/stock";
-import { priceRiseAlerts } from "@/lib/services/price-rise-alerts";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 const TODAY = "2026-11-28";
-const line = (label: string, price: string) => ({ label, category: "food" as const, quantity: "10", unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const line = (label: string, price: string) => ({
+  label,
+  category: "food" as const,
+  quantity: "10",
+  unit: "kg" as const,
+  unitPriceHt: price,
+  vatRate: "5,5",
+  trackPrice: true,
+});
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -23,15 +31,58 @@ beforeAll(async () => {
   const ocean = (await createSupplier(A.ctx, { name: "Océan" })).id;
   const saumon = (await createProduct(A.ctx, { name: "Saumon", unit: "kg", category: "food" })).id;
   const beurre = (await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: maree, invoiceNumber: "S1", invoiceDate: "2026-11-01", lines: [line("Saumon", "20.00"), line("Beurre", "8.00")] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: maree,
+    invoiceNumber: "S1",
+    invoiceDate: "2026-11-01",
+    lines: [line("Saumon", "20.00"), line("Beurre", "8.00")],
+  });
   // Offre concurrente datée avant la dernière facture : le prix actuel reste celui de la facture.
-  await saveOffer(A.ctx, { itemId: saumon, supplierId: ocean, priceHt: "22", contentQuantity: "1", contentUnit: "kg", priceDate: "2026-11-10" });
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: maree, invoiceNumber: "S2", invoiceDate: "2026-11-20", lines: [line("Saumon", "26.00")] }); // +30 %
-  await saveRecipe(A.ctx, null, { name: "Pavé de saumon", course: "plat", portions: "1", sellingPriceTtc: "22", vatRate: "0.10", lines: [{ itemId: saumon, quantity: "0,2", unit: "kg" }, { itemId: beurre, quantity: "0,01", unit: "kg" }] });
-  await saveRecipe(A.ctx, null, { name: "Rillettes de saumon", course: "entree", portions: "5", lines: [{ itemId: saumon, quantity: "0,5", unit: "kg" }] });
-  await saveRecipe(A.ctx, null, { name: "Beurre blanc", course: "plat", portions: "4", sellingPriceTtc: "4", vatRate: "0.10", lines: [{ itemId: beurre, quantity: "0,1", unit: "kg" }] });
+  await saveOffer(A.ctx, {
+    itemId: saumon,
+    supplierId: ocean,
+    priceHt: "22",
+    contentQuantity: "1",
+    contentUnit: "kg",
+    priceDate: "2026-11-10",
+  });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: maree,
+    invoiceNumber: "S2",
+    invoiceDate: "2026-11-20",
+    lines: [line("Saumon", "26.00")],
+  }); // +30 %
+  await saveRecipe(A.ctx, null, {
+    name: "Pavé de saumon",
+    course: "plat",
+    portions: "1",
+    sellingPriceTtc: "22",
+    vatRate: "0.10",
+    lines: [
+      { itemId: saumon, quantity: "0,2", unit: "kg" },
+      { itemId: beurre, quantity: "0,01", unit: "kg" },
+    ],
+  });
+  await saveRecipe(A.ctx, null, {
+    name: "Rillettes de saumon",
+    course: "entree",
+    portions: "5",
+    lines: [{ itemId: saumon, quantity: "0,5", unit: "kg" }],
+  });
+  await saveRecipe(A.ctx, null, {
+    name: "Beurre blanc",
+    course: "plat",
+    portions: "4",
+    sellingPriceTtc: "4",
+    vatRate: "0.10",
+    lines: [{ itemId: beurre, quantity: "0,1", unit: "kg" }],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Alertes de hausse de prix (lot Achats 5)", () => {
   it("chiffre le surcoût annuel, les plats touchés, le fournisseur moins cher et prépare un brouillon", async () => {
@@ -61,9 +112,15 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
     expect(a.cheaper!.saving.value).toBe("80.00"); // (26 − 22) × 20 kg
 
     // Brouillon jamais envoyé : adresse et texte pour la messagerie de la personne.
-    expect(a.draft).toMatchObject({ to: "paul@maree.example", supplierName: "Marée", subject: "Saumon : évolution de votre tarif" });
+    expect(a.draft).toMatchObject({
+      to: "paul@maree.example",
+      supplierName: "Marée",
+      subject: "Saumon : évolution de votre tarif",
+    });
     expect(a.draft.text).toContain("Bonjour Paul,");
-    expect(a.draft.text).toContain("est passé de 20,00 € HT / kg (01/11/2026) à 26,00 € HT / kg (20/11/2026), soit une hausse de 30 %.");
+    expect(a.draft.text).toContain(
+      "est passé de 20,00 € HT / kg (01/11/2026) à 26,00 € HT / kg (20/11/2026), soit une hausse de 30 %.",
+    );
     expect(a.draft.text).toContain("offre équivalente à 22,00 € HT");
     expect(a.draft.text).not.toContain("Océan"); // le concurrent n'est jamais nommé
   });

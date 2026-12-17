@@ -17,7 +17,19 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
 ];
 
 /** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
-export function ChecklistFillForm({ templateId, items, photoItems = [], establishmentId = "", name = "Liste de contrôle" }: { templateId: string; items: string[]; photoItems?: number[]; establishmentId?: string; name?: string }) {
+export function ChecklistFillForm({
+  templateId,
+  items,
+  photoItems = [],
+  establishmentId = "",
+  name = "Liste de contrôle",
+}: {
+  templateId: string;
+  items: string[];
+  photoItems?: number[];
+  establishmentId?: string;
+  name?: string;
+}) {
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
   const keptSubmit = useKeptSubmit(s, action);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
@@ -25,9 +37,18 @@ export function ChecklistFillForm({ templateId, items, photoItems = [], establis
   const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
-    const a = checklistFromForm(new FormData(e.currentTarget), establishmentId, name, () => crypto.randomUUID(), new Date());
+    const a = checklistFromForm(
+      new FormData(e.currentTarget),
+      establishmentId,
+      name,
+      () => crypto.randomUUID(),
+      new Date(),
+    );
     if (!a) return;
-    if (!keepOffline(a)) { setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau."); return; }
+    if (!keepOffline(a)) {
+      setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
+      return;
+    }
     setOfflineMsg("Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.");
     setAnswers(items.map(() => null));
   };
@@ -37,32 +58,92 @@ export function ChecklistFillForm({ templateId, items, photoItems = [], establis
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="templateId" value={templateId} />
       <input type="hidden" name="count" value={items.length} />
-      <button type="button" onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))} className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg bg-surface shadow-xs font-semibold hover:border-border-strong hover:bg-surface-2">Tout le reste en « Oui »</button>
+      <button
+        type="button"
+        onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))}
+        className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg bg-surface shadow-xs font-semibold hover:border-border-strong hover:bg-surface-2"
+      >
+        Tout le reste en « Oui »
+      </button>
       <ol className="space-y-3">
         {items.map((label, i) => (
-          <li key={i} className={`rounded-2xl border bg-surface p-4 shadow-xs ${answers[i] === "non" ? "border-danger" : "border-border"}`}>
-            <p className="mb-3 font-medium text-fg"><span className="mr-2 text-muted">{i + 1}.</span>{label}</p>
+          <li
+            key={i}
+            className={`rounded-2xl border bg-surface p-4 shadow-xs ${answers[i] === "non" ? "border-danger" : "border-border"}`}
+          >
+            <p className="mb-3 font-medium text-fg">
+              <span className="mr-2 text-muted">{i + 1}.</span>
+              {label}
+            </p>
             <input type="hidden" name={`r:${i}`} value={answers[i] ?? ""} />
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
               {OPTIONS.map((o) => (
-                <button key={o.v} type="button" role="radio" aria-checked={answers[i] === o.v} onClick={() => setAnswers((a) => a.map((x, j) => (j === i ? o.v : x)))}
-                  className={`h-12 rounded-btn border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}>{o.label}</button>
+                <button
+                  key={o.v}
+                  type="button"
+                  role="radio"
+                  aria-checked={answers[i] === o.v}
+                  onClick={() => setAnswers((a) => a.map((x, j) => (j === i ? o.v : x)))}
+                  className={`h-12 rounded-btn border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}
+                >
+                  {o.label}
+                </button>
               ))}
             </div>
-            <label className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}>
+            <label
+              className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
+            >
               <Camera className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="flex-1">{photoItems.includes(i) ? "Photo de preuve (obligatoire)" : "Ajouter une photo (facultatif)"}</span>
-              <input type="file" name={`p:${i}`} accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={`Photo : ${label}`} className="max-w-40 text-xs" />
+              <span className="flex-1">
+                {photoItems.includes(i) ? "Photo de preuve (obligatoire)" : "Ajouter une photo (facultatif)"}
+              </span>
+              <input
+                type="file"
+                name={`p:${i}`}
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                aria-label={`Photo : ${label}`}
+                className="max-w-40 text-xs"
+              />
             </label>
-            {answers[i] === "non" && <input name={`c:${i}`} required maxLength={300} aria-label={`Ce qui a été fait : ${label}`} placeholder="Ce qui a été fait (obligatoire)" className="mt-3 h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg" />}
+            {answers[i] === "non" && (
+              <input
+                name={`c:${i}`}
+                required
+                maxLength={300}
+                aria-label={`Ce qui a été fait : ${label}`}
+                placeholder="Ce qui a été fait (obligatoire)"
+                className="mt-3 h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
+              />
+            )}
           </li>
         ))}
       </ol>
-      <input name="comment" maxLength={1000} placeholder="Commentaire général (facultatif)" aria-label="Commentaire général" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
+      <input
+        name="comment"
+        maxLength={1000}
+        placeholder="Commentaire général (facultatif)"
+        aria-label="Commentaire général"
+        className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
+      />
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">{offlineMsg ? <Alert tone="warning" title={offlineMsg} /> : s.message && <Alert tone="danger" title={s.message} />}</div>
-        <button type="submit" disabled={pending || done < items.length} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
-          {pending ? "Enregistrement…" : done < items.length ? `${done}/${items.length} points remplis` : "Valider la liste de contrôle"}
+        <div aria-live="polite">
+          {offlineMsg ? (
+            <Alert tone="warning" title={offlineMsg} />
+          ) : (
+            s.message && <Alert tone="danger" title={s.message} />
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={pending || done < items.length}
+          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+        >
+          {pending
+            ? "Enregistrement…"
+            : done < items.length
+              ? `${done}/${items.length} points remplis`
+              : "Valider la liste de contrôle"}
         </button>
       </div>
     </form>

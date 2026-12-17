@@ -23,7 +23,7 @@ Source applicative : table `regulatory_obligations` (référentiel global de la 
 | HYG-TRACABILITE | hygiene | Traçabilité des denrées | Règlement (CE) n° 178/2002, art. 18 | src/app/(app)/haccp/tracabilite/page.tsx l.33 | à documenter | non vérifiée | à valider par un professionnel | non | à documenter |
 | SOC-CERTIFICAT-TRAVAIL | social | Certificat de travail remis à la fin du contrat | Code du travail, art. L. 1234-19 et D. 1234-6 | src/lib/team/documents.ts l.193 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} |
 | SOC-DUREE-MAX-HCR | social | Durée maximale hebdomadaire (convention HCR) | Convention HCR (IDCC 1979), avenant n° 2 du 5 février 2007, art. 21 | src/lib/team/planning.ts l.4 | à documenter | non vérifiée | à valider par un professionnel | non | {"idcc": ["1979"], "requires": ["employees"]} |
-| SOC-REGISTRE-PERSONNEL | social | Registre unique du personnel | Code du travail, art. L. 1221-13 et D. 1221-23 | src/lib/services/team.ts, commentaire de personnelRegister() ; src/app/(app)/equipe/registre/route.ts, commentaire de GET() ; ALTAIR_MASTER_PLAN.md §15.3 l.718 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} |
+| SOC-REGISTRE-PERSONNEL | social | Registre unique du personnel | Code du travail, art. L. 1221-13 et D. 1221-23 | src/lib/services/team/team.ts, commentaire de personnelRegister() ; src/app/(app)/equipe/registre/route.ts, commentaire de GET() ; ALTAIR_MASTER_PLAN.md §15.3 l.718 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} |
 
 ## Entrées « source à documenter » (24)
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { yearLabel } from "@/lib/finance";
-import { isWholeMonths, yearCompareMode } from "@/lib/services/my-money";
+import { isWholeMonths, yearCompareMode } from "@/lib/services/team/my-money";
 
 describe("Mon argent : comparaison aux années précédentes", () => {
   it("mois entiers comparés à date, sinon au même jour de semaine ; libellés d'année", () => {

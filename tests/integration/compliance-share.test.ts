@@ -3,12 +3,20 @@ import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { createUser, hashToken } from "@/lib/services/auth";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { addDocument } from "@/lib/services/business-docs";
-import { ComplianceError } from "@/lib/services/compliance";
-import { MAX_ACTIVE_SHARES, ShareUnavailableError, createInspectionShare, listInspectionShares, publicShareDossier, publicShareView, revokeInspectionShare } from "@/lib/services/compliance-share";
-import { sosDossier } from "@/lib/services/compliance-sos";
+import { createUser, hashToken } from "@/lib/services/core/auth";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addDocument } from "@/lib/services/finance/business-docs";
+import { ComplianceError } from "@/lib/services/compliance/compliance";
+import {
+  MAX_ACTIVE_SHARES,
+  ShareUnavailableError,
+  createInspectionShare,
+  listInspectionShares,
+  publicShareDossier,
+  publicShareView,
+  revokeInspectionShare,
+} from "@/lib/services/compliance/compliance-share";
+import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -27,19 +35,52 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Partage SAS" });
   paris = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Paris" })).id;
   lyon = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Lyon" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
-  await addDocument(A.ctx, { establishmentId: paris, category: "controle", title: "Vérification extincteurs (fictif)" }, { fileName: "ext.pdf", bytes: file("ext") });
-  await addDocument(A.ctx, { establishmentId: lyon, category: "controle", title: "Contrôle Lyon (fictif)" }, { fileName: "lyon.pdf", bytes: file("lyon") });
-  const uid = await createUser({ email: "gerant-partage@test.local", displayName: "Gérant Paris", password: "MotDePasseTest-123" });
-  const [m] = await db.insert(schema.memberships).values({ userId: uid, organizationId: A.org.id, role: "manager", allEstablishments: false }).returning();
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  await addDocument(
+    A.ctx,
+    { establishmentId: paris, category: "controle", title: "Vérification extincteurs (fictif)" },
+    { fileName: "ext.pdf", bytes: file("ext") },
+  );
+  await addDocument(
+    A.ctx,
+    { establishmentId: lyon, category: "controle", title: "Contrôle Lyon (fictif)" },
+    { fileName: "lyon.pdf", bytes: file("lyon") },
+  );
+  const uid = await createUser({
+    email: "gerant-partage@test.local",
+    displayName: "Gérant Paris",
+    password: "MotDePasseTest-123",
+  });
+  const [m] = await db
+    .insert(schema.memberships)
+    .values({ userId: uid, organizationId: A.org.id, role: "manager", allEstablishments: false })
+    .returning();
   await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: paris });
   manager = { userId: uid, organizationId: A.org.id, role: "manager", establishmentIds: [paris] };
   managerMembership = m!.id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 const create = (ctx: AccessContext, over: Partial<Parameters<typeof createInspectionShare>[1]> = {}, now?: Date) =>
-  createInspectionShare(ctx, { establishmentId: paris, inspector: "commission_securite", hours: 4, label: "Commission du 12 (fictif)", authorName: "Dirigeant", ...over }, now);
+  createInspectionShare(
+    ctx,
+    {
+      establishmentId: paris,
+      inspector: "commission_securite",
+      hours: 4,
+      label: "Commission du 12 (fictif)",
+      authorName: "Dirigeant",
+      ...over,
+    },
+    now,
+  );
 
 describe("lien temporaire pour le contrôleur (§15.6)", () => {
   it("crée un lien dont seul l'empreinte est conservée, avec trace", async () => {
@@ -48,7 +89,10 @@ describe("lien temporaire pour le contrôleur (§15.6)", () => {
     const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
     expect(row!.tokenHash).toBe(hashToken(r.token));
     expect(JSON.stringify(row)).not.toContain(r.token);
-    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "compliance.share_create"), eq(schema.auditLog.entityId, r.id)));
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "compliance.share_create"), eq(schema.auditLog.entityId, r.id)));
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits[0])).not.toContain(r.token);
   });
@@ -71,13 +115,20 @@ describe("lien temporaire pour le contrôleur (§15.6)", () => {
     expect(Object.keys(zip).some((k) => k.includes("extincteurs"))).toBe(true);
     expect(Object.keys(zip).some((k) => k.includes("Lyon"))).toBe(false);
     // Sommaire sans suivi interne : nettement plus court que celui du responsable (sections « obligations » et « référentiel » absentes).
-    const internal = unzipSync(await collectStream(zipStream((await sosDossier(A.ctx, paris, "commission_securite", { today: T, author: "Dirigeant" })).entries)));
+    const internal = unzipSync(
+      await collectStream(
+        zipStream((await sosDossier(A.ctx, paris, "commission_securite", { today: T, author: "Dirigeant" })).entries),
+      ),
+    );
     expect(strFromU8(zip["00-sommaire.pdf"]!.slice(0, 5))).toBe("%PDF-");
     expect(zip["00-sommaire.pdf"]!.length).toBeLessThan(internal["00-sommaire.pdf"]!.length);
     const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
     expect(row!.accessCount).toBe(2);
     expect(row!.lastAccessAt).not.toBeNull();
-    const access = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "compliance.share_access"), eq(schema.auditLog.entityId, r.id)));
+    const access = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "compliance.share_access"), eq(schema.auditLog.entityId, r.id)));
     expect(access).toHaveLength(2);
     expect(access[0]!.ip).toBe("203.0.113.7");
   });
@@ -100,9 +151,13 @@ describe("lien temporaire pour le contrôleur (§15.6)", () => {
   it("les droits de l'auteur sont relus : auteur retiré de l'établissement, lien inopérant", async () => {
     const r = await create(manager);
     await expect(publicShareView(r.token, T, null)).resolves.toMatchObject({ establishment: "Brasserie Paris" });
-    await db.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, managerMembership));
+    await db
+      .delete(schema.membershipEstablishments)
+      .where(eq(schema.membershipEstablishments.membershipId, managerMembership));
     await expect(publicShareView(r.token, T, null)).rejects.toThrow(ShareUnavailableError);
-    await db.insert(schema.membershipEstablishments).values({ membershipId: managerMembership, establishmentId: paris });
+    await db
+      .insert(schema.membershipEstablishments)
+      .values({ membershipId: managerMembership, establishmentId: paris });
   });
 
   it(`au plus ${MAX_ACTIVE_SHARES} liens actifs par établissement`, async () => {

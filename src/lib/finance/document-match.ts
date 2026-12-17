@@ -18,14 +18,19 @@ export interface DocumentLine {
 }
 
 export interface ExpectedLine {
-  lineId: string; itemId: string; name: string; unit: string;
+  lineId: string;
+  itemId: string;
+  name: string;
+  unit: string;
   /** Autres libellés connus du produit (lignes de factures déjà saisies), code-barres ou référence. */
-  aliases?: readonly string[]; references?: readonly string[];
+  aliases?: readonly string[];
+  references?: readonly string[];
   packSize?: string | null;
   /** Contenance d'une unité de stock comptée à la pièce (1 fût = 30 L), saisie ou lue dans le nom. */
   content?: ItemContent | null;
   /** Quantité attendue en unité de stock et prix unitaire HT attendu (commande, ou réception pour une facture). */
-  quantity: string; unitPriceHt: string;
+  quantity: string;
+  unitPriceHt: string;
 }
 
 export type GapKind = "manquant" | "quantite" | "prix" | "en_plus" | "a_verifier";
@@ -46,24 +51,70 @@ export interface MatchedLine {
   score: number;
 }
 
-const STOP = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "et", "a", "au", "aux", "en", "x", "kg", "g", "l", "cl", "ml", "pce", "pc", "piece", "pieces", "colis", "carton", "u", "un", "une", "par", "sac", "bt", "btl"]);
+const STOP = new Set([
+  "de",
+  "du",
+  "des",
+  "la",
+  "le",
+  "les",
+  "l",
+  "d",
+  "et",
+  "a",
+  "au",
+  "aux",
+  "en",
+  "x",
+  "kg",
+  "g",
+  "l",
+  "cl",
+  "ml",
+  "pce",
+  "pc",
+  "piece",
+  "pieces",
+  "colis",
+  "carton",
+  "u",
+  "un",
+  "une",
+  "par",
+  "sac",
+  "bt",
+  "btl",
+]);
 
 export function normalizeLabel(s: string): string {
-  return s.replace(/œ/gi, "oe").replace(/æ/gi, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return s
+    .replace(/œ/gi, "oe")
+    .replace(/æ/gi, "ae")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 function tokens(s: string): Set<string> {
-  return new Set(normalizeLabel(s).split(" ").filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t)).map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)));
+  return new Set(
+    normalizeLabel(s)
+      .split(" ")
+      .filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t))
+      .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
+  );
 }
 
 /** Ressemblance de deux libellés entre 0 et 1 (identiques après normalisation = 1, sinon part de mots communs). */
 export function labelSimilarity(a: string, b: string): number {
   if (normalizeLabel(a) === normalizeLabel(b) && normalizeLabel(a)) return 1;
-  const x = tokens(a), y = tokens(b);
+  const x = tokens(a),
+    y = tokens(b);
   if (!x.size || !y.size) return 0;
   let common = 0;
   for (const t of x) if (y.has(t)) common++;
   // Part des mots du libellé le plus court retrouvés dans l'autre (« Beurre doux » ↔ « BEURRE DOUX AOP 82% 1KG »).
-  return common / Math.min(x.size, y.size) * (common / Math.max(x.size, y.size)) ** 0.25;
+  return (common / Math.min(x.size, y.size)) * (common / Math.max(x.size, y.size)) ** 0.25;
 }
 
 export const MATCH_THRESHOLD = 0.6;
@@ -74,12 +125,71 @@ function score(e: ExpectedLine, d: DocumentLine): number {
   return Math.max(labelSimilarity(e.name, d.label), ...(e.aliases ?? []).map((a) => labelSimilarity(a, d.label)));
 }
 
-const UNIT_ALIASES: Record<string, string> = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "g", gr: "g", grammes: "g", l: "L", litre: "L", litres: "L", lt: "L", ltr: "L", cl: "cl", ml: "ml",
-  piece: "pièce", pieces: "pièce", pce: "pièce", pces: "pièce", pc: "pièce", pcs: "pièce", u: "pièce", un: "pièce", unite: "pièce", unites: "pièce",
-  colis: "colis", carton: "carton", cartons: "carton", ct: "carton", crt: "carton", bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", bt: "bouteille", botte: "botte", bottes: "botte",
-  fut: "fût", futs: "fût", bib: "BIB", caisse: "caisse", caisses: "caisse", cs: "caisse", pack: "pack", packs: "pack", sac: "sac", sacs: "sac", seau: "seau", seaux: "seau",
-  bidon: "bidon", bidons: "bidon", boite: "boîte", boites: "boîte", bte: "boîte", barq: "barquette", barquette: "barquette", barquettes: "barquette", plateau: "plateau", plateaux: "plateau",
-  filet: "filet", filets: "filet", lot: "lot", lots: "lot", sachet: "sachet", sachets: "sachet" };
+const UNIT_ALIASES: Record<string, string> = {
+  kg: "kg",
+  kilo: "kg",
+  kilos: "kg",
+  kgs: "kg",
+  g: "g",
+  gr: "g",
+  grammes: "g",
+  l: "L",
+  litre: "L",
+  litres: "L",
+  lt: "L",
+  ltr: "L",
+  cl: "cl",
+  ml: "ml",
+  piece: "pièce",
+  pieces: "pièce",
+  pce: "pièce",
+  pces: "pièce",
+  pc: "pièce",
+  pcs: "pièce",
+  u: "pièce",
+  un: "pièce",
+  unite: "pièce",
+  unites: "pièce",
+  colis: "colis",
+  carton: "carton",
+  cartons: "carton",
+  ct: "carton",
+  crt: "carton",
+  bouteille: "bouteille",
+  bouteilles: "bouteille",
+  btl: "bouteille",
+  bt: "bouteille",
+  botte: "botte",
+  bottes: "botte",
+  fut: "fût",
+  futs: "fût",
+  bib: "BIB",
+  caisse: "caisse",
+  caisses: "caisse",
+  cs: "caisse",
+  pack: "pack",
+  packs: "pack",
+  sac: "sac",
+  sacs: "sac",
+  seau: "seau",
+  seaux: "seau",
+  bidon: "bidon",
+  bidons: "bidon",
+  boite: "boîte",
+  boites: "boîte",
+  bte: "boîte",
+  barq: "barquette",
+  barquette: "barquette",
+  barquettes: "barquette",
+  plateau: "plateau",
+  plateaux: "plateau",
+  filet: "filet",
+  filets: "filet",
+  lot: "lot",
+  lots: "lot",
+  sachet: "sachet",
+  sachets: "sachet",
+};
 /** Unités de comptage interchangeables entre elles quand le produit n'a pas de conditionnement (« pce » sur le bon, « bouteille » en stock). */
 const COUNT = new Set(["pièce", "bouteille", "botte"]);
 function unitOf(u: string | null | undefined): string | null {
@@ -97,14 +207,23 @@ function unitOf(u: string | null | undefined): string | null {
  * - sans unité écrite : la quantité telle quelle, sauf si elle ne colle à la commande qu'en colis (3 lu pour 90 L attendus
  *   en fûts de 30 L) ou en contenance du libellé.
  */
-export function toStock(e: Pick<ExpectedLine, "unit" | "packSize" | "content"> & { quantity?: string }, q: D, rawUnit: string | null | undefined, label = ""): { q: D | null; why: string | null } {
+export function toStock(
+  e: Pick<ExpectedLine, "unit" | "packSize" | "content"> & { quantity?: string },
+  q: D,
+  rawUnit: string | null | undefined,
+  label = "",
+): { q: D | null; why: string | null } {
   const unit = unitOf(rawUnit);
   const pack = e.packSize && new D(e.packSize).gt(0) ? new D(e.packSize) : null;
   const expected = e.quantity !== undefined ? new D(e.quantity) : null;
   const fromLabel = (container: string) => {
     const c = contentFromName(label, container);
     if (!c || !isMeasureUnit(e.unit)) return null;
-    try { return q.times(convertQuantity(c.quantity, c.unit, e.unit)); } catch { return null; }
+    try {
+      return q.times(convertQuantity(c.quantity, c.unit, e.unit));
+    } catch {
+      return null;
+    }
   };
   if (!unit) {
     if (expected && !q.eq(expected)) {
@@ -117,10 +236,18 @@ export function toStock(e: Pick<ExpectedLine, "unit" | "packSize" | "content"> &
   if (unit === e.unit) return { q, why: null };
   if (isMeasureUnit(unit)) {
     if (isMeasureUnit(e.unit)) {
-      try { return { q: convertQuantity(q, unit, e.unit), why: null }; } catch { return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit} (poids ↔ volume)` }; }
+      try {
+        return { q: convertQuantity(q, unit, e.unit), why: null };
+      } catch {
+        return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit} (poids ↔ volume)` };
+      }
     }
     if (e.content) {
-      try { return { q: convertToItemUnit(q, unit, e.unit, e.content), why: null }; } catch { /* contenance d'une autre famille */ }
+      try {
+        return { q: convertToItemUnit(q, unit, e.unit, e.content), why: null };
+      } catch {
+        /* contenance d'une autre famille */
+      }
     }
     return { q: null, why: `« ${rawUnit} » sur le bon : indiquez la contenance d'un ${e.unit} sur la fiche produit` };
   }
@@ -135,15 +262,34 @@ export function toStock(e: Pick<ExpectedLine, "unit" | "packSize" | "content"> &
 
 const dec = (v: string | null | undefined) => {
   if (v === null || v === undefined || v === "") return null;
-  try { return new D(String(v).replace(",", ".")); } catch { return null; }
+  try {
+    return new D(String(v).replace(",", "."));
+  } catch {
+    return null;
+  }
 };
 
 /** Compare une ligne attendue à la ligne du document qui lui correspond (ou à rien). */
 export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 0): MatchedLine {
-  const base = { expected: e, doc: d, docQuantity: null, docUnitPrice: null, quantityGap: null, priceGap: null, impactHt: null, note: null, score: s };
+  const base = {
+    expected: e,
+    doc: d,
+    docQuantity: null,
+    docUnitPrice: null,
+    quantityGap: null,
+    priceGap: null,
+    impactHt: null,
+    note: null,
+    score: s,
+  };
   if (e && !d) {
     const q = new D(e.quantity);
-    return { ...base, gaps: q.gt(0) ? ["manquant"] : [], quantityGap: q.negated(), impactHt: Money.of(q.times(e.unitPriceHt)).round().negate() };
+    return {
+      ...base,
+      gaps: q.gt(0) ? ["manquant"] : [],
+      quantityGap: q.negated(),
+      impactHt: Money.of(q.times(e.unitPriceHt)).round().negate(),
+    };
   }
   if (!e && d) return { ...base, gaps: ["en_plus"], impactHt: dec(d.lineHt) ? Money.of(dec(d.lineHt)!).round() : null };
   if (!e || !d) return { ...base, gaps: [] };
@@ -152,22 +298,44 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
   const rawQ = dec(d.quantity);
   let docQ: D | null = null;
   if (rawQ === null) notes.push("quantité illisible");
-  else { const c = toStock(e, rawQ, d.unit, d.label); docQ = c.q; if (c.why) notes.push(c.why); }
+  else {
+    const c = toStock(e, rawQ, d.unit, d.label);
+    docQ = c.q;
+    if (c.why) notes.push(c.why);
+  }
   // Prix par unité de stock : montant de ligne ÷ quantité si possible (le plus fiable), sinon prix unitaire du document.
   let price: D | null = null;
-  const lineHt = dec(d.lineHt), unitPrice = dec(d.unitPriceHt);
+  const lineHt = dec(d.lineHt),
+    unitPrice = dec(d.unitPriceHt);
   if (lineHt !== null && docQ !== null && docQ.gt(0)) price = lineHt.div(docQ);
-  else if (unitPrice !== null && rawQ !== null && docQ !== null && rawQ.gt(0) && docQ.gt(0)) price = unitPrice.times(rawQ).div(docQ);
+  else if (unitPrice !== null && rawQ !== null && docQ !== null && rawQ.gt(0) && docQ.gt(0))
+    price = unitPrice.times(rawQ).div(docQ);
   else if (unitPrice !== null && !d.unit) price = unitPrice;
-  const expQ = new D(e.quantity), expP = new D(e.unitPriceHt);
+  const expQ = new D(e.quantity),
+    expP = new D(e.unitPriceHt);
   const quantityGap = docQ === null ? null : docQ.minus(expQ);
-  const priceGap = price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  const priceGap =
+    price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
   if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
   if (priceGap !== null && !priceGap.isZero()) gaps.push("prix");
   if (price === null && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
   if (notes.length) gaps.push("a_verifier");
-  const impactHt = docQ !== null && price !== null ? Money.of(docQ.times(price)).round().sub(Money.of(expQ.times(expP)).round()) : null;
-  return { ...base, docQuantity: docQ, docUnitPrice: price, quantityGap, priceGap, impactHt, gaps, note: notes.join(" ; ") || null };
+  const impactHt =
+    docQ !== null && price !== null
+      ? Money.of(docQ.times(price))
+          .round()
+          .sub(Money.of(expQ.times(expP)).round())
+      : null;
+  return {
+    ...base,
+    docQuantity: docQ,
+    docUnitPrice: price,
+    quantityGap,
+    priceGap,
+    impactHt,
+    gaps,
+    note: notes.join(" ; ") || null,
+  };
 }
 
 /**
@@ -176,21 +344,46 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
  */
 export function matchDocument(expected: readonly ExpectedLine[], doc: readonly DocumentLine[]) {
   const pairs: { i: number; j: number; s: number }[] = [];
-  expected.forEach((e, i) => doc.forEach((d, j) => { const s = score(e, d); if (s >= MATCH_THRESHOLD) pairs.push({ i, j, s }); }));
+  expected.forEach((e, i) =>
+    doc.forEach((d, j) => {
+      const s = score(e, d);
+      if (s >= MATCH_THRESHOLD) pairs.push({ i, j, s });
+    }),
+  );
   pairs.sort((a, b) => b.s - a.s || a.i - b.i || a.j - b.j);
-  const ei = new Map<number, { j: number; s: number }>(), used = new Set<number>();
-  for (const p of pairs) if (!ei.has(p.i) && !used.has(p.j)) { ei.set(p.i, { j: p.j, s: p.s }); used.add(p.j); }
-  const lines = expected.map((e, i) => { const m = ei.get(i); return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0); });
-  doc.forEach((d, j) => { if (!used.has(j)) lines.push(compareLine(null, d)); });
+  const ei = new Map<number, { j: number; s: number }>(),
+    used = new Set<number>();
+  for (const p of pairs)
+    if (!ei.has(p.i) && !used.has(p.j)) {
+      ei.set(p.i, { j: p.j, s: p.s });
+      used.add(p.j);
+    }
+  const lines = expected.map((e, i) => {
+    const m = ei.get(i);
+    return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0);
+  });
+  doc.forEach((d, j) => {
+    if (!used.has(j)) lines.push(compareLine(null, d));
+  });
   const withGaps = lines.filter((l) => l.gaps.length);
   return {
     lines,
     gapCount: withGaps.length,
-    status: (withGaps.some((l) => l.gaps.some((g) => g !== "a_verifier")) ? "ecart" : withGaps.length ? "a_verifier" : "ok") as "ok" | "ecart" | "a_verifier",
+    status: (withGaps.some((l) => l.gaps.some((g) => g !== "a_verifier"))
+      ? "ecart"
+      : withGaps.length
+        ? "a_verifier"
+        : "ok") as "ok" | "ecart" | "a_verifier",
     /** Somme des incidences calculables (positive = le fournisseur facture ou livre plus que prévu). */
     impactHt: Money.sum(lines.map((l) => l.impactHt ?? Money.zero())),
   };
 }
 export type DocumentMatch = ReturnType<typeof matchDocument>;
 
-export const GAP_LABELS: Record<GapKind, string> = { manquant: "Manquant", quantite: "Quantité différente", prix: "Prix différent", en_plus: "En plus (non commandé)", a_verifier: "À vérifier" };
+export const GAP_LABELS: Record<GapKind, string> = {
+  manquant: "Manquant",
+  quantite: "Quantité différente",
+  prix: "Prix différent",
+  en_plus: "En plus (non commandé)",
+  a_verifier: "À vérifier",
+};

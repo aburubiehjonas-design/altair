@@ -1,11 +1,15 @@
 /**
  * Allergènes côté HACCP (v0.383) : ce que l'équipe en salle ou en cuisine répond à un client, plat par plat,
- * d'après la matrice calculée depuis les fiches techniques (src/lib/services/allergen-matrix.ts).
+ * d'après la matrice calculée depuis les fiches techniques (src/lib/services/haccp/allergen-matrix.ts).
  * Règle de sécurité : un plat dont la fiche est incomplète n'est jamais annoncé « Convient ».
  */
 import { allergenLabel, type AllergenCode } from "@/lib/recipes/allergens";
 
-export type TeamDish = { contains: readonly AllergenCode[]; traces: readonly AllergenCode[]; undeclared: readonly string[] };
+export type TeamDish = {
+  contains: readonly AllergenCode[];
+  traces: readonly AllergenCode[];
+  undeclared: readonly string[];
+};
 export type TeamStatus = "contient" | "traces" | "a_verifier" | "convient";
 
 /** Réponse pour un client qui ne mange pas `avoid`. Sans allergène coché : état de la fiche seulement. */
@@ -19,7 +23,11 @@ export function dishStatusFor(d: TeamDish, avoid: readonly string[]): TeamStatus
 /** Phrase courte à dire au client (ou à lire sur la tablette). */
 export function teamAnswer(d: TeamDish, avoid: readonly string[]): string {
   const st = dishStatusFor(d, avoid);
-  const hit = (list: readonly AllergenCode[]) => list.filter((c) => avoid.includes(c)).map(allergenLabel).join(", ");
+  const hit = (list: readonly AllergenCode[]) =>
+    list
+      .filter((c) => avoid.includes(c))
+      .map(allergenLabel)
+      .join(", ");
   if (st === "contient") return `Contient ${hit(d.contains)}`;
   if (st === "traces") return `Traces de ${hit(d.traces)} : prévenir le client`;
   if (st === "a_verifier") return "Fiche incomplète : demander au chef";

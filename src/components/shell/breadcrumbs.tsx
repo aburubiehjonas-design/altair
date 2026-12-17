@@ -21,26 +21,37 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
   const entry = cat?.entries.find((e) => e.href === cur.href);
   if (!cat || !entry) return null;
   const crumbs: { href: string; label: string }[] = [{ href: cat.href, label: cat.label }];
-  if (bare(entry.href) !== bare(cat.href) || entry.label !== cat.label) crumbs.push({ href: entry.href, label: entry.label });
-  const subs: (readonly SubPage[])[] = [...(entry.children?.length ? [entry.children] : []), ...levels.map((l) => l.items)];
+  if (bare(entry.href) !== bare(cat.href) || entry.label !== cat.label)
+    crumbs.push({ href: entry.href, label: entry.label });
+  const subs: (readonly SubPage[])[] = [
+    ...(entry.children?.length ? [entry.children] : []),
+    ...levels.map((l) => l.items),
+  ];
   for (const items of subs) {
     const hit = items.find((i) => subPageActive(path, i));
     if (!hit || bare(hit.href) === bare(crumbs.at(-1)!.href)) continue;
     crumbs.push({ href: hit.href, label: hit.label });
   }
   // Page de la navigation elle-même : la colonne (ou le bouton « Page ▾ ») dit déjà où l'on est.
-  if (crumbs.some((c) => bare(c.href) === path) || [entry.href, ...entry.also].some((h) => bare(h) === path)) return null;
+  if (crumbs.some((c) => bare(c.href) === path) || [entry.href, ...entry.also].some((h) => bare(h) === path))
+    return null;
   const parent = crumbs.at(-1)!;
   return (
     <nav aria-label="Fil d'Ariane" className="mb-3 print:hidden" data-breadcrumbs>
-      <Link href={parent.href} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden">
-        <ChevronLeft className="h-4 w-4" aria-hidden />{parent.label}
+      <Link
+        href={parent.href}
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        {parent.label}
       </Link>
       <ol className="hidden flex-wrap items-center gap-1 text-meta text-muted sm:flex">
         {crumbs.map((c, i) => (
           <li key={`${c.href}-${i}`} className="flex items-center gap-1">
             {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-            <Link href={c.href} className="rounded px-0.5 py-1 hover:text-fg hover:underline">{c.label}</Link>
+            <Link href={c.href} className="rounded px-0.5 py-1 hover:text-fg hover:underline">
+              {c.label}
+            </Link>
           </li>
         ))}
       </ol>

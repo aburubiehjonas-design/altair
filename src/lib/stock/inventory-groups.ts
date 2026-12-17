@@ -31,12 +31,17 @@ export const PRODUCT_CATEGORIES = [
 
 /** Totaux par groupe et total complet ; une ligne sans valeur ne compte pas (et est signalée par `missing`). */
 export function inventoryTotals(lines: { category: string; value: string | null }[]) {
-  const by = new Map<InventoryGroup, { value: Money; lines: number; missing: number }>(INVENTORY_GROUPS.map((g) => [g.code, { value: Money.zero(), lines: 0, missing: 0 }]));
+  const by = new Map<InventoryGroup, { value: Money; lines: number; missing: number }>(
+    INVENTORY_GROUPS.map((g) => [g.code, { value: Money.zero(), lines: 0, missing: 0 }]),
+  );
   let total = Money.zero();
   for (const l of lines) {
     const g = by.get(inventoryGroupOf(l.category))!;
     g.lines += 1;
-    if (l.value === null) { g.missing += 1; continue; }
+    if (l.value === null) {
+      g.missing += 1;
+      continue;
+    }
     const v = Money.of(l.value);
     g.value = g.value.add(v);
     total = total.add(v);
@@ -47,6 +52,7 @@ export function inventoryTotals(lines: { category: string; value: string | null 
 /** Options du champ « Catégorie » de la fiche produit ; une ancienne catégorie hors liste reste proposée pour ne pas la perdre. */
 export function productCategories(current?: string | null): { code: string; label: string }[] {
   const list: { code: string; label: string }[] = PRODUCT_CATEGORIES.map((c) => ({ code: c.code, label: c.label }));
-  if (current && !list.some((c) => c.code === current)) list.push({ code: current, label: `${current} (non alimentaire)` });
+  if (current && !list.some((c) => c.code === current))
+    list.push({ code: current, label: `${current} (non alimentaire)` });
   return list;
 }

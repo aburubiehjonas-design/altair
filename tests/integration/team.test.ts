@@ -3,8 +3,19 @@ import { registerCsv } from "@/lib/team/register-csv";
 import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { TeamError, addContract, createEmployee, endContract, getEmployee, listEmployees, personnelRegister, setEmployeeArchived, teamNames, updateEmployee } from "@/lib/services/team";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  TeamError,
+  addContract,
+  createEmployee,
+  endContract,
+  getEmployee,
+  listEmployees,
+  personnelRegister,
+  setEmployeeArchived,
+  teamNames,
+  updateEmployee,
+} from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -12,9 +23,18 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
-const NIR = "185057800608491", IBAN = "FR7630006000011234567890189";
+const NIR = "185057800608491",
+  IBAN = "FR7630006000011234567890189";
 const base = () => ({ establishmentId: est, team: "Cuisine", firstName: "Lucie", birthName: "Martin" });
-const cdi = { kind: "cdi", startDate: "2026-01-05", position: "Commis de cuisine", weeklyHours: "39", hourlyRateGross: "12,50", level: "I", step: "2" } as const;
+const cdi = {
+  kind: "cdi",
+  startDate: "2026-01-05",
+  position: "Commis de cuisine",
+  weeklyHours: "39",
+  hourlyRateGross: "12,50",
+  level: "I",
+  step: "2",
+} as const;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -25,12 +45,19 @@ beforeAll(async () => {
   const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
   estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Autre Lyon" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Fiches salariés", () => {
   let id: string;
   it("crée la fiche avec matricule automatique, contrat initial, NIR et IBAN chiffrés", async () => {
-    const e = await createEmployee(A.ctx, { ...base(), socialSecurity: "1 85 05 78 006 084 91", iban: IBAN.toLowerCase(), contract: cdi });
+    const e = await createEmployee(A.ctx, {
+      ...base(),
+      socialSecurity: "1 85 05 78 006 084 91",
+      iban: IBAN.toLowerCase(),
+      contract: cdi,
+    });
     id = e.id;
     expect(e.registryNumber).toBe(1);
     expect(e.lastName).toBe("Martin");
@@ -38,7 +65,10 @@ describe("Fiches salariés", () => {
     expect(e.ibanEnc).not.toContain("FR76");
     const e2 = await createEmployee(A.ctx, { ...base(), firstName: "Hugo", birthName: "Bernard", team: "Salle" });
     expect(e2.registryNumber).toBe(2);
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.create")));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.create")));
     expect(JSON.stringify(audit!.after)).not.toContain("185057");
   });
 
@@ -50,7 +80,10 @@ describe("Fiches salariés", () => {
     const clear = (await getEmployee(as("accountant"), id, { reveal: true }))!;
     expect(clear.socialSecurity).toBe(NIR);
     expect(clear.iban).toBe(IBAN);
-    const reveals = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.reveal_sensitive")));
+    const reveals = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.reveal_sensitive")));
     expect(reveals).toHaveLength(1);
   });
 
@@ -61,7 +94,14 @@ describe("Fiches salariés", () => {
   });
 
   it("met à jour sans toucher aux données sensibles non transmises", async () => {
-    await updateEmployee(A.ctx, id, { ...base(), lastName: "Martin-Durand", phone: "06 00 00 00 00", bic: "agri frpp 882", disability: "on" as never, emergencyContact: "Parent" });
+    await updateEmployee(A.ctx, id, {
+      ...base(),
+      lastName: "Martin-Durand",
+      phone: "06 00 00 00 00",
+      bic: "agri frpp 882",
+      disability: "on" as never,
+      emergencyContact: "Parent",
+    });
     const e = (await getEmployee(A.ctx, id, { reveal: true }))!;
     expect(e.employee.lastName).toBe("Martin-Durand");
     expect(e.employee.bic).toBe("AGRIFRPP882");
@@ -72,9 +112,11 @@ describe("Fiches salariés", () => {
 
   it("liste par équipe, filtre et recherche ; le chef consulte sans pouvoir modifier", async () => {
     expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo", "Lucie"]);
-    expect((await listEmployees(A.ctx, [est], { team: "Cuisine" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
+    expect((await listEmployees(A.ctx, [est], { team: "Cuisine" })).map((r) => r.employee.firstName)).toEqual([
+      "Lucie",
+    ]);
     expect((await listEmployees(A.ctx, [est], { q: "durand" }))[0]!.contract!.position).toBe("Commis de cuisine");
-    expect((await listEmployees(A.ctx, [est], { kind: "cdi" }))).toHaveLength(1);
+    expect(await listEmployees(A.ctx, [est], { kind: "cdi" })).toHaveLength(1);
     expect(await teamNames(A.ctx)).toEqual(["Cuisine", "Salle"]);
     expect(await listEmployees(as("chef"), [est])).toHaveLength(2);
     await expect(updateEmployee(as("chef"), id, base())).rejects.toThrow(PermissionDeniedError);
@@ -90,21 +132,43 @@ describe("Fiches salariés", () => {
 
   describe("Contrats, avenants et registre", () => {
     it("valide les règles du contrat", async () => {
-      await expect(addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01" })).rejects.toThrow(/fin obligatoire/);
-      await expect(addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01", endDate: "2027-02-01" })).rejects.toThrow(/Motif du CDD/);
-      await expect(addContract(A.ctx, id, { ...cdi, weeklyHours: "50", startDate: "2027-01-01" })).rejects.toThrow(/48 h/);
+      await expect(addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01" })).rejects.toThrow(
+        /fin obligatoire/,
+      );
+      await expect(
+        addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01", endDate: "2027-02-01" }),
+      ).rejects.toThrow(/Motif du CDD/);
+      await expect(addContract(A.ctx, id, { ...cdi, weeklyHours: "50", startDate: "2027-01-01" })).rejects.toThrow(
+        /48 h/,
+      );
       await expect(addContract(A.ctx, id, { ...cdi, startDate: "2026-06-01" })).rejects.toThrow(/couvre déjà/);
     });
 
     it("un avenant clôt la version précédente la veille, et s'enchaîne", async () => {
       const [c0] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
-      const a1 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-04-01", weeklyHours: "35", amendsId: c0!.id, retroReason: "Avenant saisi après coup (test)" });
-      const a2 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-09-01", position: "Chef de partie", level: "III", step: "1", amendsId: a1.id, retroReason: "Avenant saisi après coup (test)" });
+      const a1 = await addContract(A.ctx, id, {
+        ...cdi,
+        startDate: "2026-04-01",
+        weeklyHours: "35",
+        amendsId: c0!.id,
+        retroReason: "Avenant saisi après coup (test)",
+      });
+      const a2 = await addContract(A.ctx, id, {
+        ...cdi,
+        startDate: "2026-09-01",
+        position: "Chef de partie",
+        level: "III",
+        step: "1",
+        amendsId: a1.id,
+        retroReason: "Avenant saisi après coup (test)",
+      });
       const rows = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
       expect(rows.find((r) => r.id === c0!.id)!.endDate).toBe("2026-03-31");
       expect(rows.find((r) => r.id === a1.id)!.endDate).toBe("2026-08-31");
       expect((await getEmployee(A.ctx, id))!.current!.id).toBe(a2.id);
-      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2026-03-01", amendsId: a2.id })).rejects.toThrow(/après le début/);
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2026-03-01", amendsId: a2.id })).rejects.toThrow(
+        /après le début/,
+      );
     });
 
     it("registre : une ligne par embauche, sortie = fin de la dernière version", async () => {
@@ -119,12 +183,24 @@ describe("Fiches salariés", () => {
       expect(after[0]!.lastEndDate).toBe("2026-10-31");
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).not.toBeNull();
       expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo"]);
-      expect((await listEmployees(A.ctx, [est], { status: "sortis" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
+      expect((await listEmployees(A.ctx, [est], { status: "sortis" })).map((r) => r.employee.firstName)).toEqual([
+        "Lucie",
+      ]);
       // Réembauche (v0.283, demande du porteur du 08/12) : un avenant reste refusé, un nouveau contrat réintègre le salarié.
-      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(/sorti des effectifs/);
-      await addContract(A.ctx, id, { ...cdi, kind: "extra", startDate: "2027-01-01", endDate: "2027-01-01", cddReason: "usage" });
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(
+        /sorti des effectifs/,
+      );
+      await addContract(A.ctx, id, {
+        ...cdi,
+        kind: "extra",
+        startDate: "2027-01-01",
+        endDate: "2027-01-01",
+        cddReason: "usage",
+      });
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();
-      expect((await getEmployee(A.ctx, id))!.contracts.some((c) => c.id === cur.id && c.endDate === "2026-10-31")).toBe(true); // historique gardé
+      expect((await getEmployee(A.ctx, id))!.contracts.some((c) => c.id === cur.id && c.endDate === "2026-10-31")).toBe(
+        true,
+      ); // historique gardé
       expect(await personnelRegister(A.ctx, [est])).toHaveLength(2);
     });
   });
@@ -132,8 +208,18 @@ describe("Fiches salariés", () => {
 
 describe("Registre : partie stagiaires (RH-004, audit 13/12/2026)", () => {
   it("tuteur obligatoire ; le stagiaire sort de la partie principale et figure dans sa partie avec tuteur et lieu", async () => {
-    const stage = { kind: "stage", startDate: "2026-05-04", endDate: "2026-06-26", position: "Commis de cuisine" } as const;
-    await createEmployee(A.ctx, { ...base(), firstName: "Inès", birthName: "Stage", contract: { ...stage, internTutor: "Tuteur Fictif" } });
+    const stage = {
+      kind: "stage",
+      startDate: "2026-05-04",
+      endDate: "2026-06-26",
+      position: "Commis de cuisine",
+    } as const;
+    await createEmployee(A.ctx, {
+      ...base(),
+      firstName: "Inès",
+      birthName: "Stage",
+      contract: { ...stage, internTutor: "Tuteur Fictif" },
+    });
     const csv = registerCsv(await personnelRegister(A.ctx, [est]), false);
     const [main, interns] = csv.split("Stagiaires (partie spécifique du registre)");
     expect(main).not.toContain("Inès");
@@ -142,26 +228,60 @@ describe("Registre : partie stagiaires (RH-004, audit 13/12/2026)", () => {
 });
 
 describe("Autorisations de travail (v0.326)", () => {
-  const visa = { type: "Visa vacances-travail", number: "FICTIF-1", validFrom: "2026-01-01", expiry: "2026-12-31", authorizationDate: null, pending: false };
-  const card = { type: "VLS-TS* ou Carte de séjour « Salarié »", number: "FICTIF-2", validFrom: "2026-12-01", expiry: "2027-11-30", authorizationDate: "2026-11-20", pending: false };
+  const visa = {
+    type: "Visa vacances-travail",
+    number: "FICTIF-1",
+    validFrom: "2026-01-01",
+    expiry: "2026-12-31",
+    authorizationDate: null,
+    pending: false,
+  };
+  const card = {
+    type: "VLS-TS* ou Carte de séjour « Salarié »",
+    number: "FICTIF-2",
+    validFrom: "2026-12-01",
+    expiry: "2027-11-30",
+    authorizationDate: "2026-11-20",
+    pending: false,
+  };
   it("enregistre plusieurs documents et reprend l'autorisation en cours dans les anciens champs", async () => {
-    const e = await createEmployee(A.ctx, { ...base(), firstName: "Nora", workPermits: [visa, card, { type: "", number: "" }] as never });
+    const e = await createEmployee(A.ctx, {
+      ...base(),
+      firstName: "Nora",
+      workPermits: [visa, card, { type: "", number: "" }] as never,
+    });
     expect(e.workPermits).toHaveLength(2);
-    expect(e).toMatchObject({ workPermitType: card.type, workPermitNumber: "FICTIF-2", workPermitExpiry: "2027-11-30" });
+    expect(e).toMatchObject({
+      workPermitType: card.type,
+      workPermitNumber: "FICTIF-2",
+      workPermitExpiry: "2027-11-30",
+    });
     const u = await updateEmployee(A.ctx, e.id, { ...base(), firstName: "Nora", workPermits: [visa] as never });
     expect(u).toMatchObject({ workPermitNumber: "FICTIF-1", workPermitExpiry: "2026-12-31" });
     expect(u.workPermits).toHaveLength(1);
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, e.id), eq(schema.auditLog.action, "employee.update")));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, e.id), eq(schema.auditLog.action, "employee.update")));
     expect(JSON.stringify(audit!.after)).not.toContain("FICTIF");
     // Sans team.sensitive : ni lu, ni écrit (la liste enregistrée est conservée).
-    await expect(createEmployee(as("manager"), { ...base(), firstName: "Eli", workPermits: [visa] as never })).rejects.toThrow(TeamError);
-    await updateEmployee(as("manager"), e.id, { ...base(), firstName: "Nora", phone: "0600000009", workPermits: [] as never });
+    await expect(
+      createEmployee(as("manager"), { ...base(), firstName: "Eli", workPermits: [visa] as never }),
+    ).rejects.toThrow(TeamError);
+    await updateEmployee(as("manager"), e.id, {
+      ...base(),
+      firstName: "Nora",
+      phone: "0600000009",
+      workPermits: [] as never,
+    });
     const [row] = await db.select().from(schema.employees).where(eq(schema.employees.id, e.id));
     expect(row!.workPermits).toHaveLength(1);
     expect((await getEmployee(as("manager"), e.id))!.employee.workPermits).toEqual([]);
     expect((await getEmployee(as("accountant"), e.id))!.employee.workPermits).toHaveLength(1);
   });
   it("refuse une expiration avant le début de validité", async () => {
-    await expect(createEmployee(A.ctx, { ...base(), firstName: "Zoé", workPermits: [{ ...visa, expiry: "2025-01-01" }] as never })).rejects.toThrow(ZodError);
+    await expect(
+      createEmployee(A.ctx, { ...base(), firstName: "Zoé", workPermits: [{ ...visa, expiry: "2025-01-01" }] as never }),
+    ).rejects.toThrow(ZodError);
   });
 });

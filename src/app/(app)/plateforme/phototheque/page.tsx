@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin } from "@/lib/services/platform";
-import { listLibrary, listLibraryFolders, missingLibraryPhotos } from "@/lib/services/product-photo-library";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { listLibrary, listLibraryFolders, missingLibraryPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { LibraryManager } from "./manager";
@@ -19,7 +19,11 @@ export const dynamic = "force-dynamic";
 export default async function ProductPhotoLibraryPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [photos, folders, missing] = await Promise.all([listLibrary(s.user.id), listLibraryFolders(s.user.id), missingLibraryPhotos(s.user.id)]);
+  const [photos, folders, missing] = await Promise.all([
+    listLibrary(s.user.id),
+    listLibraryFolders(s.user.id),
+    missingLibraryPhotos(s.user.id),
+  ]);
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
@@ -30,7 +34,11 @@ export default async function ProductPhotoLibraryPage() {
         </CardTitle>
         <LibraryUploader />
       </Card>
-      <LibraryManager photos={photos.map((p) => ({ id: p.id, name: p.name, folder: p.folder, aliases: p.aliases }))} folders={folders} missing={missing} />
+      <LibraryManager
+        photos={photos.map((p) => ({ id: p.id, name: p.name, folder: p.folder, aliases: p.aliases }))}
+        folders={folders}
+        missing={missing}
+      />
     </>
   );
 }

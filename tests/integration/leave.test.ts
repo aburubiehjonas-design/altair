@@ -1,11 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, setAbsence, validateShift } from "@/lib/services/planning";
-import { decideAbsenceRequest, grantEmployeeAccess, requestAbsence, acceptInvite } from "@/lib/services/employee-space";
-import { addLeaveAdjustment, deleteLeaveAdjustment, getLeaveSettings, leaveBalancesFor, leaveCounters, leaveDetail, myLeaveBalance, saveLeaveSettings } from "@/lib/services/leave";
-import { loadAccessContext } from "@/lib/services/access";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
+import {
+  decideAbsenceRequest,
+  grantEmployeeAccess,
+  requestAbsence,
+  acceptInvite,
+} from "@/lib/services/team/employee-space";
+import {
+  addLeaveAdjustment,
+  deleteLeaveAdjustment,
+  getLeaveSettings,
+  leaveBalancesFor,
+  leaveCounters,
+  leaveDetail,
+  myLeaveBalance,
+  saveLeaveSettings,
+} from "@/lib/services/team/leave";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -14,7 +28,8 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, eva: string, max: string, extra: string, gone: string;
 const TODAY = "2026-11-30";
-const future = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const future = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -23,33 +38,71 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Congés SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Congés" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Congés" })).id;
-  const mk = (firstName: string, kind: "cdi" | "extra", startDate: string, e = est, email: string | null = null) => createEmployee(A.ctx, { establishmentId: e, team: "Cuisine", firstName, birthName: "Exemple", email,
-    contract: { kind, startDate, position: "Commis", weeklyHours: kind === "extra" ? undefined : "39", hourlyRateGross: "12", ...(kind === "extra" ? { endDate: "2026-12-31", cddReason: "usage" } : {}) } }).then((r) => r.id);
+  const mk = (firstName: string, kind: "cdi" | "extra", startDate: string, e = est, email: string | null = null) =>
+    createEmployee(A.ctx, {
+      establishmentId: e,
+      team: "Cuisine",
+      firstName,
+      birthName: "Exemple",
+      email,
+      contract: {
+        kind,
+        startDate,
+        position: "Commis",
+        weeklyHours: kind === "extra" ? undefined : "39",
+        hourlyRateGross: "12",
+        ...(kind === "extra" ? { endDate: "2026-12-31", cddReason: "usage" } : {}),
+      },
+    }).then((r) => r.id);
   eva = await mk("Eva", "cdi", "2025-06-01", est, "eva@test.local");
   max = await mk("Max", "cdi", "2026-10-01");
   extra = await mk("Léo", "extra", "2026-11-01");
   gone = await mk("Zoé", "cdi", "2026-01-01", est2);
-  await db.update(schema.employeeContracts).set({ endDate: "2026-09-30" }).where(eq(schema.employeeContracts.employeeId, gone));
+  await db
+    .update(schema.employeeContracts)
+    .set({ endDate: "2026-09-30" })
+    .where(eq(schema.employeeContracts.employeeId, gone));
   // Eva : une semaine de CP en juillet (6 jours ouvrables). Max : 3 jours pris alors qu'il n'a acquis que 2,5.
   await setAbsence(A.ctx, { employeeId: eva, date: "2026-07-06", until: "2026-07-12", kind: "conge_paye" });
   await setAbsence(A.ctx, { employeeId: max, date: "2026-11-02", until: "2026-11-04", kind: "conge_paye" });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("compteurs de congés payés", () => {
   it("droits et cloisonnement", async () => {
-    await expect(leaveCounters({ ...A.ctx, role: "staff" }, { establishmentIds: [est] })).rejects.toThrow(PermissionDeniedError);
+    await expect(leaveCounters({ ...A.ctx, role: "staff" }, { establishmentIds: [est] })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     expect(await leaveCounters(B.ctx, { establishmentIds: [est], filter: "tous" })).toEqual([]);
     await expect(leaveDetail(B.ctx, eva)).rejects.toThrow();
-    await expect(saveLeaveSettings({ ...A.ctx, role: "chef" }, { establishmentId: est, cpUnit: "ouvres", overtimeAsRest: false })).rejects.toThrow(PermissionDeniedError);
-    await expect(addLeaveAdjustment(B.ctx, { employeeId: eva, counter: "cp_n1", effectiveDate: TODAY, amount: "3", reason: "Essai" })).rejects.toThrow();
+    await expect(
+      saveLeaveSettings({ ...A.ctx, role: "chef" }, { establishmentId: est, cpUnit: "ouvres", overtimeAsRest: false }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      addLeaveAdjustment(B.ctx, {
+        employeeId: eva,
+        counter: "cp_n1",
+        effectiveDate: TODAY,
+        amount: "3",
+        reason: "Essai",
+      }),
+    ).rejects.toThrow();
   });
 
   it("tableau : N-1 puis N, solde négatif, extras non concernés, filtres", async () => {
     const rows = await leaveCounters(A.ctx, { establishmentIds: [est, est2], today: TODAY });
     expect(rows.map((r) => r.employee.name)).toEqual(["Eva Exemple", "Léo Exemple", "Max Exemple"]);
     const e = rows.find((r) => r.employee.id === eva)!;
-    expect(e.cp).toMatchObject({ acquiredPrev: "30.00", takenPrev: "6.00", balancePrev: "24.00", acquiredCur: "12.50", takenCur: "0.00", total: "36.50" });
+    expect(e.cp).toMatchObject({
+      acquiredPrev: "30.00",
+      takenPrev: "6.00",
+      balancePrev: "24.00",
+      acquiredCur: "12.50",
+      takenCur: "0.00",
+      total: "36.50",
+    });
     const m = rows.find((r) => r.employee.id === max)!;
     expect(m.cp).toMatchObject({ acquiredCur: "2.50", takenCur: "3.00", balanceCur: "-0.50", total: "-0.50" });
     expect(rows.find((r) => r.employee.id === extra)!.cp.eligible).toBe(false);
@@ -57,17 +110,40 @@ describe("compteurs de congés payés", () => {
     expect(left.map((r) => r.employee.id)).toEqual([gone]);
     // 9 mois (janvier-septembre) à 2,5 = 22,5 j, période close au 31/05 seulement pour la suivante : ici N-1 = 12,5 arrondi à 13.
     expect(left[0]!.cp).toMatchObject({ acquiredPrev: "13.00", acquiredCur: "10.00" });
-    expect((await leaveCounters(A.ctx, { establishmentIds: [est], search: "max", today: TODAY })).map((r) => r.employee.id)).toEqual([max]);
+    expect(
+      (await leaveCounters(A.ctx, { establishmentIds: [est], search: "max", today: TODAY })).map((r) => r.employee.id),
+    ).toEqual([max]);
   });
 
   it("réglage en jours ouvrés et reprise de solde journalisée", async () => {
     await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvres", overtimeAsRest: false });
     expect(await getLeaveSettings(A.ctx, est)).toEqual({ cpUnit: "ouvres", overtimeAsRest: false });
-    await expect(addLeaveAdjustment(A.ctx, { employeeId: max, counter: "cp_n1", effectiveDate: TODAY, amount: "abc", reason: "Reprise" })).rejects.toThrow(/Nombre invalide/);
-    await addLeaveAdjustment(A.ctx, { employeeId: max, counter: "cp_n1", effectiveDate: "2026-10-01", amount: "4,5", reason: "Reprise du solde de l'ancien logiciel" });
+    await expect(
+      addLeaveAdjustment(A.ctx, {
+        employeeId: max,
+        counter: "cp_n1",
+        effectiveDate: TODAY,
+        amount: "abc",
+        reason: "Reprise",
+      }),
+    ).rejects.toThrow(/Nombre invalide/);
+    await addLeaveAdjustment(A.ctx, {
+      employeeId: max,
+      counter: "cp_n1",
+      effectiveDate: "2026-10-01",
+      amount: "4,5",
+      reason: "Reprise du solde de l'ancien logiciel",
+    });
     const d = await leaveDetail(A.ctx, max, { today: TODAY });
     // Ouvrés : 25/12 en octobre, 3 jours pris (lundi-mercredi) imputés sur la reprise N-1.
-    expect(d.row.cp).toMatchObject({ unit: "ouvres", acquiredPrev: "4.50", takenPrev: "3.00", balancePrev: "1.50", acquiredCur: "2.08", total: "3.58" });
+    expect(d.row.cp).toMatchObject({
+      unit: "ouvres",
+      acquiredPrev: "4.50",
+      takenPrev: "3.00",
+      balancePrev: "1.50",
+      acquiredCur: "2.08",
+      total: "3.58",
+    });
     expect(d.adjustments).toHaveLength(1);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.org.id));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["leave.settings", "leave.adjustment.create"]));
@@ -79,11 +155,18 @@ describe("compteurs de congés payés", () => {
     await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true });
     // Semaine du 9 novembre : 5 × 8 h validées = 40 h → 4 h à +10 % et 1 h à +20 % = 5 h 36 de repos.
     for (let i = 0; i < 5; i++) {
-      const s = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: `2026-11-${String(9 + i).padStart(2, "0")}`, startTime: "10:00", endTime: "18:30", breakMinutes: 30 });
+      const s = await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: eva,
+        date: `2026-11-${String(9 + i).padStart(2, "0")}`,
+        startTime: "10:00",
+        endTime: "18:30",
+        breakMinutes: 30,
+      });
       await validateShift(A.ctx, s.id, {});
     }
     await setAbsence(A.ctx, { employeeId: eva, date: "2026-11-20", kind: "recuperation", part: "matin" });
-    const [row] = (await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: TODAY }));
+    const [row] = await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: TODAY });
     // 336 min acquises − 39 h / 5 / 2 = 234 min.
     expect(row!.rc).toMatchObject({ enabled: true, acquiredMin: 336, takenMin: 234, balanceMin: 102 });
   });

@@ -1,7 +1,13 @@
 "use client";
 import { useActionState, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
-import { applyPriceListAction, previewPriceListAction, type ApplyState, type PreviewRow, type PriceImportState } from "./actions";
+import {
+  applyPriceListAction,
+  previewPriceListAction,
+  type ApplyState,
+  type PreviewRow,
+  type PriceImportState,
+} from "./actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -17,8 +23,14 @@ const eur = (v: string | null) => {
 };
 
 /** Seuil à la française : « 20 », « 5,5 » (pas de décimale inutile). */
-const pctLabel = (v: string) => v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "").replace(".", ",");
-const statusOf = (thresholdPct: string): Record<PreviewRow["status"], { label: string; tone: "danger" | "warning" | "success" | "neutral" | "info" }> => ({
+const pctLabel = (v: string) =>
+  v
+    .replace(/(\.\d*?)0+$/, "$1")
+    .replace(/\.$/, "")
+    .replace(".", ",");
+const statusOf = (
+  thresholdPct: string,
+): Record<PreviewRow["status"], { label: string; tone: "danger" | "warning" | "success" | "neutral" | "info" }> => ({
   hausse_forte: { label: `Hausse > ${pctLabel(thresholdPct)} %`, tone: "danger" },
   hausse: { label: "Hausse", tone: "warning" },
   baisse: { label: "Baisse", tone: "success" },
@@ -34,44 +46,103 @@ const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
 /** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
 /** `suppliers` (v0.4xx, Mercuriales › Importer) : choix du fournisseur dans le formulaire, « Reconnaître tout seul » par défaut. */
-export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null, accounts = [], usedBy = [], suppliers = null }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null; accounts?: { id: string; name: string }[]; usedBy?: string[]; suppliers?: { id: string; name: string }[] | null }) {
+export function PriceImportForm({
+  supplierId,
+  today,
+  thresholdPct,
+  alertsLink = true,
+  baseSupplierId = null,
+  accounts = [],
+  usedBy = [],
+  suppliers = null,
+}: {
+  supplierId: string;
+  today: string;
+  thresholdPct: string;
+  alertsLink?: boolean;
+  baseSupplierId?: string | null;
+  accounts?: { id: string; name: string }[];
+  usedBy?: string[];
+  suppliers?: { id: string; name: string }[] | null;
+}) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-5">
-      <form action={a} onSubmit={aSubmit}  className="space-y-3">
+      <form action={a} onSubmit={aSubmit} className="space-y-3">
         {suppliers ? (
           <div data-price-supplier>
             <Label htmlFor="t-supplier">Fournisseur</Label>
             <Select id="t-supplier" name="supplierId" defaultValue={supplierId} className="sm:max-w-sm">
               <option value="">Reconnaître tout seul</option>
-              {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {suppliers.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
             </Select>
           </div>
-        ) : <input type="hidden" name="supplierId" value={supplierId} />}
+        ) : (
+          <input type="hidden" name="supplierId" value={supplierId} />
+        )}
         {baseSupplierId && <input type="hidden" name="baseSupplierId" value={baseSupplierId} />}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
           <DropZone />
-          <div><Label htmlFor="t-date" required>Prix applicables au</Label><Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required /></div>
+          <div>
+            <Label htmlFor="t-date" required>
+              Prix applicables au
+            </Label>
+            <Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required />
+          </div>
         </div>
         {baseSupplierId && accounts.length > 0 && (
           <fieldset className="rounded-xl border border-border p-3" data-price-accounts>
             <legend className="px-1 text-sm font-medium">Pour quel(s) établissement(s) ?</legend>
             <div className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-              {accounts.map((c) => <label key={c.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="account" value={c.id} className="h-4 w-4 accent-[var(--accent)]" />{c.name}{usedBy.includes(c.id) ? "" : <span className="text-xs text-muted">(ne l&apos;utilise pas encore)</span>}</label>)}
+              {accounts.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="account" value={c.id} className="h-4 w-4 accent-[var(--accent)]" />
+                  {c.name}
+                  {usedBy.includes(c.id) ? (
+                    ""
+                  ) : (
+                    <span className="text-xs text-muted">(ne l&apos;utilise pas encore)</span>
+                  )}
+                </label>
+              ))}
             </div>
-            <p className="mt-2 text-xs text-muted">Cochés : seuls leurs prix changent, et un nouveau prix leur est réservé. Aucun coché : prix de la base, pour tous les établissements qui n&apos;ont pas leur propre prix.</p>
+            <p className="mt-2 text-xs text-muted">
+              Cochés : seuls leurs prix changent, et un nouveau prix leur est réservé. Aucun coché : prix de la base,
+              pour tous les établissements qui n&apos;ont pas leur propre prix.
+            </p>
           </fieldset>
         )}
         <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <legend className="mb-1 text-xs text-muted">Les prix du fichier sont</legend>
-          <label className="flex items-center gap-2"><input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> par unité de stock (kg, L, pièce…)</label>
-          <label className="flex items-center gap-2"><input type="radio" name="basis" value="pack" className="h-4 w-4 accent-[var(--accent)]" /> par colis (divisés par le contenu du colis)</label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" />{" "}
+            par unité de stock (kg, L, pièce…)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="basis" value="pack" className="h-4 w-4 accent-[var(--accent)]" /> par colis
+            (divisés par le contenu du colis)
+          </label>
         </fieldset>
-        <Button type="submit" size="sm" disabled={p} data-price-read>{p ? "Lecture…" : "Lire le fichier"}</Button>
+        <Button type="submit" size="sm" disabled={p} data-price-read>
+          {p ? "Lecture…" : "Lire le fichier"}
+        </Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
-      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={s.supplierId} baseSupplierId={baseSupplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
+      {s.status === "preview" && (
+        <Preview
+          key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`}
+          supplierId={s.supplierId}
+          baseSupplierId={baseSupplierId}
+          state={s}
+          thresholdPct={thresholdPct}
+          alertsLink={alertsLink}
+        />
+      )}
     </div>
   );
 }
@@ -86,11 +157,14 @@ async function shrinkPhoto(file: File): Promise<File> {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.85));
     return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch { return file; }
+  } catch {
+    return file;
+  }
 }
 
 function DropZone() {
@@ -103,46 +177,137 @@ function DropZone() {
     setName(raw.name);
     // Photo de téléphone réduite dans le navigateur (2 000 px, JPEG) : sous la limite d'envoi et lue plus vite.
     const f = await shrinkPhoto(raw);
-    const dt = new DataTransfer(); dt.items.add(f); input.current.files = dt.files;
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.current.files = dt.files;
     input.current.form?.requestSubmit();
   };
   return (
     <div>
-      <Label htmlFor="t-file" required>Mercuriale (photo, PDF ou Excel)</Label>
-      <label htmlFor="t-file" data-price-drop
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
-        className={cn("flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center text-sm transition-colors",
-          over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong")}>
-        {name ? <FileSpreadsheet className="h-7 w-7 text-accent" aria-hidden /> : <Upload className="h-7 w-7 text-muted" aria-hidden />}
+      <Label htmlFor="t-file" required>
+        Mercuriale (photo, PDF ou Excel)
+      </Label>
+      <label
+        htmlFor="t-file"
+        data-price-drop
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          take(e.dataTransfer.files);
+        }}
+        className={cn(
+          "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center text-sm transition-colors",
+          over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong",
+        )}
+      >
+        {name ? (
+          <FileSpreadsheet className="h-7 w-7 text-accent" aria-hidden />
+        ) : (
+          <Upload className="h-7 w-7 text-muted" aria-hidden />
+        )}
         <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
-        <span className="text-xs text-muted">{name ? "Lecture du fichier…" : "ou touchez pour prendre une photo ou choisir un fichier"}</span>
+        <span className="text-xs text-muted">
+          {name ? "Lecture du fichier…" : "ou touchez pour prendre une photo ou choisir un fichier"}
+        </span>
       </label>
-      <input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt,.pdf,image/*" required className="sr-only" onChange={(e) => { const f = e.target.files; if (!f?.length) return; if (f[0]!.type.startsWith("image/")) void take(f); else { setName(f[0]!.name); e.target.form?.requestSubmit(); } }} />
+      <input
+        ref={input}
+        id="t-file"
+        name="file"
+        type="file"
+        accept=".xlsx,.csv,.txt,.pdf,image/*"
+        required
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files;
+          if (!f?.length) return;
+          if (f[0]!.type.startsWith("image/")) void take(f);
+          else {
+            setName(f[0]!.name);
+            e.target.form?.requestSubmit();
+          }
+        }}
+      />
     </div>
   );
 }
 
-function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }: { supplierId: string; baseSupplierId: string | null; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string; alertsLink: boolean }) {
+function Preview({
+  supplierId,
+  baseSupplierId,
+  state,
+  thresholdPct,
+  alertsLink,
+}: {
+  supplierId: string;
+  baseSupplierId: string | null;
+  state: Extract<PriceImportState, { status: "preview" }>;
+  thresholdPct: string;
+  alertsLink: boolean;
+}) {
   const STATUS = statusOf(thresholdPct);
   const t = pctLabel(thresholdPct);
   const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
   const aSubmit = useKeptSubmit(r, a);
-  const [checked, setChecked] = useState<Set<number>>(() => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)));
+  const [checked, setChecked] = useState<Set<number>>(
+    () => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)),
+  );
   const counts = useMemo(() => {
     const c = { strong: 0, up: 0, down: 0, unknown: 0 };
-    for (const x of state.rows) { if (x.status === "hausse_forte") c.strong++; if (x.status === "hausse") c.up++; if (x.status === "baisse") c.down++; if (!applicable(x) && !x.proposal) c.unknown++; }
+    for (const x of state.rows) {
+      if (x.status === "hausse_forte") c.strong++;
+      if (x.status === "hausse") c.up++;
+      if (x.status === "baisse") c.down++;
+      if (!applicable(x) && !x.proposal) c.unknown++;
+    }
     return c;
   }, [state.rows]);
-  const [creating, setCreating] = useState<Set<number>>(() => new Set(state.rows.filter((x) => x.proposal).map((x) => x.line)));
+  const [creating, setCreating] = useState<Set<number>>(
+    () => new Set(state.rows.filter((x) => x.proposal).map((x) => x.line)),
+  );
   const selected = state.rows.filter((x) => checked.has(x.line) && applicable(x));
   const toCreate = state.rows.filter((x) => x.proposal && creating.has(x.line));
-  const createPayload = JSON.stringify(toCreate.map((x) => ({ name: x.proposal!.name, unit: x.proposal!.unit, ref: x.ref, priceHt: x.proposal!.priceHt })));
-  const toggleCreate = (line: number) => setCreating((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
-  const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref, offerPriceHt: state.basis === "pack" ? x.filePrice : null })));
-  const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
+  const createPayload = JSON.stringify(
+    toCreate.map((x) => ({ name: x.proposal!.name, unit: x.proposal!.unit, ref: x.ref, priceHt: x.proposal!.priceHt })),
+  );
+  const toggleCreate = (line: number) =>
+    setCreating((v) => {
+      const n = new Set(v);
+      if (n.has(line)) n.delete(line);
+      else n.add(line);
+      return n;
+    });
+  const payload = JSON.stringify(
+    selected.map((x) => ({
+      itemId: x.itemId,
+      priceHt: x.newPrice,
+      ref: x.ref,
+      offerPriceHt: state.basis === "pack" ? x.filePrice : null,
+    })),
+  );
+  const toggle = (line: number) =>
+    setChecked((v) => {
+      const n = new Set(v);
+      if (n.has(line)) n.delete(line);
+      else n.add(line);
+      return n;
+    });
 
-  if (r.status === "success") return <Alert tone="success" title={r.message!}>{alertsLink && !baseSupplierId && <a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a>}</Alert>;
+  if (r.status === "success")
+    return (
+      <Alert tone="success" title={r.message!}>
+        {alertsLink && !baseSupplierId && (
+          <a href="/alertes" className="mt-2 inline-block text-sm underline">
+            Voir les alertes
+          </a>
+        )}
+      </Alert>
+    );
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />
@@ -152,51 +317,176 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
       <input type="hidden" name="lines" value={payload} />
       <input type="hidden" name="basis" value={state.basis} />
       <input type="hidden" name="create" value={createPayload} />
-      {state.accounts.map((id) => <input key={id} type="hidden" name="account" value={id} />)}
+      {state.accounts.map((id) => (
+        <input key={id} type="hidden" name="account" value={id} />
+      ))}
       <p className="text-xs text-muted">
-        {state.supplierName && <span className="mr-1 font-semibold text-fg" data-price-recognized>Fournisseur reconnu : {state.supplierName} ·</span>}
-        {state.fileName} · {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {pluriel(state.rows.length, "ligne")}
+        {state.supplierName && (
+          <span className="mr-1 font-semibold text-fg" data-price-recognized>
+            Fournisseur reconnu : {state.supplierName} ·
+          </span>
+        )}
+        {state.fileName} ·{" "}
+        {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues
+        : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} ·{" "}
+        {pluriel(state.rows.length, "ligne")}
       </p>
       <div className="flex flex-wrap gap-2 text-xs">
-        {counts.strong > 0 && <Badge tone="danger">{pluriel(counts.strong, "hausse")} &gt; {t} %</Badge>}
+        {counts.strong > 0 && (
+          <Badge tone="danger">
+            {pluriel(counts.strong, "hausse")} &gt; {t} %
+          </Badge>
+        )}
         <Badge tone="warning">{pluriel(counts.up, "hausse")}</Badge>
         <Badge tone="success">{pluriel(counts.down, "baisse")}</Badge>
         {counts.unknown > 0 && <Badge>{pluriel(counts.unknown, "ligne")} non applicable(s)</Badge>}
       </div>
       {/* Tout cocher / Tout décocher (Jonas, 13/12/2026) : prix et nouveaux produits ensemble. */}
       <div className="flex gap-2" data-price-check-all>
-        <button type="button" onClick={() => { setChecked(new Set(state.rows.filter(applicable).map((x) => x.line))); setCreating(new Set(state.rows.filter((x) => x.proposal).map((x) => x.line))); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong">Tout cocher</button>
-        <button type="button" onClick={() => { setChecked(new Set()); setCreating(new Set()); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong" data-price-uncheck-all>Tout décocher</button>
+        <button
+          type="button"
+          onClick={() => {
+            setChecked(new Set(state.rows.filter(applicable).map((x) => x.line)));
+            setCreating(new Set(state.rows.filter((x) => x.proposal).map((x) => x.line)));
+          }}
+          className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong"
+        >
+          Tout cocher
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setChecked(new Set());
+            setCreating(new Set());
+          }}
+          className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong"
+          data-price-uncheck-all
+        >
+          Tout décocher
+        </button>
       </div>
-      {counts.strong > 0 && <Alert tone="danger" title={`${pluriel(counts.strong, "produit")} augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
+      {counts.strong > 0 && (
+        <Alert tone="danger" title={`${pluriel(counts.strong, "produit")} augmentent de plus de ${t} %`}>
+          Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.
+        </Alert>
+      )}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted">
-          <thead><tr><th className="w-8"><span className="sr-only">Appliquer</span></th><th>Ligne du fichier</th><th>Produit ALTAIR</th><th className="text-right">Ancien prix</th><th className="text-right">Nouveau prix</th><th className="text-right">Variation</th><th>État</th></tr></thead>
+          <thead>
+            <tr>
+              <th className="w-8">
+                <span className="sr-only">Appliquer</span>
+              </th>
+              <th>Ligne du fichier</th>
+              <th>Produit ALTAIR</th>
+              <th className="text-right">Ancien prix</th>
+              <th className="text-right">Nouveau prix</th>
+              <th className="text-right">Variation</th>
+              <th>État</th>
+            </tr>
+          </thead>
           <tbody>
             {state.rows.map((x) => {
               const ok = applicable(x);
               return (
                 <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
-                  <td>{ok ? <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />
-                    : x.proposal ? <input type="checkbox" aria-label={`Créer ${x.proposal.name}`} checked={creating.has(x.line)} onChange={() => toggleCreate(x.line)} className="h-4 w-4 accent-[var(--accent)]" data-price-create /> : null}</td>
-                  <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}<span className="block text-xs text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
-                  <td>{x.itemName ? <>{x.itemName}<span className="block text-xs text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></>
-                    : x.proposal ? <><span className="font-medium text-accent">Nouveau produit</span><span className="block text-xs text-muted">{[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}</span></> : "—"}</td>
-                  <td className="num text-right">{x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}</td>
-                  <td className="num text-right font-medium">{x.proposal ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}` : x.newPrice ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}` : "—"}</td>
-                  <td className={cn("num text-right", x.status === "hausse_forte" && "font-semibold text-danger", x.status === "baisse" && "text-success")}>
-                    {x.variation !== null ? <>{x.status === "hausse_forte" && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />}{x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %</> : "—"}
+                  <td>
+                    {ok ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Appliquer ${x.itemName}`}
+                        checked={checked.has(x.line)}
+                        onChange={() => toggle(x.line)}
+                        className="h-4 w-4 accent-[var(--accent)]"
+                      />
+                    ) : x.proposal ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Créer ${x.proposal.name}`}
+                        checked={creating.has(x.line)}
+                        onChange={() => toggleCreate(x.line)}
+                        className="h-4 w-4 accent-[var(--accent)]"
+                        data-price-create
+                      />
+                    ) : null}
                   </td>
-                  <td>{x.proposal ? <Badge tone="info">À créer</Badge> : <Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge>}</td>
+                  <td>
+                    <span className="font-medium">{x.name ?? x.ref}</span>
+                    {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
+                    <span className="block text-xs text-muted">
+                      ligne {x.line} · {x.rawPrice || "sans prix"}
+                    </span>
+                  </td>
+                  <td>
+                    {x.itemName ? (
+                      <>
+                        {x.itemName}
+                        <span className="block text-xs text-muted">
+                          par {x.matchedBy === "ref" ? "référence" : "désignation"}
+                        </span>
+                      </>
+                    ) : x.proposal ? (
+                      <>
+                        <span className="font-medium text-accent">Nouveau produit</span>
+                        <span className="block text-xs text-muted">
+                          {[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}
+                        </span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="num text-right">
+                    {x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}
+                  </td>
+                  <td className="num text-right font-medium">
+                    {x.proposal
+                      ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}`
+                      : x.newPrice
+                        ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}`
+                        : "—"}
+                  </td>
+                  <td
+                    className={cn(
+                      "num text-right",
+                      x.status === "hausse_forte" && "font-semibold text-danger",
+                      x.status === "baisse" && "text-success",
+                    )}
+                  >
+                    {x.variation !== null ? (
+                      <>
+                        {x.status === "hausse_forte" && (
+                          <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+                        )}
+                        {x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    {x.proposal ? (
+                      <Badge tone="info">À créer</Badge>
+                    ) : (
+                      <Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge>
+                    )}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted">Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis relancez l&apos;import. Les factures restent la référence pour la valeur du stock.</p>
+      <p className="text-xs text-muted">
+        Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis
+        relancez l&apos;import. Les factures restent la référence pour la valeur du stock.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={p || (!selected.length && !toCreate.length)} data-price-apply>{toCreate.length ? `Enregistrer : ${selected.length} prix et ${toCreate.length} nouveau${toCreate.length > 1 ? "x" : ""} produit${toCreate.length > 1 ? "s" : ""}` : `Appliquer ${selected.length} prix`}</Button>
+        <Button type="submit" disabled={p || (!selected.length && !toCreate.length)} data-price-apply>
+          {toCreate.length
+            ? `Enregistrer : ${selected.length} prix et ${toCreate.length} nouveau${toCreate.length > 1 ? "x" : ""} produit${toCreate.length > 1 ? "s" : ""}`
+            : `Appliquer ${selected.length} prix`}
+        </Button>
         {r.status === "error" && <Alert tone="danger" title={r.message!} />}
       </div>
     </form>

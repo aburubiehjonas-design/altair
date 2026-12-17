@@ -17,8 +17,24 @@ describe("export Excel natif", () => {
   });
 
   it("xlsxDoc : classeur valide, en-tête en gras, caractères échappés", () => {
-    const z = unzipSync(xlsxDoc("Ventes/caisse", ["Date", "Libellé", "Montant"], [["02/11/2026", "Café & <thé>", "100,00"], ["03/11/2026", null, "-5,5"]]));
-    expect(Object.keys(z).sort()).toEqual(["[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml"]);
+    const z = unzipSync(
+      xlsxDoc(
+        "Ventes/caisse",
+        ["Date", "Libellé", "Montant"],
+        [
+          ["02/11/2026", "Café & <thé>", "100,00"],
+          ["03/11/2026", null, "-5,5"],
+        ],
+      ),
+    );
+    expect(Object.keys(z).sort()).toEqual([
+      "[Content_Types].xml",
+      "_rels/.rels",
+      "xl/_rels/workbook.xml.rels",
+      "xl/styles.xml",
+      "xl/workbook.xml",
+      "xl/worksheets/sheet1.xml",
+    ]);
     const sheet = strFromU8(z["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain('<c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">Date</t></is></c>');
     expect(sheet).toContain('<c r="C2"><v>100.00</v></c>');
@@ -41,7 +57,9 @@ describe("export Excel natif", () => {
   });
 
   it("colonnes de montants au format euros ; styles déclarés", () => {
-    const z = unzipSync(xlsxDoc("Achats", ["Fournisseur", "TTC", "Quantité"], [["Exemple", "1234,56", "3"]], { moneyColumns: ["TTC"] }));
+    const z = unzipSync(
+      xlsxDoc("Achats", ["Fournisseur", "TTC", "Quantité"], [["Exemple", "1234,56", "3"]], { moneyColumns: ["TTC"] }),
+    );
     const sheet = strFromU8(z["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain('<c r="B2" s="2"><v>1234.56</v></c>');
     expect(sheet).toContain('<c r="C2"><v>3</v></c>');

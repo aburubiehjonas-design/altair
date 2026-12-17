@@ -4,7 +4,13 @@ import { ocrAvailable, ocrDocument } from "@/lib/ocr/tesseract";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 
 // Vraie lecture Tesseract (installé dans l'image du serveur) : sautée si le programme est absent de la machine de test.
-const real = async () => { const prev = process.env.ALTAIR_OCR_TRANSPORT; delete process.env.ALTAIR_OCR_TRANSPORT; const ok = await ocrAvailable(); process.env.ALTAIR_OCR_TRANSPORT = prev; return ok; };
+const real = async () => {
+  const prev = process.env.ALTAIR_OCR_TRANSPORT;
+  delete process.env.ALTAIR_OCR_TRANSPORT;
+  const ok = await ocrAvailable();
+  process.env.ALTAIR_OCR_TRANSPORT = prev;
+  return ok;
+};
 const hasTesseract = await real();
 
 describe.skipIf(!hasTesseract)("OCR local (Tesseract)", () => {
@@ -15,8 +21,15 @@ describe.skipIf(!hasTesseract)("OCR local (Tesseract)", () => {
       const text = await ocrDocument(readFileSync("tests/fixtures/bon-de-livraison-photo.jpg"), "image/jpeg");
       const r = parseDeliveryNoteText(text, ["Beurre doux", "Lait entier", "Œufs", "Crème fraîche"]);
       expect(r.number).toBe("BL-2026-0457");
-      expect(r.lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt])).toEqual([["5", "8.4", "42"], ["24", "1.1", "26.4"], ["90", "0.25", "22.5"], ["3", "4.8", "14.4"]]);
-    } finally { process.env.ALTAIR_OCR_TRANSPORT = prev; }
+      expect(r.lines.map((l) => [l.quantity, l.unitPriceHt, l.lineHt])).toEqual([
+        ["5", "8.4", "42"],
+        ["24", "1.1", "26.4"],
+        ["90", "0.25", "22.5"],
+        ["3", "4.8", "14.4"],
+      ]);
+    } finally {
+      process.env.ALTAIR_OCR_TRANSPORT = prev;
+    }
   }, 60_000);
 });
 

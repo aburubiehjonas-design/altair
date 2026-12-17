@@ -63,84 +63,155 @@ mkdirSync(dir, { recursive: true });
 
 // 1. Projet Capacitor minimal (versions figées : une mise à jour se fait ici, testée par la CI).
 const CAP = "9.2.0";
-writeFileSync(path.join(dir, "package.json"), JSON.stringify({
-  name: `altair-${app.code}`, private: true, version,
-  dependencies: {
-    "@capacitor/core": CAP, "@capacitor/android": CAP, "@capacitor/ios": CAP,
-    "@capacitor/splash-screen": "9.0.2", "@capacitor/status-bar": "9.0.2", "@capacitor/app": "9.0.2",
-    ...(push ? { "@capacitor/push-notifications": "9.0.2" } : {}),
-  },
-  devDependencies: { "@capacitor/cli": CAP, "@capacitor/assets": "4.0.0", sharp: "0.34.5" },
-}, null, 2));
-writeFileSync(path.join(dir, "capacitor.config.json"), JSON.stringify({
-  appId: app.bundleId,
-  appName: app.storeName,
-  webDir: "www",
-  backgroundColor: IVORY,
-  appendUserAgent: `AltairApp/${app.code}`,
-  server: { url, errorPath: "offline.html", allowNavigation: hosts },
-  android: { allowMixedContent: false, captureInput: true },
-  ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: false },
-  plugins: {
-    SplashScreen: { launchShowDuration: 600, launchAutoHide: true, backgroundColor: IVORY, showSpinner: false, androidScaleType: "CENTER_INSIDE" },
-    StatusBar: { style: "LIGHT", backgroundColor: IVORY, overlaysWebView: false },
-    ...(push ? { PushNotifications: { presentationOptions: ["badge", "sound", "banner", "list"] } } : {}),
-  },
-}, null, 2));
+writeFileSync(
+  path.join(dir, "package.json"),
+  JSON.stringify(
+    {
+      name: `altair-${app.code}`,
+      private: true,
+      version,
+      dependencies: {
+        "@capacitor/core": CAP,
+        "@capacitor/android": CAP,
+        "@capacitor/ios": CAP,
+        "@capacitor/splash-screen": "9.0.2",
+        "@capacitor/status-bar": "9.0.2",
+        "@capacitor/app": "9.0.2",
+        ...(push ? { "@capacitor/push-notifications": "9.0.2" } : {}),
+      },
+      devDependencies: { "@capacitor/cli": CAP, "@capacitor/assets": "4.0.0", sharp: "0.34.5" },
+    },
+    null,
+    2,
+  ),
+);
+writeFileSync(
+  path.join(dir, "capacitor.config.json"),
+  JSON.stringify(
+    {
+      appId: app.bundleId,
+      appName: app.storeName,
+      webDir: "www",
+      backgroundColor: IVORY,
+      appendUserAgent: `AltairApp/${app.code}`,
+      server: { url, errorPath: "offline.html", allowNavigation: hosts },
+      android: { allowMixedContent: false, captureInput: true },
+      ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: false },
+      plugins: {
+        SplashScreen: {
+          launchShowDuration: 600,
+          launchAutoHide: true,
+          backgroundColor: IVORY,
+          showSpinner: false,
+          androidScaleType: "CENTER_INSIDE",
+        },
+        StatusBar: { style: "LIGHT", backgroundColor: IVORY, overlaysWebView: false },
+        ...(push ? { PushNotifications: { presentationOptions: ["badge", "sound", "banner", "list"] } } : {}),
+      },
+    },
+    null,
+    2,
+  ),
+);
 
 // 2. Pages locales : démarrage et « Pas de connexion ».
 mkdirSync(path.join(dir, "www"));
-const fill = (s) => s.replaceAll("__URL__", url).replaceAll("__COLOR__", app.color).replaceAll("__NAME__", app.storeName);
-for (const f of ["index.html", "offline.html"]) writeFileSync(path.join(dir, "www", f), fill(readFileSync(path.join(mobile, "www", f), "utf8")));
+const fill = (s) =>
+  s.replaceAll("__URL__", url).replaceAll("__COLOR__", app.color).replaceAll("__NAME__", app.storeName);
+for (const f of ["index.html", "offline.html"])
+  writeFileSync(path.join(dir, "www", f), fill(readFileSync(path.join(mobile, "www", f), "utf8")));
 
 run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"]);
 
 // 3. Icônes et écran de démarrage, à partir de l'emblème ALTAIR (mêmes couleurs que les icônes du site).
 const sharp = createRequire(path.join(dir, "package.json"))("sharp");
 const base = readFileSync(path.join(root, "public/brand/altair-app-icon.svg"), "utf8");
-if (!base.includes('fill="#0C3974"') || !base.includes('fill="#DE3A3A"')) throw new Error("Emblème inattendu : couleurs #0C3974 / #DE3A3A introuvables");
-const tile = Buffer.from(base.replace('fill="#0C3974"', `fill="${app.color}"`).replace('fill="#DE3A3A"', `fill="${app.soft}"`));
+if (!base.includes('fill="#0C3974"') || !base.includes('fill="#DE3A3A"'))
+  throw new Error("Emblème inattendu : couleurs #0C3974 / #DE3A3A introuvables");
+const tile = Buffer.from(
+  base.replace('fill="#0C3974"', `fill="${app.color}"`).replace('fill="#DE3A3A"', `fill="${app.soft}"`),
+);
 const assets = path.join(dir, "assets");
 mkdirSync(assets);
 const emblem = (size) => sharp(tile, { density: 600 }).resize(size, size).png().toBuffer();
-const canvas = (size, background, inner) => emblem(Math.round(size * inner)).then((e) =>
-  sharp({ create: { width: size, height: size, channels: 4, background } }).composite([{ input: e, gravity: "center" }]).png());
+const canvas = (size, background, inner) =>
+  emblem(Math.round(size * inner)).then((e) =>
+    sharp({ create: { width: size, height: size, channels: 4, background } })
+      .composite([{ input: e, gravity: "center" }])
+      .png(),
+  );
 // iPhone : plein cadre, sans transparence (Apple refuse une icône transparente).
-await (await canvas(1024, app.color, 0.92)).flatten({ background: app.color }).toFile(path.join(assets, "icon-only.png"));
+await (
+  await canvas(1024, app.color, 0.92)
+)
+  .flatten({ background: app.color })
+  .toFile(path.join(assets, "icon-only.png"));
 // Android : icône adaptative (avant-plan dans la zone sûre, fond de la couleur du module).
 await (await canvas(1024, { r: 0, g: 0, b: 0, alpha: 0 }, 0.6)).toFile(path.join(assets, "icon-foreground.png"));
-await sharp({ create: { width: 1024, height: 1024, channels: 4, background: app.color } }).png().toFile(path.join(assets, "icon-background.png"));
-for (const f of ["splash.png", "splash-dark.png"]) await (await canvas(2732, IVORY, 0.18)).flatten({ background: IVORY }).toFile(path.join(assets, f));
+await sharp({ create: { width: 1024, height: 1024, channels: 4, background: app.color } })
+  .png()
+  .toFile(path.join(assets, "icon-background.png"));
+for (const f of ["splash.png", "splash-dark.png"])
+  await (await canvas(2732, IVORY, 0.18)).flatten({ background: IVORY }).toFile(path.join(assets, f));
 
 // 4. Projets natifs.
 if (wantAndroid) run("npx", ["cap", "add", "android"]);
 if (wantIos) run("npx", ["cap", "add", "ios"]);
 const platforms = [...(wantAndroid ? ["--android"] : []), ...(wantIos ? ["--ios"] : [])];
-run("npx", ["capacitor-assets", "generate", ...platforms, "--iconBackgroundColor", app.color, "--splashBackgroundColor", IVORY]);
+run("npx", [
+  "capacitor-assets",
+  "generate",
+  ...platforms,
+  "--iconBackgroundColor",
+  app.color,
+  "--splashBackgroundColor",
+  IVORY,
+]);
 
-const edit = (file, fn) => { const p = path.join(dir, file); writeFileSync(p, fn(readFileSync(p, "utf8"))); };
+const edit = (file, fn) => {
+  const p = path.join(dir, file);
+  writeFileSync(p, fn(readFileSync(p, "utf8")));
+};
 const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("'", "\\'");
 
 if (push && pushAndroid) {
   // Le gabarit Capacitor applique le module Google Services dès que ce fichier existe (android/app/build.gradle).
   writeFileSync(path.join(dir, "android/app/google-services.json"), googleServices);
-  edit("android/app/src/main/AndroidManifest.xml", (s) => s.includes("POST_NOTIFICATIONS") ? s : s.replace(
-    /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
-    `$1\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`));
+  edit("android/app/src/main/AndroidManifest.xml", (s) =>
+    s.includes("POST_NOTIFICATIONS")
+      ? s
+      : s.replace(
+          /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
+          `$1\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`,
+        ),
+  );
 }
 
 if (wantAndroid) {
-  edit("android/app/src/main/AndroidManifest.xml", (s) => s.includes("android.permission.CAMERA") ? s : s.replace(
-    /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
-    `$1\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />`));
-  edit("android/app/src/main/res/values/strings.xml", (s) => s
-    .replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">${xml(app.shortName)}</string>`)
-    .replace(/<string name="title_activity_main">[^<]*<\/string>/, `<string name="title_activity_main">${xml(app.storeName)}</string>`));
-  edit("android/app/build.gradle", (s) => s
-    .replace(/versionCode \d+/, `versionCode ${build}`)
-    .replace(/versionName "[^"]*"/, `versionName "${version}"`)
-    // Signature de publication (clé d'envoi Google Play) : lue dans l'environnement au moment de la compilation, jamais écrite ici.
-    .replace(/    buildTypes \{\n        release \{/, `    signingConfigs {
+  edit("android/app/src/main/AndroidManifest.xml", (s) =>
+    s.includes("android.permission.CAMERA")
+      ? s
+      : s.replace(
+          /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
+          `$1\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />`,
+        ),
+  );
+  edit("android/app/src/main/res/values/strings.xml", (s) =>
+    s
+      .replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">${xml(app.shortName)}</string>`)
+      .replace(
+        /<string name="title_activity_main">[^<]*<\/string>/,
+        `<string name="title_activity_main">${xml(app.storeName)}</string>`,
+      ),
+  );
+  edit("android/app/build.gradle", (s) =>
+    s
+      .replace(/versionCode \d+/, `versionCode ${build}`)
+      .replace(/versionName "[^"]*"/, `versionName "${version}"`)
+      // Signature de publication (clé d'envoi Google Play) : lue dans l'environnement au moment de la compilation, jamais écrite ici.
+      .replace(
+        /    buildTypes \{\n        release \{/,
+        `    signingConfigs {
         release {
             if (System.getenv("ANDROID_KEYSTORE_FILE")) {
                 storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
@@ -152,7 +223,9 @@ if (wantAndroid) {
     }
     buildTypes {
         release {
-            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release`));
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release`,
+      ),
+  );
 }
 
 if (wantIos) {
@@ -166,19 +239,28 @@ if (wantIos) {
     for (const [k, v] of Object.entries(add)) {
       const value = typeof v === "boolean" ? `<${v}/>` : `<string>${xml(v).replaceAll("\\'", "'")}</string>`;
       const re = new RegExp(`<key>${k}</key>\\s*<(string>[^<]*</string|true/|false/)>`);
-      s = re.test(s) ? s.replace(re, `<key>${k}</key>\n\t${value}`) : s.replace(/<dict>/, `<dict>\n\t<key>${k}</key>\n\t${value}`);
+      s = re.test(s)
+        ? s.replace(re, `<key>${k}</key>\n\t${value}`)
+        : s.replace(/<dict>/, `<dict>\n\t<key>${k}</key>\n\t${value}`);
     }
     return s;
   });
-  edit("ios/App/App.xcodeproj/project.pbxproj", (s) => s
-    .replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
-    .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`)
-    // Droit « aps-environment » (notifications) : fichier d'autorisations rattaché à la cible App.
-    .replace(/(CURRENT_PROJECT_VERSION = [^;]+;)/g, push && pushIos ? "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;" : "$1"));
+  edit("ios/App/App.xcodeproj/project.pbxproj", (s) =>
+    s
+      .replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
+      .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`)
+      // Droit « aps-environment » (notifications) : fichier d'autorisations rattaché à la cible App.
+      .replace(
+        /(CURRENT_PROJECT_VERSION = [^;]+;)/g,
+        push && pushIos ? "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;" : "$1",
+      ),
+  );
 }
 
 if (push && pushIos) {
-  writeFileSync(path.join(dir, "ios/App/App/App.entitlements"), `<?xml version="1.0" encoding="UTF-8"?>
+  writeFileSync(
+    path.join(dir, "ios/App/App/App.entitlements"),
+    `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -186,7 +268,8 @@ if (push && pushIos) {
 \t<string>production</string>
 </dict>
 </plist>
-`);
+`,
+  );
   // Le jeton de l'iPhone est transmis au module de notifications (documentation de @capacitor/push-notifications).
   edit("ios/App/App/AppDelegate.swift", (s) => {
     if (s.includes("capacitorDidRegisterForRemoteNotifications")) return s;
@@ -210,4 +293,6 @@ run("npx", ["cap", "sync", ...(wantAndroid && !wantIos ? ["android"] : !wantAndr
 const listing = path.join(mobile, "store", `${app.code}.md`);
 if (existsSync(listing)) cpSync(listing, path.join(dir, "fiche-store.md"));
 console.log(`\n${app.storeName} (${app.bundleId}) ${version} (${build}) : ${dir}`);
-console.log(`Adresse : ${url} · notifications : ${push ? [pushAndroid && "Android", pushIos && "iPhone"].filter(Boolean).join(" + ") : "non"}`);
+console.log(
+  `Adresse : ${url} · notifications : ${push ? [pushAndroid && "Android", pushIos && "iPhone"].filter(Boolean).join(" + ") : "non"}`,
+);

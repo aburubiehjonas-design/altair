@@ -1,18 +1,38 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import {
-  addRule, createDefaultRules, importStatement, listAccounts, listTransactions, matchInvoice, matchSuggestions, saveAccount, savePlanItem, setCategory, setInvoicePaid, treasury, unmatchInvoice,
-} from "@/lib/services/bank";
+  addRule,
+  createDefaultRules,
+  importStatement,
+  listAccounts,
+  listTransactions,
+  matchInvoice,
+  matchSuggestions,
+  saveAccount,
+  savePlanItem,
+  setCategory,
+  setInvoicePaid,
+  treasury,
+  unmatchInvoice,
+} from "@/lib/services/finance/bank";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { dashboardTiles } from "@/lib/services/dashboard";
+import { dashboardTiles } from "@/lib/services/steering/dashboard";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, acc: string, metro: string, inv1: string, inv2: string;
-const line = (price: string) => ({ label: "Saumon", category: "food" as const, quantity: "10", unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const line = (price: string) => ({
+  label: "Saumon",
+  category: "food" as const,
+  quantity: "10",
+  unit: "kg" as const,
+  unitPriceHt: price,
+  vatRate: "5,5",
+  trackPrice: true,
+});
 const csv = (rows: string[]) => ["Date;Libellé;Montant;Solde", ...rows].join("\n");
 
 beforeAll(async () => {
@@ -22,18 +42,54 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Banque SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   metro = (await createSupplier(A.ctx, { name: "Metro France", paymentTermsDays: 30 })).id;
-  inv1 = (await createInvoice(A.ctx, { establishmentId: est, supplierId: metro, invoiceNumber: "F-1", invoiceDate: "2026-11-20", dueDate: "2026-12-05", lines: [line("20.00")] })).id; // 211,00 TTC
-  inv2 = (await createInvoice(A.ctx, { establishmentId: est, supplierId: metro, invoiceNumber: "F-2", invoiceDate: "2026-11-28", lines: [line("30.00")] })).id; // 316,50 TTC, échéance +30 j
+  inv1 = (
+    await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: metro,
+      invoiceNumber: "F-1",
+      invoiceDate: "2026-11-20",
+      dueDate: "2026-12-05",
+      lines: [line("20.00")],
+    })
+  ).id; // 211,00 TTC
+  inv2 = (
+    await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: metro,
+      invoiceNumber: "F-2",
+      invoiceDate: "2026-11-28",
+      lines: [line("30.00")],
+    })
+  ).id; // 316,50 TTC, échéance +30 j
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("banque", () => {
   it("compte : solde d'ouverture, IBAN réduit aux 4 derniers caractères, droits", async () => {
-    const a = await saveAccount(A.ctx, null, { establishmentId: est, name: "Compte courant", bankName: "Banque X", ibanLast4: "FR76 3000 4000 0312 3456 7890 143", openingBalance: "5000,00", openingDate: "2026-12-01", alertThreshold: "1000" });
+    const a = await saveAccount(A.ctx, null, {
+      establishmentId: est,
+      name: "Compte courant",
+      bankName: "Banque X",
+      ibanLast4: "FR76 3000 4000 0312 3456 7890 143",
+      openingBalance: "5000,00",
+      openingDate: "2026-12-01",
+      alertThreshold: "1000",
+    });
     acc = a.id;
     expect(a.ibanLast4).toBe("0143");
-    await expect(saveAccount({ ...A.ctx, role: "manager" }, null, { establishmentId: est, name: "X", openingBalance: "0", openingDate: "2026-12-01" })).rejects.toThrow(PermissionDeniedError);
-    await expect(saveAccount(B.ctx, null, { establishmentId: est, name: "X", openingBalance: "0", openingDate: "2026-12-01" })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      saveAccount({ ...A.ctx, role: "manager" }, null, {
+        establishmentId: est,
+        name: "X",
+        openingBalance: "0",
+        openingDate: "2026-12-01",
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      saveAccount(B.ctx, null, { establishmentId: est, name: "X", openingBalance: "0", openingDate: "2026-12-01" }),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 
   it("import : classement par règles, rapprochement automatique sûr, doublons ignorés au réimport", async () => {
@@ -63,9 +119,17 @@ describe("banque", () => {
   it("classement à la main, règle appliquée aux opérations à classer, rapprochement manuel puis retrait", async () => {
     const { rows } = await listTransactions(A.ctx, { establishmentId: est, q: "CHQ" });
     await setCategory(A.ctx, rows[0]!.id, "entretien", "Plombier");
-    const r = await addRule(A.ctx, { keyword: "ancienne", direction: "out", category: "autre_sortie" }, { applyToExisting: true });
+    const r = await addRule(
+      A.ctx,
+      { keyword: "ancienne", direction: "out", category: "autre_sortie" },
+      { applyToExisting: true },
+    );
     expect(r.applied).toBe(1);
-    await importStatement(A.ctx, { accountId: acc, fileName: "suite.csv", content: csv(["06/12/2026;VIREMENT 316,50 REF X;-316,50;"]) });
+    await importStatement(A.ctx, {
+      accountId: acc,
+      fileName: "suite.csv",
+      content: csv(["06/12/2026;VIREMENT 316,50 REF X;-316,50;"]),
+    });
     const tx = (await listTransactions(A.ctx, { establishmentId: est, q: "316" })).rows[0]!;
     expect(tx.purchaseInvoiceId).toBeNull(); // pas de nom du fournisseur : pas de rapprochement automatique
     const sugg = await matchSuggestions(A.ctx, tx.id);
@@ -79,8 +143,24 @@ describe("banque", () => {
   });
 
   it("prévision : factures à payer, flux prévus récurrents, alerte sous le seuil, chiffres traçables", async () => {
-    await savePlanItem(A.ctx, null, { establishmentId: est, label: "Loyer", category: "loyer", direction: "out", amount: "2500", startDate: "2026-12-10", recurrence: "monthly" });
-    await savePlanItem(A.ctx, null, { establishmentId: est, label: "Salaires", category: "salaires", direction: "out", amount: "3000", startDate: "2026-12-28", recurrence: "monthly" });
+    await savePlanItem(A.ctx, null, {
+      establishmentId: est,
+      label: "Loyer",
+      category: "loyer",
+      direction: "out",
+      amount: "2500",
+      startDate: "2026-12-10",
+      recurrence: "monthly",
+    });
+    await savePlanItem(A.ctx, null, {
+      establishmentId: est,
+      label: "Salaires",
+      category: "salaires",
+      direction: "out",
+      amount: "3000",
+      startDate: "2026-12-28",
+      recurrence: "monthly",
+    });
     const t = await treasury(A.ctx, est, "2026-12-07", 30);
     if (!t.hasData) throw new Error("données attendues");
     expect(t.start).toBe("4757.90"); // 5074,40 − 316,50

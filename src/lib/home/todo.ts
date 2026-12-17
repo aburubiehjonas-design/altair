@@ -49,9 +49,15 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
   const groups = new Map<string, TodoTask[]>();
   const out: (TodoTask | string)[] = [];
   for (const t of tasks) {
-    if (!t.place) { out.push(t); continue; }
+    if (!t.place) {
+      out.push(t);
+      continue;
+    }
     const k = `${t.module}|${t.level}|${t.title}`;
-    if (!groups.has(k)) { groups.set(k, []); out.push(k); }
+    if (!groups.has(k)) {
+      groups.set(k, []);
+      out.push(k);
+    }
     groups.get(k)!.push(t);
   }
   return out.map((x) => {
@@ -62,9 +68,15 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
     for (const t of list) counts.set(t.place!, (counts.get(t.place!) ?? 0) + 1);
     const first = list[0]!;
     return {
-      ...first, key: `${first.key}-groupe`, place: undefined,
+      ...first,
+      key: `${first.key}-groupe`,
+      place: undefined,
       detail: [...counts].map(([name, n]) => (n > 1 ? `${name} (${n})` : name)).join(", "),
-      date: list.map((t) => t.date).filter((d): d is string => !!d).sort()[0] ?? null,
+      date:
+        list
+          .map((t) => t.date)
+          .filter((d): d is string => !!d)
+          .sort()[0] ?? null,
       minutes: list.reduce((n, t) => n + t.minutes, 0),
     };
   });
@@ -79,19 +91,36 @@ const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, semaine: 1, temps: 2 
  *  - 11 h-15 h et 18 h-23 h : le service (HACCP, équipe) ;
  *  - 15 h-18 h, après 23 h et avant 5 h : le bureau (équipe, finance).
  */
-export interface DayMoment { code: "matin" | "midi" | "apres-midi" | "soir" | "bureau"; label: string; order: readonly TodoModule[] }
+export interface DayMoment {
+  code: "matin" | "midi" | "apres-midi" | "soir" | "bureau";
+  label: string;
+  order: readonly TodoModule[];
+}
 
 const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "marketing", "finance"];
 const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "achats", "haccp", "marketing"];
 
 /** Heure de Paris (0-23) d'un instant. */
-export const parisHourOf = (now: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour")?.value ?? 0);
+export const parisHourOf = (now: Date) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" })
+      .formatToParts(now)
+      .find((p) => p.type === "hour")?.value ?? 0,
+  );
 
 export function dayMoment(hour: number): DayMoment {
-  if (hour >= 5 && hour < 11) return { code: "matin", label: "Trié pour le matin : réceptions et relevés d'abord", order: ["achats", "haccp", "rh", "marketing", "finance"] };
-  if (hour >= 11 && hour < 15) return { code: "midi", label: "Trié pour le service du midi : HACCP et équipe d'abord", order: SERVICE_ORDER };
-  if (hour >= 15 && hour < 18) return { code: "apres-midi", label: "Trié pour l'après-midi : équipe et finance d'abord", order: OFFICE_ORDER };
-  if (hour >= 18 && hour < 23) return { code: "soir", label: "Trié pour le service du soir : HACCP et équipe d'abord", order: SERVICE_ORDER };
+  if (hour >= 5 && hour < 11)
+    return {
+      code: "matin",
+      label: "Trié pour le matin : réceptions et relevés d'abord",
+      order: ["achats", "haccp", "rh", "marketing", "finance"],
+    };
+  if (hour >= 11 && hour < 15)
+    return { code: "midi", label: "Trié pour le service du midi : HACCP et équipe d'abord", order: SERVICE_ORDER };
+  if (hour >= 15 && hour < 18)
+    return { code: "apres-midi", label: "Trié pour l'après-midi : équipe et finance d'abord", order: OFFICE_ORDER };
+  if (hour >= 18 && hour < 23)
+    return { code: "soir", label: "Trié pour le service du soir : HACCP et équipe d'abord", order: SERVICE_ORDER };
   return { code: "bureau", label: "Trié pour le travail de bureau : équipe et finance d'abord", order: OFFICE_ORDER };
 }
 
@@ -101,17 +130,22 @@ export function dayMoment(hour: number): DayMoment {
  */
 export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoTask[] {
   const rank = (m: TodoModule) => (moment ? moment.order.indexOf(m) : 0);
-  return [...tasks].sort((a, b) =>
-    LEVEL_RANK[a.level] - LEVEL_RANK[b.level]
-    || rank(a.module) - rank(b.module)
-    || (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99")
-    || toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0"))
-    || a.title.localeCompare(b.title, "fr"));
+  return [...tasks].sort(
+    (a, b) =>
+      LEVEL_RANK[a.level] - LEVEL_RANK[b.level] ||
+      rank(a.module) - rank(b.module) ||
+      (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") ||
+      toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0")) ||
+      a.title.localeCompare(b.title, "fr"),
+  );
 }
 
 /** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
 export const TIME_CHOICES: readonly { minutes: number | null; label: string }[] = [
-  { minutes: 15, label: "15 min" }, { minutes: 30, label: "30 min" }, { minutes: 60, label: "1 h" }, { minutes: null, label: "Tout" },
+  { minutes: 15, label: "15 min" },
+  { minutes: 30, label: "30 min" },
+  { minutes: 60, label: "1 h" },
+  { minutes: null, label: "Tout" },
 ];
 /** Lit le paramètre « temps » de l'adresse ; une valeur inconnue revient à « Tout ». */
 export function parseTimeChoice(raw: unknown): number | null {
@@ -127,7 +161,11 @@ export function fitInTime(ranked: readonly TodoTask[], budget: number | null): {
   if (budget === null) return { shown: [...ranked], hidden: 0 };
   const shown: TodoTask[] = [];
   let left = budget;
-  for (const t of ranked) if (t.minutes <= left) { shown.push(t); left -= t.minutes; }
+  for (const t of ranked)
+    if (t.minutes <= left) {
+      shown.push(t);
+      left -= t.minutes;
+    }
   if (!shown.length && ranked.length) shown.push(ranked[0]!);
   return { shown, hidden: ranked.length - shown.length };
 }
@@ -137,7 +175,8 @@ export const totalMinutes = (tasks: readonly TodoTask[]) => tasks.reduce((n, t) 
 /** « 5 min », « 1 h », « 1 h 15 ». */
 export function formatMinutes(m: number): string {
   if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60), r = m % 60;
+  const h = Math.floor(m / 60),
+    r = m % 60;
   return r ? `${h} h ${String(r).padStart(2, "0")}` : `${h} h`;
 }
 
@@ -147,19 +186,39 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 
 
 /** Durée estimée par type d'alerte RH (préfixe de la clé). */
 const RH_MINUTES: Record<string, number> = {
-  essai: 10, sejour: 5, autorisation: 5, cdd: 10, dpae: 5, entretien: 30, visites: 10, "cp-n1": 10, bande: 10, signatures: 2,
+  essai: 10,
+  sejour: 5,
+  autorisation: 5,
+  cdd: 10,
+  dpae: 5,
+  entretien: 30,
+  visites: 10,
+  "cp-n1": 10,
+  bande: 10,
+  signatures: 2,
 };
 /** Libellé du bouton : plus parlant que le « Fiche » ou « Voir » de la page RH. */
-const RH_ACTION: Record<string, string> = { dpae: "Déclarer", entretien: "Planifier", signatures: "Voir", visites: "Convoquer" };
+const RH_ACTION: Record<string, string> = {
+  dpae: "Déclarer",
+  entretien: "Planifier",
+  signatures: "Voir",
+  visites: "Convoquer",
+};
 
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
   return {
-    key: `rh-${item.key}${suffix}`, module: "rh",
+    key: `rh-${item.key}${suffix}`,
+    module: "rh",
     level: item.severity === "rouge" ? "urgent" : item.severity === "orange" ? "semaine" : "temps",
-    title: item.title, detail: item.detail, date: item.date ?? null, amount: null,
-    minutes: RH_MINUTES[kind] ?? 5, href: item.href, action: RH_ACTION[kind] ?? item.action,
+    title: item.title,
+    detail: item.detail,
+    date: item.date ?? null,
+    amount: null,
+    minutes: RH_MINUTES[kind] ?? 5,
+    href: item.href,
+    action: RH_ACTION[kind] ?? item.action,
   };
 }
 
@@ -167,16 +226,27 @@ export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
 
 const HACCP_MINUTES: Record<NowTask["kind"], number> = { releve: 2, nettoyage: 5, liste: 5, reception: 5 };
 const HACCP_LABEL: Record<NowTask["kind"], [string, string]> = {
-  releve: ["Relevé de température", "Relevés de température"], nettoyage: ["Nettoyage", "Nettoyages"],
-  liste: ["Liste de contrôle", "Listes de contrôle"], reception: ["Contrôle à réception", "Contrôles à réception"],
+  releve: ["Relevé de température", "Relevés de température"],
+  nettoyage: ["Nettoyage", "Nettoyages"],
+  liste: ["Liste de contrôle", "Listes de contrôle"],
+  reception: ["Contrôle à réception", "Contrôles à réception"],
 };
-const HACCP_ACTION: Record<NowTask["kind"], string> = { releve: "Relever", nettoyage: "Valider", liste: "Remplir", reception: "Contrôler" };
+const HACCP_ACTION: Record<NowTask["kind"], string> = {
+  releve: "Relever",
+  nettoyage: "Valider",
+  liste: "Remplir",
+  reception: "Contrôler",
+};
 
 /**
  * Tâches HACCP du jour, regroupées par type : « en retard » = urgent (sécurité des aliments), « maintenant » = cette semaine.
  * Celles de plus tard dans la journée n'apparaissent pas encore. Une tâche seule garde son détail et son lien.
  */
-export function fromHaccpNow(tasks: readonly NowTask[], today: string, opts: { establishment?: string | null; homeHref: string }): TodoTask[] {
+export function fromHaccpNow(
+  tasks: readonly NowTask[],
+  today: string,
+  opts: { establishment?: string | null; homeHref: string },
+): TodoTask[] {
   const out: TodoTask[] = [];
   for (const state of ["en_retard", "maintenant"] as const) {
     const kinds = new Map<NowTask["kind"], NowTask[]>();
@@ -185,14 +255,30 @@ export function fromHaccpNow(tasks: readonly NowTask[], today: string, opts: { e
       const one = list.length === 1 ? list[0]! : null;
       const label = HACCP_LABEL[kind];
       const late = state === "en_retard";
-      const due = list.map((t) => t.dueBy).filter(Boolean).sort()[0] ?? null;
-      const what = one ? one.title : list.slice(0, 3).map((t) => t.title).join(", ") + (list.length > 3 ? "…" : "");
+      const due =
+        list
+          .map((t) => t.dueBy)
+          .filter(Boolean)
+          .sort()[0] ?? null;
+      const what = one
+        ? one.title
+        : list
+            .slice(0, 3)
+            .map((t) => t.title)
+            .join(", ") + (list.length > 3 ? "…" : "");
       out.push({
-        key: `haccp-${state}-${kind}${opts.establishment ? `-${opts.establishment}` : ""}`, module: "haccp", level: late ? "urgent" : "semaine",
-        title: one ? `${label[0]}${late ? " en retard" : ""}` : `${list.length} ${label[1].toLowerCase()}${late ? " en retard" : ""}`,
+        key: `haccp-${state}-${kind}${opts.establishment ? `-${opts.establishment}` : ""}`,
+        module: "haccp",
+        level: late ? "urgent" : "semaine",
+        title: one
+          ? `${label[0]}${late ? " en retard" : ""}`
+          : `${list.length} ${label[1].toLowerCase()}${late ? " en retard" : ""}`,
         detail: [what, due ? `prévu à ${due}` : null, opts.establishment].filter(Boolean).join(" · "),
-        date: today, amount: null, minutes: HACCP_MINUTES[kind] * list.length,
-        href: one ? one.href : opts.homeHref, action: HACCP_ACTION[kind],
+        date: today,
+        amount: null,
+        minutes: HACCP_MINUTES[kind] * list.length,
+        href: one ? one.href : opts.homeHref,
+        action: HACCP_ACTION[kind],
       });
     }
   }

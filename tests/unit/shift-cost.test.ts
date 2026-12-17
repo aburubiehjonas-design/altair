@@ -4,13 +4,30 @@ import { computeShiftCostStrip, type CostShift, type DayBudget } from "@/lib/fin
 // Données fictives uniquement.
 const days = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"];
 const E = "est";
-const sh = (i: number, employeeId: string, date: string, minutes: number, startTime = "10:00"): CostShift => ({ id: `s${i}`, employeeId, date, startTime, minutes });
-const budget = (value: string): DayBudget => ({ value, source: "jour" });
-const run = (shifts: CostShift[], extra: Partial<Parameters<typeof computeShiftCostStrip>[0]> = {}) => computeShiftCostStrip({
-  days, shifts, establishmentId: E, versions: [{ establishmentId: E, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: null }],
-  employees: [{ id: "eva", rate: "12", weeklyMinutes: 35 * 60 }, { id: "tom", rate: "12", weeklyMinutes: 24 * 60 }, { id: "xtra", rate: "15", weeklyMinutes: null }],
-  budgets: new Map(days.map((d) => [d, budget("1000")])), minProductivity: "60", maxCostPct: "25", ...extra,
+const sh = (i: number, employeeId: string, date: string, minutes: number, startTime = "10:00"): CostShift => ({
+  id: `s${i}`,
+  employeeId,
+  date,
+  startTime,
+  minutes,
 });
+const budget = (value: string): DayBudget => ({ value, source: "jour" });
+const run = (shifts: CostShift[], extra: Partial<Parameters<typeof computeShiftCostStrip>[0]> = {}) =>
+  computeShiftCostStrip({
+    days,
+    shifts,
+    establishmentId: E,
+    versions: [{ establishmentId: E, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: null }],
+    employees: [
+      { id: "eva", rate: "12", weeklyMinutes: 35 * 60 },
+      { id: "tom", rate: "12", weeklyMinutes: 24 * 60 },
+      { id: "xtra", rate: "15", weeklyMinutes: null },
+    ],
+    budgets: new Map(days.map((d) => [d, budget("1000")])),
+    minProductivity: "60",
+    maxCostPct: "25",
+    ...extra,
+  });
 
 describe("FIN-PAYROLL-009 : coût des shifts, contrat et majorations", () => {
   it("temps plein 35 h : 45 h dans la semaine → 4 h à +10 %, 4 h à +20 %, 2 h à +50 %, sur les derniers jours", () => {
@@ -68,7 +85,14 @@ describe("FIN-PAYROLL-010 : heures max, productivité et % des ventes", () => {
 
   it("sans ventes budgétées ni productivité minimale : « Donnée manquante », aucun dépassement inventé", () => {
     const r = run([sh(1, "eva", days[0]!, 480)], { budgets: new Map(), minProductivity: null, maxCostPct: null });
-    expect(r.days[0]).toMatchObject({ budget: null, maxMinutes: null, productivity: null, costPct: null, overHours: false, overCostPct: false });
+    expect(r.days[0]).toMatchObject({
+      budget: null,
+      maxMinutes: null,
+      productivity: null,
+      costPct: null,
+      overHours: false,
+      overCostPct: false,
+    });
     expect(r.week.budget).toBeNull();
     expect(r.days[0]!.cost).toBe("134.40");
   });
@@ -90,7 +114,10 @@ describe("FIN-PAYROLL-012 : salaire mensuel ⇄ taux horaire", () => {
   });
 
   it("contrat 39 h : les 4 heures au-delà de 35 h sont majorées mais ne sont pas des heures supp.", () => {
-    const r = run(days.slice(0, 4).map((d, i) => sh(i, "k39", d, 585)), { employees: [{ id: "k39", rate: "12", weeklyMinutes: 39 * 60 }] });
+    const r = run(
+      days.slice(0, 4).map((d, i) => sh(i, "k39", d, 585)),
+      { employees: [{ id: "k39", rate: "12", weeklyMinutes: 39 * 60 }] },
+    );
     // 39 h : 35 × 12 + 4 × 13,2 = 472,80 brut ; × 1,4 = 661,92.
     expect(r.week.cost).toBe("661.92");
     expect(r.week.extraMinutes).toBe(0);

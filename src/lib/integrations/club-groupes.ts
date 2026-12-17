@@ -18,9 +18,18 @@
 import type { ClubGroupInput } from "@/lib/groups/club";
 import { parseClubAmount, parseClubDate, parseClubService, parseClubTime } from "@/lib/groups/club";
 
-export interface ClubCredentials { login: string; password: string }
-export interface ClubReadResult { groups: ClubGroupInput[]; pdfs: { externalRef: string; name: string; bytes: Uint8Array }[]; skipped?: { ref: string; reason: string }[] }
-export interface ClubReader { read(creds: ClubCredentials): Promise<ClubReadResult> }
+export interface ClubCredentials {
+  login: string;
+  password: string;
+}
+export interface ClubReadResult {
+  groups: ClubGroupInput[];
+  pdfs: { externalRef: string; name: string; bytes: Uint8Array }[];
+  skipped?: { ref: string; reason: string }[];
+}
+export interface ClubReader {
+  read(creds: ClubCredentials): Promise<ClubReadResult>;
+}
 
 export class ClubReadError extends Error {}
 
@@ -36,7 +45,8 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_PDFS_PER_READ = 40;
 const TIMEOUT_MS = 30_000;
 
-export const clubMock = (env: NodeJS.ProcessEnv = process.env) => env.ALTAIR_CLUB_TRANSPORT === "mock" && env.NODE_ENV !== "production";
+export const clubMock = (env: NodeJS.ProcessEnv = process.env) =>
+  env.ALTAIR_CLUB_TRANSPORT === "mock" && env.NODE_ENV !== "production";
 
 /** Motif pour lequel la lecture ne peut pas se faire, ou null si elle est possible. */
 export function clubUnavailableReason(_env: NodeJS.ProcessEnv = process.env): string | null {
@@ -44,23 +54,36 @@ export function clubUnavailableReason(_env: NodeJS.ProcessEnv = process.env): st
 }
 
 /** Réponse HTTP minimale (injectable dans les tests). */
-export interface ClubResponse { status: number; json(): Promise<unknown>; arrayBuffer(): Promise<ArrayBuffer>; headers: { get(name: string): string | null } }
-export type ClubFetch = (url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string }) => Promise<ClubResponse>;
+export interface ClubResponse {
+  status: number;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  headers: { get(name: string): string | null };
+}
+export type ClubFetch = (
+  url: string,
+  init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string },
+) => Promise<ClubResponse>;
 
 /** Vérifie qu'une adresse fait partie de la liste fermée des lectures permises. */
 export function assertAllowedClubUrl(url: string): void {
   const u = new URL(url);
-  if (u.origin !== CLUB_API || !(CLUB_ALLOWED_PATHS as readonly string[]).includes(u.pathname)) throw new ClubReadError(`Adresse du Club non permise : ${u.pathname}`);
+  if (u.origin !== CLUB_API || !(CLUB_ALLOWED_PATHS as readonly string[]).includes(u.pathname))
+    throw new ClubReadError(`Adresse du Club non permise : ${u.pathname}`);
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" ? v.trim() || null : typeof v === "number" && Number.isFinite(v) ? String(v) : null);
+const str = (v: unknown): string | null =>
+  typeof v === "string" ? v.trim() || null : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
 const int = (v: unknown): number | null => {
   const s = str(v);
   return s !== null && /^\d{1,4}$/.test(s) ? Number(s) : null;
 };
 /** Montant du Club en chaîne décimale. Un nombre JSON est relu par son écriture décimale (jamais de calcul flottant). */
 function amount(v: unknown): string | null {
-  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? parseClubAmount(String(v).includes("e") ? null : String(v).replace(".", ",")) : null;
+  if (typeof v === "number")
+    return Number.isFinite(v) && v >= 0
+      ? parseClubAmount(String(v).includes("e") ? null : String(v).replace(".", ","))
+      : null;
   return parseClubAmount(str(v));
 }
 /** Date ISO (« 2027-01-19 », « 2027-01-19T00:00:00 ») ou écrite comme à l'écran (« 19-Jan-2027 », « 15/12/26 »). */
@@ -69,7 +92,14 @@ function day(v: unknown): string | null {
   if (!s) return null;
   if (/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
     const d = new Date(s);
-    return Number.isNaN(d.getTime()) ? null : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    return Number.isNaN(d.getTime())
+      ? null
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Paris",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(d);
   }
   const iso = /^(\d{4}-\d{2}-\d{2})/.exec(s);
   return iso ? parseClubDate(iso[1]) : parseClubDate(s);
@@ -81,14 +111,22 @@ export function clubTime(s: string | null): string | null {
   if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(s)) {
     const d = new Date(s);
     if (Number.isNaN(d.getTime())) return null;
-    return new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    return new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(d);
   }
   const m = /(?:T|^)(\d{1,2})[:hH](\d{2})/.exec(s);
   return parseClubTime(m ? `${m[1]}:${m[2]}` : s);
 }
 
 /** Une réservation du Club → format pivot ALTAIR, ou le motif de rejet. */
-export function mapClubReservation(r: Record<string, unknown>, cancelledList = false): { group: ClubGroupInput } | { ref: string; reason: string } {
+export function mapClubReservation(
+  r: Record<string, unknown>,
+  cancelledList = false,
+): { group: ClubGroupInput } | { ref: string; reason: string } {
   const id = str(r.idReservation);
   const ref = id ?? str(r.reference) ?? "?";
   if (!id) return { ref, reason: "Référence de réservation absente" };
@@ -99,13 +137,20 @@ export function mapClubReservation(r: Record<string, unknown>, cancelledList = f
   const pax = int(r.pax ?? r.nbPax);
   if (pax === null) return { ref, reason: "Nombre de personnes illisible" };
   const statut = (str(r.statut) ?? "").toUpperCase();
-  const state = cancelledList || statut.startsWith("ANNUL") ? "annulee" : statut.startsWith("OPTION") ? "option" : "confirmee";
+  const state =
+    cancelledList || statut.startsWith("ANNUL") ? "annulee" : statut.startsWith("OPTION") ? "option" : "confirmee";
   return {
     group: {
-      externalRef: id, day: d, time, service: parseClubService(str(r.service), time), state,
+      externalRef: id,
+      day: d,
+      time,
+      service: parseClubService(str(r.service), time),
+      state,
       toValidate: r.confirmation === false,
-      pax, freePax: Math.min(int(r.free ?? r.nbFree) ?? 0, pax),
-      agency: str(r.agence) ?? "", groupName: str(r.reference) ?? "",
+      pax,
+      freePax: Math.min(int(r.free ?? r.nbFree) ?? 0, pax),
+      agency: str(r.agence) ?? "",
+      groupName: str(r.reference) ?? "",
       totalTtc: amount(r.montant ?? r.montantTotal),
       sourceUpdatedOn: day(r.dateMaj),
       changeNote: statut === "MODIFICATION" ? "Modification annoncée par le Club" : null,
@@ -114,21 +159,34 @@ export function mapClubReservation(r: Record<string, unknown>, cancelledList = f
 }
 
 async function readJson(res: ClubResponse, what: string): Promise<unknown> {
-  if (res.status === 401 || res.status === 403) throw new ClubReadError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
-  if (res.status < 200 || res.status >= 300) throw new ClubReadError(`Le site du Club ne répond pas (${what}, code ${res.status}).`);
-  try { return await res.json(); } catch { throw new ClubReadError(`Réponse du Club illisible (${what}).`); }
+  if (res.status === 401 || res.status === 403)
+    throw new ClubReadError("Le Club refuse l'identifiant ou le mot de passe : reliez de nouveau le compte.");
+  if (res.status < 200 || res.status >= 300)
+    throw new ClubReadError(`Le site du Club ne répond pas (${what}, code ${res.status}).`);
+  try {
+    return await res.json();
+  } catch {
+    throw new ClubReadError(`Réponse du Club illisible (${what}).`);
+  }
 }
 
 const defaultFetch: ClubFetch = async (url, init) => {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try { return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" }); }
-  catch { throw new ClubReadError("Le site du Club ne répond pas pour le moment."); }
-  finally { clearTimeout(t); }
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" });
+  } catch {
+    throw new ClubReadError("Le site du Club ne répond pas pour le moment.");
+  } finally {
+    clearTimeout(t);
+  }
 };
 
 /** Lecteur réel : connexion, planning (pages), annulations, fiches PDF des groupes nouveaux ou mis à jour. */
-export function liveClubReader(fetcher: ClubFetch = defaultFetch, opts: { wantPdf?: (ref: string, updatedOn: string | null) => boolean } = {}): ClubReader {
+export function liveClubReader(
+  fetcher: ClubFetch = defaultFetch,
+  opts: { wantPdf?: (ref: string, updatedOn: string | null) => boolean } = {},
+): ClubReader {
   const call = async (path: string, init: Parameters<ClubFetch>[1]) => {
     const url = `${CLUB_API}${path}`;
     assertAllowedClubUrl(url);
@@ -136,9 +194,17 @@ export function liveClubReader(fetcher: ClubFetch = defaultFetch, opts: { wantPd
   };
   return {
     async read(creds) {
-      const login = await readJson(await call("/api/utilisateur/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: creds.login, pwd: creds.password }) }), "connexion");
+      const login = await readJson(
+        await call("/api/utilisateur/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: creds.login, pwd: creds.password }),
+        }),
+        "connexion",
+      );
       const token = str((login as { token?: unknown })?.token);
-      if (!token) throw new ClubReadError("Le Club n'a pas ouvert de session : vérifiez l'identifiant et le mot de passe.");
+      if (!token)
+        throw new ClubReadError("Le Club n'a pas ouvert de session : vérifiez l'identifiant et le mot de passe.");
       const auth = { Authorization: `Bearer ${token}` };
       const groups: ClubGroupInput[] = [];
       const skipped: { ref: string; reason: string }[] = [];
@@ -147,26 +213,41 @@ export function liveClubReader(fetcher: ClubFetch = defaultFetch, opts: { wantPd
           const q = new URLSearchParams({ typeReservation: type, rowsPerPage: String(PAGE_SIZE), page: String(page) });
           const data = await readJson(await call(`/api/reservations?${q}`, { method: "GET", headers: auth }), type);
           const rows = (data as { reservations?: unknown })?.reservations;
-          if (!Array.isArray(rows)) throw new ClubReadError(`Format de réponse du Club inattendu (${type}) : la lecture doit être adaptée.`);
+          if (!Array.isArray(rows))
+            throw new ClubReadError(`Format de réponse du Club inattendu (${type}) : la lecture doit être adaptée.`);
           for (const r of rows) {
             if (!r || typeof r !== "object") continue;
             const m = mapClubReservation(r as Record<string, unknown>, type === "annulations");
-            if ("group" in m) groups.push(m.group); else skipped.push(m);
+            if ("group" in m) groups.push(m.group);
+            else skipped.push(m);
           }
           if (rows.length < PAGE_SIZE) break;
         }
       }
       // Une même réservation peut figurer dans les deux listes : l'annulation l'emporte.
       const byRef = new Map<string, ClubGroupInput>();
-      for (const g of groups) { const cur = byRef.get(g.externalRef); if (!cur || g.state === "annulee") byRef.set(g.externalRef, g); }
+      for (const g of groups) {
+        const cur = byRef.get(g.externalRef);
+        if (!cur || g.state === "annulee") byRef.set(g.externalRef, g);
+      }
       const pdfs: ClubReadResult["pdfs"] = [];
-      for (const g of [...byRef.values()].filter((x) => x.state !== "annulee" && (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false)).slice(0, MAX_PDFS_PER_READ)) {
+      for (const g of [...byRef.values()]
+        .filter((x) => x.state !== "annulee" && (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false))
+        .slice(0, MAX_PDFS_PER_READ)) {
         const q = new URLSearchParams({ idReservation: g.externalRef, typeDocument: "pdf" });
         const res = await call(`/api/reservation/download?${q}`, { method: "GET", headers: auth });
         if (res.status !== 200) continue;
         const buf = new Uint8Array(await res.arrayBuffer());
-        if (buf.byteLength > MAX_PDF_BYTES || !(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)) continue;
-        pdfs.push({ externalRef: g.externalRef, name: `${[g.day, g.agency, g.groupName].filter(Boolean).join(" - ").slice(0, 150)}.pdf`, bytes: buf });
+        if (
+          buf.byteLength > MAX_PDF_BYTES ||
+          !(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)
+        )
+          continue;
+        pdfs.push({
+          externalRef: g.externalRef,
+          name: `${[g.day, g.agency, g.groupName].filter(Boolean).join(" - ").slice(0, 150)}.pdf`,
+          bytes: buf,
+        });
       }
       return { groups: [...byRef.values()], pdfs, skipped };
     },
@@ -176,14 +257,38 @@ export function liveClubReader(fetcher: ClubFetch = defaultFetch, opts: { wantPd
 /** Exemple fictif pour les tests et la CI (aucune donnée réelle du Club). */
 const MOCK: ClubReadResult = {
   groups: [
-    { externalRef: "DEMO-1", day: "2027-01-19", time: "12:00", service: "dejeuner", state: "confirmee", toValidate: true, pax: 37, freePax: 1, agency: "Voyages Exemple", groupName: "Groupe Bêta",
-      totalTtc: "1080.00", sourceUpdatedOn: "2026-12-15" },
-    { externalRef: "DEMO-2", day: "2027-04-28", time: "12:30", service: "dejeuner", state: "option", pax: 30, agency: "Cars Fictifs", groupName: "Club Gamma" },
+    {
+      externalRef: "DEMO-1",
+      day: "2027-01-19",
+      time: "12:00",
+      service: "dejeuner",
+      state: "confirmee",
+      toValidate: true,
+      pax: 37,
+      freePax: 1,
+      agency: "Voyages Exemple",
+      groupName: "Groupe Bêta",
+      totalTtc: "1080.00",
+      sourceUpdatedOn: "2026-12-15",
+    },
+    {
+      externalRef: "DEMO-2",
+      day: "2027-04-28",
+      time: "12:30",
+      service: "dejeuner",
+      state: "option",
+      pax: 30,
+      agency: "Cars Fictifs",
+      groupName: "Club Gamma",
+    },
   ],
   pdfs: [],
 };
 
-export function clubReader(env: NodeJS.ProcessEnv = process.env, opts?: Parameters<typeof liveClubReader>[1]): ClubReader {
+export function clubReader(
+  env: NodeJS.ProcessEnv = process.env,
+  opts?: Parameters<typeof liveClubReader>[1],
+): ClubReader {
   if (clubMock(env)) return { read: async () => structuredClone(MOCK) };
   return liveClubReader(defaultFetch, opts);
 }

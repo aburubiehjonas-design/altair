@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier, getSupplier, listSupplierFamilies, setSuppliersFamily, updateSupplier } from "@/lib/services/purchases";
+import {
+  createSupplier,
+  getSupplier,
+  listSupplierFamilies,
+  setSuppliersFamily,
+  updateSupplier,
+} from "@/lib/services/purchasing/purchases";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -16,7 +22,9 @@ beforeAll(async () => {
   primeur = (await createSupplier(A.ctx, { name: "Primeur fictif" })).id;
   voisin = (await createSupplier(B.ctx, { name: "Voisin fictif", family: "Truffes du voisin" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Familles de fournisseurs (v0.362)", () => {
   it("ramène la famille saisie à une famille prédéfinie, ou crée la nouvelle", async () => {
@@ -33,7 +41,12 @@ describe("Familles de fournisseurs (v0.362)", () => {
     const r = await setSuppliersFamily(A.ctx, [metro, primeur], "fruits et legumes");
     expect(r).toEqual({ updated: 2, family: "Fruits et légumes" });
     expect((await getSupplier(A.ctx, metro))!.family).toBe("Fruits et légumes");
-    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "supplier.family")));
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "supplier.family")),
+      );
     expect(logs.length).toBe(2);
     await setSuppliersFamily(A.ctx, [primeur], "");
     expect((await getSupplier(A.ctx, primeur))!.family).toBeNull();
@@ -43,6 +56,8 @@ describe("Familles de fournisseurs (v0.362)", () => {
     await expect(setSuppliersFamily(A.ctx, [metro, voisin], "Boucherie")).rejects.toThrow(/n'existe plus/);
     expect((await getSupplier(B.ctx, voisin))!.family).toBe("Truffes du voisin");
     expect((await getSupplier(A.ctx, metro))!.family).toBe("Fruits et légumes");
-    await expect(setSuppliersFamily({ ...A.ctx, role: "viewer" }, [metro], "Boucherie")).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setSuppliersFamily({ ...A.ctx, role: "viewer" }, [metro], "Boucherie")).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 });

@@ -38,7 +38,12 @@ export function zoneOptions(used: readonly (string | null | undefined)[]): strin
   return out.sort(compareZones);
 }
 
-export interface ZoneTotal { zone: string; value: Money | null; lines: number; missing: number }
+export interface ZoneTotal {
+  zone: string;
+  value: Money | null;
+  lines: number;
+  missing: number;
+}
 
 /**
  * Valeur du stock par zone. Une ligne sans valeur n'entre pas dans le total et est comptée dans `missing` ; une zone dont

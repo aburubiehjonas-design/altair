@@ -21,7 +21,9 @@ beforeAll(async () => {
   A = await makeTenant("Chaine A");
   B = await makeTenant("Chaine B");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 type Q = (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 async function inRolledBack<T>(body: (q: Q) => Promise<T>): Promise<T> {
@@ -38,21 +40,32 @@ async function inRolledBack<T>(body: (q: Q) => Promise<T>): Promise<T> {
     c.release();
   }
 }
-const keys = (q: Q) => q("SELECT DISTINCT COALESCE(organization_id::text, 'plateforme') AS k FROM audit_log").then((r) => r.rows.map((x) => x.k as string));
+const keys = (q: Q) =>
+  q("SELECT DISTINCT COALESCE(organization_id::text, 'plateforme') AS k FROM audit_log").then((r) =>
+    r.rows.map((x) => x.k as string),
+  );
 
 describe("chaînage initial du journal (migration 0131)", () => {
   it("plusieurs organisations, lignes sans organisation, horodatages égaux : chaînes continues et intègres", async () => {
     await inRolledBack(async (q) => {
       const t = "2026-01-15 10:00:00+00";
       for (const org of [A.org.id, B.org.id, null]) {
-        for (let i = 0; i < 4; i++) await q("INSERT INTO audit_log (organization_id, action, entity_type, after, created_at) VALUES ($1, 'test.ancien', 'test', $2, $3)", [org, JSON.stringify({ i }), t]);
+        for (let i = 0; i < 4; i++)
+          await q(
+            "INSERT INTO audit_log (organization_id, action, entity_type, after, created_at) VALUES ($1, 'test.ancien', 'test', $2, $3)",
+            [org, JSON.stringify({ i }), t],
+          );
       }
       await q(BACKFILL);
-      const unchained = await q("SELECT count(*)::int AS n FROM audit_log WHERE chain_key IS NULL OR chain_seq IS NULL OR prev_hash IS NULL OR row_hash IS NULL");
+      const unchained = await q(
+        "SELECT count(*)::int AS n FROM audit_log WHERE chain_key IS NULL OR chain_seq IS NULL OR prev_hash IS NULL OR row_hash IS NULL",
+      );
       expect(unchained.rows[0]!.n).toBe(0);
       for (const k of await keys(q)) {
         expect((await q("SELECT * FROM altair_audit_verify($1)", [k])).rows, `chaîne ${k}`).toEqual([]);
-        const seqs = (await q("SELECT chain_seq::int AS s FROM audit_log WHERE chain_key = $1 ORDER BY created_at, id", [k])).rows.map((r) => r.s);
+        const seqs = (
+          await q("SELECT chain_seq::int AS s FROM audit_log WHERE chain_key = $1 ORDER BY created_at, id", [k])
+        ).rows.map((r) => r.s);
         expect(seqs).toEqual(seqs.map((_, i) => i + 1));
       }
       const first = await q("SELECT prev_hash FROM audit_log WHERE chain_seq = 1");
@@ -62,14 +75,18 @@ describe("chaînage initial du journal (migration 0131)", () => {
 
   it("volume : 50 000 lignes chaînées en temps linéaire", async () => {
     const ms = await inRolledBack(async (q) => {
-      await q(`INSERT INTO audit_log (organization_id, action, entity_type, entity_id, after, created_at)
+      await q(
+        `INSERT INTO audit_log (organization_id, action, entity_type, entity_id, after, created_at)
         SELECT (ARRAY[$1::uuid, $2::uuid, NULL])[1 + g % 3], 'test.volume', 'test', g::text, jsonb_build_object('g', g),
           timestamptz '2026-01-01' + (g / 7) * interval '1 second'
-        FROM generate_series(1, 50000) g`, [A.org.id, B.org.id]);
+        FROM generate_series(1, 50000) g`,
+        [A.org.id, B.org.id],
+      );
       const t0 = performance.now();
       await q(BACKFILL);
       const elapsed = performance.now() - t0;
-      for (const k of await keys(q)) expect((await q("SELECT * FROM altair_audit_verify($1)", [k])).rows, `chaîne ${k}`).toEqual([]);
+      for (const k of await keys(q))
+        expect((await q("SELECT * FROM altair_audit_verify($1)", [k])).rows, `chaîne ${k}`).toEqual([]);
       return elapsed;
     });
     console.info(`[0131] chaînage de 50 000 lignes : ${(ms / 1000).toFixed(1)} s`);

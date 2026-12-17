@@ -1,7 +1,11 @@
 /** Colonnes cibles de l'import assisté (sans dépendance serveur : utilisables dans le formulaire). */
 export const MAPPING_TARGETS = [
   { key: "date", label: "Date de vente", hint: "Obligatoire (ou « Date et heure »)." },
-  { key: "date_heure", label: "Date et heure (une seule colonne)", hint: "Ex. 02/11/2026 12:31 : remplace « Date » et « Heure »." },
+  {
+    key: "date_heure",
+    label: "Date et heure (une seule colonne)",
+    hint: "Ex. 02/11/2026 12:31 : remplace « Date » et « Heure ».",
+  },
   { key: "heure", label: "Heure", hint: "Ventes par heure et par service." },
   { key: "reference", label: "Numéro de ticket", hint: "Obligatoire : identique sur toutes les lignes d'un ticket." },
   { key: "ligne", label: "Numéro de ligne", hint: "" },
@@ -9,7 +13,11 @@ export const MAPPING_TARGETS = [
   { key: "code_article", label: "Code article", hint: "" },
   { key: "categorie", label: "Catégorie / famille", hint: "" },
   { key: "quantite", label: "Quantité", hint: "" },
-  { key: "montant_ttc", label: "Montant TTC", hint: "Obligatoire : total de la ligne, ou prix unitaire (voir ci-dessous)." },
+  {
+    key: "montant_ttc",
+    label: "Montant TTC",
+    hint: "Obligatoire : total de la ligne, ou prix unitaire (voir ci-dessous).",
+  },
   { key: "montant_ht", label: "Montant HT (contrôle)", hint: "" },
   { key: "taux_tva", label: "Taux de TVA", hint: "Obligatoire, sauf taux unique choisi ci-dessous." },
   { key: "remise_ttc", label: "Remise TTC", hint: "" },
@@ -33,4 +41,3 @@ export interface SalesMapping {
 }
 
 export const VAT_RATES = ["20", "10", "5.5", "2.1", "0"] as const;
-

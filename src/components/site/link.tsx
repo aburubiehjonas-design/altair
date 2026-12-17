@@ -10,11 +10,26 @@ import type { ComponentProps } from "react";
  */
 export function SiteLink({ onPointerEnter, onFocus, onTouchStart, href, ...rest }: ComponentProps<typeof Link>) {
   const router = useRouter();
-  const warm = () => { if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) router.prefetch(href); };
+  const warm = () => {
+    if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) router.prefetch(href);
+  };
   return (
-    <Link {...rest} href={href} prefetch={false}
-      onPointerEnter={(e) => { warm(); onPointerEnter?.(e); }}
-      onFocus={(e) => { warm(); onFocus?.(e); }}
-      onTouchStart={(e) => { warm(); onTouchStart?.(e); }} />
+    <Link
+      {...rest}
+      href={href}
+      prefetch={false}
+      onPointerEnter={(e) => {
+        warm();
+        onPointerEnter?.(e);
+      }}
+      onFocus={(e) => {
+        warm();
+        onFocus?.(e);
+      }}
+      onTouchStart={(e) => {
+        warm();
+        onTouchStart?.(e);
+      }}
+    />
   );
 }

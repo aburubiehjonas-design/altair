@@ -1,0 +1,1076 @@
+/**
+ * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
+ * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
+ */
+import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { open as openSecret } from "@/lib/auth/secret-box";
+import { D } from "@/lib/finance";
+import {
+  SETTLEMENT_LINES,
+  WARNING_KINDS,
+  advanceRequestDoc,
+  finalSettlementDoc,
+  timesheetDoc,
+  cdiDoc,
+  extraDoc,
+  hoursAmendmentDoc,
+  titleAmendmentDoc,
+  trialEndDoc,
+  trialRenewalDoc,
+  warningDoc,
+  workAttestationDoc,
+} from "@/lib/team/templates";
+import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
+import { monthDays, timesheetDays } from "@/lib/team/timesheet";
+import {
+  HR_DOC_INPUTS,
+  HR_DOC_LABELS,
+  NOT_GENERATED,
+  amendmentDoc,
+  certificateDoc,
+  contractDoc,
+  missingFor,
+  type ContractData,
+  type Employer,
+  type HrDocKind,
+  type Person,
+} from "@/lib/team/documents";
+import { apeField, siretField } from "@/lib/structure/identifiers";
+import { departmentOf, urssafForDepartment } from "@/lib/structure/company-facts";
+import {
+  DrawnSignatureError,
+  cleanInitials,
+  initialsOf,
+  parseDrawnSignature,
+  parseStampImage,
+  withEmployerSignature,
+} from "@/lib/documents/drawn-signature";
+import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { trameForPosition } from "@/lib/services/team/contract-trames";
+
+export class HrDocumentError extends Error {}
+const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+
+export async function getEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  return loadEmployer(ctx, establishmentId, dbx);
+}
+
+export async function loadEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx
+    .select({ e: schema.establishments, c: schema.companies })
+    .from(schema.establishments)
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(
+      and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
+    );
+  if (!r) throw new HrDocumentError("Établissement introuvable.");
+  const h = r.c.hrSettings ?? {};
+  const address =
+    [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+  const employer: Employer = {
+    companyName: r.c.legalName,
+    legalForm: r.c.legalForm,
+    siren: r.c.siren,
+    siret: r.e.siret,
+    apeCode: r.e.apeCode,
+    establishmentName: r.e.name,
+    address,
+    city: r.e.city,
+    representativeName: h.representativeName ?? null,
+    representativeTitle: h.representativeTitle ?? null,
+    representativeCivility: h.representativeCivility ?? null,
+    rcsCity: h.rcsCity ?? null,
+    urssafNumber: h.urssafNumber ?? null,
+    mobilityArea: h.mobilityArea ?? null,
+    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
+    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)),
+    pensionFund: h.pensionFund ?? null,
+    healthInsurer: h.healthInsurer ?? null,
+    welfareFund: h.welfareFund ?? null,
+    occupationalHealth: h.occupationalHealth ?? null,
+    urssafCode: h.urssafCode ?? null,
+    occupationalHealthCode: h.occupationalHealthCode ?? null,
+    videoSurveillance: h.videoSurveillance ?? null,
+  };
+  return { employer, establishment: r.e, company: r.c };
+}
+
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => v || null);
+export const employerSchema = z.object({
+  representativeName: opt(120),
+  representativeTitle: opt(80),
+  urssaf: opt(80),
+  representativeCivility: z
+    .enum(["Monsieur", "Madame", ""])
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  rcsCity: opt(60),
+  urssafNumber: opt(40),
+  mobilityArea: opt(200),
+  pensionFund: opt(120),
+  healthInsurer: opt(120),
+  welfareFund: opt(120),
+  occupationalHealth: opt(160),
+  // v0.338 : codes demandés par le fichier DPAE officiel (code URSSAF et code du service de santé au travail, 3 caractères chacun).
+  urssafCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^([0-9A-Z]{3})?$/, "Code URSSAF : 3 caractères.")
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  occupationalHealthCode: z
+    .string()
+    .trim()
+    .regex(/^(\d{3})?$/, "Code du service de santé au travail : 3 chiffres.")
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  /** Caméras dans l'établissement (RH-003) : « non » retire la clause vidéo des contrats ALTAIR. */
+  videoSurveillance: z
+    .enum(["oui", "non", ""])
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  siret: siretField,
+  apeCode: apeField,
+  addressLine: opt(160),
+  postalCode: opt(10),
+  city: opt(80),
+});
+
+/** Mentions employeur : représentant et caisses (société), SIRET, APE et adresse (établissement). */
+export async function updateEmployer(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: z.input<typeof employerSchema>,
+  dbx: DB = defaultDb,
+  opts: { keepEstablishment?: boolean } = {},
+) {
+  assertPermission(ctx, "team.manage");
+  const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
+  // v0.286 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
+  const v = employerSchema.parse(
+    opts.keepEstablishment
+      ? {
+          ...input,
+          siret: establishment.siret ?? "",
+          apeCode: establishment.apeCode ?? "",
+          addressLine: establishment.addressLine ?? "",
+          postalCode: establishment.postalCode ?? "",
+          city: establishment.city ?? "",
+        }
+      : input,
+  );
+  const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
+  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
+  const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
+  for (const [k, x] of Object.entries(hr)) {
+    if (x === null) delete hrSettings[k];
+    else hrSettings[k] = x;
+  }
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.companies)
+      .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
+      .where(eq(schema.companies.id, company.id));
+    await tx
+      .update(schema.establishments)
+      .set({ siret, apeCode, addressLine, postalCode, city })
+      .where(eq(schema.establishments.id, establishment.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employer.update",
+      entityType: "establishment",
+      entityId: establishment.id,
+      before: { hrSettings: company.hrSettings, siret: establishment.siret, apeCode: establishment.apeCode },
+      after: v,
+    });
+  });
+}
+
+/* ── Signature de l'employeur (v0.101) ──────────────────────────────────── */
+
+/** Signature tracée une fois par le représentant : apposée automatiquement sur tous les documents RH générés de la société.
+ *  v0.286 : paraphe (initiales) et tampon de la société en plus, réglés dans Administration › établissement. */
+export async function employerSignatureInfo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  const T = schema.employerSignatures;
+  const [r] = await dbx
+    .select({
+      png: T.png,
+      signerName: T.signerName,
+      initials: T.initials,
+      stamp: T.stamp,
+      stampMime: T.stampMime,
+      updatedAt: T.updatedAt,
+    })
+    .from(T)
+    .where(and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId)));
+  const signerName = r?.signerName ?? employer.representativeName ?? null;
+  return {
+    dataUrl: r?.png ? `data:image/png;base64,${Buffer.from(r.png).toString("base64")}` : null,
+    signerName,
+    representativeName: employer.representativeName ?? null,
+    representativeTitle: employer.representativeTitle ?? null,
+    initials: r?.initials ?? initialsOf(signerName),
+    initialsCustom: !!r?.initials,
+    stampDataUrl:
+      r?.stamp && r.stampMime ? `data:${r.stampMime};base64,${Buffer.from(r.stamp).toString("base64")}` : null,
+    updatedAt: r?.updatedAt ?? null,
+  };
+}
+
+/** Ligne de la société créée au besoin (le tampon ou le paraphe peuvent précéder la signature). */
+async function upsertEmployerMarks(
+  ctx: AccessContext,
+  establishmentId: string,
+  set: Partial<typeof schema.employerSignatures.$inferInsert>,
+  audit: { action: string; after: Record<string, unknown> },
+  dbx: DB,
+) {
+  assertPermission(ctx, "team.manage");
+  const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  if (!employer.representativeName)
+    throw new HrDocumentError("Renseignez d'abord le nom du président ou du gérant qui signe.");
+  const T = schema.employerSignatures;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(T)
+      .values({
+        organizationId: ctx.organizationId,
+        companyId: company.id,
+        signerName: employer.representativeName!,
+        updatedBy: ctx.userId,
+        ...set,
+      })
+      .onConflictDoUpdate({ target: T.companyId, set: { ...set, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: audit.action,
+      entityType: "company",
+      entityId: company.id,
+      after: audit.after,
+    });
+  });
+}
+
+export async function saveEmployerSignature(
+  ctx: AccessContext,
+  establishmentId: string,
+  drawing: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const { employer } = await getEmployer(ctx, establishmentId, dbx);
+  let png: Uint8Array | null;
+  try {
+    png = parseDrawnSignature(drawing);
+  } catch (e) {
+    throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Signature illisible.");
+  }
+  if (!png) throw new HrDocumentError("Tracez la signature dans le cadre.");
+  await upsertEmployerMarks(
+    ctx,
+    establishmentId,
+    { png: Buffer.from(png), signerName: employer.representativeName ?? "" },
+    { action: "employer.signature_set", after: { signerName: employer.representativeName, bytes: png.length } },
+    dbx,
+  );
+}
+
+/** Paraphe du signataire (vide : initiales automatiques du nom). */
+export async function saveEmployerInitials(
+  ctx: AccessContext,
+  establishmentId: string,
+  raw: string,
+  dbx: DB = defaultDb,
+) {
+  let initials: string | null;
+  try {
+    initials = cleanInitials(raw);
+  } catch (e) {
+    throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Paraphe invalide.");
+  }
+  await upsertEmployerMarks(
+    ctx,
+    establishmentId,
+    { initials },
+    { action: "employer.initials_set", after: { initials } },
+    dbx,
+  );
+}
+
+/** Tampon de la société : image PNG ou JPEG (300 Ko au plus), apposé à côté de la signature. */
+export async function saveEmployerStamp(
+  ctx: AccessContext,
+  establishmentId: string,
+  dataUrl: string,
+  dbx: DB = defaultDb,
+) {
+  let img: ReturnType<typeof parseStampImage>;
+  try {
+    img = parseStampImage(dataUrl);
+  } catch (e) {
+    throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Tampon illisible.");
+  }
+  if (!img) throw new HrDocumentError("Choisissez l'image du tampon.");
+  await upsertEmployerMarks(
+    ctx,
+    establishmentId,
+    { stamp: Buffer.from(img.bytes), stampMime: img.mime },
+    { action: "employer.stamp_set", after: { bytes: img.bytes.length, mime: img.mime } },
+    dbx,
+  );
+}
+
+async function clearEmployerMark(ctx: AccessContext, establishmentId: string, what: "signature" | "stamp", dbx: DB) {
+  assertPermission(ctx, "team.manage");
+  const { company } = await getEmployer(ctx, establishmentId, dbx);
+  const T = schema.employerSignatures;
+  const mine = and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId));
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(T)
+      .set(
+        what === "signature"
+          ? { png: null, updatedBy: ctx.userId, updatedAt: new Date() }
+          : { stamp: null, stampMime: null, updatedBy: ctx.userId, updatedAt: new Date() },
+      )
+      .where(mine)
+      .returning({ id: T.id });
+    if (done.length)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: what === "signature" ? "employer.signature_delete" : "employer.stamp_delete",
+        entityType: "company",
+        entityId: company.id,
+      });
+  });
+}
+
+export const deleteEmployerSignature = (ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) =>
+  clearEmployerMark(ctx, establishmentId, "signature", dbx);
+export const deleteEmployerStamp = (ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) =>
+  clearEmployerMark(ctx, establishmentId, "stamp", dbx);
+
+async function load(ctx: AccessContext, employeeId: string, dbx: DB) {
+  if (!isUuid(employeeId)) throw new HrDocumentError("Salarié introuvable.");
+  const [e] = await dbx
+    .select()
+    .from(schema.employees)
+    .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) throw new HrDocumentError("Salarié introuvable.");
+  const { employer, company } = await loadEmployer(ctx, e.establishmentId, dbx);
+  const contracts = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(eq(schema.employeeContracts.employeeId, e.id));
+  const person: Person = {
+    gender: e.gender,
+    firstName: e.firstName,
+    lastName: e.lastName,
+    birthName: e.birthName,
+    birthDate: e.birthDate,
+    birthPlace: e.birthPlace,
+    birthCountry: e.birthCountry,
+    nationality: e.nationality,
+    address: [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
+    workPermitType: e.workPermitType,
+    workPermitNumber: e.workPermitNumber,
+    workPermitExpiry: e.workPermitExpiry,
+  };
+  return { e, employer, companyId: company.id, person, contracts, chains: contractChains(contracts) };
+}
+
+/** NIR en clair pour les documents contractuels (jamais affiché ailleurs sans team.sensitive). */
+function withNir(person: Person, enc: string | null): Person {
+  if (!enc) return person;
+  try {
+    return {
+      ...person,
+      socialSecurity: openSecret(enc).replace(
+        /^(\d)(\d{2})(\d{2})(\w{2})(\d{3})(\d{3})(\d{2})$/,
+        "$1 $2 $3 $4 $5 $6 $7",
+      ),
+    };
+  } catch {
+    return person;
+  }
+}
+
+export interface AvailableDoc {
+  kind: HrDocKind;
+  contractId: string | null;
+  label: string;
+  detail: string;
+  missing: string[];
+  blocked: string | null;
+  needsInput?: boolean;
+  /** CDI rempli depuis la trame de l'avocat : Word disponible aussi. */ docx?: boolean;
+}
+
+/** Trame de l'avocat applicable à un contrat : CDI d'un poste de la liste, à 35, 39 ou 42 h. */
+async function trameFor(c: ContractData, dbx: DB) {
+  if (c.kind !== "cdi" || !c.weeklyHours || !TRAME_WEEKLY_HOURS.some((h) => new D(h).eq(new D(c.weeklyHours!))))
+    return null;
+  return trameForPosition(c.position, dbx);
+}
+
+/** Documents proposés sur la fiche : un contrat par embauche, un avenant par version modifiée, attestation, certificat si sorti. */
+export async function availableDocuments(
+  ctx: AccessContext,
+  employeeId: string,
+  dbx: DB = defaultDb,
+): Promise<AvailableDoc[]> {
+  assertPermission(ctx, "team.view");
+  const { e, employer, person, chains } = await load(ctx, employeeId, dbx);
+  const out: AvailableDoc[] = [];
+  const t = todayParis();
+  for (const { root, versions } of chains) {
+    const trame = await trameFor(root, dbx);
+    const detail = `${root.kind.toUpperCase()} du ${root.startDate.split("-").reverse().join("/")}`;
+    if (trame) {
+      // Le NIR n'est vérifié que présent : il n'est déchiffré qu'à la génération.
+      const missing = trameMissing(trame.bytes, {
+        employer,
+        person: { ...person, socialSecurity: e.socialSecurityEnc ? "•" : null },
+        contract: toData(root),
+        today: t,
+        trameTitle: trame.trameTitle,
+      });
+      out.push({
+        kind: "contrat",
+        contractId: root.id,
+        label: HR_DOC_LABELS.contrat,
+        detail: `${detail} · trame de l'avocat`,
+        missing,
+        blocked: null,
+        docx: true,
+      });
+    } else
+      out.push({
+        kind: "contrat",
+        contractId: root.id,
+        label: HR_DOC_LABELS.contrat,
+        detail,
+        missing: missingFor("contrat", employer, person, root),
+        blocked: NOT_GENERATED[root.kind] ?? null,
+      });
+    versions.slice(1).forEach((v, i) =>
+      out.push({
+        kind: "avenant",
+        contractId: v.id,
+        label: `${HR_DOC_LABELS.avenant} n° ${i + 1}`,
+        detail: `effet au ${v.startDate.split("-").reverse().join("/")}`,
+        missing: missingFor("avenant", employer, person, v),
+        blocked: NOT_GENERATED[root.kind] ?? null,
+      }),
+    );
+  }
+  if (chains.length) {
+    out.push({
+      kind: "releve_heures",
+      contractId: null,
+      label: HR_DOC_LABELS.releve_heures,
+      detail: "planning, pointages et absences du mois choisi",
+      missing: missingFor("attestation", employer, person, null),
+      blocked: null,
+      needsInput: true,
+    });
+    out.push({
+      kind: "attestation",
+      contractId: null,
+      label: HR_DOC_LABELS.attestation,
+      detail: "datée du jour",
+      missing: missingFor("attestation", employer, person, null),
+      blocked: null,
+    });
+    const last = chains[0]!;
+    const end = last.versions[last.versions.length - 1]!.endDate;
+    // Départ prévu ou passé : reçu pour solde de tout compte (projet, montants du dernier bulletin).
+    if (end)
+      out.push({
+        kind: "solde_tout_compte",
+        contractId: last.root.id,
+        label: HR_DOC_LABELS.solde_tout_compte,
+        detail: `fin de contrat le ${end.split("-").reverse().join("/")} · montants du dernier bulletin de paie`,
+        missing: missingFor("attestation", employer, person, null),
+        blocked: null,
+        needsInput: true,
+      });
+    if (end && end <= t)
+      out.push({
+        kind: "certificat",
+        contractId: last.root.id,
+        label: HR_DOC_LABELS.certificat,
+        detail: `sortie le ${end.split("-").reverse().join("/")}`,
+        missing: missingFor("certificat", employer, person, null),
+        blocked: null,
+      });
+    const current = last.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t));
+    const base = missingFor("attestation", employer, person, null);
+    if (current) {
+      const trialEnd = last.root.trialEndDate;
+      if (trialEnd && trialEnd >= t) {
+        out.push({
+          kind: "renouvellement_essai",
+          contractId: last.root.id,
+          label: HR_DOC_LABELS.renouvellement_essai,
+          detail: `essai jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
+          missing: base,
+          blocked: null,
+        });
+        out.push({
+          kind: "fin_essai",
+          contractId: last.root.id,
+          label: HR_DOC_LABELS.fin_essai,
+          detail: "date de fin à choisir",
+          missing: base,
+          blocked: null,
+          needsInput: true,
+        });
+      }
+      out.push({
+        kind: "avertissement",
+        contractId: null,
+        label: HR_DOC_LABELS.avertissement,
+        detail: "retard, vol ou autre manquement",
+        missing: base,
+        blocked: null,
+        needsInput: true,
+      });
+      out.push({
+        kind: "acompte",
+        contractId: null,
+        label: HR_DOC_LABELS.acompte,
+        detail: "montant et mois",
+        missing: base,
+        blocked: null,
+        needsInput: true,
+      });
+    }
+  }
+  return out;
+}
+
+const toData = (c: typeof schema.employeeContracts.$inferSelect): ContractData => c;
+
+/** Saisies des documents qui en demandent (avertissement, fin d'essai, acompte) et durée de vacation d'un extra. */
+export interface DocOptions {
+  warningKind?: string;
+  rank?: string;
+  date?: string;
+  detail?: string;
+  endDate?: string;
+  amount?: string;
+  month?: string;
+  vacationHours?: string;
+  /** Reçu pour solde de tout compte : montants bruts repris du dernier bulletin (facultatifs : sans montant, le reçu reste un projet). */
+  stc_salaire?: string;
+  stc_conges?: string;
+  stc_fin_contrat?: string;
+  stc_rupture?: string;
+  stc_autres?: string;
+  /** v0.286 : emplacement de la signature et du tampon glissés à l'écran (décalages en points PDF), tampon retiré (« 1 »). */
+  sigDx?: string;
+  sigDy?: string;
+  stampDx?: string;
+  stampDy?: string;
+  noStamp?: string;
+}
+/** Clés des saisies acceptées par les formulaires et la route de génération. */
+export const DOC_OPTION_KEYS = [
+  "warningKind",
+  "rank",
+  "date",
+  "detail",
+  "endDate",
+  "amount",
+  "month",
+  "vacationHours",
+  "stc_salaire",
+  "stc_conges",
+  "stc_fin_contrat",
+  "stc_rupture",
+  "stc_autres",
+  "sigDx",
+  "sigDy",
+  "stampDx",
+  "stampDy",
+  "noStamp",
+] as const;
+const parseAmount = (raw: string | undefined, label: string): D | null => {
+  const v = (raw ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
+  if (!v) return null;
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) throw new HrDocumentError(`Montant invalide : ${label}.`);
+  return new D(v);
+};
+
+export async function generateHrDocument(
+  ctx: AccessContext,
+  employeeId: string,
+  kind: HrDocKind,
+  contractId: string | null,
+  dbx: DB = defaultDb,
+  options: DocOptions = {},
+) {
+  assertPermission(ctx, "team.manage");
+  return generate(ctx, employeeId, kind, contractId, dbx, options);
+}
+
+/**
+ * Espace salarié : le salarié télécharge lui-même son attestation employeur (et son certificat de travail après son départ).
+ * Le contrat et les avenants lui sont remis signés par la direction (fichiers de sa fiche).
+ */
+export async function generateOwnDocument(
+  ctx: AccessContext,
+  kind: "attestation" | "certificat" | "acompte",
+  dbx: DB = defaultDb,
+  options: DocOptions = {},
+) {
+  assertPermission(ctx, "self.view");
+  const [me] = await dbx
+    .select({ id: schema.employees.id })
+    .from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    .orderBy(desc(schema.employees.createdAt))
+    .limit(1);
+  if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
+  let contractId: string | null = null;
+  if (kind === "certificat") {
+    const { chains } = await load(ctx, me.id, dbx);
+    contractId = chains[0]?.root.id ?? null;
+  }
+  return generate(ctx, me.id, kind, contractId, dbx, options);
+}
+
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+
+async function generate(
+  ctx: AccessContext,
+  employeeId: string,
+  kind: HrDocKind,
+  contractId: string | null,
+  dbx: DB,
+  options: DocOptions = {},
+) {
+  const loaded = await load(ctx, employeeId, dbx);
+  const { e, employer, chains } = loaded;
+  // NIR et numéro de titre de travail : réservés au droit « données sensibles » ou au salarié lui-même ; sinon le
+  // document garde un champ à compléter à la main.
+  const mayReadSensitive = hasPermission(ctx, "team.sensitive") || (!!e.userId && e.userId === ctx.userId);
+  const base = mayReadSensitive ? loaded.person : { ...loaded.person, workPermitNumber: null };
+  const person =
+    (kind === "contrat" || kind === "avenant") && mayReadSensitive ? withNir(base, e.socialSecurityEnc) : base;
+  const t = todayParis();
+  const now = new Date();
+  let blocks: Block[];
+  let titleSuffix = "";
+  if (HR_DOC_INPUTS[kind] || kind === "renouvellement_essai") {
+    const missing = missingFor("attestation", employer, person, null);
+    if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
+    const chain = chains[0];
+    if (!chain) throw new HrDocumentError("Aucun contrat pour ce salarié.");
+    const current =
+      chain.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t)) ??
+      chain.versions[chain.versions.length - 1]!;
+    if (kind === "releve_heures") {
+      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      if (!month || month > t.slice(0, 7)) throw new HrDocumentError("Choisissez un mois passé ou le mois en cours.");
+      const from = `${month}-01`,
+        to = monthDays(month).at(-1)!;
+      const org = ctx.organizationId;
+      const [shifts, events, absences] = await Promise.all([
+        dbx
+          .select()
+          .from(schema.shifts)
+          .where(
+            and(
+              eq(schema.shifts.organizationId, org),
+              eq(schema.shifts.employeeId, e.id),
+              gte(schema.shifts.date, from),
+              lte(schema.shifts.date, to),
+            ),
+          ),
+        dbx
+          .select({
+            kind: schema.clockEvents.kind,
+            at: schema.clockEvents.at,
+            status: schema.clockEvents.status,
+            day: schema.clockEvents.day,
+          })
+          .from(schema.clockEvents)
+          .where(
+            and(
+              eq(schema.clockEvents.organizationId, org),
+              eq(schema.clockEvents.employeeId, e.id),
+              gte(schema.clockEvents.day, from),
+              lte(schema.clockEvents.day, to),
+              ne(schema.clockEvents.status, "annule"),
+            ),
+          ),
+        dbx
+          .select({
+            date: schema.planningAbsences.date,
+            kind: schema.planningAbsences.kind,
+            part: schema.planningAbsences.part,
+          })
+          .from(schema.planningAbsences)
+          .where(
+            and(
+              eq(schema.planningAbsences.organizationId, org),
+              eq(schema.planningAbsences.employeeId, e.id),
+              gte(schema.planningAbsences.date, from),
+              lte(schema.planningAbsences.date, to),
+            ),
+          ),
+      ]);
+      const inMonth =
+        chain.versions.filter((v) => v.startDate <= to && (!v.endDate || v.endDate >= from)).at(-1) ?? current;
+      const contractLabel = `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
+      blocks = timesheetDoc(
+        employer,
+        person,
+        month,
+        timesheetDays(month, shifts, events, absences),
+        { contractLabel, position: inMonth.position },
+        now,
+      );
+      titleSuffix = ` · ${month.split("-").reverse().join("/")}`;
+    } else if (kind === "solde_tout_compte") {
+      const last = chain.versions[chain.versions.length - 1]!;
+      if (!last.endDate) throw new HrDocumentError("Renseignez d'abord la date de fin du contrat.");
+      const amounts = Object.fromEntries(
+        SETTLEMENT_LINES.map((l) => [
+          l.code,
+          parseAmount(options[`stc_${l.code}` as keyof DocOptions], l.label.toLowerCase()),
+        ]).filter(([, v]) => v),
+      ) as Record<string, D>;
+      blocks = finalSettlementDoc(
+        employer,
+        person,
+        {
+          hiredOn: chain.root.startDate,
+          endDate: last.endDate,
+          position: last.position,
+          contractKind: chain.root.kind,
+          amounts,
+        },
+        now,
+      );
+    } else if (kind === "avertissement") {
+      const wk = WARNING_KINDS.find((w) => w.code === options.warningKind)?.code ?? "retard";
+      const rank = options.rank === "2" ? 2 : options.rank === "3" ? 3 : 1;
+      if (!options.date || !isoDay.test(options.date) || options.date > t)
+        throw new HrDocumentError("Date des faits obligatoire (passée ou du jour).");
+      const detail = (options.detail ?? "").trim().slice(0, 1500);
+      if (wk !== "retard" && detail.length < 10) throw new HrDocumentError("Décrivez précisément les faits constatés.");
+      blocks = warningDoc(employer, person, { kind: wk, rank, date: options.date, detail }, now);
+    } else if (kind === "fin_essai" || kind === "renouvellement_essai") {
+      const root = chain.root;
+      if (!root.trialEndDate) throw new HrDocumentError("Le contrat ne prévoit pas de période d'essai.");
+      if (root.trialEndDate < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
+      if (kind === "fin_essai") {
+        if (
+          !options.endDate ||
+          !isoDay.test(options.endDate) ||
+          options.endDate < t ||
+          options.endDate > root.trialEndDate
+        )
+          throw new HrDocumentError("Date de fin : entre aujourd'hui et la fin de la période d'essai.");
+        blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
+      } else blocks = trialRenewalDoc(employer, person, toData(root), now);
+    } else {
+      const amount = options.amount ? options.amount.replace(/[\s€]/g, "").replace(",", ".") : "";
+      if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
+      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      blocks = advanceRequestDoc(
+        employer,
+        person,
+        { position: current.position, hiredOn: chain.root.startDate, amount: amount ? new D(amount) : null, month },
+        now,
+      );
+    }
+  } else if (kind === "contrat" || kind === "avenant" || kind === "certificat") {
+    const chain = chains.find((ch) => ch.versions.some((v) => v.id === contractId));
+    if (!chain) throw new HrDocumentError("Contrat introuvable.");
+    if (NOT_GENERATED[chain.root.kind] && kind !== "certificat")
+      throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
+    const target = chain.versions.find((v) => v.id === contractId)!;
+    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
+    const missing = missingFor(kind, employer, person, target);
+    if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
+    const extras = { team: e.team, mobilityArea: employer.mobilityArea };
+    if (trame) {
+      try {
+        blocks = trameBlocks(trame.bytes, {
+          employer,
+          person,
+          contract: toData(chain.root),
+          today: t,
+          trameTitle: trame.trameTitle,
+        });
+      } catch (err) {
+        if (err instanceof TrameError) throw new HrDocumentError(err.message);
+        throw err;
+      }
+    } else if (kind === "contrat")
+      blocks =
+        chain.root.kind === "cdi"
+          ? cdiDoc(employer, person, toData(chain.root), extras, now)
+          : chain.root.kind === "extra"
+            ? extraDoc(employer, person, toData(chain.root), { ...extras, vacationHours: options.vacationHours }, now)
+            : contractDoc(employer, person, toData(chain.root));
+    else if (kind === "avenant") {
+      const i = chain.versions.findIndex((v) => v.id === contractId);
+      if (i < 1) throw new HrDocumentError("Ce contrat n'est pas un avenant.");
+      const prev = toData(chain.versions[i - 1]!),
+        next = toData(target);
+      const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
+      const payOrHours =
+        !same(prev.weeklyHours, next.weeklyHours) ||
+        !same(prev.hourlyRateGross, next.hourlyRateGross) ||
+        !same(prev.monthlyGross, next.monthlyGross);
+      const otherTerms =
+        !same(prev.kind, next.kind) ||
+        !same(prev.level, next.level) ||
+        !same(prev.step, next.step) ||
+        !same(prev.category, next.category) ||
+        !same(prev.mealBenefit, next.mealBenefit) ||
+        (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
+      blocks =
+        !otherTerms && payOrHours && prev.position === next.position
+          ? hoursAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
+          : !otherTerms && !payOrHours && prev.position !== next.position
+            ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
+            : amendmentDoc(employer, person, toData(chain.root), prev, next, i);
+    } else {
+      const last = chain.versions[chain.versions.length - 1]!;
+      if (!last.endDate || last.endDate > t)
+        throw new HrDocumentError("Le certificat de travail se remet à la fin du contrat.");
+      blocks = certificateDoc(
+        employer,
+        person,
+        chain.versions.map((v) => ({
+          from: v.startDate,
+          to: v.endDate ?? last.endDate!,
+          position: v.position,
+          classification: `${v.level ? `niveau ${v.level}${v.step ? ` échelon ${v.step}` : ""}, ` : ""}${categoryLabel(v.category).toLowerCase()}`,
+        })),
+        last.endDate,
+        t,
+        last.endReason !== "faute_lourde",
+      );
+    }
+  } else {
+    const missing = missingFor("attestation", employer, person, null);
+    if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
+    const chain = chains[0];
+    if (!chain) throw new HrDocumentError("Aucun contrat : impossible d'attester l'emploi.");
+    const last = chain.versions[chain.versions.length - 1]!;
+    blocks = workAttestationDoc(
+      employer,
+      person,
+      {
+        hiredOn: chain.root.startDate,
+        position: last.position,
+        trialEndDate: chain.root.trialEndDate,
+        endDate: last.endDate,
+      },
+      t,
+      now,
+    );
+  }
+  const slug = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
+  const ES = schema.employerSignatures;
+  const [sig] = await dbx
+    .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
+    .from(ES)
+    .where(and(eq(ES.companyId, loaded.companyId), eq(ES.organizationId, ctx.organizationId)));
+  // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
+  const num = (v: string | undefined) => {
+    const n = Number(v);
+    return v && Number.isFinite(n) ? n : 0;
+  };
+  blocks = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
+    stamp:
+      sig?.stamp && sig.stampMime && options.noStamp !== "1"
+        ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime }
+        : null,
+    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) },
+    stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
+  });
+  // v0.286 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
+  let initials: string | undefined;
+  if (kind === "contrat" || kind === "avenant") {
+    const [mine] = await dbx
+      .select({ initials: schema.employeeSignatures.initials })
+      .from(schema.employeeSignatures)
+      .where(
+        and(
+          eq(schema.employeeSignatures.organizationId, ctx.organizationId),
+          eq(schema.employeeSignatures.employeeId, e.id),
+        ),
+      );
+    const boss = sig?.initials ?? initialsOf(sig?.signerName ?? employer.representativeName);
+    initials = [boss, mine?.initials ?? initialsOf(e.firstName, e.lastName)].filter(Boolean).join(" · ") || undefined;
+  }
+  const bytes = await renderPdf(blocks, {
+    title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`,
+    author: employer.companyName,
+    footer: `${employer.companyName} · ${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`,
+    initials,
+  });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "document.generate",
+    entityType: "employee",
+    entityId: e.id,
+    after: {
+      kind,
+      contractId,
+      fileName,
+      ...(kind === "avertissement" ? { warningKind: options.warningKind, rank: options.rank, date: options.date } : {}),
+    },
+  });
+  return {
+    bytes,
+    fileName,
+    info: {
+      title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}${titleSuffix}`,
+      companyName: employer.companyName,
+      representative: employer.representativeName || employer.companyName,
+      establishmentId: e.establishmentId,
+      email: e.email,
+      firstName: e.firstName,
+      lastName: e.lastName,
+    },
+  };
+}
+
+/** CDI rempli au format Word, depuis la trame de l'avocat (mêmes contrôles que le PDF). */
+export async function generateContractDocx(
+  ctx: AccessContext,
+  employeeId: string,
+  contractId: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const loaded = await load(ctx, employeeId, dbx);
+  const { e, employer, chains } = loaded;
+  const chain = chains.find((ch) => ch.root.id === contractId);
+  if (!chain) throw new HrDocumentError("Contrat introuvable.");
+  const trame = await trameFor(toData(chain.root), dbx);
+  if (!trame)
+    throw new HrDocumentError("Pas de trame de l'avocat pour ce contrat (CDI d'un poste de la liste, 35, 39 ou 42 h).");
+  const person = hasPermission(ctx, "team.sensitive") ? withNir(loaded.person, e.socialSecurityEnc) : loaded.person;
+  const t = todayParis();
+  let bytes: Uint8Array;
+  try {
+    bytes = trameDocx(trame.bytes, {
+      employer,
+      person,
+      contract: toData(chain.root),
+      today: t,
+      trameTitle: trame.trameTitle,
+    });
+  } catch (err) {
+    if (err instanceof TrameError) throw new HrDocumentError(err.message);
+    throw err;
+  }
+  const slug = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  const fileName = `contrat-${slug(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "document.generate",
+    entityType: "employee",
+    entityId: e.id,
+    after: { kind: "contrat", contractId, fileName, format: "docx" },
+  });
+  return { bytes, fileName };
+}
+
+/* ── Dossier salarié numérique (v0.101) ─────────────────────────────────── */
+
+/** Pièces du dossier, calculées sans saisie depuis la fiche, les fichiers et les signatures. Santé : seulement avec team.sensitive. */
+export async function employeeDossier(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const { e, chains } = await load(ctx, employeeId, dbx);
+  const sensitive = hasPermission(ctx, "team.sensitive");
+  const files = await dbx
+    .selectDistinct({ category: schema.employeeFiles.category })
+    .from(schema.employeeFiles)
+    .where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)));
+  const sigs = await dbx
+    .select({
+      kind: schema.signatureRequests.kind,
+      status: schema.signatureRequests.status,
+      contractId: schema.signatureRequests.contractId,
+    })
+    .from(schema.signatureRequests)
+    .where(
+      and(
+        eq(schema.signatureRequests.organizationId, ctx.organizationId),
+        eq(schema.signatureRequests.employeeId, e.id),
+      ),
+    );
+  const chain = chains[0];
+  const last = chain?.versions[chain.versions.length - 1];
+  // Contrat : seule la signature du contrat en cours (dernière embauche) compte.
+  const forCurrent = sigs.filter((x) => x.kind !== "contrat" || x.contractId === chain?.root.id);
+  const items = dossierItems({
+    today: todayParis(),
+    hasEmail: !!e.email,
+    hasNir: !!e.socialSecurityEnc,
+    hasIban: !!e.ibanEnc,
+    hasEmergency: !!(e.emergencyContact || e.emergencyPhone),
+    nationality: e.nationality,
+    workPermitType: e.workPermitType,
+    workPermitExpiry: e.workPermitExpiry,
+    medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
+    fileCategories: files.map((f) => f.category).filter((c) => c !== "sante" || sensitive),
+    signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),
+    pendingKinds: forCurrent.filter((x) => x.status === "en_attente").map((x) => x.kind),
+    hasContract: !!chain && !NOT_GENERATED[chain.root.kind],
+    contractEnd: last?.endDate ?? null,
+  });
+  return { items, ...dossierCompletion(items) };
+}

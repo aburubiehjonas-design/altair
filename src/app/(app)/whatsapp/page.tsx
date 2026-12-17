@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { getOnlineSettings } from "@/lib/services/online-booking";
-import { getWhatsapp } from "@/lib/services/whatsapp";
+import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { getWhatsapp } from "@/lib/services/marketing/whatsapp";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -13,9 +13,15 @@ import { contactAction } from "./actions";
 import { Composer } from "./composer";
 
 export const metadata: Metadata = { title: "WhatsApp" };
-const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>;
+const H2 = ({ children }: { children: React.ReactNode }) => (
+  <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>
+);
 
-export default async function WhatsappPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function WhatsappPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
@@ -28,26 +34,49 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
   const bookingUrl = online?.enabled && online.token ? `${origin}/reserver/${online.token}` : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Marketing" title="WhatsApp" description="Annoncez vos soirées et vos menus à vos clients, et laissez-les vous écrire."
-        actions={<EstablishmentPicker action="/whatsapp" establishments={scope.establishments} selected={est.id} />} />
+      <PageHeader
+        eyebrow="ALTAIR Marketing"
+        title="WhatsApp"
+        description="Annoncez vos soirées et vos menus à vos clients, et laissez-les vous écrire."
+        actions={<EstablishmentPicker action="/whatsapp" establishments={scope.establishments} selected={est.id} />}
+      />
       <div className="max-w-2xl space-y-4">
-          <H2>Annonce</H2>
-          <Card data-wa-free>
-            <p className="mb-3 text-sm"><b className="num">{wa.audience}</b> client(s) d&apos;accord pour recevoir vos nouvelles sur WhatsApp (case cochée en réservant).</p>
-            <Composer initial="" bookingUrl={bookingUrl} />
-            <p className="mt-3 text-xs text-muted">WhatsApp s&apos;ouvre avec le message prêt : envoyez-le à votre chaîne, à une liste de diffusion ou à vos contacts depuis l&apos;application WhatsApp Business (gratuite). Une liste de diffusion n&apos;atteint que les clients qui ont enregistré votre numéro.</p>
-          </Card>
+        <H2>Annonce</H2>
+        <Card data-wa-free>
+          <p className="mb-3 text-sm">
+            <b className="num">{wa.audience}</b> client(s) d&apos;accord pour recevoir vos nouvelles sur WhatsApp (case
+            cochée en réservant).
+          </p>
+          <Composer initial="" bookingUrl={bookingUrl} />
+          <p className="mt-3 text-xs text-muted">
+            WhatsApp s&apos;ouvre avec le message prêt : envoyez-le à votre chaîne, à une liste de diffusion ou à vos
+            contacts depuis l&apos;application WhatsApp Business (gratuite). Une liste de diffusion n&apos;atteint que
+            les clients qui ont enregistré votre numéro.
+          </p>
+        </Card>
 
-          <H2>Bouton « Écrire sur WhatsApp »</H2>
-          <Card data-wa-contact>
-            <p className="mb-3 text-sm text-muted">Sur votre page de réservation : le client vous écrit sur WhatsApp en un geste. Gratuit.</p>
-            {manage ? (
-              <ActionForm action={contactAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
-                <div className="max-w-72"><Label htmlFor="wa-phone">Numéro WhatsApp du restaurant</Label>
-                  <Input id="wa-phone" name="phone" type="tel" defaultValue={wa.contactPhone ? `+${wa.contactPhone}` : ""} placeholder="06 12 34 56 78" /></div>
-              </ActionForm>
-            ) : <p className="text-sm">{wa.contactPhone ? `+${wa.contactPhone}` : "Aucun numéro."}</p>}
-          </Card>
+        <H2>Bouton « Écrire sur WhatsApp »</H2>
+        <Card data-wa-contact>
+          <p className="mb-3 text-sm text-muted">
+            Sur votre page de réservation : le client vous écrit sur WhatsApp en un geste. Gratuit.
+          </p>
+          {manage ? (
+            <ActionForm action={contactAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+              <div className="max-w-72">
+                <Label htmlFor="wa-phone">Numéro WhatsApp du restaurant</Label>
+                <Input
+                  id="wa-phone"
+                  name="phone"
+                  type="tel"
+                  defaultValue={wa.contactPhone ? `+${wa.contactPhone}` : ""}
+                  placeholder="06 12 34 56 78"
+                />
+              </div>
+            </ActionForm>
+          ) : (
+            <p className="text-sm">{wa.contactPhone ? `+${wa.contactPhone}` : "Aucun numéro."}</p>
+          )}
+        </Card>
       </div>
     </>
   );

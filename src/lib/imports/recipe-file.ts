@@ -3,7 +3,7 @@
  * techniques si déjà faites […] Excel à importer »).
  * Une ligne par ingrédient : « Fiche », « Portions », « Prix de vente TTC », « Ingrédient », « Quantité », « Unité », « Perte % ».
  * Les colonnes sont reconnues par leur titre ; une ligne sans nom de fiche continue la fiche du dessus (export fusionné).
- * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/recipe-import.ts`.
+ * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/purchasing/recipe-import.ts`.
  */
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { PriceListError, normalizeLabel, readTable } from "./price-list";
@@ -11,7 +11,14 @@ import { PriceListError, normalizeLabel, readTable } from "./price-list";
 export const MAX_RECIPE_FILE_ROWS = 5000;
 export class RecipeFileError extends Error {}
 
-export interface RecipeFileLine { row: number; ingredient: string; quantity: string | null; unit: string | null; wastePct: string | null; problem: string | null }
+export interface RecipeFileLine {
+  row: number;
+  ingredient: string;
+  quantity: string | null;
+  unit: string | null;
+  wastePct: string | null;
+  problem: string | null;
+}
 export interface RecipeFileCandidate {
   name: string;
   portions: string | null;
@@ -23,10 +30,22 @@ export interface RecipeFileCandidate {
   lines: RecipeFileLine[];
 }
 
-export type RecipeColumn = "recipe" | "portions" | "price" | "category" | "ingredient" | "quantity" | "unit" | "waste" | "yield" | "yieldUnit";
+export type RecipeColumn =
+  "recipe" | "portions" | "price" | "category" | "ingredient" | "quantity" | "unit" | "waste" | "yield" | "yieldUnit";
 
 /** Modèle à télécharger : titres reconnus et un exemple fictif. */
-export const RECIPE_TEMPLATE_HEAD = ["Fiche", "Portions", "Prix de vente TTC", "Catégorie", "Rendement", "Unité de rendement", "Ingrédient", "Quantité", "Unité", "Perte %"];
+export const RECIPE_TEMPLATE_HEAD = [
+  "Fiche",
+  "Portions",
+  "Prix de vente TTC",
+  "Catégorie",
+  "Rendement",
+  "Unité de rendement",
+  "Ingrédient",
+  "Quantité",
+  "Unité",
+  "Perte %",
+];
 export const RECIPE_TEMPLATE_ROWS: (string | number | null)[][] = [
   ["Ti-punch (exemple)", 1, "8,50", "Cocktails", null, null, "Rhum agricole blanc 70cl", 4, "cl", null],
   [null, null, null, null, null, null, "Sirop de sucre de canne", 2, "cl", null],
@@ -60,14 +79,40 @@ export function parseNumberCell(raw: string): string | null {
 }
 
 const UNIT_ALIASES: Record<string, string> = {
-  kg: "kg", kilo: "kg", kilos: "kg", kilogramme: "kg", kilogrammes: "kg",
-  g: "g", gr: "g", gramme: "g", grammes: "g",
-  l: "L", litre: "L", litres: "L", lt: "L",
-  cl: "cl", centilitre: "cl", centilitres: "cl",
-  ml: "ml", millilitre: "ml", millilitres: "ml",
-  piece: "pièce", pieces: "pièce", pce: "pièce", pc: "pièce", u: "pièce", unite: "pièce", unites: "pièce", un: "pièce",
-  bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", botte: "botte", bottes: "botte",
-  portion: "portion", portions: "portion",
+  kg: "kg",
+  kilo: "kg",
+  kilos: "kg",
+  kilogramme: "kg",
+  kilogrammes: "kg",
+  g: "g",
+  gr: "g",
+  gramme: "g",
+  grammes: "g",
+  l: "L",
+  litre: "L",
+  litres: "L",
+  lt: "L",
+  cl: "cl",
+  centilitre: "cl",
+  centilitres: "cl",
+  ml: "ml",
+  millilitre: "ml",
+  millilitres: "ml",
+  piece: "pièce",
+  pieces: "pièce",
+  pce: "pièce",
+  pc: "pièce",
+  u: "pièce",
+  unite: "pièce",
+  unites: "pièce",
+  un: "pièce",
+  bouteille: "bouteille",
+  bouteilles: "bouteille",
+  btl: "bouteille",
+  botte: "botte",
+  bottes: "botte",
+  portion: "portion",
+  portions: "portion",
 };
 /** Unité lue dans le fichier, ramenée aux unités d'ALTAIR ; null si inconnue. */
 export function normalizeUnit(raw: string): string | null {
@@ -77,16 +122,30 @@ export function normalizeUnit(raw: string): string | null {
 }
 
 /** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
-export function extractRecipes(table: string[][]): { recipes: RecipeFileCandidate[]; headerLine: number; columns: Partial<Record<RecipeColumn, string>> } {
-  if (table.length > MAX_RECIPE_FILE_ROWS) throw new RecipeFileError(`Fichier trop long (${MAX_RECIPE_FILE_ROWS} lignes au maximum).`);
+export function extractRecipes(table: string[][]): {
+  recipes: RecipeFileCandidate[];
+  headerLine: number;
+  columns: Partial<Record<RecipeColumn, string>>;
+} {
+  if (table.length > MAX_RECIPE_FILE_ROWS)
+    throw new RecipeFileError(`Fichier trop long (${MAX_RECIPE_FILE_ROWS} lignes au maximum).`);
   let headerLine = -1;
   let map: Partial<Record<RecipeColumn, number>> = {};
   for (let i = 0; i < Math.min(table.length, 30) && headerLine < 0; i++) {
     const m: Partial<Record<RecipeColumn, number>> = {};
-    table[i]!.forEach((c, j) => { const k = classify(c); if (k && m[k] === undefined) m[k] = j; });
-    if (m.recipe !== undefined && m.ingredient !== undefined) { headerLine = i; map = m; }
+    table[i]!.forEach((c, j) => {
+      const k = classify(c);
+      if (k && m[k] === undefined) m[k] = j;
+    });
+    if (m.recipe !== undefined && m.ingredient !== undefined) {
+      headerLine = i;
+      map = m;
+    }
   }
-  if (headerLine < 0) throw new RecipeFileError("En-tête introuvable : il faut au moins une colonne « Fiche » et une colonne « Ingrédient » (téléchargez le modèle).");
+  if (headerLine < 0)
+    throw new RecipeFileError(
+      "En-tête introuvable : il faut au moins une colonne « Fiche » et une colonne « Ingrédient » (téléchargez le modèle).",
+    );
   const cell = (r: string[], k: RecipeColumn) => (map[k] === undefined ? "" : String(r[map[k]!] ?? "").trim());
   const recipes: RecipeFileCandidate[] = [];
   let cur: RecipeFileCandidate | null = null;
@@ -97,7 +156,15 @@ export function extractRecipes(table: string[][]): { recipes: RecipeFileCandidat
     if (!name && !ingredient) continue;
     if (name && (!cur || normalizeLabel(name) !== normalizeLabel(cur.name))) {
       const existing = recipes.find((x) => normalizeLabel(x.name) === normalizeLabel(name));
-      cur = existing ?? { name: name.slice(0, 120), portions: null, sellingPriceTtc: null, category: null, yieldQuantity: null, yieldUnit: null, lines: [] };
+      cur = existing ?? {
+        name: name.slice(0, 120),
+        portions: null,
+        sellingPriceTtc: null,
+        category: null,
+        yieldQuantity: null,
+        yieldUnit: null,
+        lines: [],
+      };
       if (!existing) recipes.push(cur);
     }
     if (!cur) continue;
@@ -107,23 +174,43 @@ export function extractRecipes(table: string[][]): { recipes: RecipeFileCandidat
     cur.yieldQuantity ??= parseNumberCell(cell(r, "yield"));
     cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit")) ?? null;
     if (!ingredient) continue;
-    const rawQ = cell(r, "quantity"), rawU = cell(r, "unit"), rawW = cell(r, "waste");
+    const rawQ = cell(r, "quantity"),
+      rawU = cell(r, "unit"),
+      rawW = cell(r, "waste");
     const quantity = parseNumberCell(rawQ);
     const unit = rawU ? normalizeUnit(rawU) : null;
     const waste = rawW ? parseNumberCell(rawW) : null;
-    const problem = !quantity || quantity === "0" ? `quantité « ${rawQ || "vide"} » illisible`
-      : !rawU ? "unité manquante"
-      : !unit ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
-      : rawW && (waste === null || Number(waste) >= 100) ? `perte « ${rawW} » invalide`
-      : null;
-    cur.lines.push({ row: i + 1, ingredient: ingredient.slice(0, 120), quantity, unit, wastePct: waste && waste !== "0" ? waste : null, problem });
+    const problem =
+      !quantity || quantity === "0"
+        ? `quantité « ${rawQ || "vide"} » illisible`
+        : !rawU
+          ? "unité manquante"
+          : !unit
+            ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
+            : rawW && (waste === null || Number(waste) >= 100)
+              ? `perte « ${rawW} » invalide`
+              : null;
+    cur.lines.push({
+      row: i + 1,
+      ingredient: ingredient.slice(0, 120),
+      quantity,
+      unit,
+      wastePct: waste && waste !== "0" ? waste : null,
+      problem,
+    });
   }
   if (!recipes.length) throw new RecipeFileError("Aucune fiche trouvée sous l'en-tête.");
-  const columns = Object.fromEntries(Object.entries(map).map(([k, j]) => [k, table[headerLine]![j as number] ?? ""])) as Partial<Record<RecipeColumn, string>>;
+  const columns = Object.fromEntries(
+    Object.entries(map).map(([k, j]) => [k, table[headerLine]![j as number] ?? ""]),
+  ) as Partial<Record<RecipeColumn, string>>;
   return { recipes, headerLine: headerLine + 1, columns };
 }
 
 export function readRecipeFile(fileName: string, bytes: Uint8Array) {
-  try { return extractRecipes(readTable(fileName, bytes)); }
-  catch (e) { if (e instanceof PriceListError) throw new RecipeFileError(e.message); throw e; }
+  try {
+    return extractRecipes(readTable(fileName, bytes));
+  } catch (e) {
+    if (e instanceof PriceListError) throw new RecipeFileError(e.message);
+    throw e;
+  }
 }

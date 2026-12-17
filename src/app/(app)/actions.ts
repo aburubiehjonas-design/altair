@@ -3,14 +3,29 @@ import { quietAction } from "@/lib/actions/quiet";
 import { switchBack } from "@/lib/web/switch-back";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { clearAdminReturnCookie, currentSession, readAdminReturnToken, readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
-import { getSession } from "@/lib/services/auth";
-import { listUserOrganizations } from "@/lib/services/access";
-import { PlatformAccessError, PlatformActionError, assistanceModules, platformAccess, type PlatformAccess } from "@/lib/services/platform";
+import {
+  clearAdminReturnCookie,
+  currentSession,
+  readAdminReturnToken,
+  readSessionToken,
+  requestMeta,
+  requirePage,
+  setAdminReturnCookie,
+  setSessionCookie,
+} from "@/lib/auth/session";
+import { getSession } from "@/lib/services/core/auth";
+import { listUserOrganizations } from "@/lib/services/core/access";
+import {
+  PlatformAccessError,
+  PlatformActionError,
+  assistanceModules,
+  platformAccess,
+  type PlatformAccess,
+} from "@/lib/services/platform/platform";
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
-import { endAssistance, startAssistance } from "@/lib/services/platform-admin";
-import { moveSessionToOrganization, organizationModulePacks } from "@/lib/services/session-organization";
-import { ModulePacksError, setModulePacks } from "@/lib/services/module-packs";
+import { endAssistance, startAssistance } from "@/lib/services/platform/platform-admin";
+import { moveSessionToOrganization, organizationModulePacks } from "@/lib/services/account/session-organization";
+import { ModulePacksError, setModulePacks } from "@/lib/services/account/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -41,9 +56,20 @@ export async function switchOrganizationAction(form: FormData) {
     const meta = await requestMeta();
     // Assistance en cours : l'administrateur qui l'a ouverte, s'il est toujours super-administrateur.
     // Équipe ALTAIR (super-administrateur, ou membre d'un pôle sur les clients qui lui sont confiés) : relu en base.
-    const adminId = s.assistance ? (await platformAccess(s.assistance.adminId) ? s.assistance.adminId : null) : s.user.platformTeam && await platformAccess(s.user.id) ? s.user.id : null;
+    const adminId = s.assistance
+      ? (await platformAccess(s.assistance.adminId))
+        ? s.assistance.adminId
+        : null
+      : s.user.platformTeam && (await platformAccess(s.user.id))
+        ? s.user.id
+        : null;
     if (s.orgs.some((o) => o.id === orgId)) {
-      await moveSessionToOrganization({ sessionId: s.sessionId, userId: s.user.id, organizationId: orgId, source: s.assistance ? "assistance" : undefined });
+      await moveSessionToOrganization({
+        sessionId: s.sessionId,
+        userId: s.user.id,
+        organizationId: orgId,
+        source: s.assistance ? "assistance" : undefined,
+      });
       redirect(await landing(back, orgId, s.assistance?.access ?? null));
     }
     if (!adminId) redirect("/acces-refuse?permission=organization");
@@ -92,7 +118,8 @@ export async function switchOrganizationAction(form: FormData) {
 /** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */
 export async function saveModulePacksAction(_p: FormState, form: FormData): Promise<FormState> {
   const s = await requirePage("structure.manage");
-  if (s.org.assistanceRestricted) return { status: "error", message: "Réservé au client et à l'administrateur ALTAIR." };
+  if (s.org.assistanceRestricted)
+    return { status: "error", message: "Réservé au client et à l'administrateur ALTAIR." };
   try {
     const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));
     revalidatePath("/", "layout");

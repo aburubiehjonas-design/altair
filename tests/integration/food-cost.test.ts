@@ -1,12 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
-import { importSalesFile } from "@/lib/services/sales";
-import { createInventory, getInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
-import { setProductZone } from "@/lib/services/products";
-import { foodCostReport } from "@/lib/services/food-cost";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { importSalesFile } from "@/lib/services/finance/sales";
+import {
+  createInventory,
+  getInventory,
+  listItems,
+  saveInventoryCounts,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
+import { setProductZone } from "@/lib/services/purchasing/products";
+import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -21,37 +27,79 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Matière SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Matière Paris" })).id;
   const sup = (await createSupplier(A.ctx, { name: "Grossiste" })).id;
-  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F1", invoiceDate: "2026-10-28", lines: [
-    { label: "Farine", category: "food", quantity: "25", unit: "kg", unitPriceHt: "1.20", vatRate: "5,5", trackPrice: true },
-    { label: "Vin rouge", category: "beverage", quantity: "12", unit: "bouteille", unitPriceHt: "5.00", vatRate: "20", trackPrice: true },
-  ] });
+  await createInvoice(A.ctx, {
+    establishmentId: est,
+    supplierId: sup,
+    invoiceNumber: "F1",
+    invoiceDate: "2026-10-28",
+    lines: [
+      {
+        label: "Farine",
+        category: "food",
+        quantity: "25",
+        unit: "kg",
+        unitPriceHt: "1.20",
+        vatRate: "5,5",
+        trackPrice: true,
+      },
+      {
+        label: "Vin rouge",
+        category: "beverage",
+        quantity: "12",
+        unit: "bouteille",
+        unitPriceHt: "5.00",
+        vatRate: "20",
+        trackPrice: true,
+      },
+    ],
+  });
   const items = await listItems(A.ctx);
-  farine = items.find((i) => i.name === "Farine")!.id; vin = items.find((i) => i.name === "Vin rouge")!.id;
+  farine = items.find((i) => i.name === "Farine")!.id;
+  vin = items.find((i) => i.name === "Vin rouge")!.id;
   invA = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-10-31" })).id;
-  await saveInventoryCounts(A.ctx, invA, [{ itemId: farine, quantity: "20" }, { itemId: vin, quantity: "12" }]);
+  await saveInventoryCounts(A.ctx, invA, [
+    { itemId: farine, quantity: "20" },
+    { itemId: vin, quantity: "12" },
+  ]);
   await validateInventory(A.ctx, invA);
   invB = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-30", label: "Fin novembre" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Inventaire par zone (v0.393)", () => {
   it("range un produit dans une zone (audit), refuse un autre restaurant", async () => {
     expect(await setProductZone(A.ctx, farine, "  Réserve ")).toBe("Réserve");
     expect(await setProductZone(A.ctx, vin, "Cave")).toBe("Cave");
-    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "product.update"), eq(schema.auditLog.entityId, farine)));
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "product.update"), eq(schema.auditLog.entityId, farine)));
     expect(audits.at(-1)!.after).toMatchObject({ storageZone: "Réserve" });
     await expect(setProductZone(B.ctx, farine, "Bar")).rejects.toThrow(/introuvable/);
-    await expect(setProductZone({ ...A.ctx, role: "viewer" } as AccessContext, farine, "Bar")).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setProductZone({ ...A.ctx, role: "viewer" } as AccessContext, farine, "Bar")).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
   it("deux personnes comptent deux zones : chaque enregistrement garde le comptage de l'autre", async () => {
-    expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: farine, quantity: "15" }], undefined, { merge: true })).toBe(1);
-    expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: vin, quantity: "10" }], undefined, { merge: true })).toBe(2);
+    expect(
+      await saveInventoryCounts(A.ctx, invB, [{ itemId: farine, quantity: "15" }], undefined, { merge: true }),
+    ).toBe(1);
+    expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: vin, quantity: "10" }], undefined, { merge: true })).toBe(
+      2,
+    );
     // Vider une case touchée la retire, sans toucher l'autre zone.
     expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: vin, quantity: "" }], undefined, { merge: true })).toBe(1);
-    expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: vin, quantity: "10" }], undefined, { merge: true })).toBe(2);
+    expect(await saveInventoryCounts(A.ctx, invB, [{ itemId: vin, quantity: "10" }], undefined, { merge: true })).toBe(
+      2,
+    );
     const inv = await getInventory(A.ctx, invB);
-    expect(inv!.lines.map((l) => [l.name, l.line.quantity, l.zone]).sort()).toEqual([["Farine", "15.0000", "Réserve"], ["Vin rouge", "10.0000", "Cave"]]);
+    expect(inv!.lines.map((l) => [l.name, l.line.quantity, l.zone]).sort()).toEqual([
+      ["Farine", "15.0000", "Réserve"],
+      ["Vin rouge", "10.0000", "Cave"],
+    ]);
   });
 });
 
@@ -67,13 +115,29 @@ describe("Ratio matière (v0.393)", () => {
     expect(r.figures.actualRatio).toMatchObject({ value: null, status: "missing" });
     expect(r.figures.revenue!.warnings.join(" ")).toMatch(/Cashpad/);
     expect(r.stock.closing.value!.toFixed()).toBe("68.00");
-    expect(r.stock.closing.zones.map((z) => [z.zone, z.value?.toFixed()])).toEqual([["Réserve", "18.00"], ["Cave", "50.00"]]);
-    expect(r.stock.opening.zones.map((z) => [z.zone, z.value?.toFixed()])).toEqual([["Réserve", "24.00"], ["Cave", "60.00"]]);
+    expect(r.stock.closing.zones.map((z) => [z.zone, z.value?.toFixed()])).toEqual([
+      ["Réserve", "18.00"],
+      ["Cave", "50.00"],
+    ]);
+    expect(r.stock.opening.zones.map((z) => [z.zone, z.value?.toFixed()])).toEqual([
+      ["Réserve", "24.00"],
+      ["Cave", "60.00"],
+    ]);
   });
 
   it("avec les ventes de caisse : ratio réel = consommation ÷ CA HT, jours sans vente signalés", async () => {
-    const sales = ["type_ligne;date;heure;reference;ligne;produit;quantite;montant_ttc;taux_tva", "article;2026-11-02;12:00;T-1;1;Plat;10;88,00;10"].join("\n") + "\n"; // HT 80
-    const imp = await importSalesFile(A.ctx, { establishmentId: est, fileName: "ventes.csv", content: sales, today: "2026-12-01", format: "v2" });
+    const sales =
+      [
+        "type_ligne;date;heure;reference;ligne;produit;quantite;montant_ttc;taux_tva",
+        "article;2026-11-02;12:00;T-1;1;Plat;10;88,00;10",
+      ].join("\n") + "\n"; // HT 80
+    const imp = await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "ventes.csv",
+      content: sales,
+      today: "2026-12-01",
+      format: "v2",
+    });
     if (!imp.ok) throw new Error(JSON.stringify(imp.errors));
     const r = await foodCostReport(A.ctx, invA, invB);
     expect(r.figures.revenue!.value).toBe("80.00");

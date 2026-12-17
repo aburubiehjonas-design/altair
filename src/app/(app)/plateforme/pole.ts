@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { platformAccess, type PlatformPole } from "@/lib/services/platform";
+import { platformAccess, type PlatformPole } from "@/lib/services/platform/platform";
 
 /** Page de supervision d'un module (v0.330) : super-administrateur ou membre du pôle, sinon 404 (comme les autres onglets). */
 export async function requirePole(pole: PlatformPole) {

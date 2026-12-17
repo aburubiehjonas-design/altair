@@ -3,8 +3,17 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, PROFIT_GRANULARITIES, evolutionText, formatEUR, isProfitGranularity, profitDelta, type Figure, type ProfitLine } from "@/lib/finance";
-import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/my-money";
+import {
+  Money,
+  PROFIT_GRANULARITIES,
+  evolutionText,
+  formatEUR,
+  isProfitGranularity,
+  profitDelta,
+  type Figure,
+  type ProfitLine,
+} from "@/lib/finance";
+import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -25,13 +34,31 @@ function share(amount: Figure, revenue: Figure) {
   return `${Money.of(amount.value).amount.div(r.amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`;
 }
 
-function Amount({ f, revenue, strong = false, average = false }: { f: Figure; revenue?: Figure; strong?: boolean; average?: boolean }) {
+function Amount({
+  f,
+  revenue,
+  strong = false,
+  average = false,
+}: {
+  f: Figure;
+  revenue?: Figure;
+  strong?: boolean;
+  average?: boolean;
+}) {
   if (f.value === null) return missing;
   const m = Money.of(f.value);
   const s = revenue ? share(f, revenue) : null;
   return (
-    <span className={strong ? `font-semibold ${m.isNegative() ? "text-danger" : ""}` : ""} data-average={average ? "" : undefined}>
-      {formatEUR(m)}{average ? <span className="block text-xs font-normal text-muted">moyenne</span> : s && <span className="block text-xs font-normal text-muted">{s}</span>}
+    <span
+      className={strong ? `font-semibold ${m.isNegative() ? "text-danger" : ""}` : ""}
+      data-average={average ? "" : undefined}
+    >
+      {formatEUR(m)}
+      {average ? (
+        <span className="block text-xs font-normal text-muted">moyenne</span>
+      ) : (
+        s && <span className="block text-xs font-normal text-muted">{s}</span>
+      )}
     </span>
   );
 }
@@ -53,22 +80,64 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
   if (!prev) return null;
   const d = profitDelta(cur, prev);
   if (!d || d.pct === null) return null;
-  const neg = d.amount.startsWith("-"), zero = Money.of(d.amount).isZero();
-  return <span className={`block text-xs font-normal ${zero ? "text-muted" : neg ? "text-danger" : "text-success"}`}>{prev.value !== null && !Money.of(prev.value).isNegative() && !Money.of(prev.value).isZero()
-    ? evolutionText(d.pct)
-    // Base négative (perte l'an dernier) : un pourcentage n'a pas de sens, on montre l'écart en euros.
-    : `${neg ? "" : "+"}${formatEUR(Money.of(d.amount))}`}</span>;
+  const neg = d.amount.startsWith("-"),
+    zero = Money.of(d.amount).isZero();
+  return (
+    <span className={`block text-xs font-normal ${zero ? "text-muted" : neg ? "text-danger" : "text-success"}`}>
+      {prev.value !== null && !Money.of(prev.value).isNegative() && !Money.of(prev.value).isZero()
+        ? evolutionText(d.pct)
+        : // Base négative (perte l'an dernier) : un pourcentage n'a pas de sens, on montre l'écart en euros.
+          `${neg ? "" : "+"}${formatEUR(Money.of(d.amount))}`}
+    </span>
+  );
 }
 
-function Row({ label, line, prev, losses, sub, avg }: { label: React.ReactNode; line: ProfitLine; prev?: ProfitLine; losses: string | null | undefined; sub?: string; avg?: { payroll: string | null; cogs: string | null } }) {
+function Row({
+  label,
+  line,
+  prev,
+  losses,
+  sub,
+  avg,
+}: {
+  label: React.ReactNode;
+  line: ProfitLine;
+  prev?: ProfitLine;
+  losses: string | null | undefined;
+  sub?: string;
+  avg?: { payroll: string | null; cogs: string | null };
+}) {
   return (
     <>
-      <td className="whitespace-nowrap">{label}{sub && <span className="block text-xs text-muted">{sub}</span>}</td>
-      <td className="num text-right"><Amount f={line.revenueHt} /><Delta cur={line.revenueHt} prev={prev?.revenueHt} /></td>
-      <td className="num text-right"><Amount f={line.payroll} revenue={line.revenueHt} average={!!avg?.payroll && line.payroll.value === avg.payroll} /></td>
-      <td className="num text-right"><Amount f={line.costOfGoods} revenue={line.revenueHt} average={!!avg?.cogs && line.costOfGoods.value === avg.cogs} /></td>
-      {losses !== undefined && <td className="num text-right text-muted">{losses === null ? "—" : formatEUR(Money.of(losses))}</td>}
-      <td className="num text-right"><Amount f={line.profitBeforeTax} revenue={line.revenueHt} strong /><Delta cur={line.profitBeforeTax} prev={prev?.profitBeforeTax} /></td>
+      <td className="whitespace-nowrap">
+        {label}
+        {sub && <span className="block text-xs text-muted">{sub}</span>}
+      </td>
+      <td className="num text-right">
+        <Amount f={line.revenueHt} />
+        <Delta cur={line.revenueHt} prev={prev?.revenueHt} />
+      </td>
+      <td className="num text-right">
+        <Amount
+          f={line.payroll}
+          revenue={line.revenueHt}
+          average={!!avg?.payroll && line.payroll.value === avg.payroll}
+        />
+      </td>
+      <td className="num text-right">
+        <Amount
+          f={line.costOfGoods}
+          revenue={line.revenueHt}
+          average={!!avg?.cogs && line.costOfGoods.value === avg.cogs}
+        />
+      </td>
+      {losses !== undefined && (
+        <td className="num text-right text-muted">{losses === null ? "—" : formatEUR(Money.of(losses))}</td>
+      )}
+      <td className="num text-right">
+        <Amount f={line.profitBeforeTax} revenue={line.revenueHt} strong />
+        <Delta cur={line.profitBeforeTax} prev={prev?.profitBeforeTax} />
+      </td>
     </>
   );
 }
@@ -77,9 +146,15 @@ function Row({ label, line, prev, losses, sub, avg }: { label: React.ReactNode; 
 function totalLine(line: ProfitLine, cur: MyMoney["years"][number] | undefined): ProfitLine {
   if (!cur) return line;
   const card = (k: string) => cur.cards.find((c) => c.key === k)?.amount;
-  const pick = (f: Figure | undefined, fallback: Figure) => (f && f.value !== null ? { ...fallback, value: Money.of(f.value).round().toFixed() } : fallback);
-  return { ...line, revenueHt: pick(card("revenue"), line.revenueHt), profitBeforeTax: pick(card("profit"), line.profitBeforeTax),
-    payroll: pick(card("payroll"), line.payroll), costOfGoods: pick(card("purchases"), line.costOfGoods) };
+  const pick = (f: Figure | undefined, fallback: Figure) =>
+    f && f.value !== null ? { ...fallback, value: Money.of(f.value).round().toFixed() } : fallback;
+  return {
+    ...line,
+    revenueHt: pick(card("revenue"), line.revenueHt),
+    profitBeforeTax: pick(card("profit"), line.profitBeforeTax),
+    payroll: pick(card("payroll"), line.payroll),
+    costOfGoods: pick(card("purchases"), line.costOfGoods),
+  };
 }
 
 /**
@@ -90,30 +165,64 @@ function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, prevTota
   const profit = cur.cards.find((c) => c.key === "profit")?.amount;
   const revenue = cur.cards.find((c) => c.key === "revenue")?.amount;
   if (!profit) return null;
-  const value = profit.value !== null && total.tax.value !== null ? Money.of(profit.value).sub(Money.of(total.tax.value)).round().toFixed() : null;
-  const fig: Figure = { ...total.profitAfterTax, key: "profit_after_tax", label: "Bénéfice après impôt", value,
-    status: value === null ? "missing" : total.profitAfterTax.status, reliability: value === null ? "none" : total.profitAfterTax.reliability,
-    formula: "Bénéfice avant impôt − impôt sur les sociétés estimé (taux de l'exercice : 15 % jusqu'à 42 500 €, puis 25 %)" };
-  const sh = value !== null && revenue?.value && !Money.of(revenue.value).isZero()
-    ? { ...fig, key: "profit_after_tax_share", unit: "percent" as const, value: Money.of(value).amount.div(Money.of(revenue.value).amount).times(100).toDecimalPlaces(1).toFixed(1) } : null;
-  return { cur: fig, share: sh, prev: prevTotal ? { ...prevTotal.profitAfterTax, label: "Bénéfice après impôt" } : null };
+  const value =
+    profit.value !== null && total.tax.value !== null
+      ? Money.of(profit.value).sub(Money.of(total.tax.value)).round().toFixed()
+      : null;
+  const fig: Figure = {
+    ...total.profitAfterTax,
+    key: "profit_after_tax",
+    label: "Bénéfice après impôt",
+    value,
+    status: value === null ? "missing" : total.profitAfterTax.status,
+    reliability: value === null ? "none" : total.profitAfterTax.reliability,
+    formula:
+      "Bénéfice avant impôt − impôt sur les sociétés estimé (taux de l'exercice : 15 % jusqu'à 42 500 €, puis 25 %)",
+  };
+  const sh =
+    value !== null && revenue?.value && !Money.of(revenue.value).isZero()
+      ? {
+          ...fig,
+          key: "profit_after_tax_share",
+          unit: "percent" as const,
+          value: Money.of(value).amount.div(Money.of(revenue.value).amount).times(100).toDecimalPlaces(1).toFixed(1),
+        }
+      : null;
+  return {
+    cur: fig,
+    share: sh,
+    prev: prevTotal ? { ...prevTotal.profitAfterTax, label: "Bénéfice après impôt" } : null,
+  };
 }
 
 /** « En bref » : au plus 4 phrases courtes, chiffres des cartes seulement (jamais inventés). */
-function briefOf(cur: MyMoney["years"][number], prev: MyMoney["years"][number] | undefined, afterTax: Figure | null): string[] {
+function briefOf(
+  cur: MyMoney["years"][number],
+  prev: MyMoney["years"][number] | undefined,
+  afterTax: Figure | null,
+): string[] {
   const card = (y: MyMoney["years"][number] | undefined, k: string) => y?.cards.find((c) => c.key === k);
   const eur = (v: string) => formatEUR(Money.of(v));
   const out: string[] = [];
-  const ca = card(cur, "revenue")?.amount, caPrev = card(prev, "revenue")?.amount;
+  const ca = card(cur, "revenue")?.amount,
+    caPrev = card(prev, "revenue")?.amount;
   if (ca?.value) {
     const d = caPrev ? profitDelta(ca, caPrev) : null;
-    out.push(`Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})` : ""}.`);
+    out.push(
+      `Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})` : ""}.`,
+    );
   }
   const pr = card(cur, "profit")?.amount;
-  if (pr?.value) out.push(`Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`);
+  if (pr?.value)
+    out.push(
+      `Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`,
+    );
   const costs = ["payroll", "purchases"].map((k) => card(cur, k)).filter((c) => c?.share?.value);
   const top = costs.sort((a, b) => Number(b!.share!.value) - Number(a!.share!.value))[0];
-  if (top) out.push(`Votre plus gros poste : ${top.amount.label.toLowerCase()}, ${top.share!.value!.replace(".", ",")} % du CA.`);
+  if (top)
+    out.push(
+      `Votre plus gros poste : ${top.amount.label.toLowerCase()}, ${top.share!.value!.replace(".", ",")} % du CA.`,
+    );
   const food = card(cur, "food");
   if (food?.share?.value) out.push(`Food cost : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
   return out.slice(0, 4);
@@ -125,59 +234,136 @@ function lossesBetween(data: MyMoney, from: string, to: string): string | null {
   return sum ? sum.round().toFixed() : null;
 }
 
-export default async function MyMoneyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function MyMoneyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("finance.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const granularity = isProfitGranularity(one(sp.maille)) ? one(sp.maille) as "hour" | "day" | "week" | "month" : "day";
+  const granularity = isProfitGranularity(one(sp.maille))
+    ? (one(sp.maille) as "hour" | "day" | "week" | "month")
+    : "day";
   const hourDate = one(sp.jour) ?? null;
   const canSales = hasPermission(s.ctx, "sales.view");
 
   let data: MyMoney | null = null;
   const error = !canSales ? "Ces chiffres partent des ventes : il faut aussi le droit « Ventes »." : null;
-  if (canSales && !scope.error) data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
+  if (canSales && !scope.error)
+    data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
   const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
 
-  const q = (over: Record<string, string>) => `/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
+  const q = (over: Record<string, string>) =>
+    `/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const [cur, y1, y2] = data?.years ?? [];
   const b = data?.breakdown;
   const withLosses = !!data?.canSeeLosses && granularity !== "hour";
-  const avg = b && !b.hourly ? { payroll: flatColumn(b.rows.map((r) => r.line), (l) => l.payroll), cogs: flatColumn(b.rows.map((r) => r.line), (l) => l.costOfGoods) } : undefined;
+  const avg =
+    b && !b.hourly
+      ? {
+          payroll: flatColumn(
+            b.rows.map((r) => r.line),
+            (l) => l.payroll,
+          ),
+          cogs: flatColumn(
+            b.rows.map((r) => r.line),
+            (l) => l.costOfGoods,
+          ),
+        }
+      : undefined;
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
   const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
-  const unit = granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
+  const unit =
+    granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
 
   return (
     <>
-      <PageHeader eyebrow="Finance" title="Mon argent"
+      <PageHeader
+        eyebrow="Finance"
+        title="Mon argent"
         description="Estimation de gestion. Pennylane reste la comptabilité officielle."
-        actions={<ScopeFilter action="/finance/mon-argent" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to}
-          hidden={{ maille: granularity, ...(hourDate ? { jour: hourDate } : {}) }} />} />
-      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+        actions={
+          <ScopeFilter
+            action="/finance/mon-argent"
+            establishments={scope.establishments}
+            selected={scope.selection}
+            from={scope.period.from}
+            to={scope.period.to}
+            hidden={{ maille: granularity, ...(hourDate ? { jour: hourDate } : {}) }}
+          />
+        }
+      />
+      {scope.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
       {error && <Alert tone="warning" title={error} />}
 
       {cur && (
         <>
-        {brief.length > 0 && <div className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed" data-section="money-brief">
-          <p className="mb-1 text-meta font-semibold text-muted">En bref</p>{brief.map((t) => <p key={t}>{t}</p>)}
-        </div>}
-        {/* UX-30 (lot 4) : bénéfice et chiffre d'affaires en grand, les autres chiffres en cartes compactes dessous. Calculs inchangés. */}
-        <div data-section="money-cards">
-        {([["main", cur.cards.filter((c) => c.key === "profit" || c.key === "revenue")], ["rest", cur.cards.filter((c) => c.key !== "profit" && c.key !== "revenue")]] as const).map(([part, cards]) => (
-        <div key={part} className={part === "main" ? `mb-3 grid items-start gap-3 sm:mb-4 sm:gap-4 ${afterTax ? "sm:grid-cols-3" : "sm:grid-cols-2"}` : "grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"} data-money-part={part}>
-          {cards.map((c) => {
-            const p1 = y1?.cards.find((x) => x.key === c.key), p2 = y2?.cards.find((x) => x.key === c.key);
-            return (
-              <Fragment key={c.key}>
-                <FigureCard figure={c.amount} share={c.share} shareBase={c.shareBase} emphasis={part === "main"} lowerIsBetter={c.lowerIsBetter} compact={part !== "main"}
-                  previous={p1?.amount} previousLabel={y1?.label} previous2={p2?.amount} previous2Label={y2?.label} />
-                {c.key === "profit" && afterTax && <FigureCard figure={afterTax.cur} share={afterTax.share} emphasis compact previous={afterTax.prev ?? undefined} previousLabel={y1?.label} />}
-              </Fragment>
-            );
-          })}
-        </div>
-        ))}
-        </div>
+          {brief.length > 0 && (
+            <div
+              className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed"
+              data-section="money-brief"
+            >
+              <p className="mb-1 text-meta font-semibold text-muted">En bref</p>
+              {brief.map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+            </div>
+          )}
+          {/* UX-30 (lot 4) : bénéfice et chiffre d'affaires en grand, les autres chiffres en cartes compactes dessous. Calculs inchangés. */}
+          <div data-section="money-cards">
+            {(
+              [
+                ["main", cur.cards.filter((c) => c.key === "profit" || c.key === "revenue")],
+                ["rest", cur.cards.filter((c) => c.key !== "profit" && c.key !== "revenue")],
+              ] as const
+            ).map(([part, cards]) => (
+              <div
+                key={part}
+                className={
+                  part === "main"
+                    ? `mb-3 grid items-start gap-3 sm:mb-4 sm:gap-4 ${afterTax ? "sm:grid-cols-3" : "sm:grid-cols-2"}`
+                    : "grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
+                }
+                data-money-part={part}
+              >
+                {cards.map((c) => {
+                  const p1 = y1?.cards.find((x) => x.key === c.key),
+                    p2 = y2?.cards.find((x) => x.key === c.key);
+                  return (
+                    <Fragment key={c.key}>
+                      <FigureCard
+                        figure={c.amount}
+                        share={c.share}
+                        shareBase={c.shareBase}
+                        emphasis={part === "main"}
+                        lowerIsBetter={c.lowerIsBetter}
+                        compact={part !== "main"}
+                        previous={p1?.amount}
+                        previousLabel={y1?.label}
+                        previous2={p2?.amount}
+                        previous2Label={y2?.label}
+                      />
+                      {c.key === "profit" && afterTax && (
+                        <FigureCard
+                          figure={afterTax.cur}
+                          share={afterTax.share}
+                          emphasis
+                          compact
+                          previous={afterTax.prev ?? undefined}
+                          previousLabel={y1?.label}
+                        />
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </>
       )}
 
@@ -186,15 +372,52 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
               {PROFIT_GRANULARITIES.map((g) => (
-                <Link key={g.code} href={q({ maille: g.code })} role="tab" aria-selected={g.code === granularity}
-                  className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{g.label}</Link>
+                <Link
+                  key={g.code}
+                  href={q({ maille: g.code })}
+                  role="tab"
+                  aria-selected={g.code === granularity}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}
+                >
+                  {g.label}
+                </Link>
               ))}
             </div>
             {granularity === "hour" && (
-              <form method="get" action="/finance/mon-argent" className="flex items-end gap-2" aria-label="Choisir le jour">
-                {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour" }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-                <div><label htmlFor="m-jour" className="sr-only">Jour</label><Input id="m-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={b?.hourly?.date ?? scope.period.to} className="h-9 text-meta" /></div>
-                <button type="submit" className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button>
+              <form
+                method="get"
+                action="/finance/mon-argent"
+                className="flex items-end gap-2"
+                aria-label="Choisir le jour"
+              >
+                {Object.entries({
+                  e: scope.selection,
+                  from: scope.period.from,
+                  to: scope.period.to,
+                  maille: "hour",
+                }).map(([k, v]) => (
+                  <input key={k} type="hidden" name={k} value={v} />
+                ))}
+                <div>
+                  <label htmlFor="m-jour" className="sr-only">
+                    Jour
+                  </label>
+                  <Input
+                    id="m-jour"
+                    type="date"
+                    name="jour"
+                    min={scope.period.from}
+                    max={scope.period.to}
+                    defaultValue={b?.hourly?.date ?? scope.period.to}
+                    className="h-9 text-meta"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
+                >
+                  Voir
+                </button>
               </form>
             )}
           </div>
@@ -202,30 +425,85 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           {b && (
             // Téléphone (audit Finance F-20) : une ligne par jour, CA et bénéfice ; le détail en touchant.
             <div className="sm:hidden">
-            <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-xs font-medium text-muted"><span>{unit}</span><span className="ml-auto">CA HT</span><span className="w-[7.5rem] text-right">Bénéfice avant impôt</span></p>
-            <ul className="divide-y divide-border sm:hidden" data-section="money-list">
-              {(b.hourly
-                ? [...b.hourly.current.rows.map((r) => ({ key: `h${r.hour}`, label: r.label as React.ReactNode, line: r.line, prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line, losses: undefined as string | null | undefined })),
-                  { key: "jour", label: "Journée" as React.ReactNode, line: b.rows[0]!.line, prev: b.rows[0]!.compare?.line, losses: undefined }]
-                : [...b.rows.map((r) => ({ key: r.key, label: r.label as React.ReactNode, line: r.line, prev: r.compare?.line, losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined })),
-                  { key: "total", label: "Total" as React.ReactNode, line: totalLine(b.total.line, cur), prev: b.total.compare?.line, losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined }]
-              ).map((r) => (
-                <li key={r.key} data-bucket-phone={r.key}>
-                  <details className="group py-2.5">
-                    <summary className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}>
-                      <span className="min-w-0">{r.label}</span>
-                      <span className="num shrink-0 text-right"><Amount f={r.line.revenueHt} /><Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} /></span>
-                      <span className="num w-[7.5rem] shrink-0 text-right"><Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong /></span>
-                    </summary>
-                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
-                      <dt className="text-muted">Masse salariale</dt><dd className="num text-right"><Amount f={r.line.payroll} average={!!avg?.payroll && r.line.payroll.value === avg.payroll} /></dd>
-                      <dt className="text-muted">Coût d&apos;achat</dt><dd className="num text-right"><Amount f={r.line.costOfGoods} average={!!avg?.cogs && r.line.costOfGoods.value === avg.cogs} /></dd>
-                      {r.losses !== undefined && <><dt className="text-muted">Pertes</dt><dd className="num text-right">{r.losses === null ? "—" : formatEUR(Money.of(r.losses))}</dd></>}
-                    </dl>
-                  </details>
-                </li>
-              ))}
-            </ul>
+              <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-xs font-medium text-muted">
+                <span>{unit}</span>
+                <span className="ml-auto">CA HT</span>
+                <span className="w-[7.5rem] text-right">Bénéfice avant impôt</span>
+              </p>
+              <ul className="divide-y divide-border sm:hidden" data-section="money-list">
+                {(b.hourly
+                  ? [
+                      ...b.hourly.current.rows.map((r) => ({
+                        key: `h${r.hour}`,
+                        label: r.label as React.ReactNode,
+                        line: r.line,
+                        prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line,
+                        losses: undefined as string | null | undefined,
+                      })),
+                      {
+                        key: "jour",
+                        label: "Journée" as React.ReactNode,
+                        line: b.rows[0]!.line,
+                        prev: b.rows[0]!.compare?.line,
+                        losses: undefined,
+                      },
+                    ]
+                  : [
+                      ...b.rows.map((r) => ({
+                        key: r.key,
+                        label: r.label as React.ReactNode,
+                        line: r.line,
+                        prev: r.compare?.line,
+                        losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined,
+                      })),
+                      {
+                        key: "total",
+                        label: "Total" as React.ReactNode,
+                        line: totalLine(b.total.line, cur),
+                        prev: b.total.compare?.line,
+                        losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined,
+                      },
+                    ]
+                ).map((r) => (
+                  <li key={r.key} data-bucket-phone={r.key}>
+                    <details className="group py-2.5">
+                      <summary
+                        className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}
+                      >
+                        <span className="min-w-0">{r.label}</span>
+                        <span className="num shrink-0 text-right">
+                          <Amount f={r.line.revenueHt} />
+                          <Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} />
+                        </span>
+                        <span className="num w-[7.5rem] shrink-0 text-right">
+                          <Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong />
+                        </span>
+                      </summary>
+                      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
+                        <dt className="text-muted">Masse salariale</dt>
+                        <dd className="num text-right">
+                          <Amount f={r.line.payroll} average={!!avg?.payroll && r.line.payroll.value === avg.payroll} />
+                        </dd>
+                        <dt className="text-muted">Coût d&apos;achat</dt>
+                        <dd className="num text-right">
+                          <Amount
+                            f={r.line.costOfGoods}
+                            average={!!avg?.cogs && r.line.costOfGoods.value === avg.cogs}
+                          />
+                        </dd>
+                        {r.losses !== undefined && (
+                          <>
+                            <dt className="text-muted">Pertes</dt>
+                            <dd className="num text-right">
+                              {r.losses === null ? "—" : formatEUR(Money.of(r.losses))}
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                    </details>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {b && (
@@ -233,36 +511,97 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th>{unit}</th><th className="text-right">CA HT</th><th className="text-right">Masse salariale</th><th className="text-right">Coût d&apos;achat</th>
-                    {withLosses && <th className="text-right">Pertes</th>}<th className="text-right">Bénéfice avant impôt</th>
+                    <th>{unit}</th>
+                    <th className="text-right">CA HT</th>
+                    <th className="text-right">Masse salariale</th>
+                    <th className="text-right">Coût d&apos;achat</th>
+                    {withLosses && <th className="text-right">Pertes</th>}
+                    <th className="text-right">Bénéfice avant impôt</th>
                   </tr>
                 </thead>
                 <tbody>
                   {b.hourly ? (
                     <>
                       {b.hourly.current.rows.map((r) => (
-                        <tr key={r.hour} data-hour={r.hour}><Row label={r.label} line={r.line} prev={b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line} losses={undefined} /></tr>
+                        <tr key={r.hour} data-hour={r.hour}>
+                          <Row
+                            label={r.label}
+                            line={r.line}
+                            prev={b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line}
+                            losses={undefined}
+                          />
+                        </tr>
                       ))}
-                      {b.hourly.current.untimedRow && <tr><Row label="Sans heure" line={b.hourly.current.untimedRow} prev={b.hourly.previous?.untimedRow ?? undefined} losses={undefined} /></tr>}
-                      <tr className="font-semibold"><Row label="Journée" line={b.rows[0]!.line} prev={b.rows[0]!.compare?.line} losses={undefined} /></tr>
+                      {b.hourly.current.untimedRow && (
+                        <tr>
+                          <Row
+                            label="Sans heure"
+                            line={b.hourly.current.untimedRow}
+                            prev={b.hourly.previous?.untimedRow ?? undefined}
+                            losses={undefined}
+                          />
+                        </tr>
+                      )}
+                      <tr className="font-semibold">
+                        <Row
+                          label="Journée"
+                          line={b.rows[0]!.line}
+                          prev={b.rows[0]!.compare?.line}
+                          losses={undefined}
+                        />
+                      </tr>
                     </>
                   ) : (
                     <>
                       {b.rows.map((r) => (
                         <tr key={r.key} data-bucket={r.key}>
-                          <Row label={granularity === "day" ? <Link className="hover:text-accent hover:underline" href={q({ maille: "hour", jour: r.key })}>{r.label}</Link> : r.label}
-                            line={r.line} prev={r.compare?.line} losses={withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined}
-                            sub={r.compare ? `vs ${frDate(r.compare.period.from)}/${r.compare.period.from.slice(2, 4)}` : undefined} avg={avg} />
+                          <Row
+                            label={
+                              granularity === "day" ? (
+                                <Link
+                                  className="hover:text-accent hover:underline"
+                                  href={q({ maille: "hour", jour: r.key })}
+                                >
+                                  {r.label}
+                                </Link>
+                              ) : (
+                                r.label
+                              )
+                            }
+                            line={r.line}
+                            prev={r.compare?.line}
+                            losses={withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined}
+                            sub={
+                              r.compare
+                                ? `vs ${frDate(r.compare.period.from)}/${r.compare.period.from.slice(2, 4)}`
+                                : undefined
+                            }
+                            avg={avg}
+                          />
                         </tr>
                       ))}
-                      <tr className="font-semibold" data-bucket="total"><Row label="Total" line={totalLine(b.total.line, cur)} prev={b.total.compare?.line} losses={withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined} /></tr>
+                      <tr className="font-semibold" data-bucket="total">
+                        <Row
+                          label="Total"
+                          line={totalLine(b.total.line, cur)}
+                          prev={b.total.compare?.line}
+                          losses={withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined}
+                        />
+                      </tr>
                     </>
                   )}
                 </tbody>
               </table>
             </div>
           )}
-          <p className="mt-3 text-xs"><Link className="font-medium text-accent hover:underline" href={`/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity })}`}>Impôt, plats et détail des charges dans Bénéfice</Link></p>
+          <p className="mt-3 text-xs">
+            <Link
+              className="font-medium text-accent hover:underline"
+              href={`/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity })}`}
+            >
+              Impôt, plats et détail des charges dans Bénéfice
+            </Link>
+          </p>
         </Card>
       )}
 
@@ -271,15 +610,30 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           {links.losses && (
             <Card data-section="money-losses">
               <CardTitle hint="Au prix d'achat, hors retours fournisseur.">Pertes par motif</CardTitle>
-              {links.losses.length === 0 ? <p className="text-sm text-muted">Aucune perte déclarée.</p> : (
+              {links.losses.length === 0 ? (
+                <p className="text-sm text-muted">Aucune perte déclarée.</p>
+              ) : (
                 <table className={tableClass}>
-                  <thead><tr><th>Motif</th><th className="text-right">{cur?.label}</th><th className="text-right">{y1?.label}</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Motif</th>
+                      <th className="text-right">{cur?.label}</th>
+                      <th className="text-right">{y1?.label}</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {links.losses.map((l) => (
                       <tr key={l.reason} data-loss={l.reason}>
-                        <td>{l.label}<span className="block text-xs text-muted">{l.count} fois</span></td>
-                        <td className="num text-right">{l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}</td>
-                        <td className="num text-right text-muted">{l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}</td>
+                        <td>
+                          {l.label}
+                          <span className="block text-xs text-muted">{l.count} fois</span>
+                        </td>
+                        <td className="num text-right">
+                          {l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}
+                        </td>
+                        <td className="num text-right text-muted">
+                          {l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -290,16 +644,46 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           <Card data-section="money-marketing">
             <CardTitle hint="Dépenses Marketing face au CA et aux tickets.">Marketing</CardTitle>
             <table className={tableClass}>
-              <thead><tr><th /><th className="text-right">Dépensé</th><th className="text-right">CA HT</th><th className="text-right">Tickets</th></tr></thead>
+              <thead>
+                <tr>
+                  <th />
+                  <th className="text-right">Dépensé</th>
+                  <th className="text-right">CA HT</th>
+                  <th className="text-right">Tickets</th>
+                </tr>
+              </thead>
               <tbody>
                 {links.marketing.map((m) => {
-                  const sh = m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero() ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %` : null;
+                  const sh =
+                    m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
+                      ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
+                      : null;
                   return (
                     <tr key={m.label} data-marketing={m.label}>
                       <td>{m.label}</td>
-                      <td className="num text-right">{m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}{sh && <span className="block text-xs text-muted">{sh} du CA</span>}</td>
-                      <td className="num text-right text-muted">{m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}</td>
-                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>{m.tickets === null ? (m.groupedSales ? <span className="text-xs" title="La caisse envoie des ventes regroupées, pas un ticket par client.">Donnée manquante</span> : "—") : m.tickets.toLocaleString("fr-FR")}</td>
+                      <td className="num text-right">
+                        {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
+                        {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
+                      </td>
+                      <td className="num text-right text-muted">
+                        {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
+                      </td>
+                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>
+                        {m.tickets === null ? (
+                          m.groupedSales ? (
+                            <span
+                              className="text-xs"
+                              title="La caisse envoie des ventes regroupées, pas un ticket par client."
+                            >
+                              Donnée manquante
+                            </span>
+                          ) : (
+                            "—"
+                          )
+                        ) : (
+                          m.tickets.toLocaleString("fr-FR")
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -309,17 +693,36 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           {links.dishes && (
             <Card data-section="money-dishes">
               <CardTitle hint="Hausse fournisseur : prix de la carte à revoir.">Plats à revoir</CardTitle>
-              {links.dishes.length === 0 ? <p className="text-sm text-muted">Aucun plat touché par une hausse.</p> : (
+              {links.dishes.length === 0 ? (
+                <p className="text-sm text-muted">Aucun plat touché par une hausse.</p>
+              ) : (
                 <ul className="divide-y divide-border text-sm">
                   {links.dishes.map((d) => (
                     <li key={d.id} className="flex items-start justify-between gap-3 py-2" data-dish={d.id}>
-                      <span><Link className="font-medium hover:text-accent hover:underline" href={`/menus/${d.id}`}>{d.name}</Link><span className="block text-xs text-muted">{d.products.slice(0, 2).join(", ")}{d.products.length > 2 ? "…" : ""}</span></span>
-                      <span className="num shrink-0 text-right"><span className="text-danger">+{formatEUR(Money.of(d.extraPerPortion))}</span><span className="block text-xs text-muted">par portion{d.foodCostAfter ? ` · ${d.foodCostAfter.replace(".", ",")} %` : ""}</span></span>
+                      <span>
+                        <Link className="font-medium hover:text-accent hover:underline" href={`/menus/${d.id}`}>
+                          {d.name}
+                        </Link>
+                        <span className="block text-xs text-muted">
+                          {d.products.slice(0, 2).join(", ")}
+                          {d.products.length > 2 ? "…" : ""}
+                        </span>
+                      </span>
+                      <span className="num shrink-0 text-right">
+                        <span className="text-danger">+{formatEUR(Money.of(d.extraPerPortion))}</span>
+                        <span className="block text-xs text-muted">
+                          par portion{d.foodCostAfter ? ` · ${d.foodCostAfter.replace(".", ",")} %` : ""}
+                        </span>
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-xs"><Link className="font-medium text-accent hover:underline" href="/achats/prix/hausses">Voir les hausses</Link></p>
+              <p className="mt-2 text-xs">
+                <Link className="font-medium text-accent hover:underline" href="/achats/prix/hausses">
+                  Voir les hausses
+                </Link>
+              </p>
             </Card>
           )}
         </div>

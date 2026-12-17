@@ -2,18 +2,30 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { getSession, login, logout } from "@/lib/services/auth";
-import { endAssistance } from "@/lib/services/platform-admin";
-import { completeMfaLogin } from "@/lib/services/account";
-import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
-import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, readDeviceToken, readMfaToken, readSessionToken, requestMeta, requestPath, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
-import { noteLoginDevice } from "@/lib/services/login-devices";
+import { getSession, login, logout } from "@/lib/services/core/auth";
+import { endAssistance } from "@/lib/services/platform/platform-admin";
+import { completeMfaLogin } from "@/lib/services/account/account";
+import { SUSPENDED_MESSAGE } from "@/lib/services/platform/platform";
+import {
+  clearAdminReturnCookie,
+  readAdminReturnToken,
+  clearMfaCookie,
+  clearSessionCookie,
+  readDeviceToken,
+  readMfaToken,
+  readSessionToken,
+  requestMeta,
+  requestPath,
+  setDeviceCookie,
+  setMfaCookie,
+  setSessionCookie,
+} from "@/lib/auth/session";
+import { noteLoginDevice } from "@/lib/services/account/login-devices";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { pluriel } from "@/lib/format/pluriel";
-
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
 async function checkDevice(userId: string) {
@@ -30,8 +42,15 @@ export type LoginState = { error: string | null; email: string; unverified?: boo
 
 // Identifiant (v0.303) : l'adresse e-mail, ou le nom d'utilisateur choisi dans Mon compte.
 const schema = z.object({
-  email: z.string().trim().min(1, "E-mail ou nom d'utilisateur obligatoire").max(200)
-    .refine((v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(v)), "E-mail ou nom d'utilisateur invalide"),
+  email: z
+    .string()
+    .trim()
+    .min(1, "E-mail ou nom d'utilisateur obligatoire")
+    .max(200)
+    .refine(
+      (v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(v)),
+      "E-mail ou nom d'utilisateur invalide",
+    ),
   password: z.string().min(1, "Mot de passe obligatoire").max(256),
 });
 
@@ -87,14 +106,22 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
     return { error: "Service d'authentification indisponible. Réessayez dans un instant." };
   }
   if (!r.ok) {
-    if (r.reason === "expired") { await clearMfaCookie(); redirect("/login?expire=1"); }
-    if (r.reason === "throttled") return { error: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes." };
+    if (r.reason === "expired") {
+      await clearMfaCookie();
+      redirect("/login?expire=1");
+    }
+    if (r.reason === "throttled")
+      return { error: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes." };
     return { error: `Code incorrect. ${pluriel(r.attemptsLeft, "essai restant")}.` };
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
   await checkDevice(r.userId);
-  redirect(r.usedRecoveryCode ? "/profil?secours=1" : storeAppFromUserAgent((await headers()).get("user-agent"))?.startUrl ?? "/");
+  redirect(
+    r.usedRecoveryCode
+      ? "/profil?secours=1"
+      : (storeAppFromUserAgent((await headers()).get("user-agent"))?.startUrl ?? "/"),
+  );
 }
 
 export async function cancelMfaAction() {

@@ -9,7 +9,7 @@
 - `/achats/prix` et `/achats/prix/[itemId]` : historique des prix unitaires HT.
 
 ## Règles
-Voir FINANCIAL_RULES §9. Service : `src/lib/services/purchases.ts` (permission, `organization_id`, `requireEstablishment`, `writeAudit`).
+Voir FINANCIAL_RULES §9. Service : `src/lib/services/purchasing/purchases.ts` (permission, `organization_id`, `requireEstablishment`, `writeAudit`).
 
 ## Permissions
 | Rôle | Consulter | Saisir / fournisseurs | Annuler |

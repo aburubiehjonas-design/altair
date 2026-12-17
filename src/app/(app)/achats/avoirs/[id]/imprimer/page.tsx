@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/credit-requests";
+import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../../commandes/order-forms";
 
@@ -21,50 +21,122 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
   return (
     <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-meta text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
-        <Link href={`/achats/avoirs/${id}`} className="text-sm text-gray-600 hover:underline">← Retour à la demande</Link>
+        <Link href={`/achats/avoirs/${id}`} className="text-sm text-gray-600 hover:underline">
+          ← Retour à la demande
+        </Link>
         <PrintButton />
       </div>
       <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
-        <div><p className="text-xl font-semibold">Demande d&apos;avoir</p><p className="mt-1 text-gray-600">{r.number} · {day(r.requestDate)}</p></div>
-        <div className="text-right"><p className="font-semibold">{s.org.name}</p><p className="text-gray-600">{data.establishmentName}</p></div>
+        <div>
+          <p className="text-xl font-semibold">Demande d&apos;avoir</p>
+          <p className="mt-1 text-gray-600">
+            {r.number} · {day(r.requestDate)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-semibold">{s.org.name}</p>
+          <p className="text-gray-600">{data.establishmentName}</p>
+        </div>
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
-        <div><p className="text-xs uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
-          {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}</div>
+        <div>
+          <p className="text-xs uppercase tracking-wider text-gray-500">Fournisseur</p>
+          <p className="font-medium">{supplier.name}</p>
+          {supplier.contactName && <p>{supplier.contactName}</p>}
+          {supplier.addressLine && <p>{supplier.addressLine}</p>}
+          {(supplier.postalCode || supplier.city) && (
+            <p>
+              {supplier.postalCode} {supplier.city}
+            </p>
+          )}
+          {supplier.email && <p>{supplier.email}</p>}
+        </div>
         <div className="text-right">
           {order?.number && <p>Commande : {order.number}</p>}
-          {order?.receivedDate && <p>Livrée le {day(order.receivedDate)}{order.deliveryNoteNumber ? ` · BL ${order.deliveryNoteNumber}` : ""}</p>}
-          {invoice && <p>Facture : {invoice.number} du {day(invoice.date)}</p>}
+          {order?.receivedDate && (
+            <p>
+              Livrée le {day(order.receivedDate)}
+              {order.deliveryNoteNumber ? ` · BL ${order.deliveryNoteNumber}` : ""}
+            </p>
+          )}
+          {invoice && (
+            <p>
+              Facture : {invoice.number} du {day(invoice.date)}
+            </p>
+          )}
         </div>
       </section>
       <table className="mt-6 w-full border-collapse">
-        <thead><tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-500"><th className="py-2">Produit</th><th>Motif</th><th className="text-right">Quantité</th>{priceGaps && <><th className="text-right">Prix mercuriale</th><th className="text-right">Prix du BL</th></>}<th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th><th className="text-right">Montant HT</th></tr></thead>
+        <thead>
+          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-500">
+            <th className="py-2">Produit</th>
+            <th>Motif</th>
+            <th className="text-right">Quantité</th>
+            {priceGaps && (
+              <>
+                <th className="text-right">Prix mercuriale</th>
+                <th className="text-right">Prix du BL</th>
+              </>
+            )}
+            <th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th>
+            <th className="text-right">Montant HT</th>
+          </tr>
+        </thead>
         <tbody>
           {lines.map(({ line: l, supplierRef }) => (
             <tr key={l.id} className="border-b border-gray-200">
-              <td className="py-1.5">{l.label}{supplierRef && <span className="text-gray-500"> · réf. {supplierRef}</span>}{l.note && <p className="text-xs text-gray-500">{l.note}</p>}</td>
+              <td className="py-1.5">
+                {l.label}
+                {supplierRef && <span className="text-gray-500"> · réf. {supplierRef}</span>}
+                {l.note && <p className="text-xs text-gray-500">{l.note}</p>}
+              </td>
               <td>{creditReasonLabel(l.reason)}</td>
-              <td className="text-right">{formatQuantity(l.quantity)} {l.unit}</td>
-              {priceGaps && <><td className="text-right">{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td><td className="text-right">{l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}</td></>}
-              <td className="text-right">{formatUnitPrice(l.unitPriceHt)} / {l.unit}</td>
+              <td className="text-right">
+                {formatQuantity(l.quantity)} {l.unit}
+              </td>
+              {priceGaps && (
+                <>
+                  <td className="text-right">{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td>
+                  <td className="text-right">
+                    {l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}
+                  </td>
+                </>
+              )}
+              <td className="text-right">
+                {formatUnitPrice(l.unitPriceHt)} / {l.unit}
+              </td>
               <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <dl className="ml-auto mt-4 grid w-64 grid-cols-[1fr_auto] gap-y-1">
-        <dt className="font-semibold">Total demandé HT</dt><dd className="text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
+        <dt className="font-semibold">Total demandé HT</dt>
+        <dd className="text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
       </dl>
-      {r.comment && <p className="mt-6"><span className="font-medium">Commentaire :</span> {r.comment}</p>}
+      {r.comment && (
+        <p className="mt-6">
+          <span className="font-medium">Commentaire :</span> {r.comment}
+        </p>
+      )}
       {photos.length > 0 && (
         <section className="mt-6 break-inside-avoid">
           <p className="mb-2 text-xs uppercase tracking-wider text-gray-500">Photos ({photos.length})</p>
           <div className="grid grid-cols-2 gap-3">
-            {photos.map((p, i) => <Img key={p.id} src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1}`} className="max-h-72 w-full rounded border border-gray-300 object-contain" />)}
+            {photos.map((p, i) => (
+              <Img
+                key={p.id}
+                src={`/achats/avoirs/photo/${p.id}`}
+                alt={`Photo ${i + 1}`}
+                className="max-h-72 w-full rounded border border-gray-300 object-contain"
+              />
+            ))}
           </div>
         </section>
       )}
-      <p className="mt-8 text-xs text-gray-500">Merci de nous adresser l&apos;avoir correspondant en rappelant la référence {r.number}.</p>
+      <p className="mt-8 text-xs text-gray-500">
+        Merci de nous adresser l&apos;avoir correspondant en rappelant la référence {r.number}.
+      </p>
     </div>
   );
 }

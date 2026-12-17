@@ -11,5 +11,11 @@ export const metadata = moduleAppMetadata("achats");
  * et dans la barre du bas et l'accueil du module sur tablette et téléphone.
  */
 export default function PurchasesLayout({ children }: { children: ReactNode }) {
-  return <><ManifestSync prefix="/achats" /><PurchasingGroupTabs />{children}</>;
+  return (
+    <>
+      <ManifestSync prefix="/achats" />
+      <PurchasingGroupTabs />
+      {children}
+    </>
+  );
 }

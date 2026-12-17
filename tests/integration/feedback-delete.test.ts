@@ -1,9 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createUser } from "@/lib/services/auth";
+import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
-import { FeedbackError, addComment, canDeleteFeedback, deleteFeedback, getFeedback, mergeFeedback, submitFeedback, toggleVote } from "@/lib/services/feedback";
+import {
+  FeedbackError,
+  addComment,
+  canDeleteFeedback,
+  deleteFeedback,
+  getFeedback,
+  mergeFeedback,
+  submitFeedback,
+  toggleVote,
+} from "@/lib/services/core/feedback";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -11,13 +20,26 @@ let staff: AccessContext, cook: AccessContext, director: AccessContext, founder:
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 async function member(org: string, name: string, role: Role, platformAdmin = false): Promise<AccessContext> {
-  const userId = await createUser({ email: `${name.replace(/\s/g, "-").toLowerCase()}@test.local`, displayName: name, password: "MotDePasseTest-123" });
+  const userId = await createUser({
+    email: `${name.replace(/\s/g, "-").toLowerCase()}@test.local`,
+    displayName: name,
+    password: "MotDePasseTest-123",
+  });
   if (platformAdmin) await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, userId));
   await db.insert(schema.memberships).values({ userId, organizationId: org, role });
   return { userId, organizationId: org, role, establishmentIds: null };
 }
-const exists = async (id: string) => (await db.select({ id: schema.feedbackItems.id }).from(schema.feedbackItems).where(eq(schema.feedbackItems.id, id))).length === 1;
-const rows = async (table: string, id: string) => Number(((await db.execute(sql.raw(`SELECT count(*)::int AS n FROM ${table} WHERE feedback_id = '${id}'`))).rows[0] as { n: number }).n);
+const exists = async (id: string) =>
+  (await db.select({ id: schema.feedbackItems.id }).from(schema.feedbackItems).where(eq(schema.feedbackItems.id, id)))
+    .length === 1;
+const rows = async (table: string, id: string) =>
+  Number(
+    (
+      (await db.execute(sql.raw(`SELECT count(*)::int AS n FROM ${table} WHERE feedback_id = '${id}'`))).rows[0] as {
+        n: number;
+      }
+    ).n,
+  );
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -29,11 +51,17 @@ beforeAll(async () => {
   // Le fondateur d'ALTAIR : super-administrateur de la plateforme, simple employé dans cette organisation.
   founder = await member(A.org.id, "Fondateur", "staff", true);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Suppression d'une idée", () => {
   it("l'auteur supprime la sienne : votes, commentaires, capture et notifications partent avec elle (une seule transaction, audit)", async () => {
-    const r = await submitFeedback(staff, { kind: "idee", title: "Exporter le planning en PDF", body: "Pour la cuisine" }, PNG);
+    const r = await submitFeedback(
+      staff,
+      { kind: "idee", title: "Exporter le planning en PDF", body: "Pour la cuisine" },
+      PNG,
+    );
     await toggleVote(cook, r.id);
     await addComment(cook, r.id, { body: "Oui, bonne idée" });
     await addComment(A.ctx, r.id, { body: "On regarde" });
@@ -51,8 +79,16 @@ describe("Suppression d'une idée", () => {
     expect(await exists(r.id)).toBe(false);
     expect(await rows("feedback_votes", r.id)).toBe(0);
     expect(await rows("feedback_comments", r.id)).toBe(0);
-    expect(await db.select().from(schema.notifications).where(eq(schema.notifications.href, `/idees/${r.id}`))).toHaveLength(0);
-    const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, r.id)));
+    expect(
+      await db
+        .select()
+        .from(schema.notifications)
+        .where(eq(schema.notifications.href, `/idees/${r.id}`)),
+    ).toHaveLength(0);
+    const [a] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, r.id)));
     expect(a).toMatchObject({ organizationId: A.org.id, userId: staff.userId, after: { by: "auteur" } });
     expect(a!.before).toMatchObject({ number: r.number, votes: 2, comments: 2, screenshot: true });
     await expect(getFeedback(staff, r.id)).rejects.toThrow(FeedbackError);
@@ -85,7 +121,10 @@ describe("Suppression d'une idée", () => {
     expect(await canDeleteFeedback(founder, r.id)).toBe(true);
     await deleteFeedback(founder, r.id);
     expect(await exists(r.id)).toBe(false);
-    const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, r.id)));
+    const [a] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, r.id)));
     expect(a).toMatchObject({ userId: founder.userId, after: { by: "direction" } });
     await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, A.org.id));
   });
@@ -111,8 +150,16 @@ describe("Suppression d'une idée", () => {
     expect(await exists(keep.id)).toBe(false);
     // Le doublon ne réapparaît pas comme idée ouverte sans voix.
     expect(await exists(dup.id)).toBe(false);
-    const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, keep.id)));
+    const [a] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "feedback.delete"), eq(schema.auditLog.entityId, keep.id)));
     expect(a!.before).toMatchObject({ merged: [dup.number] });
-    expect(await db.select().from(schema.notifications).where(inArray(schema.notifications.href, [`/idees/${keep.id}`, `/idees/${dup.id}`]))).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(schema.notifications)
+        .where(inArray(schema.notifications.href, [`/idees/${keep.id}`, `/idees/${dup.id}`])),
+    ).toHaveLength(0);
   });
 });

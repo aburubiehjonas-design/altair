@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  DOC_CATEGORIES, canReadSensitivity, categorySensitivity, dueLabel, dueState, effectiveSensitivity, mustLogDownload, noticeLabel, noticeState, readableLevels,
+  DOC_CATEGORIES,
+  canReadSensitivity,
+  categorySensitivity,
+  dueLabel,
+  dueState,
+  effectiveSensitivity,
+  mustLogDownload,
+  noticeLabel,
+  noticeState,
+  readableLevels,
 } from "@/lib/business-docs/rules";
 import { FILE_SENSITIVITY, managerCanReadFile } from "@/lib/team/file-rules";
 import { ROLES } from "@/lib/auth/permissions";
@@ -28,7 +37,8 @@ describe("documents : sensibilité (v0.87)", () => {
     expect(categorySensitivity("banque")).toBe("restreint");
     expect(categorySensitivity("fiscal")).toBe("restreint");
     for (const c of ["bail", "contrat", "juridique"]) expect(categorySensitivity(c)).toBe("confidentiel");
-    for (const c of ["assurance", "licence", "controle", "hygiene", "autre"]) expect(categorySensitivity(c)).toBe("normal");
+    for (const c of ["assurance", "licence", "controle", "hygiene", "autre"])
+      expect(categorySensitivity(c)).toBe("normal");
     expect(DOC_CATEGORIES.every((c) => ["normal", "confidentiel", "restreint"].includes(c.sensitivity))).toBe(true);
   });
   it("un document peut être relevé, jamais abaissé sous le niveau de sa catégorie", () => {
@@ -42,11 +52,17 @@ describe("documents : sensibilité (v0.87)", () => {
   it("accès par rôle : restreint pour direction et comptable seulement ; journal hors « normal »", () => {
     for (const r of ROLES) {
       expect(canReadSensitivity(r, "restreint")).toBe(["owner", "admin", "director", "accountant"].includes(r));
-      expect(canReadSensitivity(r, "confidentiel")).toBe(["owner", "admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "viewer"].includes(r));
+      expect(canReadSensitivity(r, "confidentiel")).toBe(
+        ["owner", "admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "viewer"].includes(r),
+      );
     }
     expect(readableLevels("manager")).toEqual(["normal", "confidentiel"]);
     expect(readableLevels("chef")).toEqual([]);
-    expect([mustLogDownload("normal"), mustLogDownload("confidentiel"), mustLogDownload("restreint")]).toEqual([false, true, true]);
+    expect([mustLogDownload("normal"), mustLogDownload("confidentiel"), mustLogDownload("restreint")]).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
   it("fichiers salariés : la santé exige team.sensitive", () => {
     expect(FILE_SENSITIVITY.sante).toBe("restreint");

@@ -13,7 +13,10 @@ export function paidMonthlyHours(weeklyHours: string): D | null {
   const w = new D(weeklyHours);
   if (w.lte(0) || w.gt(48)) return null;
   const band = (from: number, to: number) => D.max(0, D.min(w, to).minus(from));
-  const weekly = D.min(w, 35).plus(band(35, 39).times("1.10")).plus(band(39, 43).times("1.20")).plus(D.max(0, w.minus(43)).times("1.50"));
+  const weekly = D.min(w, 35)
+    .plus(band(35, 39).times("1.10"))
+    .plus(band(39, 43).times("1.20"))
+    .plus(D.max(0, w.minus(43)).times("1.50"));
   return weekly.times(52).div(12);
 }
 

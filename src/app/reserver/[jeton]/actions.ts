@@ -1,13 +1,23 @@
 "use server";
 import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
-import { PublicBookingError, publicBook, publicGroupRequest, publicTimes } from "@/lib/services/online-booking";
-import { LeadError } from "@/lib/services/commercial";
-import { ReservationError } from "@/lib/services/reservations";
+import {
+  PublicBookingError,
+  publicBook,
+  publicGroupRequest,
+  publicTimes,
+} from "@/lib/services/reservations/online-booking";
+import { LeadError } from "@/lib/services/marketing/commercial";
+import { ReservationError } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export async function timesAction(token: string, day: string, covers: number) {
-  try { return await publicTimes(String(token), String(day), Number(covers)); } catch (e) { console.error("[réservation en ligne]", e); return []; }
+  try {
+    return await publicTimes(String(token), String(day), Number(covers));
+  } catch (e) {
+    console.error("[réservation en ligne]", e);
+    return [];
+  }
 }
 
 export type BookState = { status: "idle" | "done" | "error"; message: string | null; confirmed?: boolean };
@@ -15,12 +25,32 @@ export type BookState = { status: "idle" | "done" | "error"; message: string | n
 export async function bookAction(_p: BookState, f: FormData): Promise<BookState> {
   const s = (k: string) => String(f.get(k) ?? "");
   try {
-    const r = await publicBook(s("token"), { day: s("day"), time: s("time"), covers: s("covers"), name: s("name"), firstName: s("firstName"), phone: s("phone"), email: s("email"), request: s("request"), website: s("website"), consentEmail: s("consentEmail") === "1", consentWhatsapp: s("consentWhatsapp") === "1" }, await requestMeta(), undefined, undefined, s("via") || null);
+    const r = await publicBook(
+      s("token"),
+      {
+        day: s("day"),
+        time: s("time"),
+        covers: s("covers"),
+        name: s("name"),
+        firstName: s("firstName"),
+        phone: s("phone"),
+        email: s("email"),
+        request: s("request"),
+        website: s("website"),
+        consentEmail: s("consentEmail") === "1",
+        consentWhatsapp: s("consentWhatsapp") === "1",
+      },
+      await requestMeta(),
+      undefined,
+      undefined,
+      s("via") || null,
+    );
     deliverAfterResponse(r.organizationId);
     return { status: "done", message: null, confirmed: r.status === "confirmee" };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
-    if (e instanceof PublicBookingError || e instanceof ReservationError) return { status: "error", message: e.message };
+    if (e instanceof PublicBookingError || e instanceof ReservationError)
+      return { status: "error", message: e.message };
     console.error("[réservation en ligne]", e);
     return { status: "error", message: "Erreur technique : réessayez ou appelez le restaurant." };
   }
@@ -31,8 +61,22 @@ export type GroupState = { status: "idle" | "done" | "error"; message: string | 
 export async function groupAction(_p: GroupState, f: FormData): Promise<GroupState> {
   const s = (k: string) => String(f.get(k) ?? "");
   try {
-    const r = await publicGroupRequest(s("token"), { eventKind: s("eventKind") as "groupe", eventDate: s("eventDate"), guests: s("guests"), contactName: s("contactName"), company: s("company"),
-      phone: s("phone"), email: s("email"), message: s("message"), menuId: s("menuId"), website: s("website") }, await requestMeta());
+    const r = await publicGroupRequest(
+      s("token"),
+      {
+        eventKind: s("eventKind") as "groupe",
+        eventDate: s("eventDate"),
+        guests: s("guests"),
+        contactName: s("contactName"),
+        company: s("company"),
+        phone: s("phone"),
+        email: s("email"),
+        message: s("message"),
+        menuId: s("menuId"),
+        website: s("website"),
+      },
+      await requestMeta(),
+    );
     deliverAfterResponse(r.organizationId);
     return { status: "done", message: null };
   } catch (e) {

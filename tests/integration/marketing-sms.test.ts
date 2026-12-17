@@ -2,15 +2,28 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createCustomer, setConsent } from "@/lib/services/customers";
-import { campaignReturn, createCampaign, duplicateCampaign, getCampaign, smsExport } from "@/lib/services/marketing";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
+import {
+  campaignReturn,
+  createCampaign,
+  duplicateCampaign,
+  getCampaign,
+  smsExport,
+} from "@/lib/services/marketing/marketing";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const TODAY = "2026-11-30";
-const draft = (extra: Record<string, unknown> = {}) => ({ establishmentId: est, title: "Soirée jazz", segment: "accord", subject: "{prénom}, soirée jazz", body: "Bonjour {prénom},\n\nSoirée jazz jeudi.", ...extra });
+const draft = (extra: Record<string, unknown> = {}) => ({
+  establishmentId: est,
+  title: "Soirée jazz",
+  segment: "accord",
+  subject: "{prénom}, soirée jazz",
+  body: "Bonjour {prénom},\n\nSoirée jazz jeudi.",
+  ...extra,
+});
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -26,7 +39,9 @@ beforeAll(async () => {
   await mk("emailSeul", { firstName: "Marc", email: "marc.sms@example.com" }, false, true);
   await mk("sansAccord", { firstName: "Zoé", phone: "0698765432" }, false, false);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("version SMS et retour estimé", () => {
   it("version SMS : facultative, bornée, conservée à la duplication", async () => {
@@ -44,11 +59,22 @@ describe("version SMS et retour estimé", () => {
     const r = await smsExport(A.ctx, c.id, TODAY);
     expect(r.rows).toEqual([{ phone: "+33612345678", firstName: "Léa", message: "Léa, soirée jazz jeudi !" }]);
     expect((await getCampaign(A.ctx, c.id, TODAY)).status).toBe("brouillon");
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "campaign.sms_export")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          eq(schema.auditLog.action, "campaign.sms_export"),
+        ),
+      );
     expect(audit).toHaveLength(1);
     await expect(smsExport({ ...A.ctx, role: "viewer" }, c.id, TODAY)).rejects.toThrow(PermissionDeniedError);
     await expect(smsExport(B.ctx, c.id, TODAY)).rejects.toThrow(/introuvable/);
-    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId));
+    const mails = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId));
     expect(mails).toHaveLength(0);
   });
 

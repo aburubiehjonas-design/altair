@@ -31,13 +31,27 @@ export const PROFIT_GRANULARITIES: { code: ProfitGranularity; label: string }[] 
 
 export type ProfitCompareMode = "none" | "same_weekday" | "same_date" | "previous";
 export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hint: string }[] = [
-  { code: "same_weekday", label: "Même jour l'an dernier", hint: "Même jour de la semaine, 52 semaines avant (un lundi face à un lundi)" },
-  { code: "same_date", label: "Même date l'an dernier", hint: "Même date calendaire un an avant (le 1er décembre face au 1er décembre)" },
-  { code: "previous", label: "Période précédente", hint: "La période de même durée juste avant (la semaine d'avant, le mois d'avant…)" },
+  {
+    code: "same_weekday",
+    label: "Même jour l'an dernier",
+    hint: "Même jour de la semaine, 52 semaines avant (un lundi face à un lundi)",
+  },
+  {
+    code: "same_date",
+    label: "Même date l'an dernier",
+    hint: "Même date calendaire un an avant (le 1er décembre face au 1er décembre)",
+  },
+  {
+    code: "previous",
+    label: "Période précédente",
+    hint: "La période de même durée juste avant (la semaine d'avant, le mois d'avant…)",
+  },
   { code: "none", label: "Sans comparaison", hint: "" },
 ];
-export const isProfitGranularity = (v: unknown): v is ProfitGranularity => PROFIT_GRANULARITIES.some((g) => g.code === v);
-export const isProfitCompareMode = (v: unknown): v is ProfitCompareMode => PROFIT_COMPARE_MODES.some((m) => m.code === v);
+export const isProfitGranularity = (v: unknown): v is ProfitGranularity =>
+  PROFIT_GRANULARITIES.some((g) => g.code === v);
+export const isProfitCompareMode = (v: unknown): v is ProfitCompareMode =>
+  PROFIT_COMPARE_MODES.some((m) => m.code === v);
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 
@@ -63,7 +77,8 @@ export const DEFAULT_CORPORATE_TAX: CorporateTaxSettings = {
   reducedRatePct: "15",
   reducedThreshold: "42500",
   normalRatePct: "25",
-  sourceNote: "Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.",
+  sourceNote:
+    "Valeurs par défaut : article 219 du CGI (exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.",
   isDefault: true,
 };
 
@@ -97,18 +112,38 @@ export interface EffectiveTaxRate {
   notSubject?: boolean;
 }
 
-export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings, basis?: Period, covered?: Period): EffectiveTaxRate {
+export function effectiveTaxRate(
+  periodProfit: Money,
+  periodDays: number,
+  s: CorporateTaxSettings,
+  basis?: Period,
+  covered?: Period,
+): EffectiveTaxRate {
   if (periodDays <= 0) throw new Error("Période vide");
   const annualised = periodProfit.mul(new D(365).div(periodDays));
   const tax = corporateTaxOnAnnual(annualised, s);
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
   const partial = !!(basis && covered && covered.from > basis.from);
-  return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s, ...(basis ? { basis } : {}), ...(covered ? { covered, partial } : {}) };
+  return {
+    ratePct: rate.toString(),
+    annualisedProfit: annualised.round().toFixed(),
+    annualTax: tax.round().toFixed(),
+    settings: s,
+    ...(basis ? { basis } : {}),
+    ...(covered ? { covered, partial } : {}),
+  };
 }
 
 /** Société non soumise à l'IS (impôt sur le revenu des associés) : impôt 0 ici, signalé (FIN-009). */
 export function notSubjectTaxRate(s: CorporateTaxSettings, basis?: Period): EffectiveTaxRate {
-  return { ratePct: "0", annualisedProfit: null, annualTax: "0.00", settings: s, notSubject: true, ...(basis ? { basis } : {}) };
+  return {
+    ratePct: "0",
+    annualisedProfit: null,
+    annualTax: "0.00",
+    settings: s,
+    notSubject: true,
+    ...(basis ? { basis } : {}),
+  };
 }
 
 /** Taux introuvable (aucune vente sur l'exercice en cours) : jamais 0, l'impôt reste « Donnée manquante » (FIN-010). */
@@ -124,19 +159,25 @@ export function missingTaxRate(s: CorporateTaxSettings, basis?: Period): Effecti
 export function fiscalYearToDate(to: string, fiscalYearEndMonth: number | null): Period {
   const end = fiscalYearEndMonth && fiscalYearEndMonth >= 1 && fiscalYearEndMonth <= 12 ? fiscalYearEndMonth : 12;
   const startMonth = (end % 12) + 1;
-  const y = Number(to.slice(0, 4)), m = Number(to.slice(5, 7));
+  const y = Number(to.slice(0, 4)),
+    m = Number(to.slice(5, 7));
   const startYear = m >= startMonth ? y : y - 1;
   return { from: `${startYear}-${String(startMonth).padStart(2, "0")}-01`, to };
 }
 
 /* ───────────── Tranches et comparaisons (FIN-PROFIT-004) ───────────── */
 
-export interface ProfitBucket { key: string; label: string; period: Period }
+export interface ProfitBucket {
+  key: string;
+  label: string;
+  period: Period;
+}
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
-const dayLabel = (d: string) => `${WEEKDAYS[weekday(d)]} ${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+const dayLabel = (d: string) =>
+  `${WEEKDAYS[weekday(d)]} ${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 export const mondayOfDate = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 
 /** Numéro de semaine ISO 8601. */
@@ -145,7 +186,10 @@ export function isoWeek(d: string): { year: number; week: number } {
   const year = Number(thursday.slice(0, 4));
   const jan4 = `${year}-01-04`;
   const firstMonday = mondayOfDate(jan4);
-  const week = Math.round((Date.parse(`${mondayOfDate(d)}T00:00:00Z`) - Date.parse(`${firstMonday}T00:00:00Z`)) / (7 * 86_400_000)) + 1;
+  const week =
+    Math.round(
+      (Date.parse(`${mondayOfDate(d)}T00:00:00Z`) - Date.parse(`${firstMonday}T00:00:00Z`)) / (7 * 86_400_000),
+    ) + 1;
   return { year, week };
 }
 
@@ -163,11 +207,19 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
     if (granularity === "month") {
       const full = p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01");
       const base = `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
-      return { key: k, label: full ? base : `${base} (du ${Number(p.from.slice(8))} au ${Number(p.to.slice(8))})`, period: p };
+      return {
+        key: k,
+        label: full ? base : `${base} (du ${Number(p.from.slice(8))} au ${Number(p.to.slice(8))})`,
+        period: p,
+      };
     }
     const w = isoWeek(k);
     const partial = ds.length < 7;
-    return { key: k, label: `Semaine ${w.week} (${dayLabel(p.from)} → ${dayLabel(p.to)})${partial ? " partielle" : ""}`, period: p };
+    return {
+      key: k,
+      label: `Semaine ${w.week} (${dayLabel(p.from)} → ${dayLabel(p.to)})${partial ? " partielle" : ""}`,
+      period: p,
+    };
   });
 }
 
@@ -207,16 +259,19 @@ export interface ProfitRow extends ProfitBucket {
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
 const minRel = (...r: Reliability[]) => r.reduce((a, b) => (RANK[b] < RANK[a] ? b : a), "high" as Reliability);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
-const pctOf = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2));
+const pctOf = (num: Money, den: Money) =>
+  den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
-export const PROFIT_DISCLAIMER = "Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
+export const PROFIT_DISCLAIMER =
+  "Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
 
 function fig(base: Figure, over: Partial<Figure> & Pick<Figure, "key" | "label" | "value" | "formula">): Figure {
   return { ...base, unit: "EUR", status: "estimated", validation: "not_validated", warnings: [], ...over };
 }
 
 /** Taux effectif fiscal formaté pour une formule (« 15,00 % »). */
-export const fmtRate = (r: string | null) => r === null ? "Donnée manquante" : `${new D(r).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`;
+export const fmtRate = (r: string | null) =>
+  r === null ? "Donnée manquante" : `${new D(r).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`;
 
 /** Ligne de bénéfice d'une tranche à partir de son résultat opérationnel estimé et du taux effectif retenu. */
 export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate): ProfitLine {
@@ -231,41 +286,120 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const rate = tax.ratePct === null ? null : new D(tax.ratePct);
   const taxAmount = before && rate ? before.mul(rate.div(100)).round() : null;
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
-  const taxWarnings = tax.notSubject ? ["Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici."] : [
-    ...(tax.settings.isDefault ? ["Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable."] : []),
-    ...(rate === null ? ["Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés."] : []),
-    ...(rate !== null && rate.isZero() ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."] : []),
-    ...(tax.partial && tax.covered ? [`Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${daysInPeriod(tax.covered)} jour(s) est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`] : []),
-  ];
-  const taxRel = (r: Reliability): Reliability => minRel(minRel(r, tax.settings.isDefault ? "medium" : "high"), tax.partial ? "low" : "high");
+  const taxWarnings = tax.notSubject
+    ? [
+        "Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici.",
+      ]
+    : [
+        ...(tax.settings.isDefault
+          ? [
+              "Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable.",
+            ]
+          : []),
+        ...(rate === null
+          ? [
+              "Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés.",
+            ]
+          : []),
+        ...(rate !== null && rate.isZero()
+          ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."]
+          : []),
+        ...(tax.partial && tax.covered
+          ? [
+              `Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${daysInPeriod(tax.covered)} jour(s) est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
+            ]
+          : []),
+      ];
+  const taxRel = (r: Reliability): Reliability =>
+    minRel(minRel(r, tax.settings.isDefault ? "medium" : "high"), tax.partial ? "low" : "high");
   const rel = r.operatingResult.reliability;
   return {
     revenueHt: r.revenueHt,
     costOfGoods: r.costOfGoods,
     payroll: payroll
-      ? fig(base, { key: "payroll_ht", label: "Masse salariale et charges de personnel", value: payroll.round().toFixed(), reliability: r.laborCostRatio.reliability === "none" ? "medium" : r.laborCostRatio.reliability,
-          formula: "Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche",
-          sources: r.laborCostRatio.sources, warnings: r.laborCostRatio.warnings })
-      : fig(base, { key: "payroll_ht", label: "Masse salariale et charges de personnel", value: null, status: "missing", reliability: "none", formula: "Aucune heure valorisée ni charge de personnel sur la tranche",
-          warnings: ["Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé."] }),
-    otherCharges: fig(base, { key: "other_charges_ht", label: "Autres charges (loyer, énergie, assurances…)", value: r.chargesHt.value === null ? null : other.round().toFixed(),
-      status: r.chargesHt.value === null ? "missing" : r.chargesHt.status, reliability: r.chargesHt.reliability,
-      formula: "Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel", sources: r.chargesHt.sources,
+      ? fig(base, {
+          key: "payroll_ht",
+          label: "Masse salariale et charges de personnel",
+          value: payroll.round().toFixed(),
+          reliability: r.laborCostRatio.reliability === "none" ? "medium" : r.laborCostRatio.reliability,
+          formula:
+            "Charges « salaires et cotisations » retenues + masse salariale chargée estimée (heures × taux du contrat × coefficient de charges patronales), proratisées à la tranche",
+          sources: r.laborCostRatio.sources,
+          warnings: r.laborCostRatio.warnings,
+        })
+      : fig(base, {
+          key: "payroll_ht",
+          label: "Masse salariale et charges de personnel",
+          value: null,
+          status: "missing",
+          reliability: "none",
+          formula: "Aucune heure valorisée ni charge de personnel sur la tranche",
+          warnings: [
+            "Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé.",
+          ],
+        }),
+    otherCharges: fig(base, {
+      key: "other_charges_ht",
+      label: "Autres charges (loyer, énergie, assurances…)",
+      value: r.chargesHt.value === null ? null : other.round().toFixed(),
+      status: r.chargesHt.value === null ? "missing" : r.chargesHt.status,
+      reliability: r.chargesHt.reliability,
+      formula:
+        "Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel",
+      sources: r.chargesHt.sources,
       warnings: [
-        ...(r.missingCategories.filter((c) => c === "rent" || c === "energy").length ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."] : []),
+        ...(r.missingCategories.filter((c) => c === "rent" || c === "energy").length
+          ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."]
+          : []),
         // FIN-019 : convention dite à l'écran ; sur un mois ou une semaine entière, le total est le même quelle que soit la répartition.
-        ...(r.revenueHt.value === null && !other.isZero() && !other.isNegative() ? ["Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers."] : []),
-      ] }),
-    profitBeforeTax: fig(base, { key: "profit_before_tax", label: "Bénéfice avant impôt estimé", value: before ? before.round().toFixed() : null, status: base.status, reliability: rel,
-      formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
-      warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
-    tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: taxAmount ? "estimated" : "missing", reliability: taxAmount ? taxRel(rel) : "none",
-      formula: tax.notSubject ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé" : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
-      sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"], warnings: taxWarnings }),
-    profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: after ? base.status : "missing", reliability: after ? taxRel(rel) : "none",
-      formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé", warnings: [PROFIT_DISCLAIMER, ...taxWarnings] }),
-    netMargin: fig(base, { key: "net_margin", label: "Marge nette estimée", unit: "percent", value: after && revenue ? pctOf(after, revenue) : null, status: after && revenue && !revenue.isZero() ? "estimated" : "missing",
-      reliability: after && revenue ? rel : "none", formula: "Bénéfice après impôt estimé ÷ CA HT × 100", evidence: [] }),
+        ...(r.revenueHt.value === null && !other.isZero() && !other.isNegative()
+          ? [
+              "Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers.",
+            ]
+          : []),
+      ],
+    }),
+    profitBeforeTax: fig(base, {
+      key: "profit_before_tax",
+      label: "Bénéfice avant impôt estimé",
+      value: before ? before.round().toFixed() : null,
+      status: base.status,
+      reliability: rel,
+      formula:
+        "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
+      warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER],
+    }),
+    tax: fig(base, {
+      key: "corporate_tax",
+      label: "Impôt sur les sociétés estimé",
+      value: taxAmount ? taxAmount.toFixed() : null,
+      status: taxAmount ? "estimated" : "missing",
+      reliability: taxAmount ? taxRel(rel) : "none",
+      formula: tax.notSubject
+        ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé"
+        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+      sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"],
+      warnings: taxWarnings,
+    }),
+    profitAfterTax: fig(base, {
+      key: "profit_after_tax",
+      label: "Bénéfice après impôt estimé",
+      value: after ? after.toFixed() : null,
+      status: after ? base.status : "missing",
+      reliability: after ? taxRel(rel) : "none",
+      formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé",
+      warnings: [PROFIT_DISCLAIMER, ...taxWarnings],
+    }),
+    netMargin: fig(base, {
+      key: "net_margin",
+      label: "Marge nette estimée",
+      unit: "percent",
+      value: after && revenue ? pctOf(after, revenue) : null,
+      status: after && revenue && !revenue.isZero() ? "estimated" : "missing",
+      reliability: after && revenue ? rel : "none",
+      formula: "Bénéfice après impôt estimé ÷ CA HT × 100",
+      evidence: [],
+    }),
   };
 }
 
@@ -273,7 +407,15 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
 export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
   if (lines.length === 1) return lines[0]!;
   if (!lines.length) throw new Error("Aucune ligne");
-  const k = ["revenueHt", "costOfGoods", "payroll", "otherCharges", "profitBeforeTax", "tax", "profitAfterTax"] as const;
+  const k = [
+    "revenueHt",
+    "costOfGoods",
+    "payroll",
+    "otherCharges",
+    "profitBeforeTax",
+    "tax",
+    "profitAfterTax",
+  ] as const;
   const out = {} as ProfitLine;
   for (const key of k) {
     const figs = lines.map((l) => l[key]);
@@ -282,25 +424,46 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
     out[key] = {
       ...first,
       value: known.length ? Money.sum(known.map((f) => Money.of(f.value!))).toFixed() : null,
-      status: known.length ? weakestStatus(figs.map((f) => (f.value === null ? "estimated" : f.status)) as DataStatus[]) : "missing",
-      reliability: known.length < figs.length ? minRel("low", ...known.map((f) => f.reliability)) : minRel(...figs.map((f) => f.reliability)),
+      status: known.length
+        ? weakestStatus(figs.map((f) => (f.value === null ? "estimated" : f.status)) as DataStatus[])
+        : "missing",
+      reliability:
+        known.length < figs.length
+          ? minRel("low", ...known.map((f) => f.reliability))
+          : minRel(...figs.map((f) => f.reliability)),
       formula: `${first.formula} ; somme des sociétés (impôt calculé société par société)`,
       sources: [...new Set(figs.flatMap((f) => f.sources))],
       evidence: [...new Set(figs.flatMap((f) => f.evidence))],
-      warnings: [...new Set([...figs.flatMap((f) => f.warnings), ...(known.length && known.length < figs.length ? [`${figs.length - known.length} société(s) sans donnée pour ce montant.`] : [])])],
+      warnings: [
+        ...new Set([
+          ...figs.flatMap((f) => f.warnings),
+          ...(known.length && known.length < figs.length
+            ? [`${figs.length - known.length} société(s) sans donnée pour ce montant.`]
+            : []),
+        ]),
+      ],
     };
   }
-  const after = money(out.profitAfterTax), rev = money(out.revenueHt);
-  out.netMargin = { ...lines[0]!.netMargin, value: after && rev ? pctOf(after, rev) : null, status: after && rev && !rev.isZero() ? "estimated" : "missing" };
+  const after = money(out.profitAfterTax),
+    rev = money(out.revenueHt);
+  out.netMargin = {
+    ...lines[0]!.netMargin,
+    value: after && rev ? pctOf(after, rev) : null,
+    status: after && rev && !rev.isZero() ? "estimated" : "missing",
+  };
   return out;
 }
 
 /** Écart entre deux montants pour l'affichage d'une comparaison (null si l'un manque). */
 export function profitDelta(cur: Figure, prev: Figure): { amount: string; pct: string | null } | null {
   if (cur.value === null || prev.value === null) return null;
-  const c = Money.of(cur.value), p = Money.of(prev.value);
+  const c = Money.of(cur.value),
+    p = Money.of(prev.value);
   const diff = c.sub(p);
-  return { amount: diff.round().toFixed(), pct: p.isZero() ? null : diff.amount.div(p.amount.abs()).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) };
+  return {
+    amount: diff.round().toFixed(),
+    pct: p.isZero() ? null : diff.amount.div(p.amount.abs()).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1),
+  };
 }
 
 /* ───────────── Détail à l'heure (FIN-PROFIT-003) ───────────── */
@@ -308,12 +471,18 @@ export function profitDelta(cur: Figure, prev: Figure): { amount: string; pct: s
 /** Heures d'une journée d'exploitation, de 5 h à 4 h le lendemain (un service après minuit reste sur son jour). */
 export const SERVICE_DAY_HOURS = [...Array.from({ length: 19 }, (_, i) => i + 5), 0, 1, 2, 3, 4];
 
-export interface HourlyStaffInterval { start: string; end: string }
+export interface HourlyStaffInterval {
+  start: string;
+  end: string;
+}
 
 /** Minutes de présence par heure (0 à 23) d'intervalles « HH:MM » ; une fin avant le début passe minuit. */
 export function staffMinutesByHour(intervals: readonly HourlyStaffInterval[]): number[] {
   const out = new Array<number>(24).fill(0);
-  const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+  const toMin = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
   for (const iv of intervals) {
     const s = toMin(iv.start);
     let e = toMin(iv.end);
@@ -336,7 +505,11 @@ export interface HourlyInput {
   taxRatePct: string | null;
 }
 
-export interface HourlyRow { hour: number; label: string; line: ProfitLine }
+export interface HourlyRow {
+  hour: number;
+  label: string;
+  line: ProfitLine;
+}
 
 export interface HourlyProfit {
   rows: HourlyRow[];
@@ -358,56 +531,175 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const untimed = Money.of(input.untimedHt);
   const staffTotal = input.staffMinutes.reduce((a, x) => a + x, 0);
   const warnings: string[] = [];
-  const untimedFig = fig(b, { key: "untimed_ht", label: "CA HT sans heure de vente", value: untimed.round().toFixed(), status: day.revenueHt.status, reliability: "high", formula: "Σ CA HT des ventes importées sans heure" });
+  const untimedFig = fig(b, {
+    key: "untimed_ht",
+    label: "CA HT sans heure de vente",
+    value: untimed.round().toFixed(),
+    status: day.revenueHt.status,
+    reliability: "high",
+    formula: "Σ CA HT des ventes importées sans heure",
+  });
   if (timed.isZero() && staffTotal === 0) {
-    return { rows: [], untimedHt: untimedFig, untimedRow: null, available: false, warnings: ["Ni heure de vente ni présence planifiée ou pointée ce jour-là : le détail à l'heure est indisponible (Donnée manquante). Il se remplit tout seul quand la caisse transmet l'heure de chaque ticket."] };
+    return {
+      rows: [],
+      untimedHt: untimedFig,
+      untimedRow: null,
+      available: false,
+      warnings: [
+        "Ni heure de vente ni présence planifiée ou pointée ce jour-là : le détail à l'heure est indisponible (Donnée manquante). Il se remplit tout seul quand la caisse transmet l'heure de chaque ticket.",
+      ],
+    };
   }
   const dayRevenue = money(day.revenueHt);
   const cogs = money(day.costOfGoods);
   const payroll = money(day.payroll);
   const other = money(day.otherCharges);
   // Ventes sans heure : elles gardent leur part des charges (au prorata du CA), seules les ventes horodatées sont détaillées.
-  const share = !untimed.isZero() && !timed.isZero() && dayRevenue && !dayRevenue.isZero() ? timed.amount.div(dayRevenue.amount) : new D(1);
-  if (!untimed.isZero()) warnings.push(`${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${new D(1).minus(share).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`);
-  if (timed.isZero()) warnings.push("Aucune heure de vente dans les ventes importées : CA horaire Donnée manquante, seules les charges sont réparties.");
+  const share =
+    !untimed.isZero() && !timed.isZero() && dayRevenue && !dayRevenue.isZero()
+      ? timed.amount.div(dayRevenue.amount)
+      : new D(1);
+  if (!untimed.isZero())
+    warnings.push(
+      `${untimed.round().toFixed().replace(".", ",")} € HT de ventes sans heure (${new D(1).minus(share).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)} % du CA) : regroupées sur la ligne « Ventes sans heure » avec leur part des charges.`,
+    );
+  if (timed.isZero())
+    warnings.push(
+      "Aucune heure de vente dans les ventes importées : CA horaire Donnée manquante, seules les charges sont réparties.",
+    );
   const open = SERVICE_DAY_HOURS.filter((h) => input.staffMinutes[h]! > 0 || !sales[h]!.isZero());
   // Coût des marchandises : taux du jour (coût ÷ CA HT) appliqué au CA de chaque heure.
   const cogsRate = cogs && dayRevenue && !dayRevenue.isZero() ? cogs.amount.div(dayRevenue.amount) : null;
   const cogsTimed = cogsRate ? Money.of(timed.amount.times(cogsRate)).round() : Money.zero();
   const payTimed = payroll ? payroll.mul(share).round() : Money.zero();
   const otherTimed = other ? other.mul(share).round() : Money.zero();
-  const cogsParts = !timed.isZero() ? allocate(cogsTimed, open.map((h) => sales[h]!.amount)) : open.map(() => Money.zero());
-  const payParts = open.length ? allocate(payTimed, open.map((h) => (staffTotal > 0 ? input.staffMinutes[h]! : 1))) : [];
-  if (payroll && !payroll.isZero() && staffTotal === 0) warnings.push("Masse salariale du jour sans horaires de présence : répartie à parts égales sur les heures de vente.");
-  if (!cogs) warnings.push("Coût des marchandises du jour : Donnée manquante, compté pour 0 dans les heures (bénéfice surestimé).");
-  if (!payroll) warnings.push("Masse salariale du jour : Donnée manquante, comptée pour 0 dans les heures (bénéfice surestimé).");
-  const otherParts = open.length ? allocate(otherTimed, open.map(() => 1)) : [];
+  const cogsParts = !timed.isZero()
+    ? allocate(
+        cogsTimed,
+        open.map((h) => sales[h]!.amount),
+      )
+    : open.map(() => Money.zero());
+  const payParts = open.length
+    ? allocate(
+        payTimed,
+        open.map((h) => (staffTotal > 0 ? input.staffMinutes[h]! : 1)),
+      )
+    : [];
+  if (payroll && !payroll.isZero() && staffTotal === 0)
+    warnings.push(
+      "Masse salariale du jour sans horaires de présence : répartie à parts égales sur les heures de vente.",
+    );
+  if (!cogs)
+    warnings.push(
+      "Coût des marchandises du jour : Donnée manquante, compté pour 0 dans les heures (bénéfice surestimé).",
+    );
+  if (!payroll)
+    warnings.push("Masse salariale du jour : Donnée manquante, comptée pour 0 dans les heures (bénéfice surestimé).");
+  const otherParts = open.length
+    ? allocate(
+        otherTimed,
+        open.map(() => 1),
+      )
+    : [];
   const rate = input.taxRatePct === null ? null : new D(input.taxRatePct).div(100);
   const makeLine = (rev: Money | null, c: Money, p: Money, o: Money, what: string): ProfitLine => {
     const before = rev ? rev.sub(c).sub(p).sub(o) : null;
     const tax = before && rate ? before.mul(rate).round() : null;
     const after = before && tax ? before.sub(tax) : null;
     const f = (key: string, l: string, v: Money | null, formula: string, src: Figure) =>
-      fig(b, { key, label: l, value: v ? v.toFixed() : null, status: v ? (key === "revenue_ht" ? src.status : "estimated") : "missing", reliability: v ? (src.value === null ? "low" : src.reliability) : "none", formula, sources: src.sources, warnings: [] });
+      fig(b, {
+        key,
+        label: l,
+        value: v ? v.toFixed() : null,
+        status: v ? (key === "revenue_ht" ? src.status : "estimated") : "missing",
+        reliability: v ? (src.value === null ? "low" : src.reliability) : "none",
+        formula,
+        sources: src.sources,
+        warnings: [],
+      });
     return {
-      revenueHt: f("revenue_ht", `CA HT ${what}`, rev, what === "sans heure" ? "Σ CA HT des ventes importées sans heure" : "Σ CA HT des ventes dont l'heure tombe dans cette heure", day.revenueHt),
-      costOfGoods: f("cost_of_goods", "Coût des marchandises", c, "CA HT × (coût des marchandises du jour ÷ CA HT du jour)", day.costOfGoods),
-      payroll: f("payroll_ht", "Masse salariale", p, what === "sans heure" ? "Masse salariale du jour × part du CA sans heure" : "Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour", day.payroll),
-      otherCharges: f("other_charges_ht", "Autres charges", o, what === "sans heure" ? "Autres charges du jour × part du CA sans heure" : `Autres charges du jour × part du CA horodaté ÷ ${open.length} heure(s) ouverte(s)`, day.otherCharges),
-      profitBeforeTax: f("profit_before_tax", "Bénéfice avant impôt estimé", before, "CA HT − coût des marchandises − masse salariale − autres charges", day.profitBeforeTax),
-      tax: f("corporate_tax", "Impôt estimé", tax, `Bénéfice avant impôt × taux effectif ${fmtRate(input.taxRatePct)}`, day.tax),
-      profitAfterTax: f("profit_after_tax", "Bénéfice après impôt estimé", after, "Bénéfice avant impôt − impôt estimé", day.profitAfterTax),
-      netMargin: { ...day.netMargin, period, value: after && rev && !rev.isZero() ? pctOf(after, rev) : null, status: after && rev && !rev.isZero() ? "estimated" : "missing" },
+      revenueHt: f(
+        "revenue_ht",
+        `CA HT ${what}`,
+        rev,
+        what === "sans heure"
+          ? "Σ CA HT des ventes importées sans heure"
+          : "Σ CA HT des ventes dont l'heure tombe dans cette heure",
+        day.revenueHt,
+      ),
+      costOfGoods: f(
+        "cost_of_goods",
+        "Coût des marchandises",
+        c,
+        "CA HT × (coût des marchandises du jour ÷ CA HT du jour)",
+        day.costOfGoods,
+      ),
+      payroll: f(
+        "payroll_ht",
+        "Masse salariale",
+        p,
+        what === "sans heure"
+          ? "Masse salariale du jour × part du CA sans heure"
+          : "Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour",
+        day.payroll,
+      ),
+      otherCharges: f(
+        "other_charges_ht",
+        "Autres charges",
+        o,
+        what === "sans heure"
+          ? "Autres charges du jour × part du CA sans heure"
+          : `Autres charges du jour × part du CA horodaté ÷ ${open.length} heure(s) ouverte(s)`,
+        day.otherCharges,
+      ),
+      profitBeforeTax: f(
+        "profit_before_tax",
+        "Bénéfice avant impôt estimé",
+        before,
+        "CA HT − coût des marchandises − masse salariale − autres charges",
+        day.profitBeforeTax,
+      ),
+      tax: f(
+        "corporate_tax",
+        "Impôt estimé",
+        tax,
+        `Bénéfice avant impôt × taux effectif ${fmtRate(input.taxRatePct)}`,
+        day.tax,
+      ),
+      profitAfterTax: f(
+        "profit_after_tax",
+        "Bénéfice après impôt estimé",
+        after,
+        "Bénéfice avant impôt − impôt estimé",
+        day.profitAfterTax,
+      ),
+      netMargin: {
+        ...day.netMargin,
+        period,
+        value: after && rev && !rev.isZero() ? pctOf(after, rev) : null,
+        status: after && rev && !rev.isZero() ? "estimated" : "missing",
+      },
     };
   };
   const rows = open.map((hour, i) => ({
     hour,
     label: `${String(hour).padStart(2, "0")} h – ${String((hour + 1) % 24).padStart(2, "0")} h`,
-    line: makeLine(timed.isZero() ? null : sales[hour]!.round(), cogsParts[i]!, payParts[i]!, otherParts[i]!, "de l'heure"),
+    line: makeLine(
+      timed.isZero() ? null : sales[hour]!.round(),
+      cogsParts[i]!,
+      payParts[i]!,
+      otherParts[i]!,
+      "de l'heure",
+    ),
   }));
-  const untimedRow = untimed.isZero() ? null : makeLine(untimed.round(),
-    cogsRate ? (cogs!.round().sub(cogsTimed)) : Money.zero(),
-    payroll ? payroll.round().sub(payTimed) : Money.zero(),
-    other ? other.round().sub(otherTimed) : Money.zero(), "sans heure");
+  const untimedRow = untimed.isZero()
+    ? null
+    : makeLine(
+        untimed.round(),
+        cogsRate ? cogs!.round().sub(cogsTimed) : Money.zero(),
+        payroll ? payroll.round().sub(payTimed) : Money.zero(),
+        other ? other.round().sub(otherTimed) : Money.zero(),
+        "sans heure",
+      );
   return { rows, untimedHt: untimedFig, untimedRow, warnings, available: true };
 }

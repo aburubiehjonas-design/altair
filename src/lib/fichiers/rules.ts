@@ -28,7 +28,11 @@ export function frSize(bytes: number): string {
 
 /** Titre proposé d'après le nom du fichier : « carte-ete_2026.pdf » → « carte ete 2026 ». */
 export function titleFromFileName(name: string): string {
-  const t = name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = name
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return (t || "Fichier").slice(0, 120);
 }
 

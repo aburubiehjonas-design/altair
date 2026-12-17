@@ -15,15 +15,26 @@ const TABS = [
 export function TabletTabs() {
   const path = usePathname();
   // Un module ouvert depuis l'accueil (relevés, nettoyage…) garde l'onglet Accueil actif.
-  const active = TABS.find((t) => !("exact" in t) && (path === t.href || path.startsWith(`${t.href}/`)))?.href ?? "/haccp";
+  const active =
+    TABS.find((t) => !("exact" in t) && (path === t.href || path.startsWith(`${t.href}/`)))?.href ?? "/haccp";
   return (
-    <nav aria-label="Navigation de la tablette" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav
+      aria-label="Navigation de la tablette"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+    >
       <ul className="mx-auto grid max-w-3xl grid-cols-4">
         {TABS.map((t) => (
           <li key={t.href}>
-            <Link href={t.href} aria-current={active === t.href ? "page" : undefined}
-              className={cn("flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium touch-manipulation", active === t.href ? "text-accent" : "text-muted hover:text-fg")}>
-              <t.icon className="h-6 w-6" aria-hidden />{t.label}
+            <Link
+              href={t.href}
+              aria-current={active === t.href ? "page" : undefined}
+              className={cn(
+                "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium touch-manipulation",
+                active === t.href ? "text-accent" : "text-muted hover:text-fg",
+              )}
+            >
+              <t.icon className="h-6 w-6" aria-hidden />
+              {t.label}
             </Link>
           </li>
         ))}

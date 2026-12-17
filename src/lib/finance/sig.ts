@@ -8,14 +8,32 @@ import { D, toDecimal } from "./decimal";
  * d'inventaire, amortissements et provisions souvent passés seulement à la clôture).
  */
 
-export interface TrialBalanceLine { number: string; label: string; debits: string; credits: string }
+export interface TrialBalanceLine {
+  number: string;
+  label: string;
+  debits: string;
+  credits: string;
+}
 
 /** Lecture tolérante d'une ligne de balance (noms de champs de la documentation lue le 14/12/2026). */
 export function parseTrialBalanceLine(o: Record<string, unknown>): TrialBalanceLine | null {
-  const num = typeof o.number === "string" ? o.number : typeof o.formatted_number === "string" ? o.formatted_number : typeof o.number === "number" ? String(o.number) : null;
+  const num =
+    typeof o.number === "string"
+      ? o.number
+      : typeof o.formatted_number === "string"
+        ? o.formatted_number
+        : typeof o.number === "number"
+          ? String(o.number)
+          : null;
   if (!num || !/^\d/.test(num.trim())) return null;
-  const amt = (v: unknown) => (typeof v === "number" ? String(v) : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "0");
-  return { number: num.trim(), label: typeof o.label === "string" ? o.label : "", debits: amt(o.debits), credits: amt(o.credits) };
+  const amt = (v: unknown) =>
+    typeof v === "number" ? String(v) : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "0";
+  return {
+    number: num.trim(),
+    label: typeof o.label === "string" ? o.label : "",
+    debits: amt(o.debits),
+    credits: amt(o.credits),
+  };
 }
 
 /** Comptes pris par un poste : préfixes inclus, préfixes exclus (plus précis). */
@@ -26,7 +44,26 @@ export const SIG_POSTS = {
   ventesMarchandises: { in: ["707", "7097"] },
   achatsMarchandises: { in: ["607", "6097", "6037"] },
   production: { in: ["70", "71", "72"], out: ["707", "7097"] },
-  consommations: { in: ["601", "602", "6031", "6032", "604", "605", "606", "608", "6091", "6092", "6094", "6095", "6096", "6098", "61", "62"] },
+  consommations: {
+    in: [
+      "601",
+      "602",
+      "6031",
+      "6032",
+      "604",
+      "605",
+      "606",
+      "608",
+      "6091",
+      "6092",
+      "6094",
+      "6095",
+      "6096",
+      "6098",
+      "61",
+      "62",
+    ],
+  },
   subventions: { in: ["74"] },
   impotsTaxes: { in: ["63"] },
   personnel: { in: ["64"] },
@@ -62,10 +99,21 @@ export interface Sig {
 }
 
 export function computeSig(lines: readonly TrialBalanceLine[]): Sig {
-  const sum = (r: Rule, kind: "produit" | "charge") => lines.filter((l) => match(l.number, r))
-    .reduce((a, l) => a.plus(kind === "produit" ? toDecimal(l.credits).minus(toDecimal(l.debits)) : toDecimal(l.debits).minus(toDecimal(l.credits))), new D(0));
+  const sum = (r: Rule, kind: "produit" | "charge") =>
+    lines
+      .filter((l) => match(l.number, r))
+      .reduce(
+        (a, l) =>
+          a.plus(
+            kind === "produit"
+              ? toDecimal(l.credits).minus(toDecimal(l.debits))
+              : toDecimal(l.debits).minus(toDecimal(l.credits)),
+          ),
+        new D(0),
+      );
   const P = SIG_POSTS;
-  const ventes = sum(P.ventesMarchandises, "produit"), achats = sum(P.achatsMarchandises, "charge");
+  const ventes = sum(P.ventesMarchandises, "produit"),
+    achats = sum(P.achatsMarchandises, "charge");
   const marge = ventes.minus(achats);
   const production = sum(P.production, "produit");
   const ca = sum({ in: ["70"] }, "produit");
@@ -80,22 +128,73 @@ export function computeSig(lines: readonly TrialBalanceLine[]): Sig {
   const impot = sum(P.participationImpot, "charge");
   const f = (d: D) => d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
   return {
-    chiffreAffaires: f(ca), margeCommerciale: f(marge), production: f(production), consommations: f(conso), valeurAjoutee: f(va), ebe: f(ebe),
-    resultatExploitation: f(re), resultatFinancier: f(rf), rcai: f(rcai), resultatExceptionnel: f(rex), impot: f(impot), resultatNet: f(rcai.plus(rex).minus(impot)),
-    matieres: f(sum(P.matieres, "charge")), personnel: f(personnel), accounts: lines.length,
+    chiffreAffaires: f(ca),
+    margeCommerciale: f(marge),
+    production: f(production),
+    consommations: f(conso),
+    valeurAjoutee: f(va),
+    ebe: f(ebe),
+    resultatExploitation: f(re),
+    resultatFinancier: f(rf),
+    rcai: f(rcai),
+    resultatExceptionnel: f(rex),
+    impot: f(impot),
+    resultatNet: f(rcai.plus(rex).minus(impot)),
+    matieres: f(sum(P.matieres, "charge")),
+    personnel: f(personnel),
+    accounts: lines.length,
   };
 }
 
 /** Les SIG affichés, dans l'ordre du plan comptable, avec leur explication courte. */
 export const SIG_ROWS: { key: keyof Sig; label: string; hint: string; total?: boolean }[] = [
-  { key: "chiffreAffaires", label: "Chiffre d'affaires", hint: "Comptes 70 : ventes de marchandises et production vendue." },
-  { key: "margeCommerciale", label: "Marge commerciale", hint: "Ventes de marchandises (707) − achats de marchandises consommés (607 et variation de stock)." },
-  { key: "valeurAjoutee", label: "Valeur ajoutée", hint: "Marge commerciale + production − consommations des tiers (matières, loyer, énergie, honoraires… comptes 60 hors 607, 61, 62)." },
-  { key: "ebe", label: "Excédent brut d'exploitation (EBE)", hint: "Valeur ajoutée + subventions (74) − impôts et taxes (63) − personnel (64).", total: true },
-  { key: "resultatExploitation", label: "Résultat d'exploitation", hint: "EBE + autres produits et reprises (75, 781, 791) − autres charges et dotations (65, 681)." },
-  { key: "resultatFinancier", label: "Résultat financier", hint: "Produits financiers (76, 786, 796) − charges financières (66, 686), dont les intérêts d'emprunt." },
-  { key: "rcai", label: "Résultat courant avant impôt", hint: "Résultat d'exploitation + résultat financier.", total: true },
-  { key: "resultatExceptionnel", label: "Résultat exceptionnel", hint: "Produits (77, 787, 797) − charges exceptionnelles (67, 687)." },
+  {
+    key: "chiffreAffaires",
+    label: "Chiffre d'affaires",
+    hint: "Comptes 70 : ventes de marchandises et production vendue.",
+  },
+  {
+    key: "margeCommerciale",
+    label: "Marge commerciale",
+    hint: "Ventes de marchandises (707) − achats de marchandises consommés (607 et variation de stock).",
+  },
+  {
+    key: "valeurAjoutee",
+    label: "Valeur ajoutée",
+    hint: "Marge commerciale + production − consommations des tiers (matières, loyer, énergie, honoraires… comptes 60 hors 607, 61, 62).",
+  },
+  {
+    key: "ebe",
+    label: "Excédent brut d'exploitation (EBE)",
+    hint: "Valeur ajoutée + subventions (74) − impôts et taxes (63) − personnel (64).",
+    total: true,
+  },
+  {
+    key: "resultatExploitation",
+    label: "Résultat d'exploitation",
+    hint: "EBE + autres produits et reprises (75, 781, 791) − autres charges et dotations (65, 681).",
+  },
+  {
+    key: "resultatFinancier",
+    label: "Résultat financier",
+    hint: "Produits financiers (76, 786, 796) − charges financières (66, 686), dont les intérêts d'emprunt.",
+  },
+  {
+    key: "rcai",
+    label: "Résultat courant avant impôt",
+    hint: "Résultat d'exploitation + résultat financier.",
+    total: true,
+  },
+  {
+    key: "resultatExceptionnel",
+    label: "Résultat exceptionnel",
+    hint: "Produits (77, 787, 797) − charges exceptionnelles (67, 687).",
+  },
   { key: "impot", label: "Participation et impôt sur les sociétés", hint: "Comptes 69." },
-  { key: "resultatNet", label: "Résultat net", hint: "Résultat courant + exceptionnel − participation et impôt.", total: true },
+  {
+    key: "resultatNet",
+    label: "Résultat net",
+    hint: "Résultat courant + exceptionnel − participation et impôt.",
+    total: true,
+  },
 ];

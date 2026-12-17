@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, validateShift } from "@/lib/services/planning";
-import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { createPayrollBonus, deletePayrollBonus, listPayrollBonuses, PayrollBonusError } from "@/lib/services/payroll-bonuses";
-import { getPayrollTracking } from "@/lib/services/payroll-tracking";
-import { getOperatingResult } from "@/lib/services/reporting";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, validateShift } from "@/lib/services/team/planning";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import {
+  createPayrollBonus,
+  deletePayrollBonus,
+  listPayrollBonuses,
+  PayrollBonusError,
+} from "@/lib/services/team/payroll-bonuses";
+import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -24,13 +29,40 @@ beforeAll(async () => {
   B = await makeTenant("PrimesAutre");
   const co = await createCompany(A.ctx, { legalName: "Primes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Primes" })).id;
-  eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  eva = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Eva",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-01",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12",
+      },
+    })
+  ).id;
   // Lundi : 7 h planifiées et validées avec 2 repas.
-  const s1 = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-02", startTime: "10:00", endTime: "17:00" });
+  const s1 = await createShift(A.ctx, {
+    establishmentId: est,
+    employeeId: eva,
+    date: "2026-11-02",
+    startTime: "10:00",
+    endTime: "17:00",
+  });
   await validateShift(A.ctx, s1.id, { actualStart: "10:00", actualEnd: "17:00", meals: 2 });
-  await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: "Taux fictif" });
+  await savePayrollParameters(A.ctx, {
+    establishmentId: est,
+    effectiveFrom: "2026-01-01",
+    employerChargePct: "40",
+    sourceNote: "Taux fictif",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
   it("repas validés non valorisés tant que la valeur du repas manque, puis valorisés et chargés", async () => {
@@ -48,8 +80,20 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
   });
 
   it("prime saisie : comptée au prévu et au réel de son jour ; future : dans la projection seulement", async () => {
-    await createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime d'objectif", amountGross: "100" });
-    await createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-06", label: "Prime exceptionnelle", amountGross: "50,00" });
+    await createPayrollBonus(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: "2026-11-03",
+      label: "Prime d'objectif",
+      amountGross: "100",
+    });
+    await createPayrollBonus(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: "2026-11-06",
+      label: "Prime exceptionnelle",
+      amountGross: "50,00",
+    });
     const t = await getPayrollTracking(A.ctx, est, week, today);
     // Mardi : 100 × 1,4 = 140 réel ; vendredi : 50 × 1,4 = 70 prévu.
     expect(t.actualLoaded.value).toBe("270.20");
@@ -64,7 +108,9 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
     expect(r.payrollGross.value).toBe("257.40");
     expect(r.payrollLoaded.value).toBe("363.96");
     expect(r.payrollGross.warnings.join(" ")).toMatch(/Primes saisies comprises : 150,00 € brut/);
-    expect(r.payrollGross.warnings.join(" ")).toMatch(/Repas validés \(avantage en nature, 9,00 €\) : seules les cotisations patronales sur l'avantage sont comptées \(3,60 €\)/);
+    expect(r.payrollGross.warnings.join(" ")).toMatch(
+      /Repas validés \(avantage en nature, 9,00 €\) : seules les cotisations patronales sur l'avantage sont comptées \(3,60 €\)/,
+    );
     const list = await listPayrollBonuses(A.ctx, est, week);
     expect(list.map((x) => x.label)).toEqual(["Prime exceptionnelle", "Prime d'objectif"]);
   });
@@ -74,11 +120,34 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
     await expect(deletePayrollBonus(A.ctx, { id: p!.id, reason: "" })).rejects.toThrow(PayrollBonusError);
     await deletePayrollBonus(A.ctx, { id: p!.id, reason: "Saisie en double" });
     expect((await listPayrollBonuses(A.ctx, est, week)).length).toBe(1);
-    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.entityType, "payroll_bonus")));
-    expect(logs.map((l) => l.action).sort()).toEqual(["payroll.bonus.create", "payroll.bonus.create", "payroll.bonus.delete"]);
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.entityType, "payroll_bonus")));
+    expect(logs.map((l) => l.action).sort()).toEqual([
+      "payroll.bonus.create",
+      "payroll.bonus.create",
+      "payroll.bonus.delete",
+    ]);
     await expect(listPayrollBonuses(as("manager"), est, week)).rejects.toThrow(PermissionDeniedError);
-    await expect(createPayrollBonus(as("manager"), { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime", amountGross: "10" })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      createPayrollBonus(as("manager"), {
+        establishmentId: est,
+        employeeId: eva,
+        date: "2026-11-03",
+        label: "Prime",
+        amountGross: "10",
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
     await expect(listPayrollBonuses(B.ctx, est, week)).rejects.toThrow(PermissionDeniedError);
-    await expect(createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime", amountGross: "0" })).rejects.toThrow();
+    await expect(
+      createPayrollBonus(A.ctx, {
+        establishmentId: est,
+        employeeId: eva,
+        date: "2026-11-03",
+        label: "Prime",
+        amountGross: "0",
+      }),
+    ).rejects.toThrow();
   });
 });

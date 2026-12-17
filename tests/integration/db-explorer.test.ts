@@ -1,8 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { dbActivity, dbHealth, dbOverview, dbSources, dbTable, recordDbView, DbExplorerError } from "@/lib/services/db-explorer";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
+import {
+  dbActivity,
+  dbHealth,
+  dbOverview,
+  dbSources,
+  dbTable,
+  recordDbView,
+  DbExplorerError,
+} from "@/lib/services/platform/db-explorer";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 4 Base de données (v0.491, ADR-304) : Admin ALTAIR › Base de données, lecture seule, données personnelles masquées. Données fictives. */
@@ -14,11 +22,19 @@ beforeAll(async () => {
   admin = await makeTenant("Plateforme");
   client = await makeTenant("Bistrot");
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
-  const est = await createEstablishment(client.ctx, { companyId: (await createCompany(client.ctx, { legalName: "Bistrot SAS" })).id, name: "Bistrot Paris" });
-  await pool.query(`INSERT INTO employees (organization_id, establishment_id, team, registry_number, first_name, birth_name, last_name, email, phone, birth_date, iban_enc)
-    VALUES ($1, $2, 'Cuisine', 1, 'Camille', 'Fictive', 'Fictive', 'camille.fictive@test.local', '0611223344', '1990-01-01', 'chiffre')`, [client.org.id, est!.id]);
+  const est = await createEstablishment(client.ctx, {
+    companyId: (await createCompany(client.ctx, { legalName: "Bistrot SAS" })).id,
+    name: "Bistrot Paris",
+  });
+  await pool.query(
+    `INSERT INTO employees (organization_id, establishment_id, team, registry_number, first_name, birth_name, last_name, email, phone, birth_date, iban_enc)
+    VALUES ($1, $2, 'Cuisine', 1, 'Camille', 'Fictive', 'Fictive', 'camille.fictive@test.local', '0611223344', '1990-01-01', 'chiffre')`,
+    [client.org.id, est!.id],
+  );
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Admin ALTAIR › Base de données", () => {
   it("refuse tout autre compte que le super-administrateur", async () => {
@@ -48,7 +64,10 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(t.columns.find((c) => c.name === "first_name")!.cls).toBe("personnel");
     expect(t.columns.find((c) => c.name === "organization_id")!.link).toBe("organizations");
     expect(t.inLinks.length).toBeGreaterThan(3);
-    const views = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.db_view"), eq(schema.auditLog.entityId, "employees")));
+    const views = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "platform.db_view"), eq(schema.auditLog.entityId, "employees")));
     expect(views).toHaveLength(1);
     expect(views[0]!.organizationId).toBeNull();
     expect(await recordDbView(admin.userId, "employees")).toBe(false);
@@ -62,7 +81,9 @@ describe("Admin ALTAIR › Base de données", () => {
 
   it("santé : les règles de rangement sont toutes respectées sur une base neuve", async () => {
     const h = await dbHealth(admin.userId);
-    const bad = h.rules.filter((r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count);
+    const bad = h.rules.filter(
+      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count,
+    );
     expect(bad.map((r) => `${r.key}: ${r.examples.join(", ")}`)).toEqual([]);
     expect(h.personal).toBeGreaterThan(100);
   });
@@ -79,9 +100,11 @@ describe("Admin ALTAIR › Base de données", () => {
 
   it("la lecture se fait en transaction en lecture seule (aucune écriture possible)", async () => {
     // Même mécanisme que le service : la base refuse l'écriture.
-    await expect(db.transaction(async (tx) => {
-      await tx.execute(sql`SET TRANSACTION READ ONLY`);
-      await tx.insert(schema.platformSettings).values({} as never);
-    })).rejects.toThrow();
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET TRANSACTION READ ONLY`);
+        await tx.insert(schema.platformSettings).values({} as never);
+      }),
+    ).rejects.toThrow();
   });
 });

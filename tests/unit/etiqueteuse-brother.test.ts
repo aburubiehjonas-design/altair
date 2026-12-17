@@ -16,7 +16,9 @@ describe("lien d'impression signé (Smooth Print)", () => {
   it("une organisation ou une signature modifiée est refusée", () => {
     const t = createPrintToken({ org: "org-1", ids: [ID] }, now, env);
     const [body, sig] = t.split(".");
-    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body!, "base64url").toString()), org: "org-2" })).toString("base64url");
+    const forged = Buffer.from(
+      JSON.stringify({ ...JSON.parse(Buffer.from(body!, "base64url").toString()), org: "org-2" }),
+    ).toString("base64url");
     expect(readPrintToken(`${forged}.${sig}`, now, env)).toBeNull();
     expect(readPrintToken(t, now, { ALTAIR_ENCRYPTION_KEY: "cd".repeat(32) })).toBeNull();
     expect(readPrintToken("n'importe quoi", now, env)).toBeNull();
@@ -32,7 +34,11 @@ describe("lien Brother Smooth Print", () => {
     expect(brotherPaperId("102x152", "continu")).toBe("RollW102");
   });
   it("URL encodée (deux-points et barres obliques compris), une copie : les exemplaires sont des pages du PDF", () => {
-    const u = smoothPrintUrl("https://altair.example/api/haccp/etiquettes/brother/abc.def/etiquette.pdf", "62x100", "prdecoupe");
+    const u = smoothPrintUrl(
+      "https://altair.example/api/haccp/etiquettes/brother/abc.def/etiquette.pdf",
+      "62x100",
+      "prdecoupe",
+    );
     expect(u.startsWith("brotherwebprint://print?filename=https%3A%2F%2Faltair.example%2Fapi%2F")).toBe(true);
     const q = new URLSearchParams(u.split("?")[1]);
     expect(q.get("filename")).toBe("https://altair.example/api/haccp/etiquettes/brother/abc.def/etiquette.pdf");

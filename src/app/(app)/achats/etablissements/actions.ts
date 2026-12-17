@@ -2,8 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { quietAction } from "@/lib/actions/quiet";
 import { requirePage } from "@/lib/auth/session";
-import { setPreference } from "@/lib/services/notification-center";
-import { DIGEST_CATEGORY } from "@/lib/services/establishment-comparison";
+import { setPreference } from "@/lib/services/core/notification-center";
+import { DIGEST_CATEGORY } from "@/lib/services/account/establishment-comparison";
 
 /** Un bouton : recevoir ou non le résumé Achats du lundi par e-mail. */
 export async function toggleDigestAction(f: FormData) {

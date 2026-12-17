@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { StudioError, deleteVisual, duplicateVisual, saveVisual } from "@/lib/services/studio";
+import { StudioError, deleteVisual, duplicateVisual, saveVisual } from "@/lib/services/marketing/studio";
 import type { FormState } from "@/components/ui/action-form";
 
 export type StudioState = FormState;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ZodError)
+    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof StudioError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   if (e instanceof SyntaxError) return { status: "error", message: "Saisie illisible : rechargez la page." };
   console.error("[studio]", e);
@@ -26,11 +27,20 @@ export async function saveVisualAction(_p: FormState, f: FormData): Promise<Form
   let id: string;
   let created = false;
   try {
-    const p = JSON.parse(str(f, "payload")) as { id?: string | null; establishmentId: string; template: string; format: string; content: unknown; caption?: string | null };
-    const photo = str(f, "removePhoto") === "1" ? "remove" as const : await fileBytes(f, "photo");
+    const p = JSON.parse(str(f, "payload")) as {
+      id?: string | null;
+      establishmentId: string;
+      template: string;
+      format: string;
+      content: unknown;
+      caption?: string | null;
+    };
+    const photo = str(f, "removePhoto") === "1" ? ("remove" as const) : await fileBytes(f, "photo");
     created = !p.id;
     id = await saveVisual(s.ctx, { ...p, photo });
-  } catch (e) { return fail(e); }
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/studio", "layout");
   if (created) redirect(`/studio/${id}?ok=1`);
   return { status: "success", message: "Visuel enregistré." };
@@ -39,14 +49,22 @@ export async function saveVisualAction(_p: FormState, f: FormData): Promise<Form
 export async function duplicateVisualAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");
   let id: string;
-  try { id = await duplicateVisual(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    id = await duplicateVisual(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/studio", "layout");
   redirect(`/studio/${id}`);
 }
 
 export async function deleteVisualAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");
-  try { await deleteVisual(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  try {
+    await deleteVisual(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath("/studio", "layout");
   redirect("/studio");
 }

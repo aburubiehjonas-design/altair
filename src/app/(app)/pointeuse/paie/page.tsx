@@ -3,7 +3,7 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { payrollMonth } from "@/lib/services/payroll";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort } from "@/lib/team/planning";
 import { decimalHours } from "@/lib/team/payroll";
@@ -15,18 +15,39 @@ import { DeductionsCard } from "./deductions-card";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Préparation de la paie" };
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTHS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 const fr = (d: string) => d.split("-").reverse().join("/");
 const hh = (min: number) => (min ? decimalHours(min) : "—");
 
-export default async function PayrollPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PayrollPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("clock.manage");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const today = todayParis();
   const raw = typeof sp.m === "string" ? sp.m : "";
-  const defaultMonth = (() => { const d = new Date(`${today.slice(0, 7)}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - (Number(today.slice(8, 10)) <= 10 ? 1 : 0)); return d.toISOString().slice(0, 7); })();
+  const defaultMonth = (() => {
+    const d = new Date(`${today.slice(0, 7)}-01T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - (Number(today.slice(8, 10)) <= 10 ? 1 : 0));
+    return d.toISOString().slice(0, 7);
+  })();
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultMonth;
   const p = est ? await payrollMonth(s.ctx, est.id, month) : null;
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
@@ -34,67 +55,228 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
   return (
     <>
-      <PageHeader eyebrow="RH & Planning" title="Préparation de la paie"
+      <PageHeader
+        eyebrow="RH & Planning"
+        title="Préparation de la paie"
         description="Les éléments variables du mois à transmettre au cabinet de paie : heures travaillées, heures complémentaires et supplémentaires par tranche HCR, repas pris sur place, absences. Une aide à la saisie : le bulletin reste établi par le cabinet."
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
-              <div><label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
-                <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-btn border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+              <div>
+                <label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  Établissement
+                </label>
+                <select
+                  id="p-e"
+                  name="e"
+                  defaultValue={est?.id}
+                  className="h-10 rounded-btn border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs"
+                >
+                  {scope.establishments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-            <div><label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
-            <SubmitOnChange /><button type="submit" className="h-10 rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            <div>
+              <label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg/90">
+                Mois
+              </label>
+              <Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" />
+            </div>
+            <SubmitOnChange />
+            <button
+              type="submit"
+              className="h-10 rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              Afficher
+            </button>
           </form>
-        } />
-      {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (
+        }
+      />
+      {!est || !p ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <div className="space-y-4">
-          <p className="text-sm text-muted">{est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines dont le lundi tombe dans le mois).</p>
+          <p className="text-sm text-muted">
+            {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines
+            dont le lundi tombe dans le mois).
+          </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">
-              Chaque salarié est payé sur la base de son contrat : les heures sup affichées sont celles prévues au contrat (39 h : de la 36e à la 39e heure). L&apos;écart de chaque semaine va au compteur, dans <Link href={`/planning/bande-heures?e=${est.id}`} className="underline">Bande d&apos;heures</Link>.
+              Chaque salarié est payé sur la base de son contrat : les heures sup affichées sont celles prévues au
+              contrat (39 h : de la 36e à la 39e heure). L&apos;écart de chaque semaine va au compteur, dans{" "}
+              <Link href={`/planning/bande-heures?e=${est.id}`} className="underline">
+                Bande d&apos;heures
+              </Link>
+              .
             </Alert>
           )}
           {(planned > 0 || pending > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
-              {planned > 0 && <>{pluriel(planned, "journée comptée")} d&apos;après le planning faute de shift validé ou de pointage. </>}
-              {pending > 0 && <>{pluriel(pending, "pointage")} hors ligne à valider dans <Link href="/pointeuse" className="underline">Aujourd&apos;hui</Link> (non comptés).</>}
+              {planned > 0 && (
+                <>
+                  {pluriel(planned, "journée comptée")} d&apos;après le planning faute de shift validé ou de
+                  pointage.{" "}
+                </>
+              )}
+              {pending > 0 && (
+                <>
+                  {pluriel(pending, "pointage")} hors ligne à valider dans{" "}
+                  <Link href="/pointeuse" className="underline">
+                    Aujourd&apos;hui
+                  </Link>{" "}
+                  (non comptés).
+                </>
+              )}
             </Alert>
           )}
-          {!p.rows.length ? <EmptyState title="Aucune heure ce mois-ci">Rien n&apos;est planifié, validé ni pointé sur ces semaines.</EmptyState> : (
+          {!p.rows.length ? (
+            <EmptyState title="Aucune heure ce mois-ci">
+              Rien n&apos;est planifié, validé ni pointé sur ces semaines.
+            </EmptyState>
+          ) : (
             <Card data-payroll>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted">Heures en décimal (7,50 = 7 h 30). Source : shift validé, sinon pointage, sinon planning.</p>
+                <p className="text-xs text-muted">
+                  Heures en décimal (7,50 = 7 h 30). Source : shift validé, sinon pointage, sinon planning.
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  <a href={`/planning/export-mois?e=${est.id}&mois=${month}`} target="_blank" rel="noopener" className={buttonClass("primary", "sm")} data-payroll-month-pdf>Export PDF</a>
-                  <a href={`/planning/export-mois?e=${est.id}&mois=${month}&format=xlsx`} className={buttonClass("secondary", "sm")} data-payroll-month-xlsx>Export Excel</a>
-                  <a href={`/pointeuse/paie/export?e=${est.id}&m=${month}`} className={buttonClass("ghost", "sm")} data-payroll-export>CSV détaillé</a>
+                  <a
+                    href={`/planning/export-mois?e=${est.id}&mois=${month}`}
+                    target="_blank"
+                    rel="noopener"
+                    className={buttonClass("primary", "sm")}
+                    data-payroll-month-pdf
+                  >
+                    Export PDF
+                  </a>
+                  <a
+                    href={`/planning/export-mois?e=${est.id}&mois=${month}&format=xlsx`}
+                    className={buttonClass("secondary", "sm")}
+                    data-payroll-month-xlsx
+                  >
+                    Export Excel
+                  </a>
+                  <a
+                    href={`/pointeuse/paie/export?e=${est.id}&m=${month}`}
+                    className={buttonClass("ghost", "sm")}
+                    data-payroll-export
+                  >
+                    CSV détaillé
+                  </a>
                 </div>
               </div>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Salarié</th><th>Contrat</th><th className="!text-right">Travaillées</th><th className="!text-right">Complém. +10 %</th><th className="!text-right">Complém. +25 %</th><th className="!text-right">+10 %</th><th className="!text-right">+20 %</th><th className="!text-right">+50 %</th><th className="!text-right">Repas</th><th>Absences</th><th>Sources</th></tr></thead>
-                  <tbody>{p.rows.map((r) => (
-                    <tr key={r.employee.id} data-payroll-row={r.employee.name}>
-                      <td className="whitespace-nowrap"><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
-                      <td className="whitespace-nowrap text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
-                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-xs font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}{r.elsewhereHidden && <span className="block text-xs font-normal text-muted">+ heures dans un autre établissement (hors de votre périmètre)</span>}{r.elsewherePendingMin > 0 && <span className="block text-xs font-normal text-muted">{hh(r.elsewherePendingMin)} planifiées ailleurs, à valider</span>}</td>
-                      <td className="num text-right">{hh(r.split.comp10)}</td>
-                      <td className="num text-right">{hh(r.split.comp25)}</td>
-                      <td className="num text-right">{hh(r.split.ot10)}</td>
-                      <td className="num text-right">{hh(r.split.ot20)}</td>
-                      <td className="num text-right">{hh(r.split.ot50)}</td>
-                      <td className="num text-right">{r.meals || "—"}</td>
-                      <td className="text-xs">{Object.entries(r.absences).map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`).join(" · ") || "—"}</td>
-                      <td className="text-xs text-muted">{[r.days.validated && `${pluriel(r.days.validated, "validé")}`, r.days.clock && `${pluriel(r.days.clock, "pointé")}`, r.days.planned && <span key="p" className="text-warning">{pluriel(r.days.planned, "prévu")}</span>].filter(Boolean).map((x, i) => <span key={i} className="mr-1">{x}</span>)}{r.noShows ? <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span> : null}</td>
+                  <thead>
+                    <tr>
+                      <th>Salarié</th>
+                      <th>Contrat</th>
+                      <th className="!text-right">Travaillées</th>
+                      <th className="!text-right">Complém. +10 %</th>
+                      <th className="!text-right">Complém. +25 %</th>
+                      <th className="!text-right">+10 %</th>
+                      <th className="!text-right">+20 %</th>
+                      <th className="!text-right">+50 %</th>
+                      <th className="!text-right">Repas</th>
+                      <th>Absences</th>
+                      <th>Sources</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {p.rows.map((r) => (
+                      <tr key={r.employee.id} data-payroll-row={r.employee.name}>
+                        <td className="whitespace-nowrap">
+                          <span className="font-medium">{r.employee.name}</span>
+                          <span className="block text-xs text-muted">{r.employee.team}</span>
+                        </td>
+                        <td className="whitespace-nowrap text-xs">
+                          {r.contract ? (
+                            `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
+                          ) : (
+                            <span className="text-warning">Aucun contrat</span>
+                          )}
+                        </td>
+                        <td className="num text-right font-medium">
+                          {hh(r.workedMin)}
+                          {r.elsewhereMin > 0 && (
+                            <span className="block text-xs font-normal text-muted">
+                              + {hh(r.elsewhereMin)} ailleurs
+                            </span>
+                          )}
+                          {r.elsewhereHidden && (
+                            <span className="block text-xs font-normal text-muted">
+                              + heures dans un autre établissement (hors de votre périmètre)
+                            </span>
+                          )}
+                          {r.elsewherePendingMin > 0 && (
+                            <span className="block text-xs font-normal text-muted">
+                              {hh(r.elsewherePendingMin)} planifiées ailleurs, à valider
+                            </span>
+                          )}
+                        </td>
+                        <td className="num text-right">{hh(r.split.comp10)}</td>
+                        <td className="num text-right">{hh(r.split.comp25)}</td>
+                        <td className="num text-right">{hh(r.split.ot10)}</td>
+                        <td className="num text-right">{hh(r.split.ot20)}</td>
+                        <td className="num text-right">{hh(r.split.ot50)}</td>
+                        <td className="num text-right">{r.meals || "—"}</td>
+                        <td className="text-xs">
+                          {Object.entries(r.absences)
+                            .map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`)
+                            .join(" · ") || "—"}
+                        </td>
+                        <td className="text-xs text-muted">
+                          {[
+                            r.days.validated && `${pluriel(r.days.validated, "validé")}`,
+                            r.days.clock && `${pluriel(r.days.clock, "pointé")}`,
+                            r.days.planned && (
+                              <span key="p" className="text-warning">
+                                {pluriel(r.days.planned, "prévu")}
+                              </span>
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .map((x, i) => (
+                              <span key={i} className="mr-1">
+                                {x}
+                              </span>
+                            ))}
+                          {r.noShows ? (
+                            <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
-              <div className="mt-3 flex items-center gap-1.5 text-xs text-muted" data-ot-help>Majorations HCR <Hint rule="heures_sup" /></div>
-              <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Détails du calcul</summary><p className="mt-1">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p></details>
+              <div className="mt-3 flex items-center gap-1.5 text-xs text-muted" data-ot-help>
+                Majorations HCR <Hint rule="heures_sup" />
+              </div>
+              <details className="mt-1 text-xs text-muted">
+                <summary className="cursor-pointer">Détails du calcul</summary>
+                <p className="mt-1">
+                  Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel
+                  : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans
+                  plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures
+                  majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos
+                  compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.
+                </p>
+              </details>
             </Card>
           )}
-          {hasPermission(s.ctx, "team.sensitive") && <DeductionsCard ctx={s.ctx} establishmentId={est.id} month={month} employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))} />}
+          {hasPermission(s.ctx, "team.sensitive") && (
+            <DeductionsCard
+              ctx={s.ctx}
+              establishmentId={est.id}
+              month={month}
+              employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))}
+            />
+          )}
         </div>
       )}
     </>

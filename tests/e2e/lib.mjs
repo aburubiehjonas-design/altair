@@ -25,10 +25,14 @@ export async function setCentralPurchasing(on) {
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await sql.connect();
   try {
-    await sql.query("UPDATE users SET platform_purchasing = $1 WHERE email IN ('demo.direction@altair.local', 'demo.gerant@altair.local')", [on]);
-  } finally { await sql.end(); }
+    await sql.query(
+      "UPDATE users SET platform_purchasing = $1 WHERE email IN ('demo.direction@altair.local', 'demo.gerant@altair.local')",
+      [on],
+    );
+  } finally {
+    await sql.end();
+  }
 }
-
 
 /** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
 export async function setAccessParts(p, wanted) {
@@ -37,9 +41,17 @@ export async function setAccessParts(p, wanted) {
   await p.locator("input[name=parts][value=haccp]").first().waitFor();
   await p.waitForLoadState("networkidle");
   const all = await p.locator("input[name=parts]").evaluateAll((els) => els.map((e) => e.value));
-  const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
+  const ok = async () => {
+    for (const v of all)
+      if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false;
+    return true;
+  };
   for (let i = 0; i < 5 && !(await ok()); i++) {
-    for (const v of all) { const box = p.locator(`input[name=parts][value=${v}]`); if (wanted.includes(v)) await box.check(); else await box.uncheck(); }
+    for (const v of all) {
+      const box = p.locator(`input[name=parts][value=${v}]`);
+      if (wanted.includes(v)) await box.check();
+      else await box.uncheck();
+    }
     await p.waitForTimeout(200);
   }
   assert.equal(await ok(), true, `cases d'accès ${wanted.join("+")}`);
@@ -51,7 +63,10 @@ const NEEDS = { "05-inscription-appareils": ["03-achats-stocks"], "13-service-rh
 /** Modules à lancer pour `E2E_ONLY` (nom, préfixe ou morceau de nom, séparés par des virgules), dépendances comprises. */
 export function selectModules(all, only) {
   if (!only) return all;
-  const wanted = only.split(",").map((s) => s.trim()).filter(Boolean);
+  const wanted = only
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const picked = new Set(all.filter((m) => wanted.some((w) => m === w || m.startsWith(w) || m.includes(w))));
   for (const m of [...picked]) for (const dep of NEEDS[m] ?? []) picked.add(dep);
   return all.filter((m) => picked.has(m));
@@ -63,7 +78,10 @@ export function selectModules(all, only) {
  */
 export function acceptNextConfirm(page) {
   page.once("dialog", (d) => void d.accept().catch(() => {}));
-  page.locator("dialog[data-confirm-dialog] [data-confirm-ok]").click({ timeout: 20000 }).catch(() => {});
+  page
+    .locator("dialog[data-confirm-dialog] [data-confirm-ok]")
+    .click({ timeout: 20000 })
+    .catch(() => {});
 }
 
 /**
@@ -73,7 +91,13 @@ export function acceptNextConfirm(page) {
 export async function pickFilter(page, selector, option, urlPattern) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.selectOption(selector, option);
-  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  if (
+    await page.waitForURL(urlPattern, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    return;
   await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
   await page.waitForURL(urlPattern);
 }
@@ -82,7 +106,13 @@ export async function pickFilter(page, selector, option, urlPattern) {
 export async function fillFilter(page, selector, value, urlPattern) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.fill(selector, value);
-  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  if (
+    await page.waitForURL(urlPattern, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    return;
   await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
   await page.waitForURL(urlPattern);
 }

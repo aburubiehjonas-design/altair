@@ -1,19 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createCustomer } from "@/lib/services/customers";
-import { createEmployee } from "@/lib/services/team";
-import { createSupplier } from "@/lib/services/purchases";
-import { createLead } from "@/lib/services/commercial";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations";
-import { globalSearch, likePattern } from "@/lib/services/search";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCustomer } from "@/lib/services/reservations/customers";
+import { createEmployee } from "@/lib/services/team/team";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createLead } from "@/lib/services/marketing/commercial";
+import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { globalSearch, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string;
 const TODAY = "2026-11-29";
-const keys = async (ctx: Parameters<typeof globalSearch>[0], q: string) => (await globalSearch(ctx, q, TODAY)).groups.map((g) => g.key).sort();
+const keys = async (ctx: Parameters<typeof globalSearch>[0], q: string) =>
+  (await globalSearch(ctx, q, TODAY)).groups.map((g) => g.key).sort();
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -23,23 +24,52 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Phare" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "L'Annexe" })).id;
   await createCustomer(A.ctx, { lastName: "Marinier", firstName: "Lou" });
-  await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Iris", birthName: "Marinier", contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "13" } });
+  await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: "Iris",
+    birthName: "Marinier",
+    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "13" },
+  });
   await createSupplier(A.ctx, { name: "Marée Marinier" });
-  await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name: "Sel marin de Guérande", unit: "kg", category: "food" });
-  await db.insert(schema.recipes).values({ organizationId: A.org.id, name: "Bar mariné aux agrumes", createdBy: A.ctx.userId });
+  await db
+    .insert(schema.purchaseItems)
+    .values({ organizationId: A.org.id, name: "Sel marin de Guérande", unit: "kg", category: "food" });
+  await db
+    .insert(schema.recipes)
+    .values({ organizationId: A.org.id, name: "Bar mariné aux agrumes", createdBy: A.ctx.userId });
   await createDefaultServices(A.ctx, est2);
-  await createReservation(A.ctx, { establishmentId: est2, day: "2026-12-05", time: "20:00", covers: 4, name: "Marinier" });
+  await createReservation(A.ctx, {
+    establishmentId: est2,
+    day: "2026-12-05",
+    time: "20:00",
+    covers: 4,
+    name: "Marinier",
+  });
   await createLead(A.ctx, { establishmentId: est, title: "Séminaire équipe", contactName: "Paul Marinier" });
   await createCustomer(B.ctx, { lastName: "Marinier", firstName: "Secret" });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("recherche globale", () => {
   it("cherche dans toutes les familles accessibles, insensible à la casse", async () => {
-    expect(await keys(A.ctx, "MARIN")).toEqual(["clients", "commercial", "equipe", "fiches", "fournisseurs", "produits", "reservations"]);
+    expect(await keys(A.ctx, "MARIN")).toEqual([
+      "clients",
+      "commercial",
+      "equipe",
+      "fiches",
+      "fournisseurs",
+      "produits",
+      "reservations",
+    ]);
     const r = await globalSearch(A.ctx, "  marinier ", TODAY);
     expect(r.q).toBe("marinier");
-    expect(r.groups.find((g) => g.key === "reservations")!.items[0]).toMatchObject({ title: "Marinier", detail: "05/12/2026 à 20:00 · 4 couvert(s)" });
+    expect(r.groups.find((g) => g.key === "reservations")!.items[0]).toMatchObject({
+      title: "Marinier",
+      detail: "05/12/2026 à 20:00 · 4 couvert(s)",
+    });
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });
 
@@ -51,7 +81,14 @@ describe("recherche globale", () => {
 
   it("selon le rôle et le périmètre ; jamais une autre organisation", async () => {
     // Chef : pas de demandes commerciales ni de devis.
-    expect(await keys({ ...A.ctx, role: "chef" }, "marin")).toEqual(["clients", "equipe", "fiches", "fournisseurs", "produits", "reservations"]);
+    expect(await keys({ ...A.ctx, role: "chef" }, "marin")).toEqual([
+      "clients",
+      "equipe",
+      "fiches",
+      "fournisseurs",
+      "produits",
+      "reservations",
+    ]);
     // Responsable limité au premier établissement : la réservation de l'Annexe disparaît.
     expect(await keys({ ...A.ctx, role: "manager", establishmentIds: [est] }, "marin")).not.toContain("reservations");
     const other = await globalSearch(B.ctx, "marinier", TODAY);

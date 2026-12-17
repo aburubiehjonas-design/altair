@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { DirectoryError, PREFILL_LABELS, prefillEstablishmentFromSiret } from "@/lib/services/company-autofill";
+import { DirectoryError, PREFILL_LABELS, prefillEstablishmentFromSiret } from "@/lib/services/account/company-autofill";
 import type { FormState } from "@/components/ui/action-form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,12 +14,21 @@ export async function prefillFromSiretAction(_p: FormState, f: FormData): Promis
   if (!UUID.test(establishmentId)) return { status: "error", message: "Établissement inconnu." };
   try {
     const r = await prefillEstablishmentFromSiret(s.ctx, establishmentId, String(f.get("siret") ?? ""));
-    revalidatePath("/connect/comptes"); revalidatePath("/administration", "layout"); revalidatePath("/");
+    revalidatePath("/connect/comptes");
+    revalidatePath("/administration", "layout");
+    revalidatePath("/");
     const list = r.filled.map((k) => PREFILL_LABELS[k] ?? k);
     const closed = r.record.closed ? " Attention : l'annuaire indique cet établissement comme fermé." : "";
-    return { status: "success", message: (list.length ? `Rempli depuis l'annuaire : ${list.join(", ")}.` : "Fiche déjà complète : rien à remplacer.") + closed + (r.record.idcc ? " Convention collective à confirmer avec votre expert-comptable." : "") };
+    return {
+      status: "success",
+      message:
+        (list.length ? `Rempli depuis l'annuaire : ${list.join(", ")}.` : "Fiche déjà complète : rien à remplacer.") +
+        closed +
+        (r.record.idcc ? " Convention collective à confirmer avec votre expert-comptable." : ""),
+    };
   } catch (e) {
-    if (e instanceof DirectoryError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DirectoryError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[comptes]", e);
     return { status: "error", message: "Erreur technique : réessayez dans un instant." };
   }

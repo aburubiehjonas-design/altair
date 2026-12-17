@@ -7,9 +7,26 @@
 import { resolveFamily, similarFamily } from "./families";
 
 export const SUPPLIER_FAMILY_PRESETS = [
-  "Boucherie", "Volaille", "Charcuterie", "Poissons", "Marée", "Fruits et légumes", "Crèmerie", "Fromagerie", "Boulangerie",
-  "Épicerie", "Surgelés", "Boissons", "Vins et champagnes", "Spiritueux", "Bières", "Café et thé",
-  "Hygiène et entretien", "Emballages", "Matériel", "Divers",
+  "Boucherie",
+  "Volaille",
+  "Charcuterie",
+  "Poissons",
+  "Marée",
+  "Fruits et légumes",
+  "Crèmerie",
+  "Fromagerie",
+  "Boulangerie",
+  "Épicerie",
+  "Surgelés",
+  "Boissons",
+  "Vins et champagnes",
+  "Spiritueux",
+  "Bières",
+  "Café et thé",
+  "Hygiène et entretien",
+  "Emballages",
+  "Matériel",
+  "Divers",
 ] as const;
 
 /** Libellé d'un fournisseur sans famille, rangé en dernier. */
@@ -34,7 +51,13 @@ export function resolveSupplierFamily(input: string | null | undefined, options:
 /** Regroupe des fournisseurs par famille : familles par ordre alphabétique, « Sans famille » en dernier. */
 export function groupByFamily<T extends { family: string | null }>(rows: T[]): { family: string; rows: T[] }[] {
   const m = new Map<string, T[]>();
-  for (const r of rows) { const f = r.family?.trim() || NO_FAMILY; m.set(f, [...(m.get(f) ?? []), r]); }
-  return [...m].sort(([a], [b]) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr", { sensitivity: "base" })))
+  for (const r of rows) {
+    const f = r.family?.trim() || NO_FAMILY;
+    m.set(f, [...(m.get(f) ?? []), r]);
+  }
+  return [...m]
+    .sort(([a], [b]) =>
+      a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr", { sensitivity: "base" }),
+    )
     .map(([family, r]) => ({ family, rows: r }));
 }

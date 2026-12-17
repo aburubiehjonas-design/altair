@@ -5,25 +5,65 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchases";
+import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
 import {
-  HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, deleteEquipment, type EquipmentInput, type ReceptionInput,
-} from "@/lib/services/haccp";
+  HaccpError,
+  cancelReading,
+  cancelReceptionControl,
+  createReceptionControl,
+  recordTemperatures,
+  saveEquipment,
+  setEquipmentArchived,
+  deleteEquipment,
+  type EquipmentInput,
+  type ReceptionInput,
+} from "@/lib/services/haccp/haccp";
 import {
-  archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
-  saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
-} from "@/lib/services/haccp-routines";
-import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, traceItemByBarcode, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+  archiveChecklistTemplate,
+  archiveCleaning,
+  cancelChecklistRun,
+  cancelCleaningRecord,
+  cancelOilCheck,
+  createCleaningPreset,
+  recordCleaning,
+  recordOilCheck,
+  saveChecklistTemplate,
+  saveCleaningTask,
+  saveZone,
+  submitChecklist,
+  deleteCleaning,
+  moveCleaning,
+} from "@/lib/services/haccp/haccp-routines";
+import {
+  UNIDENTIFIED_TRACE_LABEL,
+  readTraceLabel,
+  traceItemByBarcode,
+  addTracePhotos,
+  cancelProductTemperature,
+  cancelTrace,
+  completeTrace,
+  removeTracePhoto,
+  finishProductTemperature,
+  recordTrace,
+  startProductTemperature,
+} from "@/lib/services/haccp/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
-import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings, saveWitnessSamples } from "@/lib/services/haccp-now";
+import {
+  markOpenToday,
+  saveClosedWeekdays,
+  saveHaccpDaySettings,
+  saveWitnessSamples,
+} from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 import { pluriel } from "@/lib/format/pluriel";
 
 function toError(e: unknown): FormState {
-  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError) return { status: "error", message: e.message };
+  if (e instanceof ZodError)
+    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError)
+    return { status: "error", message: e.message };
   console.error("[haccp]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -33,29 +73,60 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
  * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil
  * garde la tournée et la renvoie ; le serveur ne la compte jamais deux fois. `retry` : panne technique, l'appareil la garde.
  */
-export async function submitRoundAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {
+export async function submitRoundAction(
+  batch: OfflineBatch,
+): Promise<{ ok: boolean; retry: boolean; message: string }> {
   const s = await requirePage("haccp.record");
   try {
-    const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [] });
+    const r = await recordTemperatures(s.ctx, {
+      establishmentId: String(batch?.establishmentId ?? ""),
+      entries: Array.isArray(batch?.entries) ? batch.entries : [],
+    });
     revalidatePath("/haccp", "layout");
-    return { ok: true, retry: false, message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.` };
+    return {
+      ok: true,
+      retry: false,
+      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.`,
+    };
   } catch (e) {
     const f = toError(e);
-    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+    return {
+      ok: false,
+      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      message: f.message ?? "Envoi impossible.",
+    };
   }
 }
 
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
-export type OfflineBatch = { establishmentId: string; readAt: string; entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[] };
-export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {
+export type OfflineBatch = {
+  establishmentId: string;
+  readAt: string;
+  entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[];
+};
+export async function syncOfflineReadingsAction(
+  batch: OfflineBatch,
+): Promise<{ ok: boolean; retry: boolean; message: string }> {
   const s = await requirePage("haccp.record");
   try {
-    const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [], offline: { readAt: String(batch?.readAt ?? "") } });
+    const r = await recordTemperatures(s.ctx, {
+      establishmentId: String(batch?.establishmentId ?? ""),
+      entries: Array.isArray(batch?.entries) ? batch.entries : [],
+      offline: { readAt: String(batch?.readAt ?? "") },
+    });
     revalidatePath("/haccp", "layout");
-    return { ok: true, retry: false, message: r.count ? `${pluriel(r.count, "relevé saisi")} hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
+    return {
+      ok: true,
+      retry: false,
+      message: r.count ? `${pluriel(r.count, "relevé saisi")} hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus.",
+    };
   } catch (e) {
     const f = toError(e);
-    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+    return {
+      ok: false,
+      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      message: f.message ?? "Envoi impossible.",
+    };
   }
 }
 
@@ -63,27 +134,47 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ 
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
-export async function syncOfflineHaccpAction(item: OfflineAction): Promise<{ ok: boolean; retry: boolean; message: string }> {
+export async function syncOfflineHaccpAction(
+  item: OfflineAction,
+): Promise<{ ok: boolean; retry: boolean; message: string }> {
   const s = await requirePage("haccp.record");
   try {
     const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
     const p = item?.payload;
     if (p?.kind === "nettoyage") {
-      await recordCleaning(s.ctx, { establishmentId: String(item.establishmentId ?? ""), taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [], comment: String(p.comment ?? ""), offline });
+      await recordCleaning(s.ctx, {
+        establishmentId: String(item.establishmentId ?? ""),
+        taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
+        comment: String(p.comment ?? ""),
+        offline,
+      });
     } else if (p?.kind === "liste") {
-      await submitChecklist(s.ctx, { templateId: String(p.templateId ?? ""), answers: Array.isArray(p.answers) ? p.answers : [], comment: String(p.comment ?? ""), offline });
+      await submitChecklist(s.ctx, {
+        templateId: String(p.templateId ?? ""),
+        answers: Array.isArray(p.answers) ? p.answers : [],
+        comment: String(p.comment ?? ""),
+        offline,
+      });
     } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };
   } catch (e) {
     const f = toError(e);
-    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+    return {
+      ok: false,
+      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      message: f.message ?? "Envoi impossible.",
+    };
   }
 }
 
 export async function cancelReadingAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
-  try { await cancelReading(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
+  try {
+    await cancelReading(s.ctx, str(f, "id"), str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   return { status: "success", message: "Relevé annulé (il reste visible, barré, avec le motif)." };
 }
@@ -92,10 +183,20 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const input: EquipmentInput = {
-    establishmentId: str(f, "establishmentId"), name: str(f, "name"), kind: str(f, "kind") as EquipmentInput["kind"], location: str(f, "location"),
-    tempTracked: f.get("tempTracked") === "on", tempMin: str(f, "tempMin"), tempMax: str(f, "tempMax"), readingsPerDay: str(f, "readingsPerDay") || "2",
+    establishmentId: str(f, "establishmentId"),
+    name: str(f, "name"),
+    kind: str(f, "kind") as EquipmentInput["kind"],
+    location: str(f, "location"),
+    tempTracked: f.get("tempTracked") === "on",
+    tempMin: str(f, "tempMin"),
+    tempMax: str(f, "tempMax"),
+    readingsPerDay: str(f, "readingsPerDay") || "2",
   };
-  try { await saveEquipment(s.ctx, id, input); } catch (e) { return toError(e); }
+  try {
+    await saveEquipment(s.ctx, id, input);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
   return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
@@ -112,15 +213,26 @@ export async function archiveEquipmentAction(f: FormData): Promise<void> {
 export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
   let r: "deleted" | "archived";
-  try { r = await deleteEquipment(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try {
+    r = await deleteEquipment(s.ctx, str(f, "id"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
-  return { status: "success", message: r === "deleted" ? "Équipement supprimé." : "Équipement retiré ; ses relevés restent dans les registres." };
+  return {
+    status: "success",
+    message: r === "deleted" ? "Équipement supprimé." : "Équipement retiré ; ses relevés restent dans les registres.",
+  };
 }
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.record");
   let payload: ReceptionInput;
-  try { payload = JSON.parse(str(f, "payload")) as ReceptionInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
+  try {
+    payload = JSON.parse(str(f, "payload")) as ReceptionInput;
+  } catch {
+    return { status: "error", message: "Formulaire illisible : rechargez la page." };
+  }
   let id: string;
   const file = f.get("photo");
   const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
@@ -128,26 +240,40 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
     // « Ajouter un fournisseur » depuis la réception (v0.350) : avec le droit Achats, la fiche fournisseur est créée (ou retrouvée
     // par son nom) ; sans ce droit, le nom saisi est gardé sur le contrôle et proposé aux réceptions suivantes.
     const name = (payload.supplierName ?? "").trim();
-    if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage")) payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
+    if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage"))
+      payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
     id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id;
-  } catch (e) { return toError(e); }
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/receptions/${id}?ok=1`);
 }
 
 export async function cancelReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
-  try { await cancelReceptionControl(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
+  try {
+    await cancelReceptionControl(s.ctx, str(f, "id"), str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   return { status: "success", message: "Contrôle annulé (il reste visible avec le motif)." };
 }
 
 /* ──────────────── Étape 2 : nettoyage, listes de contrôle, huiles ──────────────── */
 
-async function run(perm: "haccp.record" | "haccp.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+async function run(
+  perm: "haccp.record" | "haccp.manage",
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+): Promise<FormState> {
   const s = await requirePage(perm);
   let message: string;
-  try { message = await fn(s.ctx); } catch (e) { return toError(e); }
+  try {
+    message = await fn(s.ctx);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   return { status: "success", message };
 }
@@ -160,19 +286,39 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
       const file = f.get(`p:${id}`);
       if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
     }
-    const n = await recordCleaning(ctx, { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") }, undefined, photos);
+    const n = await recordCleaning(
+      ctx,
+      { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") },
+      undefined,
+      photos,
+    );
     return `${pluriel(n, "poste nettoyé enregistré")}.`;
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelCleaningRecord(ctx, str(f, "id"), str(f, "reason")); return "Acte de nettoyage annulé (il reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => {
+    await cancelCleaningRecord(ctx, str(f, "id"), str(f, "reason"));
+    return "Acte de nettoyage annulé (il reste visible avec le motif).";
+  });
 }
 export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { const z = await saveZone(ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name") }); return `Zone « ${z.name} » enregistrée.`; });
+  return run("haccp.manage", async (ctx) => {
+    const z = await saveZone(ctx, str(f, "id") || null, {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+    });
+    return `Zone « ${z.name} » enregistrée.`;
+  });
 }
 export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => {
-    const t = await saveCleaningTask(ctx, str(f, "id") || null, { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method"), dueBy: str(f, "dueBy") });
+    const t = await saveCleaningTask(ctx, str(f, "id") || null, {
+      zoneId: str(f, "zoneId"),
+      name: str(f, "name"),
+      frequency: str(f, "frequency") as "jour",
+      method: str(f, "method"),
+      dueBy: str(f, "dueBy"),
+    });
     return `Poste « ${t.name} » enregistré.`;
   });
 }
@@ -189,8 +335,17 @@ export async function editCleaningAction(_p: FormState, f: FormData): Promise<Fo
   const est = str(f, "establishmentId");
   try {
     if (str(f, "kind") === "zone") await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
-    else await saveCleaningTask(s.ctx, str(f, "id"), { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method"), dueBy: str(f, "dueBy") });
-  } catch (e) { return toError(e); }
+    else
+      await saveCleaningTask(s.ctx, str(f, "id"), {
+        zoneId: str(f, "zoneId"),
+        name: str(f, "name"),
+        frequency: str(f, "frequency") as "jour",
+        method: str(f, "method"),
+        dueBy: str(f, "dueBy"),
+      });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/nettoyage/plan?e=${est}`);
 }
@@ -198,25 +353,41 @@ export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<
   return run("haccp.manage", async (ctx) => {
     const kind = str(f, "kind") === "zone" ? "zone" : "task";
     const r = await deleteCleaning(ctx, kind, str(f, "id"));
-    return r === "deleted" ? (kind === "zone" ? "Zone supprimée." : "Poste supprimé.") : "Retiré du plan ; les passages restent au registre.";
+    return r === "deleted"
+      ? kind === "zone"
+        ? "Zone supprimée."
+        : "Poste supprimé."
+      : "Retiré du plan ; les passages restent au registre.";
   });
 }
 export async function moveCleaningAction(f: FormData): Promise<void> {
   return quietAction("moveCleaningAction", async () => {
     const s = await requirePage("haccp.manage");
-    await moveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), str(f, "dir") === "up" ? "up" : "down");
+    await moveCleaning(
+      s.ctx,
+      str(f, "kind") === "zone" ? "zone" : "task",
+      str(f, "id"),
+      str(f, "dir") === "up" ? "up" : "down",
+    );
     revalidatePath("/haccp", "layout");
   });
 }
 export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await createCleaningPreset(ctx, str(f, "establishmentId")); return "Plan de nettoyage type créé : adaptez les zones, postes et produits."; });
+  return run("haccp.manage", async (ctx) => {
+    await createCleaningPreset(ctx, str(f, "establishmentId"));
+    return "Plan de nettoyage type créé : adaptez les zones, postes et produits.";
+  });
 }
 
 export async function submitChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.record");
   const n = Number(str(f, "count"));
-  const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({ answer: str(f, `r:${i}`) as "oui", comment: str(f, `c:${i}`) }));
-  if (answers.some((a) => !a.answer)) return { status: "error", message: "Répondez à chaque point (Oui, Non ou Non évalué)." };
+  const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({
+    answer: str(f, `r:${i}`) as "oui",
+    comment: str(f, `c:${i}`),
+  }));
+  if (answers.some((a) => !a.answer))
+    return { status: "error", message: "Répondez à chaque point (Oui, Non ou Non évalué)." };
   let id: string;
   try {
     const photos: Record<number, Uint8Array> = {};
@@ -224,24 +395,49 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
       const file = f.get(`p:${i}`);
       if (file instanceof File && file.size > 0) photos[i] = new Uint8Array(await file.arrayBuffer());
     }
-    id = (await submitChecklist(s.ctx, { templateId: str(f, "templateId"), answers, comment: str(f, "comment") }, undefined, photos)).id;
-  } catch (e) { return toError(e); }
+    id = (
+      await submitChecklist(
+        s.ctx,
+        { templateId: str(f, "templateId"), answers, comment: str(f, "comment") },
+        undefined,
+        photos,
+      )
+    ).id;
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");
   redirect(`/haccp/checklists/resultats/${id}?ok=1`);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason")); return "Liste de contrôle annulée (elle reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => {
+    await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason"));
+    return "Liste de contrôle annulée (elle reste visible avec le motif).";
+  });
 }
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
   // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
-  const lines = str(f, "items").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = str(f, "items")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
   const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
-  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items, dueBy: str(f, "dueBy"), photoItems }); } catch (e) { return toError(e); }
+  try {
+    await saveChecklistTemplate(s.ctx, id, {
+      establishmentId: est,
+      name: str(f, "name"),
+      items,
+      dueBy: str(f, "dueBy"),
+      photoItems,
+    });
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/checklists?e=${est}`);
 }
@@ -255,13 +451,23 @@ export async function archiveChecklistTemplateAction(f: FormData): Promise<void>
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
-    const r = await recordOilCheck(ctx, { establishmentId: str(f, "establishmentId"), equipmentId: str(f, "equipmentId"), kind: str(f, "kind") as "controle",
-      temperature: str(f, "temperature"), polarPct: str(f, "polarPct"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
+    const r = await recordOilCheck(ctx, {
+      establishmentId: str(f, "establishmentId"),
+      equipmentId: str(f, "equipmentId"),
+      kind: str(f, "kind") as "controle",
+      temperature: str(f, "temperature"),
+      polarPct: str(f, "polarPct"),
+      correctiveAction: str(f, "correctiveAction"),
+      comment: str(f, "comment"),
+    });
     return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
   });
 }
 export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelOilCheck(ctx, str(f, "id"), str(f, "reason")); return "Contrôle d'huile annulé (il reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => {
+    await cancelOilCheck(ctx, str(f, "id"), str(f, "reason"));
+    return "Contrôle d'huile annulé (il reste visible avec le motif).";
+  });
 }
 
 /* ── Traçabilité et températures produit ── */
@@ -269,21 +475,44 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
     const photo = await photosOf(f);
-    await recordTrace(ctx, {
-      establishmentId: str(f, "establishmentId"), productLabel: str(f, "productLabel"), brand: str(f, "brand"), supplierName: str(f, "supplierName"), weight: str(f, "weight"),
-      dlc: str(f, "dlc"), usage: str(f, "usage") as "reception", lotNumber: str(f, "lotNumber"), allergens: f.getAll("allergen").map(String) as never[],
-      productionName: str(f, "productionName"), comment: str(f, "comment"),
-    }, photo);
-    return photo.length > 1 ? `Étiquette enregistrée avec ${photo.length} photos.` : photo.length ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
+    await recordTrace(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        productLabel: str(f, "productLabel"),
+        brand: str(f, "brand"),
+        supplierName: str(f, "supplierName"),
+        weight: str(f, "weight"),
+        dlc: str(f, "dlc"),
+        usage: str(f, "usage") as "reception",
+        lotNumber: str(f, "lotNumber"),
+        allergens: f.getAll("allergen").map(String) as never[],
+        productionName: str(f, "productionName"),
+        comment: str(f, "comment"),
+      },
+      photo,
+    );
+    return photo.length > 1
+      ? `Étiquette enregistrée avec ${photo.length} photos.`
+      : photo.length
+        ? "Étiquette enregistrée avec sa photo."
+        : "Étiquette enregistrée (sans photo).";
   });
 }
 /** H-11 : lot et DLC lus sur les photos de l'étiquette, pour pré-remplir le formulaire (rien n'est enregistré). */
-export async function readTraceLabelAction(f: FormData): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
+export async function readTraceLabelAction(
+  f: FormData,
+): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
   const s = await requirePage("haccp.record");
   try {
-    return await readTraceLabel(s.ctx, { photos: await photosOf(f), photoIds: f.getAll("photoId").map(String) }, todayParis());
+    return await readTraceLabel(
+      s.ctx,
+      { photos: await photosOf(f), photoIds: f.getAll("photoId").map(String) },
+      todayParis(),
+    );
   } catch (e) {
-    if (!(e instanceof HaccpError || e instanceof PermissionDeniedError)) console.error("[haccp] lecture d'étiquette", e);
+    if (!(e instanceof HaccpError || e instanceof PermissionDeniedError))
+      console.error("[haccp] lecture d'étiquette", e);
     return { lot: null, dlc: null, dateKind: null };
   }
 }
@@ -292,7 +521,12 @@ export async function traceItemByBarcodeAction(code: string): Promise<{ name: st
   const s = await requirePage("haccp.record");
   const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
   if (r.error) return { name: null, message: r.error };
-  return r.name ? { name: r.name, message: `${r.name} : vérifiez et complétez.` } : { name: null, message: `Code ${r.code} inconnu : écrivez le nom du produit (ajoutez le code sur la fiche du produit pour la prochaine fois).` };
+  return r.name
+    ? { name: r.name, message: `${r.name} : vérifiez et complétez.` }
+    : {
+        name: null,
+        message: `Code ${r.code} inconnu : écrivez le nom du produit (ajoutez le code sur la fiche du produit pour la prochaine fois).`,
+      };
 }
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
@@ -320,7 +554,15 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
     const file = f.get("photo");
     if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
-    await recordTrace(ctx, { establishmentId: str(f, "establishmentId"), productLabel: UNIDENTIFIED_TRACE_LABEL, usage: str(f, "usage") as "reception" }, new Uint8Array(await file.arrayBuffer()));
+    await recordTrace(
+      ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        productLabel: UNIDENTIFIED_TRACE_LABEL,
+        usage: str(f, "usage") as "reception",
+      },
+      new Uint8Array(await file.arrayBuffer()),
+    );
     return "Étiquette enregistrée.";
   });
 }
@@ -328,28 +570,51 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
 export async function completeTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
     await completeTrace(ctx, str(f, "completeId"), {
-      productLabel: str(f, "productLabel"), brand: str(f, "brand"), supplierName: str(f, "supplierName"), weight: str(f, "weight"),
-      dlc: str(f, "dlc"), usage: str(f, "usage") as "reception", lotNumber: str(f, "lotNumber"), allergens: f.getAll("allergen").map(String) as never[],
-      productionName: str(f, "productionName"), comment: str(f, "comment"),
+      productLabel: str(f, "productLabel"),
+      brand: str(f, "brand"),
+      supplierName: str(f, "supplierName"),
+      weight: str(f, "weight"),
+      dlc: str(f, "dlc"),
+      usage: str(f, "usage") as "reception",
+      lotNumber: str(f, "lotNumber"),
+      allergens: f.getAll("allergen").map(String) as never[],
+      productionName: str(f, "productionName"),
+      comment: str(f, "comment"),
     });
     return "Étiquette complétée.";
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelTrace(ctx, str(f, "id"), str(f, "reason")); return "Enregistrement annulé (il reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => {
+    await cancelTrace(ctx, str(f, "id"), str(f, "reason"));
+    return "Enregistrement annulé (il reste visible avec le motif).";
+  });
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
-    const r = await startProductTemperature(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "refroidissement", productLabel: str(f, "productLabel"),
-      temperature: str(f, "temperature"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
-    if (r.status === "en_cours") return `${productTempKindLabel(r.kind)} démarré : prenez la température de fin dans « En cours ».`;
+    const r = await startProductTemperature(ctx, {
+      establishmentId: str(f, "establishmentId"),
+      kind: str(f, "kind") as "refroidissement",
+      productLabel: str(f, "productLabel"),
+      temperature: str(f, "temperature"),
+      correctiveAction: str(f, "correctiveAction"),
+      comment: str(f, "comment"),
+    });
+    if (r.status === "en_cours")
+      return `${productTempKindLabel(r.kind)} démarré : prenez la température de fin dans « En cours ».`;
     return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
   });
 }
 export async function finishProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
-  const id = str(f, "id"), e = str(f, "e");
+  const id = str(f, "id"),
+    e = str(f, "e");
   const r = await run("haccp.record", async (ctx) => {
-    await finishProductTemperature(ctx, { id, temperature: str(f, "temperature"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
+    await finishProductTemperature(ctx, {
+      id,
+      temperature: str(f, "temperature"),
+      correctiveAction: str(f, "correctiveAction"),
+      comment: str(f, "comment"),
+    });
     return "ok";
   });
   if (r.status !== "success") return r;
@@ -357,14 +622,22 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
   redirect(`/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
 }
 export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelProductTemperature(ctx, str(f, "id"), str(f, "reason")); return "Contrôle annulé (il reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => {
+    await cancelProductTemperature(ctx, str(f, "id"), str(f, "reason"));
+    return "Contrôle annulé (il reste visible avec le motif).";
+  });
 }
 
 /** Heures des tournées de relevés et rappel des tâches en retard (v0.383, « À faire maintenant »). */
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => {
     const alert = str(f, "alertAfterMinutes");
-    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert), ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}) });
+    await saveHaccpDaySettings(ctx, {
+      establishmentId: str(f, "establishmentId"),
+      readingTimes: f.getAll("readingTime").map(String),
+      alertAfterMinutes: alert === "off" ? null : Number(alert),
+      ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}),
+    });
     return "Enregistré.";
   });
 }

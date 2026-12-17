@@ -1,15 +1,35 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSession, getSession } from "@/lib/services/auth";
-import { PlatformAccessError, PlatformActionError, listPlatformOrganizations, suspendOrganization, reactivateOrganization } from "@/lib/services/platform";
-import { clientDeletionPreview, deleteClient, endAssistance, getPlatformClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
+import { createSession, getSession } from "@/lib/services/core/auth";
+import {
+  PlatformAccessError,
+  PlatformActionError,
+  listPlatformOrganizations,
+  suspendOrganization,
+  reactivateOrganization,
+} from "@/lib/services/platform/platform";
+import {
+  clientDeletionPreview,
+  deleteClient,
+  endAssistance,
+  getPlatformClient,
+  renameClient,
+  startAssistance,
+} from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.9", userAgent: "vitest" };
-const auditCount = async (orgId: string) => Number(((await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id = ${orgId}`)).rows[0] as { n: number }).n);
+const auditCount = async (orgId: string) =>
+  Number(
+    (
+      (await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id = ${orgId}`)).rows[0] as {
+        n: number;
+      }
+    ).n,
+  );
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let R: Awaited<ReturnType<typeof makeTenant>>;
 
@@ -20,13 +40,17 @@ beforeAll(async () => {
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
   R = await makeTenant("Bistrot");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("espace administrateur : fiche client", () => {
   it("réservée à l'administrateur ALTAIR", async () => {
     await expect(getPlatformClient(R.userId, A.org.id)).rejects.toBeInstanceOf(PlatformAccessError);
     await expect(startAssistance(R.userId, A.org.id, META)).rejects.toBeInstanceOf(PlatformAccessError);
-    await expect(deleteClient(R.userId, { organizationId: A.org.id, confirmName: "TEST" })).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(deleteClient(R.userId, { organizationId: A.org.id, confirmName: "TEST" })).rejects.toBeInstanceOf(
+      PlatformAccessError,
+    );
   });
 
   it("montre sociétés, établissements et comptes", async () => {
@@ -39,13 +63,25 @@ describe("espace administrateur : fiche client", () => {
 
 describe("renommer un client", () => {
   it("la société de l'administrateur devient « ALTAIR », journalisé ; refusé hors administrateur et nom trop court", async () => {
-    await expect(renameClient(R.userId, { organizationId: A.org.id, name: "ALTAIR" })).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(renameClient(R.userId, { organizationId: A.org.id, name: "ALTAIR" })).rejects.toBeInstanceOf(
+      PlatformAccessError,
+    );
     await expect(renameClient(A.userId, { organizationId: A.org.id, name: " A " })).rejects.toThrow(/entre 2 et 80/);
-    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "  ALTAIR " }, META)).toEqual({ changed: true });
-    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "ALTAIR" }, META)).toEqual({ changed: false });
-    const [o] = await db.select({ name: schema.organizations.name, slug: schema.organizations.slug }).from(schema.organizations).where(eq(schema.organizations.id, A.org.id));
+    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "  ALTAIR " }, META)).toEqual({
+      changed: true,
+    });
+    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "ALTAIR" }, META)).toEqual({
+      changed: false,
+    });
+    const [o] = await db
+      .select({ name: schema.organizations.name, slug: schema.organizations.slug })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, A.org.id));
     expect(o).toEqual({ name: "ALTAIR", slug: A.org.slug });
-    const log = await db.select({ before: schema.auditLog.before, after: schema.auditLog.after }).from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "platform.client_rename")));
+    const log = await db
+      .select({ before: schema.auditLog.before, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "platform.client_rename")));
     expect(log).toEqual([{ before: { name: "TEST" }, after: { name: "ALTAIR" } }]);
   });
 });
@@ -59,16 +95,25 @@ describe("assistance : se connecter sur le compte d'un client", () => {
     expect(row?.user.id).toBe(R.userId);
     expect(row?.session).toMatchObject({ organizationId: R.org.id, impersonatorUserId: A.userId });
     // Aucune connexion enregistrée pour le client.
-    const [u] = await db.select({ last: schema.users.lastLoginAt }).from(schema.users).where(eq(schema.users.id, R.userId));
+    const [u] = await db
+      .select({ last: schema.users.lastLoginAt })
+      .from(schema.users)
+      .where(eq(schema.users.id, R.userId));
     expect(u?.last).toBeNull();
     expect(await endAssistance(s.token, META)).toBe(A.userId);
     expect(await getSession(s.token)).toBeNull();
-    const log = await db.select({ action: schema.auditLog.action, userId: schema.auditLog.userId, source: schema.auditLog.source }).from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, R.org.id), sql`${schema.auditLog.action} LIKE 'platform.assistance_%'`));
-    expect(log).toEqual(expect.arrayContaining([
-      { action: "platform.assistance_start", userId: A.userId, source: "assistance" },
-      { action: "platform.assistance_end", userId: A.userId, source: "assistance" },
-    ]));
+    const log = await db
+      .select({ action: schema.auditLog.action, userId: schema.auditLog.userId, source: schema.auditLog.source })
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, R.org.id), sql`${schema.auditLog.action} LIKE 'platform.assistance_%'`),
+      );
+    expect(log).toEqual(
+      expect.arrayContaining([
+        { action: "platform.assistance_start", userId: A.userId, source: "assistance" },
+        { action: "platform.assistance_end", userId: A.userId, source: "assistance" },
+      ]),
+    );
   });
 
   it("une session ordinaire n'est pas une assistance", async () => {
@@ -90,7 +135,9 @@ describe("suppression définitive d'un client", () => {
   it("refusée pour l'organisation de test et sans le nom exact", async () => {
     expect((await clientDeletionPreview(A.userId, A.org.id)).blocker).toMatch(/test/);
     await expect(deleteClient(A.userId, { organizationId: A.org.id, confirmName: "ALTAIR" })).rejects.toThrow(/test/);
-    await expect(deleteClient(A.userId, { organizationId: R.org.id, confirmName: "Autre" })).rejects.toThrow(/ne correspond pas/);
+    await expect(deleteClient(A.userId, { organizationId: R.org.id, confirmName: "Autre" })).rejects.toThrow(
+      /ne correspond pas/,
+    );
   });
 
   it("efface toutes les données d'un client complet, garde le journal, anonymise ses comptes", async () => {
@@ -105,10 +152,22 @@ describe("suppression définitive d'un client", () => {
     expect(r.accountsAnonymized).toBe(1);
 
     // Plus aucune ligne de l'organisation, hors journal d'audit et la ligne de l'organisation elle-même.
-    const tables = (await db.execute<{ table_name: string }>(sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organization_id' AND table_name NOT IN ('audit_log')`)).rows;
+    const tables = (
+      await db.execute<{ table_name: string }>(
+        sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organization_id' AND table_name NOT IN ('audit_log')`,
+      )
+    ).rows;
     const left: string[] = [];
     for (const t of tables) {
-      const n = Number(((await db.execute(sql.raw(`SELECT count(*)::int AS n FROM "${t.table_name}" WHERE organization_id = '${C.org.id}'`))).rows[0] as { n: number }).n);
+      const n = Number(
+        (
+          (
+            await db.execute(
+              sql.raw(`SELECT count(*)::int AS n FROM "${t.table_name}" WHERE organization_id = '${C.org.id}'`),
+            )
+          ).rows[0] as { n: number }
+        ).n,
+      );
       if (n) left.push(`${t.table_name}: ${n}`);
     }
     expect(left).toEqual([]);
@@ -133,7 +192,10 @@ describe("suppression définitive d'un client", () => {
     await db.insert(schema.memberships).values({ userId: R.userId, organizationId: D.org.id, role: "manager" });
     const r = await deleteClient(A.userId, { organizationId: D.org.id, confirmName: "Cave" }, META);
     expect(r.accountsAnonymized).toBe(1);
-    const [u] = await db.select({ name: schema.users.displayName, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, R.userId));
+    const [u] = await db
+      .select({ name: schema.users.displayName, disabledAt: schema.users.disabledAt })
+      .from(schema.users)
+      .where(eq(schema.users.id, R.userId));
     expect(u).toEqual({ name: "Bistrot", disabledAt: null });
   });
 });

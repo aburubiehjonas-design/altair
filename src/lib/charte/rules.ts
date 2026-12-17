@@ -9,8 +9,11 @@ import type { StudioFont } from "@/lib/studio/rules";
 
 export type BrandKit = {
   configured: boolean;
-  background: string; primary: string; text: string;
-  posterFont: PosterFont; posterFontTitre: PosterFont | null;
+  background: string;
+  primary: string;
+  text: string;
+  posterFont: PosterFont;
+  posterFontTitre: PosterFont | null;
   hasLogo: boolean;
 };
 

@@ -4,8 +4,24 @@ import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { COURSES, DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT, getRecipe, recipeVersionHistory } from "@/lib/services/stock";
-import { D, Money, PORTION_UNIT, grossQuantity, formatEUR, formatQuantity, formatUnitPrice, formatVatRate, suggestedPrice } from "@/lib/finance";
+import {
+  COURSES,
+  DEFAULT_TARGET_MARGIN_PCT,
+  FOOD_COST_ALERT_PCT,
+  getRecipe,
+  recipeVersionHistory,
+} from "@/lib/services/purchasing/stock";
+import {
+  D,
+  Money,
+  PORTION_UNIT,
+  grossQuantity,
+  formatEUR,
+  formatQuantity,
+  formatUnitPrice,
+  formatVatRate,
+  suggestedPrice,
+} from "@/lib/finance";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
@@ -13,9 +29,9 @@ import { ModuleHeader } from "@/components/purchasing/module-header";
 import { RecipeForm } from "../recipe-form";
 import { frDecimal, recipeFormOptions, recipeInitial } from "../recipe-data";
 import { archiveRecipeAction, duplicateRecipeAction } from "../../stocks/actions";
-import { recipePhotos } from "@/lib/services/media";
+import { recipePhotos } from "@/lib/services/marketing/media";
 import { RecipePhoto } from "../recipe-photo";
-import { listRecipeCategories } from "@/lib/services/recipe-categories";
+import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { effectiveRecipeCategory } from "@/lib/recipes/categories";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -24,7 +40,13 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
 const unitLabel = (u: string, q: string) => (u === PORTION_UNIT ? (new D(q).gt(1) ? "portions" : "portion") : u);
 
-export default async function RecipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function RecipePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("recipes.view");
   const { id } = await params;
   const sp = await searchParams;
@@ -32,49 +54,123 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
-  const [opts, versions, photos, categories] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id), recipePhotos(s.ctx, [r.id]), listRecipeCategories(s.ctx)]);
+  const [opts, versions, photos, categories] = await Promise.all([
+    canManage ? recipeFormOptions(s.ctx) : null,
+    recipeVersionHistory(s.ctx, r.id),
+    recipePhotos(s.ctx, [r.id]),
+    listRecipeCategories(s.ctx),
+  ]);
   const category = effectiveRecipeCategory(r, categories).category;
   const photoId = photos.get(r.id) ?? null;
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
   const suggestion = cost.costPerPortion ? suggestedPrice(cost.costPerPortion, margin, r.vatRate) : null;
   const grossMargin = cost.foodCostPct ? new D(100).minus(cost.foodCostPct) : null;
   // A-07 (audit Achats 14/12) : la fiche se lit d'abord ; la modification a sa propre page (?modifier=1).
-  if (canManage && opts && (sp.modifier === "1" || sp.copie === "1")) return (
-    <>
-      <ModuleHeader title={`Modifier : ${r.name}`} back={`/menus/${r.id}`} />
-      {sp.copie === "1" && <div className="mb-4"><Alert tone="success" title="Copie créée.">Renommez-la et ajustez-la ci-dessous.</Alert></div>}
-      <div className="space-y-6">
-        <Card>
-          <CardTitle hint="Rangée aussi dans la médiathèque">Photo du plat</CardTitle>
-          <RecipePhoto recipeId={r.id} name={r.name} photoUrl={photoId ? `/media/${photoId}` : null} canManage={canManage} />
-        </Card>
-        <Card>
-          <CardTitle action={
-            <form action={archiveRecipeAction}>
-              <input type="hidden" name="id" value={r.id} /><input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
-              <Button type="submit" variant="secondary" size="sm">{r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}</Button>
-            </form>
-          }>Composition et prix</CardTitle>
-          <RecipeForm {...opts} initial={recipeInitial(data)} />
-        </Card>
-      </div>
-    </>
-  );
+  if (canManage && opts && (sp.modifier === "1" || sp.copie === "1"))
+    return (
+      <>
+        <ModuleHeader title={`Modifier : ${r.name}`} back={`/menus/${r.id}`} />
+        {sp.copie === "1" && (
+          <div className="mb-4">
+            <Alert tone="success" title="Copie créée.">
+              Renommez-la et ajustez-la ci-dessous.
+            </Alert>
+          </div>
+        )}
+        <div className="space-y-6">
+          <Card>
+            <CardTitle hint="Rangée aussi dans la médiathèque">Photo du plat</CardTitle>
+            <RecipePhoto
+              recipeId={r.id}
+              name={r.name}
+              photoUrl={photoId ? `/media/${photoId}` : null}
+              canManage={canManage}
+            />
+          </Card>
+          <Card>
+            <CardTitle
+              action={
+                <form action={archiveRecipeAction}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
+                  <Button type="submit" variant="secondary" size="sm">
+                    {r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}
+                  </Button>
+                </form>
+              }
+            >
+              Composition et prix
+            </CardTitle>
+            <RecipeForm {...opts} initial={recipeInitial(data)} />
+          </Card>
+        </div>
+      </>
+    );
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Menus" title={r.name}
+      <PageHeader
+        eyebrow="ALTAIR Menus"
+        title={r.name}
         description={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
-        actions={<div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 print:hidden" data-recipe-actions>
-          {canManage && opts && <Link href={`/menus/${r.id}?modifier=1`} className={buttonClass("primary", "sm")} data-recipe-edit><Pencil className="h-4 w-4" /> Modifier</Link>}
-          <Link href={`/menus/${r.id}/fabrication`} className={buttonClass("secondary", "sm")}><ChefHat className="h-4 w-4" /> Fiche de fabrication</Link>
-          {hasPermission(s.ctx, "stock.manage") && r.course !== "preparation" && <Link href={`/menus/repas-personnel?fiche=${r.id}`} className={buttonClass("secondary", "sm")}><UtensilsCrossed className="h-4 w-4" /> Repas du personnel</Link>}
-          <PrintButton />
-          {canManage && <form action={duplicateRecipeAction}><input type="hidden" name="id" value={r.id} /><Button type="submit" variant="secondary" size="sm"><Copy className="h-4 w-4" /> Dupliquer</Button></form>}
-        </div>} />
-      {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche technique créée." /></div>}
-      {sp.photo === "erreur" && <div className="mb-4"><Alert tone="warning" title="La photo du plat n'a pas été enregistrée.">Ajoutez-la à nouveau ci-dessous (JPEG, PNG ou WebP).</Alert></div>}
-      {sp.enregistree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche technique enregistrée." /></div>}
-      {(cost.cycle || cost.tooDeep) && <div className="mb-4"><Alert tone="danger" title={cost.cycle ? "Cette fiche s'utilise elle-même via une préparation" : "Trop de niveaux de préparations"}>Le coût ne peut pas être calculé : retirez la préparation en cause.</Alert></div>}
+        actions={
+          <div
+            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 print:hidden"
+            data-recipe-actions
+          >
+            {canManage && opts && (
+              <Link href={`/menus/${r.id}?modifier=1`} className={buttonClass("primary", "sm")} data-recipe-edit>
+                <Pencil className="h-4 w-4" /> Modifier
+              </Link>
+            )}
+            <Link href={`/menus/${r.id}/fabrication`} className={buttonClass("secondary", "sm")}>
+              <ChefHat className="h-4 w-4" /> Fiche de fabrication
+            </Link>
+            {hasPermission(s.ctx, "stock.manage") && r.course !== "preparation" && (
+              <Link href={`/menus/repas-personnel?fiche=${r.id}`} className={buttonClass("secondary", "sm")}>
+                <UtensilsCrossed className="h-4 w-4" /> Repas du personnel
+              </Link>
+            )}
+            <PrintButton />
+            {canManage && (
+              <form action={duplicateRecipeAction}>
+                <input type="hidden" name="id" value={r.id} />
+                <Button type="submit" variant="secondary" size="sm">
+                  <Copy className="h-4 w-4" /> Dupliquer
+                </Button>
+              </form>
+            )}
+          </div>
+        }
+      />
+      {sp.cree === "1" && (
+        <div className="mb-4">
+          <Alert tone="success" title="Fiche technique créée." />
+        </div>
+      )}
+      {sp.photo === "erreur" && (
+        <div className="mb-4">
+          <Alert tone="warning" title="La photo du plat n'a pas été enregistrée.">
+            Ajoutez-la à nouveau ci-dessous (JPEG, PNG ou WebP).
+          </Alert>
+        </div>
+      )}
+      {sp.enregistree === "1" && (
+        <div className="mb-4">
+          <Alert tone="success" title="Fiche technique enregistrée." />
+        </div>
+      )}
+      {(cost.cycle || cost.tooDeep) && (
+        <div className="mb-4">
+          <Alert
+            tone="danger"
+            title={
+              cost.cycle ? "Cette fiche s'utilise elle-même via une préparation" : "Trop de niveaux de préparations"
+            }
+          >
+            Le coût ne peut pas être calculé : retirez la préparation en cause.
+          </Alert>
+        </div>
+      )}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
         <div className="min-w-0 space-y-6">
           {photoId && (
@@ -85,58 +181,207 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
           <Card>
             <CardTitle hint="Au dernier prix d'achat connu">Coût de revient</CardTitle>
             <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm" data-recipe-cost-main>
-              <dt className="font-medium">Coût par portion</dt><dd className="num text-right font-medium">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}</dd>
-              <dt className="text-muted">Prix de vente TTC</dt><dd className="num text-right">{r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : "Non renseigné"}</dd>
-              <dt className="font-medium">Food cost</dt><dd className="num text-right">{cost.foodCostPct ? <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{pct(cost.foodCostPct)}</Badge> : "—"}</dd>
-              <dt className="font-medium">Prix minimum conseillé TTC</dt><dd className="num text-right font-medium" title={suggestion ? `${formatEUR(suggestion.ht.round())} HT, pour ${pct(new D(margin))} de marge brute` : undefined}>{suggestion ? formatEUR(suggestion.ttcRounded) : "—"}</dd>
+              <dt className="font-medium">Coût par portion</dt>
+              <dd className="num text-right font-medium">
+                {cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}
+              </dd>
+              <dt className="text-muted">Prix de vente TTC</dt>
+              <dd className="num text-right">
+                {r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : "Non renseigné"}
+              </dd>
+              <dt className="font-medium">Food cost</dt>
+              <dd className="num text-right">
+                {cost.foodCostPct ? (
+                  <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>
+                    {pct(cost.foodCostPct)}
+                  </Badge>
+                ) : (
+                  "—"
+                )}
+              </dd>
+              <dt className="font-medium">Prix minimum conseillé TTC</dt>
+              <dd
+                className="num text-right font-medium"
+                title={
+                  suggestion
+                    ? `${formatEUR(suggestion.ht.round())} HT, pour ${pct(new D(margin))} de marge brute`
+                    : undefined
+                }
+              >
+                {suggestion ? formatEUR(suggestion.ttcRounded) : "—"}
+              </dd>
             </dl>
             <details className="mt-3 text-sm" data-recipe-cost-more>
               <summary className="cursor-pointer text-meta font-medium text-muted">Plus de détails</summary>
               <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-2">
-                <dt className="text-muted">Coût matière total</dt><dd className="num text-right">{cost.totalCost ? formatEUR(cost.totalCost) : "Donnée manquante"}</dd>
-                {r.yieldQuantity && cost.totalCost && <><dt className="text-muted">Coût par {r.yieldUnit}</dt><dd className="num text-right">{formatEUR(cost.totalCost.div(r.yieldQuantity))}</dd></>}
-                <dt className="text-muted">Prix de vente HT (TVA {formatVatRate(r.vatRate)})</dt><dd className="num text-right">{cost.sellingPriceHt ? formatEUR(cost.sellingPriceHt) : "—"}</dd>
-                <dt className="text-muted">Marge brute</dt><dd className="num text-right">{grossMargin ? pct(grossMargin) : "—"}</dd>
-                <dt className="text-muted">Coefficient multiplicateur</dt><dd className="num text-right">{cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}</dd>
-                <dt className="text-muted">Marge HT par portion</dt><dd className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</dd>
+                <dt className="text-muted">Coût matière total</dt>
+                <dd className="num text-right">{cost.totalCost ? formatEUR(cost.totalCost) : "Donnée manquante"}</dd>
+                {r.yieldQuantity && cost.totalCost && (
+                  <>
+                    <dt className="text-muted">Coût par {r.yieldUnit}</dt>
+                    <dd className="num text-right">{formatEUR(cost.totalCost.div(r.yieldQuantity))}</dd>
+                  </>
+                )}
+                <dt className="text-muted">Prix de vente HT (TVA {formatVatRate(r.vatRate)})</dt>
+                <dd className="num text-right">{cost.sellingPriceHt ? formatEUR(cost.sellingPriceHt) : "—"}</dd>
+                <dt className="text-muted">Marge brute</dt>
+                <dd className="num text-right">{grossMargin ? pct(grossMargin) : "—"}</dd>
+                <dt className="text-muted">Coefficient multiplicateur</dt>
+                <dd className="num text-right">
+                  {cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}
+                </dd>
+                <dt className="text-muted">Marge HT par portion</dt>
+                <dd className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</dd>
               </dl>
-              <p className="mt-2 text-xs text-muted">Prix minimum conseillé : pour {pct(new D(margin))} de marge brute{r.targetMarginPct ? "" : " (valeur par défaut)"}, arrondi aux 10 centimes supérieurs.</p>
+              <p className="mt-2 text-xs text-muted">
+                Prix minimum conseillé : pour {pct(new D(margin))} de marge brute
+                {r.targetMarginPct ? "" : " (valeur par défaut)"}, arrondi aux 10 centimes supérieurs.
+              </p>
             </details>
-            {cost.missingPrices > 0 && <div className="mt-4"><Alert tone="warning" title={`${cost.missingPrices} ingrédient${cost.missingPrices > 1 ? "s" : ""} sans prix d'achat`}>Saisissez une facture ou un prix catalogue sur la fiche produit (ou complétez la préparation) pour obtenir le coût complet.</Alert></div>}
-            {grossMargin && grossMargin.lt(margin) && <div className="mt-4"><Alert tone="warning" title="Marge sous l'objectif">Marge brute {pct(grossMargin)} pour un objectif de {pct(new D(margin))}{suggestion ? ` : prix conseillé ${formatEUR(suggestion.ttcRounded)} TTC` : ""}.</Alert></div>}
+            {cost.missingPrices > 0 && (
+              <div className="mt-4">
+                <Alert
+                  tone="warning"
+                  title={`${cost.missingPrices} ingrédient${cost.missingPrices > 1 ? "s" : ""} sans prix d'achat`}
+                >
+                  Saisissez une facture ou un prix catalogue sur la fiche produit (ou complétez la préparation) pour
+                  obtenir le coût complet.
+                </Alert>
+              </div>
+            )}
+            {grossMargin && grossMargin.lt(margin) && (
+              <div className="mt-4">
+                <Alert tone="warning" title="Marge sous l'objectif">
+                  Marge brute {pct(grossMargin)} pour un objectif de {pct(new D(margin))}
+                  {suggestion ? ` : prix conseillé ${formatEUR(suggestion.ttcRounded)} TTC` : ""}.
+                </Alert>
+              </div>
+            )}
             <p className="mt-3 text-xs text-muted">Estimation de gestion, non validée par la comptabilité.</p>
           </Card>
           <Card>
             <CardTitle hint="Ingrédients, préparations et ajouts de la cuisine">Allergènes</CardTitle>
-            {!allergens.contains.length && !allergens.traces.length ? <p className="text-sm text-muted">Aucun allergène déclaré. Vérifiez les fiches produits.</p> : (
+            {!allergens.contains.length && !allergens.traces.length ? (
+              <p className="text-sm text-muted">Aucun allergène déclaré. Vérifiez les fiches produits.</p>
+            ) : (
               <div className="space-y-2 text-sm">
-                {allergens.contains.length > 0 && <p><span className="mr-2 text-muted">Contient</span>{allergens.contains.map((c) => <Badge key={c} tone="danger" className="mr-1 mb-1">{allergenLabel(c)}</Badge>)}</p>}
-                {allergens.traces.length > 0 && <p><span className="mr-2 text-muted">Peut contenir des traces</span>{allergens.traces.map((c) => <Badge key={c} tone="warning" className="mr-1 mb-1">{allergenLabel(c)}</Badge>)}</p>}
+                {allergens.contains.length > 0 && (
+                  <p>
+                    <span className="mr-2 text-muted">Contient</span>
+                    {allergens.contains.map((c) => (
+                      <Badge key={c} tone="danger" className="mr-1 mb-1">
+                        {allergenLabel(c)}
+                      </Badge>
+                    ))}
+                  </p>
+                )}
+                {allergens.traces.length > 0 && (
+                  <p>
+                    <span className="mr-2 text-muted">Peut contenir des traces</span>
+                    {allergens.traces.map((c) => (
+                      <Badge key={c} tone="warning" className="mr-1 mb-1">
+                        {allergenLabel(c)}
+                      </Badge>
+                    ))}
+                  </p>
+                )}
               </div>
             )}
           </Card>
           {usedBy.length > 0 && (
             <Card>
               <CardTitle>Utilisée dans</CardTitle>
-              <ul className="space-y-1 text-sm">{usedBy.map((u) => <li key={u.id}><Link href={`/menus/${u.id}`} className="text-accent hover:underline">{u.name}</Link></li>)}</ul>
+              <ul className="space-y-1 text-sm">
+                {usedBy.map((u) => (
+                  <li key={u.id}>
+                    <Link href={`/menus/${u.id}`} className="text-accent hover:underline">
+                      {u.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
         </div>
         <div className="min-w-0 space-y-6">
           <Card>
             <CardTitle>Ingrédients</CardTitle>
-            {!lines.length ? <p className="text-sm text-muted">Aucun ingrédient.</p> : (
+            {!lines.length ? (
+              <p className="text-sm text-muted">Aucun ingrédient.</p>
+            ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Ingrédient</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Coût</th><th className="text-right">Part</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Ingrédient</th>
+                      <th className="text-right">Quantité</th>
+                      <th className="text-right">Prix HT</th>
+                      <th className="text-right">Coût</th>
+                      <th className="text-right">Part</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {lines.map((l, i) => (
                       <tr key={l.line.id}>
-                        <td>{l.kind === "recipe" ? <Link href={`/menus/${l.line.subRecipeId}`} className="text-accent hover:underline">{l.name}</Link> : l.name}{l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}</td>
-                        <td className="num text-right">{formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}{l.line.wastePct && <span className="block text-xs text-muted" data-waste={l.line.wastePct}>net · perte {frDecimal(l.line.wastePct)} % · brut {formatQuantity(new D(grossQuantity(l.line.quantity, l.line.wastePct)).toDecimalPlaces(3, D.ROUND_UP).toString())}</span>}</td>
-                        <td className="num text-right">{l.kind === "recipe" ? <span className="text-xs text-muted">voir la fiche</span> : l.price ? <span title={l.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}{l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}</span> : <span className="text-warning">Donnée manquante</span>}</td>
-                        <td className="num text-right">{cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}</td>
-                        <td className="num text-right">{shares[i] ? <span className="inline-flex items-center gap-2"><span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block"><span className="block h-full bg-accent" style={{ width: `${shares[i]!.toNumber()}%` }} /></span>{pct(shares[i]!)}</span> : "—"}</td>
+                        <td>
+                          {l.kind === "recipe" ? (
+                            <Link href={`/menus/${l.line.subRecipeId}`} className="text-accent hover:underline">
+                              {l.name}
+                            </Link>
+                          ) : (
+                            l.name
+                          )}
+                          {l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}
+                        </td>
+                        <td className="num text-right">
+                          {formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}
+                          {l.line.wastePct && (
+                            <span className="block text-xs text-muted" data-waste={l.line.wastePct}>
+                              net · perte {frDecimal(l.line.wastePct)} % · brut{" "}
+                              {formatQuantity(
+                                new D(grossQuantity(l.line.quantity, l.line.wastePct))
+                                  .toDecimalPlaces(3, D.ROUND_UP)
+                                  .toString(),
+                              )}
+                            </span>
+                          )}
+                        </td>
+                        <td className="num text-right">
+                          {l.kind === "recipe" ? (
+                            <span className="text-xs text-muted">voir la fiche</span>
+                          ) : l.price ? (
+                            <span
+                              title={
+                                l.price.source === "catalogue"
+                                  ? "Prix catalogue (aucune facture)"
+                                  : `${l.price.supplier}, facture du ${day(l.price.date)}`
+                              }
+                            >
+                              {formatUnitPrice(l.price.price)} / {l.itemUnit}
+                              {l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
+                            </span>
+                          ) : (
+                            <span className="text-warning">Donnée manquante</span>
+                          )}
+                        </td>
+                        <td className="num text-right">
+                          {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
+                        </td>
+                        <td className="num text-right">
+                          {shares[i] ? (
+                            <span className="inline-flex items-center gap-2">
+                              <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block">
+                                <span
+                                  className="block h-full bg-accent"
+                                  style={{ width: `${shares[i]!.toNumber()}%` }}
+                                />
+                              </span>
+                              {pct(shares[i]!)}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -146,12 +391,27 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
           </Card>
           {versions.length > 0 && (
             <Card className="print:hidden">
-              <CardTitle hint="Chaque vente utilise la composition en vigueur ce jour-là (stock théorique, menu engineering)">Versions de la composition</CardTitle>
+              <CardTitle hint="Chaque vente utilise la composition en vigueur ce jour-là (stock théorique, menu engineering)">
+                Versions de la composition
+              </CardTitle>
               <ul className="space-y-1 text-sm" data-versions={versions.length}>
                 {versions.map((v, i) => (
                   <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span><span className="font-medium">Version {v.version}</span>{i === 0 && <Badge tone="success" className="ml-2">en vigueur</Badge>}</span>
-                    <span className="text-muted">{v.effectiveFrom ? `à partir du ${v.effectiveFrom.split("-").reverse().join("/")}` : "composition d'origine"} · {pluriel(frDecimal(v.portions), "portion")} · {pluriel(v.lineCount, "ingrédient")}{v.createdBy ? ` · ${v.createdBy}` : ""}</span>
+                    <span>
+                      <span className="font-medium">Version {v.version}</span>
+                      {i === 0 && (
+                        <Badge tone="success" className="ml-2">
+                          en vigueur
+                        </Badge>
+                      )}
+                    </span>
+                    <span className="text-muted">
+                      {v.effectiveFrom
+                        ? `à partir du ${v.effectiveFrom.split("-").reverse().join("/")}`
+                        : "composition d'origine"}{" "}
+                      · {pluriel(frDecimal(v.portions), "portion")} · {pluriel(v.lineCount, "ingrédient")}
+                      {v.createdBy ? ` · ${v.createdBy}` : ""}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -160,8 +420,21 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
           {(r.steps.length > 0 || r.method) && (
             <Card>
               <CardTitle>Fabrication</CardTitle>
-              {r.steps.length > 0 && <ol className="list-decimal space-y-1.5 pl-5 text-sm">{r.steps.map((st, i) => <li key={i} className="whitespace-pre-line">{st}</li>)}</ol>}
-              {r.method && <><h3 className="mt-5 mb-1.5 text-body font-semibold text-fg">Notes</h3><p className="whitespace-pre-line text-sm text-muted">{r.method}</p></>}
+              {r.steps.length > 0 && (
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+                  {r.steps.map((st, i) => (
+                    <li key={i} className="whitespace-pre-line">
+                      {st}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {r.method && (
+                <>
+                  <h3 className="mt-5 mb-1.5 text-body font-semibold text-fg">Notes</h3>
+                  <p className="whitespace-pre-line text-sm text-muted">{r.method}</p>
+                </>
+              )}
             </Card>
           )}
         </div>

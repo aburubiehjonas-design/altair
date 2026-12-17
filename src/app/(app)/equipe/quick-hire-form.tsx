@@ -8,14 +8,19 @@ import { CONTRACT_KINDS, FIXED_TERM, HCR_POLES, HCR_POSITIONS, hcrPosition, type
 import { minimumHourlyOn } from "@/lib/team/minimum-wage";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-const fr = (v: string) => (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",");
+const fr = (v: string) =>
+  (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",");
 
 /**
  * Embauche en 8 champs (audit RH R-13) : ce qui fait le contrat, plus l'e-mail. Le salarié complète ensuite lui-même son
  * identité, son adresse, sa sécurité sociale et son IBAN depuis Mon espace. L'équipe et la classification viennent du poste.
  */
 export function QuickHireForm({ establishments }: { establishments: { id: string; name: string }[] }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(quickHireAction, { status: "idle", message: null, fieldErrors: {} });
+  const [s, a, p] = useActionState<ActionState, FormData>(quickHireAction, {
+    status: "idle",
+    message: null,
+    fieldErrors: {},
+  });
   const aSubmit = useKeptSubmit(s, a);
   const [kind, setKind] = useState<string>("cdi");
   const [start, setStart] = useState(today());
@@ -23,7 +28,7 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
   const [email, setEmail] = useState("");
   const fe = s.fieldErrors;
   const fixed = FIXED_TERM.includes(kind as ContractKind);
-  const err = (k: string) => fe[k] ? <p className="mt-1 text-xs text-danger">{fe[k]}</p> : null;
+  const err = (k: string) => (fe[k] ? <p className="mt-1 text-xs text-danger">{fe[k]}</p> : null);
   const pickPosition = (v: string) => {
     const pos = hcrPosition(v);
     if (!pos || rate.trim()) return;
@@ -35,35 +40,164 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
       {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
       <div className="grid gap-4 sm:grid-cols-2">
         {establishments.length > 1 ? (
-          <div className="sm:col-span-2"><Label htmlFor="qh-est" required>Établissement</Label>
-            <Select id="qh-est" name="establishmentId" defaultValue={establishments[0]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-        ) : <input type="hidden" name="establishmentId" value={establishments[0]?.id ?? ""} />}
-        <div><Label htmlFor="qh-first" required>Prénom</Label><Input id="qh-first" name="firstName" autoComplete="off" aria-invalid={!!fe.firstName} />{err("firstName")}</div>
-        <div><Label htmlFor="qh-last" required>Nom</Label><Input id="qh-last" name="birthName" autoComplete="off" aria-invalid={!!fe.birthName} />{err("birthName")}</div>
-        <div><Label htmlFor="qh-pos" required>Poste</Label>
-          <Select id="qh-pos" name="position" defaultValue="" onChange={(e) => pickPosition(e.target.value)} aria-invalid={!!fe.position}>
-            <option value="" disabled>Choisir le poste</option>
+          <div className="sm:col-span-2">
+            <Label htmlFor="qh-est" required>
+              Établissement
+            </Label>
+            <Select id="qh-est" name="establishmentId" defaultValue={establishments[0]?.id}>
+              {establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : (
+          <input type="hidden" name="establishmentId" value={establishments[0]?.id ?? ""} />
+        )}
+        <div>
+          <Label htmlFor="qh-first" required>
+            Prénom
+          </Label>
+          <Input id="qh-first" name="firstName" autoComplete="off" aria-invalid={!!fe.firstName} />
+          {err("firstName")}
+        </div>
+        <div>
+          <Label htmlFor="qh-last" required>
+            Nom
+          </Label>
+          <Input id="qh-last" name="birthName" autoComplete="off" aria-invalid={!!fe.birthName} />
+          {err("birthName")}
+        </div>
+        <div>
+          <Label htmlFor="qh-pos" required>
+            Poste
+          </Label>
+          <Select
+            id="qh-pos"
+            name="position"
+            defaultValue=""
+            onChange={(e) => pickPosition(e.target.value)}
+            aria-invalid={!!fe.position}
+          >
+            <option value="" disabled>
+              Choisir le poste
+            </option>
             {HCR_POLES.map((pole) => (
-              <optgroup key={pole} label={pole}>{HCR_POSITIONS.filter((x) => x.pole === pole).map((x) => <option key={x.label} value={x.label}>{x.label}</option>)}</optgroup>
+              <optgroup key={pole} label={pole}>
+                {HCR_POSITIONS.filter((x) => x.pole === pole).map((x) => (
+                  <option key={x.label} value={x.label}>
+                    {x.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
-          </Select>{err("position")}</div>
-        <div><Label htmlFor="qh-kind" required>Contrat</Label>
+          </Select>
+          {err("position")}
+        </div>
+        <div>
+          <Label htmlFor="qh-kind" required>
+            Contrat
+          </Label>
           <Select id="qh-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {CONTRACT_KINDS.filter((k) => k.code !== "dirigeant").map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
-          </Select>{err("kind")}</div>
-        <div><Label htmlFor="qh-start" required>Date d&apos;entrée</Label><Input id="qh-start" name="startDate" type="date" value={start} onChange={(e) => setStart(e.target.value)} aria-invalid={!!fe.startDate} />{err("startDate")}</div>
-        {fixed && <div><Label htmlFor="qh-end" required>Date de fin</Label><Input id="qh-end" name="endDate" type="date" aria-invalid={!!fe.endDate} />{err("endDate")}</div>}
-        <div><Label htmlFor="qh-hours" required>Heures par semaine</Label><Input id="qh-hours" name="weeklyHours" inputMode="decimal" defaultValue="35" aria-invalid={!!fe.weeklyHours} />{err("weeklyHours")}</div>
-        <div><Label htmlFor="qh-rate" required>Taux horaire brut (€)</Label><Input id="qh-rate" name="hourlyRateGross" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Minimum proposé selon le poste" aria-invalid={!!fe.hourlyRateGross} />{err("hourlyRateGross")}</div>
-        <div className="sm:col-span-2"><Label htmlFor="qh-email">E-mail du salarié</Label><Input id="qh-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" placeholder="Pour qu'il complète sa fiche lui-même" aria-invalid={!!fe.email} />{err("email")}</div>
+            {CONTRACT_KINDS.filter((k) => k.code !== "dirigeant").map((k) => (
+              <option key={k.code} value={k.code}>
+                {k.label}
+              </option>
+            ))}
+          </Select>
+          {err("kind")}
+        </div>
+        <div>
+          <Label htmlFor="qh-start" required>
+            Date d&apos;entrée
+          </Label>
+          <Input
+            id="qh-start"
+            name="startDate"
+            type="date"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            aria-invalid={!!fe.startDate}
+          />
+          {err("startDate")}
+        </div>
+        {fixed && (
+          <div>
+            <Label htmlFor="qh-end" required>
+              Date de fin
+            </Label>
+            <Input id="qh-end" name="endDate" type="date" aria-invalid={!!fe.endDate} />
+            {err("endDate")}
+          </div>
+        )}
+        <div>
+          <Label htmlFor="qh-hours" required>
+            Heures par semaine
+          </Label>
+          <Input
+            id="qh-hours"
+            name="weeklyHours"
+            inputMode="decimal"
+            defaultValue="35"
+            aria-invalid={!!fe.weeklyHours}
+          />
+          {err("weeklyHours")}
+        </div>
+        <div>
+          <Label htmlFor="qh-rate" required>
+            Taux horaire brut (€)
+          </Label>
+          <Input
+            id="qh-rate"
+            name="hourlyRateGross"
+            inputMode="decimal"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            placeholder="Minimum proposé selon le poste"
+            aria-invalid={!!fe.hourlyRateGross}
+          />
+          {err("hourlyRateGross")}
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="qh-email">E-mail du salarié</Label>
+          <Input
+            id="qh-email"
+            name="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
+            placeholder="Pour qu'il complète sa fiche lui-même"
+            aria-invalid={!!fe.email}
+          />
+          {err("email")}
+        </div>
       </div>
       <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm">
-        <input type="checkbox" name="sendAccess" defaultChecked disabled={!email.trim()} className="mt-0.5 h-5 w-5 accent-[var(--accent)]" data-quick-access />
-        <span><b>Lui envoyer son accès Mon planning</b><span className="block text-xs text-muted">Il y voit son planning et complète lui-même sa date de naissance, son adresse, sa sécurité sociale et son IBAN. Vous êtes prévenu pour vérifier.</span></span>
+        <input
+          type="checkbox"
+          name="sendAccess"
+          defaultChecked
+          disabled={!email.trim()}
+          className="mt-0.5 h-5 w-5 accent-[var(--accent)]"
+          data-quick-access
+        />
+        <span>
+          <b>Lui envoyer son accès Mon planning</b>
+          <span className="block text-xs text-muted">
+            Il y voit son planning et complète lui-même sa date de naissance, son adresse, sa sécurité sociale et son
+            IBAN. Vous êtes prévenu pour vérifier.
+          </span>
+        </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={p}>{p ? "Création…" : "Embaucher"}</Button>
-        <Link href="/equipe/nouveau?complet=1" className="text-sm font-medium text-accent hover:underline">Saisir toute la fiche moi-même</Link>
+        <Button type="submit" disabled={p}>
+          {p ? "Création…" : "Embaucher"}
+        </Button>
+        <Link href="/equipe/nouveau?complet=1" className="text-sm font-medium text-accent hover:underline">
+          Saisir toute la fiche moi-même
+        </Link>
       </div>
     </form>
   );

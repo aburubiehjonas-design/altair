@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { allowedNext, buildSessions, compareWithPlan, fmtMinutes, parisHHMM, pinProblem, plannedMinutes, serviceDay, stateAfter, workedMinutes } from "@/lib/team/clock";
+import {
+  allowedNext,
+  buildSessions,
+  compareWithPlan,
+  fmtMinutes,
+  parisHHMM,
+  pinProblem,
+  plannedMinutes,
+  serviceDay,
+  stateAfter,
+  workedMinutes,
+} from "@/lib/team/clock";
 
 const at = (iso: string) => new Date(iso);
 
@@ -46,7 +57,10 @@ describe("Pointeuse : règles", () => {
   });
 
   it("départ manquant et pointage sans arrivée : signalés, jamais inventés", () => {
-    const r = buildSessions([{ kind: "break_end", at: at("2026-11-28T09:00:00+01:00") }, { kind: "in", at: at("2026-11-28T10:00:00+01:00") }]);
+    const r = buildSessions([
+      { kind: "break_end", at: at("2026-11-28T09:00:00+01:00") },
+      { kind: "in", at: at("2026-11-28T10:00:00+01:00") },
+    ]);
     expect(r.issues).toContain("Fin de pause à 09:00 sans arrivée");
     expect(r.issues).toContain("Départ non pointé");
     expect(workedMinutes(r.sessions)).toBeNull();
@@ -57,17 +71,32 @@ describe("Pointeuse : règles", () => {
 
   it("écarts avec le planning : retard, départ anticipé, absence, hors planning", () => {
     const shift = { startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
-    const late = buildSessions([{ kind: "in", at: at("2026-11-28T11:12:00+01:00") }, { kind: "out", at: at("2026-11-28T14:40:00+01:00") }]).sessions;
-    expect(compareWithPlan([shift], late, at("2026-11-28T16:00:00+01:00"), "2026-11-28")).toEqual(["Retard de 12 min", "Départ 20 min avant la fin prévue"]);
-    expect(compareWithPlan([shift], [], at("2026-11-28T11:30:00+01:00"), "2026-11-28")).toEqual(["Pas de pointage (prévu à 11:00)"]);
+    const late = buildSessions([
+      { kind: "in", at: at("2026-11-28T11:12:00+01:00") },
+      { kind: "out", at: at("2026-11-28T14:40:00+01:00") },
+    ]).sessions;
+    expect(compareWithPlan([shift], late, at("2026-11-28T16:00:00+01:00"), "2026-11-28")).toEqual([
+      "Retard de 12 min",
+      "Départ 20 min avant la fin prévue",
+    ]);
+    expect(compareWithPlan([shift], [], at("2026-11-28T11:30:00+01:00"), "2026-11-28")).toEqual([
+      "Pas de pointage (prévu à 11:00)",
+    ]);
     expect(compareWithPlan([shift], [], at("2026-11-28T10:30:00+01:00"), "2026-11-28")).toEqual([]);
-    expect(compareWithPlan([], late, at("2026-11-28T16:00:00+01:00"), "2026-11-28")).toEqual(["Pointé sans shift prévu"]);
+    expect(compareWithPlan([], late, at("2026-11-28T16:00:00+01:00"), "2026-11-28")).toEqual([
+      "Pointé sans shift prévu",
+    ]);
   });
 
   it("service de nuit : fin après minuit", () => {
     const night = { startTime: "19:00", endTime: "01:00", breakMinutes: 30 };
     expect(plannedMinutes(night)).toBe(330);
-    const s = buildSessions([{ kind: "in", at: at("2026-11-28T19:00:00+01:00") }, { kind: "out", at: at("2026-11-29T00:40:00+01:00") }]).sessions;
-    expect(compareWithPlan([night], s, at("2026-11-29T02:00:00+01:00"), "2026-11-28")).toEqual(["Départ 20 min avant la fin prévue"]);
+    const s = buildSessions([
+      { kind: "in", at: at("2026-11-28T19:00:00+01:00") },
+      { kind: "out", at: at("2026-11-29T00:40:00+01:00") },
+    ]).sessions;
+    expect(compareWithPlan([night], s, at("2026-11-29T02:00:00+01:00"), "2026-11-28")).toEqual([
+      "Départ 20 min avant la fin prévue",
+    ]);
   });
 });

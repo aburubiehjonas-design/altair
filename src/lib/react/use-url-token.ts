@@ -11,7 +11,11 @@ const kept = new Map<string, string>();
 
 function read(legacyQuery: boolean): string | null {
   const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-  const fromUrl = m?.[1] ? decodeURIComponent(m[1]) : legacyQuery ? new URLSearchParams(window.location.search).get("t") : null;
+  const fromUrl = m?.[1]
+    ? decodeURIComponent(m[1])
+    : legacyQuery
+      ? new URLSearchParams(window.location.search).get("t")
+      : null;
   const page = window.location.pathname;
   if (fromUrl) kept.set(page, fromUrl);
   return kept.get(page) ?? null;
@@ -23,7 +27,11 @@ const subscribe = (onChange: () => void) => {
 };
 
 export function useUrlToken({ legacyQuery = false }: { legacyQuery?: boolean } = {}): string | null | undefined {
-  return useSyncExternalStore(subscribe, () => read(legacyQuery), () => undefined);
+  return useSyncExternalStore(
+    subscribe,
+    () => read(legacyQuery),
+    () => undefined,
+  );
 }
 
 /** Retire le jeton de la barre d'adresse (historique, partage d'écran) sans recharger la page. */

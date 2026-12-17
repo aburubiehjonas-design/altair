@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getSettings } from "@/lib/services/reputation";
-import { getReviewCard } from "@/lib/services/review-card";
+import { getSettings } from "@/lib/services/marketing/reputation";
+import { getReviewCard } from "@/lib/services/marketing/review-card";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -16,7 +16,11 @@ import { CardEditor } from "./card-editor";
 
 export const metadata: Metadata = { title: "Lien et QR code d'avis" };
 
-export default async function ReviewLinkPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ReviewLinkPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("reviews.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -31,22 +35,55 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;
   return (
     <>
-      <PageHeader eyebrow={`Marketing · Google · ${est.name}`} title="Lien et QR code d'avis" description="Le lien « laisser un avis » de votre fiche Google, repris automatiquement : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir." />
+      <PageHeader
+        eyebrow={`Marketing · Google · ${est.name}`}
+        title="Lien et QR code d'avis"
+        description="Le lien « laisser un avis » de votre fiche Google, repris automatiquement : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir."
+      />
       <div className="grid gap-6 lg:grid-cols-2">
         {manage && (
           <Card>
             <CardTitle>Réglages</CardTitle>
-            <ActionForm action={settingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm
+              action={settingsAction}
+              hidden={{ establishmentId: est.id }}
+              submit="Enregistrer"
+              buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+            >
               {cfg.googleReviewUrl ? (
-                <div data-google-review-url><p className="text-sm font-medium">Lien pour laisser un avis</p>
+                <div data-google-review-url>
+                  <p className="text-sm font-medium">Lien pour laisser un avis</p>
                   <p className="mt-1 break-all text-sm">{cfg.googleReviewUrl}</p>
-                  <p className="mt-1 text-xs text-muted">Repris automatiquement de votre fiche Google reliée : rien à copier.</p>
-                  <input type="hidden" name="reviewUrl" value={cfg.manualReviewUrl ?? ""} /></div>
+                  <p className="mt-1 text-xs text-muted">
+                    Repris automatiquement de votre fiche Google reliée : rien à copier.
+                  </p>
+                  <input type="hidden" name="reviewUrl" value={cfg.manualReviewUrl ?? ""} />
+                </div>
               ) : (
-                <div><Label htmlFor="rs-url">Lien pour laisser un avis</Label><Input id="rs-url" name="reviewUrl" type="url" defaultValue={cfg.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" />
-                  <p className="mt-1 text-xs text-muted">Reliez votre fiche dans Connexion Google pour qu&apos;il soit repris tout seul ; sinon, dans Google : votre fiche, « Demander des avis », puis copier le lien.</p></div>
+                <div>
+                  <Label htmlFor="rs-url">Lien pour laisser un avis</Label>
+                  <Input
+                    id="rs-url"
+                    name="reviewUrl"
+                    type="url"
+                    defaultValue={cfg.reviewUrl ?? ""}
+                    placeholder="https://g.page/r/…/review"
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    Reliez votre fiche dans Connexion Google pour qu&apos;il soit repris tout seul ; sinon, dans Google
+                    : votre fiche, « Demander des avis », puis copier le lien.
+                  </p>
+                </div>
               )}
-              <div><Label htmlFor="rs-sig">Signature des réponses</Label><Input id="rs-sig" name="signature" defaultValue={cfg.signature ?? ""} placeholder={`L'équipe de ${est.name}`} /></div>
+              <div>
+                <Label htmlFor="rs-sig">Signature des réponses</Label>
+                <Input
+                  id="rs-sig"
+                  name="signature"
+                  defaultValue={cfg.signature ?? ""}
+                  placeholder={`L'équipe de ${est.name}`}
+                />
+              </div>
             </ActionForm>
           </Card>
         )}
@@ -54,35 +91,80 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
           <CardTitle>QR code</CardTitle>
           {qr ? (
             <div className="space-y-3">
-              <div className="mx-auto w-56 rounded-xl bg-white p-3" aria-label="QR code vers la page d'avis" role="img" dangerouslySetInnerHTML={{ __html: qr }} />
+              <div
+                className="mx-auto w-56 rounded-xl bg-white p-3"
+                aria-label="QR code vers la page d'avis"
+                role="img"
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
               <p className="break-all text-center text-xs text-muted">{qrUrl}</p>
-              {balanced && <p className="text-center text-xs text-muted" data-qr-balanced>Envoie vers la plateforme qui a le moins d&apos;avis. <Link href={`/reputation/partout?e=${est.id}`} className="text-accent underline">Mes notes partout</Link></p>}
+              {balanced && (
+                <p className="text-center text-xs text-muted" data-qr-balanced>
+                  Envoie vers la plateforme qui a le moins d&apos;avis.{" "}
+                  <Link href={`/reputation/partout?e=${est.id}`} className="text-accent underline">
+                    Mes notes partout
+                  </Link>
+                </p>
+              )}
               <p className="text-center text-sm">Votre avis compte ! Scannez pour nous laisser un mot.</p>
             </div>
-          ) : <p className="text-sm text-muted">Renseignez le lien pour obtenir le QR code.</p>}
+          ) : (
+            <p className="text-sm text-muted">Renseignez le lien pour obtenir le QR code.</p>
+          )}
         </Card>
       </div>
       <section className="mt-8 space-y-4" aria-labelledby="carte-avis">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="carte-avis" className="font-display text-2xl font-semibold">Carte d&apos;avis à imprimer</h2>
-            <p className="text-sm text-muted">Carte de visite, chevalet de table ou autocollant avec votre logo, vos infos et le QR code. Modifiez-la par message, puis téléchargez le PDF.</p>
+            <h2 id="carte-avis" className="font-display text-2xl font-semibold">
+              Carte d&apos;avis à imprimer
+            </h2>
+            <p className="text-sm text-muted">
+              Carte de visite, chevalet de table ou autocollant avec votre logo, vos infos et le QR code. Modifiez-la
+              par message, puis téléchargez le PDF.
+            </p>
           </div>
           {manage && (
             <div className="flex flex-wrap items-center gap-2" data-card-logo>
-              <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id }} submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"} className="flex flex-wrap items-center gap-2"
-                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
-                <label htmlFor="card-logo" className="sr-only">Logo (PNG, JPEG ou WebP, 2 Mo au plus)</label>
-                <Input id="card-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="max-w-[240px]" />
+              <ActionForm
+                action={cardLogoAction}
+                hidden={{ establishmentId: est.id }}
+                submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"}
+                className="flex flex-wrap items-center gap-2"
+                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2"
+              >
+                <label htmlFor="card-logo" className="sr-only">
+                  Logo (PNG, JPEG ou WebP, 2 Mo au plus)
+                </label>
+                <Input
+                  id="card-logo"
+                  name="logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="max-w-[240px]"
+                />
               </ActionForm>
               {rc.logo === "carte" && (
-                <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id, remove: "1" }} submit="Retirer le logo"
-                  buttonClass="inline-flex h-10 items-center rounded-btn px-3 text-sm text-muted hover:text-fg">{null}</ActionForm>
+                <ActionForm
+                  action={cardLogoAction}
+                  hidden={{ establishmentId: est.id, remove: "1" }}
+                  submit="Retirer le logo"
+                  buttonClass="inline-flex h-10 items-center rounded-btn px-3 text-sm text-muted hover:text-fg"
+                >
+                  {null}
+                </ActionForm>
               )}
             </div>
           )}
         </div>
-        <CardEditor establishmentId={est.id} initial={rc.card} defaults={rc.defaults} qrUrl={rc.reviewUrl} logoUrl={logoUrl} canManage={manage} />
+        <CardEditor
+          establishmentId={est.id}
+          initial={rc.card}
+          defaults={rc.defaults}
+          qrUrl={rc.reviewUrl}
+          logoUrl={logoUrl}
+          canManage={manage}
+        />
       </section>
     </>
   );

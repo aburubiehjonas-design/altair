@@ -6,5 +6,10 @@ import { FinanceNav } from "./finance-nav";
 /** Onglets de la rubrique Finance en cours (UX-006), pour les comptes qui ont accès à la finance. */
 export default async function FinanceLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();
-  return <>{s?.ctx && hasPermission(s.ctx, "finance.view") && <FinanceNav />}{children}</>;
+  return (
+    <>
+      {s?.ctx && hasPermission(s.ctx, "finance.view") && <FinanceNav />}
+      {children}
+    </>
+  );
 }

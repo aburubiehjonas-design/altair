@@ -6,7 +6,17 @@ import { foodCostFigures, ratioPct, type FoodCostRow } from "@/lib/stock/food-co
 const P = { from: "2026-11-01", to: "2026-11-30" };
 const m = (v: string | null) => (v === null ? null : Money.of(v));
 const row = (category: string, actual: string | null, theoretical: string | null, covered = true): FoodCostRow => ({
-  category, covered, values: { opening: m("0"), purchased: m("0"), closing: m("0"), actual: m(actual), lost: m("0"), theoretical: m(theoretical), unexplained: actual && theoretical ? m(Money.of(actual).sub(Money.of(theoretical)).toFixed()) : null },
+  category,
+  covered,
+  values: {
+    opening: m("0"),
+    purchased: m("0"),
+    closing: m("0"),
+    actual: m(actual),
+    lost: m("0"),
+    theoretical: m(theoretical),
+    unexplained: actual && theoretical ? m(Money.of(actual).sub(Money.of(theoretical)).toFixed()) : null,
+  },
 });
 
 describe("Zones de stockage", () => {
@@ -16,8 +26,17 @@ describe("Zones de stockage", () => {
     expect(zoneOptions(["Cave", "cave", "Économat", null, ""])).toEqual([...DEFAULT_STORAGE_ZONES, "Économat"]);
   });
   it("valeur par zone : ligne sans prix exclue et comptée, zone sans aucune valeur = null (jamais 0)", () => {
-    const t = totalsByZone([{ zone: "Cave", value: "10.00" }, { zone: "cave", value: null }, { zone: null, value: "2.50" }, { zone: "Bar", value: null }]);
-    expect(t.map((z) => [z.zone, z.value?.toFixed() ?? null, z.lines, z.missing])).toEqual([["Bar", null, 1, 1], ["Cave", "10.00", 2, 1], [NO_ZONE, "2.50", 1, 0]]);
+    const t = totalsByZone([
+      { zone: "Cave", value: "10.00" },
+      { zone: "cave", value: null },
+      { zone: null, value: "2.50" },
+      { zone: "Bar", value: null },
+    ]);
+    expect(t.map((z) => [z.zone, z.value?.toFixed() ?? null, z.lines, z.missing])).toEqual([
+      ["Bar", null, 1, 1],
+      ["Cave", "10.00", 2, 1],
+      [NO_ZONE, "2.50", 1, 0],
+    ]);
   });
 });
 
@@ -30,9 +49,18 @@ describe("Ratio matière", () => {
   });
   it("non alimentaire hors ratio ; théorique sur produits couverts ; écart en points", () => {
     const f = foodCostFigures({
-      rows: [row("food", "300", "250"), row("beverage", "100", "90"), row("cleaning_maintenance", "40", null, false), row("food", "20", null, false)],
+      rows: [
+        row("food", "300", "250"),
+        row("beverage", "100", "90"),
+        row("cleaning_maintenance", "40", null, false),
+        row("food", "20", null, false),
+      ],
       sales: { amountHt: Money.of("1000"), daysWithSales: 30, sources: ["Caisse Cashpad"], lastSyncAt: null },
-      period: P, periodDays: 30, stockReliability: "high", theoreticalMissing: false, isDemo: false,
+      period: P,
+      periodDays: 30,
+      stockReliability: "high",
+      theoreticalMissing: false,
+      isDemo: false,
     });
     expect(f.actual.value).toBe("420.00");
     expect(f.actualRatio.value).toBe("42.0");
@@ -41,7 +69,15 @@ describe("Ratio matière", () => {
     expect(f.groups.find((g) => g.group === "solide_non_alimentaire")!.actual.value!.toFixed()).toBe("40.00");
   });
   it("sans ventes : CA et ratios « Donnée manquante », avec la raison", () => {
-    const f = foodCostFigures({ rows: [row("food", "300", "250")], sales: { amountHt: null, daysWithSales: 0, sources: [], lastSyncAt: null }, period: P, periodDays: 30, stockReliability: "high", theoreticalMissing: false, isDemo: false });
+    const f = foodCostFigures({
+      rows: [row("food", "300", "250")],
+      sales: { amountHt: null, daysWithSales: 0, sources: [], lastSyncAt: null },
+      period: P,
+      periodDays: 30,
+      stockReliability: "high",
+      theoreticalMissing: false,
+      isDemo: false,
+    });
     expect(f.revenue).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(f.actualRatio).toMatchObject({ value: null, status: "missing" });
     expect(f.gapPts.value).toBeNull();

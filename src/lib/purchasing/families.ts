@@ -3,15 +3,24 @@
  * pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »). Une famille saisie qui ressemble à une
  * famille existante (casse, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci.
  */
-const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ")
-  .split(/\s+/).filter(Boolean).map((w) => w.replace(/(s|x)$/, "")).join(" ");
+const norm = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/(s|x)$/, ""))
+    .join(" ");
 
 function distance(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    for (let j = 1; j <= b.length; j++)
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
     prev = cur;
   }
   return prev[b.length]!;
@@ -36,7 +45,10 @@ export function similarFamily(input: string, existing: Iterable<string | null | 
 }
 
 /** Famille à enregistrer : la famille existante équivalente si elle existe, sinon la saisie nettoyée (majuscule initiale). */
-export function resolveFamily(input: string | null | undefined, existing: Iterable<string | null | undefined>): string | null {
+export function resolveFamily(
+  input: string | null | undefined,
+  existing: Iterable<string | null | undefined>,
+): string | null {
   const v = (input ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!v) return null;
   return similarFamily(v, existing) ?? v.charAt(0).toLocaleUpperCase("fr") + v.slice(1);

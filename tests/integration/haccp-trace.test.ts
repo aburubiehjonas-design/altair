@@ -1,10 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
-  addTracePhotos, cancelProductTemperature, cancelTrace, finishProductTemperature, removeTracePhoto, listProductTemperatures, listTraces, readTracePhoto, recordTrace, startProductTemperature, traceStats,
-} from "@/lib/services/haccp-trace";
+  addTracePhotos,
+  cancelProductTemperature,
+  cancelTrace,
+  finishProductTemperature,
+  removeTracePhoto,
+  listProductTemperatures,
+  listTraces,
+  readTracePhoto,
+  recordTrace,
+  startProductTemperature,
+  traceStats,
+} from "@/lib/services/haccp/haccp-trace";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -22,21 +32,58 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
   cook = { ...A.ctx, role: "staff" };
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("traçabilité des étiquettes", () => {
   it("photo d'étiquette avec lot, DLC et allergènes", async () => {
-    const r = await recordTrace(cook, { establishmentId: est, productLabel: "Crème fraîche 35 %", usage: "ouverture", lotNumber: "L2411-07", dlc: "2026-12-05", allergens: ["lait"] }, jpeg);
+    const r = await recordTrace(
+      cook,
+      {
+        establishmentId: est,
+        productLabel: "Crème fraîche 35 %",
+        usage: "ouverture",
+        lotNumber: "L2411-07",
+        dlc: "2026-12-05",
+        allergens: ["lait"],
+      },
+      jpeg,
+    );
     expect(r.id).toBeTruthy();
     const photo = await readTracePhoto(A.ctx, r.id);
     expect(photo.mime).toBe("image/jpeg");
     expect(photo.data.length).toBe(jpeg.length);
   });
   it("sans photo il faut au moins le lot ou la DLC ; un fichier non image est refusé", async () => {
-    await expect(recordTrace(cook, { establishmentId: est, productLabel: "Beurre", usage: "reception" }, null)).rejects.toThrow(/au moins le lot ou la DLC/);
-    await expect(recordTrace(cook, { establishmentId: est, productLabel: "Beurre", usage: "reception" }, new TextEncoder().encode("%PDF-1.4 x"))).rejects.toThrow(/image/);
-    await recordTrace(cook, { establishmentId: est, productLabel: "Beurre doux", brand: "Laiterie", usage: "reception", lotNumber: "B-99" }, null);
-    await expect(recordTrace(cook, { establishmentId: est, productLabel: "X", usage: "reception", lotNumber: "1", allergens: ["inconnu" as "lait"] }, null)).rejects.toThrow();
+    await expect(
+      recordTrace(cook, { establishmentId: est, productLabel: "Beurre", usage: "reception" }, null),
+    ).rejects.toThrow(/au moins le lot ou la DLC/);
+    await expect(
+      recordTrace(
+        cook,
+        { establishmentId: est, productLabel: "Beurre", usage: "reception" },
+        new TextEncoder().encode("%PDF-1.4 x"),
+      ),
+    ).rejects.toThrow(/image/);
+    await recordTrace(
+      cook,
+      { establishmentId: est, productLabel: "Beurre doux", brand: "Laiterie", usage: "reception", lotNumber: "B-99" },
+      null,
+    );
+    await expect(
+      recordTrace(
+        cook,
+        {
+          establishmentId: est,
+          productLabel: "X",
+          usage: "reception",
+          lotNumber: "1",
+          allergens: ["inconnu" as "lait"],
+        },
+        null,
+      ),
+    ).rejects.toThrow();
   });
   it("recherche par lot ou produit pour un retrait-rappel, annulation tracée", async () => {
     expect((await listTraces(A.ctx, [est], all)).length).toBe(2);
@@ -56,7 +103,11 @@ describe("traçabilité des étiquettes", () => {
 
 describe("plusieurs photos par étiquette (v0.249)", () => {
   it("plusieurs photos à l'enregistrement, ajout et retrait ensuite ; un retrait masque sans effacer", async () => {
-    const r = await recordTrace(cook, { establishmentId: est, productLabel: "Saumon", usage: "reception", lotNumber: "S-1" }, [jpeg, jpeg, jpeg]);
+    const r = await recordTrace(
+      cook,
+      { establishmentId: est, productLabel: "Saumon", usage: "reception", lotNumber: "S-1" },
+      [jpeg, jpeg, jpeg],
+    );
     const row = async () => (await listTraces(A.ctx, [est], all, { search: "S-1" }))[0]!;
     expect((await row()).photoIds).toHaveLength(3);
     await addTracePhotos(cook, r.id, [jpeg, jpeg]);
@@ -66,14 +117,24 @@ describe("plusieurs photos par étiquette (v0.249)", () => {
     await removeTracePhoto(cook, ids[0]!);
     expect((await row()).photoIds).toEqual(ids.slice(1));
     // Gardée en base : ni modifiable, ni effaçable, ni « dé-retirée ».
-    await expect(db.execute(sql`update trace_label_photos set removed_at = null, removed_by = null where id = ${ids[0]!}`)).rejects.toThrow();
-    await expect(db.execute(sql`update trace_label_photos set mime = 'image/png' where id = ${ids[1]!}`)).rejects.toThrow();
+    await expect(
+      db.execute(sql`update trace_label_photos set removed_at = null, removed_by = null where id = ${ids[0]!}`),
+    ).rejects.toThrow();
+    await expect(
+      db.execute(sql`update trace_label_photos set mime = 'image/png' where id = ${ids[1]!}`),
+    ).rejects.toThrow();
     await expect(db.execute(sql`delete from trace_label_photos where id = ${ids[1]!}`)).rejects.toThrow();
     await expect(addTracePhotos(B.ctx, r.id, [jpeg])).rejects.toThrow();
     await expect(removeTracePhoto(B.ctx, ids[1]!)).rejects.toThrow();
     await expect(addTracePhotos({ ...A.ctx, role: "viewer" }, r.id, [jpeg])).rejects.toThrow(PermissionDeniedError);
     await expect(addTracePhotos(cook, r.id, [new TextEncoder().encode("%PDF-1.4 x")])).rejects.toThrow(/image/);
-    await expect(addTracePhotos(cook, r.id, Array.from({ length: 27 }, () => jpeg))).rejects.toThrow(/30 photos/);
+    await expect(
+      addTracePhotos(
+        cook,
+        r.id,
+        Array.from({ length: 27 }, () => jpeg),
+      ),
+    ).rejects.toThrow(/30 photos/);
     await cancelTrace(A.ctx, r.id, "Doublon");
     await expect(addTracePhotos(cook, r.id, [jpeg])).rejects.toThrow(/annulée/);
   });
@@ -81,35 +142,81 @@ describe("plusieurs photos par étiquette (v0.249)", () => {
 
 describe("températures produit", () => {
   it("refroidissement conforme : 65 °C puis 8 °C en 1 h 30", async () => {
-    const s = await startProductTemperature(cook, { establishmentId: est, kind: "refroidissement", productLabel: "Blanquette", temperature: "65" });
+    const s = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "refroidissement",
+      productLabel: "Blanquette",
+      temperature: "65",
+    });
     expect(s.status).toBe("en_cours");
     expect((await listProductTemperatures(A.ctx, [est], all, { inProgressOnly: true })).length).toBe(1);
     const f = await finishProductTemperature(cook, { id: s.id, temperature: "8" }, later(90));
     expect(f.conform).toBe(true);
     expect(f.minutes).toBe(90);
-    await expect(finishProductTemperature(cook, { id: s.id, temperature: "5" }, later(100))).rejects.toThrow(/déjà terminé/);
+    await expect(finishProductTemperature(cook, { id: s.id, temperature: "5" }, later(100))).rejects.toThrow(
+      /déjà terminé/,
+    );
     await expect(db.execute(sql`update product_temperatures set end_temp = '1' where id = ${s.id}`)).rejects.toThrow();
   });
   it("refroidissement trop long : action corrective obligatoire", async () => {
-    const s = await startProductTemperature(cook, { establishmentId: est, kind: "refroidissement", productLabel: "Fond de veau", temperature: "70" });
-    await expect(finishProductTemperature(cook, { id: s.id, temperature: "9" }, later(150))).rejects.toThrow(/plus de 2 h/);
-    const f = await finishProductTemperature(cook, { id: s.id, temperature: "9", correctiveAction: "Produit jeté" }, later(150));
+    const s = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "refroidissement",
+      productLabel: "Fond de veau",
+      temperature: "70",
+    });
+    await expect(finishProductTemperature(cook, { id: s.id, temperature: "9" }, later(150))).rejects.toThrow(
+      /plus de 2 h/,
+    );
+    const f = await finishProductTemperature(
+      cook,
+      { id: s.id, temperature: "9", correctiveAction: "Produit jeté" },
+      later(150),
+    );
     expect(f.conform).toBe(false);
     expect(f.correctiveAction).toBe("Produit jeté");
   });
   it("remise en température et contrôles à cœur", async () => {
-    const s = await startProductTemperature(cook, { establishmentId: est, kind: "remise_en_temperature", productLabel: "Soupe", temperature: "4" });
+    const s = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "remise_en_temperature",
+      productLabel: "Soupe",
+      temperature: "4",
+    });
     expect((await finishProductTemperature(cook, { id: s.id, temperature: "68,5" }, later(40))).conform).toBe(true);
-    const hot = await startProductTemperature(cook, { establishmentId: est, kind: "coeur_chaud", productLabel: "Poulet rôti", temperature: "75" });
+    const hot = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "coeur_chaud",
+      productLabel: "Poulet rôti",
+      temperature: "75",
+    });
     expect(hot.status).toBe("termine");
     expect(hot.conform).toBe(true);
-    await expect(startProductTemperature(cook, { establishmentId: est, kind: "coeur_froid", productLabel: "Taboulé", temperature: "6" })).rejects.toThrow(/plus de 3 °C/);
-    const cold = await startProductTemperature(cook, { establishmentId: est, kind: "coeur_froid", productLabel: "Taboulé", temperature: "6", correctiveAction: "Remis en chambre froide" });
+    await expect(
+      startProductTemperature(cook, {
+        establishmentId: est,
+        kind: "coeur_froid",
+        productLabel: "Taboulé",
+        temperature: "6",
+      }),
+    ).rejects.toThrow(/plus de 3 °C/);
+    const cold = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "coeur_froid",
+      productLabel: "Taboulé",
+      temperature: "6",
+      correctiveAction: "Remis en chambre froide",
+    });
     expect(cold.conform).toBe(false);
     await expect(finishProductTemperature(cook, { id: hot.id, temperature: "70" })).rejects.toThrow(/déjà terminé/);
   });
   it("annulation, synthèse et cloisonnement", async () => {
-    const s = await startProductTemperature(cook, { establishmentId: est, kind: "refroidissement", productLabel: "Riz", temperature: "64" });
+    const s = await startProductTemperature(cook, {
+      establishmentId: est,
+      kind: "refroidissement",
+      productLabel: "Riz",
+      temperature: "64",
+    });
     await cancelProductTemperature(A.ctx, s.id, "Doublon");
     await expect(finishProductTemperature(cook, { id: s.id, temperature: "5" })).rejects.toThrow(/déjà terminé/);
     const st = await traceStats(A.ctx, est);
@@ -118,13 +225,20 @@ describe("températures produit", () => {
     expect(st.productTemps.inProgress).toBe(0);
     expect(st.nonConform7d).toBe(2);
     await expect(listProductTemperatures(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
-    await expect(startProductTemperature(B.ctx, { establishmentId: est, kind: "coeur_chaud", productLabel: "X", temperature: "70" })).rejects.toThrow();
+    await expect(
+      startProductTemperature(B.ctx, {
+        establishmentId: est,
+        kind: "coeur_chaud",
+        productLabel: "X",
+        temperature: "70",
+      }),
+    ).rejects.toThrow();
   });
 });
 
 describe("dossier HACCP", () => {
   it("PDF de la période, cloisonné, période limitée à un an", async () => {
-    const { haccpDossier } = await import("@/lib/services/haccp-dossier");
+    const { haccpDossier } = await import("@/lib/services/haccp/haccp-dossier");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()); // jour de Paris (le dossier compte en heure de Paris)
     const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
@@ -136,23 +250,31 @@ describe("dossier HACCP", () => {
   });
 
   it("dossier scellé : QR, empreinte conservée, toute retouche détectée", async () => {
-    const { sealedHaccpDossier, publicSeal, verifySealedFile, listSealedExports } = await import("@/lib/services/haccp-seal");
+    const { sealedHaccpDossier, publicSeal, verifySealedFile, listSealedExports } =
+      await import("@/lib/services/haccp/haccp-seal");
     const d = await sealedHaccpDossier(A.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://altair.test/");
     expect(d.verifyUrl).toBe(`https://altair.test/verifier/${d.token}`);
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
-    expect((await publicSeal(d.token))).toMatchObject({ periodFrom: "2026-11-01", periodTo: "2026-11-30", sha256: d.sha256 });
+    expect(await publicSeal(d.token)).toMatchObject({
+      periodFrom: "2026-11-01",
+      periodTo: "2026-11-30",
+      sha256: d.sha256,
+    });
     expect((await verifySealedFile(d.token, d.bytes))!.matches).toBe(true);
-    const tampered = new Uint8Array(d.bytes); tampered[tampered.length - 20] = (tampered[tampered.length - 20] ?? 0) ^ 1;
+    const tampered = new Uint8Array(d.bytes);
+    tampered[tampered.length - 20] = (tampered[tampered.length - 20] ?? 0) ^ 1;
     expect((await verifySealedFile(d.token, tampered))!.matches).toBe(false);
     expect(await publicSeal("inconnu-inconnu-inconnu")).toBeNull();
     expect(await publicSeal("../../etc")).toBeNull();
     expect((await listSealedExports(A.ctx, est)).length).toBe(1);
     await expect(listSealedExports(B.ctx, est)).rejects.toThrow();
-    await expect(sealedHaccpDossier(B.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://x.test")).rejects.toThrow();
+    await expect(
+      sealedHaccpDossier(B.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://x.test"),
+    ).rejects.toThrow();
   });
 
   it("plan de maîtrise sanitaire scellé par QR code (H-15)", async () => {
-    const { sealedHaccpPms, publicSeal, verifySealedFile } = await import("@/lib/services/haccp-seal");
+    const { sealedHaccpPms, publicSeal, verifySealedFile } = await import("@/lib/services/haccp/haccp-seal");
     const d = await sealedHaccpPms(A.ctx, est, "https://altair.test", new Date("2026-12-14T10:00:00Z"));
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
     expect(await publicSeal(d.token)).toMatchObject({ kind: "pms", periodFrom: "2026-12-14", sha256: d.sha256 });
@@ -161,12 +283,14 @@ describe("dossier HACCP", () => {
   });
 
   it("au-delà du plafond, le dossier est refusé au lieu d'être tronqué en silence", async () => {
-    const { haccpDossier } = await import("@/lib/services/haccp-dossier");
+    const { haccpDossier } = await import("@/lib/services/haccp/haccp-dossier");
     const { db } = await import("@/lib/db/pool");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
     const period = { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today };
     // 3 températures produit et 3 refroidissements sur la période : plafond 2 → refus explicite ; plafond 3 → dossier complet.
-    await expect(haccpDossier(A.ctx, est, period, new Date(), db, 2)).rejects.toThrow(/Trop d'enregistrements.*températures produit, refroidissements.*Découpez/);
+    await expect(haccpDossier(A.ctx, est, period, new Date(), db, 2)).rejects.toThrow(
+      /Trop d'enregistrements.*températures produit, refroidissements.*Découpez/,
+    );
     const d = await haccpDossier(A.ctx, est, period, new Date(), db, 3);
     expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(3);
     expect(d.counts.find((c) => c.label === "Refroidissements rapides")!.n).toBe(3);

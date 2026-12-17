@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { CHECKLIST, CHECKLIST_DISCLAIMER, CHECKLIST_SLOTS, UPLOAD_SLOTS, slotState } from "@/lib/business-docs/checklist";
+import {
+  CHECKLIST,
+  CHECKLIST_DISCLAIMER,
+  CHECKLIST_SLOTS,
+  UPLOAD_SLOTS,
+  slotState,
+} from "@/lib/business-docs/checklist";
 import { isDocCategory } from "@/lib/business-docs/rules";
 import { detectDocumentDates, findDates } from "@/lib/business-docs/date-detect";
 
@@ -30,23 +36,42 @@ describe("pièces de l'établissement : liste (v0.155)", () => {
     expect(slotState(s, { hasFile: true, due: "soon" })).toBe("bientot");
     expect(slotState(s, { hasFile: true, due: "expired" })).toBe("echu");
     expect(slotState(s, { hasFile: false, due: "ok" })).toBe("sans_fichier");
-    expect(slotState(CHECKLIST_SLOTS.find((x) => x.generated)!, null)).toBe("genere");
+    expect(
+      slotState(
+        CHECKLIST_SLOTS.find((x) => x.generated)!,
+        null,
+      ),
+    ).toBe("genere");
   });
 });
 
 describe("lecture des dates d'un PDF", () => {
   it("formats français et ISO, dates impossibles écartées", () => {
-    expect(findDates("le 31/02/2027, le 01/03/2027, le 2027-04-05 et le 1er mai 2027").map((d) => d.iso)).toEqual(["2027-03-01", "2027-04-05", "2027-05-01"]);
+    expect(findDates("le 31/02/2027, le 01/03/2027, le 2027-04-05 et le 1er mai 2027").map((d) => d.iso)).toEqual([
+      "2027-03-01",
+      "2027-04-05",
+      "2027-05-01",
+    ]);
   });
   it("échéance et date du document annoncées par un mot", async () => {
-    const b = await pdf(["Rapport de vérification des extincteurs", "Date de la vérification : 12/03/2026", "Prochaine vérification avant le 12 mars 2027"]);
+    const b = await pdf([
+      "Rapport de vérification des extincteurs",
+      "Date de la vérification : 12/03/2026",
+      "Prochaine vérification avant le 12 mars 2027",
+    ]);
     expect(detectDocumentDates(b)).toEqual({ expiresOn: "2027-03-12", issuedOn: "2026-03-12", readable: true });
     const a = await pdf(["Attestation d'assurance", "Valable jusqu’au 31.12.2027"]);
     expect(detectDocumentDates(a).expiresOn).toBe("2027-12-31");
   });
   it("une date isolée n'est jamais prise pour une échéance ; photo non lue", async () => {
-    expect(detectDocumentDates(await pdf(["Kbis", "Immatriculation 04/05/2019", "Édité le 10/11/2026"]))).toMatchObject({ expiresOn: null, issuedOn: "2026-11-10", readable: true });
-    expect(detectDocumentDates(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]))).toEqual({ expiresOn: null, issuedOn: null, readable: false });
+    expect(detectDocumentDates(await pdf(["Kbis", "Immatriculation 04/05/2019", "Édité le 10/11/2026"]))).toMatchObject(
+      { expiresOn: null, issuedOn: "2026-11-10", readable: true },
+    );
+    expect(detectDocumentDates(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]))).toEqual({
+      expiresOn: null,
+      issuedOn: null,
+      readable: false,
+    });
     // Échéance antérieure à la date du document : écartée.
     expect(detectDocumentDates(await pdf(["Fait le 10/10/2026", "valable jusqu'au 01/01/2026"])).expiresOn).toBeNull();
   });

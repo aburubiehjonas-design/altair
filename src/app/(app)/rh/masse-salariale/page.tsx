@@ -3,11 +3,11 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getPayrollParameters } from "@/lib/services/payroll-cost";
-import { PayrollTrackingError } from "@/lib/services/payroll-tracking";
-import { getRhPayroll } from "@/lib/services/rh-payroll";
-import { listPayrollBonuses } from "@/lib/services/payroll-bonuses";
-import { listEmployees } from "@/lib/services/team";
+import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
+import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
+import { getRhPayroll } from "@/lib/services/team/rh-payroll";
+import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
+import { listEmployees } from "@/lib/services/team/team";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";
@@ -23,7 +23,8 @@ export const metadata: Metadata = { title: "RH · Masse salariale" };
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const pctTxt = (v: string) => `${v.replace(/\.?0+$/, "").replace(".", ",")} %`;
-const signed = (v: string, txt: string) => (v.startsWith("-") ? txt.replace(/^-/, "−") : v === "0" || /^0(\.0+)?$/.test(v) ? txt : `+${txt}`);
+const signed = (v: string, txt: string) =>
+  v.startsWith("-") ? txt.replace(/^-/, "−") : v === "0" || /^0(\.0+)?$/.test(v) ? txt : `+${txt}`;
 
 function cell(unit: YearCompareRow["unit"], v: string | null) {
   if (v === null) return <span className="text-muted">Donnée manquante</span>;
@@ -39,9 +40,14 @@ function deltaCell(r: YearCompareRow) {
   const down = r.delta.startsWith("-");
   const bad = (up && r.higherIsWorse) || (down && !r.higherIsWorse);
   const good = (down && r.higherIsWorse) || (up && !r.higherIsWorse);
-  const main = r.unit === "percent" ? signed(r.delta, `${r.delta.replace(/\.?0+$/, "").replace(".", ",")} pt`)
-    : r.deltaPct !== null ? signed(r.deltaPct, pctTxt(r.deltaPct))
-    : r.unit === "minutes" ? signed(r.delta, fmtPayrollHours(Math.abs(Number(r.delta)))) : signed(r.delta, eur(r.delta));
+  const main =
+    r.unit === "percent"
+      ? signed(r.delta, `${r.delta.replace(/\.?0+$/, "").replace(".", ",")} pt`)
+      : r.deltaPct !== null
+        ? signed(r.deltaPct, pctTxt(r.deltaPct))
+        : r.unit === "minutes"
+          ? signed(r.delta, fmtPayrollHours(Math.abs(Number(r.delta))))
+          : signed(r.delta, eur(r.delta));
   return <span className={cn("font-semibold", bad && "text-ko-bright", good && "text-success")}>{main}</span>;
 }
 
@@ -51,16 +57,30 @@ function deltaCell(r: YearCompareRow) {
  * par poste, par équipe et par semaine, comparé à la même période de l'an dernier. Le coefficient de charges patronales
  * se règle ici aussi (la Finance peut être masquée). Estimation de gestion : ALTAIR ne fait pas la paie.
  */
-export default async function RhPayrollPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function RhPayrollPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("team.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const shell = { ctx: s.ctx, est, ests: scope.establishments, active: "masse" as const, title: "Masse salariale",
-    description: "Coût de l'équipe, prévu et réel, en % des ventes." };
+  const shell = {
+    ctx: s.ctx,
+    est,
+    ests: scope.establishments,
+    active: "masse" as const,
+    title: "Masse salariale",
+    description: "Coût de l'équipe, prévu et réel, en % des ventes.",
+  };
   if (!rhPayrollVisible(s.ctx)) {
-    return <RhShell {...shell}><Alert tone="info" title="Réservé à la direction, aux RH et au comptable" /></RhShell>;
+    return (
+      <RhShell {...shell}>
+        <Alert tone="info" title="Réservé à la direction, aux RH et au comptable" />
+      </RhShell>
+    );
   }
   const today = todayParis();
   const { period, presets } = payrollPeriod(sp, today);
@@ -68,9 +88,17 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
   const canBonus = hasPermission(s.ctx, "team.sensitive");
   const [versions, r, bonuses, people] = await Promise.all([
     getPayrollParameters(s.ctx, est.id),
-    getRhPayroll(s.ctx, est.id, period, today).catch((e: unknown) => { if (e instanceof PayrollTrackingError) return e.message; throw e; }),
+    getRhPayroll(s.ctx, est.id, period, today).catch((e: unknown) => {
+      if (e instanceof PayrollTrackingError) return e.message;
+      throw e;
+    }),
     // Lecture en échec : « Donnée manquante », jamais « aucune prime » (TEC-008).
-    canBonus ? listPayrollBonuses(s.ctx, est.id, period).catch((e: unknown) => { console.error("[rh masse salariale] primes illisibles", e); return null; }) : Promise.resolve([]),
+    canBonus
+      ? listPayrollBonuses(s.ctx, est.id, period).catch((e: unknown) => {
+          console.error("[rh masse salariale] primes illisibles", e);
+          return null;
+        })
+      : Promise.resolve([]),
     canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
   ]);
   const data = typeof r === "string" ? null : r;
@@ -82,81 +110,187 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 print:hidden">
         <nav aria-label="Périodes rapides" className="flex flex-wrap gap-2 text-xs">
           {presets.map((x) => (
-            <Link key={x.key} href={`${base}&p=${x.key}`}
-              className={cn("rounded-full border px-3 py-1 font-semibold", x.from === period.from && x.to === period.to ? "border-accent bg-accent text-white" : "border-border hover:border-accent")}>{x.label}</Link>
+            <Link
+              key={x.key}
+              href={`${base}&p=${x.key}`}
+              className={cn(
+                "rounded-full border px-3 py-1 font-semibold",
+                x.from === period.from && x.to === period.to
+                  ? "border-accent bg-accent text-white"
+                  : "border-border hover:border-accent",
+              )}
+            >
+              {x.label}
+            </Link>
           ))}
         </nav>
-        <form method="get" action="/rh/masse-salariale" className="flex flex-wrap items-end gap-2" aria-label="Choisir la période">
+        <form
+          method="get"
+          action="/rh/masse-salariale"
+          className="flex flex-wrap items-end gap-2"
+          aria-label="Choisir la période"
+        >
           <input type="hidden" name="e" value={est.id} />
-          <div><label htmlFor="rms-du" className="mb-1 block text-xs text-muted">Du</label><Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" /></div>
-          <div><label htmlFor="rms-au" className="mb-1 block text-xs text-muted">Au</label><Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" /></div>
-          <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
+          <div>
+            <label htmlFor="rms-du" className="mb-1 block text-xs text-muted">
+              Du
+            </label>
+            <Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" />
+          </div>
+          <div>
+            <label htmlFor="rms-au" className="mb-1 block text-xs text-muted">
+              Au
+            </label>
+            <Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" />
+          </div>
+          <SubmitOnChange />
+          <button
+            type="submit"
+            className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+          >
+            Afficher
+          </button>
         </form>
       </div>
 
       {typeof r === "string" && <Alert tone="warning" title={r} />}
       {data && (
         <>
-          <section aria-label="L'essentiel" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4" data-section="rh-payroll-key">
-            <FigureCard figure={data.current.actualLoaded} previous={data.previous.actualLoaded} lowerIsBetter emphasis />
+          <section
+            aria-label="L'essentiel"
+            className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            data-section="rh-payroll-key"
+          >
+            <FigureCard
+              figure={data.current.actualLoaded}
+              previous={data.previous.actualLoaded}
+              lowerIsBetter
+              emphasis
+            />
             <FigureCard figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
-            {data.bookedN && data.bookedN1 ? <FigureCard figure={data.bookedN} previous={data.bookedN1} lowerIsBetter /> : <FigureCard figure={data.current.plannedLoaded} />}
+            {data.bookedN && data.bookedN1 ? (
+              <FigureCard figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
+            ) : (
+              <FigureCard figure={data.current.plannedLoaded} />
+            )}
             <FigureCard figure={data.current.projection} />
           </section>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Card className="overflow-x-auto" data-section="rh-payroll-n1">
-              <CardTitle hint={`${frDate(data.previousPeriod.from)} → ${frDate(data.previousPeriod.to)}`}>Comparé à l&apos;an dernier</CardTitle>
+              <CardTitle hint={`${frDate(data.previousPeriod.from)} → ${frDate(data.previousPeriod.to)}`}>
+                Comparé à l&apos;an dernier
+              </CardTitle>
               <table className={tableClass}>
-                <thead><tr><th>Indicateur</th><th className="text-right">Cette année</th><th className="text-right">L&apos;an dernier</th><th className="text-right">Évolution</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Indicateur</th>
+                    <th className="text-right">Cette année</th>
+                    <th className="text-right">L&apos;an dernier</th>
+                    <th className="text-right">Évolution</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {data.comparison.filter((x) => x.key !== "booked" || data.canBooked).map((x) => (
-                    <tr key={x.key} data-compare={x.key}>
-                      <td>{x.label}</td>
-                      <td className="num text-right">{cell(x.unit, x.current)}</td>
-                      <td className="num text-right">{cell(x.unit, x.previous)}</td>
-                      <td className="num text-right">{deltaCell(x)}</td>
-                    </tr>
-                  ))}
+                  {data.comparison
+                    .filter((x) => x.key !== "booked" || data.canBooked)
+                    .map((x) => (
+                      <tr key={x.key} data-compare={x.key}>
+                        <td>{x.label}</td>
+                        <td className="num text-right">{cell(x.unit, x.current)}</td>
+                        <td className="num text-right">{cell(x.unit, x.previous)}</td>
+                        <td className="num text-right">{deltaCell(x)}</td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
-              {!data.canBooked && <p className="mt-2 text-xs text-muted">Paie déclarée : non visible avec votre rôle.</p>}
-              {!data.current.canSales && <p className="mt-2 text-xs text-muted">Ventes non visibles avec votre rôle.</p>}
+              {!data.canBooked && (
+                <p className="mt-2 text-xs text-muted">Paie déclarée : non visible avec votre rôle.</p>
+              )}
+              {!data.current.canSales && (
+                <p className="mt-2 text-xs text-muted">Ventes non visibles avec votre rôle.</p>
+              )}
             </Card>
 
             <Card data-section="rh-payroll-booked">
               <CardTitle hint="Les bulletins font foi.">Bulletins et estimation</CardTitle>
-              {!data.canBooked ? <p className="text-sm text-muted">Non visible avec votre rôle.</p> : (<>
-                <dl className="space-y-3 text-sm">
-                  <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Paie déclarée (bulletins)</dt><dd className="num font-semibold">{data.bookedN?.value ? eur(data.bookedN.value) : <span className="text-muted">Donnée manquante</span>}</dd></div>
-                  <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Estimation ALTAIR (heures réelles chargées)</dt><dd className="num font-semibold">{eur(data.current.actualLoaded.value)}</dd></div>
-                  {data.gap && (
-                    <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3" data-booked-gap>
-                      <dt className="text-muted">Écart bulletins − estimation</dt>
-                      <dd className="num font-semibold">{signed(data.gap.amount, eur(data.gap.amount))}{data.gap.pct !== null && <span className="ml-1 text-xs font-normal text-muted">({signed(data.gap.pct, pctTxt(data.gap.pct))})</span>}</dd>
+              {!data.canBooked ? (
+                <p className="text-sm text-muted">Non visible avec votre rôle.</p>
+              ) : (
+                <>
+                  <dl className="space-y-3 text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="text-muted">Paie déclarée (bulletins)</dt>
+                      <dd className="num font-semibold">
+                        {data.bookedN?.value ? (
+                          eur(data.bookedN.value)
+                        ) : (
+                          <span className="text-muted">Donnée manquante</span>
+                        )}
+                      </dd>
                     </div>
-                  )}
-                </dl>
-                <p className="mt-3 text-xs text-muted">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="text-muted">Estimation ALTAIR (heures réelles chargées)</dt>
+                      <dd className="num font-semibold">{eur(data.current.actualLoaded.value)}</dd>
+                    </div>
+                    {data.gap && (
+                      <div
+                        className="flex items-baseline justify-between gap-3 border-t border-border pt-3"
+                        data-booked-gap
+                      >
+                        <dt className="text-muted">Écart bulletins − estimation</dt>
+                        <dd className="num font-semibold">
+                          {signed(data.gap.amount, eur(data.gap.amount))}
+                          {data.gap.pct !== null && (
+                            <span className="ml-1 text-xs font-normal text-muted">
+                              ({signed(data.gap.pct, pctTxt(data.gap.pct))})
+                            </span>
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <p className="mt-3 text-xs text-muted">
                     {data.bookedN?.value
-                      ? data.gap ? "Écart habituel : congés payés, absences, primes, mutuelle." : "Écart affiché à la fin de la période."
+                      ? data.gap
+                        ? "Écart habituel : congés payés, absences, primes, mutuelle."
+                        : "Écart affiché à la fin de la période."
                       : "Ajoutez le bulletin du mois en charge « salaires et cotisations »."}
-                </p>
-              </>)}
+                  </p>
+                </>
+              )}
             </Card>
           </div>
 
           <details className="group mt-8" data-section="rh-payroll-detail">
-            <summary className="cursor-pointer list-none text-body font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour, poste, équipe, semaine</summary>
-            <div className="mt-3"><PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} /></div>
+            <summary className="cursor-pointer list-none text-body font-semibold">
+              <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour,
+              poste, équipe, semaine
+            </summary>
+            <div className="mt-3">
+              <PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} />
+            </div>
           </details>
         </>
       )}
 
       {/* Ouvert d'office tant que le coefficient manque : sans lui, rien n'est chargé. */}
       <details className="group mt-6" id="coefficient" data-section="rh-payroll-settings" open={!hasCoef || undefined}>
-        <summary className="cursor-pointer list-none text-body font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Charges patronales et primes</summary>
-        <div className="mt-3"><PayrollSettings est={est} versions={versions} bonuses={bonuses} people={people} canEdit={canEdit} canBonus={canBonus} period={period} today={today} /></div>
+        <summary className="cursor-pointer list-none text-body font-semibold">
+          <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Charges patronales et
+          primes
+        </summary>
+        <div className="mt-3">
+          <PayrollSettings
+            est={est}
+            versions={versions}
+            bonuses={bonuses}
+            people={people}
+            canEdit={canEdit}
+            canBonus={canBonus}
+            period={period}
+            today={today}
+          />
+        </div>
       </details>
     </RhShell>
   );

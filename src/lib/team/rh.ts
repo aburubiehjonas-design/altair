@@ -7,7 +7,19 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
-import { computeCp, cpDayValue, maxPerPeriod, monthlyRate, periodEndOf, periodStartOf, CP_EXCLUDED_KINDS, type LeaveAbsence, type LeaveAdjustment, type LeaveContract, type LeaveUnit } from "./leave";
+import {
+  computeCp,
+  cpDayValue,
+  maxPerPeriod,
+  monthlyRate,
+  periodEndOf,
+  periodStartOf,
+  CP_EXCLUDED_KINDS,
+  type LeaveAbsence,
+  type LeaveAdjustment,
+  type LeaveContract,
+  type LeaveUnit,
+} from "./leave";
 
 /** Heures signées saisies (« +17 », « -6 », « 1h30 », « -0,5 ») → minutes ; null si illisible. */
 export function parseSignedHours(raw: string): number | null {
@@ -17,8 +29,10 @@ export function parseSignedHours(raw: string): number | null {
   const sign = m[1] === "-" ? -1 : 1;
   const h = Number(m[2]);
   let min = 0;
-  if (m[3] !== undefined) { min = Number(m[3]); if (min >= 60) return null; }
-  else if (m[4] !== undefined) min = Math.round((Number(m[4].padEnd(2, "0")) * 60) / 100);
+  if (m[3] !== undefined) {
+    min = Number(m[3]);
+    if (min >= 60) return null;
+  } else if (m[4] !== undefined) min = Math.round((Number(m[4].padEnd(2, "0")) * 60) / 100);
   const total = sign * (h * 60 + min);
   return total === 0 ? null : total;
 }
@@ -58,7 +72,20 @@ export interface CpMonthRow {
 
 const fix = (d: D) => d.toDecimalPlaces(2).toFixed(2);
 const ZERO = new D(0);
-const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const MONTHS_SHORT = [
+  "janv.",
+  "févr.",
+  "mars",
+  "avr.",
+  "mai",
+  "juin",
+  "juil.",
+  "août",
+  "sept.",
+  "oct.",
+  "nov.",
+  "déc.",
+];
 export const monthShort = (month: string) => MONTHS_SHORT[Number(month.slice(5, 7)) - 1]!;
 
 /** Mois restant à créditer (du mois de `today` à `untilMonth` inclus) couverts par un contrat ouvrant droit aux CP à leur dernier jour. */
@@ -67,40 +94,95 @@ function projectedAcquisition(contracts: readonly LeaveContract[], unit: LeaveUn
   let n = ZERO;
   for (let m = today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) {
     const last = monthEndOf(m);
-    if (contracts.some((c) => !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind) && c.startDate <= last && (!c.endDate || c.endDate >= last))) n = n.plus(rate);
+    if (
+      contracts.some(
+        (c) =>
+          !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind) &&
+          c.startDate <= last &&
+          (!c.endDate || c.endDate >= last),
+      )
+    )
+      n = n.plus(rate);
   }
   return n;
 }
 
-export function cpMonthRow(input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; adjustments: readonly LeaveAdjustment[]; unit: LeaveUnit; today: string; month: string }): CpMonthRow {
+export function cpMonthRow(input: {
+  contracts: readonly LeaveContract[];
+  absences: readonly LeaveAbsence[];
+  adjustments: readonly LeaveAdjustment[];
+  unit: LeaveUnit;
+  today: string;
+  month: string;
+}): CpMonthRow {
   const { contracts, absences, adjustments, unit, today, month } = input;
-  const first = `${month}-01`, last = monthEndOf(month), curMonth = today.slice(0, 7);
-  const cpIn = (from: string, to: string) => absences.filter((a) => a.kind === "conge_paye" && a.date >= from && a.date <= to).reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
+  const first = `${month}-01`,
+    last = monthEndOf(month),
+    curMonth = today.slice(0, 7);
+  const cpIn = (from: string, to: string) =>
+    absences
+      .filter((a) => a.kind === "conge_paye" && a.date >= from && a.date <= to)
+      .reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
   const now = computeCp({ contracts, absences, adjustments, unit, today });
   // Projection au 31/05 de la période en cours : acquis restant (plafonné) et CP déjà posés jusqu'à cette date.
   const pEnd = periodEndOf(periodStartOf(today));
   const restAcq = projectedAcquisition(contracts, unit, today, pEnd.slice(0, 7));
-  const acqEnd = D.min(new D(now.acquiredCur).plus(restAcq), maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)));
-  const projected = new D(now.balancePrev).plus(acqEnd).minus(now.takenCur).minus(cpIn(addDays(today, 1), pEnd));
+  const acqEnd = D.min(
+    new D(now.acquiredCur).plus(restAcq),
+    maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)),
+  );
+  const projected = new D(now.balancePrev)
+    .plus(acqEnd)
+    .minus(now.takenCur)
+    .minus(cpIn(addDays(today, 1), pEnd));
   if (month < curMonth) {
     const next = addDays(last, 1);
-    const c = computeCp({ contracts, absences: absences.filter((a) => a.date <= last), adjustments: adjustments.filter((a) => a.date <= last), unit, today: next });
-    return { when: "past", eligible: c.eligible, balancePrev: c.balancePrev, acquired: c.acquiredCur, takenInMonth: fix(cpIn(first, last)), upcoming: null, upcomingMonths: [],
-      total: c.total, projectedPeriodEnd: fix(projected), periodEnd: pEnd };
+    const c = computeCp({
+      contracts,
+      absences: absences.filter((a) => a.date <= last),
+      adjustments: adjustments.filter((a) => a.date <= last),
+      unit,
+      today: next,
+    });
+    return {
+      when: "past",
+      eligible: c.eligible,
+      balancePrev: c.balancePrev,
+      acquired: c.acquiredCur,
+      takenInMonth: fix(cpIn(first, last)),
+      upcoming: null,
+      upcomingMonths: [],
+      total: c.total,
+      projectedPeriodEnd: fix(projected),
+      periodEnd: pEnd,
+    };
   }
   const extra = projectedAcquisition(contracts, unit, today, month);
   const acquired = D.min(new D(now.acquiredCur).plus(extra), D.max(maxPerPeriod(unit), new D(now.acquiredCur)));
   const upcomingDays = absences.filter((a) => a.kind === "conge_paye" && a.date > today && a.date <= last);
   const upcoming = upcomingDays.reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
-  const months = [...new Set(upcomingDays.filter((a) => !cpDayValue(a, unit).isZero()).map((a) => a.date.slice(0, 7)))].sort().map(monthShort);
+  const months = [...new Set(upcomingDays.filter((a) => !cpDayValue(a, unit).isZero()).map((a) => a.date.slice(0, 7)))]
+    .sort()
+    .map(monthShort);
   const total = new D(now.balancePrev).plus(acquired).minus(now.takenCur).minus(upcoming);
-  return { when: month === curMonth ? "current" : "future", eligible: now.eligible, balancePrev: now.balancePrev, acquired: fix(acquired), takenInMonth: fix(cpIn(first, last)),
-    upcoming: fix(upcoming), upcomingMonths: months, total: fix(total), projectedPeriodEnd: fix(projected), periodEnd: pEnd };
+  return {
+    when: month === curMonth ? "current" : "future",
+    eligible: now.eligible,
+    balancePrev: now.balancePrev,
+    acquired: fix(acquired),
+    takenInMonth: fix(cpIn(first, last)),
+    upcoming: fix(upcoming),
+    upcomingMonths: months,
+    total: fix(total),
+    projectedPeriodEnd: fix(projected),
+    periodEnd: pEnd,
+  };
 }
 
 /** Mois proposés : 3 mois passés, le mois en cours, puis jusqu'au 31/05 de la période (au moins 2 mois à venir). */
 export function cpMonthChoices(today: string): string[] {
-  const cur = today.slice(0, 7), end = periodEndOf(periodStartOf(today)).slice(0, 7);
+  const cur = today.slice(0, 7),
+    end = periodEndOf(periodStartOf(today)).slice(0, 7);
   const out: string[] = [];
   for (let m = nextMonth(cur, -3); m <= end || out.length < 6; m = nextMonth(m)) out.push(m);
   return out;
@@ -109,10 +191,20 @@ export function cpMonthChoices(today: string): string[] {
 /* ── À surveiller ─────────────────────────────────────────────────────── */
 
 export type WatchSeverity = "rouge" | "orange" | "bleu";
-export interface WatchItem { key: string; severity: WatchSeverity; title: string; detail: string; href: string; action: string; date?: string }
+export interface WatchItem {
+  key: string;
+  severity: WatchSeverity;
+  title: string;
+  detail: string;
+  href: string;
+  action: string;
+  date?: string;
+}
 
 export interface WatchEmployee {
-  id: string; name: string; position: string | null;
+  id: string;
+  name: string;
+  position: string | null;
   /** Contrat (ou dernier avenant) en cours. */
   contract: { kind: string; startDate: string; endDate: string | null; trialEndDate: string | null } | null;
   /** Début du premier contrat (ancienneté). */
@@ -134,7 +226,8 @@ export interface WatchEmployee {
   bankYearEnd: number | null;
 }
 
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 export const frShort = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? `il y a ${-n} j` : `dans ${n} j`);
@@ -145,51 +238,141 @@ const daysFr = (v: D) => `${v.toDecimalPlaces(1).toString().replace(".", ",")} j
  * Alertes RH du jour. `sensitive` : titre de séjour et visite médicale (données réservées, ADR-095).
  * `yearEndBank` : à partir du 1er novembre, une bande d'heures non soldée au 31/12 est signalée.
  */
-export function watchItems(list: readonly WatchEmployee[], today: string, opts: { sensitive: boolean; yearEndBank: boolean }): WatchItem[] {
+export function watchItems(
+  list: readonly WatchEmployee[],
+  today: string,
+  opts: { sensitive: boolean; yearEndBank: boolean },
+): WatchItem[] {
   const out: WatchItem[] = [];
   const fiche = (id: string) => `/equipe/${id}`;
   for (const e of list) {
     const c = e.contract;
     if (c?.trialEndDate && c.trialEndDate >= today) {
       const n = daysBetween(today, c.trialEndDate);
-      if (n <= 15) out.push({ key: `essai-${e.id}`, severity: n <= 7 ? "rouge" : "orange", title: "Fin de période d'essai", date: c.trialEndDate,
-        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`, href: fiche(e.id), action: "Fiche" });
+      if (n <= 15)
+        out.push({
+          key: `essai-${e.id}`,
+          severity: n <= 7 ? "rouge" : "orange",
+          title: "Fin de période d'essai",
+          date: c.trialEndDate,
+          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`,
+          href: fiche(e.id),
+          action: "Fiche",
+        });
     }
     if (opts.sensitive && e.workPermitExpiry) {
       const n = daysBetween(today, e.workPermitExpiry);
-      if (n <= 60) out.push({ key: `sejour-${e.id}`, severity: n <= 30 ? "rouge" : "orange", title: "Titre de séjour", date: e.workPermitExpiry,
-        detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`, href: fiche(e.id), action: "Fiche" });
+      if (n <= 60)
+        out.push({
+          key: `sejour-${e.id}`,
+          severity: n <= 30 ? "rouge" : "orange",
+          title: "Titre de séjour",
+          date: e.workPermitExpiry,
+          detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`,
+          href: fiche(e.id),
+          action: "Fiche",
+        });
     }
-    if (opts.sensitive && e.workPermitPending) out.push({ key: `autorisation-${e.id}`, severity: "rouge", title: "Autorisation de travail non reçue",
-      detail: `${e.name} · à recevoir avant de le faire travailler`, href: `${fiche(e.id)}?modifier=1`, action: "Fiche" });
-    if (c?.endDate && (c.kind === "cdd" || c.kind === "saisonnier" || c.kind === "apprentissage" || c.kind === "professionnalisation") && c.endDate >= today) {
+    if (opts.sensitive && e.workPermitPending)
+      out.push({
+        key: `autorisation-${e.id}`,
+        severity: "rouge",
+        title: "Autorisation de travail non reçue",
+        detail: `${e.name} · à recevoir avant de le faire travailler`,
+        href: `${fiche(e.id)}?modifier=1`,
+        action: "Fiche",
+      });
+    if (
+      c?.endDate &&
+      (c.kind === "cdd" ||
+        c.kind === "saisonnier" ||
+        c.kind === "apprentissage" ||
+        c.kind === "professionnalisation") &&
+      c.endDate >= today
+    ) {
       const n = daysBetween(today, c.endDate);
-      if (n <= 30) out.push({ key: `cdd-${e.id}`, severity: "orange", title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat", date: c.endDate,
-        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
+      if (n <= 30)
+        out.push({
+          key: `cdd-${e.id}`,
+          severity: "orange",
+          title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
+          date: c.endDate,
+          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
+          href: `${fiche(e.id)}?onglet=contrats`,
+          action: "Contrat",
+        });
     }
-    if (e.dpaeMissing) out.push({ key: `dpae-${e.id}`, severity: "rouge", title: "DPAE non enregistrée", detail: `${e.name} · à déclarer avant l'embauche`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
+    if (e.dpaeMissing)
+      out.push({
+        key: `dpae-${e.id}`,
+        severity: "rouge",
+        title: "DPAE non enregistrée",
+        detail: `${e.name} · à déclarer avant l'embauche`,
+        href: `${fiche(e.id)}?onglet=contrats`,
+        action: "Contrat",
+      });
     // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
   }
   // Lignes regroupées.
   if (opts.sensitive) {
-    const visits = list.filter((e) => e.contract && ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30)
-      || (!e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && daysBetween(e.hiredOn, today) <= 90 && e.contract.kind !== "extra")));
-    if (visits.length) out.push({ key: "visites", severity: "orange", title: "Visite médicale", detail: `${plural(visits.length, "salarié")} à convoquer (${visits.map((v) => v.name).join(", ")})`,
-      href: visits.length === 1 ? fiche(visits[0]!.id) : "/equipe", action: "Voir" });
+    const visits = list.filter(
+      (e) =>
+        e.contract &&
+        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) ||
+          (!e.medicalVisitDate &&
+            !e.medicalVisitNextDue &&
+            e.hiredOn &&
+            daysBetween(e.hiredOn, today) <= 90 &&
+            e.contract.kind !== "extra")),
+    );
+    if (visits.length)
+      out.push({
+        key: "visites",
+        severity: "orange",
+        title: "Visite médicale",
+        detail: `${plural(visits.length, "salarié")} à convoquer (${visits.map((v) => v.name).join(", ")})`,
+        href: visits.length === 1 ? fiche(visits[0]!.id) : "/equipe",
+        action: "Voir",
+      });
   }
   const cpLeft = list.filter((e) => e.contract && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
   if (cpLeft.length) {
     const sum = cpLeft.reduce((t, e) => t.plus(e.cpPrevBalance!), ZERO);
     const end = periodEndOf(periodStartOf(today));
-    out.push({ key: "cp-n1", severity: "orange", title: `CP N-1 à solder avant le ${frShort(end)}`, detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`, href: "/rh/conges", action: "Congés" });
+    out.push({
+      key: "cp-n1",
+      severity: "orange",
+      title: `CP N-1 à solder avant le ${frShort(end)}`,
+      detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
+      href: "/rh/conges",
+      action: "Congés",
+    });
   }
   if (opts.yearEndBank) {
     const bank = list.filter((e) => e.bankYearEnd !== null && Math.abs(e.bankYearEnd) >= 30);
-    if (bank.length) out.push({ key: "bande", severity: "bleu", title: "Bande d'heures ≠ 0 au 31/12", detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`, href: "/rh/bande-heures", action: "Bande" });
+    if (bank.length)
+      out.push({
+        key: "bande",
+        severity: "bleu",
+        title: "Bande d'heures ≠ 0 au 31/12",
+        detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`,
+        href: "/rh/bande-heures",
+        action: "Bande",
+      });
   }
   const unsigned = list.filter((e) => e.pendingSignatures > 0);
-  if (unsigned.length) out.push({ key: "signatures", severity: "bleu", title: "Documents non signés", detail: `${plural(unsigned.reduce((n, e) => n + e.pendingSignatures, 0), "document")} en attente (${unsigned.map((e) => e.name).join(", ")})`,
-    href: "/equipe/signatures", action: "Voir" });
+  if (unsigned.length)
+    out.push({
+      key: "signatures",
+      severity: "bleu",
+      title: "Documents non signés",
+      detail: `${plural(
+        unsigned.reduce((n, e) => n + e.pendingSignatures, 0),
+        "document",
+      )} en attente (${unsigned.map((e) => e.name).join(", ")})`,
+      href: "/equipe/signatures",
+      action: "Voir",
+    });
   const rank: Record<WatchSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
   return out.sort((a, b) => rank[a.severity] - rank[b.severity] || (a.date ?? "9").localeCompare(b.date ?? "9"));
 }

@@ -22,15 +22,29 @@ import { dayContext, dayKind, type CalendarEvent, type DayContext, type DayKind,
 
 export const MIN_SAMPLES: Record<"ferie" | "vacances", number> = { ferie: 2, vacances: 5 };
 /** Bornes de sécurité d'un effet mesuré (un jour exceptionnel isolé ne doit pas tout fausser). */
-const EFFECT_MIN = new D("0.3"), EFFECT_MAX = new D("3");
+const EFFECT_MIN = new D("0.3"),
+  EFFECT_MAX = new D("3");
 
-export interface MeasuredEffect { factor: string | null; samples: number }
-export interface EstablishmentEffects { establishmentId: string; zone: SchoolZone | null; ferie: MeasuredEffect; vacances: MeasuredEffect }
+export interface MeasuredEffect {
+  factor: string | null;
+  samples: number;
+}
+export interface EstablishmentEffects {
+  establishmentId: string;
+  zone: SchoolZone | null;
+  ferie: MeasuredEffect;
+  vacances: MeasuredEffect;
+}
 
-const plus = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const plus = (date: string, n: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Effets mesurés sur l'historique d'un établissement (jours avec CA connu). */
-export function measureEffects(establishmentId: string, zone: SchoolZone | null, history: readonly DailyActual[]): EstablishmentEffects {
+export function measureEffects(
+  establishmentId: string,
+  zone: SchoolZone | null,
+  history: readonly DailyActual[],
+): EstablishmentEffects {
   const mine = history.filter((h) => h.establishmentId === establishmentId);
   const byDate = new Map(mine.map((h) => [h.date, toDecimal(h.amountHt, "CA HT")]));
   const kindOf = (date: string) => dayKind(dayContext(date, zone, [], establishmentId));
@@ -54,7 +68,10 @@ export function measureEffects(establishmentId: string, zone: SchoolZone | null,
     const r = ratios[k];
     if (r.length < MIN_SAMPLES[k]) return { factor: null, samples: r.length };
     const mean = r.reduce((a, x) => a.plus(x), new D(0)).div(r.length);
-    return { factor: D.min(D.max(mean, EFFECT_MIN), EFFECT_MAX).toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4), samples: r.length };
+    return {
+      factor: D.min(D.max(mean, EFFECT_MIN), EFFECT_MAX).toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4),
+      samples: r.length,
+    };
   };
   return { establishmentId, zone, ferie: effect("ferie"), vacances: effect("vacances") };
 }
@@ -135,34 +152,73 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
       const ctx = dayContext(d.date, zone, input.events, p.establishmentId);
       const notes: string[] = [];
       if (p.central === null || p.closed) {
-        return { establishmentId: p.establishmentId, context: ctx, sampleSize: p.sampleSize, closed: p.closed, drivenByReservations: false, factor: "1.0000", base: p.central, central: p.central, low: p.low, high: p.high, notes };
+        return {
+          establishmentId: p.establishmentId,
+          context: ctx,
+          sampleSize: p.sampleSize,
+          closed: p.closed,
+          drivenByReservations: false,
+          factor: "1.0000",
+          base: p.central,
+          central: p.central,
+          low: p.low,
+          high: p.high,
+          notes,
+        };
       }
       let factor = new D(1);
       const kind = dayKind(ctx);
       const target = factorOf(kind, eff);
       // Jours de référence réellement utilisés (ceux qui ont des ventes) et leur effet moyen.
-      const histDates = new Set(input.history.filter((h) => h.establishmentId === p.establishmentId).map((h) => h.date));
-      const refKinds = p.referenceDates.filter((r) => histDates.has(r)).map((r) => dayKind(dayContext(r, zone, [], p.establishmentId)));
+      const histDates = new Set(
+        input.history.filter((h) => h.establishmentId === p.establishmentId).map((h) => h.date),
+      );
+      const refKinds = p.referenceDates
+        .filter((r) => histDates.has(r))
+        .map((r) => dayKind(dayContext(r, zone, [], p.establishmentId)));
       const refFactors = refKinds.map((k) => factorOf(k, eff));
       if (target === null) {
-        if (kind === "ferie") notes.push(`${ctx.publicHoliday} : effet des jours fériés pas encore mesurable (moins de ${MIN_SAMPLES.ferie} fériés dans l'historique).`);
-        else if (kind === "vacances") notes.push(`${ctx.schoolHoliday} : effet des vacances pas encore mesurable (moins de ${MIN_SAMPLES.vacances} jours de vacances comparables dans l'historique).`);
-        else if (kind === "inconnu") notes.push(zone ? "Vacances scolaires inconnues pour cette date (calendrier officiel non chargé)." : "Zone scolaire inconnue : renseignez le code postal de l'établissement.");
+        if (kind === "ferie")
+          notes.push(
+            `${ctx.publicHoliday} : effet des jours fériés pas encore mesurable (moins de ${MIN_SAMPLES.ferie} fériés dans l'historique).`,
+          );
+        else if (kind === "vacances")
+          notes.push(
+            `${ctx.schoolHoliday} : effet des vacances pas encore mesurable (moins de ${MIN_SAMPLES.vacances} jours de vacances comparables dans l'historique).`,
+          );
+        else if (kind === "inconnu")
+          notes.push(
+            zone
+              ? "Vacances scolaires inconnues pour cette date (calendrier officiel non chargé)."
+              : "Zone scolaire inconnue : renseignez le code postal de l'établissement.",
+          );
       } else if (refFactors.length && refFactors.every((f) => f !== null)) {
         const refMean = (refFactors as D[]).reduce((a, x) => a.plus(x), new D(0)).div(refFactors.length);
         if (refMean.gt(0)) {
           const c = target.div(refMean);
           if (!c.minus(1).abs().lt("0.005")) {
             factor = factor.times(c);
-            const why = kind === "ferie" ? `${ctx.publicHoliday} (férié)` : kind === "vacances" ? ctx.schoolHoliday! : "jour de classe ordinaire";
-            notes.push(`${why} : ${pctText(c)} par rapport aux jours de référence (effet mesuré sur votre historique).`);
+            const why =
+              kind === "ferie"
+                ? `${ctx.publicHoliday} (férié)`
+                : kind === "vacances"
+                  ? ctx.schoolHoliday!
+                  : "jour de classe ordinaire";
+            notes.push(
+              `${why} : ${pctText(c)} par rapport aux jours de référence (effet mesuré sur votre historique).`,
+            );
           }
         }
       } else if (kind !== "normal" || refKinds.some((k) => k !== "normal")) {
-        notes.push("Jours de référence de types différents (férié ou vacances) dont l'effet n'est pas encore mesurable : aucune correction.");
+        notes.push(
+          "Jours de référence de types différents (férié ou vacances) dont l'effet n'est pas encore mesurable : aucune correction.",
+        );
       }
       for (const ev of ctx.events) {
-        if (ev.impactPct === null) { notes.push(`${ev.label} : événement signalé, effet non chiffré.`); continue; }
+        if (ev.impactPct === null) {
+          notes.push(`${ev.label} : événement signalé, effet non chiffré.`);
+          continue;
+        }
         const f = new D(1).plus(toDecimal(ev.impactPct, "Effet de l'événement").div(100));
         factor = factor.times(D.max(f, 0));
         notes.push(`${ev.label} : ${pctText(f)} (effet saisi).`);
@@ -173,24 +229,42 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
       let low = new D(p.low!).times(factor);
       let high = new D(p.high!).times(factor);
       if (reserved !== null) {
-        if (reserved.gt(central)) { central = reserved; driven = true; notes.push("Les couverts réservés dépassent la prévision corrigée : la prévision suit les réservations."); }
+        if (reserved.gt(central)) {
+          central = reserved;
+          driven = true;
+          notes.push("Les couverts réservés dépassent la prévision corrigée : la prévision suit les réservations.");
+        }
         low = D.max(low, reserved);
         high = D.max(high, central);
       }
       return {
-        establishmentId: p.establishmentId, context: ctx, sampleSize: p.sampleSize, closed: false, drivenByReservations: driven, factor: factor.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4),
-        base: p.central, central: r2(central), low: r2(low), high: r2(high), notes,
+        establishmentId: p.establishmentId,
+        context: ctx,
+        sampleSize: p.sampleSize,
+        closed: false,
+        drivenByReservations: driven,
+        factor: factor.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4),
+        base: p.central,
+        central: r2(central),
+        low: r2(low),
+        high: r2(high),
+        notes,
       };
     });
     const missing = per.some((p) => p.central === null) || !per.length;
-    const sum = (k: "central" | "low" | "high") => (missing ? null : Money.sum(per.map((p) => Money.of(p[k]!))).toFixed());
+    const sum = (k: "central" | "low" | "high") =>
+      missing ? null : Money.sum(per.map((p) => Money.of(p[k]!))).toFixed();
     const central = sum("central");
     const adjusted = per.some((p) => p.central !== null && p.base !== null && !new D(p.central).eq(p.base));
-    const labels = [...new Set(per.flatMap((p) => [
-      ...(p.context.publicHoliday ? [`Férié : ${p.context.publicHoliday}`] : []),
-      ...(p.context.schoolHoliday ? [p.context.schoolHoliday] : []),
-      ...p.context.events.map((e) => e.label),
-    ]))];
+    const labels = [
+      ...new Set(
+        per.flatMap((p) => [
+          ...(p.context.publicHoliday ? [`Férié : ${p.context.publicHoliday}`] : []),
+          ...(p.context.schoolHoliday ? [p.context.schoolHoliday] : []),
+          ...p.context.events.map((e) => e.label),
+        ]),
+      ),
+    ];
     const notes = [...new Set(per.flatMap((p) => p.notes))];
     const reliability: Reliability = d.revenue.reliability;
     const revenue: Figure = {
@@ -200,12 +274,27 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
       status: central === null ? "missing" : "forecast",
       reliability,
       formula: `${d.revenue.formula} ; corrigée du calendrier : × effet mesuré du type de jour (férié, vacances) ÷ effet moyen des jours de référence, × (1 + effet saisi des événements)`,
-      sources: [...d.revenue.sources, "Jours fériés calculés (Code du travail L3133-1)", "Vacances scolaires officielles par zone", "Événements saisis par l'établissement"],
+      sources: [
+        ...d.revenue.sources,
+        "Jours fériés calculés (Code du travail L3133-1)",
+        "Vacances scolaires officielles par zone",
+        "Événements saisis par l'établissement",
+      ],
       warnings: [...notes, ...d.revenue.warnings.filter((w) => w !== FORECAST_DISCLAIMER), FORECAST_DISCLAIMER],
     };
     return {
-      date: d.date, weekday: d.weekday, base: d.revenue, revenue, low: sum("low"), high: sum("high"), reservedCovers: d.reservedCovers, closed: d.closed, drivenByReservations: per.some((p) => p.drivenByReservations),
-      labels, adjusted, byEstablishment: per,
+      date: d.date,
+      weekday: d.weekday,
+      base: d.revenue,
+      revenue,
+      low: sum("low"),
+      high: sum("high"),
+      reservedCovers: d.reservedCovers,
+      closed: d.closed,
+      drivenByReservations: per.some((p) => p.drivenByReservations),
+      labels,
+      adjusted,
+      byEstablishment: per,
     };
   });
 
@@ -221,10 +310,16 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
     formula: "Somme des CA HT prévus jour par jour, corrigés du calendrier (fériés, vacances, événements)",
   };
   return {
-    period: forecast.period, days, total, totalLow: tot("low"), totalHigh: tot("high"), knownDays: known.length, knownTotal,
-    reservedCovers: forecast.reservedCovers, effects,
+    period: forecast.period,
+    days,
+    total,
+    totalLow: tot("low"),
+    totalHigh: tot("high"),
+    knownDays: known.length,
+    knownTotal,
+    reservedCovers: forecast.reservedCovers,
+    effects,
   };
 }
 
 /** Jour de semaine (0 = dimanche) : réexport pratique pour les pages. */
-;

@@ -32,7 +32,7 @@ Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serv
 | `src/app/` (hors `(app)`) | Pages publiques, liens à jeton, routes `/api` | Jeton lu dans le fragment d'URL (`useUrlToken`) |
 | `src/components/ui/` | Design system : `primitives.tsx`, `Img`, formulaires | Composants sans accès aux données |
 | `src/components/shell/` | Coquille : menu, en-tête, barre d'onglets mobile, pages d'erreur par module | |
-| `src/lib/services/` | ~270 services métier (un fichier par sujet) | Permission + organisation + établissement + journal |
+| `src/lib/services/<domaine>/` | 275 services métier en 11 domaines (core, account, haccp, purchasing, team, finance, marketing, reservations, compliance, steering, platform) | Permission + organisation + établissement + journal |
 | `src/lib/finance/` | Moteur financier : `Money`, `toDecimal`, TVA, prorata, `Figure` | Jamais de flottant JavaScript |
 | `src/lib/react/` | Hooks partagés (`useStored`, `useChanged`, `useUrlToken`…) | Pas de `setState` en cascade dans un effet |
 | `src/lib/db/` | `schema.ts`, migrations dans `drizzle/` | Toute table avec `organization_id` passe par la RLS |

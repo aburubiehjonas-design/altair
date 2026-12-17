@@ -9,12 +9,23 @@ import { assertKnownVatRate } from "./vat";
  *   CGI art. 242 nonies A : montant de la taxe par taux).
  * - TTC = HT + TVA. Un avoir a les mêmes règles ; le signe est appliqué par l'appelant.
  */
-export interface PurchaseLineInput { quantity: string; unitPriceHt: string; vatRate: string }
-export interface PurchaseLineComputed { quantity: D; unitPriceHt: D; vatRate: D; lineHt: Money }
+export interface PurchaseLineInput {
+  quantity: string;
+  unitPriceHt: string;
+  vatRate: string;
+}
+export interface PurchaseLineComputed {
+  quantity: D;
+  unitPriceHt: D;
+  vatRate: D;
+  lineHt: Money;
+}
 export interface PurchaseTotals {
   lines: PurchaseLineComputed[];
   byRate: { rate: D; ht: Money; vat: Money; ttc: Money }[];
-  ht: Money; vat: Money; ttc: Money;
+  ht: Money;
+  vat: Money;
+  ttc: Money;
 }
 
 export function computePurchaseTotals(lines: readonly PurchaseLineInput[]): PurchaseTotals {
@@ -23,7 +34,8 @@ export function computePurchaseTotals(lines: readonly PurchaseLineInput[]): Purc
     const quantity = toDecimal(l.quantity, `quantité ligne ${i + 1}`);
     const unitPriceHt = toDecimal(l.unitPriceHt, `prix unitaire ligne ${i + 1}`);
     if (quantity.lte(0)) throw new FinancialInputError(`Ligne ${i + 1} : la quantité doit être positive.`);
-    if (unitPriceHt.isNegative()) throw new FinancialInputError(`Ligne ${i + 1} : le prix unitaire ne peut pas être négatif.`);
+    if (unitPriceHt.isNegative())
+      throw new FinancialInputError(`Ligne ${i + 1} : le prix unitaire ne peut pas être négatif.`);
     const vatRate = assertKnownVatRate(l.vatRate);
     return { quantity, unitPriceHt, vatRate, lineHt: Money.of(quantity.times(unitPriceHt)).round() };
   });
@@ -35,7 +47,10 @@ export function computePurchaseTotals(lines: readonly PurchaseLineInput[]): Purc
   }
   const byRate = [...groups.values()]
     .sort((a, b) => b.rate.comparedTo(a.rate))
-    .map((g) => { const vat = g.ht.mul(g.rate).round(); return { rate: g.rate, ht: g.ht, vat, ttc: g.ht.add(vat) }; });
+    .map((g) => {
+      const vat = g.ht.mul(g.rate).round();
+      return { rate: g.rate, ht: g.ht, vat, ttc: g.ht.add(vat) };
+    });
   const ht = Money.sum(byRate.map((r) => r.ht));
   const vat = Money.sum(byRate.map((r) => r.vat));
   return { lines: computed, byRate, ht, vat, ttc: ht.add(vat) };
@@ -60,15 +75,23 @@ export function dueDateFrom(invoiceDate: string, termsDays: number | null): stri
 /* ───────────── Bons de commande (FIN-PURCH-002) ───────────── */
 
 export type DeliveryFeeMode = "none" | "fixed" | "tiers" | "percent";
-export interface DeliveryFeeRule { mode: DeliveryFeeMode; fixed?: string | null; percent?: string | null; tiers?: readonly { from: string; fee: string }[] | null }
+export interface DeliveryFeeRule {
+  mode: DeliveryFeeMode;
+  fixed?: string | null;
+  percent?: string | null;
+  tiers?: readonly { from: string; fee: string }[] | null;
+}
 
 /** Paliers valides : seuils strictement croissants à partir de 0, frais ≥ 0. */
 export function assertFeeTiers(tiers: readonly { from: string; fee: string }[]): void {
   let prev: D | null = null;
   tiers.forEach((t, i) => {
-    const from = toDecimal(t.from, `palier ${i + 1}`), fee = toDecimal(t.fee, `frais palier ${i + 1}`);
-    if (from.isNegative() || fee.isNegative()) throw new FinancialInputError(`Palier ${i + 1} : montants positifs attendus.`);
-    if (prev && !from.gt(prev)) throw new FinancialInputError(`Palier ${i + 1} : le seuil doit être supérieur au précédent.`);
+    const from = toDecimal(t.from, `palier ${i + 1}`),
+      fee = toDecimal(t.fee, `frais palier ${i + 1}`);
+    if (from.isNegative() || fee.isNegative())
+      throw new FinancialInputError(`Palier ${i + 1} : montants positifs attendus.`);
+    if (prev && !from.gt(prev))
+      throw new FinancialInputError(`Palier ${i + 1} : le seuil doit être supérieur au précédent.`);
     prev = from;
   });
 }
@@ -79,8 +102,12 @@ export function assertFeeTiers(tiers: readonly { from: string; fee: string }[]):
  */
 export function deliveryFee(rule: DeliveryFeeRule, linesHt: Money): Money {
   switch (rule.mode) {
-    case "fixed": return rule.fixed ? Money.of(rule.fixed).round() : Money.zero();
-    case "percent": return rule.percent ? Money.of(linesHt.amount.times(toDecimal(rule.percent, "pourcentage"))).round() : Money.zero();
+    case "fixed":
+      return rule.fixed ? Money.of(rule.fixed).round() : Money.zero();
+    case "percent":
+      return rule.percent
+        ? Money.of(linesHt.amount.times(toDecimal(rule.percent, "pourcentage"))).round()
+        : Money.zero();
     case "tiers": {
       const tiers = [...(rule.tiers ?? [])];
       assertFeeTiers(tiers);
@@ -88,7 +115,8 @@ export function deliveryFee(rule: DeliveryFeeRule, linesHt: Money): Money {
       for (const t of tiers) if (linesHt.amount.gte(toDecimal(t.from, "palier"))) fee = Money.of(t.fee).round();
       return fee;
     }
-    default: return Money.zero();
+    default:
+      return Money.zero();
   }
 }
 

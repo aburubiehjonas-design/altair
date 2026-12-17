@@ -1,10 +1,31 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
 
-const sign = (sender: string) => `\n\n${sender}\n— Envoyé avec ALTAIR. Pour répondre, répondez simplement à cet e-mail.`;
-const frDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const frDateTime = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const sign = (sender: string) =>
+  `\n\n${sender}\n— Envoyé avec ALTAIR. Pour répondre, répondez simplement à cet e-mail.`;
+const frDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+const frDateTime = (d: Date) =>
+  d.toLocaleString("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
-export function invitationMail(o: { firstName: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+export function invitationMail(o: {
+  firstName: string;
+  organization: string;
+  link: string;
+  expiresAt: Date;
+  sender: string;
+}) {
   return {
     subject: `${o.organization} : votre accès à l'espace salarié`,
     text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié de ${o.organization} : planning, documents, bulletins de paie, demandes d'absence et messages.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
@@ -15,18 +36,35 @@ export function invitationMail(o: { firstName: string; organization: string; lin
  * Un e-mail par accès ajouté (v0.256) : le lien de l'application du module et comment l'installer sur son téléphone.
  * `password` : « invitation » (mot de passe à choisir avec l'autre e-mail), « fixed » (donné par le responsable), « existing ».
  */
-export function appInstallMail(o: { firstName: string; organization: string; access: string; apps: { name: string; link: string }[]; password: "invitation" | "fixed" | "existing"; sender: string }) {
+export function appInstallMail(o: {
+  firstName: string;
+  organization: string;
+  access: string;
+  apps: { name: string; link: string }[];
+  password: "invitation" | "fixed" | "existing";
+  sender: string;
+}) {
   const list = o.apps.map((a) => `• ${a.name} : ${a.link}`).join("\n");
-  const login = o.password === "invitation" ? "Choisissez d'abord votre mot de passe avec le lien de l'e-mail « votre accès à l'espace salarié », puis connectez-vous dans l'application avec votre adresse e-mail."
-    : o.password === "fixed" ? "Connectez-vous avec votre adresse e-mail et le mot de passe que votre responsable vous a donné."
-    : "Connectez-vous avec votre adresse e-mail et votre mot de passe habituel.";
+  const login =
+    o.password === "invitation"
+      ? "Choisissez d'abord votre mot de passe avec le lien de l'e-mail « votre accès à l'espace salarié », puis connectez-vous dans l'application avec votre adresse e-mail."
+      : o.password === "fixed"
+        ? "Connectez-vous avec votre adresse e-mail et le mot de passe que votre responsable vous a donné."
+        : "Connectez-vous avec votre adresse e-mail et votre mot de passe habituel.";
   return {
     subject: `${o.organization} : installez l'application ${o.apps.map((a) => a.name).join(" et ")}`,
     text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert l'accès « ${o.access} » dans ALTAIR (${o.organization}). Installez l'application sur votre téléphone :\n\n${list}\n\nSur iPhone : ouvrez le lien dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil ».\nSur Android : ouvrez le lien dans Chrome, touchez le menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\n${login}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
-export function memberInvitationMail(o: { name: string; organization: string; role: string; link: string; expiresAt: Date; sender: string }) {
+export function memberInvitationMail(o: {
+  name: string;
+  organization: string;
+  role: string;
+  link: string;
+  expiresAt: Date;
+  sender: string;
+}) {
   return {
     subject: `${o.organization} : votre accès à ALTAIR`,
     text: `Bonjour ${o.name},\n\nVous avez été invité(e) dans ALTAIR, l'outil de gestion de ${o.organization}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
@@ -49,15 +87,34 @@ export function signupVerifyMail(o: { link: string; expiresAt: Date; sender: str
   };
 }
 
-export interface PlanningLine { date: string; text: string }
-export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string; changedDays?: string[] }) {
+export interface PlanningLine {
+  date: string;
+  text: string;
+}
+export function planningMail(o: {
+  firstName: string;
+  monday: string;
+  sunday: string;
+  changed: boolean;
+  lines: PlanningLine[];
+  total: string;
+  link: string;
+  sender: string;
+  changedDays?: string[];
+}) {
   // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
   const mark = new Set(o.changedDays ?? []);
-  const off = [...mark].filter((d) => !o.lines.some((l) => l.date === d)).map((date) => ({ date, text: "plus de shift" }));
+  const off = [...mark]
+    .filter((d) => !o.lines.some((l) => l.date === d))
+    .map((date) => ({ date, text: "plus de shift" }));
   const all = [...o.lines, ...off].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const days = all.length ? all.map((l) => `- ${frDate(l.date)} : ${l.text}${mark.has(l.date) ? " (modifié)" : ""}`).join("\n") : "- Aucun shift cette semaine.";
+  const days = all.length
+    ? all.map((l) => `- ${frDate(l.date)} : ${l.text}${mark.has(l.date) ? " (modifié)" : ""}`).join("\n")
+    : "- Aucun shift cette semaine.";
   return {
-    subject: o.changed ? `Planning modifié : semaine du ${frDate(o.monday)}` : `Votre planning de la semaine du ${frDate(o.monday)}`,
+    subject: o.changed
+      ? `Planning modifié : semaine du ${frDate(o.monday)}`
+      : `Votre planning de la semaine du ${frDate(o.monday)}`,
     text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
   };
 }
@@ -69,21 +126,41 @@ export function planningWithdrawnMail(o: { firstName: string; monday: string; su
   };
 }
 
-export function absenceRequestMail(o: { employee: string; what: string; comment: string | null; link: string; sender: string }) {
+export function absenceRequestMail(o: {
+  employee: string;
+  what: string;
+  comment: string | null;
+  link: string;
+  sender: string;
+}) {
   return {
     subject: `Demande d'absence : ${o.employee}`,
     text: `Bonjour,\n\n${o.employee} demande : ${o.what}.${o.comment ? `\nMessage : « ${o.comment} »` : ""}\n\nAcceptez ou refusez la demande dans ALTAIR : ${o.link}${sign(o.sender)}`,
   };
 }
 
-export function absenceDecisionMail(o: { firstName: string; what: string; accepted: boolean; note: string | null; link: string; sender: string }) {
+export function absenceDecisionMail(o: {
+  firstName: string;
+  what: string;
+  accepted: boolean;
+  note: string | null;
+  link: string;
+  sender: string;
+}) {
   return {
     subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
     text: `Bonjour ${o.firstName},\n\nVotre demande (${o.what}) a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
   };
 }
 
-export function signatureRequestMail(o: { firstName: string; title: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+export function signatureRequestMail(o: {
+  firstName: string;
+  title: string;
+  organization: string;
+  link: string;
+  expiresAt: Date;
+  sender: string;
+}) {
   return {
     subject: `Document à signer : ${o.title}`,
     text: `Bonjour ${o.firstName},\n\n${o.organization} vous adresse un document à signer électroniquement : ${o.title}.\n\n1. Ouvrez ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}) :\n${o.link}\n2. Lisez le document.\n3. Demandez votre code de signature : il vous est envoyé par e-mail à cette même adresse.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
@@ -91,7 +168,14 @@ export function signatureRequestMail(o: { firstName: string; title: string; orga
 }
 
 /** Relance automatique d'un document en attente de signature (v0.101) : nouveau lien, même échéance. */
-export function signatureReminderMail(o: { firstName: string; title: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+export function signatureReminderMail(o: {
+  firstName: string;
+  title: string;
+  organization: string;
+  link: string;
+  expiresAt: Date;
+  sender: string;
+}) {
   return {
     subject: `Rappel : document à signer, ${o.title}`,
     text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
@@ -105,7 +189,14 @@ export function signatureCodeMail(o: { code: string; title: string; sender: stri
   };
 }
 
-export function signatureDoneMail(o: { firstName: string; title: string; signedAt: Date; forEmployer: boolean; employee: string; sender: string }) {
+export function signatureDoneMail(o: {
+  firstName: string;
+  title: string;
+  signedAt: Date;
+  forEmployer: boolean;
+  employee: string;
+  sender: string;
+}) {
   return {
     subject: o.forEmployer ? `Document signé par ${o.employee} : ${o.title}` : `Document signé : ${o.title}`,
     text: o.forEmployer
@@ -123,44 +214,92 @@ export function signatureRefusedMail(o: { employee: string; title: string; note:
 
 /** Réservations (lot 6) : e-mails au client, sans aucune note interne. */
 /** Phrase « empêchement » des e-mails de réservation : lien d'annulation en un clic (v0.171) quand il existe. */
-const hindrance = (link: string | null | undefined, fallback: string) => (link ? `Un empêchement ? Annulez en un clic : ${link}\n(ou répondez simplement à cet e-mail)` : fallback);
+const hindrance = (link: string | null | undefined, fallback: string) =>
+  link ? `Un empêchement ? Annulez en un clic : ${link}\n(ou répondez simplement à cet e-mail)` : fallback;
 
-export function reservationConfirmedMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; request: string | null; sender: string; manageLink?: string | null }) {
+export function reservationConfirmedMail(o: {
+  name: string;
+  restaurant: string;
+  address: string | null;
+  day: string;
+  time: string;
+  covers: number;
+  request: string | null;
+  sender: string;
+  manageLink?: string | null;
+}) {
   return {
     subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\n${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.")}\n\nÀ très bientôt,${sign(o.sender)}`,
   };
 }
 
-export function reservationRequestedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string; manageLink?: string | null }) {
+export function reservationRequestedMail(o: {
+  name: string;
+  restaurant: string;
+  day: string;
+  time: string;
+  covers: number;
+  sender: string;
+  manageLink?: string | null;
+}) {
   return {
     subject: `Demande de réservation reçue : ${o.restaurant}, ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande de réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nElle n'est pas encore confirmée : nous revenons vers vous très vite. ${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail.")}${sign(o.sender)}`,
   };
 }
 
-export function groupRequestedMail(o: { name: string; restaurant: string; kind: string; guests: number; day: string | null; sender: string }) {
+export function groupRequestedMail(o: {
+  name: string;
+  restaurant: string;
+  kind: string;
+  guests: number;
+  day: string | null;
+  sender: string;
+}) {
   return {
     subject: `Demande reçue : ${o.kind.toLowerCase()} au ${o.restaurant}`,
     text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande :\n\n- ${o.kind}\n- ${o.guests} personne${o.guests > 1 ? "s" : ""}${o.day ? `\n- ${frDate(o.day)}` : ""}\n\nRien n'est encore réservé : nous revenons vers vous très vite avec une proposition. Une précision ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
 
-export function reservationReminderMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; sender: string; manageLink?: string | null }) {
+export function reservationReminderMail(o: {
+  name: string;
+  restaurant: string;
+  address: string | null;
+  day: string;
+  time: string;
+  covers: number;
+  sender: string;
+  manageLink?: string | null;
+}) {
   return {
     subject: `Rappel : votre table demain à ${o.time.replace(":", " h ")} au ${o.restaurant}`,
     text: `Bonjour ${o.name},\n\nNous vous attendons demain, ${frDate(o.day)}, à ${o.time.replace(":", " h ")} pour ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `, ${o.address}` : ""}.\n\n${o.manageLink ? `${hindrance(o.manageLink, "")}\nLa table pourra ainsi profiter à d'autres clients.` : "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler : la table pourra profiter à d'autres clients."}\n\nÀ demain,${sign(o.sender)}`,
   };
 }
 
-export function reservationChangedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string }) {
+export function reservationChangedMail(o: {
+  name: string;
+  restaurant: string;
+  day: string;
+  time: string;
+  covers: number;
+  sender: string;
+}) {
   return {
     subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
 
-export function reservationCancelledMail(o: { name: string; restaurant: string; day: string; time: string; sender: string }) {
+export function reservationCancelledMail(o: {
+  name: string;
+  restaurant: string;
+  day: string;
+  time: string;
+  sender: string;
+}) {
   return {
     subject: `Réservation annulée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
@@ -168,14 +307,31 @@ export function reservationCancelledMail(o: { name: string; restaurant: string; 
 }
 
 /** Liste d'attente (v0.162) : une place s'est libérée, le client est invité à rappeler ou répondre pour la confirmer. */
-export function waitlistOfferMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; phone: string | null; sender: string }) {
+export function waitlistOfferMail(o: {
+  name: string;
+  restaurant: string;
+  day: string;
+  time: string;
+  covers: number;
+  phone: string | null;
+  sender: string;
+}) {
   return {
     subject: `Une table s'est libérée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer au ${o.restaurant} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
   };
 }
 
-export function quoteMail(o: { clientName: string; title: string; number: string; total: string; validUntil: string; organization: string; link: string; sender: string }) {
+export function quoteMail(o: {
+  clientName: string;
+  title: string;
+  number: string;
+  total: string;
+  validUntil: string;
+  organization: string;
+  link: string;
+  sender: string;
+}) {
   return {
     subject: `Votre devis ${o.number} : ${o.title}`,
     text: `Bonjour ${o.clientName},\n\nMerci pour votre demande. Voici notre devis ${o.number} pour « ${o.title} », d'un montant de ${o.total} TTC, valable jusqu'au ${frDate(o.validUntil)}.\n\nConsultez-le, téléchargez-le en PDF et donnez votre accord en ligne avec ce lien :\n${o.link}\n\nNous restons à votre disposition pour l'ajuster.${sign(o.sender)}`,
@@ -183,14 +339,32 @@ export function quoteMail(o: { clientName: string; title: string; number: string
 }
 
 /** Demande de prix à un fournisseur (v0.165) : lien personnel pour répondre en ligne, ligne par ligne. */
-export function priceRequestMail(o: { supplier: string; number: string; lines: number; replyBy: string; neededBy: string | null; organization: string; link: string; note: string | null; sender: string }) {
+export function priceRequestMail(o: {
+  supplier: string;
+  number: string;
+  lines: number;
+  replyBy: string;
+  neededBy: string | null;
+  organization: string;
+  link: string;
+  note: string | null;
+  sender: string;
+}) {
   return {
     subject: `Demande de prix ${o.number} : ${o.organization}`,
     text: `Bonjour ${o.supplier},\n\nNous préparons une commande de ${o.lines} produit${o.lines > 1 ? "s" : ""}${o.neededBy ? ` pour une livraison le ${frDate(o.neededBy)}` : ""}. Pourriez-vous nous indiquer vos meilleurs prix HT avant le ${frDate(o.replyBy)} ?${o.note ? `\n\n${o.note}` : ""}\n\nLa liste et le formulaire de réponse (deux minutes, sans compte à créer) :\n${o.link}\n\nMerci d'avance.${sign(o.sender)}`,
   };
 }
 
-export function quoteAnsweredMail(o: { number: string; title: string; client: string; accepted: boolean; note: string | null; link: string; sender: string }) {
+export function quoteAnsweredMail(o: {
+  number: string;
+  title: string;
+  client: string;
+  accepted: boolean;
+  note: string | null;
+  link: string;
+  sender: string;
+}) {
   return {
     subject: o.accepted ? `Devis ${o.number} accepté par ${o.client}` : `Devis ${o.number} refusé par ${o.client}`,
     text: `Bonjour,\n\n${o.client} a ${o.accepted ? "accepté" : "refusé"} en ligne le devis ${o.number} (« ${o.title} »).${o.note ? `\nMessage : « ${o.note} »` : ""}\n\nLe devis dans ALTAIR : ${o.link}${sign(o.sender)}`,
@@ -198,7 +372,16 @@ export function quoteAnsweredMail(o: { number: string; title: string; client: st
 }
 
 /** Boîte à idées : le statut d'une idée suivie (proposée ou votée) a changé. */
-export function feedbackStatusMail(o: { firstName: string; number: number; title: string; status: string; note: string | null; delivered: boolean; link: string; sender: string }) {
+export function feedbackStatusMail(o: {
+  firstName: string;
+  number: number;
+  title: string;
+  status: string;
+  note: string | null;
+  delivered: boolean;
+  link: string;
+  sender: string;
+}) {
   return {
     subject: o.delivered ? `C'est livré : ${o.title}` : `Votre idée n°${o.number} : ${o.status}`,
     text: `Bonjour ${o.firstName},\n\n${o.delivered ? `Bonne nouvelle : l'idée « ${o.title} », que vous avez proposée ou soutenue, est disponible dans ALTAIR.` : `L'idée « ${o.title} », que vous avez proposée ou soutenue, passe au statut : ${o.status}.`}${o.note ? `\n\nLe mot de la direction : « ${o.note} »` : ""}\n\nVoir l'idée : ${o.link}\n\nMerci de faire avancer ALTAIR.${sign(o.sender)}`,

@@ -12,7 +12,10 @@ describe("campagnes suggérées et SMS", () => {
     expect(findTemplate("inconnu")).toBeNull();
   });
   it("suggestions : seulement les publics non vides, le plus grand d'abord", () => {
-    expect(suggestCampaigns({ inactifs: 2, anniversaire: 0, recompense: 5 }).map((x) => x.template.code)).toEqual(["recompense", "inactifs"]);
+    expect(suggestCampaigns({ inactifs: 2, anniversaire: 0, recompense: 5 }).map((x) => x.template.code)).toEqual([
+      "recompense",
+      "inactifs",
+    ]);
     expect(suggestCampaigns({})).toEqual([]);
   });
   it("nombre de SMS", () => {
