@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.524.0] — 17/12/2026 — Audit du code, lot 4 : un code rangé et formaté
+
+### Modifié (audit du code du 15/12/2026, lot 4 sur 6, le dernier ; « moment calme » donné par le coordinateur)
+- **C-05 Rangement par domaine** : les 275 services de `src/lib/services/` sont rangés dans 11 dossiers : `core` (journal, droits, périmètre, notifications, e-mail), `account` (compte, structure, inscription), `haccp`, `purchasing` (achats, stocks, fournisseurs, fiches techniques), `team` (équipe, planning, paie), `finance` (banque, Pennylane, caisse, bénéfice), `marketing` (Google, réseaux, avis, affiches), `reservations`, `compliance` (registres, RGPD, maintenance), `steering` (accueil, rapports, automatisations) et `platform` (Admin ALTAIR). Imports réécrits partout (`@/lib/services/<domaine>/<nom>`, plus aucun import relatif entre services).
+- `scripts/ranger-services.mjs` (tableau des domaines + réécriture) : une branche ouverte avant ce lot se met à jour avec `node scripts/ranger-services.mjs --imports` après avoir fusionné main. Un test impose qu'aucun service ne reste à plat, qu'aucun nom n'existe en double et que le tableau suive les fichiers.
+- **C-04 Formateur** : Prettier (largeur 120, virgules finales) sur tout le code TypeScript et JavaScript ; `pnpm format` corrige, `pnpm format:check` tourne en CI et bloque la mise en ligne. Le schéma de la base (`src/lib/db/schema.ts`) reste au chantier Base de données. Plus aucune ligne de code de plus de 200 caractères hors textes longs.
+- **C-06 Exceptions de lint** : les 9 dernières exceptions ESLint écrivent leur raison (`-- pourquoi`) ; un test l'impose désormais partout.
+- **C-20 Tests** : les 4 derniers services sans test direct sont testés (`tests/integration/services-derniers-sans-test.test.ts` : mouvements des transferts de stock, déclencheurs calculés des automatisations, fin de l'accès Google, fiches de la base fournisseurs).
+- Note de qualité du code (Admin ALTAIR › Développeurs) : 86/100 (67 au départ). Aucune migration, rien ne change à l'écran. Décision : ADR-313. Limites : K-552.
+
 ## [0.523.0] — 17/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
 
 ### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)

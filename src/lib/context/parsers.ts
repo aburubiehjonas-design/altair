@@ -36,7 +36,13 @@ export function parseInseeSdmx(xml: string): { period: string; value: string | n
   return out.sort((a, b) => a.period.localeCompare(b.period));
 }
 
-export interface DailyWeather { date: string; rainMm: string | null; tMin: string | null; tMax: string | null; station: string }
+export interface DailyWeather {
+  date: string;
+  rainMm: string | null;
+  tMin: string | null;
+  tMax: string | null;
+  station: string;
+}
 
 /** Lignes quotidiennes d'une station dans un fichier CSV Météo-France (séparateur « ; », en-tête sur la première ligne). */
 export function parseMeteoCsv(csv: string, station: string = METEO_PARIS.station, since?: string): DailyWeather[] {
@@ -44,7 +50,11 @@ export function parseMeteoCsv(csv: string, station: string = METEO_PARIS.station
   if (!lines.length) return [];
   const head = lines[0]!.split(";").map((h) => h.trim().replace(/^"|"$/g, "").toUpperCase());
   const col = (n: string) => head.indexOf(n);
-  const iPoste = col("NUM_POSTE"), iDate = col("AAAAMMJJ"), iRR = col("RR"), iTN = col("TN"), iTX = col("TX");
+  const iPoste = col("NUM_POSTE"),
+    iDate = col("AAAAMMJJ"),
+    iRR = col("RR"),
+    iTN = col("TN"),
+    iTX = col("TX");
   if (iPoste < 0 || iDate < 0) return [];
   const rows = lines.slice(1).map((l) => l.split(";").map((c) => c.trim().replace(/^"|"$/g, "")));
   const stations = [...new Set(rows.map((r) => r[iPoste]!))];
@@ -56,7 +66,13 @@ export function parseMeteoCsv(csv: string, station: string = METEO_PARIS.station
     if (!/^\d{8}$/.test(d)) continue;
     const date = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
     if (since && date < since) continue;
-    out.push({ date, rainMm: iRR >= 0 ? num(r[iRR]) : null, tMin: iTN >= 0 ? num(r[iTN]) : null, tMax: iTX >= 0 ? num(r[iTX]) : null, station: chosen! });
+    out.push({
+      date,
+      rainMm: iRR >= 0 ? num(r[iRR]) : null,
+      tMin: iTN >= 0 ? num(r[iTN]) : null,
+      tMax: iTX >= 0 ? num(r[iTX]) : null,
+      station: chosen!,
+    });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -65,7 +81,10 @@ export function parseMeteoCsv(csv: string, station: string = METEO_PARIS.station
  * Choisit dans la liste des ressources du jeu de données data.gouv.fr le fichier quotidien le plus récent du département
  * (titre « QUOT_departement_75_periode_2025-2026_RR-T-Vent »). null si aucun ne correspond.
  */
-export function pickMeteoResource(resources: readonly { title?: string; url?: string }[], department: string = METEO_PARIS.department): string | null {
+export function pickMeteoResource(
+  resources: readonly { title?: string; url?: string }[],
+  department: string = METEO_PARIS.department,
+): string | null {
   const re = new RegExp(`QUOT_departement_${department}_periode_(\\d{4})-(\\d{4})_RR-T-Vent`, "i");
   let best: { end: number; url: string } | null = null;
   for (const r of resources) {
@@ -82,7 +101,8 @@ export function weatherLabel(w: { tMax: string | null; rainMm: string | null } |
   if (!w) return null;
   const parts: string[] = [];
   if (w.tMax !== null) parts.push(`${Math.round(Number(w.tMax))}°`);
-  if (w.rainMm !== null) parts.push(Number(w.rainMm) >= 1 ? `pluie ${w.rainMm.replace(/\.0+$/, "").replace(".", ",")} mm` : "sec");
+  if (w.rainMm !== null)
+    parts.push(Number(w.rainMm) >= 1 ? `pluie ${w.rainMm.replace(/\.0+$/, "").replace(".", ",")} mm` : "sec");
   return parts.length ? parts.join(" · ") : null;
 }
 
@@ -102,5 +122,10 @@ export function contextSummary(
     const [y, mm] = m.split("-").map(Number) as [number, number];
     m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`;
   }
-  return { knownDays: days.length, avgMaxTemp: avg, rainyDays: rain.length ? rain.filter((v) => Number(v) >= 1).length : null, months };
+  return {
+    knownDays: days.length,
+    avgMaxTemp: avg,
+    rainyDays: rain.length ? rain.filter((v) => Number(v) >= 1).length : null,
+    months,
+  };
 }

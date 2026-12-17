@@ -105,7 +105,7 @@ Classes : **(1)** légalement obligatoire · **(2)** dépend de la situation · 
 - **Reproduction** : `/pointeuse/borne`, toucher une carte, « Commencer mon shift ». L'écran « Contrôle de photo » s'affiche ; sans photo, `punch()` lève « Photo et signature obligatoires pour pointer. »
 - **Comportement attendu** : la CNIL juge excessive « une prise de photographie systématique à chaque pointage ». Un badge ou un code qui enregistre le jour et l'heure suffit, sauf circonstance particulière dûment justifiée.
 - **Fichiers**
-  - `src/lib/services/clock.ts:231-232` (obligation) et `235-245` (conservation 31 jours) ;
+  - `src/lib/services/team/clock.ts:231-232` (obligation) et `235-245` (conservation 31 jours) ;
   - `src/app/(app)/pointeuse/borne/page.tsx` (description) ;
   - `shift-kiosk.tsx:38,314,362` ;
   - `src/lib/releases.ts:33` (« Photo et signature sont obligatoires »).
@@ -131,7 +131,7 @@ Classes : **(1)** légalement obligatoire · **(2)** dépend de la situation · 
   - La page publique **supprime ce champ**.
   - Un plat contenant un produit jamais renseigné apparaît donc « Aucun des 14 allergènes déclaré » et reçoit le badge vert **« Convient »** quand le client filtre, par exemple, « Arachides ».
   - Les lignes de recette sans produit ni sous-recette (texte libre) ne contribuent à rien non plus.
-- **Fichiers** : `src/lib/services/allergen-matrix.ts:43-44` (repérage) et `:110` (`undeclared: _u` retiré) ; `src/app/allergenes/[jeton]/filter.tsx:38,42`.
+- **Fichiers** : `src/lib/services/haccp/allergen-matrix.ts:43-44` (repérage) et `:110` (`undeclared: _u` retiré) ; `src/app/allergenes/[jeton]/filter.tsx:38,42`.
 - **Preuve** : **LU**.
 - **Impact**
   - Information erronée sur un allergène : risque vital pour le client.
@@ -267,7 +267,7 @@ Classes : **(1)** légalement obligatoire · **(2)** dépend de la situation · 
   - Le journal d'audit est conservé.
   - Il n'y a ni blocage lié aux durées légales (registre 5 ans après le départ, bulletins 5 ans, temps de travail 1 an, DUERP 40 ans), ni export obligatoire préalable.
   - La règle « impossible de modifier ou supprimer » devient contournable en un clic, par exemple la veille d'un contrôle.
-- **Fichiers** : `src/lib/services/establishment-deletion.ts:1-17,143-146` ; `company-deletion.ts:122`.
+- **Fichiers** : `src/lib/services/account/establishment-deletion.ts:1-17,143-146` ; `company-deletion.ts:122`.
 - **Preuve** : **LU**.
 - **Impact** : destruction de preuves dont la conservation est obligatoire ; la promesse « registre inaltérable » est inexacte.
 - **Solution recommandée**

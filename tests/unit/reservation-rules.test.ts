@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { canTransition, formatPhone, mondayOf, normalizePhone, parisInstant, serviceSlots, slotOf, suggestTables, tableFit, timeInService } from "@/lib/reservations/rules";
+import {
+  canTransition,
+  formatPhone,
+  mondayOf,
+  normalizePhone,
+  parisInstant,
+  serviceSlots,
+  slotOf,
+  suggestTables,
+  tableFit,
+  timeInService,
+} from "@/lib/reservations/rules";
 
 describe("réservations : règles", () => {
   it("créneaux d'un service, y compris après minuit", () => {
-    expect(serviceSlots({ firstTime: "19:00", lastTime: "21:00", slotMinutes: 30 })).toEqual(["19:00", "19:30", "20:00", "20:30", "21:00"]);
-    expect(serviceSlots({ firstTime: "23:00", lastTime: "00:30", slotMinutes: 30 })).toEqual(["23:00", "23:30", "00:00", "00:30"]);
+    expect(serviceSlots({ firstTime: "19:00", lastTime: "21:00", slotMinutes: 30 })).toEqual([
+      "19:00",
+      "19:30",
+      "20:00",
+      "20:30",
+      "21:00",
+    ]);
+    expect(serviceSlots({ firstTime: "23:00", lastTime: "00:30", slotMinutes: 30 })).toEqual([
+      "23:00",
+      "23:30",
+      "00:00",
+      "00:30",
+    ]);
     expect(slotOf("20:14", { firstTime: "19:00", slotMinutes: 30 })).toBe("20:00");
     expect(slotOf("00:10", { firstTime: "23:00", slotMinutes: 30 })).toBe("00:00");
     expect(timeInService("00:15", { firstTime: "23:00", lastTime: "00:30" })).toBe(true);
@@ -30,7 +52,16 @@ describe("réservations : règles", () => {
     expect(canTransition("annulee", "confirmee")).toBe(true);
   });
   it("tables proposées : la plus petite qui suffit d'abord", () => {
-    expect(suggestTables([{ id: "a", seats: 6 }, { id: "b", seats: 2 }, { id: "c", seats: 4 }], 3).map((x) => x.id)).toEqual(["c", "a"]);
+    expect(
+      suggestTables(
+        [
+          { id: "a", seats: 6 },
+          { id: "b", seats: 2 },
+          { id: "c", seats: 4 },
+        ],
+        3,
+      ).map((x) => x.id),
+    ).toEqual(["c", "a"]);
   });
   it("lundi de la semaine", () => {
     expect(mondayOf("2026-12-06")).toBe("2026-11-30");
@@ -40,7 +71,11 @@ describe("réservations : règles", () => {
 
 describe("tables du plan pour un créneau", () => {
   const d = (h: string) => new Date(`2026-12-05T${h}:00Z`);
-  const tables = [{ id: "a", seats: 2 }, { id: "b", seats: 4 }, { id: "c", seats: 6 }];
+  const tables = [
+    { id: "a", seats: 2 },
+    { id: "b", seats: 4 },
+    { id: "c", seats: 6 },
+  ];
   const busy = [{ tableId: "c", startsAt: d("19:00"), endsAt: d("21:00") }];
   it("une table suffit, tables à rapprocher, ou aucune", () => {
     expect(tableFit(tables, busy, d("19:30"), d("21:30"), 4)).toBe("table");

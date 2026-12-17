@@ -1,14 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { keywords, matchRecall, normalizeGtin, normalizeLot, parseRecall, strengthOfTitle, type RecallProduct } from "@/lib/haccp/recalls";
+import {
+  keywords,
+  matchRecall,
+  normalizeGtin,
+  normalizeLot,
+  parseRecall,
+  strengthOfTitle,
+  type RecallProduct,
+} from "@/lib/haccp/recalls";
 
 const raw = {
-  id: 24226, numero_fiche: "2026-12-0001", numero_version: 1, date_publication: "2026-12-01T15:51:28+00:00",
-  categorie_produit: "alimentation", sous_categorie_produit: "plats préparés et snacks", marque_produit: "traiteur leclerc",
+  id: 24226,
+  numero_fiche: "2026-12-0001",
+  numero_version: 1,
+  date_publication: "2026-12-01T15:51:28+00:00",
+  categorie_produit: "alimentation",
+  sous_categorie_produit: "plats préparés et snacks",
+  marque_produit: "traiteur leclerc",
   modeles_ou_references: "pizza maroilles (200001328866)¤pizza montagnarde (2000001328941)",
-  identification_produits: ["2000001328866$28/11/2026$date limite de consommation$2026-12-02$", "3250391631513$6 3130348$date limite de consommation$2026-12-04$"],
-  libelle: "pizza maroilles et pizza montagnarde", motif_rappel: "risque bactériologique", risques_encourus: "bacillus cereus",
+  identification_produits: [
+    "2000001328866$28/11/2026$date limite de consommation$2026-12-02$",
+    "3250391631513$6 3130348$date limite de consommation$2026-12-04$",
+  ],
+  libelle: "pizza maroilles et pizza montagnarde",
+  motif_rappel: "risque bactériologique",
+  risques_encourus: "bacillus cereus",
   conduites_a_tenir_par_le_consommateur: "ne plus consommer|rapporter le produit au point de vente",
-  lien_vers_la_fiche_rappel: "https://rappel.conso.gouv.fr/fiche-rappel/24226/interne", liens_vers_les_images: "https://rappel.conso.gouv.fr/image/a.jpg|https://x/b.jpg",
+  lien_vers_la_fiche_rappel: "https://rappel.conso.gouv.fr/fiche-rappel/24226/interne",
+  liens_vers_les_images: "https://rappel.conso.gouv.fr/image/a.jpg|https://x/b.jpg",
 };
 
 describe("RappelConso : lecture des fiches", () => {
@@ -42,11 +61,15 @@ describe("RappelConso : lecture des fiches", () => {
 describe("RappelConso : croisement avec les produits", () => {
   const r = parseRecall(raw)!;
   it("même code-barres et même lot : concerné", () => {
-    const p: RecallProduct[] = [{ kind: "etiquette", id: "1", name: "Ravioles", barcode: "3250391631513", lot: "6 3130348" }];
+    const p: RecallProduct[] = [
+      { kind: "etiquette", id: "1", name: "Ravioles", barcode: "3250391631513", lot: "6 3130348" },
+    ];
     expect(matchRecall(r, p)?.strength).toBe("certain");
   });
   it("même code-barres, autre lot : probable", () => {
-    const p: RecallProduct[] = [{ kind: "produit", id: "1", name: "Ravioles", barcode: "3250391631513", lot: "999999" }];
+    const p: RecallProduct[] = [
+      { kind: "produit", id: "1", name: "Ravioles", barcode: "3250391631513", lot: "999999" },
+    ];
     expect(matchRecall(r, p)?.strength).toBe("probable");
   });
   it("même marque et un mot du nom sur une étiquette : à vérifier", () => {
@@ -56,7 +79,9 @@ describe("RappelConso : croisement avec les produits", () => {
     expect(m.reasons[0]).toMatch(/même marque/);
   });
   it("rien en commun : aucune alerte", () => {
-    expect(matchRecall(r, [{ kind: "etiquette", id: "3", name: "Pizza montagnarde", brand: "Autre marque" }])).toBeNull();
+    expect(
+      matchRecall(r, [{ kind: "etiquette", id: "3", name: "Pizza montagnarde", brand: "Autre marque" }]),
+    ).toBeNull();
     expect(matchRecall(r, [{ kind: "produit", id: "4", name: "Beurre", barcode: "3017620422003" }])).toBeNull();
   });
 });
@@ -71,7 +96,11 @@ describe("RappelConso : force relue dans le titre de l'action (bandeau v0.385)",
 
 describe("RappelConso : « tous les lots » (fiche réelle du 12/12/2026)", () => {
   it("n'en fait pas un numéro de lot : même code-barres = concerné", () => {
-    const r = parseRecall({ ...raw, id: 24389, identification_produits: ["4335619209497$tous les lots$non concerné$$", "4335619209480$Tous lots$non concerné$$"] })!;
+    const r = parseRecall({
+      ...raw,
+      id: 24389,
+      identification_produits: ["4335619209497$tous les lots$non concerné$$", "4335619209480$Tous lots$non concerné$$"],
+    })!;
     expect(r.lots).toEqual([]);
     const m = matchRecall(r, [{ kind: "produit", id: "p1", name: "Tortilla", barcode: "4335619209497" }]);
     expect(m?.strength).toBe("certain");

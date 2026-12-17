@@ -7,7 +7,11 @@ const RFC_SECRET = base32Encode(Buffer.from("12345678901234567890"));
 
 describe("TOTP RFC 6238", () => {
   it.each([
-    [59, "287082"], [1111111109, "081804"], [1111111111, "050471"], [1234567890, "005924"], [2000000000, "279037"],
+    [59, "287082"],
+    [1111111109, "081804"],
+    [1111111111, "050471"],
+    [1234567890, "005924"],
+    [2000000000, "279037"],
   ])("t=%i → %s", (t, code) => {
     expect(totpAt(RFC_SECRET, t * 1000)).toBe(code);
   });
@@ -41,13 +45,16 @@ describe("TOTP RFC 6238", () => {
   });
 
   it("URI otpauth", () => {
-    expect(otpauthUri("ABC", "a@b.fr")).toBe("otpauth://totp/ALTAIR%3Aa%40b.fr?secret=ABC&issuer=ALTAIR&algorithm=SHA1&digits=6&period=30");
+    expect(otpauthUri("ABC", "a@b.fr")).toBe(
+      "otpauth://totp/ALTAIR%3Aa%40b.fr?secret=ABC&issuer=ALTAIR&algorithm=SHA1&digits=6&period=30",
+    );
   });
 });
 
 describe("Chiffrement des secrets", () => {
   it("chiffre et déchiffre, chaque chiffrement est unique, refuse une altération", () => {
-    const a = seal("secret"), b = seal("secret");
+    const a = seal("secret"),
+      b = seal("secret");
     expect(a).not.toBe(b);
     expect(open(a)).toBe("secret");
     const parts = a.split(".");
@@ -57,6 +64,10 @@ describe("Chiffrement des secrets", () => {
   it("refuse une clé absente", () => {
     const k = process.env.ALTAIR_ENCRYPTION_KEY;
     process.env.ALTAIR_ENCRYPTION_KEY = "";
-    try { expect(() => seal("x")).toThrow(/ALTAIR_ENCRYPTION_KEY/); } finally { process.env.ALTAIR_ENCRYPTION_KEY = k; }
+    try {
+      expect(() => seal("x")).toThrow(/ALTAIR_ENCRYPTION_KEY/);
+    } finally {
+      process.env.ALTAIR_ENCRYPTION_KEY = k;
+    }
   });
 });

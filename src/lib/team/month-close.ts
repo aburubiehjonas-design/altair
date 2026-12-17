@@ -27,12 +27,20 @@ export const VARIABLE_FIELDS = [
 ] as const;
 export type VariableKey = (typeof VARIABLE_FIELDS)[number]["key"];
 export type VariableRow = { employeeId: string; name: string; team: string; values: Record<VariableKey, string> };
-export const visibleFields = (sensitive: boolean) => VARIABLE_FIELDS.filter((f) => sensitive || !("sensitive" in f && f.sensitive));
+export const visibleFields = (sensitive: boolean) =>
+  VARIABLE_FIELDS.filter((f) => sensitive || !("sensitive" in f && f.sensitive));
 
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
 export const EMPTY = "";
 
-export type Change = { employeeId: string; name: string; field: VariableKey; label: string; before: string; after: string };
+export type Change = {
+  employeeId: string;
+  name: string;
+  field: VariableKey;
+  label: string;
+  before: string;
+  after: string;
+};
 
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
@@ -46,10 +54,12 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
   const ids = [...new Set([...sent.map((r) => r.employeeId), ...now.map((r) => r.employeeId)])];
   const out: Change[] = [];
   for (const id of ids) {
-    const b = before.get(id), a = after.get(id);
+    const b = before.get(id),
+      a = after.get(id);
     const name = (a ?? b)!.name;
     for (const f of fields) {
-      const x = b?.values[f.key] ?? EMPTY, y = a?.values[f.key] ?? EMPTY;
+      const x = b?.values[f.key] ?? EMPTY,
+        y = a?.values[f.key] ?? EMPTY;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }
@@ -57,7 +67,14 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
 }
 
 export type CheckSeverity = "rouge" | "orange" | "bleu";
-export type MonthCheck = { key: string; severity: CheckSeverity; title: string; detail: string; href: string; action: string };
+export type MonthCheck = {
+  key: string;
+  severity: CheckSeverity;
+  title: string;
+  detail: string;
+  href: string;
+  action: string;
+};
 
 export type CheckInput = {
   establishmentId: string;
@@ -75,7 +92,11 @@ export type CheckInput = {
 
 const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const names = (l: { name: string }[]) => l.slice(0, 6).map((x) => x.name).join(", ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
+const names = (l: { name: string }[]) =>
+  l
+    .slice(0, 6)
+    .map((x) => x.name)
+    .join(", ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
 
 /**
  * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;
@@ -85,36 +106,117 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
   const e = `?e=${i.establishmentId}`;
   const out: MonthCheck[] = [];
   const planned = i.plannedOnly.filter((x) => x.days > 0);
-  if (planned.length) out.push({ key: "planning", severity: "rouge", title: "Heures non confirmées",
-    detail: `${plural(planned.reduce((t, x) => t + x.days, 0), "journée")} comptée(s) d'après le planning, sans shift validé ni pointage (${names(planned)})`,
-    href: `/pointeuse/emargement${e}`, action: "Émargement" });
-  if (i.pendingClock > 0) out.push({ key: "pointages", severity: "rouge", title: "Pointages à valider",
-    detail: `${plural(i.pendingClock, "pointage")} hors ligne non compté(s)`, href: `/pointeuse${e}`, action: "Pointeuse" });
-  if (i.withoutContract.length) out.push({ key: "sans-contrat", severity: "rouge", title: "Heures sans contrat",
-    detail: `${names(i.withoutContract)} : des heures ce mois-ci mais aucun contrat en cours`, href: i.withoutContract.length === 1 ? `/equipe/${i.withoutContract[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
-  if (i.withoutHours.length) out.push({ key: "sans-duree", severity: "orange", title: "Durée du contrat manquante",
-    detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`, href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
-  if (i.pendingAdvances > 0) out.push({ key: "acomptes", severity: "orange", title: "Demandes d'acompte à traiter",
-    detail: `${plural(i.pendingAdvances, "demande")} sans réponse`, href: `/rh/acomptes${e}&filtre=a_traiter`, action: "Acomptes" });
+  if (planned.length)
+    out.push({
+      key: "planning",
+      severity: "rouge",
+      title: "Heures non confirmées",
+      detail: `${plural(
+        planned.reduce((t, x) => t + x.days, 0),
+        "journée",
+      )} comptée(s) d'après le planning, sans shift validé ni pointage (${names(planned)})`,
+      href: `/pointeuse/emargement${e}`,
+      action: "Émargement",
+    });
+  if (i.pendingClock > 0)
+    out.push({
+      key: "pointages",
+      severity: "rouge",
+      title: "Pointages à valider",
+      detail: `${plural(i.pendingClock, "pointage")} hors ligne non compté(s)`,
+      href: `/pointeuse${e}`,
+      action: "Pointeuse",
+    });
+  if (i.withoutContract.length)
+    out.push({
+      key: "sans-contrat",
+      severity: "rouge",
+      title: "Heures sans contrat",
+      detail: `${names(i.withoutContract)} : des heures ce mois-ci mais aucun contrat en cours`,
+      href: i.withoutContract.length === 1 ? `/equipe/${i.withoutContract[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Contrat",
+    });
+  if (i.withoutHours.length)
+    out.push({
+      key: "sans-duree",
+      severity: "orange",
+      title: "Durée du contrat manquante",
+      detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`,
+      href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Contrat",
+    });
+  if (i.pendingAdvances > 0)
+    out.push({
+      key: "acomptes",
+      severity: "orange",
+      title: "Demandes d'acompte à traiter",
+      detail: `${plural(i.pendingAdvances, "demande")} sans réponse`,
+      href: `/rh/acomptes${e}&filtre=a_traiter`,
+      action: "Acomptes",
+    });
   const ns = i.noShows.filter((x) => x.count > 0);
-  if (ns.length) out.push({ key: "injustifiees", severity: "orange", title: "Absences injustifiées",
-    detail: `${plural(ns.reduce((t, x) => t + x.count, 0), "absence")} à confirmer (${names(ns)})`, href: `/pointeuse/emargement${e}`, action: "Vérifier" });
-  if (i.entriesWithoutDpae.length) out.push({ key: "dpae", severity: "orange", title: "Entrée sans DPAE enregistrée",
-    detail: names(i.entriesWithoutDpae), href: i.entriesWithoutDpae.length === 1 ? `/equipe/${i.entriesWithoutDpae[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
+  if (ns.length)
+    out.push({
+      key: "injustifiees",
+      severity: "orange",
+      title: "Absences injustifiées",
+      detail: `${plural(
+        ns.reduce((t, x) => t + x.count, 0),
+        "absence",
+      )} à confirmer (${names(ns)})`,
+      href: `/pointeuse/emargement${e}`,
+      action: "Vérifier",
+    });
+  if (i.entriesWithoutDpae.length)
+    out.push({
+      key: "dpae",
+      severity: "orange",
+      title: "Entrée sans DPAE enregistrée",
+      detail: names(i.entriesWithoutDpae),
+      href: i.entriesWithoutDpae.length === 1 ? `/equipe/${i.entriesWithoutDpae[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Contrat",
+    });
   const sick = i.sickness.filter((x) => x.days > 0);
-  if (sick.length) out.push({ key: "arrets", severity: "bleu", title: "Arrêts de travail",
-    detail: `${names(sick)} : joindre les arrêts à l'envoi`, href: `/rh/absences${e}`, action: "Absences" });
-  if (i.exits.length) out.push({ key: "sorties", severity: "bleu", title: "Sorties du mois",
-    detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
-    href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe", action: "Fiche" });
+  if (sick.length)
+    out.push({
+      key: "arrets",
+      severity: "bleu",
+      title: "Arrêts de travail",
+      detail: `${names(sick)} : joindre les arrêts à l'envoi`,
+      href: `/rh/absences${e}`,
+      action: "Absences",
+    });
+  if (i.exits.length)
+    out.push({
+      key: "sorties",
+      severity: "bleu",
+      title: "Sorties du mois",
+      detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
+      href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Fiche",
+    });
   const rank: Record<CheckSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTHS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const monthBounds = (m: string) => {
-  const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+  const y = Number(m.slice(0, 4)),
+    mo = Number(m.slice(5, 7));
   const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   return { first: `${m}-01`, last: `${m}-${String(last).padStart(2, "0")}` };
 };

@@ -10,4 +10,6 @@ import { CODE_MAP_FILE } from "../src/lib/platform/code-map";
 const out = resolve(process.argv[2] ?? CODE_MAP_FILE);
 const map = buildCodeMap(process.cwd());
 writeFileSync(out, `${JSON.stringify(map)}\n`);
-console.log(`Carte du code v${map.version} : ${map.measures.sourceFiles} fichiers, ${map.measures.sourceLines} lignes → ${out}`);
+console.log(
+  `Carte du code v${map.version} : ${map.measures.sourceFiles} fichiers, ${map.measures.sourceLines} lignes → ${out}`,
+);

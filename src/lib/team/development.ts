@@ -9,15 +9,20 @@
 
 /* ── Dates (jours civils, AAAA-MM-JJ, sans fuseau) ─────────────────────── */
 
-const parse = (d: string) => { const [y, m, day] = d.split("-").map(Number); return { y: y!, m: m!, d: day! }; };
-const fmt = (y: number, m: number, d: number) => `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const parse = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return { y: y!, m: m!, d: day! };
+};
+const fmt = (y: number, m: number, d: number) =>
+  `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** Ajoute des mois en gardant le jour (borné à la fin du mois : 31/01 + 1 mois = 28 ou 29/02). */
 export function addMonths(iso: string, months: number): string {
   const { y, m, d } = parse(iso);
   const total = y * 12 + (m - 1) + months;
-  const ny = Math.floor(total / 12), nm = (total % 12) + 1;
+  const ny = Math.floor(total / 12),
+    nm = (total % 12) + 1;
   return fmt(ny, nm, Math.min(d, daysIn(ny, nm)));
 }
 export function addDays(iso: string, days: number): string {
@@ -69,12 +74,14 @@ export const OPENING_STATUSES = [
  * (délibération n° 2023-005 du 12 janvier 2023). Vérifié le 01/12/2026.
  */
 export const CANDIDATE_RETENTION_MONTHS = 24;
-export const CANDIDATE_RETENTION_SOURCE = "CNIL, référentiel « recrutement » (délibération n° 2023-005) : 2 ans après le dernier contact. Vérifié le 01/12/2026, à faire valider.";
+export const CANDIDATE_RETENTION_SOURCE =
+  "CNIL, référentiel « recrutement » (délibération n° 2023-005) : 2 ans après le dernier contact. Vérifié le 01/12/2026, à faire valider.";
 
 /** Une candidature non retenue (ou abandonnée) dont le dernier contact dépasse la durée de conservation. */
 export function candidateExpired(c: { stage: string; lastContactAt: Date | string }, today: string): boolean {
   if (c.stage === "embauche") return false;
-  const last = typeof c.lastContactAt === "string" ? c.lastContactAt.slice(0, 10) : c.lastContactAt.toISOString().slice(0, 10);
+  const last =
+    typeof c.lastContactAt === "string" ? c.lastContactAt.slice(0, 10) : c.lastContactAt.toISOString().slice(0, 10);
   return addMonths(last, CANDIDATE_RETENTION_MONTHS) <= today;
 }
 
@@ -83,9 +90,13 @@ export function pipelineStats(rows: readonly { stage: string; createdAt: Date; s
   const byStage = Object.fromEntries(CANDIDATE_STAGES.map((s) => [s.code, 0])) as Record<CandidateStage, number>;
   for (const r of rows) if (r.stage in byStage) byStage[r.stage as CandidateStage]++;
   const hires = rows.filter((r) => r.stage === "embauche");
-  const delays = hires.map((r) => Math.max(0, Math.round((r.stageChangedAt.getTime() - r.createdAt.getTime()) / 86_400_000)));
+  const delays = hires.map((r) =>
+    Math.max(0, Math.round((r.stageChangedAt.getTime() - r.createdAt.getTime()) / 86_400_000)),
+  );
   return {
-    byStage, open: rows.filter((r) => isOpenStage(r.stage)).length, hired: hires.length,
+    byStage,
+    open: rows.filter((r) => isOpenStage(r.stage)).length,
+    hired: hires.length,
     /** null = aucune embauche : « Donnée manquante », jamais 0. */
     averageDaysToHire: delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : null,
   };
@@ -110,7 +121,12 @@ export const isAutoCheck = (v: unknown): v is AutoCheck => AUTO_CHECKS.some((a) 
  * DPAE avant l'embauche (C. trav. L1221-10) ; visite d'information et de prévention dans les 3 mois (R4624-10) ;
  * entretien de fin de période d'essai : pratique conseillée, pas une obligation.
  */
-export const DEFAULT_ONBOARDING: readonly { label: string; dayOffset: number; team: string | null; autoCheck: AutoCheck | null }[] = [
+export const DEFAULT_ONBOARDING: readonly {
+  label: string;
+  dayOffset: number;
+  team: string | null;
+  autoCheck: AutoCheck | null;
+}[] = [
   { label: "DPAE déclarée avant l'arrivée", dayOffset: -1, team: null, autoCheck: "dpae" },
   { label: "Contrat de travail signé", dayOffset: 0, team: null, autoCheck: "contrat_signe" },
   { label: "Espace salarié ouvert (planning, bulletins, demandes)", dayOffset: 0, team: null, autoCheck: "compte" },
@@ -121,15 +137,25 @@ export const DEFAULT_ONBOARDING: readonly { label: string; dayOffset: number; te
   { label: "Consignes de sécurité et d'évacuation, extincteurs", dayOffset: 1, team: null, autoCheck: null },
   { label: "Carte, allergènes et fiches techniques présentés", dayOffset: 3, team: null, autoCheck: null },
   { label: "Point d'étonnement après une semaine", dayOffset: 7, team: null, autoCheck: null },
-  { label: "Visite d'information et de prévention (médecine du travail)", dayOffset: 90, team: null, autoCheck: "visite" },
+  {
+    label: "Visite d'information et de prévention (médecine du travail)",
+    dayOffset: 90,
+    team: null,
+    autoCheck: "visite",
+  },
   { label: "Entretien de fin de période d'essai", dayOffset: 45, team: null, autoCheck: null },
 ];
 
 export type OnboardingProgress = { total: number; done: number; late: number; nextDue: string | null };
-export function onboardingProgress(items: readonly { dueOn: string; doneAt: Date | null }[], today: string): OnboardingProgress {
+export function onboardingProgress(
+  items: readonly { dueOn: string; doneAt: Date | null }[],
+  today: string,
+): OnboardingProgress {
   const open = items.filter((i) => !i.doneAt);
   return {
-    total: items.length, done: items.length - open.length, late: open.filter((i) => i.dueOn < today).length,
+    total: items.length,
+    done: items.length - open.length,
+    late: open.filter((i) => i.dueOn < today).length,
     nextDue: open.map((i) => i.dueOn).sort()[0] ?? null,
   };
 }
@@ -156,7 +182,8 @@ export const TRAINING_CATEGORIES = [
   { code: "autre", label: "Autre", validityMonths: null },
 ] as const;
 export const trainingCategoryLabel = (c: string) => TRAINING_CATEGORIES.find((x) => x.code === c)?.label ?? c;
-export const TRAINING_VALIDITY_SOURCE = "SST : INRS (24 mois) ; permis d'exploitation : C. santé publ. L3332-1-1 (10 ans). Vérifié le 01/12/2026, à faire valider.";
+export const TRAINING_VALIDITY_SOURCE =
+  "SST : INRS (24 mois) ; permis d'exploitation : C. santé publ. L3332-1-1 (10 ans). Vérifié le 01/12/2026, à faire valider.";
 
 /** Échéance proposée pour une formation réalisée (null si aucune règle connue pour la catégorie). */
 export function suggestedValidUntil(category: string, doneOn: string | null): string | null {
@@ -175,14 +202,21 @@ export function trainingState(t: { status: string; validUntil: string | null }, 
   return daysBetween(today, t.validUntil) <= TRAINING_WARN_DAYS ? "a_renouveler" : "a_jour";
 }
 export const TRAINING_STATE_LABEL: Record<TrainingState, string> = {
-  prevue: "Prévue", a_jour: "À jour", a_renouveler: "À renouveler bientôt", expiree: "Expirée", sans_echeance: "Sans échéance", annulee: "Annulée",
+  prevue: "Prévue",
+  a_jour: "À jour",
+  a_renouveler: "À renouveler bientôt",
+  expiree: "Expirée",
+  sans_echeance: "Sans échéance",
+  annulee: "Annulée",
 };
 
 /**
  * Une formation est « remplacée » par une plus récente de même catégorie et même intitulé pour le même salarié :
  * seule la plus récente compte pour les alertes (un SST recyclé n'est plus « expiré »).
  */
-export function latestTrainings<T extends { employeeId: string; category: string; title: string; status: string; doneOn: string | null }>(rows: readonly T[]): T[] {
+export function latestTrainings<
+  T extends { employeeId: string; category: string; title: string; status: string; doneOn: string | null },
+>(rows: readonly T[]): T[] {
   const best = new Map<string, T>();
   for (const r of rows) {
     if (r.status !== "realisee") continue;
@@ -216,10 +250,17 @@ export const REVIEW_RULES = {
   professionalEveryMonths: 48,
   summaryEveryMonths: 96,
   annualEveryMonths: 12,
-  source: "Loi n° 2025-989 du 24/10/2025, C. trav. L6315-1 (service-public.fr F32040) : premier entretien dans l'année de l'embauche, puis tous les 4 ans ; état des lieux tous les 8 ans. Vérifié le 13/12/2026, à faire valider.",
+  source:
+    "Loi n° 2025-989 du 24/10/2025, C. trav. L6315-1 (service-public.fr F32040) : premier entretien dans l'année de l'embauche, puis tous les 4 ans ; état des lieux tous les 8 ans. Vérifié le 13/12/2026, à faire valider.",
 } as const;
 
-export type ReviewDue = { kind: ReviewKind; dueOn: string; basis: string; late: boolean; planned: { id: string; scheduledOn: string } | null };
+export type ReviewDue = {
+  kind: ReviewKind;
+  dueOn: string;
+  basis: string;
+  late: boolean;
+  planned: { id: string; scheduledOn: string } | null;
+};
 
 /**
  * Prochaines échéances d'un salarié à partir de sa date d'embauche et des entretiens déjà réalisés ou prévus.
@@ -228,26 +269,57 @@ export type ReviewDue = { kind: ReviewKind; dueOn: string; basis: string; late: 
  * - annuel : seulement si `withAnnual` (choix de l'organisation), 12 mois après le dernier ou l'embauche.
  * Un entretien prévu (non réalisé) de même nature est rattaché à l'échéance (« planifié »).
  */
-export function reviewsDue(hiredOn: string | null, reviews: readonly { id: string; kind: string; status: string; doneOn: string | null; scheduledOn: string | null }[],
-  today: string, opts: { withAnnual?: boolean } = {}): ReviewDue[] {
+export function reviewsDue(
+  hiredOn: string | null,
+  reviews: readonly { id: string; kind: string; status: string; doneOn: string | null; scheduledOn: string | null }[],
+  today: string,
+  opts: { withAnnual?: boolean } = {},
+): ReviewDue[] {
   if (!hiredOn) return [];
-  const done = (k: ReviewKind) => reviews.filter((r) => r.kind === k && r.status === "realise" && r.doneOn).map((r) => r.doneOn!).sort();
+  const done = (k: ReviewKind) =>
+    reviews
+      .filter((r) => r.kind === k && r.status === "realise" && r.doneOn)
+      .map((r) => r.doneOn!)
+      .sort();
   const planned = (k: ReviewKind) => {
-    const p = reviews.filter((r) => r.kind === k && r.status === "prevu" && r.scheduledOn).sort((a, b) => a.scheduledOn!.localeCompare(b.scheduledOn!))[0];
+    const p = reviews
+      .filter((r) => r.kind === k && r.status === "prevu" && r.scheduledOn)
+      .sort((a, b) => a.scheduledOn!.localeCompare(b.scheduledOn!))[0];
     return p ? { id: p.id, scheduledOn: p.scheduledOn! } : null;
   };
   const out: ReviewDue[] = [];
   const pro = done("professionnel").at(-1);
-  const proDue = pro ? addMonths(pro, REVIEW_RULES.professionalEveryMonths) : addMonths(hiredOn, REVIEW_RULES.firstProfessionalMonths);
-  out.push({ kind: "professionnel", dueOn: proDue, basis: pro ? `4 ans après le dernier (${frDate(pro)})` : `dans l'année de l'embauche (${frDate(hiredOn)})`, late: proDue < today, planned: planned("professionnel") });
+  const proDue = pro
+    ? addMonths(pro, REVIEW_RULES.professionalEveryMonths)
+    : addMonths(hiredOn, REVIEW_RULES.firstProfessionalMonths);
+  out.push({
+    kind: "professionnel",
+    dueOn: proDue,
+    basis: pro ? `4 ans après le dernier (${frDate(pro)})` : `dans l'année de l'embauche (${frDate(hiredOn)})`,
+    late: proDue < today,
+    planned: planned("professionnel"),
+  });
   const summaries = done("etat_des_lieux").length;
   const sumDue = addMonths(hiredOn, REVIEW_RULES.summaryEveryMonths * (summaries + 1));
   // Proposé seulement quand l'échéance approche (moins d'un an) : inutile d'afficher une date à 8 ans pour un nouvel arrivant.
-  if (daysBetween(today, sumDue) <= 365) out.push({ kind: "etat_des_lieux", dueOn: sumDue, basis: `${8 * (summaries + 1)} ans d'ancienneté`, late: sumDue < today, planned: planned("etat_des_lieux") });
+  if (daysBetween(today, sumDue) <= 365)
+    out.push({
+      kind: "etat_des_lieux",
+      dueOn: sumDue,
+      basis: `${8 * (summaries + 1)} ans d'ancienneté`,
+      late: sumDue < today,
+      planned: planned("etat_des_lieux"),
+    });
   if (opts.withAnnual) {
     const an = done("annuel").at(-1);
     const anDue = addMonths(an ?? hiredOn, REVIEW_RULES.annualEveryMonths);
-    out.push({ kind: "annuel", dueOn: anDue, basis: an ? `12 mois après le dernier (${frDate(an)})` : "12 mois après l'embauche", late: anDue < today, planned: planned("annuel") });
+    out.push({
+      kind: "annuel",
+      dueOn: anDue,
+      basis: an ? `12 mois après le dernier (${frDate(an)})` : "12 mois après l'embauche",
+      late: anDue < today,
+      planned: planned("annuel"),
+    });
   }
   return out;
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { haccpPms } from "@/lib/services/haccp-pms";
+import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { PMS_STATUS_LABEL, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
@@ -11,36 +11,92 @@ import { PmsSettingsForm, PmsValidateButton } from "./forms";
 
 export const metadata: Metadata = { title: "Plan de maîtrise sanitaire" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-const TONE: Record<PmsStatus, "success" | "warning" | "danger"> = { renseigne: "success", a_valider: "warning", manquant: "danger" };
+const TONE: Record<PmsStatus, "success" | "warning" | "danger"> = {
+  renseigne: "success",
+  a_valider: "warning",
+  manquant: "danger",
+};
 
 function BlockView({ b }: { b: PmsBlock }) {
   switch (b.kind) {
-    case "text": return <p className="text-sm leading-relaxed text-fg">{b.text}</p>;
-    case "verify": return (
-      <p className="rounded-xl border border-warning/40 bg-warning/8 p-3 text-sm leading-relaxed text-fg" data-pms="a-valider">
-        <Badge tone="warning" className="mr-2">À valider</Badge>{b.text}
-      </p>
-    );
-    case "missing": return (
-      <p className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/8 p-3 text-sm text-fg" data-pms="manquant">
-        <span><Badge tone="danger" className="mr-2">Donnée manquante</Badge>{b.text}</span>
-        <Link href={b.href} className="font-semibold text-accent underline underline-offset-2">{b.action}</Link>
-      </p>
-    );
-    case "team": return <p className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm leading-relaxed text-fg"><strong>Pour l&apos;équipe :</strong> {b.text}</p>;
-    case "list": return <ul className="list-disc pl-5 text-sm">{b.items.map((i) => <li key={i}>{i}</li>)}</ul>;
-    case "table": return (
-      <div className="overflow-x-auto">
-        <table className={tableClass}>
-          <thead><tr>{b.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-          <tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={c === "Donnée manquante" ? "text-danger" : undefined}>{c}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
-    );
+    case "text":
+      return <p className="text-sm leading-relaxed text-fg">{b.text}</p>;
+    case "verify":
+      return (
+        <p
+          className="rounded-xl border border-warning/40 bg-warning/8 p-3 text-sm leading-relaxed text-fg"
+          data-pms="a-valider"
+        >
+          <Badge tone="warning" className="mr-2">
+            À valider
+          </Badge>
+          {b.text}
+        </p>
+      );
+    case "missing":
+      return (
+        <p
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/8 p-3 text-sm text-fg"
+          data-pms="manquant"
+        >
+          <span>
+            <Badge tone="danger" className="mr-2">
+              Donnée manquante
+            </Badge>
+            {b.text}
+          </span>
+          <Link href={b.href} className="font-semibold text-accent underline underline-offset-2">
+            {b.action}
+          </Link>
+        </p>
+      );
+    case "team":
+      return (
+        <p className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm leading-relaxed text-fg">
+          <strong>Pour l&apos;équipe :</strong> {b.text}
+        </p>
+      );
+    case "list":
+      return (
+        <ul className="list-disc pl-5 text-sm">
+          {b.items.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ul>
+      );
+    case "table":
+      return (
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <thead>
+              <tr>
+                {b.columns.map((c) => (
+                  <th key={c}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j} className={c === "Donnée manquante" ? "text-danger" : undefined}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
   }
 }
 
-export default async function PmsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PmsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -48,45 +104,102 @@ export default async function PmsPage({ searchParams }: { searchParams: Promise<
   const plan = est ? await haccpPms(s.ctx, est.id) : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Plan de maîtrise sanitaire" description="Écrit par ALTAIR depuis vos réglages. À valider par le responsable."
-        actions={est ? <EstablishmentPicker action="/haccp/pms" establishments={scope.establishments} selected={est.id} /> : undefined} />
-      {!est || !plan ? <EmptyState title="Aucun établissement accessible" /> : (
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Plan de maîtrise sanitaire"
+        description="Écrit par ALTAIR depuis vos réglages. À valider par le responsable."
+        actions={
+          est ? (
+            <EstablishmentPicker action="/haccp/pms" establishments={scope.establishments} selected={est.id} />
+          ) : undefined
+        }
+      />
+      {!est || !plan ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <div className="max-w-4xl space-y-4">
           <Card data-testid="pms-status">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
-                {plan.validation ? (plan.validation.upToDate
-                  ? <><Badge tone="success">Validé</Badge> {plan.validation.by}, {dt(plan.validation.at)}</>
-                  : <><Badge tone="warning">À revalider</Badge> réglages changés depuis le {dt(plan.validation.at)}</>)
-                  : <Badge tone="danger">Non validé</Badge>}
-                <span className="ml-2 text-xs text-muted">{plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes</span>
+                {plan.validation ? (
+                  plan.validation.upToDate ? (
+                    <>
+                      <Badge tone="success">Validé</Badge> {plan.validation.by}, {dt(plan.validation.at)}
+                    </>
+                  ) : (
+                    <>
+                      <Badge tone="warning">À revalider</Badge> réglages changés depuis le {dt(plan.validation.at)}
+                    </>
+                  )
+                ) : (
+                  <Badge tone="danger">Non validé</Badge>
+                )}
+                <span className="ml-2 text-xs text-muted">
+                  {plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes
+                </span>
               </p>
               <div className="flex flex-wrap gap-2">
-                <a href={`/haccp/pms/pdf?e=${est.id}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 text-base font-semibold text-fg hover:border-accent">PDF</a>
-                {canManage && <PmsValidateButton establishmentId={est.id} label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"} />}
+                <a
+                  href={`/haccp/pms/pdf?e=${est.id}`}
+                  className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface px-5 text-base font-semibold text-fg hover:border-accent"
+                >
+                  PDF
+                </a>
+                {canManage && (
+                  <PmsValidateButton
+                    establishmentId={est.id}
+                    label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
+                  />
+                )}
               </div>
             </div>
             {plan.todo.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2" data-testid="pms-todo">
                 {plan.todo.map((t, i) => (
-                  <Link key={i} href={t.href} title={t.text} className="inline-flex h-10 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger">{t.action}</Link>
+                  <Link
+                    key={i}
+                    href={t.href}
+                    title={t.text}
+                    className="inline-flex h-10 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
+                  >
+                    {t.action}
+                  </Link>
                 ))}
               </div>
             )}
           </Card>
           {plan.sections.map((sec) => (
-            <details key={sec.id} id={sec.id} data-status={sec.status} className="group rounded-2xl border border-border bg-surface shadow-xs">
+            <details
+              key={sec.id}
+              id={sec.id}
+              data-status={sec.status}
+              className="group rounded-2xl border border-border bg-surface shadow-xs"
+            >
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
-                <span>{sec.number}. {sec.title}</span>
+                <span>
+                  {sec.number}. {sec.title}
+                </span>
                 <Badge tone={TONE[sec.status]}>{PMS_STATUS_LABEL[sec.status]}</Badge>
               </summary>
-              <div className="space-y-3 border-t border-border px-5 py-4">{sec.blocks.map((b, i) => <BlockView key={i} b={b} />)}</div>
+              <div className="space-y-3 border-t border-border px-5 py-4">
+                {sec.blocks.map((b, i) => (
+                  <BlockView key={i} b={b} />
+                ))}
+              </div>
             </details>
           ))}
           {canManage && (
-            <details id="reglages" className="rounded-2xl border border-border bg-surface shadow-xs" open={plan.todo.some((t) => t.href === "/haccp/pms#reglages")}>
-              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">Réglages du plan</summary>
-              <div className="border-t border-border px-5 py-4"><PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} /></div>
+            <details
+              id="reglages"
+              className="rounded-2xl border border-border bg-surface shadow-xs"
+              open={plan.todo.some((t) => t.href === "/haccp/pms#reglages")}
+            >
+              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
+                Réglages du plan
+              </summary>
+              <div className="border-t border-border px-5 py-4">
+                <PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} />
+              </div>
             </details>
           )}
           <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>

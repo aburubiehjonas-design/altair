@@ -1,23 +1,49 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { SalesError, revertImport } from "@/lib/services/sales";
-import { autoImportSales, deleteImportProfile, importWithMapping, ImportProfileError } from "@/lib/services/sales-import-profiles";
-import { MAPPING_TARGETS, VAT_RATES, sniffCsv, type MappingTarget, type SalesMapping } from "@/lib/imports/sales-mapping";
+import { SalesError, revertImport } from "@/lib/services/finance/sales";
+import {
+  autoImportSales,
+  deleteImportProfile,
+  importWithMapping,
+  ImportProfileError,
+} from "@/lib/services/finance/sales-import-profiles";
+import {
+  MAPPING_TARGETS,
+  VAT_RATES,
+  sniffCsv,
+  type MappingTarget,
+  type SalesMapping,
+} from "@/lib/imports/sales-mapping";
 import type { FormState } from "@/components/ui/action-form";
 import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
-import { ServerLinkError, setServerLink } from "@/lib/services/server-productivity";
+import { ServerLinkError, setServerLink } from "@/lib/services/team/server-productivity";
 import { pluriel } from "@/lib/format/pluriel";
 
 export type ImportState =
   | { status: "idle" }
-  | { status: "success"; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; fileName: string; format: "v1" | "v2"; payments: number; profile: string | null }
+  | {
+      status: "success";
+      rows: number;
+      totals: { ht: string; ttc: string; vat: string };
+      warnings: ImportIssue[];
+      fileName: string;
+      format: "v1" | "v2";
+      payments: number;
+      profile: string | null;
+    }
   | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping?: MappingStep }
   | { status: "mapping"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping: MappingStep };
 
-export interface MappingStep { headers: string[]; sample: string[][]; rowCount: number; suggestion: SalesMapping; fileName: string }
+export interface MappingStep {
+  headers: string[];
+  sample: string[][];
+  rowCount: number;
+  suggestion: SalesMapping;
+  fileName: string;
+}
 
 /** Association saisie dans le formulaire (champs map_<colonne>, montant, tva_unique). */
 function mappingFromForm(form: FormData): SalesMapping {
@@ -27,7 +53,11 @@ function mappingFromForm(form: FormData): SalesMapping {
     if (v) columns[t.key as MappingTarget] = v.slice(0, 200);
   }
   const vat = String(form.get("tva_unique") ?? "");
-  return { columns, amountMode: form.get("montant_mode") === "unit_price" ? "unit_price" : "line_total", fixedVatRate: (VAT_RATES as readonly string[]).includes(vat) ? vat : null };
+  return {
+    columns,
+    amountMode: form.get("montant_mode") === "unit_price" ? "unit_price" : "line_total",
+    fixedVatRate: (VAT_RATES as readonly string[]).includes(vat) ? vat : null,
+  };
 }
 
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
@@ -36,9 +66,17 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
   const establishmentId = String(form.get("establishmentId") ?? "");
   const rawFormat = String(form.get("format") ?? "auto");
   const format = rawFormat === "v1" || rawFormat === "v2" ? rawFormat : "auto";
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
-  if (file.size > MAX_IMPORT_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
-  if (!/\.(csv|txt)$/i.test(file.name)) return { status: "error", message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).", errors: [], warnings: [] };
+  if (!(file instanceof File) || file.size === 0)
+    return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
+  if (file.size > MAX_IMPORT_BYTES)
+    return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
+  if (!/\.(csv|txt)$/i.test(file.name))
+    return {
+      status: "error",
+      message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).",
+      errors: [],
+      warnings: [],
+    };
   const bytes = Buffer.from(await file.arrayBuffer());
   let content: string;
   try {
@@ -51,27 +89,87 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
     if (form.get("mapped") === "1") {
       const mapping = mappingFromForm(form);
       const remember = form.get("remember") === "on" ? { name: String(form.get("profile_name") ?? "") } : null;
-      const r = await importWithMapping(s.ctx, { establishmentId, fileName: file.name, content, today, mapping, remember });
+      const r = await importWithMapping(s.ctx, {
+        establishmentId,
+        fileName: file.name,
+        content,
+        today,
+        mapping,
+        remember,
+      });
       if (!r.ok) {
         const sn = sniffCsv(content);
-        const step = { headers: sn.headers, sample: sn.sample, rowCount: sn.rowCount, suggestion: mapping, fileName: file.name };
-        return { status: "mapping", message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Corrigez l'association ou le fichier ; aucune ligne n'a été enregistrée.`, errors: r.errors, warnings: r.warnings, mapping: step };
+        const step = {
+          headers: sn.headers,
+          sample: sn.sample,
+          rowCount: sn.rowCount,
+          suggestion: mapping,
+          fileName: file.name,
+        };
+        return {
+          status: "mapping",
+          message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Corrigez l'association ou le fichier ; aucune ligne n'a été enregistrée.`,
+          errors: r.errors,
+          warnings: r.warnings,
+          mapping: step,
+        };
       }
       revalidatePath("/", "layout");
-      return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name, format: r.format, payments: r.payments, profile: r.profile?.name ?? null };
+      return {
+        status: "success",
+        rows: r.rows,
+        totals: r.totals,
+        warnings: r.warnings,
+        fileName: file.name,
+        format: r.format,
+        payments: r.payments,
+        profile: r.profile?.name ?? null,
+      };
     }
     const r = await autoImportSales(s.ctx, { establishmentId, fileName: file.name, content, today, format });
     if ("needsMapping" in r) {
-      return { status: "mapping", message: "Fichier d'un autre format : associez ses colonnes une seule fois. ALTAIR s'en souviendra pour les prochains imports de ce logiciel de caisse.", errors: [], warnings: [],
-        mapping: { headers: r.headers, sample: r.sample, rowCount: r.rowCount, suggestion: r.suggestion, fileName: file.name } };
+      return {
+        status: "mapping",
+        message:
+          "Fichier d'un autre format : associez ses colonnes une seule fois. ALTAIR s'en souviendra pour les prochains imports de ce logiciel de caisse.",
+        errors: [],
+        warnings: [],
+        mapping: {
+          headers: r.headers,
+          sample: r.sample,
+          rowCount: r.rowCount,
+          suggestion: r.suggestion,
+          fileName: file.name,
+        },
+      };
     }
-    if (!r.ok) return { status: "error", message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Aucune ligne n'a été enregistrée.${r.profile ? ` (profil « ${r.profile.name} »)` : ""}`, errors: r.errors, warnings: r.warnings };
+    if (!r.ok)
+      return {
+        status: "error",
+        message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Aucune ligne n'a été enregistrée.${r.profile ? ` (profil « ${r.profile.name} »)` : ""}`,
+        errors: r.errors,
+        warnings: r.warnings,
+      };
     revalidatePath("/", "layout");
-    return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name, format: r.format, payments: r.payments, profile: r.profile?.name ?? null };
+    return {
+      status: "success",
+      rows: r.rows,
+      totals: r.totals,
+      warnings: r.warnings,
+      fileName: file.name,
+      format: r.format,
+      payments: r.payments,
+      profile: r.profile?.name ?? null,
+    };
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message, errors: [], warnings: [] };
     console.error("[ventes] import", e);
-    return { status: "error", message: "Erreur technique pendant l'import. Aucune ligne n'a été enregistrée.", errors: [], warnings: [] };
+    return {
+      status: "error",
+      message: "Erreur technique pendant l'import. Aucune ligne n'a été enregistrée.",
+      errors: [],
+      warnings: [],
+    };
   }
 }
 
@@ -80,7 +178,10 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await revertImport(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));
     revalidatePath("/", "layout");
-    return { status: "success", message: `Import annulé : ${pluriel(r.removed.toLocaleString("fr-FR"), "ligne retirée")} d'ALTAIR.` };
+    return {
+      status: "success",
+      message: `Import annulé : ${pluriel(r.removed.toLocaleString("fr-FR"), "ligne retirée")} d'ALTAIR.`,
+    };
   } catch (e) {
     if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);
@@ -93,9 +194,13 @@ export async function deleteImportProfileAction(_prev: FormState, form: FormData
   try {
     await deleteImportProfile(s.ctx, String(form.get("id") ?? ""));
     revalidatePath("/ventes");
-    return { status: "success", message: "Profil supprimé : le prochain fichier de ce format demandera à nouveau l'association des colonnes." };
+    return {
+      status: "success",
+      message: "Profil supprimé : le prochain fichier de ce format demandera à nouveau l'association des colonnes.",
+    };
   } catch (e) {
-    if (e instanceof ImportProfileError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof ImportProfileError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     throw e;
   }
 }
@@ -106,11 +211,24 @@ export async function setServerLinkAction(_prev: FormState, form: FormData): Pro
   const raw = String(form.get("employeeId") ?? "auto");
   const employeeId = raw === "auto" ? "auto" : raw === "aucun" ? null : raw;
   try {
-    await setServerLink(s.ctx, { establishmentId: String(form.get("establishmentId") ?? ""), serverLabel: String(form.get("serverLabel") ?? ""), employeeId });
+    await setServerLink(s.ctx, {
+      establishmentId: String(form.get("establishmentId") ?? ""),
+      serverLabel: String(form.get("serverLabel") ?? ""),
+      employeeId,
+    });
     revalidatePath("/ventes/serveurs");
-    return { status: "success", message: employeeId === "auto" ? "Association automatique rétablie." : employeeId === null ? "Noté : ce nom de caisse n'est pas un salarié." : "Association enregistrée." };
+    return {
+      status: "success",
+      message:
+        employeeId === "auto"
+          ? "Association automatique rétablie."
+          : employeeId === null
+            ? "Noté : ce nom de caisse n'est pas un salarié."
+            : "Association enregistrée.",
+    };
   } catch (e) {
-    if (e instanceof ServerLinkError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof ServerLinkError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     throw e;
   }
 }

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { writeAudit } from "@/lib/services/audit";
-import { verifyAuditChain } from "@/lib/services/audit-chain";
+import { writeAudit } from "@/lib/services/core/audit";
+import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -13,19 +13,28 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Registres");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
-const chain = () => db.select().from(schema.auditLog).where(eq(schema.auditLog.chainKey, A.org.id)).orderBy(schema.auditLog.chainSeq);
+const chain = () =>
+  db.select().from(schema.auditLog).where(eq(schema.auditLog.chainKey, A.org.id)).orderBy(schema.auditLog.chainSeq);
 /** Drizzle enveloppe l'erreur PostgreSQL : on lit le message d'origine. */
 async function rejects(p: Promise<unknown>, re: RegExp) {
-  const e = await p.then(() => null, (x: unknown) => x as { message: string; cause?: { message?: string } });
+  const e = await p.then(
+    () => null,
+    (x: unknown) => x as { message: string; cause?: { message?: string } },
+  );
   expect(e, `doit être refusé (${re})`).not.toBeNull();
   expect(`${e!.message} ${e!.cause?.message ?? ""}`).toMatch(re);
 }
-const verify = async (k: string) => (await pool.query<{ chain_seq: string; reason: string }>("SELECT * FROM altair_audit_verify($1)", [k])).rows;
+const verify = async (k: string) =>
+  (await pool.query<{ chain_seq: string; reason: string }>("SELECT * FROM altair_audit_verify($1)", [k])).rows;
 
 /** Exécute `body` dans une transaction toujours annulée (les manipulations « pirates » ne laissent aucune trace). */
-async function inRolledBack<T>(body: (q: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) => Promise<T>): Promise<T> {
+async function inRolledBack<T>(
+  body: (q: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) => Promise<T>,
+): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
@@ -38,8 +47,20 @@ async function inRolledBack<T>(body: (q: (text: string, values?: unknown[]) => P
 
 describe("journal d'audit chaîné (TRA-001)", () => {
   it("chaque ligne porte l'empreinte de la précédente, séquence continue même en écritures simultanées", async () => {
-    await Promise.all(Array.from({ length: 25 }, (_, i) =>
-      db.transaction((tx) => writeAudit(tx, { organizationId: A.ctx.organizationId, userId: A.ctx.userId, action: "test.chain", entityType: "test", entityId: String(i), after: { i } }))));
+    await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        db.transaction((tx) =>
+          writeAudit(tx, {
+            organizationId: A.ctx.organizationId,
+            userId: A.ctx.userId,
+            action: "test.chain",
+            entityType: "test",
+            entityId: String(i),
+            after: { i },
+          }),
+        ),
+      ),
+    );
     const rows = await chain();
     expect(rows.length).toBeGreaterThanOrEqual(25);
     rows.forEach((r, i) => {
@@ -81,7 +102,14 @@ describe("journal d'audit chaîné (TRA-001)", () => {
     await rejects(db.delete(schema.auditLog).where(eq(schema.auditLog.id, r!.id)), /ajout seul/);
     await rejects(db.execute(sql`TRUNCATE audit_log`), /TRUNCATE interdit/);
     // Les colonnes de chaînage ne viennent jamais de l'application : le déclencheur les recalcule.
-    await db.insert(schema.auditLog).values({ organizationId: A.ctx.organizationId, action: "test.forge", entityType: "test", chainSeq: 1, prevHash: "faux", rowHash: "faux" });
+    await db.insert(schema.auditLog).values({
+      organizationId: A.ctx.organizationId,
+      action: "test.forge",
+      entityType: "test",
+      chainSeq: 1,
+      prevHash: "faux",
+      rowHash: "faux",
+    });
     const last = (await chain()).at(-1)!;
     expect(last.action).toBe("test.forge");
     expect(last.prevHash).not.toBe("faux");
@@ -92,7 +120,12 @@ describe("journal d'audit chaîné (TRA-001)", () => {
 describe("vérification depuis l'application", () => {
   it("droit « audit.view », chaîne intègre, aucune écriture", async () => {
     const before = (await chain()).length;
-    expect(await verifyAuditChain(A.ctx)).toMatchObject({ ok: true, lines: before, broken: null, last: { seq: before, hash: expect.stringMatching(/^[0-9a-f]{16}$/) } });
+    expect(await verifyAuditChain(A.ctx)).toMatchObject({
+      ok: true,
+      lines: before,
+      broken: null,
+      last: { seq: before, hash: expect.stringMatching(/^[0-9a-f]{16}$/) },
+    });
     expect((await chain()).length).toBe(before);
     await expect(verifyAuditChain({ ...A.ctx, role: "staff" })).rejects.toBeInstanceOf(PermissionDeniedError);
   });
@@ -100,14 +133,33 @@ describe("vérification depuis l'application", () => {
 
 describe("registres protégés contre le vidage (TRA-001) et journaux en ajout seul (TRA-002)", () => {
   it("TRUNCATE refusé sur les registres HACCP, ventes, pointages", async () => {
-    for (const t of ["sales_entries", "temperature_readings", "clock_events", "haccp_corrective_actions", "file_downloads", "sensitive_views"]) {
+    for (const t of [
+      "sales_entries",
+      "temperature_readings",
+      "clock_events",
+      "haccp_corrective_actions",
+      "file_downloads",
+      "sensitive_views",
+    ]) {
       await rejects(db.execute(sql.raw(`TRUNCATE ${t} CASCADE`)), /TRUNCATE interdit/);
     }
   });
 
   it("téléchargements et consultations sensibles : ni modification ni suppression", async () => {
-    const [d] = await db.insert(schema.fileDownloads).values({ organizationId: A.ctx.organizationId, userId: A.ctx.userId, source: "data_export", fileName: "x.pdf", disposition: "attachment" }).returning();
-    await rejects(db.update(schema.fileDownloads).set({ fileName: "y.pdf" }).where(eq(schema.fileDownloads.id, d!.id)), /ajout seul/);
+    const [d] = await db
+      .insert(schema.fileDownloads)
+      .values({
+        organizationId: A.ctx.organizationId,
+        userId: A.ctx.userId,
+        source: "data_export",
+        fileName: "x.pdf",
+        disposition: "attachment",
+      })
+      .returning();
+    await rejects(
+      db.update(schema.fileDownloads).set({ fileName: "y.pdf" }).where(eq(schema.fileDownloads.id, d!.id)),
+      /ajout seul/,
+    );
     await rejects(db.delete(schema.fileDownloads).where(eq(schema.fileDownloads.id, d!.id)), /ajout seul/);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { brandedHtml, textToHtml, LOGO_PATH } from "@/lib/mail/layout";
-import { mailAppUrl } from "@/lib/services/mail";
+import { mailAppUrl } from "@/lib/services/core/mail";
 import { existsSync } from "node:fs";
 
 describe("mise en page des e-mails (v0.346)", () => {
@@ -19,7 +19,12 @@ describe("mise en page des e-mails (v0.346)", () => {
   });
 
   it("e-mail de la plateforme : logo, mode clair, pied de page altair.paris et © 2021", () => {
-    const h = brandedHtml("Bonjour", { subject: "Test <x>", sender: "ALTAIR", platform: true, site: "https://altair.paris" });
+    const h = brandedHtml("Bonjour", {
+      subject: "Test <x>",
+      sender: "ALTAIR",
+      platform: true,
+      site: "https://altair.paris",
+    });
     expect(h).toContain(`src="https://altair.paris${LOGO_PATH}"`);
     expect(h).toContain('content="light only"');
     expect(h).toContain(">altair.paris</a>");
@@ -30,7 +35,12 @@ describe("mise en page des e-mails (v0.346)", () => {
   });
 
   it("e-mail d'un restaurant : son nom en en-tête, sans logo ALTAIR", () => {
-    const h = brandedHtml("Bonjour", { subject: "s", sender: "Chez <Paul>", platform: false, site: "https://altair.paris" });
+    const h = brandedHtml("Bonjour", {
+      subject: "s",
+      sender: "Chez <Paul>",
+      platform: false,
+      site: "https://altair.paris",
+    });
     expect(h).toContain("Chez &lt;Paul&gt;");
     expect(h).not.toContain(LOGO_PATH);
   });

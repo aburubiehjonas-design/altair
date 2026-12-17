@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/**
+ * Rangement des services métier par domaine (lot 4 de l'audit du code, v0.524).
+ * `src/lib/services/<nom>.ts` devient `src/lib/services/<domaine>/<nom>.ts` ; les imports sont réécrits partout.
+ *
+ * Usage :
+ *   node scripts/ranger-services.mjs           déplace les fichiers encore à plat (git mv) et réécrit les imports
+ *   node scripts/ranger-services.mjs --imports réécrit seulement les anciens chemins (branche ouverte avant le lot 4)
+ * Le script est idempotent : le relancer ne change rien quand tout est déjà rangé.
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+/** Domaine de chaque service. Un nouveau service va directement dans son dossier (un test l'impose). */
+export const DOMAINES = {
+  core: "audit audit-chain scope access auth notification-center mail mailbox file-downloads sync-journal search alerts feedback",
+  account:
+    "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
+  haccp:
+    "allergen-matrix haccp haccp-access haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-history haccp-inspector-share haccp-lot-search haccp-now haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-service-plan haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly incidents kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
+  purchasing:
+    "fee-rules food-cost inventory-import menu-engineering order-catalog order-control order-groups order-habits order-planning order-templates orders price-import price-requests price-rise-alerts price-rises product-content-unit product-photo-library product-photo-lot product-photo-lot-rules product-photo-store product-photos products purchase-budgets purchase-cart purchase-dashboard purchase-families purchase-settings purchases purchases-read recipe-categories recipe-import sales-recipes set-menus stock stock-transfer-moves stock-transfers supplier-control supplier-customer-refs supplier-deletion supplier-directory supplier-import supplier-offers supplier-package supplier-payment-notices supplier-rating theoretical-stock valuation",
+  team: "advance-attestation auto-planning challenges clock contract-trames dpae emargement employee-exit employee-file employee-space employee-transfer hour-bank hr-documents intercompany leave missed-clock my-counters my-money payroll payroll-bonuses payroll-cost payroll-deductions payroll-tracking payslip-batches planning planning-notices planning-signatures planning-strip presence-sheet rh-inspection rh-overview rh-payroll server-productivity signatures team team-development waiter-closings",
+  finance:
+    "accounting-balance admin-calendar bank budget business-docs cash-counts cash-position closing-report credit-auto credit-requests expenses fixed-assets forecast forecast-calendar investments invoice-board month-close payables pennylane pennylane-categories pennylane-diagnostic pennylane-matches pennylane-prices pennylane-write period-close period-guard pre-bilan profit quotes sales sales-detail sales-import-profiles sales-settings strategy subscriptions",
+  marketing:
+    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty mail-replies marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights studio visibility whatsapp",
+  reservations:
+    "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google service-day waitlist",
+  compliance:
+    "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality document-checklist logbook maintenance maintenance-repairs privacy registers retention sensitive-views",
+  steering:
+    "ai-actions ai-budget assistant automation-drafts automation-triggers automations context-data dashboard dashboard-layout group-dashboard home-todo recommendations reporting reports tasks weather",
+  platform:
+    "db-cube db-explorer db-guard platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-inventories platform-oversight platform-price-list platform-settings platform-supervision platform-team supervision",
+};
+
+const ROOT = process.cwd();
+const DIR = "src/lib/services";
+const DOMAINE = new Map(Object.entries(DOMAINES).flatMap(([d, noms]) => noms.split(/\s+/).map((n) => [n, d])));
+
+/** Fichiers à réécrire : code, tests, scripts et documentation suivis par git. Le schéma de la base appartient à son propre
+ * chantier ; l'historique (CHANGELOG, DECISIONS, KNOWN_ISSUES) garde les chemins de l'époque. */
+const EXCLUS = new Set(["src/lib/db/schema.ts", "CHANGELOG.md", "DECISIONS.md", "KNOWN_ISSUES.md"]);
+const fichiers = () =>
+  execFileSync("git", ["ls-files"], { encoding: "utf8" })
+    .split("\n")
+    .filter(
+      (f) =>
+        /\.(ts|tsx|mts|mjs|md)$/.test(f) && !EXCLUS.has(f) && !f.startsWith("drizzle/") && existsSync(join(ROOT, f)),
+    );
+
+function deplacer() {
+  let n = 0;
+  for (const nom of readdirSync(join(ROOT, DIR))) {
+    if (!nom.endsWith(".ts")) continue;
+    const base = nom.slice(0, -3);
+    const d = DOMAINE.get(base);
+    if (!d) throw new Error(`Service sans domaine : ${base} (ajoutez-le à DOMAINES)`);
+    mkdirSync(join(ROOT, DIR, d), { recursive: true });
+    execFileSync("git", ["mv", `${DIR}/${nom}`, `${DIR}/${d}/${nom}`]);
+    n++;
+  }
+  return n;
+}
+
+function reecrire() {
+  const nouveau = (base) => (DOMAINE.has(base) ? `${DOMAINE.get(base)}/${base}` : null);
+  let n = 0;
+  for (const f of fichiers()) {
+    const avant = readFileSync(join(ROOT, f), "utf8");
+    let s = avant.replace(/@\/lib\/services\/([a-z0-9-]+)(?=["'`])/g, (m, base) =>
+      nouveau(base) ? `@/lib/services/${nouveau(base)}` : m,
+    );
+    s = s.replace(/src\/lib\/services\/([a-z0-9-]+)(?=\.ts|[`'")\s]|$)/gm, (m, base) =>
+      nouveau(base) ? `src/lib/services/${nouveau(base)}` : m,
+    );
+    if (f.startsWith(`${DIR}/`))
+      s = s.replace(/(["'])\.\/([a-z0-9-]+)\1/g, (m, q, base) =>
+        nouveau(base) ? `${q}@/lib/services/${nouveau(base)}${q}` : m,
+      );
+    if (s !== avant) {
+      writeFileSync(join(ROOT, f), s);
+      n++;
+    }
+  }
+  return n;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const importsSeulement = process.argv.includes("--imports");
+  const deplaces = importsSeulement ? 0 : deplacer();
+  const reecrits = reecrire();
+  console.log(`Services déplacés : ${deplaces}. Fichiers réécrits : ${reecrits}.`);
+  if (!existsSync(join(ROOT, DIR, "core", "audit.ts")))
+    console.log(
+      "Attention : src/lib/services/core/audit.ts introuvable (lancer sans --imports sur une branche à jour).",
+    );
+}

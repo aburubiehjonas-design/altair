@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { figureChange, toDecimal } from "@/lib/finance";
 import {
-  ClosingDayError, IN_PROGRESS_WARNING, MISSING, closingDays, closingLabel, closingLine, closingStatus, closingValue, countFigure, dailyTarget, dayInProgress,
-  dayPeriod, eurFigure, isIsoDay, lineCells, mailLine, minutesFigure, missingFigure, provisional, ratingFigure, ratioTarget, sectionColumns,
+  ClosingDayError,
+  IN_PROGRESS_WARNING,
+  MISSING,
+  closingDays,
+  closingLabel,
+  closingLine,
+  closingStatus,
+  closingValue,
+  countFigure,
+  dailyTarget,
+  dayInProgress,
+  dayPeriod,
+  eurFigure,
+  isIsoDay,
+  lineCells,
+  mailLine,
+  minutesFigure,
+  missingFigure,
+  provisional,
+  ratingFigure,
+  ratioTarget,
+  sectionColumns,
 } from "@/lib/reports/closing";
 import { formatFigure } from "@/components/finance/figure";
 
@@ -10,7 +30,12 @@ const o = (day = "2026-11-30") => ({ period: dayPeriod(day), formula: "test", so
 
 describe("rapport de fermeture : dates de comparaison (FIN-CLOSE-001)", () => {
   it("J-1, même jour de la semaine N-1 (J-364) et même date N-1", () => {
-    expect(closingDays("2026-11-30")).toEqual({ day: "2026-11-30", j1: "2026-11-29", weekdayN1: "2025-12-01", dateN1: "2025-11-30" });
+    expect(closingDays("2026-11-30")).toEqual({
+      day: "2026-11-30",
+      j1: "2026-11-29",
+      weekdayN1: "2025-12-01",
+      dateN1: "2025-11-30",
+    });
     // Lundi → lundi : J-364 garde le jour de la semaine.
     expect(new Date("2025-12-01T00:00:00Z").getUTCDay()).toBe(new Date("2026-11-30T00:00:00Z").getUTCDay());
     expect(closingDays("2028-02-29").dateN1).toBe("2027-02-28");
@@ -65,7 +90,11 @@ describe("Figures du rapport", () => {
     expect(ratingFigure("r", "Note", [5, 4], o()).value).toBe("4.5");
     expect(closingValue(ratingFigure("r", "Note", [5, 4, 4], o()))).toBe("4,3");
     const none = ratingFigure("r", "Note", [], { ...o(), missingReason: "Aucun avis enregistré pour cette journée." });
-    expect([none.value, none.status, none.warnings[0]]).toEqual([null, "missing", "Aucun avis enregistré pour cette journée."]);
+    expect([none.value, none.status, none.warnings[0]]).toEqual([
+      null,
+      "missing",
+      "Aucun avis enregistré pour cette journée.",
+    ]);
   });
   it("comptes et durées ; absence jamais affichée 0", () => {
     expect(closingValue(countFigure("c", "Relevés", 1234, o()))).toBe("1 234");
@@ -102,9 +131,17 @@ describe("Figures du rapport", () => {
     const l = closingLine(day, { j1 });
     expect(l.change?.text).toBe("+100,0 %");
     expect(sectionColumns({ lines: [l] }).map((c) => c.key)).toEqual(["j1"]);
-    expect(lineCells(l, sectionColumns({ lines: [l] }))).toEqual(["Tâches faites", "4", "2", "Donnée réelle non validée"]);
+    expect(lineCells(l, sectionColumns({ lines: [l] }))).toEqual([
+      "Tâches faites",
+      "4",
+      "2",
+      "Donnée réelle non validée",
+    ]);
     const ca = eurFigure("ca", "CA HT", "1200", o());
-    const line = closingLine(ca, { j1: eurFigure("ca", "CA HT", null, { ...o("2026-11-29"), missingReason: "Aucune vente" }), target: dailyTarget("t", "Objectif", "30000", "2026-11-30", "EUR") });
+    const line = closingLine(ca, {
+      j1: eurFigure("ca", "CA HT", null, { ...o("2026-11-29"), missingReason: "Aucune vente" }),
+      target: dailyTarget("t", "Objectif", "30000", "2026-11-30", "EUR"),
+    });
     expect(mailLine(line)).toMatch(/^- CA HT : 1\s200,00\s€ \(J-1 : Donnée manquante\) \(objectif : 1\s000,00\s€\)$/);
     expect(line.change?.text).toBeNull();
   });

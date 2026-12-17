@@ -7,13 +7,16 @@ import "./env";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { db, pool } from "@/lib/db/pool";
-import { validatePasswordPolicy } from "@/lib/services/auth";
-import { createFirstOwner } from "@/lib/services/setup";
+import { validatePasswordPolicy } from "@/lib/services/core/auth";
+import { createFirstOwner } from "@/lib/services/account/setup";
 
 async function askHidden(rl: ReturnType<typeof createInterface>, q: string): Promise<string> {
   const out = rl as unknown as { _writeToOutput?: (s: string) => void; output: NodeJS.WriteStream };
   const original = out._writeToOutput;
-  out._writeToOutput = (s: string) => { if (s.startsWith(q)) stdout.write(s); else stdout.write("*"); };
+  out._writeToOutput = (s: string) => {
+    if (s.startsWith(q)) stdout.write(s);
+    else stdout.write("*");
+  };
   const answer = await rl.question(q);
   out._writeToOutput = original;
   stdout.write("\n");
@@ -30,7 +33,9 @@ async function readPipedLines(): Promise<string[]> {
 async function main() {
   let orgName: string, email: string, displayName: string, password: string, confirm: string;
   if (!stdin.isTTY) {
-    [orgName = "", email = "", displayName = "", password = "", confirm = ""] = (await readPipedLines()).map((l, i) => (i < 3 ? l.trim() : l));
+    [orgName = "", email = "", displayName = "", password = "", confirm = ""] = (await readPipedLines()).map((l, i) =>
+      i < 3 ? l.trim() : l,
+    );
   } else {
     const rl = createInterface({ input: stdin, output: stdout, terminal: true });
     orgName = (await rl.question("Nom de l'organisation (ex. groupe) : ")).trim();
@@ -46,6 +51,14 @@ async function main() {
   if (policy) throw new Error(policy);
   const result = await createFirstOwner({ orgName, email, displayName, password }, db, { allowExisting: true });
   if (!result.ok) throw new Error(result.message);
-  console.log(`Organisation « ${orgName} » créée. Connectez-vous avec ${email}, puis créez sociétés et établissements dans Administration.`);
+  console.log(
+    `Organisation « ${orgName} » créée. Connectez-vous avec ${email}, puis créez sociétés et établissements dans Administration.`,
+  );
 }
-main().then(() => pool.end()).catch(async (e) => { console.error(e instanceof Error ? e.message : e); await pool.end(); process.exit(1); });
+main()
+  .then(() => pool.end())
+  .catch(async (e) => {
+    console.error(e instanceof Error ? e.message : e);
+    await pool.end();
+    process.exit(1);
+  });

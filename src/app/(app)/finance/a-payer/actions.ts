@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PayableError, setPayDecision } from "@/lib/services/payables";
+import { PayableError, setPayDecision } from "@/lib/services/finance/payables";
 import { PennylaneError } from "@/lib/pennylane/client";
-import { markPaidInPennylane } from "@/lib/services/pennylane-write";
+import { markPaidInPennylane } from "@/lib/services/finance/pennylane-write";
 
 /** « Bon à payer », « Ne pas payer » ou « Auto » sur une facture : un clic, retour à la même liste. */
 export async function payDecisionAction(f: FormData): Promise<void> {
@@ -13,7 +13,12 @@ export async function payDecisionAction(f: FormData): Promise<void> {
   const d = String(f.get("decision") ?? "");
   const back = String(f.get("back") ?? "/finance/a-payer");
   try {
-    await setPayDecision(s.ctx, id, d === "pay" || d === "hold" ? d : null, d === "hold" ? String(f.get("reason") ?? "") : null);
+    await setPayDecision(
+      s.ctx,
+      id,
+      d === "pay" || d === "hold" ? d : null,
+      d === "hold" ? String(f.get("reason") ?? "") : null,
+    );
   } catch (e) {
     if (!(e instanceof PayableError)) throw e;
   }

@@ -15,7 +15,10 @@ function luhnSum(digits: string): number {
   let sum = 0;
   for (let i = 0; i < digits.length; i++) {
     let n = digits.charCodeAt(digits.length - 1 - i) - 48;
-    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+    if (i % 2 === 1) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
     sum += n;
   }
   return sum;
@@ -45,7 +48,9 @@ export function siretError(raw: string | null | undefined): string | null {
   if (!v) return null;
   if (!/^\d+$/.test(v)) return "SIRET : chiffres uniquement (14 chiffres).";
   if (v.length !== 14) return `SIRET : 14 chiffres attendus (${v.length} saisi${v.length > 1 ? "s" : ""}).`;
-  return isValidSiret(v) ? null : "SIRET invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe).";
+  return isValidSiret(v)
+    ? null
+    : "SIRET invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe).";
 }
 
 /**
@@ -76,7 +81,8 @@ export const IDCC_OPTIONS = [
   { code: "1979", label: "Hôtels, cafés, restaurants (HCR)" },
   { code: "1501", label: "Restauration rapide" },
 ] as const;
-export const IDCC_DISCLAIMER = "À confirmer avec votre expert-comptable : ALTAIR enregistre votre choix sans vérifier la convention applicable.";
+export const IDCC_DISCLAIMER =
+  "À confirmer avec votre expert-comptable : ALTAIR enregistre votre choix sans vérifier la convention applicable.";
 export const isValidIdcc = (raw: string | null | undefined) => /^\d{4}$/.test((raw ?? "").trim());
 export const idccLabel = (code: string | null | undefined) => {
   if (!code) return null;
@@ -88,36 +94,63 @@ export const idccLabel = (code: string | null | undefined) => {
  * Lit le choix du formulaire : « 1979 », « 1501 », ou « autre » + numéro libre à 4 chiffres.
  * Renvoie { idcc } ou { error }.
  */
-export function parseIdccChoice(choice: string | null | undefined, other: string | null | undefined): { idcc: string | null } | { error: string } {
+export function parseIdccChoice(
+  choice: string | null | undefined,
+  other: string | null | undefined,
+): { idcc: string | null } | { error: string } {
   const c = (choice ?? "").trim();
   if (!c) return { idcc: null };
   if (c === "autre") {
     const o = (other ?? "").replace(/\s/g, "");
     if (!o) return { error: "Convention collective : indiquez le numéro IDCC (4 chiffres)." };
-    return isValidIdcc(o) ? { idcc: o } : { error: "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)." };
+    return isValidIdcc(o)
+      ? { idcc: o }
+      : { error: "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)." };
   }
   return isValidIdcc(c) ? { idcc: c } : { error: "Convention collective inconnue." };
 }
 
 /** Champs Zod partagés (fiche établissement, mentions employeur). Vide = null. */
-export const siretField = z.string().optional().nullable().transform((v) => compactDigits(v))
-  .superRefine((v, c) => { const e = siretError(v); if (e) c.addIssue({ code: "custom", message: e }); });
-export const apeField = z.string().optional().nullable().transform((v, c) => {
-  if (!v || !v.trim()) return null;
-  const n = normalizeApe(v);
-  if (!n) { c.addIssue({ code: "custom", message: "Code APE : format NN.NNL attendu (ex. 56.10A)." }); return z.NEVER; }
-  return n;
-});
+export const siretField = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => compactDigits(v))
+  .superRefine((v, c) => {
+    const e = siretError(v);
+    if (e) c.addIssue({ code: "custom", message: e });
+  });
+export const apeField = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v, c) => {
+    if (!v || !v.trim()) return null;
+    const n = normalizeApe(v);
+    if (!n) {
+      c.addIssue({ code: "custom", message: "Code APE : format NN.NNL attendu (ex. 56.10A)." });
+      return z.NEVER;
+    }
+    return n;
+  });
 
 /**
  * Ce qui manque à la fiche d'identité d'un établissement (liste vide = fiche complète). Règle unique de la liste
  * « Pour bien démarrer » et de la page de l'établissement : SIRET présent ET clé de contrôle valide, code APE,
  * convention collective, adresse et code postal.
  */
-export function establishmentIdentityMissing(e: { siret: string | null; apeCode: string | null; idcc: string | null; addressLine: string | null; postalCode: string | null }): string[] {
+export function establishmentIdentityMissing(e: {
+  siret: string | null;
+  apeCode: string | null;
+  idcc: string | null;
+  addressLine: string | null;
+  postalCode: string | null;
+}): string[] {
   return [
     !e.siret ? "SIRET" : !isValidSiret(e.siret) && "SIRET valide",
-    !e.apeCode && "code APE", !e.idcc && "convention collective", !(e.addressLine && e.postalCode) && "adresse",
+    !e.apeCode && "code APE",
+    !e.idcc && "convention collective",
+    !(e.addressLine && e.postalCode) && "adresse",
   ].filter((x): x is string => !!x);
 }
 

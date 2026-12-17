@@ -15,12 +15,21 @@ import { D, packsFor } from "@/lib/finance";
 
 /** Jours ISO : 1 = lundi … 7 = dimanche. */
 export const WEEKDAYS = [
-  { n: 1, short: "Lun", label: "lundi" }, { n: 2, short: "Mar", label: "mardi" }, { n: 3, short: "Mer", label: "mercredi" },
-  { n: 4, short: "Jeu", label: "jeudi" }, { n: 5, short: "Ven", label: "vendredi" }, { n: 6, short: "Sam", label: "samedi" }, { n: 7, short: "Dim", label: "dimanche" },
+  { n: 1, short: "Lun", label: "lundi" },
+  { n: 2, short: "Mar", label: "mardi" },
+  { n: 3, short: "Mer", label: "mercredi" },
+  { n: 4, short: "Jeu", label: "jeudi" },
+  { n: 5, short: "Ven", label: "vendredi" },
+  { n: 6, short: "Sam", label: "samedi" },
+  { n: 7, short: "Dim", label: "dimanche" },
 ] as const;
 
-export const dayAdd = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-export const isoWeekdayOf = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCDay(); return w === 0 ? 7 : w; };
+export const dayAdd = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const isoWeekdayOf = (iso: string) => {
+  const w = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return w === 0 ? 7 : w;
+};
 
 export interface SupplierRhythm {
   /** Jours de livraison ISO ; vide = livre tous les jours. */
@@ -33,7 +42,9 @@ export interface SupplierRhythm {
 
 /** Normalise une liste de jours (1-7, sans doublon, triée). */
 export function normalizeDays(days: readonly (number | string)[] | null | undefined): number[] {
-  return [...new Set((days ?? []).map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort((a, b) => a - b);
+  return [...new Set((days ?? []).map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort(
+    (a, b) => a - b,
+  );
 }
 
 /** Livraison obtenue par une commande passée le jour `orderDay` (avant l'heure limite). null si aucune dans les 21 jours. */
@@ -63,7 +74,8 @@ export interface OrderDayPlan {
 function lastOrderDayFor(from: string, r: SupplierRhythm): { orderDay: string; delivery: string } | null {
   for (let i = 0; i <= 21; i++) {
     const day = dayAdd(from, i);
-    const d = deliveryFor(day, r), dNext = deliveryFor(dayAdd(day, 1), r);
+    const d = deliveryFor(day, r),
+      dNext = deliveryFor(dayAdd(day, 1), r);
     if (d && dNext && d < dNext) return { orderDay: day, delivery: d };
   }
   return null;
@@ -77,12 +89,32 @@ export function orderDayPlan(today: string, nowHHMM: string, r: SupplierRhythm):
   const late = !!r.cutoff && nowHHMM >= r.cutoff;
   const firstUsable = late ? dayAdd(today, 1) : today;
   const due = lastOrderDayFor(firstUsable, r);
-  if (!due) return { status: "pas_aujourdhui", delivery: null, nextDelivery: null, nextOrderDay: null, cutoff: r.cutoff };
+  if (!due)
+    return { status: "pas_aujourdhui", delivery: null, nextDelivery: null, nextOrderDay: null, cutoff: r.cutoff };
   const following = lastOrderDayFor(dayAdd(due.orderDay, 1), r);
-  if (due.orderDay === today) return { status: "a_commander", delivery: due.delivery, nextDelivery: following?.delivery ?? null, nextOrderDay: following?.orderDay ?? null, cutoff: r.cutoff };
+  if (due.orderDay === today)
+    return {
+      status: "a_commander",
+      delivery: due.delivery,
+      nextDelivery: following?.delivery ?? null,
+      nextOrderDay: following?.orderDay ?? null,
+      cutoff: r.cutoff,
+    };
   // Aujourd'hui était le dernier jour mais l'heure limite est passée : livraison manquée, la suivante arrive plus tard.
-  const missed = late && (() => { const d = deliveryFor(today, r), d2 = deliveryFor(dayAdd(today, 1), r); return !!d && !!d2 && d < d2; })();
-  return { status: missed ? "heure_passee" : "pas_aujourdhui", delivery: due.delivery, nextDelivery: following?.delivery ?? null, nextOrderDay: due.orderDay, cutoff: r.cutoff };
+  const missed =
+    late &&
+    (() => {
+      const d = deliveryFor(today, r),
+        d2 = deliveryFor(dayAdd(today, 1), r);
+      return !!d && !!d2 && d < d2;
+    })();
+  return {
+    status: missed ? "heure_passee" : "pas_aujourdhui",
+    delivery: due.delivery,
+    nextDelivery: following?.delivery ?? null,
+    nextOrderDay: due.orderDay,
+    cutoff: r.cutoff,
+  };
 }
 
 /** Jours couverts par la commande du jour : d'aujourd'hui à la livraison suivante (exclue). Au moins 1, au plus 21. */
@@ -108,12 +140,28 @@ export interface ItemNeed {
  * Quantité à commander pour un produit (FIN-PURCH-010). `consumption` : consommation prévue sur les jours couverts (null = pas
  * de fiche vendue qui l'utilise). La plus grande des deux bases (prévision, stock cible) l'emporte.
  */
-export function itemNeed(input: { consumption: D | null; stock: D | null; incoming: D; minStock: D | null; targetStock: D | null; packSize: D | null }): ItemNeed {
+export function itemNeed(input: {
+  consumption: D | null;
+  stock: D | null;
+  incoming: D;
+  minStock: D | null;
+  targetStock: D | null;
+  packSize: D | null;
+}): ItemNeed {
   const stock = input.stock ?? new D(0);
-  const fromForecast = input.consumption && input.consumption.gt(0)
-    ? input.consumption.plus(input.minStock ?? 0).minus(stock).minus(input.incoming) : null;
-  const fromTarget = input.targetStock && input.stock !== null ? input.targetStock.minus(stock).minus(input.incoming) : null;
-  const candidates = [fromForecast && { v: fromForecast, b: "prevision" as const }, fromTarget && { v: fromTarget, b: "stock_cible" as const }].filter(Boolean) as { v: D; b: NeedBasis }[];
+  const fromForecast =
+    input.consumption && input.consumption.gt(0)
+      ? input.consumption
+          .plus(input.minStock ?? 0)
+          .minus(stock)
+          .minus(input.incoming)
+      : null;
+  const fromTarget =
+    input.targetStock && input.stock !== null ? input.targetStock.minus(stock).minus(input.incoming) : null;
+  const candidates = [
+    fromForecast && { v: fromForecast, b: "prevision" as const },
+    fromTarget && { v: fromTarget, b: "stock_cible" as const },
+  ].filter(Boolean) as { v: D; b: NeedBasis }[];
   if (!candidates.length) return { packs: null, units: null, basis: "aucune", stockUnknown: input.stock === null };
   const best = candidates.sort((a, b) => b.v.comparedTo(a.v))[0]!;
   if (best.v.lte(0)) return { packs: null, units: new D(0), basis: best.b, stockUnknown: input.stock === null };
@@ -129,7 +177,8 @@ export function weekdayRevenue(history: readonly { date: string; amountHt: strin
   for (const h of history) {
     const w = isoWeekdayOf(h.date);
     const cur = sums.get(w) ?? { s: new D(0), n: 0 };
-    cur.s = cur.s.plus(h.amountHt); cur.n += 1;
+    cur.s = cur.s.plus(h.amountHt);
+    cur.n += 1;
     sums.set(w, cur);
   }
   return new Map([...sums].map(([w, x]) => [w, x.n ? x.s.div(x.n) : new D(0)]));
@@ -139,16 +188,25 @@ export function weekdayRevenue(history: readonly { date: string; amountHt: strin
  * Consommation prévue d'un produit sur des jours donnés = consommation de la fenêtre ÷ CA de la fenêtre × CA attendu des jours
  * (jours fermés exclus). null si la fenêtre n'a pas de CA.
  */
-export function forecastConsumption(windowConsumption: D, windowRevenue: D, days: readonly string[], byWeekday: ReadonlyMap<number, D>, closed: ReadonlySet<string>): D | null {
+export function forecastConsumption(
+  windowConsumption: D,
+  windowRevenue: D,
+  days: readonly string[],
+  byWeekday: ReadonlyMap<number, D>,
+  closed: ReadonlySet<string>,
+): D | null {
   if (windowRevenue.lte(0)) return null;
-  const expected = days.filter((d) => !closed.has(d)).reduce((s, d) => s.plus(byWeekday.get(isoWeekdayOf(d)) ?? 0), new D(0));
+  const expected = days
+    .filter((d) => !closed.has(d))
+    .reduce((s, d) => s.plus(byWeekday.get(isoWeekdayOf(d)) ?? 0), new D(0));
   return windowConsumption.div(windowRevenue).times(expected).toDecimalPlaces(4);
 }
 
 /* ───────── Dates de livraison possibles (v0.260, demande du porteur du 07/12/2026 : « jamais d'erreur lors des commandes ») ───────── */
 
 /** Le fournisseur a-t-il un rythme renseigné (jours, heure limite ou délai) ? Sinon toute date à venir reste permise. */
-export const hasRhythm = (r: SupplierRhythm) => normalizeDays(r.deliveryDays).length > 0 || !!r.cutoff || r.leadTimeDays !== null;
+export const hasRhythm = (r: SupplierRhythm) =>
+  normalizeDays(r.deliveryDays).length > 0 || !!r.cutoff || r.leadTimeDays !== null;
 
 /** Première livraison possible pour une commande passée maintenant (heure de Paris « HH:MM »), heure limite comprise. */
 export function earliestDelivery(today: string, nowHHMM: string, r: SupplierRhythm): string | null {
@@ -169,8 +227,16 @@ export function isDeliverable(date: string, today: string, nowHHMM: string, r: S
 }
 
 /** Les `n` prochains jours, chacun marqué livrable ou non, pour le choix de la date au panier. */
-export function deliveryCalendar(today: string, nowHHMM: string, r: SupplierRhythm, n = 14): { date: string; ok: boolean }[] {
-  return Array.from({ length: n }, (_, i) => dayAdd(today, i + 1)).map((date) => ({ date, ok: isDeliverable(date, today, nowHHMM, r) }));
+export function deliveryCalendar(
+  today: string,
+  nowHHMM: string,
+  r: SupplierRhythm,
+  n = 14,
+): { date: string; ok: boolean }[] {
+  return Array.from({ length: n }, (_, i) => dayAdd(today, i + 1)).map((date) => ({
+    date,
+    ok: isDeliverable(date, today, nowHHMM, r),
+  }));
 }
 
 /**
@@ -180,14 +246,20 @@ export function deliveryCalendar(today: string, nowHHMM: string, r: SupplierRhyt
 export function orderForDeliveryPairs(r: SupplierRhythm): { order: number; delivery: number }[] {
   const lead = Math.max(0, r.leadTimeDays ?? 1);
   const days = normalizeDays(r.deliveryDays);
-  return (days.length ? days : [1, 2, 3, 4, 5, 6, 7]).map((d) => ({ order: ((((d - 1 - lead) % 7) + 7) % 7) + 1, delivery: d }));
+  return (days.length ? days : [1, 2, 3, 4, 5, 6, 7]).map((d) => ({
+    order: ((((d - 1 - lead) % 7) + 7) % 7) + 1,
+    delivery: d,
+  }));
 }
 export function orderForDeliveryLabel(r: SupplierRhythm): string | null {
   if (!hasRhythm(r)) return null;
   const days = normalizeDays(r.deliveryDays);
   const lead = Math.max(0, r.leadTimeDays ?? 1);
-  if (!days.length) return `livre tous les jours, ${lead === 0 ? "le jour même" : lead === 1 ? "le lendemain" : `${lead} jours après`}`;
-  return orderForDeliveryPairs(r).map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`).join(" · ");
+  if (!days.length)
+    return `livre tous les jours, ${lead === 0 ? "le jour même" : lead === 1 ? "le lendemain" : `${lead} jours après`}`;
+  return orderForDeliveryPairs(r)
+    .map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`)
+    .join(" · ");
 }
 
 /* ───────── Planning à cocher (v0.351, demande du porteur du 12/12/2026) ───────── */
@@ -199,12 +271,19 @@ export class DeliveryDaysError extends Error {}
  * Décocher le dernier jour coché est refusé (la liste redeviendrait « tous les jours », l'inverse de ce qui est demandé).
  * Les 7 jours cochés sont gardés tels quels (même sens que la liste vide).
  */
-export function toggleDeliveryDay(current: readonly (number | string)[] | null | undefined, day: number, on: boolean): number[] {
+export function toggleDeliveryDay(
+  current: readonly (number | string)[] | null | undefined,
+  day: number,
+  on: boolean,
+): number[] {
   if (!Number.isInteger(day) || day < 1 || day > 7) throw new DeliveryDaysError("Jour inconnu.");
   const base = normalizeDays(current);
   const days = base.length ? base : [1, 2, 3, 4, 5, 6, 7];
   const next = on ? normalizeDays([...days, day]) : days.filter((d) => d !== day);
-  if (!next.length) throw new DeliveryDaysError("Gardez au moins un jour de livraison : sans aucun jour coché, ALTAIR considère que le fournisseur livre tous les jours.");
+  if (!next.length)
+    throw new DeliveryDaysError(
+      "Gardez au moins un jour de livraison : sans aucun jour coché, ALTAIR considère que le fournisseur livre tous les jours.",
+    );
   return next;
 }
 

@@ -23,7 +23,9 @@ export function ScrollRegions() {
   const path = usePathname();
   useEffect(() => {
     const run = () => {
-      for (const el of document.querySelectorAll<HTMLElement>("main [class*='overflow-x-auto'], main [class*='overflow-auto']")) {
+      for (const el of document.querySelectorAll<HTMLElement>(
+        "main [class*='overflow-x-auto'], main [class*='overflow-auto']",
+      )) {
         if (el.dataset.scrollRegion === undefined && el.hasAttribute("tabindex")) continue;
         const style = getComputedStyle(el);
         const scrolls = /auto|scroll/.test(style.overflowX + style.overflowY);
@@ -51,9 +53,16 @@ export function ScrollRegions() {
     run();
     const t = window.setTimeout(run, 600);
     let frame = 0;
-    const onResize = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(run); };
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(run);
+    };
     window.addEventListener("resize", onResize);
-    return () => { window.clearTimeout(t); cancelAnimationFrame(frame); window.removeEventListener("resize", onResize); };
+    return () => {
+      window.clearTimeout(t);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+    };
   }, [path]);
   return null;
 }

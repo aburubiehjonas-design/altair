@@ -16,16 +16,27 @@ async function detectorCtor(): Promise<DetectorCtor | null> {
   if (native) return native;
   try {
     const m = await import("barcode-detector/ponyfill");
-    m.setZXingModuleOverrides({ locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? "/vendor/zxing_reader.wasm" : prefix + path) });
+    m.setZXingModuleOverrides({
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith(".wasm") ? "/vendor/zxing_reader.wasm" : prefix + path,
+    });
     return m.BarcodeDetector as unknown as DetectorCtor;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Lecture d'un code-barres : caméra du téléphone (lecteur du navigateur, sinon ZXing sur iPhone et iPad),
  * sinon saisie du code ou douchette (qui tape les chiffres puis Entrée). Le code est vérifié (clé GS1) avant d'être transmis.
  */
-export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCode: (code: string) => void; label?: string }) {
+export function BarcodeScan({
+  onCode,
+  label = "Scanner un code-barres",
+}: {
+  onCode: (code: string) => void;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,24 +46,43 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
   const video = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cb = useRef(onCode);
-  useEffect(() => { cb.current = onCode; }, [onCode]);
+  useEffect(() => {
+    cb.current = onCode;
+  }, [onCode]);
 
   const submit = (raw: string) => {
     try {
       const code = normalizeBarcode(raw);
-      if (!code) { setError("Saisissez ou scannez un code."); return; }
-      setError(null); setTyped(""); setOpen(false); onCode(code);
-    } catch (e) { setError(e instanceof BarcodeError ? e.message : "Code illisible."); }
+      if (!code) {
+        setError("Saisissez ou scannez un code.");
+        return;
+      }
+      setError(null);
+      setTyped("");
+      setOpen(false);
+      onCode(code);
+    } catch (e) {
+      setError(e instanceof BarcodeError ? e.message : "Code illisible.");
+    }
   };
 
   useEffect(() => {
     if (!open) return;
-    if (!hasCamera) { input.current?.focus(); return; }
-    let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
+    if (!hasCamera) {
+      input.current?.focus();
+      return;
+    }
+    let stream: MediaStream | null = null,
+      timer: ReturnType<typeof setTimeout> | null = null,
+      stopped = false;
     (async () => {
       const Ctor = await detectorCtor();
       if (stopped) return;
-      if (!Ctor) { setCamera("unsupported"); input.current?.focus(); return; }
+      if (!Ctor) {
+        setCamera("unsupported");
+        input.current?.focus();
+        return;
+      }
       const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
@@ -65,39 +95,114 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
           try {
             const found = await detector.detect(video.current);
             const raw = found[0]?.rawValue;
-            if (raw) { try { const c = normalizeBarcode(raw); if (c) { stopped = true; setOpen(false); cb.current(c); return; } } catch { /* lecture partielle : on continue */ } }
-          } catch { /* image pas encore prête */ }
+            if (raw) {
+              try {
+                const c = normalizeBarcode(raw);
+                if (c) {
+                  stopped = true;
+                  setOpen(false);
+                  cb.current(c);
+                  return;
+                }
+              } catch {
+                /* lecture partielle : on continue */
+              }
+            }
+          } catch {
+            /* image pas encore prête */
+          }
           timer = setTimeout(tick, 250);
         };
         void tick();
-      } catch { setCamera("denied"); input.current?.focus(); }
+      } catch {
+        setCamera("denied");
+        input.current?.focus();
+      }
     })();
-    return () => { stopped = true; if (timer) clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); setCamera("off"); };
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      setCamera("off");
+    };
   }, [open, hasCamera]);
 
-  if (!open) return (
-    <button type="button" onClick={() => { setError(null); setOpen(true); }} data-barcode-open
-      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation lg:h-10">
-      <ScanBarcode className="h-4 w-4" aria-hidden /> {label}
-    </button>
-  );
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+        data-barcode-open
+        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation lg:h-10"
+      >
+        <ScanBarcode className="h-4 w-4" aria-hidden /> {label}
+      </button>
+    );
   return (
     <div className="space-y-3 rounded-2xl border border-accent/40 bg-surface-2/60 p-4" data-barcode-panel>
       <div className="flex items-center justify-between gap-2">
         <p className="text-body font-semibold text-fg">{label}</p>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-btn text-muted hover:bg-surface-3 hover:text-fg"><X className="h-4 w-4" /></button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="Fermer"
+          className="grid h-9 w-9 place-items-center rounded-btn text-muted hover:bg-surface-3 hover:text-fg"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
-      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-xl bg-coal object-cover" : "hidden"} />
-      {camera === "on" && <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
-      {camera === "unsupported" && <p className="text-xs text-muted">La caméra ne lit pas les codes sur cet appareil : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
-      {camera === "denied" && <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}
+      <video
+        ref={video}
+        muted
+        playsInline
+        className={camera === "on" ? "aspect-video w-full rounded-xl bg-coal object-cover" : "hidden"}
+      />
+      {camera === "on" && (
+        <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>
+      )}
+      {camera === "unsupported" && (
+        <p className="text-xs text-muted">
+          La caméra ne lit pas les codes sur cet appareil : tapez les chiffres sous le code-barres, ou utilisez une
+          douchette.
+        </p>
+      )}
+      {camera === "denied" && (
+        <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>
+      )}
       <div className="flex gap-2">
-        <input ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(typed); } }}
-          inputMode="numeric" autoComplete="off" aria-label="Code-barres" placeholder="Ex. 3017620422003" data-barcode-input
-          className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-base text-fg shadow-xs placeholder:text-muted lg:h-10 lg:text-sm" />
-        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10">OK</button>
+        <input
+          ref={input}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              submit(typed);
+            }
+          }}
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label="Code-barres"
+          placeholder="Ex. 3017620422003"
+          data-barcode-input
+          className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-base text-fg shadow-xs placeholder:text-muted lg:h-10 lg:text-sm"
+        />
+        <button
+          type="button"
+          onClick={() => submit(typed)}
+          className="h-11 shrink-0 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
+        >
+          OK
+        </button>
       </div>
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

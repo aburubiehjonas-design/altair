@@ -9,7 +9,8 @@ import { changeRecipeCategoryAction, saveRecipeCategoryAction } from "./actions"
 import { confirmClick } from "@/components/ui/confirm-dialog";
 
 type Cat = { id: string; name: string; icon: string };
-const iconBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
+const iconBtn =
+  "grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
 
 function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: boolean; last: boolean }) {
   const [s, save, saving] = useActionState(saveRecipeCategoryAction, IDLE);
@@ -17,7 +18,7 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
   const [icon, setIcon] = useState(cat.icon);
   const [name, setName] = useState(cat.name);
   const dirty = icon !== cat.icon || name.trim() !== cat.name;
-  const msg = (m.status === "error" ? m : s.status === "error" ? s : null);
+  const msg = m.status === "error" ? m : s.status === "error" ? s : null;
   return (
     <li className="border-b border-border/70 py-2 last:border-b-0" data-category-row={cat.name}>
       <div className="flex items-center gap-2">
@@ -25,18 +26,67 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
           <input type="hidden" name="id" value={cat.id} />
           <input type="hidden" name="icon" value={icon} />
           <IconPicker icons={icons} value={icon} onChange={setIcon} label={`Icône de ${cat.name}`} />
-          <Input name="name" aria-label={`Nom de ${cat.name}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="min-w-0 flex-1" />
-          {dirty && <button type="submit" disabled={saving} aria-label={`Enregistrer ${cat.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-btn bg-accent text-white"><Check className="h-5 w-5" /></button>}
+          <Input
+            name="name"
+            aria-label={`Nom de ${cat.name}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            className="min-w-0 flex-1"
+          />
+          {dirty && (
+            <button
+              type="submit"
+              disabled={saving}
+              aria-label={`Enregistrer ${cat.name}`}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-btn bg-accent text-white"
+            >
+              <Check className="h-5 w-5" />
+            </button>
+          )}
         </form>
         <form action={change} className="flex shrink-0 items-center">
           <input type="hidden" name="id" value={cat.id} />
-          <button type="submit" name="op" value="monter" disabled={first || changing} aria-label={`Monter ${cat.name}`} className={iconBtn}><ArrowUp className="h-4 w-4" /></button>
-          <button type="submit" name="op" value="descendre" disabled={last || changing} aria-label={`Descendre ${cat.name}`} className={iconBtn}><ArrowDown className="h-4 w-4" /></button>
-          <button type="submit" name="op" value="supprimer" disabled={changing} aria-label={`Supprimer ${cat.name}`} className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
-            onClick={(e) => confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)}><Trash2 className="h-4 w-4" /></button>
+          <button
+            type="submit"
+            name="op"
+            value="monter"
+            disabled={first || changing}
+            aria-label={`Monter ${cat.name}`}
+            className={iconBtn}
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+          <button
+            type="submit"
+            name="op"
+            value="descendre"
+            disabled={last || changing}
+            aria-label={`Descendre ${cat.name}`}
+            className={iconBtn}
+          >
+            <ArrowDown className="h-4 w-4" />
+          </button>
+          <button
+            type="submit"
+            name="op"
+            value="supprimer"
+            disabled={changing}
+            aria-label={`Supprimer ${cat.name}`}
+            className={cn(iconBtn, "hover:bg-danger/8 hover:text-danger")}
+            onClick={(e) =>
+              confirmClick(e, `Supprimer la catégorie « ${cat.name} » ? Ses fiches seront rangées automatiquement.`)
+            }
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </form>
       </div>
-      {msg?.message && <div className="mt-2"><Alert tone="danger" title={msg.message} /></div>}
+      {msg?.message && (
+        <div className="mt-2">
+          <Alert tone="danger" title={msg.message} />
+        </div>
+      )}
     </li>
   );
 }
@@ -46,12 +96,37 @@ function AddRow({ icons }: { icons: string[] }) {
   const [icon, setIcon] = useState("fork-and-knife-with-plate");
   const [name, setName] = useState("");
   return (
-    <form action={async (f) => { save(f); setName(""); }} className="mt-4 flex items-center gap-2 border-t border-border pt-4" data-category-add>
+    <form
+      action={async (f) => {
+        save(f);
+        setName("");
+      }}
+      className="mt-4 flex items-center gap-2 border-t border-border pt-4"
+      data-category-add
+    >
       <input type="hidden" name="icon" value={icon} />
       <IconPicker icons={icons} value={icon} onChange={setIcon} label="Icône de la nouvelle catégorie" />
-      <Input name="name" aria-label="Nouvelle catégorie" placeholder="Nouvelle catégorie" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="min-w-0 flex-1" />
-      <button type="submit" disabled={saving || name.trim().length < 2} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white disabled:opacity-40"><Plus className="h-4 w-4" /> Ajouter</button>
-      {s.status === "error" && s.message && <span className="sr-only" role="alert">{s.message}</span>}
+      <Input
+        name="name"
+        aria-label="Nouvelle catégorie"
+        placeholder="Nouvelle catégorie"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={40}
+        className="min-w-0 flex-1"
+      />
+      <button
+        type="submit"
+        disabled={saving || name.trim().length < 2}
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white disabled:opacity-40"
+      >
+        <Plus className="h-4 w-4" /> Ajouter
+      </button>
+      {s.status === "error" && s.message && (
+        <span className="sr-only" role="alert">
+          {s.message}
+        </span>
+      )}
       {s.status === "error" && s.message && <p className="text-sm text-danger">{s.message}</p>}
     </form>
   );
@@ -60,7 +135,17 @@ function AddRow({ icons }: { icons: string[] }) {
 export function CategoryEditor({ categories, icons }: { categories: Cat[]; icons: string[] }) {
   return (
     <div>
-      <ul>{categories.map((c, i) => <Row key={`${c.id}-${c.name}-${c.icon}`} cat={c} icons={icons} first={i === 0} last={i === categories.length - 1} />)}</ul>
+      <ul>
+        {categories.map((c, i) => (
+          <Row
+            key={`${c.id}-${c.name}-${c.icon}`}
+            cat={c}
+            icons={icons}
+            first={i === 0}
+            last={i === categories.length - 1}
+          />
+        ))}
+      </ul>
       <AddRow icons={icons} />
     </div>
   );

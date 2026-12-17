@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
-import { createProduct } from "@/lib/services/products";
-import { purchaseDashboard } from "@/lib/services/purchase-dashboard";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -13,22 +13,49 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, est2: string, estB: string, primeur: string, boucher: string, tomate: string, boeuf: string;
 const TODAY = "2026-12-13";
 
-async function order(o: { est: string; sup: string; status: string; receivedDate?: string; fee?: string; lines: { item: string; qty: string; price: string; received?: string }[] }) {
+async function order(o: {
+  est: string;
+  sup: string;
+  status: string;
+  receivedDate?: string;
+  fee?: string;
+  lines: { item: string; qty: string; price: string; received?: string }[];
+}) {
   const linesHt = o.lines.reduce((t, l) => t.plus(new D(l.qty).times(l.price)), new D(0));
-  const [po] = await db.insert(schema.purchaseOrders).values({
-    organizationId: A.ctx.organizationId, establishmentId: o.est, supplierId: o.sup, status: "draft", expectedDate: o.receivedDate ?? TODAY,
-    linesHt: linesHt.toFixed(2), deliveryFeeHt: o.fee ?? "0", totalHt: linesHt.plus(o.fee ?? "0").toFixed(2), receivedDate: o.receivedDate ?? null, createdBy: A.ctx.userId,
-  }).returning();
+  const [po] = await db
+    .insert(schema.purchaseOrders)
+    .values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: o.est,
+      supplierId: o.sup,
+      status: "draft",
+      expectedDate: o.receivedDate ?? TODAY,
+      linesHt: linesHt.toFixed(2),
+      deliveryFeeHt: o.fee ?? "0",
+      totalHt: linesHt.plus(o.fee ?? "0").toFixed(2),
+      receivedDate: o.receivedDate ?? null,
+      createdBy: A.ctx.userId,
+    })
+    .returning();
   let pos = 0;
   for (const l of o.lines) {
     const received = o.status === "received" ? (l.received ?? l.qty) : null;
     await db.insert(schema.purchaseOrderLines).values({
-      organizationId: A.ctx.organizationId, orderId: po!.id, position: pos++, itemId: l.item, quantity: l.qty, unitPriceHt: l.price, lineHt: new D(l.qty).times(l.price).toFixed(2),
-      receivedQuantity: received, receivedUnitPriceHt: received ? l.price : null, receivedLineHt: received ? new D(received).times(l.price).toFixed(2) : null,
+      organizationId: A.ctx.organizationId,
+      orderId: po!.id,
+      position: pos++,
+      itemId: l.item,
+      quantity: l.qty,
+      unitPriceHt: l.price,
+      lineHt: new D(l.qty).times(l.price).toFixed(2),
+      receivedQuantity: received,
+      receivedUnitPriceHt: received ? l.price : null,
+      receivedLineHt: received ? new D(received).times(l.price).toFixed(2) : null,
     });
   }
   // Les lignes d'un bon envoyé sont figées (déclencheur) : le bon passe à son statut après ses lignes.
-  if (o.status !== "draft") await db.update(schema.purchaseOrders).set({ status: o.status }).where(eq(schema.purchaseOrders.id, po!.id));
+  if (o.status !== "draft")
+    await db.update(schema.purchaseOrders).set({ status: o.status }).where(eq(schema.purchaseOrders.id, po!.id));
 }
 
 beforeAll(async () => {
@@ -45,17 +72,53 @@ beforeAll(async () => {
   tomate = (await createProduct(A.ctx, { name: "Tomate ronde", unit: "kg", category: "food", family: "Légumes" })).id;
   boeuf = (await createProduct(A.ctx, { name: "Paleron", unit: "kg", category: "food", family: "Viandes" })).id;
   // Décembre N-1 (période N-1 couverte : première réception le 20/11/2025).
-  await order({ est, sup: primeur, status: "received", receivedDate: "2025-11-20", lines: [{ item: tomate, qty: "10", price: "2" }] });
-  await order({ est, sup: primeur, status: "received", receivedDate: "2025-12-05", lines: [{ item: tomate, qty: "50", price: "2" }] });
+  await order({
+    est,
+    sup: primeur,
+    status: "received",
+    receivedDate: "2025-11-20",
+    lines: [{ item: tomate, qty: "10", price: "2" }],
+  });
+  await order({
+    est,
+    sup: primeur,
+    status: "received",
+    receivedDate: "2025-12-05",
+    lines: [{ item: tomate, qty: "50", price: "2" }],
+  });
   // Semaine d'avant (30/11 au 06/12) et semaine en cours (07/12 au 13/12).
-  await order({ est, sup: boucher, status: "received", receivedDate: "2026-12-02", lines: [{ item: boeuf, qty: "10", price: "15" }] });
-  await order({ est, sup: primeur, status: "received", receivedDate: "2026-12-08", fee: "12.50", lines: [{ item: tomate, qty: "20", price: "2", received: "18" }, { item: boeuf, qty: "2", price: "15" }] });
+  await order({
+    est,
+    sup: boucher,
+    status: "received",
+    receivedDate: "2026-12-02",
+    lines: [{ item: boeuf, qty: "10", price: "15" }],
+  });
+  await order({
+    est,
+    sup: primeur,
+    status: "received",
+    receivedDate: "2026-12-08",
+    fee: "12.50",
+    lines: [
+      { item: tomate, qty: "20", price: "2", received: "18" },
+      { item: boeuf, qty: "2", price: "15" },
+    ],
+  });
   // Pas encore reçue, annulée, autre établissement : jamais dans les achats reçus.
   await order({ est, sup: boucher, status: "sent", lines: [{ item: boeuf, qty: "4", price: "15" }] });
   await order({ est, sup: boucher, status: "cancelled", lines: [{ item: boeuf, qty: "100", price: "15" }] });
-  await order({ est: est2, sup: boucher, status: "received", receivedDate: "2026-12-09", lines: [{ item: boeuf, qty: "1", price: "15" }] });
+  await order({
+    est: est2,
+    sup: boucher,
+    status: "received",
+    receivedDate: "2026-12-09",
+    lines: [{ item: boeuf, qty: "1", price: "15" }],
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Tableau de bord des achats", () => {
   it("semaine, semaine d'avant, mois et même mois N-1 d'après les réceptions (frais compris, quantités livrées)", async () => {
@@ -70,9 +133,20 @@ describe("Tableau de bord des achats", () => {
     expect(d.year.value).toBe("228.50");
     expect([d.yearLastYear.value, d.yearLastYear.status]).toEqual([null, "missing"]); // 1er janvier 2025 non couvert
     expect([d.pending.ht.toFixed(), d.pending.count]).toEqual(["60.00", 1]);
-    expect(d.bySupplier.map((r) => [r.label, r.ht.toFixed(), r.previous?.toFixed(), r.change?.toFixed(1) ?? null])).toEqual([["Boucherie Test", "150.00", "0.00", null], ["Primeur Test", "78.50", "100.00", "-21.5"]]);
-    expect(d.byFamily.map((r) => [r.label, r.ht.toFixed()])).toEqual([["Viandes", "180.00"], ["Légumes", "36.00"]]);
-    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity.toString(), t.change?.toFixed(1) ?? null])).toEqual([["Paleron", "180.00", "12", null], ["Tomate ronde", "36.00", "18", "-64.0"]]);
+    expect(
+      d.bySupplier.map((r) => [r.label, r.ht.toFixed(), r.previous?.toFixed(), r.change?.toFixed(1) ?? null]),
+    ).toEqual([
+      ["Boucherie Test", "150.00", "0.00", null],
+      ["Primeur Test", "78.50", "100.00", "-21.5"],
+    ]);
+    expect(d.byFamily.map((r) => [r.label, r.ht.toFixed()])).toEqual([
+      ["Viandes", "180.00"],
+      ["Légumes", "36.00"],
+    ]);
+    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity.toString(), t.change?.toFixed(1) ?? null])).toEqual([
+      ["Paleron", "180.00", "12", null],
+      ["Tomate ronde", "36.00", "18", "-64.0"],
+    ]);
     expect(d.months.at(-1)!.ht!.toFixed()).toBe("228.50");
     expect(d.months[0]!.ht!.toFixed()).toBe("0.00"); // janvier 2026 : ALTAIR recevait déjà, rien reçu
   });
@@ -98,6 +172,8 @@ describe("Tableau de bord des achats", () => {
   it("isolé par organisation et réservé au droit de voir les achats", async () => {
     await expect(purchaseDashboard(B.ctx, [est], TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
     expect((await purchaseDashboard(B.ctx, [estB], TODAY)).firstReception).toBeNull();
-    await expect(purchaseDashboard({ ...A.ctx, role: "module", permissions: new Set() }, [est], TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      purchaseDashboard({ ...A.ctx, role: "module", permissions: new Set() }, [est], TODAY),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });

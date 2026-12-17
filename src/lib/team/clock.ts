@@ -14,7 +14,13 @@ export const CLOCK_KIND_LABEL: Record<ClockKind, string> = {
   out: "Départ",
 };
 
-export const CLOCK_SOURCE_LABEL: Record<string, string> = { borne: "Borne", manuel: "Saisie du responsable", hors_ligne: "Borne hors ligne", qr: "QR code (téléphone)", telephone: "Téléphone" };
+export const CLOCK_SOURCE_LABEL: Record<string, string> = {
+  borne: "Borne",
+  manuel: "Saisie du responsable",
+  hors_ligne: "Borne hors ligne",
+  qr: "QR code (téléphone)",
+  telephone: "Téléphone",
+};
 
 /** Heure (Paris) avant laquelle un pointage compte pour la journée de la veille. */
 export const SERVICE_DAY_CUTOFF_HOUR = 5;
@@ -26,7 +32,25 @@ export const PIN_LOCK_MINUTES = 5;
 /** Un pointage hors ligne de plus de 24 h n'est plus accepté. */
 export const OFFLINE_MAX_AGE_HOURS = 24;
 
-const TRIVIAL_PINS = new Set(["0000", "1111", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1234", "4321", "12345", "123456", "000000", "111111", "654321"]);
+const TRIVIAL_PINS = new Set([
+  "0000",
+  "1111",
+  "2222",
+  "3333",
+  "4444",
+  "5555",
+  "6666",
+  "7777",
+  "8888",
+  "9999",
+  "1234",
+  "4321",
+  "12345",
+  "123456",
+  "000000",
+  "111111",
+  "654321",
+]);
 
 /** Message d'erreur si le code ne convient pas, sinon null. */
 export function pinProblem(pin: string): string | null {
@@ -36,7 +60,15 @@ export function pinProblem(pin: string): string | null {
 }
 
 // Créé une seule fois : un Intl.DateTimeFormat coûte cher à construire et la page Planning l'appelait des centaines de fois.
-const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 const parts = (d: Date) => {
   const p = PARIS_PARTS.formatToParts(d);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
@@ -71,19 +103,34 @@ export function stateAfter(last: ClockKind | null): ClockState {
   if (last === "out") return "parti";
   return "absent";
 }
-export const CLOCK_STATE_LABEL: Record<ClockState, string> = { absent: "Pas encore arrivé", present: "Présent", pause: "En pause", parti: "Parti" };
+export const CLOCK_STATE_LABEL: Record<ClockState, string> = {
+  absent: "Pas encore arrivé",
+  present: "Présent",
+  pause: "En pause",
+  parti: "Parti",
+};
 
 /** Pointages possibles après le dernier : on peut revenir après un départ (service en coupure). */
 export function allowedNext(last: ClockKind | null): ClockKind[] {
   switch (last) {
-    case "in": case "break_end": return ["break_start", "out"];
-    case "break_start": return ["break_end", "out"];
-    default: return ["in"];
+    case "in":
+    case "break_end":
+      return ["break_start", "out"];
+    case "break_start":
+      return ["break_end", "out"];
+    default:
+      return ["in"];
   }
 }
 
 export type ClockEventLite = { kind: ClockKind; at: Date };
-export type ClockSession = { start: Date; end: Date | null; breakMinutes: number; workedMinutes: number | null; openBreak: boolean };
+export type ClockSession = {
+  start: Date;
+  end: Date | null;
+  breakMinutes: number;
+  workedMinutes: number | null;
+  openBreak: boolean;
+};
 
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 
@@ -98,7 +145,8 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
   let cur: { start: Date; breakMinutes: number; breakStart: Date | null } | null = null;
   const close = (end: Date | null) => {
     if (!cur) return;
-    let breakMinutes = cur.breakMinutes, openBreak = false;
+    let breakMinutes = cur.breakMinutes,
+      openBreak = false;
     if (cur.breakStart) {
       if (end) breakMinutes += minutesBetween(cur.breakStart, end);
       else openBreak = true;
@@ -109,7 +157,10 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
   };
   for (const e of ev) {
     if (e.kind === "in") {
-      if (cur) { issues.push(`Arrivée à ${parisHHMM(e.at)} sans départ avant`); close(null); }
+      if (cur) {
+        issues.push(`Arrivée à ${parisHHMM(e.at)} sans départ avant`);
+        close(null);
+      }
       cur = { start: e.at, breakMinutes: 0, breakStart: null };
     } else if (!cur) {
       issues.push(`${CLOCK_KIND_LABEL[e.kind]} à ${parisHHMM(e.at)} sans arrivée`);
@@ -118,7 +169,10 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
       else cur.breakStart = e.at;
     } else if (e.kind === "break_end") {
       if (!cur.breakStart) issues.push(`Fin de pause à ${parisHHMM(e.at)} sans début`);
-      else { cur.breakMinutes += minutesBetween(cur.breakStart, e.at); cur.breakStart = null; }
+      else {
+        cur.breakMinutes += minutesBetween(cur.breakStart, e.at);
+        cur.breakStart = null;
+      }
     } else {
       close(e.at);
     }
@@ -171,23 +225,63 @@ export interface PlanGaps {
 }
 
 export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): PlanGaps {
-  const nowMinutes = serviceDay(now) === day ? serviceMinutes(parisHHMM(now)) : day < serviceDay(now) ? Infinity : -Infinity;
+  const nowMinutes =
+    serviceDay(now) === day ? serviceMinutes(parisHHMM(now)) : day < serviceDay(now) ? Infinity : -Infinity;
   const worked = workedMinutes(sessions);
   const openSession = sessions.some((x) => x.end === null);
   if (!shifts.length) {
-    return { noShift: true, noClock: false, firstStart: null, plannedEndMinutes: null, lateMinutes: null, earlyMinutes: null, openSession, workedMinutes: worked, plannedMinutes: 0, overtimeMinutes: null, nowMinutes };
+    return {
+      noShift: true,
+      noClock: false,
+      firstStart: null,
+      plannedEndMinutes: null,
+      lateMinutes: null,
+      earlyMinutes: null,
+      openSession,
+      workedMinutes: worked,
+      plannedMinutes: 0,
+      overtimeMinutes: null,
+      nowMinutes,
+    };
   }
   const first = [...shifts].sort((a, b) => serviceMinutes(a.startTime) - serviceMinutes(b.startTime))[0]!;
-  const lastEnd = Math.max(...shifts.map((x) => { const st = serviceMinutes(x.startTime); let en = serviceMinutes(x.endTime); if (en <= st) en += 1440; return en; }));
+  const lastEnd = Math.max(
+    ...shifts.map((x) => {
+      const st = serviceMinutes(x.startTime);
+      let en = serviceMinutes(x.endTime);
+      if (en <= st) en += 1440;
+      return en;
+    }),
+  );
   const planned = shifts.reduce((t, x) => t + plannedMinutes(x), 0);
-  const base = { noShift: false, firstStart: first.startTime, plannedEndMinutes: lastEnd, openSession, workedMinutes: worked, plannedMinutes: planned, nowMinutes };
+  const base = {
+    noShift: false,
+    firstStart: first.startTime,
+    plannedEndMinutes: lastEnd,
+    openSession,
+    workedMinutes: worked,
+    plannedMinutes: planned,
+    nowMinutes,
+  };
   if (!sessions.length) {
-    return { ...base, noClock: nowMinutes > serviceMinutes(first.startTime) + LATE_TOLERANCE_MINUTES, lateMinutes: null, earlyMinutes: null, overtimeMinutes: null };
+    return {
+      ...base,
+      noClock: nowMinutes > serviceMinutes(first.startTime) + LATE_TOLERANCE_MINUTES,
+      lateMinutes: null,
+      earlyMinutes: null,
+      overtimeMinutes: null,
+    };
   }
   const arrive = serviceMinutes(parisHHMM(sessions[0]!.start));
   const lastSession = sessions[sessions.length - 1]!;
   const earlyMinutes = lastSession.end ? lastEnd - serviceMinutes(parisHHMM(lastSession.end)) : null;
-  return { ...base, noClock: false, lateMinutes: arrive - serviceMinutes(first.startTime), earlyMinutes, overtimeMinutes: worked === null ? null : worked - planned };
+  return {
+    ...base,
+    noClock: false,
+    lateMinutes: arrive - serviceMinutes(first.startTime),
+    earlyMinutes,
+    overtimeMinutes: worked === null ? null : worked - planned,
+  };
 }
 
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
@@ -203,7 +297,8 @@ export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[]
     return out;
   }
   if (g.lateMinutes !== null && g.lateMinutes > LATE_TOLERANCE_MINUTES) out.push(`Retard de ${g.lateMinutes} min`);
-  if (g.earlyMinutes !== null && g.earlyMinutes > LATE_TOLERANCE_MINUTES) out.push(`Départ ${g.earlyMinutes} min avant la fin prévue`);
+  if (g.earlyMinutes !== null && g.earlyMinutes > LATE_TOLERANCE_MINUTES)
+    out.push(`Départ ${g.earlyMinutes} min avant la fin prévue`);
   return out;
 }
 

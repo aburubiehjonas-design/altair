@@ -1,21 +1,54 @@
 import { describe, expect, it } from "vitest";
 import type { NavCategory } from "@/lib/shell/categories";
-import { flattenPages, fold, goTarget, matchPages, NEW_LABEL, pageForPath, pushRecent, recentPages } from "@/lib/shell/quick";
+import {
+  flattenPages,
+  fold,
+  goTarget,
+  matchPages,
+  NEW_LABEL,
+  pageForPath,
+  pushRecent,
+  recentPages,
+} from "@/lib/shell/quick";
 import { openSearchGroups } from "@/lib/search/visible";
 import { viewFor } from "@/lib/modules/packs";
 
-const cat = (code: NavCategory["code"], label: string, entries: NavCategory["entries"]): NavCategory => ({ code, label, icon: "x", href: entries[0]!.href, entries });
-const e = (href: string, label: string, children?: NavCategory["entries"][number]["children"]) => ({ href, label, icon: "x", also: [], children });
+const cat = (code: NavCategory["code"], label: string, entries: NavCategory["entries"]): NavCategory => ({
+  code,
+  label,
+  icon: "x",
+  href: entries[0]!.href,
+  entries,
+});
+const e = (href: string, label: string, children?: NavCategory["entries"][number]["children"]) => ({
+  href,
+  label,
+  icon: "x",
+  also: [],
+  children,
+});
 const categories = [
   cat("rh", "RH & Planning", [e("/planning", "Planning"), e("/equipe", "Équipe")]),
   cat("achats", "Achats", [e("/achats/accueil", "Accueil Achats"), e("/achats/commander", "Commander")]),
-  cat("marketing", "Marketing", [e("/referencement/google", "Google", [{ href: "/referencement/google", label: "Google" }, { href: "/referencement", label: "Référencement" }])]),
+  cat("marketing", "Marketing", [
+    e("/referencement/google", "Google", [
+      { href: "/referencement/google", label: "Google" },
+      { href: "/referencement", label: "Référencement" },
+    ]),
+  ]),
 ];
 const pages = flattenPages(categories);
 
 describe("recherche Ctrl K : pages du menu (UX-05)", () => {
   it("met à plat le menu, sans doublon, avec les pages regroupées", () => {
-    expect(pages.map((p) => p.href)).toEqual(["/planning", "/equipe", "/achats/accueil", "/achats/commander", "/referencement/google", "/referencement"]);
+    expect(pages.map((p) => p.href)).toEqual([
+      "/planning",
+      "/equipe",
+      "/achats/accueil",
+      "/achats/commander",
+      "/referencement/google",
+      "/referencement",
+    ]);
     expect(pages.find((p) => p.href === "/referencement")!.group).toBe("Marketing › Google");
   });
 
@@ -32,7 +65,11 @@ describe("recherche Ctrl K : pages du menu (UX-05)", () => {
     const groups = [
       { key: "equipe", label: "Équipe", items: [{ id: "1", title: "Camille", detail: "", href: "/equipe/1" }] },
       { key: "clients", label: "Clients", items: [{ id: "2", title: "Dupont", detail: "", href: "/clients/2" }] },
-      { key: "factures", label: "Factures", items: [{ id: "3", title: "Facture", detail: "", href: "/achats/factures/3" }] },
+      {
+        key: "factures",
+        label: "Factures",
+        items: [{ id: "3", title: "Facture", detail: "", href: "/achats/factures/3" }],
+      },
     ];
     const view = viewFor(["haccp", "rh", "achats"]);
     const resto = openSearchGroups(groups, view, false).map((g) => g.key);
@@ -53,7 +90,8 @@ describe("« Vos pages » (UX-34)", () => {
 
   it("garde les dernières pages sans doublon, et seulement celles encore dans le menu", () => {
     let list: string[] = [];
-    for (const h of ["/planning", "/equipe", "/planning", "/achats/commander", "/ancienne-page"]) list = pushRecent(list, h, 4);
+    for (const h of ["/planning", "/equipe", "/planning", "/achats/commander", "/ancienne-page"])
+      list = pushRecent(list, h, 4);
     expect(list).toEqual(["/ancienne-page", "/achats/commander", "/planning", "/equipe"]);
     expect(recentPages(list, pages).map((p) => p.href)).toEqual(["/achats/commander", "/planning", "/equipe"]);
   });
@@ -69,7 +107,8 @@ describe("raccourcis clavier (UX-33)", () => {
   });
 
   it("N reconnaît les boutons « Nouveau … » et « Ajouter … »", () => {
-    for (const t of ["Nouveau salarié", "+ Nouvelle commande", "Ajouter un produit", "Nouvel inventaire"]) expect(NEW_LABEL.test(t)).toBe(true);
+    for (const t of ["Nouveau salarié", "+ Nouvelle commande", "Ajouter un produit", "Nouvel inventaire"])
+      expect(NEW_LABEL.test(t)).toBe(true);
     for (const t of ["Nouveautés", "Voir", "Renouveler"]) expect(NEW_LABEL.test(t)).toBe(false);
   });
 });

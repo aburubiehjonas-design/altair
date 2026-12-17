@@ -4,8 +4,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { db, pool, schema } from "@/lib/db/pool";
 import { mfaAvailable, mfaAvailableFor, mfaSetupRequired } from "@/lib/auth/permissions";
-import { hashPassword, login } from "@/lib/services/auth";
-import { beginTotpEnrollment, completeMfaLogin, confirmTotpEnrollment, disableTotp } from "@/lib/services/account";
+import { hashPassword, login } from "@/lib/services/core/auth";
+import {
+  beginTotpEnrollment,
+  completeMfaLogin,
+  confirmTotpEnrollment,
+  disableTotp,
+} from "@/lib/services/account/account";
 import { totpAt } from "@/lib/auth/totp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -24,12 +29,17 @@ beforeAll(async () => {
   ADMIN = await makeTenant("Plateforme");
   CLIENT = await makeTenant("Client");
   const hash = await hashPassword(PW);
-  await db.update(schema.users).set({ platformAdmin: true, passwordHash: hash }).where(eq(schema.users.id, ADMIN.userId));
+  await db
+    .update(schema.users)
+    .set({ platformAdmin: true, passwordHash: hash })
+    .where(eq(schema.users.id, ADMIN.userId));
   await db.update(schema.users).set({ passwordHash: hash }).where(eq(schema.users.id, CLIENT.userId));
   adminEmail = (await db.select().from(schema.users).where(eq(schema.users.id, ADMIN.userId)))[0]!.email;
   clientEmail = (await db.select().from(schema.users).where(eq(schema.users.id, CLIENT.userId)))[0]!.email;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", () => {
   it("règle : proposée et imposée au seul administrateur de la plateforme, ALTAIR_MFA coupé", () => {
@@ -56,11 +66,17 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     expect(r.ok).toBe("mfa");
     if (r.ok !== "mfa") return;
     expect(await completeMfaLogin(r.challengeToken, "000000", meta)).toMatchObject({ ok: false, reason: "invalid" });
-    expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({ ok: true, usedRecoveryCode: false });
+    expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({
+      ok: true,
+      usedRecoveryCode: false,
+    });
 
     const r2 = await login(adminEmail, PW, meta);
     if (r2.ok !== "mfa") throw new Error("code attendu");
-    expect(await completeMfaLogin(r2.challengeToken, codes[0]!, meta)).toMatchObject({ ok: true, usedRecoveryCode: true });
+    expect(await completeMfaLogin(r2.challengeToken, codes[0]!, meta)).toMatchObject({
+      ok: true,
+      usedRecoveryCode: true,
+    });
     const r3 = await login(adminEmail, PW, meta);
     if (r3.ok !== "mfa") throw new Error("code attendu");
     expect(await completeMfaLogin(r3.challengeToken, codes[0]!, meta)).toMatchObject({ ok: false });
@@ -68,7 +84,10 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     // Changement de téléphone : désactiver remet l'activation obligatoire, rien n'est contourné.
     await disableTotp(ADMIN.userId, PW, meta);
     expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "owner", false, true)).toBe(true);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.userId, ADMIN.userId), eq(schema.auditLog.action, "account.mfa_enabled")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.userId, ADMIN.userId), eq(schema.auditLog.action, "account.mfa_enabled")));
     expect(audit).toHaveLength(1);
   });
 

@@ -1,14 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { listCleaningRecords, recordCleaning, saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, listChecklistTemplates } from "@/lib/services/haccp-routines";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  listCleaningRecords,
+  recordCleaning,
+  saveChecklistTemplate,
+  saveCleaningTask,
+  saveZone,
+  submitChecklist,
+  listChecklistTemplates,
+} from "@/lib/services/haccp/haccp-routines";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, hotte: string, plonge: string, tpl: string;
 const now = new Date("2026-12-14T15:00:00Z");
-const ref1 = "11111111-1111-4111-8111-111111111111", ref2 = "22222222-2222-4222-8222-222222222222";
+const ref1 = "11111111-1111-4111-8111-111111111111",
+  ref2 = "22222222-2222-4222-8222-222222222222";
 const all = { from: "2020-01-01", to: "2030-12-31" };
 
 beforeAll(async () => {
@@ -23,29 +32,68 @@ beforeAll(async () => {
   await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Ouverture", items: ["Lavabo", "Savon"] });
   tpl = (await listChecklistTemplates(A.ctx, est))[0]!.template.id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
   it("nettoyage : heure de l'appareil gardée, renvoi jamais compté deux fois", async () => {
     const offline = { at: "2026-12-14T11:20:00.000Z", clientRef: ref1 };
-    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte, plonge], offline }, db, {}, now)).toBe(2);
-    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte, plonge], offline }, db, {}, now)).toBe(0);
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte, plonge], offline }, db, {}, now)).toBe(
+      2,
+    );
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte, plonge], offline }, db, {}, now)).toBe(
+      0,
+    );
     const rows = await listCleaningRecords(A.ctx, [est], all);
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.record.doneAt.toISOString() === offline.at)).toBe(true);
   });
   it("heure future ou de plus de 72 h refusée, autre restaurant refusé", async () => {
-    await expect(recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-14T16:00:00.000Z", clientRef: ref2 } }, db, {}, now)).rejects.toThrow(/futur/);
-    await expect(recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-10T10:00:00.000Z", clientRef: ref2 } }, db, {}, now)).rejects.toThrow(/72 h/);
-    await expect(recordCleaning(B.ctx, { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-14T14:00:00.000Z", clientRef: ref2 } }, db, {}, now)).rejects.toThrow();
+    await expect(
+      recordCleaning(
+        A.ctx,
+        { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-14T16:00:00.000Z", clientRef: ref2 } },
+        db,
+        {},
+        now,
+      ),
+    ).rejects.toThrow(/futur/);
+    await expect(
+      recordCleaning(
+        A.ctx,
+        { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-10T10:00:00.000Z", clientRef: ref2 } },
+        db,
+        {},
+        now,
+      ),
+    ).rejects.toThrow(/72 h/);
+    await expect(
+      recordCleaning(
+        B.ctx,
+        { establishmentId: est, taskIds: [hotte], offline: { at: "2026-12-14T14:00:00.000Z", clientRef: ref2 } },
+        db,
+        {},
+        now,
+      ),
+    ).rejects.toThrow();
   });
   it("liste de contrôle : une seule fois, à l'heure de l'appareil", async () => {
-    const input = { templateId: tpl, answers: [{ answer: "oui" as const }, { answer: "non" as const, comment: "Savon remis" }], offline: { at: "2026-12-14T08:05:00.000Z", clientRef: ref2 } };
+    const input = {
+      templateId: tpl,
+      answers: [{ answer: "oui" as const }, { answer: "non" as const, comment: "Savon remis" }],
+      offline: { at: "2026-12-14T08:05:00.000Z", clientRef: ref2 },
+    };
     const r1 = await submitChecklist(A.ctx, input, db, {}, now);
     const r2 = await submitChecklist(A.ctx, input, db, {}, now);
     expect(r2.id).toBe(r1.id);
     expect(r1.doneAt.toISOString()).toBe("2026-12-14T08:05:00.000Z");
-    const runs = await db.select().from(schema.checklistRuns).where(and(eq(schema.checklistRuns.organizationId, A.ctx.organizationId), eq(schema.checklistRuns.templateId, tpl)));
+    const runs = await db
+      .select()
+      .from(schema.checklistRuns)
+      .where(
+        and(eq(schema.checklistRuns.organizationId, A.ctx.organizationId), eq(schema.checklistRuns.templateId, tpl)),
+      );
     expect(runs).toHaveLength(1);
   });
 });

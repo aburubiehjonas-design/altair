@@ -22,14 +22,21 @@ import { daysInPeriod, eachDay } from "./period";
 import { addDays } from "./recurrence";
 import type { ExpenseCategory } from "./operating-result";
 
-export const FORECAST_DISCLAIMER = "Prévision de gestion calculée par ALTAIR : ce n'est ni un résultat réalisé ni un résultat comptable (Pennylane fait foi).";
+export const FORECAST_DISCLAIMER =
+  "Prévision de gestion calculée par ALTAIR : ce n'est ni un résultat réalisé ni un résultat comptable (Pennylane fait foi).";
 /** Nombre de semaines prises de chaque côté de J − 364 (3 → 7 jours de référence au plus). */
 export const FORECAST_LOOKAROUND_WEEKS = 3;
 /** Horizon maximal d'une prévision journalière. */
 export const FORECAST_MAX_DAYS = 92;
 /** Catégories traitées comme variables pour le seuil de rentabilité (FIN-FORECAST-002). */
 /** Charges proportionnelles au chiffre d'affaires (FIN-015) : marchandises, commissions bancaires, des plateformes et redevances. */
-export const VARIABLE_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage", "bank_fees", "platform_commissions", "franchise_royalties"];
+export const VARIABLE_CATEGORIES: readonly ExpenseCategory[] = [
+  "food",
+  "beverage",
+  "bank_fees",
+  "platform_commissions",
+  "franchise_royalties",
+];
 export const WEEKDAYS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 
 export const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -126,13 +133,42 @@ function stdDev(values: readonly D[], mean: D): D {
   return v.sqrt();
 }
 
-function forecastOne(estId: string, date: string, byKey: Map<string, DailyActual>, reserved: ReservedDay | undefined, closed: boolean): ForecastDayEstablishment {
+function forecastOne(
+  estId: string,
+  date: string,
+  byKey: Map<string, DailyActual>,
+  reserved: ReservedDay | undefined,
+  closed: boolean,
+): ForecastDayEstablishment {
   const refs = referenceDates(date);
-  if (closed) return { establishmentId: estId, central: "0.00", low: "0.00", high: "0.00", sampleSize: 0, referenceDates: refs, reservedCovers: reserved?.covers ?? 0, reservedRevenueHt: null, drivenByReservations: false, closed: true };
+  if (closed)
+    return {
+      establishmentId: estId,
+      central: "0.00",
+      low: "0.00",
+      high: "0.00",
+      sampleSize: 0,
+      referenceDates: refs,
+      reservedCovers: reserved?.covers ?? 0,
+      reservedRevenueHt: null,
+      drivenByReservations: false,
+      closed: true,
+    };
   const sample = refs.map((r) => byKey.get(`${estId}|${r}`)).filter((x): x is DailyActual => !!x);
   const reservedCovers = reserved?.covers ?? 0;
   if (!sample.length) {
-    return { establishmentId: estId, central: null, low: null, high: null, sampleSize: 0, referenceDates: refs, reservedCovers, reservedRevenueHt: null, drivenByReservations: false, closed: false };
+    return {
+      establishmentId: estId,
+      central: null,
+      low: null,
+      high: null,
+      sampleSize: 0,
+      referenceDates: refs,
+      reservedCovers,
+      reservedRevenueHt: null,
+      drivenByReservations: false,
+      closed: false,
+    };
   }
   const values = sample.map((x) => toDecimal(x.amountHt, "CA HT"));
   const mean = values.reduce((a, x) => a.plus(x), new D(0)).div(values.length);
@@ -150,14 +186,25 @@ function forecastOne(estId: string, date: string, byKey: Map<string, DailyActual
   }
   let driven = false;
   if (reservedRevenue !== null) {
-    if (reservedRevenue.gt(central)) { central = reservedRevenue; driven = true; }
+    if (reservedRevenue.gt(central)) {
+      central = reservedRevenue;
+      driven = true;
+    }
     low = D.max(low, reservedRevenue);
     high = D.max(high, central);
   }
   const r2 = (x: D) => Money.of(x).round().toFixed();
   return {
-    establishmentId: estId, central: r2(central), low: r2(low), high: r2(high), sampleSize: sample.length, referenceDates: refs,
-    reservedCovers, reservedRevenueHt: reservedRevenue === null ? null : r2(reservedRevenue), drivenByReservations: driven, closed: false,
+    establishmentId: estId,
+    central: r2(central),
+    low: r2(low),
+    high: r2(high),
+    sampleSize: sample.length,
+    referenceDates: refs,
+    reservedCovers,
+    reservedRevenueHt: reservedRevenue === null ? null : r2(reservedRevenue),
+    drivenByReservations: driven,
+    closed: false,
   };
 }
 
@@ -173,32 +220,74 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
   const histStatus = input.history.length ? weakestStatus(input.history.map((h) => h.status)) : "missing";
 
   const days: ForecastDay[] = eachDay(period).map((date) => {
-    const per = establishmentIds.map((e) => forecastOne(e, date, byKey, resKey.get(`${e}|${date}`), closedKey.has(`${e}|${date}`)));
+    const per = establishmentIds.map((e) =>
+      forecastOne(e, date, byKey, resKey.get(`${e}|${date}`), closedKey.has(`${e}|${date}`)),
+    );
     const missing = per.filter((p) => p.central === null);
     const closed = per.length > 0 && per.every((p) => p.closed);
-    const sum = (k: "central" | "low" | "high") => (missing.length || !per.length ? null : Money.sum(per.map((p) => Money.of(p[k]!))).toFixed());
+    const sum = (k: "central" | "low" | "high") =>
+      missing.length || !per.length ? null : Money.sum(per.map((p) => Money.of(p[k]!))).toFixed();
     const central = sum("central");
-    const minSample = per.filter((p) => !p.closed).reduce((m, p) => Math.min(m, p.sampleSize), Number.POSITIVE_INFINITY);
+    const minSample = per
+      .filter((p) => !p.closed)
+      .reduce((m, p) => Math.min(m, p.sampleSize), Number.POSITIVE_INFINITY);
     const reliability: Reliability = central === null ? "none" : closed ? "medium" : minSample >= 5 ? "medium" : "low";
     const reservedCovers = per.reduce((a, p) => a + p.reservedCovers, 0);
     const bookings = establishmentIds.reduce((a, e) => a + (resKey.get(`${e}|${date}`)?.bookings ?? 0), 0);
     const refs = referenceDates(date);
     const warnings = [
-      ...(missing.length ? [`Aucune vente importée sur les jours de référence (${fmtDay(refs[0]!)} → ${fmtDay(refs[refs.length - 1]!)}) pour ${missing.length} établissement(s) : prévision impossible.`] : []),
-      ...(central !== null && !closed && minSample < 5 ? [`Seulement ${minSample} jour(s) de référence : fourchette peu significative.`] : []),
-      ...(per.some((p) => p.closed) ? ["Fermeture exceptionnelle saisie dans les réservations : CA prévu à zéro pour l'établissement fermé."] : []),
-      ...(per.some((p) => p.drivenByReservations) ? ["Les couverts déjà réservés dépassent l'activité habituelle : la prévision suit les réservations (sans déduire d'éventuelles non-venues)."] : []),
+      ...(missing.length
+        ? [
+            `Aucune vente importée sur les jours de référence (${fmtDay(refs[0]!)} → ${fmtDay(refs[refs.length - 1]!)}) pour ${missing.length} établissement(s) : prévision impossible.`,
+          ]
+        : []),
+      ...(central !== null && !closed && minSample < 5
+        ? [`Seulement ${minSample} jour(s) de référence : fourchette peu significative.`]
+        : []),
+      ...(per.some((p) => p.closed)
+        ? ["Fermeture exceptionnelle saisie dans les réservations : CA prévu à zéro pour l'établissement fermé."]
+        : []),
+      ...(per.some((p) => p.drivenByReservations)
+        ? [
+            "Les couverts déjà réservés dépassent l'activité habituelle : la prévision suit les réservations (sans déduire d'éventuelles non-venues).",
+          ]
+        : []),
       FORECAST_DISCLAIMER,
     ];
     const revenue: Figure = {
-      key: "forecast_revenue_ht", label: `CA HT prévu (${WEEKDAYS_FR[weekdayOf(date)]})`, value: central, unit: "EUR",
-      status: central === null ? "missing" : "forecast", reliability,
-      formula: "Moyenne du CA HT du même jour de semaine un an avant (J − 364) et des 3 semaines avant et après ; plancher = couverts réservés × CA HT moyen par couvert de ces jours ; fourchette = moyenne ± écart type",
-      sources: [`Ventes importées N-1 (statut le plus faible : ${histStatus})`, "Réservations ALTAIR (hors annulées et non-venues)", "Fermetures exceptionnelles"],
-      period: { from: date, to: date }, lastSyncAt: input.lastSyncAt, computedAt, validation: "not_applicable",
-      evidence: refs, warnings, isDemo,
+      key: "forecast_revenue_ht",
+      label: `CA HT prévu (${WEEKDAYS_FR[weekdayOf(date)]})`,
+      value: central,
+      unit: "EUR",
+      status: central === null ? "missing" : "forecast",
+      reliability,
+      formula:
+        "Moyenne du CA HT du même jour de semaine un an avant (J − 364) et des 3 semaines avant et après ; plancher = couverts réservés × CA HT moyen par couvert de ces jours ; fourchette = moyenne ± écart type",
+      sources: [
+        `Ventes importées N-1 (statut le plus faible : ${histStatus})`,
+        "Réservations ALTAIR (hors annulées et non-venues)",
+        "Fermetures exceptionnelles",
+      ],
+      period: { from: date, to: date },
+      lastSyncAt: input.lastSyncAt,
+      computedAt,
+      validation: "not_applicable",
+      evidence: refs,
+      warnings,
+      isDemo,
     };
-    return { date, weekday: WEEKDAYS_FR[weekdayOf(date)]!, revenue, low: sum("low"), high: sum("high"), reservedCovers, bookings, closed, drivenByReservations: per.some((p) => p.drivenByReservations), byEstablishment: per };
+    return {
+      date,
+      weekday: WEEKDAYS_FR[weekdayOf(date)]!,
+      revenue,
+      low: sum("low"),
+      high: sum("high"),
+      reservedCovers,
+      bookings,
+      closed,
+      drivenByReservations: per.some((p) => p.drivenByReservations),
+      byEstablishment: per,
+    };
   });
 
   const known = days.filter((d) => d.revenue.value !== null);
@@ -206,16 +295,34 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
   const tot = (pick: (d: ForecastDay) => string | null) => Money.sum(known.map((d) => Money.of(pick(d)!))).toFixed();
   const rel = known.reduce<Reliability>((r, d) => minRel(r, d.revenue.reliability), "medium");
   const total: Figure = {
-    key: "forecast_revenue_ht_total", label: "CA HT prévu sur la période", value: complete ? tot((d) => d.revenue.value) : null, unit: "EUR",
-    status: complete ? "forecast" : "missing", reliability: complete ? rel : "none",
-    formula: "Somme des prévisions journalières ; fourchette = somme des bornes basses et hautes (hypothèse prudente : les écarts ne se compensent pas)",
-    sources: ["Prévisions journalières ci-dessous"], period, lastSyncAt: input.lastSyncAt, computedAt, validation: "not_applicable", evidence: [],
-    warnings: [...(complete ? [] : [`${days.length - known.length} jour(s) sans prévision possible : total non calculé.`]), FORECAST_DISCLAIMER], isDemo,
+    key: "forecast_revenue_ht_total",
+    label: "CA HT prévu sur la période",
+    value: complete ? tot((d) => d.revenue.value) : null,
+    unit: "EUR",
+    status: complete ? "forecast" : "missing",
+    reliability: complete ? rel : "none",
+    formula:
+      "Somme des prévisions journalières ; fourchette = somme des bornes basses et hautes (hypothèse prudente : les écarts ne se compensent pas)",
+    sources: ["Prévisions journalières ci-dessous"],
+    period,
+    lastSyncAt: input.lastSyncAt,
+    computedAt,
+    validation: "not_applicable",
+    evidence: [],
+    warnings: [
+      ...(complete ? [] : [`${days.length - known.length} jour(s) sans prévision possible : total non calculé.`]),
+      FORECAST_DISCLAIMER,
+    ],
+    isDemo,
   };
   return {
-    period, days, total,
-    totalLow: complete ? tot((d) => d.low) : null, totalHigh: complete ? tot((d) => d.high) : null,
-    knownDays: known.length, knownTotal: known.length ? tot((d) => d.revenue.value) : null,
+    period,
+    days,
+    total,
+    totalLow: complete ? tot((d) => d.low) : null,
+    totalHigh: complete ? tot((d) => d.high) : null,
+    knownDays: known.length,
+    knownTotal: known.length ? tot((d) => d.revenue.value) : null,
     reservedCovers: days.reduce((a, d) => a + d.reservedCovers, 0),
   };
 }
@@ -248,8 +355,12 @@ export interface BreakEven {
   reached: boolean | null;
 }
 
-export function splitCharges(rows: readonly { category: ExpenseCategory; amountHt: string }[]): { fixed: Money; variable: Money } {
-  let fixed = Money.zero(), variable = Money.zero();
+export function splitCharges(rows: readonly { category: ExpenseCategory; amountHt: string }[]): {
+  fixed: Money;
+  variable: Money;
+} {
+  let fixed = Money.zero(),
+    variable = Money.zero();
   for (const r of rows) {
     if ((VARIABLE_CATEGORIES as readonly string[]).includes(r.category)) variable = variable.add(Money.of(r.amountHt));
     else fixed = fixed.add(Money.of(r.amountHt));
@@ -271,18 +382,43 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
   const { fixed, variable } = splitCharges(input.chargesByCategory);
   const revenue = input.revenueHt === null ? null : Money.of(input.revenueHt);
   const { rate, seuil } = revenue ? breakEvenFrom(revenue, variable, fixed) : { rate: null, seuil: null };
-  const status: DataStatus = revenue && input.revenueStatus !== "missing" ? weakestStatus([input.revenueStatus, "estimated"]) : "missing";
+  const status: DataStatus =
+    revenue && input.revenueStatus !== "missing" ? weakestStatus([input.revenueStatus, "estimated"]) : "missing";
   const rel: Reliability = minRel(input.inheritedReliability ?? "medium", "medium");
   const warnings = [
     "Hypothèse de classement : achats alimentaires, boissons, commissions bancaires, commissions des plateformes et redevances de franchise sont variables (proportionnelles au chiffre d'affaires) ; loyer, énergie, masse salariale et autres charges sont fixes. À valider avec l'expert-comptable.",
     ...(input.inheritedWarnings ?? []),
   ];
-  const base = { period, lastSyncAt: input.lastSyncAt, computedAt, validation: "not_applicable" as const, evidence: [], isDemo };
-  const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], formula: string, extra: string[] = []): Figure => ({
-    ...base, key, label, value, unit, formula, status: value === null ? "missing" : status, reliability: value === null ? "none" : rel,
-    sources: ["Résultat opérationnel estimé (ventes importées, achats, charges saisies, masse salariale estimée)"], warnings: [...extra, ...warnings],
+  const base = {
+    period,
+    lastSyncAt: input.lastSyncAt,
+    computedAt,
+    validation: "not_applicable" as const,
+    evidence: [],
+    isDemo,
+  };
+  const fig = (
+    key: string,
+    label: string,
+    value: string | null,
+    unit: Figure["unit"],
+    formula: string,
+    extra: string[] = [],
+  ): Figure => ({
+    ...base,
+    key,
+    label,
+    value,
+    unit,
+    formula,
+    status: value === null ? "missing" : status,
+    reliability: value === null ? "none" : rel,
+    sources: ["Résultat opérationnel estimé (ventes importées, achats, charges saisies, masse salariale estimée)"],
+    warnings: [...extra, ...warnings],
   });
-  let breakEvenDay: number | null = null, breakEvenDate: string | null = null, reached: boolean | null = null;
+  let breakEvenDay: number | null = null,
+    breakEvenDate: string | null = null,
+    reached: boolean | null = null;
   if (seuil && revenue) {
     reached = revenue.compare(seuil) >= 0;
     if (reached) {
@@ -292,14 +428,54 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
       breakEvenDate = addDays(period.from, breakEvenDay - 1);
     }
   }
-  const unreachable = rate !== null && rate.lte(0) ? ["Les coûts variables dépassent le CA : aucun seuil de rentabilité n'est atteignable à ces prix."] : [];
+  const unreachable =
+    rate !== null && rate.lte(0)
+      ? ["Les coûts variables dépassent le CA : aucun seuil de rentabilité n'est atteignable à ces prix."]
+      : [];
   return {
-    fixedCharges: fig("fixed_charges", "Charges fixes", revenue ? fixed.toFixed() : null, "EUR", "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période"),
-    variableCharges: fig("variable_charges", "Charges variables", revenue ? variable.toFixed() : null, "EUR", "Achats alimentaires + boissons + commissions (bancaires, plateformes) + redevances de la période"),
-    contributionMarginRate: fig("contribution_margin_rate", "Taux de marge sur coûts variables", rate === null ? null : rate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), "percent", "(CA HT − charges variables) ÷ CA HT", unreachable),
-    breakEvenRevenue: fig("break_even_revenue", "Seuil de rentabilité (CA HT)", seuil ? seuil.round().toFixed() : null, "EUR", "Charges fixes ÷ taux de marge sur coûts variables", unreachable),
-    safetyMargin: fig("safety_margin", "Marge de sécurité", seuil && revenue ? revenue.sub(seuil).amount.div(revenue.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null, "percent", "(CA HT − seuil) ÷ CA HT ; négatif = sous le seuil", unreachable),
-    breakEvenDate, breakEvenDay, reached,
+    fixedCharges: fig(
+      "fixed_charges",
+      "Charges fixes",
+      revenue ? fixed.toFixed() : null,
+      "EUR",
+      "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période",
+    ),
+    variableCharges: fig(
+      "variable_charges",
+      "Charges variables",
+      revenue ? variable.toFixed() : null,
+      "EUR",
+      "Achats alimentaires + boissons + commissions (bancaires, plateformes) + redevances de la période",
+    ),
+    contributionMarginRate: fig(
+      "contribution_margin_rate",
+      "Taux de marge sur coûts variables",
+      rate === null ? null : rate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+      "percent",
+      "(CA HT − charges variables) ÷ CA HT",
+      unreachable,
+    ),
+    breakEvenRevenue: fig(
+      "break_even_revenue",
+      "Seuil de rentabilité (CA HT)",
+      seuil ? seuil.round().toFixed() : null,
+      "EUR",
+      "Charges fixes ÷ taux de marge sur coûts variables",
+      unreachable,
+    ),
+    safetyMargin: fig(
+      "safety_margin",
+      "Marge de sécurité",
+      seuil && revenue
+        ? revenue.sub(seuil).amount.div(revenue.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)
+        : null,
+      "percent",
+      "(CA HT − seuil) ÷ CA HT ; négatif = sous le seuil",
+      unreachable,
+    ),
+    breakEvenDate,
+    breakEvenDay,
+    reached,
   };
 }
 
@@ -359,10 +535,14 @@ const LEVER_BOUNDS: Record<keyof SimulationLevers, [number, number, string]> = {
 /** Normalise et contrôle un levier : « 5 », « -10,5 », « +3 % », « 1 500 € ». */
 export function parseLever(key: keyof SimulationLevers, raw: string | null | undefined): D | null {
   if (raw === null || raw === undefined) return null;
-  const s = raw.replace(/[\s  %€]/g, "").replace(",", ".").replace(/^\+/, "");
+  const s = raw
+    .replace(/[\s  %€]/g, "")
+    .replace(",", ".")
+    .replace(/^\+/, "");
   if (s === "") return null;
   const [min, max, label] = LEVER_BOUNDS[key];
-  if (!/^-?\d{1,9}(\.\d{1,2})?$/.test(s)) throw new FinancialInputError(`${label} : nombre invalide « ${raw} » (ex. 5 ou -10,5).`);
+  if (!/^-?\d{1,9}(\.\d{1,2})?$/.test(s))
+    throw new FinancialInputError(`${label} : nombre invalide « ${raw} » (ex. 5 ou -10,5).`);
   const v = toDecimal(s, label);
   if (v.lt(min) || v.gt(max)) throw new FinancialInputError(`${label} : entre ${min} et ${max}.`);
   return v;
@@ -371,21 +551,30 @@ export function parseLever(key: keyof SimulationLevers, raw: string | null | und
 export function simulate(base: SimulationBase, levers: SimulationLevers): Simulation {
   const computedAt = base.now ?? new Date().toISOString();
   const L = {
-    pricePct: parseLever("pricePct", levers.pricePct), coversPct: parseLever("coversPct", levers.coversPct),
-    foodCostPct: parseLever("foodCostPct", levers.foodCostPct), payrollPct: parseLever("payrollPct", levers.payrollPct),
+    pricePct: parseLever("pricePct", levers.pricePct),
+    coversPct: parseLever("coversPct", levers.coversPct),
+    foodCostPct: parseLever("foodCostPct", levers.foodCostPct),
+    payrollPct: parseLever("payrollPct", levers.payrollPct),
     fixedDeltaHt: parseLever("fixedDeltaHt", levers.fixedDeltaHt),
   };
   const neutral = Object.values(L).every((v) => v === null);
   const has = base.revenueHt !== null && base.revenueStatus !== "missing" && !Money.of(base.revenueHt).isZero();
-  const sumCat = (cats: readonly string[]) => Money.sum(base.chargesByCategory.filter((c) => cats.includes(c.category)).map((c) => Money.of(c.amountHt)));
+  const sumCat = (cats: readonly string[]) =>
+    Money.sum(base.chargesByCategory.filter((c) => cats.includes(c.category)).map((c) => Money.of(c.amountHt)));
   const cogs = sumCat(["food", "beverage"]);
   const varOther = sumCat(VARIABLE_CATEGORIES.filter((c) => c !== "food" && c !== "beverage"));
   const payroll = sumCat(["payroll"]);
-  const fixedOther = Money.sum(base.chargesByCategory.filter((c) => !([...VARIABLE_CATEGORIES, "payroll"] as string[]).includes(c.category)).map((c) => Money.of(c.amountHt)));
+  const fixedOther = Money.sum(
+    base.chargesByCategory
+      .filter((c) => !([...VARIABLE_CATEGORIES, "payroll"] as string[]).includes(c.category))
+      .map((c) => Money.of(c.amountHt)),
+  );
   const rev = has ? Money.of(base.revenueHt!) : Money.zero();
 
-  const one = new D(1), pct = (v: D | null) => (v === null ? new D(0) : v.div(100));
-  const priceF = one.plus(pct(L.pricePct)), coversF = one.plus(pct(L.coversPct));
+  const one = new D(1),
+    pct = (v: D | null) => (v === null ? new D(0) : v.div(100));
+  const priceF = one.plus(pct(L.pricePct)),
+    coversF = one.plus(pct(L.coversPct));
   const rev2 = rev.mul(priceF).mul(coversF);
   // Une hausse de prix ne change pas le coût matière ; une hausse de couverts l'augmente en proportion.
   const cogs2 = L.foodCostPct !== null ? rev2.mul(L.foodCostPct.div(100)) : cogs.mul(coversF);
@@ -398,33 +587,129 @@ export function simulate(base: SimulationBase, levers: SimulationLevers): Simula
   const result2 = rev2.sub(cogs2).sub(varOther2).sub(payroll2).sub(fixedOther2);
   const be = breakEvenFrom(rev, cogs.add(varOther), payroll.add(fixedOther)).seuil;
   const be2 = breakEvenFrom(rev2, cogs2.add(varOther2), payroll2.add(fixedOther2)).seuil;
-  const ratio = (a: Money, b: Money) => (b.isZero() ? null : a.amount.div(b.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2));
+  const ratio = (a: Money, b: Money) =>
+    b.isZero() ? null : a.amount.div(b.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
   const status = has ? weakestStatus([base.revenueStatus, "estimated"]) : "missing";
-  const common = { period: base.period, lastSyncAt: base.lastSyncAt, computedAt, validation: "not_applicable" as const, evidence: [], isDemo: base.isDemo };
-  const mk = (key: string, label: string, unit: SimulationLine["unit"], b: string | null, s: string | null, formula: string, lowerIsBetter = false, extra: string[] = []): SimulationLine => {
-    const baseFig: Figure = { ...common, key: `${key}_base`, label, unit, value: has ? b : null, status: has && b !== null ? status : "missing", reliability: has && b !== null ? "medium" : "none",
-      formula: "Résultat opérationnel estimé de la période de référence", sources: ["Ventes importées", "Achats et charges saisis", "Masse salariale estimée"], warnings: ["Estimation de gestion, pas un résultat comptable."] };
-    const simFig: Figure = { ...common, key: `${key}_simulated`, label: `${label} simulé`, unit, value: has ? s : null, status: has && s !== null ? "forecast" : "missing", reliability: has && s !== null ? "low" : "none",
-      formula, sources: ["Période de référence", "Leviers saisis"], warnings: [...extra, "Simulation : hypothèses saisies, ce n'est ni une prévision certaine ni un résultat comptable."] };
-    const delta = has && b !== null && s !== null ? toDecimal(s).minus(toDecimal(b)).toFixed(unit === "count" ? 0 : 2) : null;
+  const common = {
+    period: base.period,
+    lastSyncAt: base.lastSyncAt,
+    computedAt,
+    validation: "not_applicable" as const,
+    evidence: [],
+    isDemo: base.isDemo,
+  };
+  const mk = (
+    key: string,
+    label: string,
+    unit: SimulationLine["unit"],
+    b: string | null,
+    s: string | null,
+    formula: string,
+    lowerIsBetter = false,
+    extra: string[] = [],
+  ): SimulationLine => {
+    const baseFig: Figure = {
+      ...common,
+      key: `${key}_base`,
+      label,
+      unit,
+      value: has ? b : null,
+      status: has && b !== null ? status : "missing",
+      reliability: has && b !== null ? "medium" : "none",
+      formula: "Résultat opérationnel estimé de la période de référence",
+      sources: ["Ventes importées", "Achats et charges saisis", "Masse salariale estimée"],
+      warnings: ["Estimation de gestion, pas un résultat comptable."],
+    };
+    const simFig: Figure = {
+      ...common,
+      key: `${key}_simulated`,
+      label: `${label} simulé`,
+      unit,
+      value: has ? s : null,
+      status: has && s !== null ? "forecast" : "missing",
+      reliability: has && s !== null ? "low" : "none",
+      formula,
+      sources: ["Période de référence", "Leviers saisis"],
+      warnings: [
+        ...extra,
+        "Simulation : hypothèses saisies, ce n'est ni une prévision certaine ni un résultat comptable.",
+      ],
+    };
+    const delta =
+      has && b !== null && s !== null
+        ? toDecimal(s)
+            .minus(toDecimal(b))
+            .toFixed(unit === "count" ? 0 : 2)
+        : null;
     return { key, label, unit, base: baseFig, simulated: simFig, delta, lowerIsBetter };
   };
   const m = (x: Money) => x.round().toFixed();
   const lines: SimulationLine[] = [
     mk("revenue", "CA HT", "EUR", m(rev), m(rev2), "CA HT × (1 + variation des prix) × (1 + variation des couverts)"),
-    mk("covers", "Couverts", "count", base.covers === null ? null : String(base.covers), covers2?.toFixed(0) ?? null, "Couverts × (1 + variation des couverts)"),
-    mk("cogs", "Achats alimentaires et boissons", "EUR", m(cogs), m(cogs2), L.foodCostPct !== null ? "CA HT simulé × food cost visé" : "Coût actuel × (1 + variation des couverts) ; une hausse de prix ne change pas le coût matière", true),
-    mk("food_cost", "Food cost (aliments + boissons)", "percent", ratio(cogs, rev), ratio(cogs2, rev2), "Achats alimentaires et boissons ÷ CA HT", true),
+    mk(
+      "covers",
+      "Couverts",
+      "count",
+      base.covers === null ? null : String(base.covers),
+      covers2?.toFixed(0) ?? null,
+      "Couverts × (1 + variation des couverts)",
+    ),
+    mk(
+      "cogs",
+      "Achats alimentaires et boissons",
+      "EUR",
+      m(cogs),
+      m(cogs2),
+      L.foodCostPct !== null
+        ? "CA HT simulé × food cost visé"
+        : "Coût actuel × (1 + variation des couverts) ; une hausse de prix ne change pas le coût matière",
+      true,
+    ),
+    mk(
+      "food_cost",
+      "Food cost (aliments + boissons)",
+      "percent",
+      ratio(cogs, rev),
+      ratio(cogs2, rev2),
+      "Achats alimentaires et boissons ÷ CA HT",
+      true,
+    ),
     mk("payroll", "Masse salariale", "EUR", m(payroll), m(payroll2), "Masse salariale × (1 + variation)", true),
-    mk("fixed", "Autres charges", "EUR", m(fixedOther.add(varOther)), m(fixedOther2.add(varOther2)), "Charges fixes + variation saisie ; commissions (bancaires, plateformes) et redevances au prorata du CA", true),
-    mk("result", "Résultat opérationnel", "EUR", m(result), m(result2), "CA HT − achats − masse salariale − autres charges"),
+    mk(
+      "fixed",
+      "Autres charges",
+      "EUR",
+      m(fixedOther.add(varOther)),
+      m(fixedOther2.add(varOther2)),
+      "Charges fixes + variation saisie ; commissions (bancaires, plateformes) et redevances au prorata du CA",
+      true,
+    ),
+    mk(
+      "result",
+      "Résultat opérationnel",
+      "EUR",
+      m(result),
+      m(result2),
+      "CA HT − achats − masse salariale − autres charges",
+    ),
     mk("margin", "Marge opérationnelle", "percent", ratio(result, rev), ratio(result2, rev2), "Résultat ÷ CA HT"),
-    mk("break_even", "Seuil de rentabilité", "EUR", be ? m(be) : null, be2 ? m(be2) : null, "Charges fixes (masse salariale comprise) ÷ taux de marge sur coûts variables", true,
-      be2 === null && has ? ["Seuil inatteignable : les coûts variables simulés dépassent le CA."] : []),
+    mk(
+      "break_even",
+      "Seuil de rentabilité",
+      "EUR",
+      be ? m(be) : null,
+      be2 ? m(be2) : null,
+      "Charges fixes (masse salariale comprise) ÷ taux de marge sur coûts variables",
+      true,
+      be2 === null && has ? ["Seuil inatteignable : les coûts variables simulés dépassent le CA."] : [],
+    ),
   ];
   return {
-    lines, neutral,
-    levers: Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v === null ? null : v.toFixed()])) as Simulation["levers"],
+    lines,
+    neutral,
+    levers: Object.fromEntries(
+      Object.entries(L).map(([k, v]) => [k, v === null ? null : v.toFixed()]),
+    ) as Simulation["levers"],
   };
 }

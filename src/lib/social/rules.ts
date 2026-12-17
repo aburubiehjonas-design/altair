@@ -38,7 +38,8 @@ export const EDITABLE_STATUSES: readonly SocialStatus[] = ["a_valider", "planifi
 
 /** Formats des visuels du Studio publiables dans le fil (la story se publie depuis une photo ou un visuel, en plein écran). */
 export const POSTABLE_FORMATS: readonly StudioFormat[] = ["carre", "portrait", "facebook"];
-export const isPostableFormat = (f: string): f is "carre" | "portrait" | "facebook" => (POSTABLE_FORMATS as readonly string[]).includes(f);
+export const isPostableFormat = (f: string): f is "carre" | "portrait" | "facebook" =>
+  (POSTABLE_FORMATS as readonly string[]).includes(f);
 /** Formats dessinés pour une publication : ceux du fil, plus la story plein écran (1080 × 1920). */
 export type RenderFormat = "carre" | "portrait" | "facebook" | "story";
 export const isRenderFormat = (f: string): f is RenderFormat => isPostableFormat(f) || f === "story";
@@ -58,7 +59,12 @@ export const kindLabel = (c: string) => POST_KINDS.find((k) => k.code === c)?.la
 export const MAX_CAROUSEL = 10;
 /** Nombre de photos attendu pour un type de publication (carrousel : 2 à 10). */
 export function mediaCountProblem(kind: PostKind, n: number): string | null {
-  if (kind === "carrousel") return n < 2 ? "Un carrousel demande au moins 2 photos." : n > MAX_CAROUSEL ? `Un carrousel contient ${MAX_CAROUSEL} photos au plus.` : null;
+  if (kind === "carrousel")
+    return n < 2
+      ? "Un carrousel demande au moins 2 photos."
+      : n > MAX_CAROUSEL
+        ? `Un carrousel contient ${MAX_CAROUSEL} photos au plus.`
+        : null;
   return n > 1 ? "Une seule photo pour ce type de publication." : null;
 }
 
@@ -72,7 +78,15 @@ export const isHHMM = (v: unknown): v is string => typeof v === "string" && /^([
 
 /** Décalage de Paris par rapport à UTC (minutes) à un instant donné. */
 function parisOffsetMinutes(at: Date): number {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(at);
   const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
   const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"));
   return Math.round((asUtc - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
@@ -89,8 +103,20 @@ export function parisInstant(day: string, hhmm: string): Date {
   return new Date(t);
 }
 
-export const parisDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-export const parisTime = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+export const parisDay = (at: Date) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+export const parisTime = (at: Date) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
 
 export function addDaysIso(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00Z`);
@@ -110,7 +136,13 @@ export function nextSlot(now: Date, hhmm: string, minDay?: string): Date {
 export function frLongDay(day: string, refDay?: string): string {
   const d = new Date(`${day}T12:00:00Z`);
   const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
-  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+  return d.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  });
 }
 
 /* ──────────────── Légendes ──────────────── */
@@ -119,7 +151,11 @@ export function frLongDay(day: string, refDay?: string): string {
 export function parseHashtags(raw: string | null | undefined): string[] {
   const out: string[] = [];
   for (const part of (raw ?? "").split(/[,;\n]+|(?=#)/)) {
-    const t = part.replace(/^#+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_]/g, "");
+    const t = part
+      .replace(/^#+/, "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^A-Za-z0-9_]/g, "");
     if (t && !out.includes(`#${t}`)) out.push(`#${t}`);
   }
   return out.slice(0, MAX_HASHTAGS);
@@ -143,7 +179,8 @@ export function captionProblems(caption: string, networks: readonly string[], ki
   const c = caption.trim();
   if (!c && kind !== "story") p.push("La légende est vide.");
   if (c.length > MAX_CAPTION) p.push(`Légende trop longue (${c.length} caractères, ${MAX_CAPTION} au plus).`);
-  if (networks.includes("instagram") && countHashtags(c) > MAX_HASHTAGS) p.push(`Instagram accepte ${MAX_HASHTAGS} hashtags au plus.`);
+  if (networks.includes("instagram") && countHashtags(c) > MAX_HASHTAGS)
+    p.push(`Instagram accepte ${MAX_HASHTAGS} hashtags au plus.`);
   return p;
 }
 
@@ -154,14 +191,25 @@ export function closureEventContent(day: string, note: string | null, today: str
   return {
     title: "Fermeture exceptionnelle",
     when: frLongDay(day, today).replace(/^./, (c) => c.toUpperCase()),
-    description: (note ?? "").trim().slice(0, 300) || "Nous serons fermés ce jour-là. Merci de votre compréhension, à très vite !",
+    description:
+      (note ?? "").trim().slice(0, 300) || "Nous serons fermés ce jour-là. Merci de votre compréhension, à très vite !",
     cta: "Réservez pour un autre jour",
   };
 }
 
 /** Visuel « Avis » : seulement le prénom et l'initiale du client, texte repris tel quel. */
-export function reviewVisualContent(r: { rating: number; author: string | null; text: string; sourceLabel: string }): ReviewContent {
-  return { text: r.text.trim().slice(0, 600), author: shortAuthor(r.author), rating: r.rating, source: r.sourceLabel.slice(0, 40) };
+export function reviewVisualContent(r: {
+  rating: number;
+  author: string | null;
+  text: string;
+  sourceLabel: string;
+}): ReviewContent {
+  return {
+    text: r.text.trim().slice(0, 600),
+    author: shortAuthor(r.author),
+    rating: r.rating,
+    source: r.sourceLabel.slice(0, 40),
+  };
 }
 
 /* ──────────────── Statistiques ──────────────── */
@@ -175,16 +223,29 @@ export const STAT_METRICS = [
   { code: "saved", label: "Enregistrements" },
 ] as const;
 
-type StatRow = { stats: Record<string, Record<string, string>>; statsAt: Date | null; publishedAt: Date | null; networks: string[]; id: string };
+type StatRow = {
+  stats: Record<string, Record<string, string>>;
+  statsAt: Date | null;
+  publishedAt: Date | null;
+  networks: string[];
+  id: string;
+};
 
 /**
  * Totaux par indicateur sur les publications publiées de la période. Un indicateur que Meta n'a rendu pour aucune
  * publication reste « Donnée manquante » (jamais 0) ; s'il manque pour une partie des publications, l'avertissement le dit.
  */
-export function statFigures(rows: StatRow[], period: { from: string; to: string }, network: SocialNetwork | "all", computedAt: Date): Figure[] {
+export function statFigures(
+  rows: StatRow[],
+  period: { from: string; to: string },
+  network: SocialNetwork | "all",
+  computedAt: Date,
+): Figure[] {
   const published = rows.filter((r) => r.publishedAt);
   return STAT_METRICS.map((m) => {
-    let total = 0n, seen = 0, expected = 0;
+    let total = 0n,
+      seen = 0,
+      expected = 0;
     const evidence: string[] = [];
     let lastSync: Date | null = null;
     for (const r of published) {
@@ -192,7 +253,9 @@ export function statFigures(rows: StatRow[], period: { from: string; to: string 
         expected++;
         const v = r.stats[n]?.[m.code];
         if (v !== undefined && /^\d+$/.test(v)) {
-          total += BigInt(v); seen++; evidence.push(r.id);
+          total += BigInt(v);
+          seen++;
+          evidence.push(r.id);
           if (r.statsAt && (!lastSync || r.statsAt > lastSync)) lastSync = r.statsAt;
         }
       }
@@ -201,11 +264,21 @@ export function statFigures(rows: StatRow[], period: { from: string; to: string 
     if (seen && seen < expected) warnings.push(`Lu pour ${seen} publication(s) sur ${expected} : total partiel.`);
     if (!expected) warnings.push("Aucune publication publiée sur la période.");
     return {
-      key: `social.${m.code}`, label: m.label, value: seen ? total.toString() : null, unit: "count",
-      status: seen ? "real_unvalidated" : "missing", reliability: seen ? (seen === expected ? "high" : "medium") : "none",
+      key: `social.${m.code}`,
+      label: m.label,
+      value: seen ? total.toString() : null,
+      unit: "count",
+      status: seen ? "real_unvalidated" : "missing",
+      reliability: seen ? (seen === expected ? "high" : "medium") : "none",
       formula: `Somme de « ${m.code} » lue chez Meta pour chaque publication publiée${network === "all" ? "" : ` sur ${networkLabel(network)}`}`,
-      sources: ["Meta Graph API (statistiques des publications)"], period, lastSyncAt: lastSync?.toISOString() ?? null,
-      computedAt: computedAt.toISOString(), validation: "not_applicable", evidence: [...new Set(evidence)], warnings, isDemo: false,
+      sources: ["Meta Graph API (statistiques des publications)"],
+      period,
+      lastSyncAt: lastSync?.toISOString() ?? null,
+      computedAt: computedAt.toISOString(),
+      validation: "not_applicable",
+      evidence: [...new Set(evidence)],
+      warnings,
+      isDemo: false,
     } satisfies Figure;
   });
 }
@@ -238,9 +311,11 @@ export function pngSize(b: Uint8Array): { w: number; h: number } | null {
 export function imageLooksWhole(b: Uint8Array): boolean {
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    let i = 8, idat = false;
+    let i = 8,
+      idat = false;
     while (i + 12 <= b.length) {
-      const len = v.getUint32(i), type = String.fromCharCode(b[i + 4]!, b[i + 5]!, b[i + 6]!, b[i + 7]!);
+      const len = v.getUint32(i),
+        type = String.fromCharCode(b[i + 4]!, b[i + 5]!, b[i + 6]!, b[i + 7]!);
       if (i + 12 + len > b.length) return false;
       if (type === "IDAT") idat = true;
       if (type === "IEND") return idat;
@@ -249,7 +324,11 @@ export function imageLooksWhole(b: Uint8Array): boolean {
     return false;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) return b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9;
-  if (b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP")
+  if (
+    b.length >= 12 &&
+    String.fromCharCode(...b.subarray(0, 4)) === "RIFF" &&
+    String.fromCharCode(...b.subarray(8, 12)) === "WEBP"
+  )
     return new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(4, true) + 8 === b.length;
   return false;
 }

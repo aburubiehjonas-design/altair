@@ -14,7 +14,12 @@ export function payrollPeriodPresets(today: string) {
   const prevStart = `${addDays(monthStart, -1).slice(0, 7)}-01`;
   return [
     { key: "semaine", label: "Cette semaine", from: mondayOf(today), to: addDays(mondayOf(today), 6) },
-    { key: "semaine-suivante", label: "Semaine prochaine", from: addDays(mondayOf(today), 7), to: addDays(mondayOf(today), 13) },
+    {
+      key: "semaine-suivante",
+      label: "Semaine prochaine",
+      from: addDays(mondayOf(today), 7),
+      to: addDays(mondayOf(today), 13),
+    },
     { key: "mois", label: "Ce mois", from: monthStart, to: lastDayOfMonth(monthStart) },
     { key: "mois-precedent", label: "Mois précédent", from: prevStart, to: addDays(monthStart, -1) },
   ];
@@ -26,7 +31,10 @@ export function payrollPeriod(sp: Record<string, string | string[] | undefined>,
   const presets = payrollPeriodPresets(today);
   const month = presets[2]!;
   const preset = presets.find((x) => x.key === one("p"));
-  const period = preset ? { from: preset.from, to: preset.to }
-    : iso.test(one("from")) && iso.test(one("to")) && one("from") <= one("to") ? { from: one("from"), to: one("to") } : { from: month.from, to: month.to };
+  const period = preset
+    ? { from: preset.from, to: preset.to }
+    : iso.test(one("from")) && iso.test(one("to")) && one("from") <= one("to")
+      ? { from: one("from"), to: one("to") }
+      : { from: month.from, to: month.to };
   return { period, presets };
 }

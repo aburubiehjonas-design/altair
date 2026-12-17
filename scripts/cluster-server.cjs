@@ -43,7 +43,9 @@ if (n === 1 || !cluster.isPrimary) {
     setTimeout(() => process.exit(0), 10_000).unref();
     let left = Object.keys(cluster.workers ?? {}).length;
     if (!left) process.exit(0);
-    cluster.on("exit", () => { if (--left <= 0) process.exit(0); });
+    cluster.on("exit", () => {
+      if (--left <= 0) process.exit(0);
+    });
   };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));

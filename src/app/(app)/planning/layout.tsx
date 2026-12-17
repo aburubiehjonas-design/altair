@@ -6,5 +6,10 @@ import { ManifestSync } from "@/components/shell/manifest-sync";
 export const metadata = moduleAppMetadata("planning");
 
 export default function PlanningLayout({ children }: { children: ReactNode }) {
-  return <><ManifestSync prefix="/planning" />{children}</>;
+  return (
+    <>
+      <ManifestSync prefix="/planning" />
+      {children}
+    </>
+  );
 }

@@ -27,16 +27,31 @@ export function rankOffers(offers: readonly RankableOffer[], neededBy: string | 
   const priced = offers.filter((o) => o.normalized !== null && o.delivery !== null);
   const inTime = neededBy ? priced.filter((o) => o.delivery! <= neededBy) : priced;
   const pool = inTime.length ? inTime : priced;
-  const byPrice = [...pool].sort((a, b) => a.normalized!.comparedTo(b.normalized!) || a.delivery!.localeCompare(b.delivery!));
-  const byDate = offers.filter((o) => o.delivery !== null)
-    .sort((a, b) => a.delivery!.localeCompare(b.delivery!) || (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : b.normalized ? 1 : 0));
+  const byPrice = [...pool].sort(
+    (a, b) => a.normalized!.comparedTo(b.normalized!) || a.delivery!.localeCompare(b.delivery!),
+  );
+  const byDate = offers
+    .filter((o) => o.delivery !== null)
+    .sort(
+      (a, b) =>
+        a.delivery!.localeCompare(b.delivery!) ||
+        (a.normalized && b.normalized
+          ? a.normalized.comparedTo(b.normalized)
+          : a.normalized
+            ? -1
+            : b.normalized
+              ? 1
+              : 0),
+    );
   const prices = priced.map((o) => o.normalized!);
   const spread = prices.length >= 2 ? D.max(...prices).minus(D.min(...prices)) : null;
   return { cheapest: byPrice[0]?.supplierId ?? null, earliest: byDate[0]?.supplierId ?? null, spread };
 }
 
 export interface CartLineForAdvice {
-  itemId: string; name: string; supplierId: string;
+  itemId: string;
+  name: string;
+  supplierId: string;
   /** Montant HT de la ligne chez le fournisseur choisi. */
   amountHt: D;
   /** Montant HT de la même quantité chez chacun des autres fournisseurs qui vendent le produit. */
@@ -54,19 +69,31 @@ export interface MinimumAdvice {
  * Fournisseurs du panier sous leur minimum : pour chacun, produits que l'on peut déplacer chez un fournisseur déjà au-dessus
  * de son minimum (ou sans minimum) qui les vend aussi, avec le surcoût (négatif = économie). Le moins cher d'abord.
  */
-export function minimumAdvice(lines: readonly CartLineForAdvice[], minimums: ReadonlyMap<string, D | null>): MinimumAdvice[] {
+export function minimumAdvice(
+  lines: readonly CartLineForAdvice[],
+  minimums: ReadonlyMap<string, D | null>,
+): MinimumAdvice[] {
   const totals = new Map<string, D>();
   for (const l of lines) totals.set(l.supplierId, (totals.get(l.supplierId) ?? new D(0)).plus(l.amountHt));
-  const reached = (sid: string) => { const min = minimums.get(sid) ?? null; return !min || (totals.get(sid) ?? new D(0)).gte(min); };
+  const reached = (sid: string) => {
+    const min = minimums.get(sid) ?? null;
+    return !min || (totals.get(sid) ?? new D(0)).gte(min);
+  };
   const out: MinimumAdvice[] = [];
   for (const [sid, total] of totals) {
     const min = minimums.get(sid) ?? null;
     if (!min || total.gte(min)) continue;
-    const moves = lines.filter((l) => l.supplierId === sid).flatMap((l) => {
-      const alt = l.alternatives.filter((a) => a.supplierId !== sid && totals.has(a.supplierId) && reached(a.supplierId))
-        .sort((a, b) => a.amountHt.comparedTo(b.amountHt))[0];
-      return alt ? [{ itemId: l.itemId, name: l.name, to: alt.supplierId, extraHt: alt.amountHt.minus(l.amountHt) }] : [];
-    }).sort((a, b) => a.extraHt.comparedTo(b.extraHt));
+    const moves = lines
+      .filter((l) => l.supplierId === sid)
+      .flatMap((l) => {
+        const alt = l.alternatives
+          .filter((a) => a.supplierId !== sid && totals.has(a.supplierId) && reached(a.supplierId))
+          .sort((a, b) => a.amountHt.comparedTo(b.amountHt))[0];
+        return alt
+          ? [{ itemId: l.itemId, name: l.name, to: alt.supplierId, extraHt: alt.amountHt.minus(l.amountHt) }]
+          : [];
+      })
+      .sort((a, b) => a.extraHt.comparedTo(b.extraHt));
     out.push({ supplierId: sid, missing: min.minus(total), moves });
   }
   return out;

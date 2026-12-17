@@ -6,7 +6,10 @@ import { dirname, join } from "node:path";
 
 const require = createRequire(import.meta.url);
 const bd = dirname(dirname(dirname(require.resolve("barcode-detector/ponyfill"))));
-const zx = join(dirname(dirname(dirname(createRequire(join(bd, "package.json")).resolve("zxing-wasm/reader")))), "reader");
+const zx = join(
+  dirname(dirname(dirname(createRequire(join(bd, "package.json")).resolve("zxing-wasm/reader")))),
+  "reader",
+);
 const wasm = readdirSync(zx).find((f) => f.endsWith(".wasm"));
 if (!wasm) throw new Error(`zxing_reader.wasm introuvable dans ${zx}`);
 mkdirSync("public/vendor", { recursive: true });

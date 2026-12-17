@@ -8,12 +8,20 @@ export const SEGMENTS = [
   { code: "inactifs", label: "Clients à faire revenir", hint: "Déjà venus, mais pas depuis plus de 90 jours." },
   { code: "nouveaux", label: "Nouveaux clients", hint: "Première visite il y a moins de 60 jours." },
   { code: "anniversaire", label: "Anniversaires à venir", hint: "Anniversaire dans les 30 prochains jours." },
-  { code: "recompense", label: "Récompense de fidélité à offrir", hint: "Au moins une récompense disponible (programme de fidélité actif)." },
-  { code: "presque", label: "À une visite d'une récompense", hint: "Plus qu'une visite avant la prochaine récompense (programme actif)." },
+  {
+    code: "recompense",
+    label: "Récompense de fidélité à offrir",
+    hint: "Au moins une récompense disponible (programme de fidélité actif).",
+  },
+  {
+    code: "presque",
+    label: "À une visite d'une récompense",
+    hint: "Plus qu'une visite avant la prochaine récompense (programme actif).",
+  },
 ] as const;
 export const segmentLabel = (c: string) => {
   const tag = segmentTag(c);
-  return tag !== null ? `Clients avec l'étiquette « ${tag} »` : SEGMENTS.find((s) => s.code === c)?.label ?? c;
+  return tag !== null ? `Clients avec l'étiquette « ${tag} »` : (SEGMENTS.find((s) => s.code === c)?.label ?? c);
 };
 /** Segment connu : un des segments fixes, ou une étiquette de fiche (`tag:…`). */
 export const isSegment = (c: string) => SEGMENTS.some((s) => s.code === c) || /^tag:\S.{0,29}$/u.test(c);
@@ -43,7 +51,12 @@ export function daysToBirthday(birthday: string, today: string): number {
 }
 
 export interface AudienceStats {
-  tags?: readonly string[]; vip: boolean; birthday: string | null; visits: number; firstVisit: string | null; lastVisit: string | null;
+  tags?: readonly string[];
+  vip: boolean;
+  birthday: string | null;
+  visits: number;
+  firstVisit: string | null;
+  lastVisit: string | null;
   /** Programme de fidélité actif de l'établissement : récompenses disponibles et visites manquantes (absent = pas de programme). */
   loyalty?: { available: number; toNext: number } | null;
 }
@@ -52,15 +65,24 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
   const tag = segmentTag(segment);
   if (tag !== null) return !!c.tags?.includes(tag);
   switch (segment) {
-    case "accord": return true;
-    case "vip": return c.vip;
-    case "habitues": return c.visits >= 3;
-    case "inactifs": return !!c.lastVisit && daysBetween(c.lastVisit, today) > INACTIVE_DAYS;
-    case "nouveaux": return !!c.firstVisit && daysBetween(c.firstVisit, today) < NEW_DAYS;
-    case "anniversaire": return !!c.birthday && daysToBirthday(c.birthday, today) <= BIRTHDAY_DAYS;
-    case "recompense": return (c.loyalty?.available ?? 0) >= 1;
-    case "presque": return !!c.loyalty && c.loyalty.available === 0 && c.loyalty.toNext === 1;
-    default: return false;
+    case "accord":
+      return true;
+    case "vip":
+      return c.vip;
+    case "habitues":
+      return c.visits >= 3;
+    case "inactifs":
+      return !!c.lastVisit && daysBetween(c.lastVisit, today) > INACTIVE_DAYS;
+    case "nouveaux":
+      return !!c.firstVisit && daysBetween(c.firstVisit, today) < NEW_DAYS;
+    case "anniversaire":
+      return !!c.birthday && daysToBirthday(c.birthday, today) <= BIRTHDAY_DAYS;
+    case "recompense":
+      return (c.loyalty?.available ?? 0) >= 1;
+    case "presque":
+      return !!c.loyalty && c.loyalty.available === 0 && c.loyalty.toNext === 1;
+    default:
+      return false;
   }
 }
 
@@ -70,7 +92,11 @@ export function personalize(text: string, firstName: string | null): string {
   return f ? text.replace(/\{pr[ée]nom\}/gi, f) : text.replace(/[ \t]?\{pr[ée]nom\}/gi, "");
 }
 
-export function campaignText(body: string, firstName: string | null, footer: { establishment: string; unsubscribe: string }): string {
+export function campaignText(
+  body: string,
+  firstName: string | null,
+  footer: { establishment: string; unsubscribe: string },
+): string {
   return `${personalize(body, firstName).trim()}\n\n—\n${footer.establishment}\nVous recevez cet e-mail parce que vous avez accepté de recevoir nos nouvelles. Pour ne plus en recevoir : ${footer.unsubscribe}`;
 }
 
@@ -81,7 +107,9 @@ export const MAX_SMS_LENGTH = 306;
 /** Nombre de SMS facturés pour un texte (alphabet GSM : 160 caractères seul, 153 par partie au-delà ; 70 / 67 hors GSM). */
 export function smsParts(text: string): number {
   if (!text) return 0;
-  const gsm = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/u.test(text);
+  const gsm = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/u.test(
+    text,
+  );
   const n = [...text].length;
   const [one, many] = gsm ? [160, 153] : [70, 67];
   return n <= one ? 1 : Math.ceil(n / many);
@@ -92,25 +120,53 @@ export function smsParts(text: string): number {
  * Le texte reste à relire : rien n'est envoyé sans une action humaine.
  */
 export const CAMPAIGN_TEMPLATES = [
-  { code: "inactifs", segment: "inactifs", title: "Vous nous manquez", subject: "{prénom}, vous nous manquez",
+  {
+    code: "inactifs",
+    segment: "inactifs",
+    title: "Vous nous manquez",
+    subject: "{prénom}, vous nous manquez",
     body: "Bonjour {prénom},\n\nCela fait un moment que nous ne vous avons pas vu, et votre table nous manque.\n\nNotre carte a évolué depuis votre dernière visite : nous serions ravis de vous la faire découvrir.\n\nRéservez en répondant à cet e-mail ou par téléphone.\n\nÀ très vite,\nL'équipe",
-    sms: "{prénom}, vous nous manquez ! Notre carte a changé : on vous garde une table ? Réservez par téléphone." },
-  { code: "anniversaire", segment: "anniversaire", title: "Joyeux anniversaire", subject: "{prénom}, votre anniversaire approche",
+    sms: "{prénom}, vous nous manquez ! Notre carte a changé : on vous garde une table ? Réservez par téléphone.",
+  },
+  {
+    code: "anniversaire",
+    segment: "anniversaire",
+    title: "Joyeux anniversaire",
+    subject: "{prénom}, votre anniversaire approche",
     body: "Bonjour {prénom},\n\nVotre anniversaire approche et nous serions heureux de le fêter avec vous.\n\nRéservez votre table : nous préparerons une attention pour l'occasion.\n\nÀ très bientôt,\nL'équipe",
-    sms: "{prénom}, votre anniversaire approche : fêtez-le chez nous, une attention vous attend. Réservez par téléphone." },
-  { code: "recompense", segment: "recompense", title: "Votre récompense fidélité", subject: "{prénom}, votre récompense vous attend",
+    sms: "{prénom}, votre anniversaire approche : fêtez-le chez nous, une attention vous attend. Réservez par téléphone.",
+  },
+  {
+    code: "recompense",
+    segment: "recompense",
+    title: "Votre récompense fidélité",
+    subject: "{prénom}, votre récompense vous attend",
     body: "Bonjour {prénom},\n\nMerci pour votre fidélité : une récompense vous attend lors de votre prochaine visite.\n\nIl suffit de vous présenter à l'accueil.\n\nÀ très vite,\nL'équipe",
-    sms: "{prénom}, merci pour votre fidélité : une récompense vous attend à votre prochaine visite !" },
-  { code: "presque", segment: "presque", title: "Plus qu'une visite", subject: "{prénom}, plus qu'une visite avant votre récompense",
+    sms: "{prénom}, merci pour votre fidélité : une récompense vous attend à votre prochaine visite !",
+  },
+  {
+    code: "presque",
+    segment: "presque",
+    title: "Plus qu'une visite",
+    subject: "{prénom}, plus qu'une visite avant votre récompense",
     body: "Bonjour {prénom},\n\nPlus qu'une visite et vous profiterez de votre récompense fidélité.\n\nNous vous attendons : réservez en répondant à cet e-mail.\n\nÀ bientôt,\nL'équipe",
-    sms: "{prénom}, plus qu'une visite avant votre récompense fidélité ! On vous attend." },
-  { code: "nouveaux", segment: "nouveaux", title: "Merci de votre visite", subject: "{prénom}, merci d'être venu",
+    sms: "{prénom}, plus qu'une visite avant votre récompense fidélité ! On vous attend.",
+  },
+  {
+    code: "nouveaux",
+    segment: "nouveaux",
+    title: "Merci de votre visite",
+    subject: "{prénom}, merci d'être venu",
     body: "Bonjour {prénom},\n\nMerci d'être venu nous voir récemment, nous espérons que vous avez passé un bon moment.\n\nVotre avis nous aide beaucoup, et nous serons ravis de vous accueillir à nouveau.\n\nÀ bientôt,\nL'équipe",
-    sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite." },
+    sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite.",
+  },
 ] as const;
-export const findTemplate = (code: string | null | undefined) => CAMPAIGN_TEMPLATES.find((t) => t.code === code) ?? null;
+export const findTemplate = (code: string | null | undefined) =>
+  CAMPAIGN_TEMPLATES.find((t) => t.code === code) ?? null;
 
 /** Suggestions du jour : modèles dont le segment compte au moins un client d'accord, le plus grand public d'abord. */
 export function suggestCampaigns(counts: Readonly<Record<string, number>>) {
-  return CAMPAIGN_TEMPLATES.map((t) => ({ template: t, count: counts[t.segment] ?? 0 })).filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
+  return CAMPAIGN_TEMPLATES.map((t) => ({ template: t, count: counts[t.segment] ?? 0 }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count);
 }

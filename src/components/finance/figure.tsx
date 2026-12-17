@@ -1,4 +1,12 @@
-import { DATA_STATUS_LABEL, Money, figureChange, formatEUR, type DataStatus, type Figure, type Reliability } from "@/lib/finance";
+import {
+  DATA_STATUS_LABEL,
+  Money,
+  figureChange,
+  formatEUR,
+  type DataStatus,
+  type Figure,
+  type Reliability,
+} from "@/lib/finance";
 import { Badge } from "@/components/ui/primitives";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from "lucide-react";
 import { cn } from "@/components/ui/cn";
@@ -13,7 +21,12 @@ const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" 
   forecast: "neutral",
   missing: "danger",
 };
-const RELIABILITY_LABEL: Record<Reliability, string> = { high: "élevée", medium: "moyenne", low: "faible", none: "aucune" };
+const RELIABILITY_LABEL: Record<Reliability, string> = {
+  high: "élevée",
+  medium: "moyenne",
+  low: "faible",
+  none: "aucune",
+};
 
 export function StatusBadge({ status }: { status: DataStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{DATA_STATUS_LABEL[status]}</Badge>;
@@ -34,20 +47,59 @@ export function formatFigure(f: Figure): string {
   }
 }
 
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "jamais");
+const fmtDate = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })
+    : "jamais";
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
 
 /** Ligne « N-1 » ou « N-2 » : la même période un ou deux ans avant, avec l'évolution ; « Donnée manquante » si elle n'est pas connue. */
-function Compare({ label, figure, previous, lowerIsBetter, second = false, compact = false }: { label: string; figure: Figure; previous: Figure; lowerIsBetter: boolean; second?: boolean; compact?: boolean }) {
+function Compare({
+  label,
+  figure,
+  previous,
+  lowerIsBetter,
+  second = false,
+  compact = false,
+}: {
+  label: string;
+  figure: Figure;
+  previous: Figure;
+  lowerIsBetter: boolean;
+  second?: boolean;
+  compact?: boolean;
+}) {
   const c = figureChange(figure, previous);
   const good = lowerIsBetter ? "down" : "up";
   const attrs = second ? { "data-year-minus-2": "" } : { "data-last-year": "" };
-  const tone = c.direction === good ? "bg-success/12 text-success" : c.direction && c.direction !== "flat" ? "bg-danger/12 text-danger" : "bg-surface-3 text-muted";
+  const tone =
+    c.direction === good
+      ? "bg-success/12 text-success"
+      : c.direction && c.direction !== "flat"
+        ? "bg-danger/12 text-danger"
+        : "bg-surface-3 text-muted";
   const Arrow = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <p className={cn("num text-xs leading-5 text-muted [&>span]:ml-2", compact && "max-sm:text-xs max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit")} {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
+    <p
+      className={cn(
+        "num text-xs leading-5 text-muted [&>span]:ml-2",
+        compact && "max-sm:text-xs max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit",
+      )}
+      {...attrs}
+      title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}
+    >
       {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
-      {c.text && <span className={cn("num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold leading-4", tone)}><Arrow className="h-3 w-3" aria-hidden />{c.text}</span>}
+      {c.text && (
+        <span
+          className={cn(
+            "num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold leading-4",
+            tone,
+          )}
+        >
+          <Arrow className="h-3 w-3" aria-hidden />
+          {c.text}
+        </span>
+      )}
     </p>
   );
 }
@@ -57,41 +109,145 @@ function Compare({ label, figure, previous, lowerIsBetter, second = false, compa
  * `previous` : même période un an avant (N-1) ; `previous2` : deux ans avant (N-2, FIN-COMPARE-002) ;
  * `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert).
  */
-export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2", share, shareBase = "CA", compact = false }: { figure: Figure; share?: Figure | null; shareBase?: string;
+export function FigureCard({
+  figure,
+  emphasis = false,
+  previous,
+  previous2,
+  lowerIsBetter = false,
+  previousLabel = "N-1",
+  previous2Label = "N-2",
+  share,
+  shareBase = "CA",
+  compact = false,
+}: {
+  figure: Figure;
+  share?: Figure | null;
+  shareBase?: string;
   /** Téléphone : deux cartes par ligne (audit Finance F-20), chiffres plus petits sous 640 px. */
-  compact?: boolean; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
+  compact?: boolean;
+  emphasis?: boolean;
+  previous?: Figure;
+  previous2?: Figure;
+  lowerIsBetter?: boolean;
+  previousLabel?: string;
+  previous2Label?: string;
+}) {
   const negative = figure.value?.startsWith("-");
   return (
-    <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", compact && "max-sm:p-3", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
-      {emphasis && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]" />}
+    <article
+      className={cn(
+        "relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs",
+        compact && "max-sm:p-3",
+        emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border",
+      )}
+      data-figure={figure.key}
+    >
+      {emphasis && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]"
+        />
+      )}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-meta font-medium leading-snug text-muted">{figure.label}</h3>
-        {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
+        {figure.isDemo && (
+          <Badge tone="demo" title="Donnée de démonstration fictive">
+            DÉMO
+          </Badge>
+        )}
       </div>
-      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-lead leading-7 text-muted" : "text-h1 leading-none", compact && "max-sm:text-lg", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
+      <p
+        className={cn(
+          "num mt-2 font-bold tracking-[-0.035em]",
+          figure.value === null ? "text-lead leading-7 text-muted" : "text-h1 leading-none",
+          compact && "max-sm:text-lg",
+          figure.value === null ? "" : negative ? "text-danger" : "text-fg",
+        )}
+        data-value
+      >
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
-        {share && share.value !== null && <span className={cn("ml-2 align-middle text-meta font-semibold tracking-normal text-muted", compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-xs")} data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
+        {share && share.value !== null && (
+          <span
+            className={cn(
+              "ml-2 align-middle text-meta font-semibold tracking-normal text-muted",
+              compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-xs",
+            )}
+            data-share
+          >
+            {share.value.replace(".", ",")} % du {shareBase}
+          </span>
+        )}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
-          {previous && <Compare label={previousLabel} figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} compact={compact} />}
-          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} second compact={compact} />}
+          {previous && (
+            <Compare
+              label={previousLabel}
+              figure={figure}
+              previous={previous}
+              lowerIsBetter={lowerIsBetter}
+              compact={compact}
+            />
+          )}
+          {previous2 && (
+            <Compare
+              label={previous2Label}
+              figure={figure}
+              previous={previous2}
+              lowerIsBetter={lowerIsBetter}
+              second
+              compact={compact}
+            />
+          )}
         </div>
       )}
       {/* Visuel v0.445 (demande du porteur 14/12) : statut, fiabilité et avertissements dans « D'où vient ce chiffre ? », pas sur la carte. */}
       <div className="mt-auto pt-3">
         <details className="group border-t border-border pt-2.5 text-xs text-muted">
-          <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />D&apos;où vient ce chiffre ?</summary>
+          <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
+            D&apos;où vient ce chiffre ?
+          </summary>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
-            <dt className="font-semibold text-fg/80">Statut</dt><dd>{DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}</dd>
-            {figure.warnings.length > 0 && (<><dt className="font-semibold text-fg/80">À savoir</dt><dd><ul className="list-disc pl-4">{figure.warnings.map((w) => <li key={w}>{w}</li>)}</ul></dd></>)}
-            <dt className="font-semibold text-fg/80">Formule</dt><dd>{figure.formula}</dd>
-            <dt className="font-semibold text-fg/80">Sources</dt><dd>{figure.sources.join(" ; ")}</dd>
-            <dt className="font-semibold text-fg/80">Période</dt><dd>{fmtDay(figure.period.from)} → {fmtDay(figure.period.to)}</dd>
-            <dt className="font-semibold text-fg/80">Dernier import</dt><dd>{fmtDate(figure.lastSyncAt)}</dd>
-            <dt className="font-semibold text-fg/80">Calculé le</dt><dd>{fmtDate(figure.computedAt)}</dd>
-            <dt className="font-semibold text-fg/80">Validation</dt><dd>{figure.validation === "validated" ? "Validé" : figure.validation === "not_validated" ? "Non validé" : "Sans objet"}</dd>
-            <dt className="font-semibold text-fg/80">Justificatifs</dt><dd>{figure.evidence.length ? `${pluriel(figure.evidence.length, "pièce")}` : "aucun"}</dd>
+            <dt className="font-semibold text-fg/80">Statut</dt>
+            <dd>
+              {DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}
+            </dd>
+            {figure.warnings.length > 0 && (
+              <>
+                <dt className="font-semibold text-fg/80">À savoir</dt>
+                <dd>
+                  <ul className="list-disc pl-4">
+                    {figure.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+            <dt className="font-semibold text-fg/80">Formule</dt>
+            <dd>{figure.formula}</dd>
+            <dt className="font-semibold text-fg/80">Sources</dt>
+            <dd>{figure.sources.join(" ; ")}</dd>
+            <dt className="font-semibold text-fg/80">Période</dt>
+            <dd>
+              {fmtDay(figure.period.from)} → {fmtDay(figure.period.to)}
+            </dd>
+            <dt className="font-semibold text-fg/80">Dernier import</dt>
+            <dd>{fmtDate(figure.lastSyncAt)}</dd>
+            <dt className="font-semibold text-fg/80">Calculé le</dt>
+            <dd>{fmtDate(figure.computedAt)}</dd>
+            <dt className="font-semibold text-fg/80">Validation</dt>
+            <dd>
+              {figure.validation === "validated"
+                ? "Validé"
+                : figure.validation === "not_validated"
+                  ? "Non validé"
+                  : "Sans objet"}
+            </dd>
+            <dt className="font-semibold text-fg/80">Justificatifs</dt>
+            <dd>{figure.evidence.length ? `${pluriel(figure.evidence.length, "pièce")}` : "aucun"}</dd>
           </dl>
         </details>
       </div>
@@ -105,8 +261,21 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
     <article className="flex flex-col rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/50 p-5">
       <h3 className="text-meta font-medium text-muted">{label}</h3>
       <p className="mt-2 text-h1 font-bold leading-none text-muted">—</p>
-      <div className="mt-3"><StatusBadge status="missing" /></div>
-      <p className="mt-2 text-xs leading-snug text-muted">{reason}{href && <> · <a className="font-medium text-accent hover:underline" href={href}>Voir</a></>}</p>
+      <div className="mt-3">
+        <StatusBadge status="missing" />
+      </div>
+      <p className="mt-2 text-xs leading-snug text-muted">
+        {reason}
+        {href && (
+          <>
+            {" "}
+            ·{" "}
+            <a className="font-medium text-accent hover:underline" href={href}>
+              Voir
+            </a>
+          </>
+        )}
+      </p>
     </article>
   );
 }
@@ -114,6 +283,17 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
 /** Valeur d'une Figure en ligne (tableaux) : « Donnée manquante » si absente, formule et avertissements au survol. */
 export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?: string }) {
   const title = [figure.formula, ...figure.warnings].join(" · ");
-  if (figure.value === null) return <span className="text-xs text-muted" title={title} data-figure={figure.key}>Donnée manquante</span>;
-  return <span className="num" title={title} data-figure={figure.key}>{prefix}{formatFigure(figure)}<span className="ml-1 text-xs text-muted">estim.</span></span>;
+  if (figure.value === null)
+    return (
+      <span className="text-xs text-muted" title={title} data-figure={figure.key}>
+        Donnée manquante
+      </span>
+    );
+  return (
+    <span className="num" title={title} data-figure={figure.key}>
+      {prefix}
+      {formatFigure(figure)}
+      <span className="ml-1 text-xs text-muted">estim.</span>
+    </span>
+  );
 }

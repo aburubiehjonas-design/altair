@@ -37,14 +37,14 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 
 1. **Stabilité de surface** — 215 pages authentifiées ouvertes sans erreur ni 500 (TESTÉ, `crawl-part1.log` + `crawl.jsonl`). États de chargement squelette présents (TESTÉ, capture `owner_haccp.png` prise pendant le chargement ; `src/app/(app)/loading.tsx`).
 2. **Aucun module « non commencé » exposé** : aucun appel `ns(` dans `src/lib/modules/registry.ts` (LU), donc aucun bouton factice dans le menu.
-3. **Écran HACCP terrain très bon** : compte « Cuisine » → atterrit sur `/haccp` (TESTÉ, `role-cuisine-phone.png`), gros champs 56 px, signe +/− pour les négatifs, zones, saisie en 2 gestes ; hors plage → champ « Hors plage : que faites-vous ? » **obligatoire** avec liste d'actions (TESTÉ : relevé 14 °C refusé sans action, accepté avec, stocké `conform=false` + action, `scn-releve-nc-*.png`) ; un relevé ne se modifie pas, il s'annule avec motif (`src/lib/services/haccp.ts:4`).
+3. **Écran HACCP terrain très bon** : compte « Cuisine » → atterrit sur `/haccp` (TESTÉ, `role-cuisine-phone.png`), gros champs 56 px, signe +/− pour les négatifs, zones, saisie en 2 gestes ; hors plage → champ « Hors plage : que faites-vous ? » **obligatoire** avec liste d'actions (TESTÉ : relevé 14 °C refusé sans action, accepté avec, stocké `conform=false` + action, `scn-releve-nc-*.png`) ; un relevé ne se modifie pas, il s'annule avec motif (`src/lib/services/haccp/haccp.ts:4`).
 4. **File hors ligne HACCP fonctionnelle quand le navigateur se sait hors ligne** : relevé gardé en `localStorage` puis envoyé au retour du réseau, sans doublon (`client_ref`) et à l'heure de saisie (TESTÉ : « 1 relevé(s) saisi(s) hors ligne envoyé(s) », ligne `3.0 | client_ref` en base).
-5. **Panne bloquante → notification immédiate** aux responsables de l'établissement (TESTÉ : 3 notifications `panne_signalee` — direction, directeur, chef ; le gérant du Café, hors périmètre, non prévenu : filtrage correct ; `src/lib/services/maintenance.ts:154`).
+5. **Panne bloquante → notification immédiate** aux responsables de l'établissement (TESTÉ : 3 notifications `panne_signalee` — direction, directeur, chef ; le gérant du Café, hors périmètre, non prévenu : filtrage correct ; `src/lib/services/compliance/maintenance.ts:154`).
 6. **Contrôles HCR du planning** (48 h/semaine, 11 h de repos, 2 jours de repos, IDCC 1979 cité) affichés comme alertes d'aide (LU `src/lib/team/planning.ts:4-117` ; TESTÉ « 4 alerte(s) HCR » sur `rh_planning.png`).
 7. **Rapport de fermeture honnête** : journée en cours signalée « chiffres provisoires », ventes absentes = « Donnée manquante » avec explication Cashpad (TESTÉ, `owner_rapports_fermeture.png`) — conforme à la règle CLAUDE.md.
-8. **Centre d'alertes riche** (≈ 35 situations : HACCP, nettoyage, DLC, stock, écarts fournisseur, masse salariale, DPAE, registres, avis, tâches…) (LU `src/lib/services/alerts.ts` ; TESTÉ `owner_alertes.png`) et **automatisations** « SI situation ALORS prévenir » incluant retard, départ non pointé, heures sup (LU `src/lib/automations/rules.ts:19-46`).
+8. **Centre d'alertes riche** (≈ 35 situations : HACCP, nettoyage, DLC, stock, écarts fournisseur, masse salariale, DPAE, registres, avis, tâches…) (LU `src/lib/services/core/alerts.ts` ; TESTÉ `owner_alertes.png`) et **automatisations** « SI situation ALORS prévenir » incluant retard, départ non pointé, heures sup (LU `src/lib/automations/rules.ts:19-46`).
 9. **Accessibilité de base** : 0 violation critique/sérieuse sur 21 pages ordinateur (TESTÉ `a11y.log`) ; aucun débordement horizontal sur téléphone/tablette pour les 11 comptes (TESTÉ `roles.json`, `overflow: 0`).
-10. **Préparation de paie** sérieuse : heures validées > pointées > planifiées (signalé), tranches HCR, repas, absences, export CSV ; « ce n'est pas un bulletin » assumé (LU `src/lib/services/payroll.ts:1-5`, TESTÉ page `/pointeuse/paie` pour RH).
+10. **Préparation de paie** sérieuse : heures validées > pointées > planifiées (signalé), tranches HCR, repas, absences, export CSV ; « ce n'est pas un bulletin » assumé (LU `src/lib/services/team/payroll.ts:1-5`, TESTÉ page `/pointeuse/paie` pour RH).
 11. **Espace salarié et compte cuisine épurés** (12 et 9 entrées de menu, barre d'onglets dédiée) (TESTÉ `roles.log`).
 12. Étendue fonctionnelle rare pour un seul produit : HACCP complet (réceptions, huiles, T° produit, traçabilité lot, étiquettes, rappels RappelConso, nuisibles, dossier PDF scellé), RH (DPAE, entretiens, formations, recrutement, intégration), maintenance avec devis à valider, conformité (DUERP, registres, affichages), groupe multi-sociétés.
 
@@ -82,7 +82,7 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 ### MET-003 — Accident du travail / incident grave : aucune alerte, aucune notification
 - Gravité : 🟠 P1
 - Module : Service du jour › Incidents · Profils : directeur, DRH, président, serveur, commis
-- Description : `src/lib/services/incidents.ts` n'appelle ni `dispatchNotification` ni le centre d'alertes ; `alerts.ts` n'a aucune situation « incident ». Le seul garde-fou est un texte (`ACCIDENT_NOTICE`, `src/lib/ops/service.ts:208`).
+- Description : `src/lib/services/haccp/incidents.ts` n'appelle ni `dispatchNotification` ni le centre d'alertes ; `alerts.ts` n'a aucune situation « incident ». Le seul garde-fou est un texte (`ACCIDENT_NOTICE`, `src/lib/ops/service.ts:208`).
 - Reproduction (TESTÉ) : salarié → `/service/incidents` → Type « Accident ou blessure », Gravité « Grave », « Commis brûlé à la main (friteuse) » → enregistré (`incidents` : `accident|grave`) ; **0 notification** créée (requête `notifications` hors connexions = uniquement les pannes). La direction ne l'apprend qu'en ouvrant Service du jour › Incidents (`owner_service_incidents.png`).
 - Attendu : notification immédiate (push + e-mail) au responsable et à la RH pour « grave » et tout « accident » ; alerte tant que non clos ; champs témoins, lésion, soins, arrêt, rappel « déclaration à faire » (sans inventer de délai : renvoyer vers l'expert-comptable comme le texte actuel) ; lien vers la fiche salarié.
 - Impact : risque juridique et humain (déclaration tardive), aucune traçabilité de qui a été prévenu.
@@ -108,16 +108,16 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 
 ### MET-006 — Pas de parcours « absence imprévue → remplacement »
 - Gravité : 🟡 P2 · Directeur, manager, RH
-- Description : `setAbsence` remplace le shift (`src/lib/services/planning.ts:111-112`) mais aucune fonction ne propose de remplaçant (disponibles, même équipe, heures restantes avant 48 h, repos de 11 h). LU (grep « remplaç » : aucune occurrence fonctionnelle). Les shifts « à pourvoir » existent (`resolveShift`). Skello met en avant cette suggestion ([skello.io/activite/restauration](https://www.skello.io/activite/restauration)).
+- Description : `setAbsence` remplace le shift (`src/lib/services/team/planning.ts:111-112`) mais aucune fonction ne propose de remplaçant (disponibles, même équipe, heures restantes avant 48 h, repos de 11 h). LU (grep « remplaç » : aucune occurrence fonctionnelle). Les shifts « à pourvoir » existent (`resolveShift`). Skello met en avant cette suggestion ([skello.io/activite/restauration](https://www.skello.io/activite/restauration)).
 - Solution : bouton « Trouver un remplaçant » sur le shift libéré, réutilisant `checkEmployeeWeek`, puis message à la personne. Complexité M.
 
 ### MET-007 — Modifications concurrentes du planning : dernier qui enregistre gagne, sans avertissement
 - Gravité : 🟡 P2 · Manager + RH sur la même semaine
-- `updateShift` met à jour sans contrôle de version (`src/lib/services/planning.ts:88-99`) ; même constat probable pour les autres écrans d'édition (LU). Double saisie HACCP simultanée de deux personnes : 2 relevés enregistrés à 55 ms d'écart (TESTÉ `scenario2.cjs`) — acceptable métier mais gonfle le compteur « Aujourd'hui 2/2 ». Solution : `updatedAt` attendu dans le formulaire, refus « modifié entre-temps par X ». Complexité M.
+- `updateShift` met à jour sans contrôle de version (`src/lib/services/team/planning.ts:88-99`) ; même constat probable pour les autres écrans d'édition (LU). Double saisie HACCP simultanée de deux personnes : 2 relevés enregistrés à 55 ms d'écart (TESTÉ `scenario2.cjs`) — acceptable métier mais gonfle le compteur « Aujourd'hui 2/2 ». Solution : `updatedAt` attendu dans le formulaire, refus « modifié entre-temps par X ». Complexité M.
 
 ### MET-008 — Flash de mi-journée (CA 12 h, flash 16 h, affluence) impossible aujourd'hui
 - Gravité : 🟡 P2 (dépend de Cashpad, RDV 04/12)
-- Rapports programmés : veille / semaine / mois uniquement (`src/lib/services/reports.ts:298`), envoi 05:00–22:45 ; les ventes ne viennent que d'imports (pas de flux caisse). Le rapport de fermeture de la journée en cours affiche « Donnée manquante » (TESTÉ). À prévoir dès Cashpad : « flash à l'heure H » (CA, couverts, vs N-1 même heure). LU + TESTÉ.
+- Rapports programmés : veille / semaine / mois uniquement (`src/lib/services/steering/reports.ts:298`), envoi 05:00–22:45 ; les ventes ne viennent que d'imports (pas de flux caisse). Le rapport de fermeture de la journée en cours affiche « Donnée manquante » (TESTÉ). À prévoir dès Cashpad : « flash à l'heure H » (CA, couverts, vs N-1 même heure). LU + TESTÉ.
 
 ### MET-009 — Pas de briefing de service, pas de « rupture de plat » (86) vers la salle
 - Gravité : 🟡 P2 · Maître d'hôtel, chef de rang, serveur, chef
@@ -163,7 +163,7 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 
 ### MET-012 — Vue groupe : finance et avis seulement, rien d'opérationnel
 - Gravité : 🟡 P2 · Président, DG, directeur des opérations, qualité
-- `group-dashboard.ts` agrège résultat, avis, conformité, alertes (nombre) ; pas de taux de relevés HACCP faits, pannes bloquantes, incidents ouverts, effectif présent/absent, retards de pointage, heures vs budget par site (LU `src/lib/services/group-dashboard.ts:1-11`). Tableau à 10+ colonnes déjà en défilement horizontal à 1440 px avec 2 sites (TESTÉ `owner_groupe.png`, K-306). Pour 15 restaurants : SUPPOSÉ lisible en tableau, mais sans classement « sites à risque aujourd'hui ». Solution : onglet « Exploitation du jour » par site (feu tricolore). Complexité M.
+- `group-dashboard.ts` agrège résultat, avis, conformité, alertes (nombre) ; pas de taux de relevés HACCP faits, pannes bloquantes, incidents ouverts, effectif présent/absent, retards de pointage, heures vs budget par site (LU `src/lib/services/steering/group-dashboard.ts:1-11`). Tableau à 10+ colonnes déjà en défilement horizontal à 1440 px avec 2 sites (TESTÉ `owner_groupe.png`, K-306). Pour 15 restaurants : SUPPOSÉ lisible en tableau, mais sans classement « sites à risque aujourd'hui ». Solution : onglet « Exploitation du jour » par site (feu tricolore). Complexité M.
 
 ### MET-013 — Feuille de caisse / écart de caisse : pas d'alerte
 - Gravité : 🟢 P3 (dépend de Cashpad)

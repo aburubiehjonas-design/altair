@@ -16,7 +16,9 @@ describe("numéros WhatsApp", () => {
   it("liens gratuits wa.me", () => {
     expect(waChatUrl("33612345678")).toBe("https://wa.me/33612345678");
     expect(waShareUrl("Soirée jazz & menu")).toBe("https://wa.me/?text=Soir%C3%A9e%20jazz%20%26%20menu");
-    expect(announcement({ text: " Soirée jazz ", bookingUrl: "https://altair.paris/reserver/x" })).toBe("Soirée jazz\n\nRéserver : https://altair.paris/reserver/x");
+    expect(announcement({ text: " Soirée jazz ", bookingUrl: "https://altair.paris/reserver/x" })).toBe(
+      "Soirée jazz\n\nRéserver : https://altair.paris/reserver/x",
+    );
     expect(announcement({ text: "Soirée", bookingUrl: null })).toBe("Soirée");
   });
 });

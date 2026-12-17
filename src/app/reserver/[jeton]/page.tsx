@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
-import { publicBookingPage } from "@/lib/services/online-booking";
+import { publicBookingPage } from "@/lib/services/reservations/online-booking";
 import { isBookingPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
-import { publicJsonLd } from "@/lib/services/seo";
+import { publicJsonLd } from "@/lib/services/marketing/seo";
 import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-export default async function ReservePage({ params, searchParams }: { params: Promise<{ jeton: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ReservePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ jeton: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { jeton } = await params;
   const rawVia = (await searchParams).via;
   const via = isBookingPlacement(rawVia) ? rawVia : null;
@@ -24,24 +30,52 @@ export default async function ReservePage({ params, searchParams }: { params: Pr
   }
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      {ld && <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
+      {ld && (
+        <script
+          type="application/ld+json"
+          data-jsonld
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }}
+        />
+      )}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]"
+      />
       <div className="relative w-full max-w-md">
         {!info ? (
-          <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card" role="alert">La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.</div>
+          <div
+            className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card"
+            role="alert"
+          >
+            La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.
+          </div>
         ) : (
           <>
             <div className="mb-6 text-center">
               <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               {info.address && <p className="mt-1 text-sm text-muted">{info.address}</p>}
               <p className="mt-2 text-sm">Réserver une table</p>
-              {info.message && <p className="mt-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-sm">{info.message}</p>}
+              {info.message && (
+                <p className="mt-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-sm">{info.message}</p>
+              )}
             </div>
-            <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur"><PublicBooking token={jeton} info={info} via={via} /></div>
-            {info.groups && <p className="mt-4 text-center text-sm">Groupe, privatisation ou séminaire ? <Link href={`/reserver/${jeton}/groupe`} className="text-accent underline" data-group-link>Faites une demande</Link></p>}
+            <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur">
+              <PublicBooking token={jeton} info={info} via={via} />
+            </div>
+            {info.groups && (
+              <p className="mt-4 text-center text-sm">
+                Groupe, privatisation ou séminaire ?{" "}
+                <Link href={`/reserver/${jeton}/groupe`} className="text-accent underline" data-group-link>
+                  Faites une demande
+                </Link>
+              </p>
+            )}
           </>
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+          <AltairMark className="h-4 w-4" />
+          Réservation gérée avec ALTAIR
+        </p>
       </div>
     </main>
   );

@@ -1,10 +1,21 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { AlarmClock, CheckCircle2, ChevronRight, ClipboardCheck, HelpCircle, ListChecks, Sparkles, Thermometer, Truck, TriangleAlert } from "lucide-react";
+import {
+  AlarmClock,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  HelpCircle,
+  ListChecks,
+  Sparkles,
+  Thermometer,
+  Truck,
+  TriangleAlert,
+} from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
-import type { HaccpNow } from "@/lib/services/haccp-now";
+import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { markOpenTodayAction } from "./actions";
 import { NowCleaningButton } from "./offline-sync";
 
@@ -13,23 +24,63 @@ import { NowCleaningButton } from "./offline-sync";
  * maintenant en grand, avec son bouton, son « pourquoi » et quoi faire si ça ne va pas ; les suivantes en dessous.
  * Un poste de nettoyage se valide ici d'un geste ; un relevé, une liste ou une livraison ouvre directement son écran.
  */
-const ICON: Record<NowKind, LucideIcon> = { releve: Thermometer, nettoyage: Sparkles, liste: ListChecks, reception: Truck };
-const ACTION: Record<NowKind, string> = { releve: "Relever", nettoyage: "C'est fait", liste: "Remplir", reception: "Contrôler" };
+const ICON: Record<NowKind, LucideIcon> = {
+  releve: Thermometer,
+  nettoyage: Sparkles,
+  liste: ListChecks,
+  reception: Truck,
+};
+const ACTION: Record<NowKind, string> = {
+  releve: "Relever",
+  nettoyage: "C'est fait",
+  liste: "Remplir",
+  reception: "Contrôler",
+};
 const TONE: Record<NowState, { card: string; chip: string; text: string; label: string }> = {
-  en_retard: { card: "border-danger/45 bg-danger/[0.06]", chip: "bg-danger text-white", text: "text-danger", label: "En retard" },
-  maintenant: { card: "border-accent/40 bg-accent-soft", chip: "bg-accent text-white", text: "text-accent", label: "Maintenant" },
+  en_retard: {
+    card: "border-danger/45 bg-danger/[0.06]",
+    chip: "bg-danger text-white",
+    text: "text-danger",
+    label: "En retard",
+  },
+  maintenant: {
+    card: "border-accent/40 bg-accent-soft",
+    chip: "bg-accent text-white",
+    text: "text-accent",
+    label: "Maintenant",
+  },
   plus_tard: { card: "border-border bg-surface", chip: "bg-surface-3 text-fg", text: "text-muted", label: "Ensuite" },
 };
-const BIG = "inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 text-base font-semibold text-white shadow-accent touch-manipulation disabled:opacity-50 sm:w-auto";
+const BIG =
+  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 text-base font-semibold text-white shadow-accent touch-manipulation disabled:opacity-50 sm:w-auto";
 
-export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; establishmentId: string; canRecord: boolean }) {
+export function NowCard({
+  now,
+  establishmentId,
+  canRecord,
+}: {
+  now: HaccpNow;
+  establishmentId: string;
+  canRecord: boolean;
+}) {
   if (!now.open) {
     return (
-      <section aria-label="À faire maintenant" data-now-card="ferme" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
+      <section
+        aria-label="À faire maintenant"
+        data-now-card="ferme"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs"
+      >
         <p className="font-semibold">Fermé aujourd&apos;hui</p>
         {/* H-06 : le planning ou les jours de fermeture disent fermé, mais on travaille : un geste rouvre la journée. */}
-        {canRecord && <ActionForm action={markOpenTodayAction} submit="On est ouvert" pending="…" hidden={{ establishmentId }}
-          buttonClass="inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong touch-manipulation" />}
+        {canRecord && (
+          <ActionForm
+            action={markOpenTodayAction}
+            submit="On est ouvert"
+            pending="…"
+            hidden={{ establishmentId }}
+            buttonClass="inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong touch-manipulation"
+          />
+        )}
       </section>
     );
   }
@@ -39,21 +90,35 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
   if (!first || first.state === "plus_tard") {
     return (
       <section aria-label="À faire maintenant" data-now-card="rien" className="space-y-3">
-        <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-green-700 bg-green-700/[0.07] px-6 py-8 text-center shadow-xs sm:py-10" data-all-done>
+        <div
+          className="flex flex-col items-center gap-2 rounded-3xl border-2 border-green-700 bg-green-700/[0.07] px-6 py-8 text-center shadow-xs sm:py-10"
+          data-all-done
+        >
           <CheckCircle2 className="h-14 w-14 text-green-700" aria-hidden />
           {/* « Tout est fait » seulement quand plus rien n'est attendu aujourd'hui (sinon les tuiles du dessous le contrediraient). */}
-          <p className="text-2xl font-bold text-green-800 sm:text-3xl">{first ? "Rien à faire maintenant" : "Tout est fait"}</p>
+          <p className="text-2xl font-bold text-green-800 sm:text-3xl">
+            {first ? "Rien à faire maintenant" : "Tout est fait"}
+          </p>
           {first ? (
-            <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg"><AlarmClock className="h-5 w-5 text-muted" aria-hidden />Prochaine : {first.title}{first.dueBy ? ` à ${first.dueBy.replace(":", " h ")}` : ""}</p>
+            <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg">
+              <AlarmClock className="h-5 w-5 text-muted" aria-hidden />
+              Prochaine : {first.title}
+              {first.dueBy ? ` à ${first.dueBy.replace(":", " h ")}` : ""}
+            </p>
           ) : (
-            <p className="text-sm text-muted">{now.doneToday > 0 ? `${now.doneToday} enregistrement${now.doneToday > 1 ? "s" : ""} aujourd'hui. ` : ""}Plus rien à faire aujourd&apos;hui.</p>
+            <p className="text-sm text-muted">
+              {now.doneToday > 0 ? `${now.doneToday} enregistrement${now.doneToday > 1 ? "s" : ""} aujourd'hui. ` : ""}
+              Plus rien à faire aujourd&apos;hui.
+            </p>
           )}
         </div>
         {first && (
           <div className="rounded-2xl border border-border bg-surface shadow-xs" data-now-next>
             <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Plus tard</p>
             <ul className="divide-y divide-border/60">
-              {[first, ...rest].slice(0, 4).map((t) => <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />)}
+              {[first, ...rest].slice(0, 4).map((t) => (
+                <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />
+              ))}
             </ul>
             {rest.length > 3 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 3} plus tard</p>}
           </div>
@@ -66,31 +131,64 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
   return (
     <section aria-label="À faire maintenant" data-now-card={first.state} className="space-y-3">
       {now.late > 0 && (
-        <p role="alert" data-late-banner className="flex items-center gap-2 rounded-2xl bg-danger px-4 py-3 text-sm font-semibold text-white shadow-xs sm:text-base">
+        <p
+          role="alert"
+          data-late-banner
+          className="flex items-center gap-2 rounded-2xl bg-danger px-4 py-3 text-sm font-semibold text-white shadow-xs sm:text-base"
+        >
           <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden />
           {now.late === 1 ? "1 tâche en retard" : `${now.late} tâches en retard`}
         </p>
       )}
       <div className={cn("rounded-2xl border p-4 shadow-xs sm:p-5", tone.card)}>
         <div className="flex items-start gap-4">
-          <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14", tone.chip)}><Icon className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden /></span>
+          <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14", tone.chip)}>
+            <Icon className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden />
+          </span>
           <div className="min-w-0 flex-1">
             <p className={cn("text-xs font-semibold uppercase tracking-[0.18em]", tone.text)}>{tone.label}</p>
             <h2 className="mt-1 text-xl font-semibold leading-snug sm:text-2xl">{first.title}</h2>
             {first.detail && <p className="mt-1 text-sm text-muted">{first.detail}</p>}
-            <p className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold", tone.text)}><AlarmClock className="h-4 w-4" aria-hidden />{dueLabel(first, now.nowHHMM)}</p>
+            <p className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold", tone.text)}>
+              <AlarmClock className="h-4 w-4" aria-hidden />
+              {dueLabel(first, now.nowHHMM)}
+            </p>
           </div>
         </div>
         <div className="mt-4">
           {first.kind === "nettoyage" && first.cleaningTaskId && canRecord ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-              <NowCleaningButton establishmentId={establishmentId} taskId={first.cleaningTaskId} label={<><ClipboardCheck className="h-5 w-5" aria-hidden />{ACTION.nettoyage}</>}
-                className={cn(BIG, first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong")} />
-              <Link href={first.href} className="inline-flex h-14 items-center justify-center rounded-2xl border border-border bg-surface px-5 text-sm font-semibold shadow-xs hover:bg-surface-2 touch-manipulation">Photo</Link>
+              <NowCleaningButton
+                establishmentId={establishmentId}
+                taskId={first.cleaningTaskId}
+                label={
+                  <>
+                    <ClipboardCheck className="h-5 w-5" aria-hidden />
+                    {ACTION.nettoyage}
+                  </>
+                }
+                className={cn(
+                  BIG,
+                  first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong",
+                )}
+              />
+              <Link
+                href={first.href}
+                className="inline-flex h-14 items-center justify-center rounded-2xl border border-border bg-surface px-5 text-sm font-semibold shadow-xs hover:bg-surface-2 touch-manipulation"
+              >
+                Photo
+              </Link>
             </div>
           ) : canRecord ? (
-            <Link href={first.href} className={cn(BIG, first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong")}>
-              {ACTION[first.kind]}<ChevronRight className="h-5 w-5" aria-hidden />
+            <Link
+              href={first.href}
+              className={cn(
+                BIG,
+                first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong",
+              )}
+            >
+              {ACTION[first.kind]}
+              <ChevronRight className="h-5 w-5" aria-hidden />
             </Link>
           ) : null}
         </div>
@@ -100,7 +198,9 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
         <div className="rounded-2xl border border-border bg-surface shadow-xs" data-now-next>
           <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Ensuite</p>
           <ul className="divide-y divide-border/60">
-            {rest.slice(0, 4).map((t) => <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />)}
+            {rest.slice(0, 4).map((t) => (
+              <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />
+            ))}
           </ul>
           {rest.length > 4 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 4} plus tard</p>}
         </div>
@@ -114,7 +214,11 @@ function NextRow({ t, nowHHMM }: { t: NowTask; nowHHMM: string }) {
   const tone = TONE[t.state];
   return (
     <li>
-      <Link href={t.href} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-surface-2 touch-manipulation" data-now-task={t.state}>
+      <Link
+        href={t.href}
+        className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-surface-2 touch-manipulation"
+        data-now-task={t.state}
+      >
         <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{t.title}</span>
@@ -131,12 +235,22 @@ function Why({ task }: { task: NowTask }) {
   return (
     <div className="mt-4 grid gap-2 sm:grid-cols-2">
       <details className="rounded-xl border border-border bg-surface px-3 py-2 text-sm">
-        <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold"><HelpCircle className="h-4 w-4 text-accent" aria-hidden />Pourquoi ?</summary>
+        <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold">
+          <HelpCircle className="h-4 w-4 text-accent" aria-hidden />
+          Pourquoi ?
+        </summary>
         <p className="pb-2 text-muted">{task.why.why}</p>
       </details>
       <details className="rounded-xl border border-border bg-surface px-3 py-2 text-sm">
-        <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold"><TriangleAlert className="h-4 w-4 text-warning" aria-hidden />{task.why.ifWrong.label}</summary>
-        <ol className="list-decimal space-y-1 pb-2 pl-5 text-muted">{task.why.ifWrong.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold">
+          <TriangleAlert className="h-4 w-4 text-warning" aria-hidden />
+          {task.why.ifWrong.label}
+        </summary>
+        <ol className="list-decimal space-y-1 pb-2 pl-5 text-muted">
+          {task.why.ifWrong.steps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
       </details>
     </div>
   );

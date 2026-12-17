@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { CUTOUT_SIZE, cutoutAvailable, keptShare, maskToAlpha, plausibleCutout, removeBackground, toInputTensor } from "@/lib/images/cutout";
+import {
+  CUTOUT_SIZE,
+  cutoutAvailable,
+  keptShare,
+  maskToAlpha,
+  plausibleCutout,
+  removeBackground,
+  toInputTensor,
+} from "@/lib/images/cutout";
 
 describe("détourage des photos de produits (v0.239)", () => {
   it("masque → transparence : normalisé, bords faibles transparents, certitudes opaques", () => {
@@ -23,18 +31,33 @@ describe("détourage des photos de produits (v0.239)", () => {
   it("retire le fond d'une vraie photo : coins transparents, produit gardé, recadré", async () => {
     expect(cutoutAvailable()).toBe(true); // modèle téléchargé par scripts/fetch-cutout-model.mjs (CI : étape dédiée)
     // Photo de test dessinée ici : un fruit rond sur une table rayée.
-    const W = 480, H = 360, c = createCanvas(W, H), x = c.getContext("2d");
-    x.fillStyle = "#8a6a4a"; x.fillRect(0, 0, W, H);
-    x.strokeStyle = "#6b4f35"; x.lineWidth = 10;
-    for (let i = -H; i < W; i += 40) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); }
+    const W = 480,
+      H = 360,
+      c = createCanvas(W, H),
+      x = c.getContext("2d");
+    x.fillStyle = "#8a6a4a";
+    x.fillRect(0, 0, W, H);
+    x.strokeStyle = "#6b4f35";
+    x.lineWidth = 10;
+    for (let i = -H; i < W; i += 40) {
+      x.beginPath();
+      x.moveTo(i, 0);
+      x.lineTo(i + H, H);
+      x.stroke();
+    }
     const g = x.createRadialGradient(220, 160, 20, 240, 180, 110);
-    g.addColorStop(0, "#ffb347"); g.addColorStop(1, "#e2561a");
-    x.fillStyle = g; x.beginPath(); x.arc(240, 180, 110, 0, Math.PI * 2); x.fill();
+    g.addColorStop(0, "#ffb347");
+    g.addColorStop(1, "#e2561a");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(240, 180, 110, 0, Math.PI * 2);
+    x.fill();
     const out = await removeBackground(new Uint8Array(await c.encode("jpeg")));
     expect(out).not.toBeNull();
     const img = await loadImage(Buffer.from(out!));
     expect(img.width).toBeLessThan(W); // recadré sur le fruit
-    const o = createCanvas(img.width, img.height), ox = o.getContext("2d");
+    const o = createCanvas(img.width, img.height),
+      ox = o.getContext("2d");
     ox.drawImage(img, 0, 0);
     const d = ox.getImageData(0, 0, img.width, img.height).data;
     expect(d[3]).toBe(0); // coin transparent

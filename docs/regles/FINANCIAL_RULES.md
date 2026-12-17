@@ -155,20 +155,20 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
-## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/products.ts`)
+## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/products.ts`)
 - Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (0 si le produit n'y a pas été compté) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
 - Prix retenu : dernière facture de l'établissement à la date ; à défaut, prix catalogue de la fiche produit (daté de sa saisie) ; sinon « Donnée manquante ». Ce prix sert aussi aux inventaires et aux fiches techniques.
 - Perte : quantité convertie dans l'unité de stock (4 décimales), valeur = quantité × prix retenu à la date de la perte, arrondie au centime. Une perte n'est pas une charge supplémentaire (l'achat est déjà compté) : c'est une information de gestion.
 - Quantité à commander = max(stock cible − stock, 0).
 - Depuis v0.84, un **stock théorique** (ventes × fiches) s'affiche à côté, comme un chiffre séparé : il ne modifie ni cette quantité, ni l'état, ni la quantité à commander, ni la valeur (§17, FIN-STOCK-005, K-118).
 
-## 12. Commandes et réceptions (FIN-PURCH-002, `src/lib/finance/purchase.ts`, `src/lib/services/orders.ts`)
+## 12. Commandes et réceptions (FIN-PURCH-002, `src/lib/finance/purchase.ts`, `src/lib/services/purchasing/orders.ts`)
 - Ligne de commande = quantité (en unité de stock) × prix HT, arrondie au centime. Avec un conditionnement : quantité = colis × contenance ; colis proposés = ⌈(cible − stock − en cours de livraison) ÷ contenance⌉.
 - Frais de port : fixes ; ou pourcentage du total des lignes arrondi au centime ; ou paliers (le palier dont le seuil est le plus haut atteint, seuil inclus ; seuils strictement croissants). Le minimum de commande est comparé au total des lignes, hors frais.
 - Réception : montant livré = Σ quantité reçue × prix reçu, arrondi au centime. Les quantités reçues entrent dans le stock à la date de réception ; la facture liée à la commande ne les recompte pas (seules ses lignes servent à la comptabilité d'achat).
 - Prix retenu : la réception remplace la facture si elle est plus récente.
 
-## 13. Demandes d'avoir (FIN-PURCH-003, `src/lib/services/credit-requests.ts`)
+## 13. Demandes d'avoir (FIN-PURCH-003, `src/lib/services/finance/credit-requests.ts`)
 - Ligne = quantité × prix unitaire HT, arrondie au centime ; total = somme des lignes. Écarts proposés depuis une réception (contrôle FIN-PURCH-007 depuis v0.85) : erreur de quantité = (facturé − reçu) au prix facturé, si hors tolérance ; manquant = max(0, commandé − max(reçu, facturé)) × prix commandé, seulement si l'écart de réception sort de la tolérance (jamais deux fois la même quantité ; une ligne conforme ne propose rien) ; erreur de prix = reçu × (prix livré − prix commandé), si positif.
 - Une demande n'est ni un achat ni un avoir : elle n'entre ni dans les achats ni dans le résultat estimé. Seul l'avoir saisi (pièce du fournisseur) réduit les achats ; l'écart obtenu = avoir HT − demandé HT.
 - Stock : une demande ne le modifie pas, sauf option « retirer du stock » (perte « retour fournisseur », valorisée au dernier prix connu à la date de la demande). Un avoir lié à une livraison réceptionnée ne modifie pas le stock (la réception porte les quantités) ; un avoir sans réception diminue le stock de ses quantités.
@@ -179,7 +179,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Part d'une ligne = coût de la ligne ÷ coût total × 100, arrondi à 0,1.
 - Prix conseillé HT = coût par portion ÷ (1 − marge minimum) ; TTC = HT × (1 + TVA), arrondi aux 10 centimes supérieurs. Marge minimum par défaut : 70 %.
 
-## 15. Valorisation du stock et mercuriales (FIN-STOCK-003, `src/lib/finance/valuation.ts`, `src/lib/services/price-import.ts`)
+## 15. Valorisation du stock et mercuriales (FIN-STOCK-003, `src/lib/finance/valuation.ts`, `src/lib/services/purchasing/price-import.ts`)
 - Méthode choisie par l'organisation (dernier prix par défaut). Stock de départ = dernier inventaire validé (quantité et coût unitaire figé) ; entrées = réceptions (prix livré) et factures hors commande datées après lui, jusqu'à la date ; les avoirs ne sont pas des entrées.
 - Dernier prix : quantité × dernier prix d'achat connu à la date.
 - CUMP : coût = (Qd × Cd + Σ q × p) ÷ (Qd + Σ q) ; sans entrée valorisable, le dernier prix. Valeur = quantité × coût, arrondie au centime.
@@ -188,7 +188,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Estimation de gestion : la valeur comptable du stock reste celle de Pennylane.
 - Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Hausse signalée au-delà du seuil réglé (v0.85, FIN-PURCH-004 : défaut du cahier des charges 5 %, strictement supérieur ; l'ancien seuil fixe de +20 % est supprimé). L'application crée ou met à jour l'offre du fournisseur (FIN-PURCH-006). Le coût des fiches techniques et la détection des hausses retiennent un prix catalogue daté du jour du dernier achat ou plus récent ; la valorisation du stock reste aux prix payés.
 
-## 16. Masse salariale chargée estimée (v0.82, `src/lib/finance/payroll-cost.ts`, `src/lib/team/day-hours.ts`, `src/lib/services/payroll-cost.ts`)
+## 16. Masse salariale chargée estimée (v0.82, `src/lib/finance/payroll-cost.ts`, `src/lib/team/day-hours.ts`, `src/lib/services/team/payroll-cost.ts`)
 Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane. Statut toujours `estimated`.
 
 ### FIN-PAYROLL-001 — heures et taux
@@ -379,7 +379,7 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 - **Date après les inventaires validés (v0.99, K-123)** : refus si la date du transfert est le jour ou avant le dernier inventaire validé de l'établissement de départ **ou** d'arrivée (un mouvement daté du jour d'un inventaire est absorbé par son comptage, FIN-STOCK-002) ; message : date de l'inventaire et première date possible (lendemain). Contrôle refait dans la transaction d'enregistrement. L'annulation reste possible (chemin de correction) ; les pertes et les annulations datées avant un inventaire ne sont pas bloquées (K-172).
 - Un établissement concerné par un transfert ne peut pas être supprimé.
 
-## 19. Rapport de fermeture (v0.89, `src/lib/reports/closing.ts`, `src/lib/services/closing-report.ts`)
+## 19. Rapport de fermeture (v0.89, `src/lib/reports/closing.ts`, `src/lib/services/finance/closing-report.ts`)
 Une journée (jour civil de Paris), un établissement. Chaque valeur reste la Figure du moteur du module (ventes FIN-SALES, résultat estimé §7, masse salariale FIN-PAYROLL, stock FIN-STOCK, écart théorique FIN-STOCK-005) : aucun chiffre recalculé à part. Une donnée absente reste « Donnée manquante » avec son motif ; les ventes viennent seulement des fichiers de caisse importés (Cashpad n'est pas connecté, jamais appelé) ; ce sont des estimations, jamais un résultat comptable (Pennylane).
 
 ### FIN-CLOSE-001 — comparaisons
@@ -396,7 +396,7 @@ Une journée (jour civil de Paris), un établissement. Chaque valeur reste la Fi
 - Le rapport ne calcule pas de résultat opérationnel du jour : des charges mensuelles proratisées à la journée seraient trompeuses. Seuls les ventes, la masse salariale chargée estimée et le labor cost du jour sont montrés (droit « finance.view »).
 - Montants en euros (ventes, valeur des pertes, écart inexpliqué, masse salariale) seulement avec « finance.view » ; sans ce droit, l'écart inexpliqué est donné en nombre de produits.
 
-## 20. Prévisions et simulateur (v0.97, `src/lib/finance/forecast.ts`, `src/lib/services/forecast.ts`)
+## 20. Prévisions et simulateur (v0.97, `src/lib/finance/forecast.ts`, `src/lib/services/finance/forecast.ts`)
 Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée prévisionnelle » (ou « Donnée manquante »), fiabilité au plus moyenne, jamais un résultat réalisé ni comptable (Pennylane fait foi). Calculs en Decimal, arrondi au centime à la fin.
 
 ### FIN-FORECAST-001 — CA HT prévu d'un jour
@@ -459,7 +459,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 ### FIN-SUBS-003 — alertes
 - Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
 
-## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
+## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/finance/profit.ts`)
 Estimations de gestion : hors charges financières et éléments exceptionnels, dotations aux amortissements estimées depuis le registre des immobilisations comprises (FIN-008) ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
 
 ### FIN-PROFIT-001 — bénéfice avant impôt d'une tranche
@@ -490,7 +490,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
-## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
+## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/finance/pennylane-categories.ts`)
 
 ### FIN-PENNY-001 — correspondance
 - Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
@@ -512,7 +512,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
 
-## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/reporting.ts`)
+## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/steering/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.
 - Sa pièce d'achat sort des charges du jour, sur toutes les périodes : facture ALTAIR ou pièce Pennylane liée à l'inscription ou plus tard dans le registre (lien choisi par l'utilisateur, enregistré et tracé au journal), et la jumelle exacte de cette pièce de l'autre côté. Pièce Pennylane qui récapitule plusieurs factures ALTAIR (« même pièce » confirmé) : ces factures ne sortent que si leur total HT égale au centime le coût des biens liés (acompte et solde) ; un relevé mixte (bien et marchandises) ne retire rien et est signalé par son nom. Rien n'est rapproché d'office : ni charge de même montant, ni jumelle « à confirmer » (signalée tant que « même pièce » n'est pas confirmé).
 - Un bien sans pièce liée est amorti quand même (le registre fait foi) ; le résultat avertit que sa facture, si elle est aussi en charge, est comptée deux fois, et renvoie au lien dans le registre. Une charge saisie à la main se corrige dans Finance › Charges.

@@ -2,14 +2,29 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { acceptInvite } from "@/lib/services/employee-space";
-import { loadAccessContext } from "@/lib/services/access";
-import { inviteMember } from "@/lib/services/members";
+import { acceptInvite } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { inviteMember } from "@/lib/services/account/members";
 import {
-  NotificationError, deliverPendingPush, dispatchNotification, getPreferences, listDeliveries, listTemplates, pushKeys, removePushSubscription, resetTemplate,
-  saveNativePushSubscription, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, purgeOldDeliveries, membersWith,
-} from "@/lib/services/notification-center";
-import { notify } from "@/lib/services/feedback";
+  NotificationError,
+  deliverPendingPush,
+  dispatchNotification,
+  getPreferences,
+  listDeliveries,
+  listTemplates,
+  pushKeys,
+  removePushSubscription,
+  resetTemplate,
+  saveNativePushSubscription,
+  savePushSubscription,
+  saveTemplate,
+  sendTestNotification,
+  setNotificationPhone,
+  setPreference,
+  purgeOldDeliveries,
+  membersWith,
+} from "@/lib/services/core/notification-center";
+import { notify } from "@/lib/services/core/feedback";
 import { sentPushLog } from "@/lib/notify/push";
 import { sentNativeLog } from "@/lib/notify/native-push";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -20,73 +35,142 @@ let B: Awaited<ReturnType<typeof makeTenant>>;
 let staff: AccessContext;
 const META = { ip: "203.0.113.61", userAgent: "vitest" };
 const D = schema.notificationDeliveries;
-const sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/abc${n}`, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) }, label: "Chrome sur Android" });
-const connectMail = (organizationId: string) => db.insert(schema.integrationConnections).values({ organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-  publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" } });
+const sub = (n: number) => ({
+  endpoint: `https://fcm.googleapis.com/fcm/send/abc${n}`,
+  keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) },
+  label: "Chrome sur Android",
+});
+const connectMail = (organizationId: string) =>
+  db.insert(schema.integrationConnections).values({
+    organizationId,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" },
+  });
 
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Notif");
   B = await makeTenant("Autre");
-  const r = await inviteMember(A.ctx, { name: "Sam Serveur", email: "sam.notif@test.local", role: "staff", allEstablishments: true });
+  const r = await inviteMember(A.ctx, {
+    name: "Sam Serveur",
+    email: "sam.notif@test.local",
+    role: "staff",
+    allEstablishments: true,
+  });
   staff = (await loadAccessContext((await acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).userId, A.org.id))!;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("centre de notifications", () => {
   it("cloche par défaut ; e-mail « indisponible » sans boîte Gmail ; historique sans texte complet", async () => {
-    const r = await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Planning publié : semaine du 07/12", body: "35 h prévues.", href: "/moi" });
+    const r = await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "planning",
+      title: "Planning publié : semaine du 07/12",
+      body: "35 h prévues.",
+      href: "/moi",
+    });
     expect(r).toEqual({ inApp: 1, email: 0, push: 0, sms: 0 });
     const h = await listDeliveries(staff);
-    expect(h.map((x) => [x.channel, x.status]).sort()).toEqual([["email", "indisponible"], ["in_app", "envoye"]]);
+    expect(h.map((x) => [x.channel, x.status]).sort()).toEqual([
+      ["email", "indisponible"],
+      ["in_app", "envoye"],
+    ]);
     expect(h[0]!.title).toBe("Planning publié : semaine du 07/12");
   });
 
   it("ignore les identifiants hors de l'organisation (isolation)", async () => {
     const r = await dispatchNotification(db, A.org.id, [B.userId], { category: "planning", title: "Fuite ?" });
     expect(r.inApp).toBe(0);
-    expect(await db.select().from(schema.notifications).where(eq(schema.notifications.userId, B.userId))).toHaveLength(0);
+    expect(await db.select().from(schema.notifications).where(eq(schema.notifications.userId, B.userId))).toHaveLength(
+      0,
+    );
   });
 
   it("préférences : e-mail coupé par la personne, refus des canaux non réglables", async () => {
     await connectMail(A.org.id);
     await setPreference(staff, { category: "planning", channel: "email", enabled: false });
-    const r = await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Planning modifié" });
+    const r = await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "planning",
+      title: "Planning modifié",
+    });
     expect(r.email).toBe(0);
-    await expect(setPreference(staff, { category: "rapports", channel: "email", enabled: true })).rejects.toThrow(NotificationError);
-    await expect(setPreference(staff, { category: "systeme", channel: "in_app", enabled: false })).rejects.toThrow(NotificationError);
-    await expect(setPreference(staff, { category: "nimporte", channel: "push", enabled: true })).rejects.toThrow(NotificationError);
+    await expect(setPreference(staff, { category: "rapports", channel: "email", enabled: true })).rejects.toThrow(
+      NotificationError,
+    );
+    await expect(setPreference(staff, { category: "systeme", channel: "in_app", enabled: false })).rejects.toThrow(
+      NotificationError,
+    );
+    await expect(setPreference(staff, { category: "nimporte", channel: "push", enabled: true })).rejects.toThrow(
+      NotificationError,
+    );
     const p = await getPreferences(staff);
-    expect(p.categories.find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!.enabled).toBe(false);
+    expect(p.categories.find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!.enabled).toBe(
+      false,
+    );
     expect(p.mailActive).toBe(true);
     await setPreference(staff, { category: "planning", channel: "email", enabled: true });
   });
 
   it("e-mail : modèle par défaut, contenu du module, puis modèle de l'organisation qui l'emporte", async () => {
-    await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Titre A", body: "Détail", href: "/moi",
-      email: ({ firstName, link }) => ({ subject: `Pour ${firstName}`, text: `Lien ${link}` }) });
-    let [m] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, "sam.notif@test.local")).orderBy(schema.emailOutbox.createdAt);
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "planning",
+      title: "Titre A",
+      body: "Détail",
+      href: "/moi",
+      email: ({ firstName, link }) => ({ subject: `Pour ${firstName}`, text: `Lien ${link}` }),
+    });
+    let [m] = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.toEmail, "sam.notif@test.local"))
+      .orderBy(schema.emailOutbox.createdAt);
     expect(m!.subject).toBe("Pour Sam");
     expect(m!.text).toBe("Lien https://altair.example/moi");
-    await expect(saveTemplate(staff, { category: "planning", channel: "email", subject: "x", body: "y" })).rejects.toThrow(PermissionDeniedError);
-    await expect(saveTemplate(A.ctx, { category: "planning", channel: "email", subject: "{{titre}}", body: "{{secret}}" })).rejects.toThrow(/Variable inconnue/);
-    await saveTemplate(A.ctx, { category: "planning", channel: "email", subject: "[{{organisation}}] {{titre}}", body: "Salut {{prenom}} : {{message}} {{lien}}" });
+    await expect(
+      saveTemplate(staff, { category: "planning", channel: "email", subject: "x", body: "y" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      saveTemplate(A.ctx, { category: "planning", channel: "email", subject: "{{titre}}", body: "{{secret}}" }),
+    ).rejects.toThrow(/Variable inconnue/);
+    await saveTemplate(A.ctx, {
+      category: "planning",
+      channel: "email",
+      subject: "[{{organisation}}] {{titre}}",
+      body: "Salut {{prenom}} : {{message}} {{lien}}",
+    });
     await db.delete(schema.emailOutbox);
-    await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Titre B", body: "Détail B", href: "/moi", email: () => ({ subject: "ignoré", text: "ignoré" }) });
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "planning",
+      title: "Titre B",
+      body: "Détail B",
+      href: "/moi",
+      email: () => ({ subject: "ignoré", text: "ignoré" }),
+    });
     [m] = await db.select().from(schema.emailOutbox);
     expect(m!.subject).toBe("[Notif] Titre B");
     expect(m!.text).toBe("Salut Sam : Détail B https://altair.example/moi");
     const t = await listTemplates(A.ctx);
     expect(t.find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!.custom).toBe(true);
     await resetTemplate(A.ctx, "planning", "email");
-    expect((await listTemplates(A.ctx)).find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!.custom).toBe(false);
+    expect(
+      (await listTemplates(A.ctx)).find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!
+        .custom,
+    ).toBe(false);
     const h = await listDeliveries(staff, { channel: "email" });
     expect(h[0]!.status).toBe("en_attente");
   });
 
   it("push : appareil enregistré, envoi après coup (transport simulé), appareil désinscrit supprimé", async () => {
-    await expect(savePushSubscription(staff, { ...sub(0), endpoint: "https://127.0.0.1/x" })).rejects.toThrow(NotificationError);
-    await expect(savePushSubscription(staff, { ...sub(0), endpoint: "http://fcm.googleapis.com/x" })).rejects.toThrow(NotificationError);
+    await expect(savePushSubscription(staff, { ...sub(0), endpoint: "https://127.0.0.1/x" })).rejects.toThrow(
+      NotificationError,
+    );
+    await expect(savePushSubscription(staff, { ...sub(0), endpoint: "http://fcm.googleapis.com/x" })).rejects.toThrow(
+      NotificationError,
+    );
     const id = await savePushSubscription(staff, sub(1));
     await savePushSubscription(staff, sub(2));
     const keys = await pushKeys();
@@ -94,13 +178,24 @@ describe("centre de notifications", () => {
     const [ps] = await db.select().from(schema.platformSettings);
     expect(ps!.vapidPrivateEnc).not.toContain(keys!.privateKey);
     expect((await pushKeys())!.publicKey).toBe(keys!.publicKey);
-    const r = await dispatchNotification(db, A.org.id, [staff.userId], { category: "absences", title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil" });
+    const r = await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "absences",
+      title: "Absence acceptée",
+      body: "Le 12/12",
+      href: "/moi/profil",
+    });
     expect(r.push).toBe(2);
     sentPushLog.length = 0;
     const out = await deliverPendingPush();
     expect(out).toEqual({ sent: 2, failed: 0 });
-    expect(sentPushLog.map((x) => x.payload)).toEqual([{ title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" }, { title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" }]);
-    const rows = await db.select().from(D).where(and(eq(D.channel, "push"), eq(D.userId, staff.userId)));
+    expect(sentPushLog.map((x) => x.payload)).toEqual([
+      { title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" },
+      { title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" },
+    ]);
+    const rows = await db
+      .select()
+      .from(D)
+      .where(and(eq(D.channel, "push"), eq(D.userId, staff.userId)));
     expect(rows.every((x) => x.status === "envoye" && x.payload === null)).toBe(true);
     expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
     // Un autre membre ne peut pas retirer l'appareil de Sam.
@@ -116,21 +211,46 @@ describe("centre de notifications", () => {
   it("push des applications des stores : jeton Android et iPhone, envoi simulé, un appareil partagé suit la personne connectée", async () => {
     const fcm = "f".repeat(20) + ":APA91b" + "x".repeat(140);
     const apns = "ab".repeat(32);
-    await expect(saveNativePushSubscription(staff, { platform: "android", token: "trop-court".repeat(7), app: "haccp" })).rejects.toThrow(NotificationError);
-    await expect(saveNativePushSubscription(staff, { platform: "ios", token: apns, app: "inconnue" })).rejects.toThrow(NotificationError);
-    await expect(saveNativePushSubscription(staff, { platform: "ios", token: "zz".repeat(32), app: "haccp" })).rejects.toThrow(NotificationError);
+    await expect(
+      saveNativePushSubscription(staff, { platform: "android", token: "trop-court".repeat(7), app: "haccp" }),
+    ).rejects.toThrow(NotificationError);
+    await expect(saveNativePushSubscription(staff, { platform: "ios", token: apns, app: "inconnue" })).rejects.toThrow(
+      NotificationError,
+    );
+    await expect(
+      saveNativePushSubscription(staff, { platform: "ios", token: "zz".repeat(32), app: "haccp" }),
+    ).rejects.toThrow(NotificationError);
     await saveNativePushSubscription(staff, { platform: "android", token: fcm, app: "planning" });
     await saveNativePushSubscription(staff, { platform: "ios", token: apns.toUpperCase(), app: "haccp" });
     // Même jeton renvoyé à l'ouverture suivante : pas de doublon.
     await saveNativePushSubscription(staff, { platform: "ios", token: apns, app: "haccp" });
     const devices = (await getPreferences(staff)).devices;
-    expect(devices.map((d) => [d.label, d.endpointHint]).sort()).toEqual([["ALTAIR - HACCP sur iPhone/iPad", "application des stores"], ["ALTAIR - PLANNING sur Android", "application des stores"]]);
-    const ends = (await db.select({ e: schema.pushSubscriptions.endpoint }).from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, staff.userId))).map((x) => x.e).sort();
+    expect(devices.map((d) => [d.label, d.endpointHint]).sort()).toEqual([
+      ["ALTAIR - HACCP sur iPhone/iPad", "application des stores"],
+      ["ALTAIR - PLANNING sur Android", "application des stores"],
+    ]);
+    const ends = (
+      await db
+        .select({ e: schema.pushSubscriptions.endpoint })
+        .from(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.userId, staff.userId))
+    )
+      .map((x) => x.e)
+      .sort();
     expect(ends).toEqual([`apns:fr.ajm.altair.haccp:${apns}`, `fcm:${fcm}`]);
     sentNativeLog.length = 0;
-    await dispatchNotification(db, A.org.id, [staff.userId], { category: "hygiene", kind: "haccp_en_retard", title: "Relevé en retard", body: "Chambre froide", href: "/haccp" });
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "hygiene",
+      kind: "haccp_en_retard",
+      title: "Relevé en retard",
+      body: "Chambre froide",
+      href: "/haccp",
+    });
     expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
-    expect(sentNativeLog.map((x) => x.target).sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([{ kind: "apns", topic: "fr.ajm.altair.haccp", token: apns }, { kind: "fcm", token: fcm }]);
+    expect(sentNativeLog.map((x) => x.target).sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
+      { kind: "apns", topic: "fr.ajm.altair.haccp", token: apns },
+      { kind: "fcm", token: fcm },
+    ]);
     expect(sentNativeLog[0]!.payload).toMatchObject({ title: "Relevé en retard", href: "/haccp", tag: "hygiene" });
     // Téléphone partagé : le jeton passe au gérant qui se connecte ensuite.
     await saveNativePushSubscription(A.ctx, { platform: "android", token: fcm, app: "planning" });
@@ -155,8 +275,14 @@ describe("centre de notifications", () => {
 
   it("modules branchés : notify (idées, avis, réservations) passe par les préférences", async () => {
     await setPreference(staff, { category: "reservations", channel: "in_app", enabled: false });
-    await notify(db, A.org.id, [staff.userId], { kind: "reservation_en_ligne", title: "Réservation en ligne : Martin, 4 pers." });
-    const n = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, staff.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
+    await notify(db, A.org.id, [staff.userId], {
+      kind: "reservation_en_ligne",
+      title: "Réservation en ligne : Martin, 4 pers.",
+    });
+    const n = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, staff.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
     expect(n).toHaveLength(0);
     const [d] = await listDeliveries(staff, { channel: "in_app" });
     expect([d!.category, d!.status]).toEqual(["Réservations en ligne", "desactive"]);
@@ -168,7 +294,7 @@ describe("centre de notifications", () => {
     await expect(listDeliveries(staff, { all: true })).rejects.toThrow(PermissionDeniedError);
     const all = await listDeliveries(A.ctx, { all: true });
     expect(all.some((x) => x.who === "Sam Serveur")).toBe(true);
-    expect((await listDeliveries(B.ctx, { all: true }))).toHaveLength(0);
+    expect(await listDeliveries(B.ctx, { all: true })).toHaveLength(0);
     expect(await membersWith(db, A.org.id, "team.manage")).toEqual([A.userId]);
     expect(await membersWith(db, A.org.id, "team.manage", null, A.userId)).toEqual([]);
     const before = (await db.select().from(D)).length;

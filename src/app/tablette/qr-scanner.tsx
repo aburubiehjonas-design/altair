@@ -25,7 +25,10 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("no-camera");
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+        if (stopped) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         const v = video.current!;
         v.srcObject = stream;
         await v.play();
@@ -55,10 +58,17 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
         };
         raf = requestAnimationFrame(tick);
       } catch {
-        if (!stopped) { setError("Appareil photo indisponible : autorisez-le dans les réglages du téléphone, ou tapez le code."); setOpen(false); }
+        if (!stopped) {
+          setError("Appareil photo indisponible : autorisez-le dans les réglages du téléphone, ou tapez le code.");
+          setOpen(false);
+        }
       }
     })();
-    return () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); };
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
   }, [open, inputId]);
 
   return (
@@ -67,17 +77,36 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
         <div className="relative overflow-hidden rounded-xl border border-border bg-black" data-qr-scanner="open">
           <video ref={video} playsInline muted className="aspect-square w-full object-cover" />
           <div aria-hidden className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/85" />
-          <button type="button" onClick={() => setOpen(false)} aria-label="Fermer l'appareil photo"
-            className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-fg"><X className="h-5 w-5" aria-hidden /></button>
-          <p className="absolute inset-x-0 bottom-0 bg-black/55 px-3 py-2 text-center text-sm text-white">Placez le QR code dans le cadre</p>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Fermer l'appareil photo"
+            className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-fg"
+          >
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+          <p className="absolute inset-x-0 bottom-0 bg-black/55 px-3 py-2 text-center text-sm text-white">
+            Placez le QR code dans le cadre
+          </p>
         </div>
       ) : (
-        <button type="button" onClick={() => { setError(null); setOpen(true); }}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-base font-semibold text-fg shadow-xs hover:border-border-strong">
-          <QrCode className="h-5 w-5" aria-hidden />Scanner le QR code
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setOpen(true);
+          }}
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-base font-semibold text-fg shadow-xs hover:border-border-strong"
+        >
+          <QrCode className="h-5 w-5" aria-hidden />
+          Scanner le QR code
         </button>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

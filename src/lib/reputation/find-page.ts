@@ -22,7 +22,12 @@ const HOSTS: Record<Other, RegExp> = {
   yelp: /(^|\.)yelp\.(fr|com|be|ch|ca|co\.uk|de|it|es|nl|pt|ie|at)$/,
 };
 /** Domaine cherché par « Trouver ma page ». */
-const SEARCH_SITE: Record<Other, string> = { tripadvisor: "tripadvisor.fr", thefork: "thefork.fr", facebook: "facebook.com", yelp: "yelp.fr" };
+const SEARCH_SITE: Record<Other, string> = {
+  tripadvisor: "tripadvisor.fr",
+  thefork: "thefork.fr",
+  facebook: "facebook.com",
+  yelp: "yelp.fr",
+};
 
 function parse(raw: string): URL | null {
   const s = raw.trim();
@@ -30,7 +35,9 @@ function parse(raw: string): URL | null {
   try {
     const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
     return u.protocol === "https:" || u.protocol === "http:" ? u : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Plateforme d'une adresse (d'après son domaine), ou null. */
@@ -54,7 +61,10 @@ export function recognizePage(code: Other, raw: string): { pageUrl: string; revi
     const id = u.searchParams.get("id");
     if (/^\/profile\.php$/i.test(path)) {
       if (!id || !/^\d{3,30}$/.test(id)) return null;
-      return { pageUrl: `https://www.facebook.com/profile.php?id=${id}`, reviewUrl: `https://www.facebook.com/profile.php?id=${id}&sk=reviews` };
+      return {
+        pageUrl: `https://www.facebook.com/profile.php?id=${id}`,
+        reviewUrl: `https://www.facebook.com/profile.php?id=${id}&sk=reviews`,
+      };
     }
     const base = path.replace(/\/(reviews|about|photos|posts|videos|events|menu)$/i, "");
     if (!base || base === "/" || /^\/(search|groups|watch|marketplace|login|share)(\/|$)/i.test(base)) return null;

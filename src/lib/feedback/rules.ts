@@ -18,10 +18,18 @@ export const FEEDBACK_STATUSES = [
   { code: "prevue", label: "Prévue", tone: "accent", promise: "Elle est dans la feuille de route." },
   { code: "en_cours", label: "En cours", tone: "warning", promise: "Elle est en construction." },
   { code: "livree", label: "Livrée", tone: "success", promise: "C'est disponible dans ALTAIR." },
-  { code: "pas_maintenant", label: "Pas pour l'instant", tone: "neutral", promise: "Pas retenue pour le moment ; elle peut revenir avec plus de votes." },
+  {
+    code: "pas_maintenant",
+    label: "Pas pour l'instant",
+    tone: "neutral",
+    promise: "Pas retenue pour le moment ; elle peut revenir avec plus de votes.",
+  },
 ] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number]["code"];
-export const STATUS_CODES = FEEDBACK_STATUSES.map((s) => s.code) as unknown as readonly [FeedbackStatus, ...FeedbackStatus[]];
+export const STATUS_CODES = FEEDBACK_STATUSES.map((s) => s.code) as unknown as readonly [
+  FeedbackStatus,
+  ...FeedbackStatus[],
+];
 export const KIND_CODES = FEEDBACK_KINDS.map((k) => k.code) as unknown as readonly [FeedbackKind, ...FeedbackKind[]];
 
 export const statusDef = (code: string) => FEEDBACK_STATUSES.find((s) => s.code === code) ?? FEEDBACK_STATUSES[0];
@@ -32,9 +40,14 @@ export const RESPONSE_DAYS = 7;
 
 /** Modules proposés dans le formulaire (registre des modules + l'espace personnel et le reste). */
 export function moduleOptions(): { slug: string; label: string }[] {
-  return [...MODULES.map((m) => ({ slug: m.slug, label: m.label })), { slug: "espace-salarie", label: "Mon espace" }, { slug: "autre", label: "Autre / général" }];
+  return [
+    ...MODULES.map((m) => ({ slug: m.slug, label: m.label })),
+    { slug: "espace-salarie", label: "Mon espace" },
+    { slug: "autre", label: "Autre / général" },
+  ];
 }
-export const moduleLabel = (slug: string | null | undefined) => (slug ? moduleOptions().find((m) => m.slug === slug)?.label ?? slug : "Général");
+export const moduleLabel = (slug: string | null | undefined) =>
+  slug ? (moduleOptions().find((m) => m.slug === slug)?.label ?? slug) : "Général";
 
 /** Rattache une page (« /stocks/inventaires/12 ») au module dont l'adresse est le plus long préfixe. */
 export function moduleForPath(path: string | null | undefined): string | null {
@@ -47,8 +60,12 @@ export function moduleForPath(path: string | null | undefined): string | null {
     if (m.href === "/" || m.href.startsWith("/modules/")) continue;
     const root = "/" + m.href.split("/")[1];
     // L'adresse exacte du module l'emporte sur sa seule racine (« /banque/pennylane » = Comptabilité, « /banque/regles » = Banque).
-    for (const [prefix, weight] of [[m.href, m.href.length], [root, root.length - (m.href === root ? 0 : 0.5)]] as const) {
-      if ((clean === prefix || clean.startsWith(prefix + "/")) && (!best || weight > best.len)) best = { slug: m.slug, len: weight };
+    for (const [prefix, weight] of [
+      [m.href, m.href.length],
+      [root, root.length - (m.href === root ? 0 : 0.5)],
+    ] as const) {
+      if ((clean === prefix || clean.startsWith(prefix + "/")) && (!best || weight > best.len))
+        best = { slug: m.slug, len: weight };
     }
   }
   return best?.slug ?? null;
@@ -61,11 +78,20 @@ export function safePagePath(path: string | null | undefined): string | null {
   return /^\/(?!\/)[\w\-./%?=&]*$/.test(p) ? p : null;
 }
 
-const STOP = new Set("a au aux avec ce ces cette dans de des du elle en est et il ils je la le les leur lui ma mais me mes mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous y plus faire peut pouvoir serait bien tres trop sans quand comme tout tous".split(" "));
+const STOP = new Set(
+  "a au aux avec ce ces cette dans de des du elle en est et il ils je la le les leur lui ma mais me mes mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous y plus faire peut pouvoir serait bien tres trop sans quand comme tout tous".split(
+    " ",
+  ),
+);
 
 /** Mots significatifs : minuscules, sans accents, sans mots vides, pluriel simple retiré. */
 export function keywords(text: string): string[] {
-  const words = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").split(" ");
+  const words = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ");
   const out = new Set<string>();
   for (let w of words) {
     if (w.length < 3 || STOP.has(w)) continue;
@@ -77,7 +103,8 @@ export function keywords(text: string): string[] {
 
 /** Ressemblance entre deux textes (0 à 1) : mots communs / mots du plus court, pour qu'un titre court retrouve une idée détaillée. */
 export function similarity(a: string, b: string): number {
-  const A = keywords(a), B = new Set(keywords(b));
+  const A = keywords(a),
+    B = new Set(keywords(b));
   if (!A.length || !B.size) return 0;
   const common = A.filter((w) => B.has(w)).length;
   return common / Math.min(A.length, B.size);
@@ -87,10 +114,17 @@ export function similarity(a: string, b: string): number {
 export const SIMILAR_THRESHOLD = 0.5;
 
 /** Les idées existantes les plus proches du texte saisi (5 au plus), titre compté double. */
-export function rankSimilar<T extends { title: string; body: string | null }>(text: string, items: T[], limit = 5): (T & { score: number })[] {
+export function rankSimilar<T extends { title: string; body: string | null }>(
+  text: string,
+  items: T[],
+  limit = 5,
+): (T & { score: number })[] {
   if (keywords(text).length === 0) return [];
   return items
-    .map((it) => ({ ...it, score: Math.max(similarity(text, it.title), similarity(text, `${it.title} ${it.body ?? ""}`) * 0.9) }))
+    .map((it) => ({
+      ...it,
+      score: Math.max(similarity(text, it.title), similarity(text, `${it.title} ${it.body ?? ""}`) * 0.9),
+    }))
     .filter((it) => it.score >= SIMILAR_THRESHOLD)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);

@@ -3,11 +3,22 @@ import Link from "next/link";
 import { BellRing, ClipboardCheck, Download, MoonStar, Plug } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment } from "@/lib/services/haccp";
-import { listSensors, sensorsDemoMode } from "@/lib/services/haccp-sensors";
+import { listEquipment } from "@/lib/services/haccp/haccp";
+import { listSensors, sensorsDemoMode } from "@/lib/services/haccp/haccp-sensors";
 import { SENSOR_SILENT_MINUTES } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import {
+  Alert,
+  Badge,
+  Card,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+  tableClass,
+} from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSensorAction } from "../auto-actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
@@ -16,23 +27,45 @@ export const metadata: Metadata = { title: "Sondes de température" };
 
 /** Les 4 promesses des sondes connectées (texte de Jonas, 11/12/2026). */
 const PROMESSES = [
-  { icon: MoonStar, title: "Relevés 24/7, même fermé", text: "Les températures de vos frigos et chambres froides sont relevées en continu. Le week-end, la nuit, les jours fériés : les capteurs ne dorment pas." },
-  { icon: Plug, title: "Branchez, c'est parti", text: "Installation en quelques minutes. Pas de technicien, pas de câblage. Vous branchez, on vous guide pour le reste." },
-  { icon: BellRing, title: "Alerte en cas d'écart", text: "Un frigo dépasse le seuil que vous avez fixé ? Une alerte part par notification et par e-mail, sans attendre le prochain relevé." },
-  { icon: ClipboardCheck, title: "Registres HACCP automatiques", text: "Plus besoin de noter les températures : les capteurs le font. Vos relevés s'enregistrent au fil de la journée et s'exportent en un clic." },
+  {
+    icon: MoonStar,
+    title: "Relevés 24/7, même fermé",
+    text: "Les températures de vos frigos et chambres froides sont relevées en continu. Le week-end, la nuit, les jours fériés : les capteurs ne dorment pas.",
+  },
+  {
+    icon: Plug,
+    title: "Branchez, c'est parti",
+    text: "Installation en quelques minutes. Pas de technicien, pas de câblage. Vous branchez, on vous guide pour le reste.",
+  },
+  {
+    icon: BellRing,
+    title: "Alerte en cas d'écart",
+    text: "Un frigo dépasse le seuil que vous avez fixé ? Une alerte part par notification et par e-mail, sans attendre le prochain relevé.",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Registres HACCP automatiques",
+    text: "Plus besoin de noter les températures : les capteurs le font. Vos relevés s'enregistrent au fil de la journée et s'exportent en un clic.",
+  },
 ] as const;
 
 function Promesses() {
   return (
     <section aria-labelledby="capteurs-24-7" className="space-y-4">
       <div>
-        <h2 id="capteurs-24-7" className="text-lg font-semibold text-fg">Capteurs connectés 24/7</h2>
-        <p className="mt-1 text-sm text-muted">La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.</p>
+        <h2 id="capteurs-24-7" className="text-lg font-semibold text-fg">
+          Capteurs connectés 24/7
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PROMESSES.map(({ icon: Icon, title, text }) => (
           <div key={title} className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text"><Icon className="h-5 w-5" aria-hidden /></span>
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+              <Icon className="h-5 w-5" aria-hidden />
+            </span>
             <h3 className="mt-4 text-base font-semibold text-fg">{title}</h3>
             <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
           </div>
@@ -42,55 +75,149 @@ function Promesses() {
   );
 }
 
-export default async function SensorsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function SensorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx.role, "haccp.manage");
-  const [sensors, equipment, demo] = est ? await Promise.all([
-    listSensors(s.ctx, est.id), listEquipment(s.ctx, [est.id]),
-    sensorsDemoMode(s.ctx),
-  ]) : [[], [], false];
+  const [sensors, equipment, demo] = est
+    ? await Promise.all([listSensors(s.ctx, est.id), listEquipment(s.ctx, [est.id]), sensorsDemoMode(s.ctx)])
+    : [[], [], false];
   const tracked = equipment.filter((e) => e.tempTracked);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Sondes de température"
+      <PageHeader
+        eyebrow="ALTAIR HACCP"
+        title="Sondes de température"
         description="Une sonde connectée transmet elle-même la température d'un frigo ou d'un congélateur : chaque mesure devient un relevé HACCP signé par la sonde, et une mesure hors plage ouvre automatiquement une action corrective. Les relevés à la main restent possibles à tout moment."
-        actions={<EstablishmentPicker action="/haccp/sondes" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est ? <EmptyState title="Aucun établissement accessible" /> : (
+        actions={
+          <EstablishmentPicker action="/haccp/sondes" establishments={scope.establishments} selected={est?.id ?? ""} />
+        }
+      />
+      {!est ? (
+        <EmptyState title="Aucun établissement accessible" />
+      ) : (
         <div className="space-y-6">
           <Promesses />
           <div className="flex flex-wrap gap-2">
-            <a href={`/haccp/temperatures/export?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Download className="h-4 w-4" aria-hidden />Exporter les relevés (CSV)</a>
-            <Link href={`/haccp/dossier?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Dossier HACCP en PDF</Link>
-            <Link href="/notifications/preferences" className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><BellRing className="h-4 w-4" aria-hidden />Choisir où recevoir les alertes</Link>
+            <a
+              href={`/haccp/temperatures/export?e=${est.id}`}
+              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              Exporter les relevés (CSV)
+            </a>
+            <Link
+              href={`/haccp/dossier?e=${est.id}`}
+              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              Dossier HACCP en PDF
+            </Link>
+            <Link
+              href="/notifications/preferences"
+              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            >
+              <BellRing className="h-4 w-4" aria-hidden />
+              Choisir où recevoir les alertes
+            </Link>
           </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
-            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h ouvre une action corrective.
+            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la
+            sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la
+            documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h
+            ouvre une action corrective.
           </Alert>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
             <Card className="xl:self-start">
-              <CardTitle hint={est.name}>{sensors.filter((x) => !x.sensor.archivedAt).length} sonde(s) active(s)</CardTitle>
-              {!sensors.length ? <EmptyState title="Aucune sonde">Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).</EmptyState> : (
+              <CardTitle hint={est.name}>
+                {sensors.filter((x) => !x.sensor.archivedAt).length} sonde(s) active(s)
+              </CardTitle>
+              {!sensors.length ? (
+                <EmptyState title="Aucune sonde">
+                  Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).
+                </EmptyState>
+              ) : (
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
-                    <thead><tr><th>Sonde</th><th>Équipement</th><th>Dernière mesure</th><th>État</th>{canManage && <th></th>}</tr></thead>
+                    <thead>
+                      <tr>
+                        <th>Sonde</th>
+                        <th>Équipement</th>
+                        <th>Dernière mesure</th>
+                        <th>État</th>
+                        {canManage && <th></th>}
+                      </tr>
+                    </thead>
                     <tbody>
                       {sensors.map(({ sensor: x, equipmentName, range, silent, lastConform }) => (
                         <tr key={x.id} className={x.archivedAt ? "opacity-50" : undefined}>
-                          <td className="font-medium">{x.name}<p className="text-xs font-normal text-muted">jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min</p></td>
-                          <td className="text-sm">{equipmentName}<p className="text-xs text-muted">{range}</p></td>
-                          <td className="text-sm">{x.lastSeenAt ? <>{x.lastTemperature?.replace(".", ",")} °C<p className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p></> : <span className="text-muted">jamais reçue</span>}</td>
-                          <td>{x.archivedAt ? <Badge>archivée</Badge> : silent ? <Badge tone="danger">muette</Badge> : lastConform === false ? <Badge tone="danger">hors plage</Badge> : <Badge tone="success">active</Badge>}</td>
+                          <td className="font-medium">
+                            {x.name}
+                            <p className="text-xs font-normal text-muted">
+                              jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
+                            </p>
+                          </td>
+                          <td className="text-sm">
+                            {equipmentName}
+                            <p className="text-xs text-muted">{range}</p>
+                          </td>
+                          <td className="text-sm">
+                            {x.lastSeenAt ? (
+                              <>
+                                {x.lastTemperature?.replace(".", ",")} °C
+                                <p className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p>
+                              </>
+                            ) : (
+                              <span className="text-muted">jamais reçue</span>
+                            )}
+                          </td>
+                          <td>
+                            {x.archivedAt ? (
+                              <Badge>archivée</Badge>
+                            ) : silent ? (
+                              <Badge tone="danger">muette</Badge>
+                            ) : lastConform === false ? (
+                              <Badge tone="danger">hors plage</Badge>
+                            ) : (
+                              <Badge tone="success">active</Badge>
+                            )}
+                          </td>
                           {canManage && (
                             <td className="space-y-2 text-right">
                               {!x.archivedAt && demo && (
-                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
-                                  <Input name="temperature" aria-label="Température de démonstration" placeholder="ex. 3,5" className="h-8 w-24 text-xs" />
+                                <ActionForm
+                                  action={simulateSensorAction}
+                                  hidden={{ id: x.id }}
+                                  submit="Envoyer une mesure de démonstration"
+                                  buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                                >
+                                  <Input
+                                    name="temperature"
+                                    aria-label="Température de démonstration"
+                                    placeholder="ex. 3,5"
+                                    className="h-8 w-24 text-xs"
+                                  />
                                 </ActionForm>
                               )}
-                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
-                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-btn px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg" />
+                              {!x.archivedAt && (
+                                <ActionForm
+                                  action={rotateSensorAction}
+                                  hidden={{ id: x.id }}
+                                  submit="Nouveau jeton"
+                                  confirm="L'ancien jeton cessera de fonctionner. Continuer ?"
+                                  buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                                />
+                              )}
+                              <ActionForm
+                                action={archiveSensorAction}
+                                hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
+                                submit={x.archivedAt ? "Réactiver" : "Archiver"}
+                                buttonClass="h-8 rounded-btn px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                              />
                             </td>
                           )}
                         </tr>
@@ -103,13 +230,38 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
             {canManage && (
               <Card className="xl:self-start">
                 <CardTitle>Ajouter une sonde</CardTitle>
-                {!tracked.length ? <EmptyState title="Aucun équipement suivi">Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.</EmptyState> : (
+                {!tracked.length ? (
+                  <EmptyState title="Aucun équipement suivi">
+                    Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
+                  </EmptyState>
+                ) : (
                   <ActionForm action={createSensorAction} submit="Créer la sonde et son jeton" reset>
-                    <div><Label htmlFor="sn-eq" required>Équipement surveillé</Label>
-                      <Select id="sn-eq" name="equipmentId" required>{tracked.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-                    <div><Label htmlFor="sn-name" required>Nom de la sonde</Label><Input id="sn-name" name="name" required maxLength={80} placeholder="Ex. Sonde frigo 1" /></div>
-                    <div><Label htmlFor="sn-keep">Garder un relevé conforme toutes les (minutes)</Label><Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" /></div>
-                    <p className="text-xs text-muted">Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle : <code>/api/haccp/sondes</code> (POST, JSON {"{ \"temperature\": \"3.4\" }"}).</p>
+                    <div>
+                      <Label htmlFor="sn-eq" required>
+                        Équipement surveillé
+                      </Label>
+                      <Select id="sn-eq" name="equipmentId" required>
+                        {tracked.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="sn-name" required>
+                        Nom de la sonde
+                      </Label>
+                      <Input id="sn-name" name="name" required maxLength={80} placeholder="Ex. Sonde frigo 1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="sn-keep">Garder un relevé conforme toutes les (minutes)</Label>
+                      <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
+                    </div>
+                    <p className="text-xs text-muted">
+                      Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle :{" "}
+                      <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
+                    </p>
                   </ActionForm>
                 )}
               </Card>

@@ -16,40 +16,129 @@ export function usePhotoPicker() {
   const [photos, setPhotos] = useState<Shot[]>([]);
   const add = useCallback(async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || !f.type);
-    const shots = await Promise.all(list.map(async (f) => { const blob = await shrinkPhoto(f, LABEL_PHOTO); return { blob, url: URL.createObjectURL(blob) }; }));
+    const shots = await Promise.all(
+      list.map(async (f) => {
+        const blob = await shrinkPhoto(f, LABEL_PHOTO);
+        return { blob, url: URL.createObjectURL(blob) };
+      }),
+    );
     setPhotos((p) => [...p, ...shots].slice(0, MAX_PER_SEND));
   }, []);
-  const remove = useCallback((i: number) => setPhotos((p) => { URL.revokeObjectURL(p[i]!.url); return p.filter((_, k) => k !== i); }), []);
-  const clear = useCallback(() => setPhotos((p) => { for (const x of p) URL.revokeObjectURL(x.url); return []; }), []);
+  const remove = useCallback(
+    (i: number) =>
+      setPhotos((p) => {
+        URL.revokeObjectURL(p[i]!.url);
+        return p.filter((_, k) => k !== i);
+      }),
+    [],
+  );
+  const clear = useCallback(
+    () =>
+      setPhotos((p) => {
+        for (const x of p) URL.revokeObjectURL(x.url);
+        return [];
+      }),
+    [],
+  );
   return { photos, add, remove, clear };
 }
 export type PhotoPickerState = ReturnType<typeof usePhotoPicker>;
 
-const camera = <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
+const camera = (
+  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+);
 
 /** Prendre une photo (appareil photo) ou en choisir plusieurs (galerie) ; chaque photo se retire avant l'envoi. */
-export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerState; busy: boolean; onFiles: (f: FileList | null) => void }) {
+export function PhotoPicker({
+  picker,
+  busy,
+  onFiles,
+}: {
+  picker: PhotoPickerState;
+  busy: boolean;
+  onFiles: (f: FileList | null) => void;
+}) {
   const full = picker.photos.length >= MAX_PER_SEND;
-  const tile = "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft text-accent touch-manipulation";
+  const tile =
+    "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft text-accent touch-manipulation";
   return (
     <div className="space-y-2" data-photo-picker>
-      <input id="tr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} disabled={full} />
-      <input id="tr-gallery" name="photoInput" type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} disabled={full} data-gallery />
+      <input
+        id="tr-photo"
+        name="photoInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        onChange={(e) => {
+          onFiles(e.target.files);
+          e.target.value = "";
+        }}
+        disabled={full}
+      />
+      <input
+        id="tr-gallery"
+        name="photoInput"
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        onChange={(e) => {
+          onFiles(e.target.files);
+          e.target.value = "";
+        }}
+        disabled={full}
+        data-gallery
+      />
       {picker.photos.length > 0 && (
-        <ul className="flex flex-wrap gap-2">{picker.photos.map((p, i) => (
-          <li key={p.url} className="relative">
-            <Img src={p.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
-            <button type="button" onClick={() => picker.remove(i)} aria-label={`Retirer la photo ${i + 1}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
-          </li>
-        ))}</ul>
+        <ul className="flex flex-wrap gap-2">
+          {picker.photos.map((p, i) => (
+            <li key={p.url} className="relative">
+              <Img
+                src={p.url}
+                alt={`Photo ${i + 1}`}
+                className="h-24 w-24 rounded-xl border border-border object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => picker.remove(i)}
+                aria-label={`Retirer la photo ${i + 1}`}
+                className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"
+              >
+                <span
+                  className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs"
+                  aria-hidden
+                >
+                  ×
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {!full && (
         <div className="grid grid-cols-2 gap-2">
-          <label htmlFor="tr-photo" className={`${tile} h-20`}>{camera}<span className="text-sm font-semibold">{busy ? "Préparation…" : picker.photos.length ? "Une autre photo" : "Photographier l'étiquette"}</span></label>
-          <label htmlFor="tr-gallery" className={`${tile} h-20`}><span className="text-2xl leading-none" aria-hidden>＋</span><span className="text-sm font-semibold">Choisir dans la galerie</span></label>
+          <label htmlFor="tr-photo" className={`${tile} h-20`}>
+            {camera}
+            <span className="text-sm font-semibold">
+              {busy ? "Préparation…" : picker.photos.length ? "Une autre photo" : "Photographier l'étiquette"}
+            </span>
+          </label>
+          <label htmlFor="tr-gallery" className={`${tile} h-20`}>
+            <span className="text-2xl leading-none" aria-hidden>
+              ＋
+            </span>
+            <span className="text-sm font-semibold">Choisir dans la galerie</span>
+          </label>
         </div>
       )}
-      <p className="text-xs text-muted">{picker.photos.length ? `${pluriel(picker.photos.length, "photo prête")}. ` : ""}Jusqu&apos;à {MAX_PER_SEND} photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.</p>
+      <p className="text-xs text-muted">
+        {picker.photos.length ? `${pluriel(picker.photos.length, "photo prête")}. ` : ""}Jusqu&apos;à {MAX_PER_SEND}{" "}
+        photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.
+      </p>
     </div>
   );
 }
@@ -57,20 +146,33 @@ export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerStat
 const idle: FormState = { status: "idle", message: null };
 
 /** Photos d'une étiquette enregistrée : voir, retirer (masquée, gardée en base), en ajouter autant que voulu. */
-export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; photoIds: string[]; label: string; canEdit: boolean }) {
+export function TracePhotos({
+  id,
+  photoIds,
+  label,
+  canEdit,
+}: {
+  id: string;
+  photoIds: string[];
+  label: string;
+  canEdit: boolean;
+}) {
   const [s, add, adding] = useActionState(addTracePhotosAction, idle);
   const [r, remove, removing] = useActionState(removeTracePhotoAction, idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && input.current) input.current.value = ""; }, [s]);
+  useEffect(() => {
+    if (s.status === "success" && input.current) input.current.value = "";
+  }, [s]);
   const send = async (files: FileList | null) => {
     const list = Array.from(files ?? []).slice(0, MAX_PER_SEND);
     if (!list.length) return;
     setBusy(true);
     const fd = new FormData();
     fd.set("id", id);
-    for (const [i, f] of list.entries()) fd.append("photo", await shrinkPhoto(f, LABEL_PHOTO), `etiquette-${i + 1}.jpg`);
+    for (const [i, f] of list.entries())
+      fd.append("photo", await shrinkPhoto(f, LABEL_PHOTO), `etiquette-${i + 1}.jpg`);
     setBusy(false);
     startTransition(() => add(fd));
   };
@@ -81,29 +183,77 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
         {photoIds.map((p, i) => (
           <li key={p} className="relative">
             <a href={`/haccp/tracabilite/photo/${p}`} target="_blank" rel="noopener">
-              <Img src={`/haccp/tracabilite/photo/${p}`} alt={`${label} : photo ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-btn border border-border object-cover" />
+              <Img
+                src={`/haccp/tracabilite/photo/${p}`}
+                alt={`${label} : photo ${i + 1}`}
+                loading="lazy"
+                className="h-16 w-16 rounded-btn border border-border object-cover"
+              />
             </a>
             {canEdit && (
-              <form action={remove} onSubmit={(e) => confirmSubmit(e, "Retirer cette photo ? Elle ne s'affichera plus mais reste gardée dans l'historique HACCP.")}>
+              <form
+                action={remove}
+                onSubmit={(e) =>
+                  confirmSubmit(
+                    e,
+                    "Retirer cette photo ? Elle ne s'affichera plus mais reste gardée dans l'historique HACCP.",
+                  )
+                }
+              >
                 <input type="hidden" name="photoId" value={p} />
-                <button type="submit" disabled={removing} aria-label={`Retirer la photo ${i + 1} de ${label}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50"><span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs" aria-hidden>×</span></button>
+                <button
+                  type="submit"
+                  disabled={removing}
+                  aria-label={`Retirer la photo ${i + 1} de ${label}`}
+                  className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50"
+                >
+                  <span
+                    className="grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs"
+                    aria-hidden
+                  >
+                    ×
+                  </span>
+                </button>
               </form>
             )}
           </li>
         ))}
-        {!photoIds.length && !canEdit && <li className="grid h-16 w-16 place-items-center rounded-btn border border-dashed border-border-strong text-xs leading-tight text-muted">sans photo</li>}
+        {!photoIds.length && !canEdit && (
+          <li className="grid h-16 w-16 place-items-center rounded-btn border border-dashed border-border-strong text-xs leading-tight text-muted">
+            sans photo
+          </li>
+        )}
         {canEdit && (
           <li>
             <form ref={form}>
-              <input ref={input} id={`add-${id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
-              <label htmlFor={`add-${id}`} aria-label={`Ajouter des photos à ${label}`} className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft text-xs font-semibold leading-tight text-accent touch-manipulation">
-                <span className="text-xl leading-none" aria-hidden>＋</span>{busy || adding ? "Envoi…" : "Photo"}
+              <input
+                ref={input}
+                id={`add-${id}`}
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => void send(e.target.files)}
+              />
+              <label
+                htmlFor={`add-${id}`}
+                aria-label={`Ajouter des photos à ${label}`}
+                className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft text-xs font-semibold leading-tight text-accent touch-manipulation"
+              >
+                <span className="text-xl leading-none" aria-hidden>
+                  ＋
+                </span>
+                {busy || adding ? "Envoi…" : "Photo"}
               </label>
             </form>
           </li>
         )}
       </ul>
-      {msg && <p role="alert" className="mt-1 text-xs text-danger">{msg}</p>}
+      {msg && (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {msg}
+        </p>
+      )}
     </div>
   );
 }

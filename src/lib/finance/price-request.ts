@@ -10,10 +10,25 @@ import { deliveryFee, type DeliveryFeeRule } from "./purchase";
  * (celui qui fournit tout au plus bas total, frais compris). Le plan conseillé est le moins cher des deux, frais compris ;
  * à égalité, un seul fournisseur (une seule livraison).
  */
-export interface RfqLine { id: string; amount: string; packSize: string | null }
-export interface RfqSupplier { id: string; fee: DeliveryFeeRule; prices: ReadonlyMap<string, string | null>; answered: boolean }
+export interface RfqLine {
+  id: string;
+  amount: string;
+  packSize: string | null;
+}
+export interface RfqSupplier {
+  id: string;
+  fee: DeliveryFeeRule;
+  prices: ReadonlyMap<string, string | null>;
+  answered: boolean;
+}
 
-export interface RfqPlan { kind: "par_ligne" | "un_fournisseur"; choice: Map<string, string>; bySupplier: { supplierId: string; linesHt: Money; feeHt: Money; totalHt: Money; lines: number }[]; totalHt: Money; coverage: number }
+export interface RfqPlan {
+  kind: "par_ligne" | "un_fournisseur";
+  choice: Map<string, string>;
+  bySupplier: { supplierId: string; linesHt: Money; feeHt: Money; totalHt: Money; lines: number }[];
+  totalHt: Money;
+  coverage: number;
+}
 export interface RfqComparison {
   /** Par ligne : montant proposé par fournisseur (null = ne fournit pas) et meilleur fournisseur. */
   lines: { lineId: string; quantity: D; offers: Map<string, Money | null>; bestSupplierId: string | null }[];
@@ -24,10 +39,16 @@ export interface RfqComparison {
   recommended: RfqPlan | null;
 }
 
-export const stockQuantity = (l: Pick<RfqLine, "amount" | "packSize">) => (l.packSize ? new D(l.amount).times(l.packSize) : new D(l.amount));
+export const stockQuantity = (l: Pick<RfqLine, "amount" | "packSize">) =>
+  l.packSize ? new D(l.amount).times(l.packSize) : new D(l.amount);
 const lineAmount = (qty: D, price: string) => Money.of(qty.times(price)).round();
 
-function plan(kind: RfqPlan["kind"], choice: Map<string, string>, lines: readonly RfqLine[], suppliers: readonly RfqSupplier[]): RfqPlan {
+function plan(
+  kind: RfqPlan["kind"],
+  choice: Map<string, string>,
+  lines: readonly RfqLine[],
+  suppliers: readonly RfqSupplier[],
+): RfqPlan {
   const bySupplier: RfqPlan["bySupplier"] = [];
   for (const s of suppliers) {
     const mine = lines.filter((l) => choice.get(l.id) === s.id);
@@ -40,7 +61,10 @@ function plan(kind: RfqPlan["kind"], choice: Map<string, string>, lines: readonl
 }
 
 export function compareRfq(lines: readonly RfqLine[], suppliers: readonly RfqSupplier[]): RfqComparison {
-  const priced = (s: RfqSupplier, lineId: string) => { const p = s.prices.get(lineId); return p !== undefined && p !== null ? p : null; };
+  const priced = (s: RfqSupplier, lineId: string) => {
+    const p = s.prices.get(lineId);
+    return p !== undefined && p !== null ? p : null;
+  };
   const outLines = lines.map((l) => {
     const qty = stockQuantity(l);
     const offers = new Map<string, Money | null>();
@@ -57,15 +81,29 @@ export function compareRfq(lines: readonly RfqLine[], suppliers: readonly RfqSup
     const mine = lines.filter((l) => priced(s, l.id) !== null);
     const linesHt = Money.sum(mine.map((l) => lineAmount(stockQuantity(l), priced(s, l.id)!)));
     const feeHt = mine.length ? deliveryFee(s.fee, linesHt) : Money.zero();
-    return { supplierId: s.id, covered: mine.length, linesHt, feeHt, totalHt: linesHt.add(feeHt), complete: lines.length > 0 && mine.length === lines.length };
+    return {
+      supplierId: s.id,
+      covered: mine.length,
+      linesHt,
+      feeHt,
+      totalHt: linesHt.add(feeHt),
+      complete: lines.length > 0 && mine.length === lines.length,
+    };
   });
 
   const perLineChoice = new Map(outLines.filter((l) => l.bestSupplierId).map((l) => [l.lineId, l.bestSupplierId!]));
   const perLine = perLineChoice.size ? plan("par_ligne", perLineChoice, lines, suppliers) : null;
   const full = outSuppliers.filter((s) => s.complete).sort((a, b) => a.totalHt.amount.cmp(b.totalHt.amount));
-  const single = full.length ? plan("un_fournisseur", new Map(lines.map((l) => [l.id, full[0]!.supplierId])), lines, suppliers) : null;
+  const single = full.length
+    ? plan("un_fournisseur", new Map(lines.map((l) => [l.id, full[0]!.supplierId])), lines, suppliers)
+    : null;
   let recommended: RfqPlan | null = perLine;
   // Le plan « un seul fournisseur » couvre toutes les lignes : il l'emporte si le plan par ligne n'en couvre pas plus et ne coûte pas moins.
-  if (single && (!perLine || perLine.coverage <= single.coverage) && (!perLine || !perLine.totalHt.amount.lt(single.totalHt.amount))) recommended = single;
+  if (
+    single &&
+    (!perLine || perLine.coverage <= single.coverage) &&
+    (!perLine || !perLine.totalHt.amount.lt(single.totalHt.amount))
+  )
+    recommended = single;
   return { lines: outLines, suppliers: outSuppliers, perLine, single, recommended };
 }

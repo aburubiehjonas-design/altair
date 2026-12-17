@@ -1,23 +1,74 @@
 import { describe, expect, it } from "vitest";
 import {
-  READINESS_COLOR, READINESS_COLOR_LABEL, READINESS_FORMULA, readinessScore, APPLICABILITY_LABEL, DPAE_STATE_LABEL, DATE_STATE_LABEL, HR_REMINDER_DAYS, ITEM_STATE_LABEL, dpaeState, evaluateApplicability, hrAlertText, itemState,
-  medicalDueState, obligationDisplay, profileFlags, workPermitState, type ObligationLike, type RegulatoryProfile,
+  READINESS_COLOR,
+  READINESS_COLOR_LABEL,
+  READINESS_FORMULA,
+  readinessScore,
+  APPLICABILITY_LABEL,
+  DPAE_STATE_LABEL,
+  DATE_STATE_LABEL,
+  HR_REMINDER_DAYS,
+  ITEM_STATE_LABEL,
+  dpaeState,
+  evaluateApplicability,
+  hrAlertText,
+  itemState,
+  medicalDueState,
+  obligationDisplay,
+  profileFlags,
+  workPermitState,
+  type ObligationLike,
+  type RegulatoryProfile,
 } from "@/lib/compliance/rules";
 
 const empty: RegulatoryProfile = {
-  onSite: null, takeaway: null, delivery: null, seatingCapacity: null, erpCategory: null, erpType: null, headcountDeclared: null, alcoholLicence: null,
-  terrace: null, music: null, cameras: null, fryer: null, minorsEmployed: null, foreignWorkers: null, franchise: null, notes: null,
+  onSite: null,
+  takeaway: null,
+  delivery: null,
+  seatingCapacity: null,
+  erpCategory: null,
+  erpType: null,
+  headcountDeclared: null,
+  alcoholLicence: null,
+  terrace: null,
+  music: null,
+  cameras: null,
+  fryer: null,
+  minorsEmployed: null,
+  foreignWorkers: null,
+  franchise: null,
+  notes: null,
 };
 const est = { kind: "restaurant", idcc: null as string | null };
 const pending: ObligationLike = {
-  code: "SOC-DPAE", title: "DPAE", sourceStatus: "a_documenter", sourceReference: null, sourceUrl: null, verifiedAt: null,
-  validationStatus: "non_validee", validatorName: null, validatorQuality: null, validatedOn: null, legalDelayText: "texte de délai saisi par erreur", active: false,
+  code: "SOC-DPAE",
+  title: "DPAE",
+  sourceStatus: "a_documenter",
+  sourceReference: null,
+  sourceUrl: null,
+  verifiedAt: null,
+  validationStatus: "non_validee",
+  validatorName: null,
+  validatorQuality: null,
+  validatedOn: null,
+  legalDelayText: "texte de délai saisi par erreur",
+  active: false,
 };
 const validated: ObligationLike = {
-  ...pending, sourceStatus: "documentee", sourceReference: "Texte de référence", sourceUrl: "https://exemple.invalid/texte", verifiedAt: "2026-11-20",
-  validationStatus: "validee_par_professionnel", validatorName: "Me Exemple", validatorQuality: "avocate", validatedOn: "2026-11-21", legalDelayText: "délai saisi par le professionnel", active: true,
+  ...pending,
+  sourceStatus: "documentee",
+  sourceReference: "Texte de référence",
+  sourceUrl: "https://exemple.invalid/texte",
+  verifiedAt: "2026-11-20",
+  validationStatus: "validee_par_professionnel",
+  validatorName: "Me Exemple",
+  validatorQuality: "avocate",
+  validatedOn: "2026-11-21",
+  legalDelayText: "délai saisi par le professionnel",
+  active: true,
 };
-const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const plus = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const T = "2026-11-29";
 
 describe("applicabilité (proposée, jamais « obligatoire »)", () => {
@@ -26,9 +77,15 @@ describe("applicabilité (proposée, jamais « obligatoire »)", () => {
   });
   it("terrasse inconnue, non, oui", () => {
     const rule = { requires: ["terrace"] };
-    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: null }, { activeContracts: 0 }))).toBe("a_confirmer");
-    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: false }, { activeContracts: 0 }))).toBe("non_concerne");
-    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: true }, { activeContracts: 0 }))).toBe("probable");
+    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: null }, { activeContracts: 0 }))).toBe(
+      "a_confirmer",
+    );
+    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: false }, { activeContracts: 0 }))).toBe(
+      "non_concerne",
+    );
+    expect(evaluateApplicability(rule, est, profileFlags({ ...empty, terrace: true }, { activeContracts: 0 }))).toBe(
+      "probable",
+    );
   });
   it("IDCC : correspond, ne correspond pas, non renseigné", () => {
     const rule = { idcc: ["1979"] };
@@ -91,7 +148,11 @@ describe("présentation d'une obligation", () => {
 });
 
 describe("état d'un élément pour l'établissement", () => {
-  const doc = (expiresOn: string | null, archivedAt: Date | null = null) => ({ expiresOn, reminderDays: 30, archivedAt });
+  const doc = (expiresOn: string | null, archivedAt: Date | null = null) => ({
+    expiresOn,
+    reminderDays: 30,
+    archivedAt,
+  });
   it("par défaut : non vérifiable", () => {
     expect(itemState(null, null, T)).toBe("non_verifiable");
     expect(itemState({ status: "verifie" }, null, T)).toBe("non_verifiable");
@@ -105,7 +166,12 @@ describe("état d'un élément pour l'établissement", () => {
     expect(itemState({ status: "non_applicable_declare" }, null, T)).toBe("non_applicable_declare");
   });
   it("le mot « conforme » n'apparaît dans aucun libellé", () => {
-    for (const l of [...Object.values(ITEM_STATE_LABEL), ...Object.values(DPAE_STATE_LABEL), ...Object.values(DATE_STATE_LABEL), ...Object.values(APPLICABILITY_LABEL)])
+    for (const l of [
+      ...Object.values(ITEM_STATE_LABEL),
+      ...Object.values(DPAE_STATE_LABEL),
+      ...Object.values(DATE_STATE_LABEL),
+      ...Object.values(APPLICABILITY_LABEL),
+    ])
       expect(l.toLowerCase()).not.toContain("conforme");
   });
 });
@@ -130,10 +196,18 @@ describe("suivi RH sur les dates saisies", () => {
   it("textes neutres : « date … saisie », aucun délai légal sans validation", () => {
     const w = hrAlertText("work_permit", workPermitState(plus(T, -3), T), pending);
     expect(w).toBe("Titre de travail : date de fin de validité saisie dépassée depuis 3 jours");
-    expect(hrAlertText("work_permit", workPermitState(plus(T, 10), T), null)).toBe("Titre de travail : date de fin de validité saisie dans 10 jours");
-    expect(hrAlertText("medical_visit", medicalDueState(plus(T, -1), T), pending)).toBe("Visite médicale : date de prochaine visite saisie dépassée depuis 1 jour");
-    expect(hrAlertText("dpae", { state: "non_enregistree_contrat_commence", startDate: "2026-11-02" }, pending)).toBe("Contrat commencé le 02/11/2026 : aucune DPAE enregistrée dans ALTAIR");
-    expect(hrAlertText("dpae", { state: "non_enregistree_contrat_commence", onPlanning: true }, pending)).toBe("Un salarié est présent sur le planning mais aucune DPAE n'est enregistrée.");
+    expect(hrAlertText("work_permit", workPermitState(plus(T, 10), T), null)).toBe(
+      "Titre de travail : date de fin de validité saisie dans 10 jours",
+    );
+    expect(hrAlertText("medical_visit", medicalDueState(plus(T, -1), T), pending)).toBe(
+      "Visite médicale : date de prochaine visite saisie dépassée depuis 1 jour",
+    );
+    expect(hrAlertText("dpae", { state: "non_enregistree_contrat_commence", startDate: "2026-11-02" }, pending)).toBe(
+      "Contrat commencé le 02/11/2026 : aucune DPAE enregistrée dans ALTAIR",
+    );
+    expect(hrAlertText("dpae", { state: "non_enregistree_contrat_commence", onPlanning: true }, pending)).toBe(
+      "Un salarié est présent sur le planning mais aucune DPAE n'est enregistrée.",
+    );
     for (const t of [w, hrAlertText("medical_visit", medicalDueState(plus(T, 5), T), pending)]) {
       expect(t).toMatch(/date .*saisie/);
       expect(t).not.toMatch(/Délai|délai légal|obligatoire|sanction/i);
@@ -142,7 +216,9 @@ describe("suivi RH sur les dates saisies", () => {
   it("suffixe de délai : seulement pour une obligation validée ET active", () => {
     const s = workPermitState(plus(T, 10), T);
     expect(hrAlertText("work_permit", s, { ...validated, active: false })).not.toContain("Délai indiqué");
-    expect(hrAlertText("work_permit", s, validated)).toBe("Titre de travail : date de fin de validité saisie dans 10 jours. Délai indiqué par Me Exemple le 21/11/2026 : délai saisi par le professionnel");
+    expect(hrAlertText("work_permit", s, validated)).toBe(
+      "Titre de travail : date de fin de validité saisie dans 10 jours. Délai indiqué par Me Exemple le 21/11/2026 : délai saisi par le professionnel",
+    );
   });
 });
 
@@ -153,12 +229,22 @@ describe("score de préparation (§15.1, v0.90)", () => {
   });
   it("vert 1, orange 1/2, rouge et bleu 0, gris hors total ; arrondi à l'entier inférieur", () => {
     expect(readinessScore(["verifie", "verifie"])).toMatchObject({ computable: true, score: 100 });
-    expect(readinessScore(["verifie", "echeance_proche", "non_verifiable", "non_applicable_declare"])).toMatchObject({ score: 50, retained: 3 });
+    expect(readinessScore(["verifie", "echeance_proche", "non_verifiable", "non_applicable_declare"])).toMatchObject({
+      score: 50,
+      retained: 3,
+    });
     expect(readinessScore(["verifie", "en_cours", "echu"])).toMatchObject({ score: 33 });
     expect(readinessScore(["justificatif_archive"])).toMatchObject({ score: 50, tally: { orange: 1 } });
   });
   it("code couleur du cahier des charges, sans le mot « conforme »", () => {
-    expect(READINESS_COLOR).toMatchObject({ verifie: "vert", echeance_proche: "orange", echu: "rouge", non_verifiable: "rouge", non_applicable_declare: "gris", en_cours: "bleu" });
+    expect(READINESS_COLOR).toMatchObject({
+      verifie: "vert",
+      echeance_proche: "orange",
+      echu: "rouge",
+      non_verifiable: "rouge",
+      non_applicable_declare: "gris",
+      en_cours: "bleu",
+    });
     expect(Object.values(READINESS_COLOR_LABEL).join(" ").toLowerCase()).not.toContain("conforme");
     expect(READINESS_FORMULA).toMatch(/validées par un professionnel/);
   });

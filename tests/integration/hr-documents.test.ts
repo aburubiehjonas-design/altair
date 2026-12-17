@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { addContract, createEmployee, endContract } from "@/lib/services/team";
-import { HrDocumentError, availableDocuments, generateHrDocument, getEmployer, updateEmployer } from "@/lib/services/hr-documents";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addContract, createEmployee, endContract } from "@/lib/services/team/team";
+import {
+  HrDocumentError,
+  availableDocuments,
+  generateHrDocument,
+  getEmployer,
+  updateEmployer,
+} from "@/lib/services/team/hr-documents";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -18,25 +24,75 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Docs Restauration SAS", legalForm: "SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Docs Paris" })).id;
-  emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", gender: "M", firstName: "Hugo", birthName: "Exemple", birthDate: "1990-05-02",
-    addressLine: "3 rue Fictive", postalCode: "75000", city: "Paris",
-    contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "39", hourlyRateGross: "12,5" } })).id;
-  [c0] = (await db.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp))).map((r) => r.id);
-  a1 = (await addContract(A.ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Cuisinier", weeklyHours: "39", hourlyRateGross: "13,5", amendsId: c0, retroReason: "Avenant saisi après coup (test)" })).id;
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      gender: "M",
+      firstName: "Hugo",
+      birthName: "Exemple",
+      birthDate: "1990-05-02",
+      addressLine: "3 rue Fictive",
+      postalCode: "75000",
+      city: "Paris",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Commis",
+        weeklyHours: "39",
+        hourlyRateGross: "12,5",
+      },
+    })
+  ).id;
+  [c0] = (
+    await db
+      .select({ id: schema.employeeContracts.id })
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.employeeId, emp))
+  ).map((r) => r.id);
+  a1 = (
+    await addContract(A.ctx, emp, {
+      kind: "cdi",
+      startDate: "2026-06-01",
+      position: "Cuisinier",
+      weeklyHours: "39",
+      hourlyRateGross: "13,5",
+      amendsId: c0,
+      retroReason: "Avenant saisi après coup (test)",
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Documents RH", () => {
   it("bloque tant que les mentions employeur manquent", async () => {
     const docs = await availableDocuments(A.ctx, emp);
-    expect(docs.map((d) => d.kind)).toEqual(["contrat", "avenant", "releve_heures", "attestation", "avertissement", "acompte"]);
+    expect(docs.map((d) => d.kind)).toEqual([
+      "contrat",
+      "avenant",
+      "releve_heures",
+      "attestation",
+      "avertissement",
+      "acompte",
+    ]);
     expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Administration › établissement)");
     await expect(generateHrDocument(A.ctx, emp, "contrat", c0!)).rejects.toThrow(HrDocumentError);
   });
 
   it("mentions employeur validées et enregistrées", async () => {
     await expect(updateEmployer(A.ctx, est, { siret: "123" })).rejects.toThrow(/SIRET/);
-    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "123 456 789 00007", apeCode: "56.10a", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", pensionFund: "Caisse fictive" });
+    await updateEmployer(A.ctx, est, {
+      representativeName: "Alex Exemple",
+      representativeTitle: "Président",
+      siret: "123 456 789 00007",
+      apeCode: "56.10a",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+      pensionFund: "Caisse fictive",
+    });
     const { employer } = await getEmployer(A.ctx, est);
     expect(employer.siret).toBe("12345678900007");
     expect(employer.apeCode).toBe("56.10A");
@@ -45,7 +101,11 @@ describe("Documents RH", () => {
   });
 
   it("génère contrat, avenant et attestation (PDF) avec audit", async () => {
-    for (const [kind, id] of [["contrat", c0!], ["avenant", a1], ["attestation", null]] as const) {
+    for (const [kind, id] of [
+      ["contrat", c0!],
+      ["avenant", a1],
+      ["attestation", null],
+    ] as const) {
       const r = await generateHrDocument(A.ctx, emp, kind, id);
       expect(Buffer.from(r.bytes.slice(0, 5)).toString()).toBe("%PDF-");
       expect(r.fileName).toMatch(/hugo-exemple-\d{4}-\d{2}-\d{2}\.pdf$/);
@@ -61,10 +121,31 @@ describe("Documents RH", () => {
       const { getDocumentProxy, extractText } = await import("unpdf");
       return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
     };
-    const nirEmp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Lina", birthName: "Fictive", birthDate: "1985-05-01",
-      addressLine: "4 rue Fictive", postalCode: "75000", city: "Paris", socialSecurity: "285057800608441",
-      contract: { kind: "cdi", startDate: "2026-02-02", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,8" } })).id;
-    const [c] = await db.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, nirEmp));
+    const nirEmp = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        gender: "F",
+        firstName: "Lina",
+        birthName: "Fictive",
+        birthDate: "1985-05-01",
+        addressLine: "4 rue Fictive",
+        postalCode: "75000",
+        city: "Paris",
+        socialSecurity: "285057800608441",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-02-02",
+          position: "Serveuse",
+          weeklyHours: "35",
+          hourlyRateGross: "12,8",
+        },
+      })
+    ).id;
+    const [c] = await db
+      .select({ id: schema.employeeContracts.id })
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.employeeId, nirEmp));
     const owner = await text((await generateHrDocument(A.ctx, nirEmp, "contrat", c!.id)).bytes);
     expect(owner).toContain("2 85 05 78 006 084 41");
     const manager = await text((await generateHrDocument(as("manager"), nirEmp, "contrat", c!.id)).bytes);
@@ -78,7 +159,22 @@ describe("Documents RH", () => {
     expect(r.fileName).toMatch(/^certificat-de-travail-/);
     await expect(generateHrDocument(as("chef"), emp, "attestation", null)).rejects.toThrow(PermissionDeniedError);
     await expect(availableDocuments(B.ctx, emp)).rejects.toThrow(HrDocumentError);
-    const appr = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Zoé", birthName: "Fictive", contract: { kind: "apprentissage", startDate: "2026-09-01", endDate: "2028-08-31", position: "Apprentie", weeklyHours: "35", hourlyRateGross: "7" } })).id;
+    const appr = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Cuisine",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        contract: {
+          kind: "apprentissage",
+          startDate: "2026-09-01",
+          endDate: "2028-08-31",
+          position: "Apprentie",
+          weeklyHours: "35",
+          hourlyRateGross: "7",
+        },
+      })
+    ).id;
     const d = await availableDocuments(A.ctx, appr);
     expect(d[0]!.blocked).toMatch(/Cerfa/);
   });

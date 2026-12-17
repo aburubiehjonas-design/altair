@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { listEstablishments } from "@/lib/services/structure";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { switchBack } from "@/lib/web/switch-back";
 import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
 import { switchOrganizationAction } from "./actions";
@@ -26,7 +26,13 @@ export async function switchRestaurantAction(form: FormData) {
   const id = choice.startsWith("e:") ? choice.slice(2) : "";
   const ests = await listEstablishments(s.ctx);
   if (id !== "all" && !ests.some((r) => r.e.id === id)) redirect(back);
-  (await cookies()).set(ESTABLISHMENT_COOKIE, id, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  (await cookies()).set(ESTABLISHMENT_COOKIE, id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
   // `switchBack` retire les paramètres : l'adresse n'impose plus l'ancien établissement.
   redirect(back);
 }

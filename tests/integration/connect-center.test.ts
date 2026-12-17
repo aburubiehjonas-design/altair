@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { savePennylaneToken } from "@/lib/services/pennylane";
-import { ConnectError, connectOverview, connectorDetail, disconnectConnector, runAutoSyncs, setAutoSync, syncNow } from "@/lib/services/connect";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import {
+  ConnectError,
+  connectOverview,
+  connectorDetail,
+  disconnectConnector,
+  runAutoSyncs,
+  setAutoSync,
+  syncNow,
+} from "@/lib/services/account/connect";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -11,19 +19,40 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est1: string, est2: string;
 const TOKEN = "pl_test_connect_0123456789abcd";
-const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({ status, headers: { get: () => null }, text: async () => JSON.stringify(body) });
+const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({
+  status,
+  headers: { get: () => null },
+  text: async () => JSON.stringify(body),
+});
 let down = false;
 const fake: Fetcher = async (url, init) => {
   if (down) return res(503, {});
   if (init.headers.Authorization !== `Bearer ${TOKEN}`) return res(401, {});
   const path = new URL(url).pathname.replace(/^.*\/v2/, "");
   if (path === "/me") return res(200, { company: { id: 7, name: "Centre SAS" } });
-  if (path === "/supplier_invoices") return res(200, { has_more: false, next_cursor: null, items: [{ id: 1, invoice_number: "F-1", date: "2026-11-20", amount: "100.00", payment_status: "to_be_paid" }] });
+  if (path === "/supplier_invoices")
+    return res(200, {
+      has_more: false,
+      next_cursor: null,
+      items: [{ id: 1, invoice_number: "F-1", date: "2026-11-20", amount: "100.00", payment_status: "to_be_paid" }],
+    });
   if (path === "/customer_invoices") return res(200, { has_more: false, next_cursor: null, items: [] });
   return res(403, {});
 };
-const conn = async (e: string) => (await db.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, e))))[0]!;
-const runs = async (e: string) => db.select().from(schema.integrationSyncRuns).where(eq(schema.integrationSyncRuns.establishmentId, e));
+const conn = async (e: string) =>
+  (
+    await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(
+        and(
+          eq(schema.integrationConnections.provider, "pennylane"),
+          eq(schema.integrationConnections.establishmentId, e),
+        ),
+      )
+  )[0]!;
+const runs = async (e: string) =>
+  db.select().from(schema.integrationSyncRuns).where(eq(schema.integrationSyncRuns.establishmentId, e));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -33,16 +62,25 @@ beforeAll(async () => {
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Rive gauche" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Rive droite" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("centre des connexions", () => {
   it("catalogue : rien n'est connecté par défaut, aucun service « en bonne santé » sans appel réel", async () => {
     const o = await connectOverview(A.ctx);
     expect(o.summary).toMatchObject({ connected: 0, healthy: 0, attention: 0, autoSync: 0 });
     expect(o.items.every((i) => i.health === "not_configured")).toBe(true);
-    expect(o.items.find((i) => i.def.provider === "cashpad")).toMatchObject({ availability: "unavailable", actionable: false, syncable: false });
+    expect(o.items.find((i) => i.def.provider === "cashpad")).toMatchObject({
+      availability: "unavailable",
+      actionable: false,
+      syncable: false,
+    });
     const d = await connectorDetail(A.ctx, "pennylane");
-    expect(d!.connections.map((c) => [c.establishmentName, c.health])).toEqual([["Rive droite", "not_configured"], ["Rive gauche", "not_configured"]]);
+    expect(d!.connections.map((c) => [c.establishmentName, c.health])).toEqual([
+      ["Rive droite", "not_configured"],
+      ["Rive gauche", "not_configured"],
+    ]);
     expect(d!.mapping.length).toBeGreaterThan(3);
     expect(await connectorDetail(A.ctx, "inconnu")).toBeNull();
   });
@@ -66,8 +104,12 @@ describe("centre des connexions", () => {
   });
 
   it("droits et cloisonnement : seul le propriétaire règle ; un autre client ne voit rien", async () => {
-    await expect(setAutoSync({ ...A.ctx, role: "director" }, "pennylane", est1, { enabled: true, intervalHours: 24 })).rejects.toThrow(PermissionDeniedError);
-    await expect(setAutoSync(B.ctx, "pennylane", est1, { enabled: true, intervalHours: 24 })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      setAutoSync({ ...A.ctx, role: "director" }, "pennylane", est1, { enabled: true, intervalHours: 24 }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(setAutoSync(B.ctx, "pennylane", est1, { enabled: true, intervalHours: 24 })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(disconnectConnector(B.ctx, "pennylane", est1)).rejects.toThrow(PermissionDeniedError);
     await expect(connectorDetail({ ...A.ctx, role: "staff" }, "pennylane")).rejects.toThrow(PermissionDeniedError);
     const other = await connectorDetail(B.ctx, "pennylane");
@@ -81,8 +123,12 @@ describe("centre des connexions", () => {
   });
 
   it("réglages : interdit sans connexion, intervalle borné, audit écrit", async () => {
-    await expect(setAutoSync(A.ctx, "pennylane", est2, { enabled: true, intervalHours: 24 })).rejects.toThrow(/Connectez d'abord/);
-    await expect(setAutoSync(A.ctx, "pennylane", est1, { enabled: true, intervalHours: 0 })).rejects.toThrow(/Intervalle/);
+    await expect(setAutoSync(A.ctx, "pennylane", est2, { enabled: true, intervalHours: 24 })).rejects.toThrow(
+      /Connectez d'abord/,
+    );
+    await expect(setAutoSync(A.ctx, "pennylane", est1, { enabled: true, intervalHours: 0 })).rejects.toThrow(
+      /Intervalle/,
+    );
     await expect(setAutoSync(A.ctx, "gmail", est1, { enabled: true, intervalHours: 24 })).rejects.toThrow(ConnectError);
     const now = new Date();
     await setAutoSync(A.ctx, "pennylane", est1, { enabled: true, intervalHours: 6 }, now);
@@ -91,7 +137,12 @@ describe("centre des connexions", () => {
     expect(c.syncIntervalHours).toBe(6);
     // Dernière lecture il y a quelques secondes : prochaine lecture dans 6 h, pas tout de suite.
     expect(c.nextSyncAt!.getTime()).toBeGreaterThan(now.getTime() + 5.9 * 3_600_000);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "connect.auto_sync")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "connect.auto_sync")),
+      );
     expect(audit).toHaveLength(1);
   });
 
@@ -111,7 +162,9 @@ describe("centre des connexions", () => {
     c = await conn(est1);
     expect(c).toMatchObject({ status: "error", consecutiveFailures: 1 });
     expect(c.nextSyncAt!.getTime() - t.getTime()).toBe(15 * 60_000);
-    expect((await connectorDetail(A.ctx, "pennylane"))!.connections.find((x) => x.establishmentId === est1)!.health).toBe("failing");
+    expect(
+      (await connectorDetail(A.ctx, "pennylane"))!.connections.find((x) => x.establishmentId === est1)!.health,
+    ).toBe("failing");
     for (let i = 2; i <= 6; i++) {
       t = new Date(c.nextSyncAt!.getTime() + 1000);
       await runAutoSyncs(t, db, fake);
@@ -119,7 +172,9 @@ describe("centre des connexions", () => {
       expect(c.consecutiveFailures).toBe(i);
     }
     expect(c.nextSyncAt).toBeNull();
-    expect((await connectorDetail(A.ctx, "pennylane"))!.connections.find((x) => x.establishmentId === est1)!.health).toBe("suspended");
+    expect(
+      (await connectorDetail(A.ctx, "pennylane"))!.connections.find((x) => x.establishmentId === est1)!.health,
+    ).toBe("suspended");
     expect(await runAutoSyncs(new Date(t.getTime() + 86_400_000 * 30), db, fake)).toEqual({ ok: 0, failed: 0 });
     // Les données déjà lues restent (aucune perte sur erreur) ; une lecture manuelle réussie relance la reprise.
     expect((await connectorDetail(A.ctx, "pennylane"))!.held[0]!.count).toBe(1);
@@ -138,16 +193,35 @@ describe("centre des connexions", () => {
     expect(r.recordsDeleted).toBe(1);
     expect(r.historyDeleted).toBeGreaterThan(5);
     const c = await conn(est1);
-    expect(c).toMatchObject({ status: "disabled", secretEnc: null, autoSync: false, nextSyncAt: null, consecutiveFailures: 0, lastSyncAt: null });
+    expect(c).toMatchObject({
+      status: "disabled",
+      secretEnc: null,
+      autoSync: false,
+      nextSyncAt: null,
+      consecutiveFailures: 0,
+      lastSyncAt: null,
+    });
     expect(await runs(est1)).toHaveLength(0);
-    expect(await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est1))).toHaveLength(0);
+    expect(
+      await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est1)),
+    ).toHaveLength(0);
     expect(await runs(est2)).toHaveLength(before2);
-    expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est2))).length).toBe(1);
+    expect(
+      (await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est2))).length,
+    ).toBe(1);
     const d = await connectorDetail(A.ctx, "pennylane");
     expect(d!.connections.find((x) => x.establishmentId === est1)!.health).toBe("disabled");
     await expect(disconnectConnector(A.ctx, "cashpad", null)).rejects.toThrow(/rien à déconnecter/);
     await expect(disconnectConnector(A.ctx, "pennylane", null)).rejects.toThrow(ConnectError);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "pennylane.disconnect")));
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          eq(schema.auditLog.action, "pennylane.disconnect"),
+        ),
+      );
     expect(audit.at(-1)!.after).toMatchObject({ historyDeleted: r.historyDeleted, recordsDeleted: 1 });
   });
 });

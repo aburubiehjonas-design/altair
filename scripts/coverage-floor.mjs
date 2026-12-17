@@ -13,11 +13,33 @@ const LABELS = { lines: "Lignes", statements: "Instructions", functions: "Foncti
 
 const file = process.argv[2] ?? "coverage/coverage-summary.json";
 const total = JSON.parse(readFileSync(file, "utf8")).total;
-const rows = Object.entries(FLOORS).map(([k, floor]) => ({ k, pct: total[k].pct, covered: total[k].covered, all: total[k].total, floor, ok: total[k].pct >= floor }));
+const rows = Object.entries(FLOORS).map(([k, floor]) => ({
+  k,
+  pct: total[k].pct,
+  covered: total[k].covered,
+  all: total[k].total,
+  floor,
+  ok: total[k].pct >= floor,
+}));
 
-for (const r of rows) console.log(`${r.ok ? "✓" : "✗"} ${LABELS[r.k]} : ${r.pct} % (${r.covered}/${r.all}), plancher ${r.floor} %`);
+for (const r of rows)
+  console.log(`${r.ok ? "✓" : "✗"} ${LABELS[r.k]} : ${r.pct} % (${r.covered}/${r.all}), plancher ${r.floor} %`);
 if (process.env.GITHUB_STEP_SUMMARY) {
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, ["### Couverture des tests", "", "| | Mesure | Couverture | Plancher |", "|---|---|---|---|",
-    ...rows.map((r) => `| ${r.ok ? "✓" : "✗"} | ${LABELS[r.k]} | ${r.pct} % (${r.covered}/${r.all}) | ${r.floor} % |`), ""].join("\n"));
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    [
+      "### Couverture des tests",
+      "",
+      "| | Mesure | Couverture | Plancher |",
+      "|---|---|---|---|",
+      ...rows.map(
+        (r) => `| ${r.ok ? "✓" : "✗"} | ${LABELS[r.k]} | ${r.pct} % (${r.covered}/${r.all}) | ${r.floor} % |`,
+      ),
+      "",
+    ].join("\n"),
+  );
 }
-if (rows.some((r) => !r.ok)) { console.error("Couverture sous le plancher : ajoutez des tests pour le code nouveau."); process.exit(1); }
+if (rows.some((r) => !r.ok)) {
+  console.error("Couverture sous le plancher : ajoutez des tests pour le code nouveau.");
+  process.exit(1);
+}

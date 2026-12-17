@@ -2,41 +2,155 @@ import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
-type C = { establishmentId: string; title: string; segment: string; subject: string; body: string; smsText?: string | null };
+type C = {
+  establishmentId: string;
+  title: string;
+  segment: string;
+  subject: string;
+  body: string;
+  smsText?: string | null;
+};
 const area = "min-h-56 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
-const EXAMPLE = "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce vendredi : ...\n\nRéservez votre table au 01 23 45 67 89 ou en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe";
+const EXAMPLE =
+  "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce vendredi : ...\n\nRéservez votre table au 01 23 45 67 89 ou en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe";
 
 /** Champs d'une campagne (création et modification). Les nombres de destinataires sont ceux de l'établissement affiché. */
-export function CampaignFields({ c, establishments, counts }: { c?: C; establishments: { id: string; name: string }[]; counts: Record<string, number> | null }) {
+export function CampaignFields({
+  c,
+  establishments,
+  counts,
+}: {
+  c?: C;
+  establishments: { id: string; name: string }[];
+  counts: Record<string, number> | null;
+}) {
   const seg = c?.segment ?? "accord";
   // Segments « étiquette » : ceux des clients d'accord de l'établissement, plus celui de la campagne (même s'il n'a plus personne).
-  const tagSegs = [...new Set([...Object.keys(counts ?? {}).filter((k) => segmentTag(k) !== null), ...(segmentTag(seg) !== null ? [seg] : [])])];
-  const options = [...SEGMENTS.map((s) => ({ code: s.code as string, label: s.label as string, hint: s.hint as string })),
-    ...tagSegs.map((code) => ({ code, label: segmentLabel(code), hint: "Étiquette posée sur la fiche client." }))];
+  const tagSegs = [
+    ...new Set([
+      ...Object.keys(counts ?? {}).filter((k) => segmentTag(k) !== null),
+      ...(segmentTag(seg) !== null ? [seg] : []),
+    ]),
+  ];
+  const options = [
+    ...SEGMENTS.map((s) => ({ code: s.code as string, label: s.label as string, hint: s.hint as string })),
+    ...tagSegs.map((code) => ({ code, label: segmentLabel(code), hint: "Étiquette posée sur la fiche client." })),
+  ];
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className={establishments.length > 1 ? "" : "sm:col-span-2"}><Label htmlFor="m-title" required>Nom de la campagne</Label><Input id="m-title" name="title" required maxLength={120} defaultValue={c?.title ?? ""} placeholder="Ex. Carte d'hiver, Saint-Valentin" /></div>
-        {establishments.length > 1 ? <div><Label htmlFor="m-est">Établissement</Label>
-          <Select id="m-est" name="establishmentId" defaultValue={c?.establishmentId ?? establishments[0]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          : <input type="hidden" name="establishmentId" value={c?.establishmentId ?? establishments[0]?.id ?? ""} />}
+        <div className={establishments.length > 1 ? "" : "sm:col-span-2"}>
+          <Label htmlFor="m-title" required>
+            Nom de la campagne
+          </Label>
+          <Input
+            id="m-title"
+            name="title"
+            required
+            maxLength={120}
+            defaultValue={c?.title ?? ""}
+            placeholder="Ex. Carte d'hiver, Saint-Valentin"
+          />
+        </div>
+        {establishments.length > 1 ? (
+          <div>
+            <Label htmlFor="m-est">Établissement</Label>
+            <Select id="m-est" name="establishmentId" defaultValue={c?.establishmentId ?? establishments[0]?.id}>
+              {establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : (
+          <input type="hidden" name="establishmentId" value={c?.establishmentId ?? establishments[0]?.id ?? ""} />
+        )}
       </div>
       <fieldset>
-        <legend className="mb-2 text-meta font-medium text-fg/90">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{options.map((s) => (
-          <label key={s.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
-            <input type="radio" name="segment" value={s.code} defaultChecked={s.code === seg} className="mt-1 h-5 w-5" required />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{s.label}{counts ? <span className="num ml-1 text-muted" data-segment-count={s.code}>· {counts[s.code] ?? 0}</span> : null}</span><span className="block text-xs text-muted">{s.hint}</span></span>
-          </label>
-        ))}</div>
+        <legend className="mb-2 text-meta font-medium text-fg/90">
+          Destinataires{" "}
+          <span className="text-xs font-normal text-muted">
+            (uniquement les clients qui ont donné leur accord e-mail)
+          </span>
+        </legend>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {options.map((s) => (
+            <label
+              key={s.code}
+              className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
+            >
+              <input
+                type="radio"
+                name="segment"
+                value={s.code}
+                defaultChecked={s.code === seg}
+                className="mt-1 h-5 w-5"
+                required
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">
+                  {s.label}
+                  {counts ? (
+                    <span className="num ml-1 text-muted" data-segment-count={s.code}>
+                      · {counts[s.code] ?? 0}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="block text-xs text-muted">{s.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
       </fieldset>
-      <div><Label htmlFor="m-subject" required>Objet de l&apos;e-mail</Label><Input id="m-subject" name="subject" required maxLength={150} defaultValue={c?.subject ?? ""} placeholder="Ex. {prénom}, notre carte d'hiver arrive" /></div>
-      <div><Label htmlFor="m-body" required>Message</Label>
-        <textarea id="m-body" name="body" required minLength={10} maxLength={5000} defaultValue={c?.body ?? ""} placeholder={EXAMPLE} className={area} />
-        <p className="mt-1 text-xs text-muted">Écrivez {"{prénom}"} pour le prénom du client. Le nom du restaurant et un lien de désabonnement sont ajoutés automatiquement en bas.</p></div>
-      <div><Label htmlFor="m-sms">Version SMS (facultative)</Label>
-        <textarea id="m-sms" name="smsText" maxLength={MAX_SMS_LENGTH} defaultValue={c?.smsText ?? ""} placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ?" className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm" />
-        <p className="mt-1 text-xs text-muted">ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message personnalisé, pour votre outil d&apos;envoi. 160 caractères = 1 SMS. Ajoutez la mention de désabonnement fournie par votre prestataire.</p></div>
+      <div>
+        <Label htmlFor="m-subject" required>
+          Objet de l&apos;e-mail
+        </Label>
+        <Input
+          id="m-subject"
+          name="subject"
+          required
+          maxLength={150}
+          defaultValue={c?.subject ?? ""}
+          placeholder="Ex. {prénom}, notre carte d'hiver arrive"
+        />
+      </div>
+      <div>
+        <Label htmlFor="m-body" required>
+          Message
+        </Label>
+        <textarea
+          id="m-body"
+          name="body"
+          required
+          minLength={10}
+          maxLength={5000}
+          defaultValue={c?.body ?? ""}
+          placeholder={EXAMPLE}
+          className={area}
+        />
+        <p className="mt-1 text-xs text-muted">
+          Écrivez {"{prénom}"} pour le prénom du client. Le nom du restaurant et un lien de désabonnement sont ajoutés
+          automatiquement en bas.
+        </p>
+      </div>
+      <div>
+        <Label htmlFor="m-sms">Version SMS (facultative)</Label>
+        <textarea
+          id="m-sms"
+          name="smsText"
+          maxLength={MAX_SMS_LENGTH}
+          defaultValue={c?.smsText ?? ""}
+          placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ?"
+          className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+        />
+        <p className="mt-1 text-xs text-muted">
+          ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message
+          personnalisé, pour votre outil d&apos;envoi. 160 caractères = 1 SMS. Ajoutez la mention de désabonnement
+          fournie par votre prestataire.
+        </p>
+      </div>
     </div>
   );
 }

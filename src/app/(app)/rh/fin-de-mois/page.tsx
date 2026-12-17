@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
-import { monthCloseView } from "@/lib/services/month-close";
+import { monthCloseView } from "@/lib/services/finance/month-close";
 import { defaultCloseMonth, monthLabel, visibleFields } from "@/lib/team/month-close";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -14,7 +14,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { closeMonthAction, validateMatchingAction } from "../actions";
-import { matchingShifts } from "@/lib/services/emargement";
+import { matchingShifts } from "@/lib/services/team/emargement";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };
@@ -24,14 +24,28 @@ const TONE = {
   orange: { row: "bg-wait-soft-2", dot: "bg-wait" },
   bleu: { row: "bg-navy-mist", dot: "bg-navy-2" },
 } as const;
-const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d).replace(" ", " à ");
+const when = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+    .format(d)
+    .replace(" ", " à ");
 const fr = (d: string) => d.split("-").reverse().join("/");
 
 /**
  * RH › Fin de mois (v0.390) : tout ce que la comptable reçoit pour faire les bulletins, au même endroit. Contrôle avant
  * l'envoi, variables par salarié, fichiers, envoi enregistré en version et corrections faites depuis. Rien n'est bloqué.
  */
-export default async function RhMonthClosePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function RhMonthClosePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage();
   if (!canReadPayroll(s.ctx)) redirect("/acces-refuse?permission=clock.manage");
   // Rôle Comptable (RH-007) : lecture et fichiers ; l'envoi reste à ceux qui gèrent la pointeuse.
@@ -54,53 +68,130 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
   const ready = v.rows.length > 0 && !v.checks.some((c) => c.severity !== "bleu") && matching.length === 0;
   const toSend = !last || v.changes.length > 0;
   return (
-    <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="fin" title="Fin de mois"
-      description="Ce que la comptable reçoit pour faire les bulletins.">
+    <RhShell
+      ctx={s.ctx}
+      est={est}
+      ests={scope.establishments}
+      active="fin"
+      title="Fin de mois"
+      description="Ce que la comptable reçoit pour faire les bulletins."
+    >
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <form method="get" action="/rh/fin-de-mois" className="flex items-end gap-2">
           <input type="hidden" name="e" value={est.id} />
-          <div><label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
-          <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
+          <div>
+            <label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg/90">
+              Mois
+            </label>
+            <Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" />
+          </div>
+          <SubmitOnChange />
+          <button type="submit" className={buttonClass("secondary", "md")}>
+            Afficher
+          </button>
         </form>
-        <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-wait-soft-2 text-wait-ink" : "bg-ok-soft text-ok")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
-          {!last ? `${monthLabel(month)} : pas encore envoyé`
-            : v.changes.length ? `Envoyé le ${when(last.sentAt)} · ${pluriel(v.changes.length, "correction")} depuis`
-            : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
+        <div
+          className={cn(
+            "rounded-full px-4 py-2 text-sm font-semibold",
+            !last
+              ? "bg-surface-2 text-muted"
+              : v.changes.length
+                ? "bg-wait-soft-2 text-wait-ink"
+                : "bg-ok-soft text-ok",
+          )}
+          data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}
+        >
+          {!last
+            ? `${monthLabel(month)} : pas encore envoyé`
+            : v.changes.length
+              ? `Envoyé le ${when(last.sentAt)} · ${pluriel(v.changes.length, "correction")} depuis`
+              : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
         </div>
       </div>
       {ready && toSend && (
-        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-month-ready>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-xl font-bold text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
+        <div
+          className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink"
+          data-month-ready
+        >
+          <span
+            aria-hidden
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-xl font-bold text-white"
+          >
+            <Check className="h-5 w-5" strokeWidth={3} />
+          </span>
           <div className="min-w-0 flex-1">
             <p className="text-lg font-semibold">Le mois est prêt</p>
-            <p className="text-sm">{v.rows.length} salarié{v.rows.length > 1 ? "s" : ""}, rien à corriger. Téléchargez l&apos;Excel, envoyez-le à la comptable, puis notez-le ici.</p>
+            <p className="text-sm">
+              {v.rows.length} salarié{v.rows.length > 1 ? "s" : ""}, rien à corriger. Téléchargez l&apos;Excel,
+              envoyez-le à la comptable, puis notez-le ici.
+            </p>
           </div>
           {v.sensitive && canSend && (
             <div className="flex flex-wrap items-center gap-2">
-              <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("secondary", "md")}>Télécharger l&apos;Excel</a>
-              <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé" : "C'est envoyé"} />
+              <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("secondary", "md")}>
+                Télécharger l&apos;Excel
+              </a>
+              <ActionForm
+                action={closeMonthAction}
+                hidden={{ establishmentId: est.id, month }}
+                submit={last ? "C'est renvoyé" : "C'est envoyé"}
+              />
             </div>
           )}
         </div>
       )}
-      <p className="mb-4 text-xs text-muted">Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.{v.extras.hourBank ? " Bande d'heures activée." : ""}</p>
+      <p className="mb-4 text-xs text-muted">
+        Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.
+        {v.extras.hourBank ? " Bande d'heures activée." : ""}
+      </p>
 
       <section className="mb-6" aria-labelledby="fm-checks">
-        <h2 id="fm-checks" className="mb-2 text-body font-semibold">1. À vérifier</h2>
+        <h2 id="fm-checks" className="mb-2 text-body font-semibold">
+          1. À vérifier
+        </h2>
         {matching.length > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok-ink" data-matching>
-            <span className="min-w-0 flex-1"><b>{matching.length} journée{matching.length > 1 ? "s" : ""} pointée{matching.length > 1 ? "s" : ""} comme prévu</b> (à un quart d&apos;heure près). Les autres restent à regarder une par une.</span>
-            <ActionForm action={validateMatchingAction} submit={`Tout valider (${matching.length})`} pending="Validation…" className="shrink-0"
-              hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }} />
+          <div
+            className="mb-2 flex flex-wrap items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok-ink"
+            data-matching
+          >
+            <span className="min-w-0 flex-1">
+              <b>
+                {matching.length} journée{matching.length > 1 ? "s" : ""} pointée{matching.length > 1 ? "s" : ""} comme
+                prévu
+              </b>{" "}
+              (à un quart d&apos;heure près). Les autres restent à regarder une par une.
+            </span>
+            <ActionForm
+              action={validateMatchingAction}
+              submit={`Tout valider (${matching.length})`}
+              pending="Validation…"
+              className="shrink-0"
+              hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }}
+            />
           </div>
         )}
-        {!v.checks.length ? <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>Tout est complet.</p> : (
+        {!v.checks.length ? (
+          <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>
+            Tout est complet.
+          </p>
+        ) : (
           <ul className="space-y-2" data-checks>
             {v.checks.map((c) => (
-              <li key={c.key} data-check={c.key} className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}>
+              <li
+                key={c.key}
+                data-check={c.key}
+                className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
+              >
                 <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
-                <span className="min-w-0 flex-1"><b>{c.title}</b> · {c.detail}</span>
-                <Link href={c.href} className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2">{c.action}</Link>
+                <span className="min-w-0 flex-1">
+                  <b>{c.title}</b> · {c.detail}
+                </span>
+                <Link
+                  href={c.href}
+                  className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                >
+                  {c.action}
+                </Link>
               </li>
             ))}
           </ul>
@@ -109,23 +200,63 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       <section className="mb-6" aria-labelledby="fm-vars">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="fm-vars" className="text-body font-semibold">2. Variables du mois</h2>
+          <h2 id="fm-vars" className="text-body font-semibold">
+            2. Variables du mois
+          </h2>
           <div className="flex flex-wrap gap-2">
-            <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("primary", "sm")} data-variables-xlsx>Télécharger pour la comptable (Excel)</a>
-            <a href={`/planning/export-mois?e=${est.id}&mois=${month}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>Planning du mois (PDF)</a>
+            <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("primary", "sm")} data-variables-xlsx>
+              Télécharger pour la comptable (Excel)
+            </a>
+            <a
+              href={`/planning/export-mois?e=${est.id}&mois=${month}`}
+              target="_blank"
+              rel="noopener"
+              className={buttonClass("secondary", "sm")}
+            >
+              Planning du mois (PDF)
+            </a>
           </div>
         </div>
-        {!v.rows.length ? <EmptyState title="Rien ce mois-ci" /> : (
+        {!v.rows.length ? (
+          <EmptyState title="Rien ce mois-ci" />
+        ) : (
           <Card className="!p-0">
             <div className="overflow-x-auto">
               <table className={cn(tableClass, "text-xs")} data-variables>
-                <thead><tr><th>Salarié</th>{fields.map((f) => <th key={f.key} className="whitespace-nowrap">{f.label}</th>)}</tr></thead>
-                <tbody>{v.rows.map((r) => (
-                  <tr key={r.employeeId} data-variable-row={r.name}>
-                    <td className="whitespace-nowrap"><Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">{r.name}</Link><span className="block text-xs text-muted">{r.team}</span></td>
-                    {fields.map((f) => <td key={f.key} className={cn(f.key === "mutuelle" && r.values[f.key] === "Non renseignée" && "text-warning", "align-top")} data-field={f.key}>{r.values[f.key] || "—"}</td>)}
+                <thead>
+                  <tr>
+                    <th>Salarié</th>
+                    {fields.map((f) => (
+                      <th key={f.key} className="whitespace-nowrap">
+                        {f.label}
+                      </th>
+                    ))}
                   </tr>
-                ))}</tbody>
+                </thead>
+                <tbody>
+                  {v.rows.map((r) => (
+                    <tr key={r.employeeId} data-variable-row={r.name}>
+                      <td className="whitespace-nowrap">
+                        <Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">
+                          {r.name}
+                        </Link>
+                        <span className="block text-xs text-muted">{r.team}</span>
+                      </td>
+                      {fields.map((f) => (
+                        <td
+                          key={f.key}
+                          className={cn(
+                            f.key === "mutuelle" && r.values[f.key] === "Non renseignée" && "text-warning",
+                            "align-top",
+                          )}
+                          data-field={f.key}
+                        >
+                          {r.values[f.key] || "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
           </Card>
@@ -134,32 +265,62 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
       </section>
 
       <section className="mb-6" aria-labelledby="fm-send">
-        <h2 id="fm-send" className="mb-2 text-body font-semibold">3. Envoi</h2>
+        <h2 id="fm-send" className="mb-2 text-body font-semibold">
+          3. Envoi
+        </h2>
         <Card>
           {v.sensitive && canSend ? (
             <>
-              
-              <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé (version corrigée)" : "C'est envoyé à la comptable"}
-                confirm={red ? `Il reste ${pluriel(red, "point rouge")} au contrôle. Enregistrer l'envoi quand même ?` : undefined} />
+              <ActionForm
+                action={closeMonthAction}
+                hidden={{ establishmentId: est.id, month }}
+                submit={last ? "C'est renvoyé (version corrigée)" : "C'est envoyé à la comptable"}
+                confirm={
+                  red
+                    ? `Il reste ${pluriel(red, "point rouge")} au contrôle. Enregistrer l'envoi quand même ?`
+                    : undefined
+                }
+              />
             </>
-          ) : <p className="text-sm text-muted">{v.sensitive ? "Lecture seule : l'envoi est fait par le restaurant." : "Réservé à la direction."}</p>}
+          ) : (
+            <p className="text-sm text-muted">
+              {v.sensitive ? "Lecture seule : l'envoi est fait par le restaurant." : "Réservé à la direction."}
+            </p>
+          )}
         </Card>
       </section>
 
       {last && (
         <section className="mb-6" aria-labelledby="fm-changes">
-          <h2 id="fm-changes" className="mb-2 text-body font-semibold">4. Modifié depuis l&apos;envoi</h2>
-          {!v.changes.length ? <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-changes-empty>Rien.</p> : (
+          <h2 id="fm-changes" className="mb-2 text-body font-semibold">
+            4. Modifié depuis l&apos;envoi
+          </h2>
+          {!v.changes.length ? (
+            <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-changes-empty>
+              Rien.
+            </p>
+          ) : (
             <Card className="!p-0">
               <div className="overflow-x-auto">
                 <table className={cn(tableClass, "text-xs")} data-changes>
-                  <thead><tr><th>Salarié</th><th>Variable</th><th>Envoyé</th><th>Aujourd&apos;hui</th></tr></thead>
-                  <tbody>{v.changes.map((c) => (
-                    <tr key={`${c.employeeId}-${c.field}`} data-change={`${c.name}:${c.field}`}>
-                      <td className="whitespace-nowrap font-medium">{c.name}</td><td>{c.label}</td>
-                      <td className="text-muted line-through">{c.before || "—"}</td><td className="font-semibold">{c.after || "—"}</td>
+                  <thead>
+                    <tr>
+                      <th>Salarié</th>
+                      <th>Variable</th>
+                      <th>Envoyé</th>
+                      <th>Aujourd&apos;hui</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {v.changes.map((c) => (
+                      <tr key={`${c.employeeId}-${c.field}`} data-change={`${c.name}:${c.field}`}>
+                        <td className="whitespace-nowrap font-medium">{c.name}</td>
+                        <td>{c.label}</td>
+                        <td className="text-muted line-through">{c.before || "—"}</td>
+                        <td className="font-semibold">{c.after || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             </Card>
@@ -169,14 +330,35 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       {v.versions.length > 0 && (
         <section aria-labelledby="fm-history">
-          <h2 id="fm-history" className="mb-2 text-body font-semibold">Envois</h2>
+          <h2 id="fm-history" className="mb-2 text-body font-semibold">
+            Envois
+          </h2>
           <Card>
-            <ul className="divide-y divide-border text-sm" data-versions>{v.versions.map((x) => (
-              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-version={x.version}>
-                <span><b>Version {x.version}</b> · {when(x.sentAt)} par {x.by}{x.note ? ` · ${x.note}` : ""}{x.openChecks.length ? <span className="text-warning"> · envoyé avec : {x.openChecks.join(", ")}</span> : null}</span>
-                {v.sensitive && <a href={`/rh/fin-de-mois/variables?${q}&version=${x.version}`} className="text-xs font-semibold text-accent hover:underline">Excel envoyé</a>}
-              </li>
-            ))}</ul>
+            <ul className="divide-y divide-border text-sm" data-versions>
+              {v.versions.map((x) => (
+                <li
+                  key={x.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  data-version={x.version}
+                >
+                  <span>
+                    <b>Version {x.version}</b> · {when(x.sentAt)} par {x.by}
+                    {x.note ? ` · ${x.note}` : ""}
+                    {x.openChecks.length ? (
+                      <span className="text-warning"> · envoyé avec : {x.openChecks.join(", ")}</span>
+                    ) : null}
+                  </span>
+                  {v.sensitive && (
+                    <a
+                      href={`/rh/fin-de-mois/variables?${q}&version=${x.version}`}
+                      className="text-xs font-semibold text-accent hover:underline"
+                    >
+                      Excel envoyé
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Card>
         </section>
       )}

@@ -12,17 +12,47 @@ const tile = "grid h-8 w-8 shrink-0 place-items-center rounded-btn text-muted gr
  * nouveautés et plateforme (super-administrateur). Les notifications sont une cloche en haut à droite (05/12/2026). Recherche et boîte à idées retirées (05/12/2026).
  * Le sélecteur d'organisation et la démonstration (formulaires serveur) arrivent par `before`.
  */
-export function SideTools({ version, seenRelease, platformAdmin, platformTeam = false, before }: { search: boolean; unread: number; version: string; seenRelease: string | null; platformAdmin: boolean; platformTeam?: boolean; before?: React.ReactNode }) {
+export function SideTools({
+  version,
+  seenRelease,
+  platformAdmin,
+  platformTeam = false,
+  before,
+}: {
+  search: boolean;
+  unread: number;
+  version: string;
+  seenRelease: string | null;
+  platformAdmin: boolean;
+  platformTeam?: boolean;
+  before?: React.ReactNode;
+}) {
   const path = usePathname();
   const on = (p: string) => path === p || path.startsWith(`${p}/`);
   return (
     <>
       {before}
       {/* Nouveautés : réservées au super-administrateur du site (demande du porteur, 05/12/2026). */}
-      {platformAdmin && <WhatsNewLink version={version} seen={seenRelease} active={on("/nouveautes")} className={navRow(on("/nouveautes"))} tile={tile} />}
+      {platformAdmin && (
+        <WhatsNewLink
+          version={version}
+          seen={seenRelease}
+          active={on("/nouveautes")}
+          className={navRow(on("/nouveautes"))}
+          tile={tile}
+        />
+      )}
       {(platformAdmin || platformTeam) && (
-        <Link href="/plateforme" aria-current={on("/plateforme") ? "page" : undefined} title="Administration ALTAIR" className={navRow(on("/plateforme"))}>
-          <span className={tile}><ShieldCheck className="h-4 w-4" aria-hidden /></span><span className="nav-label flex-1 truncate">Admin ALTAIR</span>
+        <Link
+          href="/plateforme"
+          aria-current={on("/plateforme") ? "page" : undefined}
+          title="Administration ALTAIR"
+          className={navRow(on("/plateforme"))}
+        >
+          <span className={tile}>
+            <ShieldCheck className="h-4 w-4" aria-hidden />
+          </span>
+          <span className="nav-label flex-1 truncate">Admin ALTAIR</span>
         </Link>
       )}
     </>

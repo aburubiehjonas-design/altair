@@ -1,10 +1,11 @@
 import { routeSession, requestMeta } from "@/lib/auth/session";
-import { SignatureError, signatureDocument, type Locator } from "@/lib/services/signatures";
+import { SignatureError, signatureDocument, type Locator } from "@/lib/services/team/signatures";
 
 /** Le document à signer (ou l'exemplaire signé), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
   const f = await req.formData();
-  const token = String(f.get("token") ?? ""), id = String(f.get("id") ?? "");
+  const token = String(f.get("token") ?? ""),
+    id = String(f.get("id") ?? "");
   let loc: Locator;
   if (token) loc = { token };
   else {
@@ -14,9 +15,18 @@ export async function POST(req: Request) {
   }
   try {
     const { bytes, fileName } = await signatureDocument(loc, await requestMeta());
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${f.get("dl") === "1" ? "attachment" : "inline"}; filename="${fileName}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+    return new Response(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${f.get("dl") === "1" ? "attachment" : "inline"}; filename="${fileName}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
   } catch (e) {
-    if (e instanceof SignatureError) return new Response(e.message, { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (e instanceof SignatureError)
+      return new Response(e.message, { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     throw e;
   }
 }

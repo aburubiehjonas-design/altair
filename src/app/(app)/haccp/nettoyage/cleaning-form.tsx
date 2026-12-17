@@ -13,7 +13,20 @@ import { isOffline, keepOffline } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
 
 const idle: FormState = { status: "idle", message: null };
-export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
+export type CleaningZoneView = {
+  id: string;
+  name: string;
+  tasks: {
+    id: string;
+    name: string;
+    method: string | null;
+    frequency: string;
+    due: boolean;
+    late?: boolean;
+    dueBy?: string | null;
+    last: string | null;
+  }[];
+};
 
 type Shot = { blob: Blob; url: string };
 
@@ -26,17 +39,38 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
-  if (useChanged(s) && s.status === "success") { setChecked(new Set()); setComment(""); setShots(new Map()); }
+  if (useChanged(s) && s.status === "success") {
+    setChecked(new Set());
+    setComment("");
+    setShots(new Map());
+  }
   useRevokeDropped(useMemo(() => [...shots.values()].map((x) => x.url), [shots]));
-  const dropShot = (id: string) => setShots((m) => { const x = m.get(id); if (!x) return m; const n = new Map(m); n.delete(id); return n; });
-  const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) { n.delete(id); dropShot(id); } else n.add(id); return n; });
+  const dropShot = (id: string) =>
+    setShots((m) => {
+      const x = m.get(id);
+      if (!x) return m;
+      const n = new Map(m);
+      n.delete(id);
+      return n;
+    });
+  const toggle = (id: string) =>
+    setChecked((c) => {
+      const n = new Set(c);
+      if (n.has(id)) {
+        n.delete(id);
+        dropShot(id);
+      } else n.add(id);
+      return n;
+    });
   const pick = async (id: string, files: FileList | null) => {
     const f = files?.[0];
     if (!f) return;
     setBusy(id);
     const blob = await shrinkPhoto(f);
     setBusy(null);
-    setShots((m) => { return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) }); });
+    setShots((m) => {
+      return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) });
+    });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -45,22 +79,39 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     if (isOffline()) {
       const a = cleaningFromForm(fd, () => crypto.randomUUID(), new Date());
       if (!a) return;
-      setOfflineMsg(keepOffline(a) ? `Pas de réseau : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.` : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
-      setChecked(new Set()); setComment("");
+      setOfflineMsg(
+        keepOffline(a)
+          ? `Pas de réseau : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.`
+          : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.",
+      );
+      setChecked(new Set());
+      setComment("");
       return;
     }
     setOfflineMsg(null);
-    for (const [id, x] of shots) if (checked.has(id)) fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
+    for (const [id, x] of shots)
+      if (checked.has(id))
+        fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
     startTransition(() => action(fd));
   };
   const due = zones.reduce((n, z) => n + z.tasks.filter((t) => t.due).length, 0);
   return (
     <form action={action} onSubmit={submit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
-      {[...checked].map((id) => <input key={id} type="hidden" name="taskId" value={id} />)}
+      {[...checked].map((id) => (
+        <input key={id} type="hidden" name="taskId" value={id} />
+      ))}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted">{due ? `${pluriel(due, "poste")} à faire` : "Tout est à jour."}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Afficher tous les postes</label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]"
+            checked={showAll}
+            onChange={(e) => setShowAll(e.target.checked)}
+          />
+          Afficher tous les postes
+        </label>
       </div>
       {zones.map((z) => {
         const tasks = z.tasks.filter((t) => showAll || t.due || checked.has(t.id));
@@ -73,28 +124,79 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                 const on = checked.has(t.id);
                 const shot = shots.get(t.id);
                 return (
-                  <li key={t.id} className={`flex items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}>
-                    <button type="button" onClick={() => toggle(t.id)} aria-pressed={on}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation">
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}>{on && <Check className="h-5 w-5" aria-hidden />}</span>
+                  <li
+                    key={t.id}
+                    className={`flex items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggle(t.id)}
+                      aria-pressed={on}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation"
+                    >
+                      <span
+                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}
+                      >
+                        {on && <Check className="h-5 w-5" aria-hidden />}
+                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">En retard</span>}</span>
-                        <span className="block text-xs text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
+                        <span className="block font-medium text-fg">
+                          {t.name}
+                          {t.late && (
+                            <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">
+                              En retard
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {t.frequency}
+                          {t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}
+                          {t.method ? ` · ${t.method}` : ""}
+                        </span>
                         {t.last && <span className="block text-xs text-muted">Dernier : {t.last}</span>}
                       </span>
                     </button>
-                    {on && (shot ? (
-                      <span className="relative my-3 mr-4 shrink-0 self-center">
-                        <Img src={shot.url} alt={`Photo : ${t.name}`} className="h-16 w-16 rounded-xl border border-border object-cover" data-cleaning-photo={t.id} />
-                        <button type="button" onClick={() => dropShot(t.id)} aria-label={`Retirer la photo de ${t.name}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
-                      </span>
-                    ) : (
-                      <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
-                        <Camera className="h-4 w-4" aria-hidden />{busy === t.id ? "Préparation…" : "Photo (facultatif)"}
-                        <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`Photo (facultatif) : ${t.name}`} data-cleaning-photo-input={t.id}
-                          onChange={(e) => { void pick(t.id, e.target.files); e.target.value = ""; }} />
-                      </label>
-                    ))}
+                    {on &&
+                      (shot ? (
+                        <span className="relative my-3 mr-4 shrink-0 self-center">
+                          <Img
+                            src={shot.url}
+                            alt={`Photo : ${t.name}`}
+                            className="h-16 w-16 rounded-xl border border-border object-cover"
+                            data-cleaning-photo={t.id}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => dropShot(t.id)}
+                            aria-label={`Retirer la photo de ${t.name}`}
+                            className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"
+                          >
+                            <span
+                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs"
+                              aria-hidden
+                            >
+                              ×
+                            </span>
+                          </button>
+                        </span>
+                      ) : (
+                        <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
+                          <Camera className="h-4 w-4" aria-hidden />
+                          {busy === t.id ? "Préparation…" : "Photo (facultatif)"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="sr-only"
+                            aria-label={`Photo (facultatif) : ${t.name}`}
+                            data-cleaning-photo-input={t.id}
+                            onChange={(e) => {
+                              void pick(t.id, e.target.files);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      ))}
                   </li>
                 );
               })}
@@ -102,11 +204,33 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
           </section>
         );
       })}
-      <input name="comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
+      <input
+        name="comment"
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        maxLength={500}
+        placeholder="Commentaire (facultatif)"
+        aria-label="Commentaire"
+        className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
+      />
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">{offlineMsg ? <Alert tone="warning" title={offlineMsg} /> : s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-        <button type="submit" disabled={pending || !checked.size} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card">
-          {pending ? "Enregistrement…" : checked.size ? `Valider ${pluriel(checked.size, "poste nettoyé")}` : "Cochez les postes nettoyés"}
+        <div aria-live="polite">
+          {offlineMsg ? (
+            <Alert tone="warning" title={offlineMsg} />
+          ) : (
+            s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={pending || !checked.size}
+          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card"
+        >
+          {pending
+            ? "Enregistrement…"
+            : checked.size
+              ? `Valider ${pluriel(checked.size, "poste nettoyé")}`
+              : "Cochez les postes nettoyés"}
         </button>
       </div>
     </form>

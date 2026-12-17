@@ -18,7 +18,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 - Aucun accès à la production : la taille réelle de la base, la charge réelle du VPS et l'activation effective des sauvegardes hors serveur ne sont pas vérifiées (SUPPOSÉ d'après KNOWN_ISSUES K-012).
 - Je n'ai pas rendu les pages Next.js sous un vrai serveur avec session (mesures faites au niveau des services appelés par les pages ; le rendu React ajoute du temps, non mesuré).
 - Pas de test de charge HTTP concurrent (plusieurs utilisateurs simultanés) : extrapolé depuis la mémoire mesurée par requête.
-- Les volumes de ventes de mon jeu (≈ 480 lignes/jour/établissement) sont une hypothèse réaliste pour une brasserie, mais **supérieurs** à l'hypothèse écrite dans le code (« 20 000 lignes par mois et par groupe », `src/lib/services/sales.ts:134`). Les ordres de grandeur restent linéaires : diviser par 3 ne change pas les conclusions.
+- Les volumes de ventes de mon jeu (≈ 480 lignes/jour/établissement) sont une hypothèse réaliste pour une brasserie, mais **supérieurs** à l'hypothèse écrite dans le code (« 20 000 lignes par mois et par groupe », `src/lib/services/finance/sales.ts:134`). Les ordres de grandeur restent linéaires : diviser par 3 ne change pas les conclusions.
 - Boutons sans action / écrans « visuellement branchés » : vérification seulement par recherche textuelle (le sujet est approfondi par l'agent metier-ux).
 - Sécurité applicative (CSRF, XSS, authentification) : laissée à l'agent sécurité, sauf ce qui touche l'exploitation (RLS d'urgence, variables d'environnement).
 
@@ -52,7 +52,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 ### TEC-005 — Requêtes en cascade (N+1) sur la liste des alertes et les tuiles du Centre de commande
 - Gravité : 🟡 P2
 - Module : Centre de commande / Alertes
-- Description : `listAlerts` parcourt les établissements **un par un** (`for … await`) et appelle `routineStats`, `traceStats`, `openCorrectiveCount`, `openedProductsWatch`, `taskStats`, `maintenanceStats`, `pendingQuotes` (`src/lib/services/alerts.ts:51-110`). Chaque service refait aussi `requireEstablishment` par établissement (`reporting.ts:224`).
+- Description : `listAlerts` parcourt les établissements **un par un** (`for … await`) et appelle `routineStats`, `traceStats`, `openCorrectiveCount`, `openedProductsWatch`, `taskStats`, `maintenanceStats`, `pendingQuotes` (`src/lib/services/core/alerts.ts:51-110`). Chaque service refait aussi `requireEstablishment` par établissement (`reporting.ts:224`).
 - Reproduction (TESTÉ) : `listAlerts` 1 établissement = **114 requêtes SQL** (331 ms) ; 17 établissements = **1 485 requêtes** (1,6 s, base locale sans latence réseau). `dashboardTiles` 17 établissements = 252 requêtes. `runAllAutomations` (planificateur, 1 organisation de 17 établissements) = 1 489 requêtes, 1,3 s.
 - Impact : linéaire en nombre d'établissements et d'organisations ; à 500 restaurants le planificateur fera de l'ordre de 40 000+ requêtes par passe (extrapolation, SUPPOSÉ).
 - Solution : requêtes groupées par `establishment_id IN (…)` + `GROUP BY`, ou au minimum `Promise.all` borné ; vérification d'accès en une requête. Complexité : M.
@@ -60,7 +60,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 ### TEC-006 — Course au pointage : deux pointages « arrivée » simultanés sont enregistrés pour le même salarié
 - Gravité : 🟡 P2
 - Module : Pointeuse · Profils : salariés, gérants (paie)
-- Description : `record()` lit le dernier pointage **hors transaction et sans verrou**, vérifie l'enchaînement, puis insère dans une transaction séparée (`src/lib/services/clock.ts:173-188`). Aucun index unique ne protège.
+- Description : `record()` lit le dernier pointage **hors transaction et sans verrou**, vérifie l'enchaînement, puis insère dans une transaction séparée (`src/lib/services/team/clock.ts:173-188`). Aucun index unique ne protège.
 - Reproduction (TESTÉ, `bench/race.test.ts`) : 3 appels `punch(kind: "in")` simultanés, même salarié, même minute → résultats `fulfilled | rejected | fulfilled` et **2 événements `in`** en base.
 - Impact : double appui sur la borne + téléphone (ou réseau lent) → journée incohérente (in, in), heures pointées et report au planning faussés.
 - Solution : `pg_advisory_xact_lock(hashtext('clock:'||employee_id))` et relecture du dernier événement **dans** la transaction. Complexité : S · Validation : le test de course doit donner 1 seul `in`.
@@ -68,7 +68,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 ### TEC-007 — Clôture d'un challenge : une erreur passagère fige définitivement un classement vide
 - Gravité : 🟡 P2
 - Module : Ventes › Challenges
-- Description : `runChallengeClosing` remplace toute erreur du calcul par `results = []` (`catch { results = []; }`, `src/lib/services/challenges.ts:140`) puis clôture le challenge (`closedAt`) et notifie « Aucune vente correspondante sur la période ». Une coupure de base de quelques secondes suffit à perdre le résultat, sans réessai.
+- Description : `runChallengeClosing` remplace toute erreur du calcul par `results = []` (`catch { results = []; }`, `src/lib/services/team/challenges.ts:140`) puis clôture le challenge (`closedAt`) et notifie « Aucune vente correspondante sur la période ». Une coupure de base de quelques secondes suffit à perdre le résultat, sans réessai.
 - Preuve : LU. Solution : en cas d'erreur, ne pas clôturer (réessai à la passe suivante) et journaliser. Complexité : S.
 
 ### TEC-008 — Erreurs avalées sans trace

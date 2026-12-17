@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { dishStatusFor, dishesToComplete, teamAnswer } from "@/lib/haccp/allergens";
-import { allergenDossierBlocks } from "@/lib/services/haccp-dossier";
-import type { MatrixDish } from "@/lib/services/allergen-matrix";
+import { allergenDossierBlocks } from "@/lib/services/haccp/haccp-dossier";
+import type { MatrixDish } from "@/lib/services/haccp/allergen-matrix";
 
-const tarte: MatrixDish = { id: "1", name: "Tarte", course: "dessert", courseLabel: "Dessert", contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: [] };
-const salade: MatrixDish = { id: "2", name: "Salade", course: "entree", courseLabel: "Entrée", contains: [], traces: [], undeclared: [] };
-const soupe: MatrixDish = { id: "3", name: "Soupe", course: "entree", courseLabel: "Entrée", contains: ["celeri"], traces: [], undeclared: ["Bouillon"] };
+const tarte: MatrixDish = {
+  id: "1",
+  name: "Tarte",
+  course: "dessert",
+  courseLabel: "Dessert",
+  contains: ["gluten", "lait"],
+  traces: ["fruits_coque"],
+  undeclared: [],
+};
+const salade: MatrixDish = {
+  id: "2",
+  name: "Salade",
+  course: "entree",
+  courseLabel: "Entrée",
+  contains: [],
+  traces: [],
+  undeclared: [],
+};
+const soupe: MatrixDish = {
+  id: "3",
+  name: "Soupe",
+  course: "entree",
+  courseLabel: "Entrée",
+  contains: ["celeri"],
+  traces: [],
+  undeclared: ["Bouillon"],
+};
 
 describe("allergènes pour l'équipe HACCP", () => {
   it("donne la réponse au client, la plus prudente d'abord", () => {
@@ -27,7 +51,11 @@ describe("allergènes pour l'équipe HACCP", () => {
     const now = new Date("2026-12-13T10:00:00Z");
     const blocks = allergenDossierBlocks([tarte, salade, soupe], null, now);
     const table = blocks.find((b) => b.kind === "table");
-    expect(table && table.kind === "table" && table.rows.map((r) => r[0]!.split("\n")[0])).toEqual(["Soupe", "Tarte", "Salade"]);
+    expect(table && table.kind === "table" && table.rows.map((r) => r[0]!.split("\n")[0])).toEqual([
+      "Soupe",
+      "Tarte",
+      "Salade",
+    ]);
     expect(table && table.kind === "table" && table.rows[0]![3]).toBe("À COMPLÉTER : Bouillon");
     expect(table && table.kind === "table" && table.rows[2]![1]).toBe("aucun");
     const empty = allergenDossierBlocks([], null, now);

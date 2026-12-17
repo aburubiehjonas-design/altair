@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { addContract, createEmployee, endContract, setEmployeeArchived } from "@/lib/services/team";
-import { grantEmployeeAccess } from "@/lib/services/employee-space";
-import { punch, setPin } from "@/lib/services/clock";
-import { runEmployeeExits } from "@/lib/services/employee-exit";
-import { createUser } from "@/lib/services/auth";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addContract, createEmployee, endContract, setEmployeeArchived } from "@/lib/services/team/team";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { punch, setPin } from "@/lib/services/team/clock";
+import { runEmployeeExits } from "@/lib/services/team/employee-exit";
+import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -15,27 +15,62 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string;
 let n = 0;
 const as = (role: Role): AccessContext => ({ ...A.ctx, role });
-const cdi = { kind: "cdi", startDate: "2026-01-05", position: "Commis de cuisine", weeklyHours: "39", hourlyRateGross: "12,50", level: "I", step: "2" } as const;
+const cdi = {
+  kind: "cdi",
+  startDate: "2026-01-05",
+  position: "Commis de cuisine",
+  weeklyHours: "39",
+  hourlyRateGross: "12,50",
+  level: "I",
+  step: "2",
+} as const;
 
 async function employee(opts: { email?: boolean } = {}) {
   n++;
-  const e = await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: `Sortie${n}`, birthName: "Fictif", email: opts.email ? `sortie${n}@test.local` : undefined, contract: cdi });
+  const e = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Cuisine",
+    firstName: `Sortie${n}`,
+    birthName: "Fictif",
+    email: opts.email ? `sortie${n}@test.local` : undefined,
+    contract: cdi,
+  });
   const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, e.id));
   return { id: e.id, contractId: c!.id };
 }
 /** Relie la fiche à un compte membre de A avec le rôle donné (responsable salarié). */
 async function linkMember(employeeId: string, role: Role) {
   n++;
-  const userId = await createUser({ email: `resp${n}@test.local`, displayName: `Resp ${n}`, password: "MotDePasseTest-123" });
+  const userId = await createUser({
+    email: `resp${n}@test.local`,
+    displayName: `Resp ${n}`,
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role });
   await db.update(schema.employees).set({ userId }).where(eq(schema.employees.id, employeeId));
   return userId;
 }
 const membership = async (userId: string, orgId = A.org.id) =>
-  (await db.select().from(schema.memberships).where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.organizationId, orgId))))[0];
-const pinOf = async (employeeId: string) => (await db.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, employeeId)))[0];
-const userOf = async (employeeId: string) => (await db.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, employeeId)))[0]!.userId!;
-const auditFor = (employeeId: string, action: string) => db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, employeeId), eq(schema.auditLog.action, action)));
+  (
+    await db
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.organizationId, orgId)))
+  )[0];
+const pinOf = async (employeeId: string) =>
+  (await db.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, employeeId)))[0];
+const userOf = async (employeeId: string) =>
+  (
+    await db
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, employeeId))
+  )[0]!.userId!;
+const auditFor = (employeeId: string, action: string) =>
+  db
+    .select()
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.entityId, employeeId), eq(schema.auditLog.action, action)));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -44,7 +79,9 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Sorties SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sorties Paris" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("fin de contrat passée : fiche sortie, appartenance supprimée, invitation annulée, sessions fermées, PIN supprimé, audit", async () => {
@@ -52,7 +89,12 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await grantEmployeeAccess(A.ctx, e.id);
     await setPin(A.ctx, e.id, "4827");
     const userId = await userOf(e.id);
-    await db.insert(schema.sessions).values({ id: `sess-exit-${e.id}`, userId, organizationId: A.org.id, expiresAt: new Date(Date.now() + 86_400_000) });
+    await db.insert(schema.sessions).values({
+      id: `sess-exit-${e.id}`,
+      userId,
+      organizationId: A.org.id,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
     expect(await membership(userId)).toBeDefined();
     expect(await pinOf(e.id)).toBeDefined();
 
@@ -74,9 +116,13 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     expect(audit!.userId).toBe(A.userId);
     expect(audit!.after).toMatchObject({ membership: "revoked", revokedRole: "staff", pinRemoved: true });
     // Les UUID (aléatoires) peuvent contenir « 4827 » : on les retire avant de vérifier que le PIN n'est pas journalisé.
-    expect(JSON.stringify(audit!.after).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "")).not.toContain("4827");
+    expect(
+      JSON.stringify(audit!.after).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, ""),
+    ).not.toContain("4827");
     // La borne refuse ce salarié, et aucun nouveau code ne peut lui être donné.
-    await expect(punch(A.ctx, { establishmentId: est, employeeId: e.id, pin: "4827", kind: "in" })).rejects.toThrow(/ne pointe pas/);
+    await expect(punch(A.ctx, { establishmentId: est, employeeId: e.id, pin: "4827", kind: "in" })).rejects.toThrow(
+      /ne pointe pas/,
+    );
     await expect(setPin(A.ctx, e.id, "4827")).rejects.toThrow(/sorti des effectifs/);
   });
 
@@ -114,10 +160,25 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
   it("planificateur : un CDD arrivé à échéance perd toujours son accès et ses sessions, quel que soit son rôle", async () => {
     n++;
-    const e = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: `Cdd${n}`, birthName: "Fictif",
-      contract: { kind: "cdd", cddReason: "accroissement", startDate: "2098-06-01", endDate: "2098-08-31", position: "Acheteur", weeklyHours: "35", hourlyRateGross: "13" } });
+    const e = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: `Cdd${n}`,
+      birthName: "Fictif",
+      contract: {
+        kind: "cdd",
+        cddReason: "accroissement",
+        startDate: "2098-06-01",
+        endDate: "2098-08-31",
+        position: "Acheteur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
     const userId = await linkMember(e.id, "purchasing");
-    await db.insert(schema.sessions).values({ userId, organizationId: A.org.id, id: `t-${n}`, expiresAt: new Date(Date.now() + 86_400_000) });
+    await db
+      .insert(schema.sessions)
+      .values({ userId, organizationId: A.org.id, id: `t-${n}`, expiresAt: new Date(Date.now() + 86_400_000) });
     await runEmployeeExits("2098-09-01");
     expect(await membership(userId)).toBeUndefined();
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId))).toHaveLength(0);
@@ -129,16 +190,31 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     const e = await employee();
     await linkMember(e.id, "purchasing");
     n++;
-    const mgrUser = await createUser({ email: `mgr${n}@test.local`, displayName: `Mgr ${n}`, password: "MotDePasseTest-123" });
+    const mgrUser = await createUser({
+      email: `mgr${n}@test.local`,
+      displayName: `Mgr ${n}`,
+      password: "MotDePasseTest-123",
+    });
     await db.insert(schema.memberships).values({ userId: mgrUser, organizationId: A.org.id, role: "manager" });
-    const r = await endContract({ ...A.ctx, userId: mgrUser, role: "manager" }, e.contractId, { endDate: "2026-09-30", endReason: "demission" });
+    const r = await endContract({ ...A.ctx, userId: mgrUser, role: "manager" }, e.contractId, {
+      endDate: "2026-09-30",
+      endReason: "demission",
+    });
     expect(r.exited?.membership).toBe("kept_role");
-    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.userId, A.ctx.userId)));
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.userId, A.ctx.userId)));
     expect(notes.some((x) => x.title.startsWith("Accès à retirer"))).toBe(true);
   });
 
   it("planificateur : un salarié sans contrat ou avec un contrat suivant n'est pas sorti", async () => {
-    const noContract = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Sans", birthName: "Contrat" });
+    const noContract = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Sans",
+      birthName: "Contrat",
+    });
     const e = await employee();
     await endContract(A.ctx, e.contractId, { endDate: "2099-03-31", endReason: "demission" });
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-04-01" });
@@ -205,11 +281,18 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     const e = await employee();
     const userId = await linkMember(e.id, "chef");
     await db.insert(schema.memberships).values({ userId, organizationId: B.org.id, role: "manager" });
-    await db.insert(schema.sessions).values({ id: `sess-b-${e.id}`, userId, organizationId: B.org.id, expiresAt: new Date(Date.now() + 86_400_000) });
+    await db
+      .insert(schema.sessions)
+      .values({ id: `sess-b-${e.id}`, userId, organizationId: B.org.id, expiresAt: new Date(Date.now() + 86_400_000) });
     await endContract(A.ctx, e.contractId, { endDate: "2026-09-30", endReason: "demission" });
     expect(await membership(userId)).toBeUndefined();
     expect(await membership(userId, B.org.id)).toBeDefined();
-    expect(await db.select().from(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, B.org.id)))).toHaveLength(1);
+    expect(
+      await db
+        .select()
+        .from(schema.sessions)
+        .where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, B.org.id))),
+    ).toHaveLength(1);
   });
 
   it("planificateur : à l'échéance, l'accès est retiré quel que soit l'auteur de la fin (administrateur saisi par un directeur, directeur sur sa propre fin)", async () => {
@@ -217,11 +300,20 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     const adminUser = await linkMember(admin.id, "admin");
     await setPin(A.ctx, admin.id, "1486");
     n++;
-    const dirUser = await createUser({ email: `dir${n}@test.local`, displayName: `Dir ${n}`, password: "MotDePasseTest-123" });
+    const dirUser = await createUser({
+      email: `dir${n}@test.local`,
+      displayName: `Dir ${n}`,
+      password: "MotDePasseTest-123",
+    });
     await db.insert(schema.memberships).values({ userId: dirUser, organizationId: A.org.id, role: "director" });
-    await endContract({ ...A.ctx, userId: dirUser, role: "director" }, admin.contractId, { endDate: "2098-05-31", endReason: "demission" });
+    await endContract({ ...A.ctx, userId: dirUser, role: "director" }, admin.contractId, {
+      endDate: "2098-05-31",
+      endReason: "demission",
+    });
     await runEmployeeExits("2098-06-01");
-    expect((await db.select().from(schema.employees).where(eq(schema.employees.id, admin.id)))[0]!.archivedAt).not.toBeNull();
+    expect(
+      (await db.select().from(schema.employees).where(eq(schema.employees.id, admin.id)))[0]!.archivedAt,
+    ).not.toBeNull();
     expect(await membership(adminUser)).toBeUndefined();
     expect(await pinOf(admin.id)).toBeUndefined();
     const [off] = await auditFor(admin.id, "employee.exit_offboard");
@@ -229,7 +321,10 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
     const self = await employee();
     const selfUser = await linkMember(self.id, "director");
-    await endContract({ ...A.ctx, userId: selfUser, role: "director" }, self.contractId, { endDate: "2098-05-31", endReason: "demission" });
+    await endContract({ ...A.ctx, userId: selfUser, role: "director" }, self.contractId, {
+      endDate: "2098-05-31",
+      endReason: "demission",
+    });
     await runEmployeeExits("2098-06-01");
     expect(await membership(selfUser)).toBeUndefined();
     const [offSelf] = await auditFor(self.id, "employee.exit_offboard");
@@ -240,8 +335,14 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     // Un responsable limité à un établissement ne retire pas l'accès d'un chef qui voit tous les établissements.
     const chef = await employee();
     const chefUser = await linkMember(chef.id, "chef");
-    await db.update(schema.memberships).set({ allEstablishments: true }).where(and(eq(schema.memberships.userId, chefUser), eq(schema.memberships.organizationId, A.org.id)));
-    const r = await endContract({ ...A.ctx, role: "manager", establishmentIds: [est] }, chef.contractId, { endDate: "2026-09-30", endReason: "demission" });
+    await db
+      .update(schema.memberships)
+      .set({ allEstablishments: true })
+      .where(and(eq(schema.memberships.userId, chefUser), eq(schema.memberships.organizationId, A.org.id)));
+    const r = await endContract({ ...A.ctx, role: "manager", establishmentIds: [est] }, chef.contractId, {
+      endDate: "2026-09-30",
+      endReason: "demission",
+    });
     expect(r.exited?.membership).toBe("kept_scope");
     expect(await membership(chefUser)).toBeDefined();
   });
@@ -254,10 +355,15 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await runEmployeeExits(new Date().toISOString().slice(0, 10));
     expect((await db.select().from(schema.employees).where(eq(schema.employees.id, e.id)))[0]!.archivedAt).toBeNull();
     // Le nouveau contrat s'ajoute normalement.
-    const [next] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, (await addContract(A.ctx, e.id, { ...cdi, startDate: "2097-01-01" })).id));
+    const [next] = await db
+      .select()
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.id, (await addContract(A.ctx, e.id, { ...cdi, startDate: "2097-01-01" })).id));
     await endContract(A.ctx, next!.id, { endDate: "2097-06-30", endReason: "demission" });
     await runEmployeeExits("2097-07-01");
-    expect((await db.select().from(schema.employees).where(eq(schema.employees.id, e.id)))[0]!.archivedAt).not.toBeNull();
+    expect(
+      (await db.select().from(schema.employees).where(eq(schema.employees.id, e.id)))[0]!.archivedAt,
+    ).not.toBeNull();
 
     // Fin saisie à l'avance mais planificateur arrêté plus de 7 jours : la fiche reste à sortir à la main.
     const old = await employee();

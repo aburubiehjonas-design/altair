@@ -4,22 +4,38 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MaintenanceError, cancelIntervention, recordIntervention, reportIssue, saveEquipmentDetails, setIssueStatus } from "@/lib/services/maintenance";
-import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/maintenance-repairs";
+import {
+  MaintenanceError,
+  cancelIntervention,
+  recordIntervention,
+  reportIssue,
+  saveEquipmentDetails,
+  setIssueStatus,
+} from "@/lib/services/compliance/maintenance";
+import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
-  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ZodError)
+    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof MaintenanceError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[maintenance]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
-async function run(perm: "maintenance.report" | "maintenance.manage" | "maintenance.approve", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+async function run(
+  perm: "maintenance.report" | "maintenance.manage" | "maintenance.approve",
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+): Promise<FormState> {
   const s = await requirePage(perm);
   let message: string;
-  try { message = await fn(s.ctx); } catch (e) { return toError(e); }
+  try {
+    message = await fn(s.ctx);
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/maintenance", "layout");
   return { status: "success", message };
 }
@@ -30,46 +46,106 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   let id: string;
   try {
     const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
-    id = (await reportIssue(s.ctx, { equipmentId: str(f, "equipmentId"), title: str(f, "title"), description: str(f, "description"), severity: str(f, "severity") as "mineur" }, photo)).id;
-  } catch (e) { return toError(e); }
+    id = (
+      await reportIssue(
+        s.ctx,
+        {
+          equipmentId: str(f, "equipmentId"),
+          title: str(f, "title"),
+          description: str(f, "description"),
+          severity: str(f, "severity") as "mineur",
+        },
+        photo,
+      )
+    ).id;
+  } catch (e) {
+    return toError(e);
+  }
   revalidatePath("/maintenance", "layout");
   redirect(`/maintenance/pannes/${id}?ok=1`);
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
-    const r = await setIssueStatus(ctx, { id: str(f, "id"), status: str(f, "status"), resolution: str(f, "resolution") });
-    return r.status === "resolu" ? "Panne marquée réparée." : r.status === "en_cours" ? "Panne prise en charge." : "Panne réouverte.";
+    const r = await setIssueStatus(ctx, {
+      id: str(f, "id"),
+      status: str(f, "status"),
+      resolution: str(f, "resolution"),
+    });
+    return r.status === "resolu"
+      ? "Panne marquée réparée."
+      : r.status === "en_cours"
+        ? "Panne prise en charge."
+        : "Panne réouverte.";
   });
 }
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
-    const r = await recordIntervention(ctx, { equipmentId: str(f, "equipmentId"), issueId: str(f, "issueId"), performedOn: str(f, "performedOn"), kind: str(f, "kind") as "preventive",
-      provider: str(f, "provider"), description: str(f, "description"), costHt: str(f, "costHt"), invoiceRef: str(f, "invoiceRef"), nextDueOn: str(f, "nextDueOn"), resolveIssue: f.get("resolveIssue") === "on" });
-    return r.nextDueOn ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.` : "Intervention enregistrée.";
+    const r = await recordIntervention(ctx, {
+      equipmentId: str(f, "equipmentId"),
+      issueId: str(f, "issueId"),
+      performedOn: str(f, "performedOn"),
+      kind: str(f, "kind") as "preventive",
+      provider: str(f, "provider"),
+      description: str(f, "description"),
+      costHt: str(f, "costHt"),
+      invoiceRef: str(f, "invoiceRef"),
+      nextDueOn: str(f, "nextDueOn"),
+      resolveIssue: f.get("resolveIssue") === "on",
+    });
+    return r.nextDueOn
+      ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
+      : "Intervention enregistrée.";
   });
 }
 export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("maintenance.manage", async (ctx) => { await cancelIntervention(ctx, str(f, "id"), str(f, "reason")); return "Intervention annulée (reste visible avec le motif)."; });
+  return run("maintenance.manage", async (ctx) => {
+    await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
+    return "Intervention annulée (reste visible avec le motif).";
+  });
 }
 export async function saveDetailsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
-    await saveEquipmentDetails(ctx, str(f, "id"), { brand: str(f, "brand"), model: str(f, "model"), serialNumber: str(f, "serialNumber"), installedOn: str(f, "installedOn"), warrantyUntil: str(f, "warrantyUntil"),
-      servicePartner: str(f, "servicePartner"), servicePhone: str(f, "servicePhone"), serviceEveryMonths: str(f, "serviceEveryMonths"), purchasePriceHt: str(f, "purchasePriceHt") });
+    await saveEquipmentDetails(ctx, str(f, "id"), {
+      brand: str(f, "brand"),
+      model: str(f, "model"),
+      serialNumber: str(f, "serialNumber"),
+      installedOn: str(f, "installedOn"),
+      warrantyUntil: str(f, "warrantyUntil"),
+      servicePartner: str(f, "servicePartner"),
+      servicePhone: str(f, "servicePhone"),
+      serviceEveryMonths: str(f, "serviceEveryMonths"),
+      purchasePriceHt: str(f, "purchasePriceHt"),
+    });
     return "Fiche enregistrée.";
   });
 }
 
 async function fileOf(f: FormData, key: string) {
   const v = f.get(key);
-  return v instanceof File && v.size > 0 ? { bytes: new Uint8Array(await v.arrayBuffer()), name: v.name || null } : null;
+  return v instanceof File && v.size > 0
+    ? { bytes: new Uint8Array(await v.arrayBuffer()), name: v.name || null }
+    : null;
 }
 const euros = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
 
 export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
-    const r = await addQuote(ctx, { issueId: str(f, "issueId"), repairer: str(f, "repairer"), quoteRef: str(f, "quoteRef"), receivedOn: str(f, "receivedOn"),
-      amountHt: str(f, "amountHt"), amountTtc: str(f, "amountTtc"), note: str(f, "note") }, await fileOf(f, "document"));
-    const read = r.read ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant"}.` : "";
+    const r = await addQuote(
+      ctx,
+      {
+        issueId: str(f, "issueId"),
+        repairer: str(f, "repairer"),
+        quoteRef: str(f, "quoteRef"),
+        receivedOn: str(f, "receivedOn"),
+        amountHt: str(f, "amountHt"),
+        amountTtc: str(f, "amountTtc"),
+        note: str(f, "note"),
+      },
+      await fileOf(f, "document"),
+    );
+    const read = r.read
+      ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant"}.`
+      : "";
     return `Devis de ${r.repairer} ajouté : la direction est prévenue pour le valider.${read}`;
   });
 }
@@ -77,16 +153,34 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
   return run("maintenance.approve", async (ctx) => {
     const decision = str(f, "decision");
     await decideQuote(ctx, { id: str(f, "id"), decision, note: str(f, "note") });
-    return decision === "valide" ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane." : "Devis refusé.";
+    return decision === "valide"
+      ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane."
+      : "Devis refusé.";
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
-    const r = await attachInvoice(ctx, { issueId: str(f, "issueId"), equipmentId: str(f, "equipmentId"), kind: (str(f, "kind") || null) as "entretien" | null, pennylaneRecordId: str(f, "pennylaneRecordId"),
-      repairer: str(f, "repairer"), invoiceNumber: str(f, "invoiceNumber"), invoiceDate: str(f, "invoiceDate"), amountHt: str(f, "amountHt"), amountTtc: str(f, "amountTtc") }, await fileOf(f, "document"));
+    const r = await attachInvoice(
+      ctx,
+      {
+        issueId: str(f, "issueId"),
+        equipmentId: str(f, "equipmentId"),
+        kind: (str(f, "kind") || null) as "entretien" | null,
+        pennylaneRecordId: str(f, "pennylaneRecordId"),
+        repairer: str(f, "repairer"),
+        invoiceNumber: str(f, "invoiceNumber"),
+        invoiceDate: str(f, "invoiceDate"),
+        amountHt: str(f, "amountHt"),
+        amountTtc: str(f, "amountTtc"),
+      },
+      await fileOf(f, "document"),
+    );
     return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).`;
   });
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("maintenance.manage", async (ctx) => { await detachInvoice(ctx, str(f, "id"), str(f, "reason")); return "Facture détachée (reste visible avec le motif)."; });
+  return run("maintenance.manage", async (ctx) => {
+    await detachInvoice(ctx, str(f, "id"), str(f, "reason"));
+    return "Facture détachée (reste visible avec le motif).";
+  });
 }

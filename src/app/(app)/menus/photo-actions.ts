@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MediaError, removeRecipePhoto, setRecipePhoto } from "@/lib/services/media";
+import { MediaError, removeRecipePhoto, setRecipePhoto } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -21,8 +21,16 @@ export async function setRecipePhotoAction(_p: FormState, f: FormData): Promise<
       if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une photo." };
       await setRecipePhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
     }
-  } catch (e) { return fail(e); }
+  } catch (e) {
+    return fail(e);
+  }
   revalidatePath(`/menus/${id}`);
   revalidatePath("/menus");
-  return { status: "success", message: String(f.get("remove") ?? "") === "1" ? "Photo retirée de la fiche (elle reste dans la médiathèque)." : "Photo du plat enregistrée : elle est aussi dans la médiathèque et proposée par le Studio." };
+  return {
+    status: "success",
+    message:
+      String(f.get("remove") ?? "") === "1"
+        ? "Photo retirée de la fiche (elle reste dans la médiathèque)."
+        : "Photo du plat enregistrée : elle est aussi dans la médiathèque et proposée par le Studio.",
+  };
 }

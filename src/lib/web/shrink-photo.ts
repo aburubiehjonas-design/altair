@@ -12,15 +12,19 @@ const MAX_SIDE = 1600;
 export const LABEL_PHOTO = { maxSide: 1200, quality: 0.7 } as const;
 
 export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?: number } = {}): Promise<Blob> {
-  const maxSide = opts.maxSide ?? MAX_SIDE, quality = opts.quality ?? 0.82;
+  const maxSide = opts.maxSide ?? MAX_SIDE,
+    quality = opts.quality ?? 0.82;
   try {
     const bmp = await createImageBitmap(file);
     const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
     return blob ?? file;
-  } catch { return file; }
+  } catch {
+    return file;
+  }
 }

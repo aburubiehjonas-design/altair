@@ -2,15 +2,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { addDocument } from "@/lib/services/business-docs";
-import { createEmployee } from "@/lib/services/team";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addDocument } from "@/lib/services/finance/business-docs";
+import { createEmployee } from "@/lib/services/team/team";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { exportOrganizationData, extensionFromHeader } from "@/lib/services/organization-export";
-import { ArchiveRequiredError, hasRecentExport } from "@/lib/services/export-archive-gate";
-import { deleteEstablishment } from "@/lib/services/establishment-deletion";
-import { AccountClosureError, cancelAccountClosure, requestAccountClosure, runAccountClosures } from "@/lib/services/account-closure";
+import { exportOrganizationData, extensionFromHeader } from "@/lib/services/account/organization-export";
+import { ArchiveRequiredError, hasRecentExport } from "@/lib/services/account/export-archive-gate";
+import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
+import {
+  AccountClosureError,
+  cancelAccountClosure,
+  requestAccountClosure,
+  runAccountClosures,
+} from "@/lib/services/account/account-closure";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const PDF = new TextEncoder().encode("%PDF-1.4\n% document de test\n");
@@ -33,13 +38,37 @@ beforeAll(async () => {
   A = await makeTenant("Exportee");
   B = await makeTenant("Voisine");
   estA = await setup(A, "Exportee");
-  estA2 = (await createEstablishment(A.ctx, { companyId: (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!.id, name: "Exportee Lyon", kind: "restaurant" })).id;
+  estA2 = (
+    await createEstablishment(A.ctx, {
+      companyId: (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!.id,
+      name: "Exportee Lyon",
+      kind: "restaurant",
+    })
+  ).id;
   await setup(B, "Voisine");
-  await addDocument(A.ctx, { establishmentId: estA, category: "controle", title: "Contrôle extincteurs (fictif)" }, { fileName: "extincteurs.pdf", bytes: PDF });
-  await createEmployee(A.ctx, { establishmentId: estA, team: "Salle", firstName: "Lina", birthName: "Exemple", iban: "FR7630006000011234567890189",
-    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12.50" } });
+  await addDocument(
+    A.ctx,
+    { establishmentId: estA, category: "controle", title: "Contrôle extincteurs (fictif)" },
+    { fileName: "extincteurs.pdf", bytes: PDF },
+  );
+  await createEmployee(A.ctx, {
+    establishmentId: estA,
+    team: "Salle",
+    firstName: "Lina",
+    birthName: "Exemple",
+    iban: "FR7630006000011234567890189",
+    contract: {
+      kind: "cdi",
+      startDate: "2026-01-05",
+      position: "Serveur",
+      weeklyHours: "35",
+      hourlyRateGross: "12.50",
+    },
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Export complet du compte (AUTONOMIE-001)", () => {
   it("donne un ZIP lisible : lisez-moi, membres, CSV par thème, fichiers ; rien d'une autre organisation ni aucun secret", async () => {
@@ -67,10 +96,15 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
   it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {
     expect(await hasRecentExport(A.org.id)).toBe(true);
     expect(await hasRecentExport(B.org.id)).toBe(false);
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "organization.export")));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "organization.export")));
     expect(audit).toBeTruthy();
     await expect(exportOrganizationData({ ...A.ctx, role: "manager" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(exportOrganizationData({ ...A.ctx, establishmentIds: [estA] })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(exportOrganizationData({ ...A.ctx, establishmentIds: [estA] })).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
   it("reconnaît les formats de fichiers courants", () => {
@@ -84,9 +118,17 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
 
 describe("Archive avant suppression (REG-013)", () => {
   it("refuse de supprimer un établissement sans archive des 7 derniers jours ; rien n'est effacé", async () => {
-    await expect(deleteEstablishment(B.ctx, { establishmentId: (await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id)))[0]!.id, confirmName: "Voisine Paris" }))
-      .rejects.toBeInstanceOf(ArchiveRequiredError);
-    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length).toBe(1);
+    await expect(
+      deleteEstablishment(B.ctx, {
+        establishmentId: (
+          await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))
+        )[0]!.id,
+        confirmName: "Voisine Paris",
+      }),
+    ).rejects.toBeInstanceOf(ArchiveRequiredError);
+    expect(
+      (await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length,
+    ).toBe(1);
   });
 
   it("accepte la suppression une fois l'archive prise", async () => {
@@ -98,8 +140,12 @@ describe("Archive avant suppression (REG-013)", () => {
 describe("Fermer mon compte (AUTONOMIE-004)", () => {
   it("exige l'archive, le nom exact et le propriétaire", async () => {
     await expect(requestAccountClosure(B.ctx, { confirmName: "Voisine" })).rejects.toBeInstanceOf(ArchiveRequiredError);
-    await expect(requestAccountClosure(A.ctx, { confirmName: "Autre nom" })).rejects.toBeInstanceOf(AccountClosureError);
-    await expect(requestAccountClosure({ ...A.ctx, role: "admin" }, { confirmName: "Exportee" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(requestAccountClosure(A.ctx, { confirmName: "Autre nom" })).rejects.toBeInstanceOf(
+      AccountClosureError,
+    );
+    await expect(
+      requestAccountClosure({ ...A.ctx, role: "admin" }, { confirmName: "Exportee" }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it("programme la fermeture à 30 jours, annulable", async () => {
@@ -119,20 +165,32 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
     expect((await runAccountClosures(new Date("2027-01-12T10:00:01Z"))).closed).toBe(1);
     const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, A.org.id));
     expect(o!.deletedAt).not.toBeNull();
-    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.org.id))).length).toBe(0);
-    expect((await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id))).length).toBe(0);
+    expect(
+      (await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.org.id))).length,
+    ).toBe(0);
+    expect((await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id))).length).toBe(
+      0,
+    );
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
     expect(u!.disabledAt).not.toBeNull();
     expect(u!.email).toMatch(/@altair\.invalid$/);
-    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length).toBe(1);
-    const [n] = (await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id = ${A.org.id} AND action = 'organization.closed'`)).rows as { n: number }[];
+    expect(
+      (await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length,
+    ).toBe(1);
+    const [n] = (
+      await db.execute(
+        sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id = ${A.org.id} AND action = 'organization.closed'`,
+      )
+    ).rows as { n: number }[];
     expect(n!.n).toBe(1);
   });
 
   it("ne ferme jamais le compte de test interne", async () => {
     const T = await makeTenant("Interne");
     await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
-    await db.insert(schema.fileDownloads).values({ organizationId: T.org.id, source: "organization_export", fileName: "t.zip", disposition: "zip" });
+    await db
+      .insert(schema.fileDownloads)
+      .values({ organizationId: T.org.id, source: "organization_export", fileName: "t.zip", disposition: "zip" });
     await expect(requestAccountClosure(T.ctx, { confirmName: "Interne" })).rejects.toBeInstanceOf(AccountClosureError);
   });
 });

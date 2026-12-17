@@ -32,27 +32,58 @@ export interface ModuleRoleDef {
 
 export const MODULE_ROLES: readonly ModuleRoleDef[] = [
   {
-    code: "haccp", label: "HACCP", hint: "relevés, nettoyage, traçabilité", tone: "success",
+    code: "haccp",
+    label: "HACCP",
+    hint: "relevés, nettoyage, traçabilité",
+    tone: "success",
     read: ["haccp.view"],
     edit: ["haccp.view", "haccp.record", "haccp.manage"],
   },
   {
-    code: "rh", label: "RH & Planning", hint: "équipe, planning, pointeuse", tone: "info",
+    code: "rh",
+    label: "RH & Planning",
+    hint: "équipe, planning, pointeuse",
+    tone: "info",
     read: ["team.view", "clock.view"],
     edit: ["team.view", "team.manage", "team.sensitive", "clock.view", "clock.manage", "clock.kiosk"],
   },
   {
-    code: "achats", label: "Achats", hint: "commandes, stocks, fiches techniques", tone: "warning",
+    code: "achats",
+    label: "Achats",
+    hint: "commandes, stocks, fiches techniques",
+    tone: "warning",
     read: ["purchases.view", "stock.view", "recipes.view"],
-    edit: ["purchases.view", "purchases.manage", "purchases.cancel", "stock.view", "stock.manage", "recipes.view", "recipes.manage"],
+    edit: [
+      "purchases.view",
+      "purchases.manage",
+      "purchases.cancel",
+      "stock.view",
+      "stock.manage",
+      "recipes.view",
+      "recipes.manage",
+    ],
   },
   {
-    code: "marketing", label: "Marketing", hint: "affiches, Google, réservations en ligne, clients, newsletter, WhatsApp", tone: "danger",
+    code: "marketing",
+    label: "Marketing",
+    hint: "affiches, Google, réservations en ligne, clients, newsletter, WhatsApp",
+    tone: "danger",
     read: ["marketing.view", "reservations.view", "customers.view"],
-    edit: ["marketing.view", "marketing.manage", "reservations.view", "reservations.manage", "reservations.settings", "customers.view", "customers.manage"],
+    edit: [
+      "marketing.view",
+      "marketing.manage",
+      "reservations.view",
+      "reservations.manage",
+      "reservations.settings",
+      "customers.view",
+      "customers.manage",
+    ],
   },
   {
-    code: "finance", label: "Finance", hint: "Pennylane, trésorerie, bénéfice", tone: "info",
+    code: "finance",
+    label: "Finance",
+    hint: "Pennylane, trésorerie, bénéfice",
+    tone: "info",
     read: ["finance.view", "bank.view", "sales.view", "purchases.view"],
     edit: ["finance.view", "bank.view", "bank.manage", "sales.view", "budget.manage", "purchases.view"],
   },
@@ -60,7 +91,8 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
 
 export type ModuleRoles = Partial<Record<PackCode, ModuleRoleLevel>>;
 
-const isLevel = (v: unknown): v is ModuleRoleLevel => typeof v === "string" && (MODULE_ROLE_LEVELS as readonly string[]).includes(v);
+const isLevel = (v: unknown): v is ModuleRoleLevel =>
+  typeof v === "string" && (MODULE_ROLE_LEVELS as readonly string[]).includes(v);
 
 /** Ne garde que les modules connus avec un niveau autre que « aucun ». */
 export function normalizeModuleRoles(input: unknown): ModuleRoles {
@@ -85,7 +117,10 @@ export function permissionsForModuleRoles(roles: ModuleRoles): Permission[] {
 }
 
 /** Niveau de chaque module d'après les droits effectifs d'un membre « module » (affichage et formulaire). */
-export function moduleRolesOf(m: { permissionsAdded?: readonly string[] | null; permissionsRemoved?: readonly string[] | null }): ModuleRoles {
+export function moduleRolesOf(m: {
+  permissionsAdded?: readonly string[] | null;
+  permissionsRemoved?: readonly string[] | null;
+}): ModuleRoles {
   const perms = effectivePermissions("module", m.permissionsAdded ?? [], m.permissionsRemoved ?? []);
   const out: ModuleRoles = {};
   for (const def of MODULE_ROLES) {
@@ -96,6 +131,12 @@ export function moduleRolesOf(m: { permissionsAdded?: readonly string[] | null; 
 }
 
 /** « HACCP · lecture et modification », pour les listes et l'e-mail d'invitation. */
-export function describeModuleRoles(roles: ModuleRoles): { code: PackCode; label: string; tone: ModuleRoleDef["tone"] }[] {
-  return MODULE_ROLES.filter((d) => roles[d.code]).map((d) => ({ code: d.code, tone: d.tone, label: `${d.label} · ${roles[d.code] === "modification" ? "lecture et modification" : "lecture"}` }));
+export function describeModuleRoles(
+  roles: ModuleRoles,
+): { code: PackCode; label: string; tone: ModuleRoleDef["tone"] }[] {
+  return MODULE_ROLES.filter((d) => roles[d.code]).map((d) => ({
+    code: d.code,
+    tone: d.tone,
+    label: `${d.label} · ${roles[d.code] === "modification" ? "lecture et modification" : "lecture"}`,
+  }));
 }

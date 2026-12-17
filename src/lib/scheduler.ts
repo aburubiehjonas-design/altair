@@ -1,46 +1,51 @@
-import { runDueSchedules } from "@/lib/services/reports";
-import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
-import { deliverAllPending } from "@/lib/services/mail";
-import { runSupplierPaymentNotices } from "@/lib/services/supplier-payment-notices";
-import { runPlanningNotices } from "@/lib/services/planning-notices";
-import { runMissedClockAlerts } from "@/lib/services/missed-clock";
-import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
-import { runAllAutomations } from "@/lib/services/automations";
-import { runChallengeClosing } from "@/lib/services/challenges";
-import { expireStaleDrafts } from "@/lib/services/automation-drafts";
-import { runReservationReminders } from "@/lib/services/reservations";
-import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
-import { runOrderTemplates } from "@/lib/services/order-templates";
-import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
-import { runWeeklyHaccpDigest } from "@/lib/services/haccp-weekly";
-import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
-import { runClubSyncs } from "@/lib/services/group-bookings";
-import { purgeUnverifiedSignups } from "@/lib/services/signup";
-import { runAccountClosures } from "@/lib/services/account-closure";
-import { runEmployeeExits } from "@/lib/services/employee-exit";
-import { runDpaeReceipts } from "@/lib/services/dpae";
-import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
-import { runThermometerReminders } from "@/lib/services/haccp-thermometers";
-import { runHaccpLateAlerts } from "@/lib/services/haccp-now";
-import { runClockAutoApply } from "@/lib/services/clock";
-import { runAutoSyncs } from "@/lib/services/connect";
-import { runContextSync } from "@/lib/services/context-data";
-import { runWeatherSync } from "@/lib/services/weather";
-import { runRecallWatch } from "@/lib/services/product-recalls";
-import { runAuditChainChecks } from "@/lib/services/audit-chain";
-import { runRetention } from "@/lib/services/retention";
-import { runPestReminders } from "@/lib/services/pest-control";
-import { runSignatureReminders } from "@/lib/services/signatures";
-import { syncTeamsFromContracts } from "@/lib/services/team";
-import { runGoogleReviews } from "@/lib/services/google-business";
-import { runGooglePosts } from "@/lib/services/google-posts";
-import { runMailboxSyncs } from "@/lib/services/mailbox";
+import { runDueSchedules } from "@/lib/services/steering/reports";
+import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
+import { deliverAllPending } from "@/lib/services/core/mail";
+import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
+import { runPlanningNotices } from "@/lib/services/team/planning-notices";
+import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
+import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/core/notification-center";
+import { runAllAutomations } from "@/lib/services/steering/automations";
+import { runChallengeClosing } from "@/lib/services/team/challenges";
+import { expireStaleDrafts } from "@/lib/services/steering/automation-drafts";
+import { runReservationReminders } from "@/lib/services/reservations/reservations";
+import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
+import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
+import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-comparison";
+import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
+import { runPartnerBookingSyncs } from "@/lib/services/reservations/partner-bookings";
+import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
+import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
+import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { runEmployeeExits } from "@/lib/services/team/employee-exit";
+import { runDpaeReceipts } from "@/lib/services/team/dpae";
+import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
+import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
+import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
+import { runClockAutoApply } from "@/lib/services/team/clock";
+import { runAutoSyncs } from "@/lib/services/account/connect";
+import { runContextSync } from "@/lib/services/steering/context-data";
+import { runWeatherSync } from "@/lib/services/steering/weather";
+import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
+import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
+import { runRetention } from "@/lib/services/compliance/retention";
+import { runPestReminders } from "@/lib/services/haccp/pest-control";
+import { runSignatureReminders } from "@/lib/services/team/signatures";
+import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { runGoogleReviews } from "@/lib/services/marketing/google-business";
+import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
-import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
-import { runDbGuard } from "@/lib/services/db-guard";
+import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
+import { runDbGuard } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
-import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
+import {
+  generateAutoPosts,
+  refreshSocialStats,
+  renderPendingImages,
+  runSocialPublisher,
+} from "@/lib/services/marketing/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -49,16 +54,27 @@ export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | nul
   return null;
 }
 /** Heure à Paris (0-23). */
-export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour")?.value ?? 0);
+export const parisHour = (now = new Date()) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" })
+      .formatToParts(now)
+      .find((p) => p.type === "hour")?.value ?? 0,
+  );
 /** Heure à Paris « HH:MM » (envoi des rapports programmés à l'heure choisie). */
 export const parisHHMM = (now = new Date()) => {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
   return `${g("hour")}:${g("minute")}`;
 };
 const WD: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
 /** Jour de la semaine à Paris (ISO : 1 = lundi … 7 = dimanche). */
-export const parisIsoWeekday = (now = new Date()) => WD[new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now)] ?? 1;
+export const parisIsoWeekday = (now = new Date()) =>
+  WD[new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now)] ?? 1;
 
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
@@ -68,17 +84,26 @@ let pausedLogged = false;
  * Une étape de la passe : un nom (journal, supervision) et le traitement. `module` : slug du registre dont l'étape dépend ;
  * l'étape est suspendue tant que ce module est masqué pour tout le monde (TECH-006), et reprend seule à sa réactivation.
  */
-export interface SchedulerStep { name: string; run: () => Promise<unknown>; module?: string }
+export interface SchedulerStep {
+  name: string;
+  run: () => Promise<unknown>;
+  module?: string;
+}
 
 /**
  * Étapes à exécuter : celles des modules masqués pour tout le monde (réservations, challenges, boîtes mail, réseaux sociaux,
  * rapports, données publiques de Finance) sont retirées. Rien n'est supprimé : réactiver le côté (`SIDES` dans
  * `src/lib/modules/packs.ts`) les relance à la passe suivante.
  */
-export function activeSchedulerSteps(steps: SchedulerStep[], offered: (slug: string) => boolean = moduleOfferedAnywhere): { run: SchedulerStep[]; paused: string[] } {
-  const run: SchedulerStep[] = [], paused: string[] = [];
+export function activeSchedulerSteps(
+  steps: SchedulerStep[],
+  offered: (slug: string) => boolean = moduleOfferedAnywhere,
+): { run: SchedulerStep[]; paused: string[] } {
+  const run: SchedulerStep[] = [],
+    paused: string[] = [];
   for (const s of steps) {
-    if (s.module && !offered(s.module)) paused.push(s.name); else run.push(s);
+    if (s.module && !offered(s.module)) paused.push(s.name);
+    else run.push(s);
   }
   return { run, paused };
 }
@@ -87,7 +112,10 @@ export function activeSchedulerSteps(steps: SchedulerStep[], offered: (slug: str
  * Exécute les étapes dans l'ordre, chacune isolée (TEC-002) : une étape qui lève est journalisée avec son nom et sa durée,
  * les suivantes s'exécutent quand même (la file d'e-mails, les rapports et les sorties de salariés ne dépendent plus de l'HACCP).
  */
-export async function runSchedulerSteps(steps: SchedulerStep[], log: Pick<Console, "error" | "warn"> = console): Promise<{ failed: { name: string; error: string }[]; slow: string[] }> {
+export async function runSchedulerSteps(
+  steps: SchedulerStep[],
+  log: Pick<Console, "error" | "warn"> = console,
+): Promise<{ failed: { name: string; error: string }[]; slow: string[] }> {
   const failed: { name: string; error: string }[] = [];
   const slow: string[] = [];
   for (const step of steps) {
@@ -99,7 +127,10 @@ export async function runSchedulerSteps(steps: SchedulerStep[], log: Pick<Consol
       log.error(`[planificateur] étape « ${step.name} » en échec (${Date.now() - t0} ms)`, e);
     }
     const ms = Date.now() - t0;
-    if (ms > 60_000) { slow.push(step.name); log.warn(`[planificateur] étape « ${step.name} » lente : ${Math.round(ms / 1000)} s`); }
+    if (ms > 60_000) {
+      slow.push(step.name);
+      log.warn(`[planificateur] étape « ${step.name} » lente : ${Math.round(ms / 1000)} s`);
+    }
   }
   return { failed, slow };
 }
@@ -111,16 +142,29 @@ export const SCHEDULER_LOCK_KEY = 74_102_026;
  * Verrou de session sur une connexion dédiée : null si un autre processus tient déjà la passe.
  * La connexion est gardée pendant la passe (le verrou vit avec elle) puis rendue par `release`.
  */
-export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool, key: number = SCHEDULER_LOCK_KEY): Promise<{ release: () => Promise<void> } | null> {
+export async function acquireSchedulerLock(
+  p: Pick<typeof pool, "connect"> = pool,
+  key: number = SCHEDULER_LOCK_KEY,
+): Promise<{ release: () => Promise<void> } | null> {
   const client = await p.connect();
   try {
     const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [key]);
-    if (!r.rows[0]?.ok) { client.release(); return null; }
-  } catch (e) { client.release(e as Error); throw e; }
+    if (!r.rows[0]?.ok) {
+      client.release();
+      return null;
+    }
+  } catch (e) {
+    client.release(e as Error);
+    throw e;
+  }
   return {
     release: async () => {
-      try { await client.query("SELECT pg_advisory_unlock($1)", [key]); client.release(); }
-      catch (e) { client.release(e as Error); }
+      try {
+        await client.query("SELECT pg_advisory_unlock($1)", [key]);
+        client.release();
+      } catch (e) {
+        client.release(e as Error);
+      }
     },
   };
 }
@@ -132,106 +176,353 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
   return [
     // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
     // avant les automatisations pour qu'elles les signalent dans la même passe.
-    { name: "HACCP", run: async () => { const h = await runHaccpAutomation(now); if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`); } },
+    {
+      name: "HACCP",
+      run: async () => {
+        const h = await runHaccpAutomation(now);
+        if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`);
+      },
+    },
     // Thermomètres (v0.399) : vérification dans l'eau glacée attendue chaque mois ; rappel hebdomadaire tant qu'elle manque.
-    { name: "thermomètres", run: async () => { const n = await runThermometerReminders(now); if (n) info(`thermomètres : ${n} rappel(s) envoyé(s)`); } },
-    { name: "HACCP en retard", run: async () => { const h = await runHaccpLateAlerts(now); if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`); } },
-    { name: "automatisations", run: async () => {
-      const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
-      if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
-    } },
+    {
+      name: "thermomètres",
+      run: async () => {
+        const n = await runThermometerReminders(now);
+        if (n) info(`thermomètres : ${n} rappel(s) envoyé(s)`);
+      },
+    },
+    {
+      name: "HACCP en retard",
+      run: async () => {
+        const h = await runHaccpLateAlerts(now);
+        if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`);
+      },
+    },
+    {
+      name: "automatisations",
+      run: async () => {
+        const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
+        if (a.notified || a.drafts)
+          info(
+            `automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`,
+          );
+      },
+    },
     // Avis Google : boucle à part, toutes les minutes (googleReviewsTick, v0.303).
-    { name: "actualités Google", run: async () => {
-      const gp = await runGooglePosts(now, publicAppUrl());
-      if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
-    } },
+    {
+      name: "actualités Google",
+      run: async () => {
+        const gp = await runGooglePosts(now, publicAppUrl());
+        if (gp.generated || gp.published || gp.failed || gp.expired)
+          info(
+            `actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`,
+          );
+      },
+    },
     // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
-    { name: "challenges", module: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },
+    {
+      name: "challenges",
+      module: "challenges",
+      run: async () => {
+        const ch = await runChallengeClosing(todayParis(now));
+        if (ch.closed) info(`challenges clôturés : ${ch.closed}`);
+      },
+    },
     // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
-    { name: "brouillons expirés", run: async () => { const xp = await expireStaleDrafts(now); if (xp) info(`brouillons expirés : ${xp}`); } },
+    {
+      name: "brouillons expirés",
+      run: async () => {
+        const xp = await expireStaleDrafts(now);
+        if (xp) info(`brouillons expirés : ${xp}`);
+      },
+    },
     // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
-    { name: "réservations des plateformes", module: "reservations", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
+    {
+      name: "réservations des plateformes",
+      module: "reservations",
+      run: async () => {
+        const pb = await runPartnerBookingSyncs(now);
+        if (pb.changed)
+          info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`);
+      },
+    },
     // Groupes du Club des restaurants : compte du restaurant relu toutes les 15 minutes (nouveaux, modifiés, annulés).
-    { name: "groupes du Club", module: "groupes", run: async () => { const gc = await runClubSyncs(now); if (gc.changed) info(`groupes du Club : ${gc.changed} création(s), modification(s) ou annulation(s), ${gc.accounts} compte(s)`); } },
-    { name: "rappels de réservation", module: "reservations", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
+    {
+      name: "groupes du Club",
+      module: "groupes",
+      run: async () => {
+        const gc = await runClubSyncs(now);
+        if (gc.changed)
+          info(
+            `groupes du Club : ${gc.changed} création(s), modification(s) ou annulation(s), ${gc.accounts} compte(s)`,
+          );
+      },
+    },
+    {
+      name: "rappels de réservation",
+      module: "reservations",
+      run: async () => {
+        const rr = await runReservationReminders(todayParis(now), parisHour(now));
+        if (rr.sent) info(`rappels de réservation : ${rr.sent}`);
+      },
+    },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
     // Planning à signer (v0.322) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
-    { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
+    {
+      name: "planning à signer",
+      run: async () => {
+        const ps = await runPlanningSignatureAuto(now);
+        if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`);
+      },
+    },
     // Planning modifié après publication (v0.395) : chaque salarié dont les horaires ont changé est prévenu une fois, 10 min après la dernière modification.
-    { name: "alertes de planning modifié", run: async () => { const pn = await runPlanningNotices(now); if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`); } },
+    {
+      name: "alertes de planning modifié",
+      run: async () => {
+        const pn = await runPlanningNotices(now);
+        if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`);
+      },
+    },
     // Audit RH R-18 : un quart d'heure après le début d'un shift publié sans pointage, rappel au salarié et aux responsables.
-    { name: "oublis de pointage", run: async () => { const mc = await runMissedClockAlerts(now); if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`); } },
+    {
+      name: "oublis de pointage",
+      run: async () => {
+        const mc = await runMissedClockAlerts(now);
+        if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`);
+      },
+    },
     // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
-    { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
+    {
+      name: "commandes récurrentes",
+      run: async () => {
+        const ot = await runOrderTemplates(now);
+        if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`);
+      },
+    },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
-    { name: "données publiques", module: "benefice", run: async () => {
-      const cx = await runContextSync(now, { hour: parisHour(now) });
-      if (cx.insee !== null || cx.meteo !== null) info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
-    } },
+    {
+      name: "données publiques",
+      module: "benefice",
+      run: async () => {
+        const cx = await runContextSync(now, { hour: parisHour(now) });
+        if (cx.insee !== null || cx.meteo !== null)
+          info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
+      },
+    },
     // Météo du planning (v0.446) : position des établissements, prévisions MET Norway, observations Météo-France.
-    { name: "météo du planning", run: async () => {
-      const w = await runWeatherSync(now, { hour: parisHour(now) });
-      if (w.located || w.forecasts || w.observed || w.errors.length) info(`météo du planning : ${w.located} adresse(s), ${w.forecasts} jour(s) prévus, ${w.observed} jour(s) observés${w.errors.length ? `, erreurs : ${w.errors.join(" ; ")}` : ""}`);
-    } },
+    {
+      name: "météo du planning",
+      run: async () => {
+        const w = await runWeatherSync(now, { hour: parisHour(now) });
+        if (w.located || w.forecasts || w.observed || w.errors.length)
+          info(
+            `météo du planning : ${w.located} adresse(s), ${w.forecasts} jour(s) prévus, ${w.observed} jour(s) observés${w.errors.length ? `, erreurs : ${w.errors.join(" ; ")}` : ""}`,
+          );
+      },
+    },
     // Veille RappelConso (v0.172) : un produit concerné ouvre une action corrective HACCP et prévient les responsables.
-    { name: "RappelConso", run: async () => {
-      const rc = await runRecallWatch(now, { hour: parisHour(now) });
-      if (rc.fetched !== null || rc.opened) info(`RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
-    } },
+    {
+      name: "RappelConso",
+      run: async () => {
+        const rc = await runRecallWatch(now, { hour: parisHour(now) });
+        if (rc.fetched !== null || rc.opened)
+          info(`RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
+      },
+    },
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
-    { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
+    {
+      name: "contrôle du journal",
+      run: async () => {
+        const ac = await runAuditChainChecks(now, { hour: parisHour(now) });
+        if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`);
+      },
+    },
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, une fois par nuit (à partir de 4 h).
     // Un cloisonnement abîmé fait échouer l'étape : le signal de vie extérieur passe en échec et prévient le porteur.
-    { name: "garde de la base", run: async () => { const gd = await runDbGuard(now, { hour: parisHour(now) }); if (gd) info(`garde de la base : ${gd.tables} table(s), ${gd.warnings.length} avertissement(s)`); } },
+    {
+      name: "garde de la base",
+      run: async () => {
+        const gd = await runDbGuard(now, { hour: parisHour(now) });
+        if (gd) info(`garde de la base : ${gd.tables} table(s), ${gd.warnings.length} avertissement(s)`);
+      },
+    },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
-    { name: "durées de conservation", run: async () => { const rt = await runRetention(now, { hour: parisHour(now) }); if (rt.notified || rt.applied || rt.technical) info(`durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`); } },
-    { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
+    {
+      name: "durées de conservation",
+      run: async () => {
+        const rt = await runRetention(now, { hour: parisHour(now) });
+        if (rt.notified || rt.applied || rt.technical)
+          info(
+            `durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`,
+          );
+      },
+    },
+    {
+      name: "nuisibles",
+      run: async () => {
+        const pc = await runPestReminders(now);
+        if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`);
+      },
+    },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
-    { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
-    { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
+    {
+      name: "boîtes mail",
+      module: "gmail",
+      run: async () => {
+        const mb = await runMailboxSyncs(now);
+        if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
+      },
+    },
+    {
+      name: "synchronisations automatiques",
+      run: async () => {
+        const sy = await runAutoSyncs(now);
+        if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
+      },
+    },
     // Avis de paiement (v0.492) : juste après la lecture de Pennylane, le fournisseur dont la facture vient d'être payée est prévenu une fois.
-    { name: "avis de paiement fournisseurs", run: async () => { const pn = await runSupplierPaymentNotices(now); if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`); } },
+    {
+      name: "avis de paiement fournisseurs",
+      run: async () => {
+        const pn = await runSupplierPaymentNotices(now);
+        if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`);
+      },
+    },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
-    { name: "réseaux sociaux", module: "instagram", run: async () => {
-      const sg = await generateAutoPosts(now);
-      const si = await renderPendingImages();
-      if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
-      const sp = await runSocialPublisher(now, publicAppUrl());
-      const ss = await refreshSocialStats(now);
-      if (sg || sp.published || sp.failed || ss) info(`réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
-    } },
+    {
+      name: "réseaux sociaux",
+      module: "instagram",
+      run: async () => {
+        const sg = await generateAutoPosts(now);
+        const si = await renderPendingImages();
+        if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
+        const sp = await runSocialPublisher(now, publicAppUrl());
+        const ss = await refreshSocialStats(now);
+        if (sg || sp.published || sp.failed || ss)
+          info(
+            `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
+          );
+      },
+    },
     // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
     // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
-    { name: "équipe selon le contrat", run: async () => { const n = await syncTeamsFromContracts(todayParis(now), { daily: true }); if (n) info(`équipe mise à jour selon le contrat : ${n}`); } },
-    { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
+    {
+      name: "équipe selon le contrat",
+      run: async () => {
+        const n = await syncTeamsFromContracts(todayParis(now), { daily: true });
+        if (n) info(`équipe mise à jour selon le contrat : ${n}`);
+      },
+    },
+    {
+      name: "relances de signature",
+      run: async () => {
+        const sig = await runSignatureReminders(now, parisHour(now));
+        if (sig.sent) info(`relances de signature : ${sig.sent}`);
+      },
+    },
     // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
-    { name: "résumé achats du lundi", run: async () => { const wd = await runWeeklyPurchasingDigest(now, publicAppUrl()); if (wd.organizations) info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`); } },
+    {
+      name: "résumé achats du lundi",
+      run: async () => {
+        const wd = await runWeeklyPurchasingDigest(now, publicAppUrl());
+        if (wd.organizations)
+          info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`);
+      },
+    },
     // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.
-    { name: "résumé haccp du lundi", run: async () => { const wh = await runWeeklyHaccpDigest(now, publicAppUrl()); if (wh.organizations) info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`); } },
-    { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
-    { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
+    {
+      name: "résumé haccp du lundi",
+      run: async () => {
+        const wh = await runWeeklyHaccpDigest(now, publicAppUrl());
+        if (wh.organizations)
+          info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`);
+      },
+    },
+    {
+      name: "file d'e-mails",
+      run: async () => {
+        const m = await deliverAllPending();
+        if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+      },
+    },
+    {
+      name: "notifications push",
+      run: async () => {
+        const pp = await deliverPendingPush(undefined, now);
+        if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
+      },
+    },
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
-    { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },
-    { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
+    {
+      name: "photos d'étiquettes de plus de 6 mois",
+      run: async () => {
+        const tp = await purgeOldTracePhotos(now);
+        if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`);
+      },
+    },
+    {
+      name: "historique des notifications",
+      run: async () => {
+        const pd = await purgeOldDeliveries(now);
+        if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`);
+      },
+    },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.
-    { name: "fermetures de compte", run: async () => { const ac = await runAccountClosures(now); if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`); } },
+    {
+      name: "fermetures de compte",
+      run: async () => {
+        const ac = await runAccountClosures(now);
+        if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`);
+      },
+    },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
-    { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
+    {
+      name: "inscriptions non confirmées",
+      run: async () => {
+        const pu = await purgeUnverifiedSignups(now);
+        if (pu) info(`inscriptions non confirmées supprimées : ${pu}`);
+      },
+    },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
-    { name: "sorties de salariés", run: async () => { const ex = await runEmployeeExits(todayParis(now)); if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`); } },
+    {
+      name: "sorties de salariés",
+      run: async () => {
+        const ex = await runEmployeeExits(todayParis(now));
+        if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`);
+      },
+    },
     // DPAE envoyées par l'API (v0.338) : accusés de réception rangés seuls dans le dossier du salarié (lecture toutes les 10 minutes).
-    { name: "accusés DPAE", run: async () => { const d = await runDpaeReceipts(now); if (d.filed) info(`accusés DPAE rangés : ${d.filed} sur ${d.checked}`); } },
+    {
+      name: "accusés DPAE",
+      run: async () => {
+        const d = await runDpaeReceipts(now);
+        if (d.filed) info(`accusés DPAE rangés : ${d.filed} sur ${d.checked}`);
+      },
+    },
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
-    { name: "report des pointages", run: async () => {
-      const ca = await runClockAutoApply(now);
-      if (ca.applied) info(`heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
-    } },
+    {
+      name: "report des pointages",
+      run: async () => {
+        const ca = await runClockAutoApply(now);
+        if (ca.applied)
+          info(
+            `heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`,
+          );
+      },
+    },
     // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
-    { name: "rapports programmés", module: "rapports", run: async () => {
-      const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
-      if (r.sent || r.skipped) info(`rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
-    } },
+    {
+      name: "rapports programmés",
+      module: "rapports",
+      run: async () => {
+        const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, {
+          hhmm: parisHHMM(now),
+          isoWeekday: parisIsoWeekday(now),
+        });
+        if (r.sent || r.skipped) info(`rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+      },
+    },
   ];
 }
 
@@ -248,11 +539,19 @@ export async function tick(now = new Date()) {
   let skipped = false;
   try {
     lock = await acquireSchedulerLock();
-    if (!lock) { skipped = true; info("passe déjà en cours dans un autre processus : ignorée"); return; }
+    if (!lock) {
+      skipped = true;
+      info("passe déjà en cours dans un autre processus : ignorée");
+      return;
+    }
     const { run, paused } = activeSchedulerSteps(schedulerSteps(now));
-    if (paused.length && !pausedLogged) { pausedLogged = true; info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`); }
+    if (paused.length && !pausedLogged) {
+      pausedLogged = true;
+      info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`);
+    }
     const r = await runSchedulerSteps(run);
-    if (r.failed.length) failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
+    if (r.failed.length)
+      failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {
     failure = e;
     console.error("[planificateur]", e);
@@ -284,7 +583,8 @@ export async function googleReviewsTick(now = new Date()) {
     lock = await acquireSchedulerLock(pool, GOOGLE_REVIEWS_LOCK_KEY);
     if (!lock) return;
     const gr = await runGoogleReviews(now);
-    if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
+    if (gr.added || gr.published)
+      info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
   } catch (e) {
     console.error("[planificateur] avis Google", e);
   } finally {

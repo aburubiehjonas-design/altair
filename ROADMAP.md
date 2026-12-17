@@ -1,5 +1,7 @@
 # Feuille de route
 
+**17/12/2026 (v0.524)** : audit du code lot 4, le dernier : services rangés par domaine, code mis en forme automatiquement (Prettier) et vérifié en CI. Chantier terminé, note 86/100.
+
 **16/12/2026 (v0.523)** : Marketing, Ma carte, Affichage et Calendrier retirés à la demande de Jonas (ALTAIR n'est pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis pour les réimprimer.
 
 **16/12/2026 (v0.519)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.

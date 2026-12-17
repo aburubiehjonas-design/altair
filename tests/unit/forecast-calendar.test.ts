@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { dayContext, dayKind, easterSunday, publicHolidayOn, publicHolidays, schoolHolidayOn, schoolZoneOf, SCHOOL_HOLIDAYS } from "@/lib/forecast/calendar";
+import {
+  dayContext,
+  dayKind,
+  easterSunday,
+  publicHolidayOn,
+  publicHolidays,
+  schoolHolidayOn,
+  schoolZoneOf,
+  SCHOOL_HOLIDAYS,
+} from "@/lib/forecast/calendar";
 import { adjustForecast, measureEffects } from "@/lib/forecast/adjust";
 import { computeRevenueForecast, type DailyActual } from "@/lib/finance";
 
-const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const plus = (d: string, n: number) =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 describe("calendrier des prévisions", () => {
   it("Pâques et les 11 jours fériés de métropole", () => {
@@ -12,7 +22,9 @@ describe("calendrier des prévisions", () => {
     expect(easterSunday(2027)).toBe("2027-03-28");
     const h = publicHolidays(2026);
     expect(h).toHaveLength(11);
-    expect(h.map((x) => x.date)).toEqual(expect.arrayContaining(["2026-04-06", "2026-05-14", "2026-05-25", "2026-07-14", "2026-12-25"]));
+    expect(h.map((x) => x.date)).toEqual(
+      expect.arrayContaining(["2026-04-06", "2026-05-14", "2026-05-25", "2026-07-14", "2026-12-25"]),
+    );
     expect(publicHolidayOn("2026-05-14")).toBe("Ascension");
     expect(publicHolidayOn("2026-05-15")).toBeNull();
   });
@@ -50,7 +62,10 @@ describe("calendrier des prévisions", () => {
     expect(dayKind(dayContext("2026-12-23", "C", [], "e"))).toBe("vacances");
     expect(dayKind(dayContext("2026-12-08", "C", [], "e"))).toBe("normal");
     expect(dayKind(dayContext("2026-12-08", null, [], "e"))).toBe("inconnu");
-    const ev = [{ establishmentId: "autre", label: "Ailleurs", from: "2026-12-08", to: "2026-12-08", impactPct: "10" }, { establishmentId: null, label: "Partout", from: "2026-12-01", to: "2026-12-31", impactPct: null }];
+    const ev = [
+      { establishmentId: "autre", label: "Ailleurs", from: "2026-12-08", to: "2026-12-08", impactPct: "10" },
+      { establishmentId: null, label: "Partout", from: "2026-12-01", to: "2026-12-31", impactPct: null },
+    ];
     expect(dayContext("2026-12-08", "C", ev, "e").events.map((x) => x.label)).toEqual(["Partout"]);
   });
 });
@@ -61,7 +76,13 @@ describe("prévision corrigée du calendrier (FIN-FORECAST-005)", () => {
     const out: DailyActual[] = [];
     for (let d = from; d <= to; d = plus(d, 1)) {
       const k = dayKind(dayContext(d, "C", [], "e1"));
-      out.push({ establishmentId: "e1", date: d, amountHt: k === "ferie" ? "600" : k === "vacances" ? "1500" : "1000", covers: 40, status: "real_unvalidated" });
+      out.push({
+        establishmentId: "e1",
+        date: d,
+        amountHt: k === "ferie" ? "600" : k === "vacances" ? "1500" : "1000",
+        covers: 40,
+        status: "real_unvalidated",
+      });
     }
     return out;
   }
@@ -79,8 +100,24 @@ describe("prévision corrigée du calendrier (FIN-FORECAST-005)", () => {
     const hist = history("2025-01-01", "2025-12-31");
     // Lundi 21/12/2026 (vacances de Noël) ; références autour du 22/12/2025, mélange classe et vacances.
     const period = { from: "2026-12-14", to: "2026-12-25" };
-    const base = computeRevenueForecast({ period, establishmentIds: ["e1"], history: hist, reservations: [], closures: [], lastSyncAt: null, isDemo: false, now: "2026-12-01T00:00:00Z" });
-    const adj = adjustForecast({ forecast: base, history: hist, zones: { e1: "C" }, events: [{ establishmentId: null, label: "Marché de Noël", from: "2026-12-15", to: "2026-12-15", impactPct: "20" }] });
+    const base = computeRevenueForecast({
+      period,
+      establishmentIds: ["e1"],
+      history: hist,
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: "2026-12-01T00:00:00Z",
+    });
+    const adj = adjustForecast({
+      forecast: base,
+      history: hist,
+      zones: { e1: "C" },
+      events: [
+        { establishmentId: null, label: "Marché de Noël", from: "2026-12-15", to: "2026-12-15", impactPct: "20" },
+      ],
+    });
     const day = (d: string) => adj.days.find((x) => x.date === d)!;
     // Lundi 14/12/2026 : jour de classe ; références de classe et de vacances mélangées → la correction ramène à 1 000.
     expect(day("2026-12-14").revenue.value).toBe("1000.00");
@@ -99,11 +136,27 @@ describe("prévision corrigée du calendrier (FIN-FORECAST-005)", () => {
   it("zone inconnue : aucune correction, avertissement ; aucun historique : Donnée manquante", () => {
     const hist = history("2025-01-01", "2025-12-31");
     const period = { from: "2026-12-21", to: "2026-12-21" };
-    const base = computeRevenueForecast({ period, establishmentIds: ["e1"], history: hist, reservations: [], closures: [], lastSyncAt: null, isDemo: false });
+    const base = computeRevenueForecast({
+      period,
+      establishmentIds: ["e1"],
+      history: hist,
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+    });
     const adj = adjustForecast({ forecast: base, history: hist, zones: { e1: null }, events: [] });
     expect(adj.days[0]!.revenue.value).toBe(base.days[0]!.revenue.value);
     expect(adj.days[0]!.revenue.warnings.join(" ")).toMatch(/Zone scolaire inconnue/);
-    const empty = computeRevenueForecast({ period, establishmentIds: ["e1"], history: [], reservations: [], closures: [], lastSyncAt: null, isDemo: false });
+    const empty = computeRevenueForecast({
+      period,
+      establishmentIds: ["e1"],
+      history: [],
+      reservations: [],
+      closures: [],
+      lastSyncAt: null,
+      isDemo: false,
+    });
     const adj2 = adjustForecast({ forecast: empty, history: [], zones: { e1: "C" }, events: [] });
     expect(adj2.days[0]!.revenue).toMatchObject({ value: null, status: "missing" });
     expect(adj2.total.value).toBeNull();
@@ -114,7 +167,13 @@ describe("dates importantes et vacances jusqu'en 2028", () => {
   it("fêtes calculées pour toute année, fête des mères décalée si Pentecôte", async () => {
     const { notableDatesOn, notableDates, schoolHolidayOn } = await import("@/lib/forecast/calendar");
     const y2026 = Object.fromEntries(notableDates(2026).map((n) => [n.label, n.date]));
-    expect(y2026).toMatchObject({ "Fête des mères": "2026-05-31", "Fête des pères": "2026-06-21", "Beaujolais nouveau": "2026-11-19", "Passage à l'heure d'été": "2026-03-29", "Saint-Valentin": "2026-02-14" });
+    expect(y2026).toMatchObject({
+      "Fête des mères": "2026-05-31",
+      "Fête des pères": "2026-06-21",
+      "Beaujolais nouveau": "2026-11-19",
+      "Passage à l'heure d'été": "2026-03-29",
+      "Saint-Valentin": "2026-02-14",
+    });
     expect(notableDatesOn("2004-06-06")).toContain("Fête des mères"); // 30 mai 2004 = Pentecôte
     expect(notableDatesOn("2030-12-31")).toEqual(["Réveillon du Nouvel An"]);
     expect(schoolHolidayOn("2028-02-14", "C")).toBe("Vacances d'hiver");

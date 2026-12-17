@@ -12,25 +12,64 @@
  * - Business Information v1 : GET /v1/locations/{id}?readMask=…
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
-import { GBP_INFO, GoogleError, classifyError, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
+import {
+  GBP_INFO,
+  GoogleError,
+  classifyError,
+  defaultFetcher,
+  httpsUri,
+  isLocationName,
+  type GoogleFetcher,
+} from "./business";
 import { fromGoogleHours, type WeekHours } from "./fiche-edit";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
 
 export const DAILY_METRICS = [
-  "BUSINESS_IMPRESSIONS_DESKTOP_MAPS", "BUSINESS_IMPRESSIONS_MOBILE_MAPS", "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH", "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
-  "CALL_CLICKS", "BUSINESS_DIRECTION_REQUESTS", "WEBSITE_CLICKS", "BUSINESS_BOOKINGS", "BUSINESS_FOOD_MENU_CLICKS",
+  "BUSINESS_IMPRESSIONS_DESKTOP_MAPS",
+  "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+  "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH",
+  "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+  "CALL_CLICKS",
+  "BUSINESS_DIRECTION_REQUESTS",
+  "WEBSITE_CLICKS",
+  "BUSINESS_BOOKINGS",
+  "BUSINESS_FOOD_MENU_CLICKS",
 ] as const;
 
 /** Totaux d'une période. `interactions` = appels + itinéraires + site + réservations + menu (comme « Interactions » chez Google). */
-export interface PerfTotals { maps: number; search: number; calls: number; directions: number; website: number; bookings: number; menu: number; interactions: number; views: number }
-export interface MonthPerf extends PerfTotals { month: string }
-export interface GoogleKeyword { keyword: string; count: number | null; below: number | null }
+export interface PerfTotals {
+  maps: number;
+  search: number;
+  calls: number;
+  directions: number;
+  website: number;
+  bookings: number;
+  menu: number;
+  interactions: number;
+  views: number;
+}
+export interface MonthPerf extends PerfTotals {
+  month: string;
+}
+export interface GoogleKeyword {
+  keyword: string;
+  count: number | null;
+  below: number | null;
+}
 export interface FicheInfo {
-  title: string | null; phone: string | null; website: string | null; address: string | null; categories: string[];
-  description: string | null; hours: string | null; openStatus: string | null; hasSpecialHours: boolean;
+  title: string | null;
+  phone: string | null;
+  website: string | null;
+  address: string | null;
+  categories: string[];
+  description: string | null;
+  hours: string | null;
+  openStatus: string | null;
+  hasSpecialHours: boolean;
   /** Lien « laisser un avis » et lien Google Maps de la fiche (metadata, v0.303). */
-  reviewUri?: string | null; mapsUri?: string | null;
+  reviewUri?: string | null;
+  mapsUri?: string | null;
   /** Horaires détaillés (v0.398) : repris par la page publique du restaurant sans appel à Google. */
   week?: WeekHours | null;
   /** Liens mis par le restaurant sur sa fiche (réseaux sociaux, réservation…), v0.430 : « Mes notes partout » y retrouve ses pages. */
@@ -39,7 +78,8 @@ export interface FicheInfo {
 export interface GoogleInsights {
   fetchedAt: string;
   /** Jour par jour sur 28 jours glissants (fin = veille) et les 28 jours d'avant, pour l'évolution. */
-  last28: PerfTotals; prev28: PerfTotals;
+  last28: PerfTotals;
+  prev28: PerfTotals;
   months: MonthPerf[];
   keywords: GoogleKeyword[];
   keywordsMonth: string | null;
@@ -54,11 +94,18 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null
 /** Même transport et mêmes messages d'erreur que les avis (classifyError). */
 async function get(token: string, url: string, f: GoogleFetcher) {
   let res;
-  try { res = await f(url, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } }); }
-  catch { throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true); }
+  try {
+    res = await f(url, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+  } catch {
+    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+  }
   const text = await res.text();
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
-  try { return (text ? JSON.parse(text) : {}) as Record<string, unknown>; } catch { throw new GoogleError("Réponse illisible de Google."); }
+  try {
+    return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+  } catch {
+    throw new GoogleError("Réponse illisible de Google.");
+  }
 }
 
 /** « accounts/1/locations/2 » → « locations/2 » (les API Performance et Information n'ont pas le compte dans le chemin). */
@@ -67,9 +114,23 @@ export const locationId = (locationName: string) => {
   return locationName.replace(/^accounts\/[\w-]+\//, "");
 };
 
-const ymd = (d: string) => { const [y, m, day] = d.split("-").map(Number); return { y: y!, m: m!, d: day! }; };
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const emptyTotals = (): PerfTotals => ({ maps: 0, search: 0, calls: 0, directions: 0, website: 0, bookings: 0, menu: 0, interactions: 0, views: 0 });
+const ymd = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return { y: y!, m: m!, d: day! };
+};
+const addDays = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const emptyTotals = (): PerfTotals => ({
+  maps: 0,
+  search: 0,
+  calls: 0,
+  directions: 0,
+  website: 0,
+  bookings: 0,
+  menu: 0,
+  interactions: 0,
+  views: 0,
+});
 
 function addMetric(t: PerfTotals, metric: string, v: number) {
   if (metric.includes("_MAPS")) t.maps += v;
@@ -84,60 +145,128 @@ function addMetric(t: PerfTotals, metric: string, v: number) {
 }
 
 /** Valeurs jour par jour (date ISO → métrique → valeur) entre deux jours inclus. */
-export async function fetchDailyMetrics(token: string, locationName: string, from: string, to: string, f: GoogleFetcher = defaultFetcher()) {
-  const a = ymd(from), b = ymd(to);
+export async function fetchDailyMetrics(
+  token: string,
+  locationName: string,
+  from: string,
+  to: string,
+  f: GoogleFetcher = defaultFetcher(),
+) {
+  const a = ymd(from),
+    b = ymd(to);
   const q = new URLSearchParams();
   for (const m of DAILY_METRICS) q.append("dailyMetrics", m);
-  q.set("daily_range.start_date.year", String(a.y)); q.set("daily_range.start_date.month", String(a.m)); q.set("daily_range.start_date.day", String(a.d));
-  q.set("daily_range.end_date.year", String(b.y)); q.set("daily_range.end_date.month", String(b.m)); q.set("daily_range.end_date.day", String(b.d));
+  q.set("daily_range.start_date.year", String(a.y));
+  q.set("daily_range.start_date.month", String(a.m));
+  q.set("daily_range.start_date.day", String(a.d));
+  q.set("daily_range.end_date.year", String(b.y));
+  q.set("daily_range.end_date.month", String(b.m));
+  q.set("daily_range.end_date.day", String(b.d));
   const o = await get(token, `${GBP_PERF}/${locationId(locationName)}:fetchMultiDailyMetricsTimeSeries?${q}`, f);
   const out: { date: string; metric: string; value: number }[] = [];
-  for (const multi of arr(o.multiDailyMetricTimeSeries)) for (const s of arr(multi.dailyMetricTimeSeries)) {
-    const metric = String(s.dailyMetric ?? "");
-    for (const dv of arr(obj(s.timeSeries).datedValues)) {
-      const d = obj(dv.date);
-      if (!d.year || !d.month || !d.day) continue;
-      out.push({ date: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`, metric, value: num(dv.value) });
+  for (const multi of arr(o.multiDailyMetricTimeSeries))
+    for (const s of arr(multi.dailyMetricTimeSeries)) {
+      const metric = String(s.dailyMetric ?? "");
+      for (const dv of arr(obj(s.timeSeries).datedValues)) {
+        const d = obj(dv.date);
+        if (!d.year || !d.month || !d.day) continue;
+        out.push({
+          date: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`,
+          metric,
+          value: num(dv.value),
+        });
+      }
     }
-  }
   return out;
 }
 
 /** Recherches qui ont fait apparaître la fiche sur un mois (les plus fréquentes d'abord, 10 au plus). */
-export async function fetchSearchKeywords(token: string, locationName: string, month: string, f: GoogleFetcher = defaultFetcher()): Promise<GoogleKeyword[]> {
+export async function fetchSearchKeywords(
+  token: string,
+  locationName: string,
+  month: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<GoogleKeyword[]> {
   const [y, m] = month.split("-");
   const q = new URLSearchParams({
-    "monthly_range.start_month.year": y!, "monthly_range.start_month.month": String(Number(m)), "monthly_range.end_month.year": y!, "monthly_range.end_month.month": String(Number(m)), page_size: "100",
+    "monthly_range.start_month.year": y!,
+    "monthly_range.start_month.month": String(Number(m)),
+    "monthly_range.end_month.year": y!,
+    "monthly_range.end_month.month": String(Number(m)),
+    page_size: "100",
   });
   const o = await get(token, `${GBP_PERF}/${locationId(locationName)}/searchkeywords/impressions/monthly?${q}`, f);
-  return arr(o.searchKeywordsCounts).map((k) => {
-    const v = obj(k.insightsValue);
-    return { keyword: String(k.searchKeyword ?? "").trim(), count: v.value !== undefined ? num(v.value) : null, below: v.threshold !== undefined ? num(v.threshold) : null };
-  }).filter((k) => k.keyword).sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0)).slice(0, 10);
+  return arr(o.searchKeywordsCounts)
+    .map((k) => {
+      const v = obj(k.insightsValue);
+      return {
+        keyword: String(k.searchKeyword ?? "").trim(),
+        count: v.value !== undefined ? num(v.value) : null,
+        below: v.threshold !== undefined ? num(v.threshold) : null,
+      };
+    })
+    .filter((k) => k.keyword)
+    .sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0))
+    .slice(0, 10);
 }
 
-const READ_MASK = "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,profile,openInfo,metadata";
-const DAYS: Record<string, string> = { MONDAY: "lun.", TUESDAY: "mar.", WEDNESDAY: "mer.", THURSDAY: "jeu.", FRIDAY: "ven.", SATURDAY: "sam.", SUNDAY: "dim." };
-const hm = (t: unknown) => { const o = obj(t); return `${num(o.hours)} h${o.minutes ? ` ${String(num(o.minutes)).padStart(2, "0")}` : ""}`; };
+const READ_MASK =
+  "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,profile,openInfo,metadata";
+const DAYS: Record<string, string> = {
+  MONDAY: "lun.",
+  TUESDAY: "mar.",
+  WEDNESDAY: "mer.",
+  THURSDAY: "jeu.",
+  FRIDAY: "ven.",
+  SATURDAY: "sam.",
+  SUNDAY: "dim.",
+};
+const hm = (t: unknown) => {
+  const o = obj(t);
+  return `${num(o.hours)} h${o.minutes ? ` ${String(num(o.minutes)).padStart(2, "0")}` : ""}`;
+};
 
 /** Fiche telle que Google l'affiche : coordonnées, catégories, horaires, description. */
-export async function fetchFicheInfo(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<FicheInfo> {
+export async function fetchFicheInfo(
+  token: string,
+  locationName: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<FicheInfo> {
   const o = await get(token, `${GBP_INFO}/${locationId(locationName)}?readMask=${READ_MASK}`, f);
   const addr = obj(o.storefrontAddress);
   const cats = obj(o.categories);
   const periods = arr(obj(o.regularHours).periods);
   const days = Object.keys(DAYS).map((d) => ({ d, p: periods.filter((p) => p.openDay === d) }));
   const open = days.filter((x) => x.p.length);
-  const same = open.length > 0 && open.every((x) => JSON.stringify(x.p.map((p) => [p.openTime, p.closeTime])) === JSON.stringify(open[0]!.p.map((p) => [p.openTime, p.closeTime])));
-  const hours = !open.length ? null
-    : same ? `${open.length === 7 ? "Tous les jours" : open.map((x) => DAYS[x.d]).join(", ")}, ${open[0]!.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`
-    : open.map((x) => `${DAYS[x.d]} ${x.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`).join(" · ");
+  const same =
+    open.length > 0 &&
+    open.every(
+      (x) =>
+        JSON.stringify(x.p.map((p) => [p.openTime, p.closeTime])) ===
+        JSON.stringify(open[0]!.p.map((p) => [p.openTime, p.closeTime])),
+    );
+  const hours = !open.length
+    ? null
+    : same
+      ? `${open.length === 7 ? "Tous les jours" : open.map((x) => DAYS[x.d]).join(", ")}, ${open[0]!.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`
+      : open
+          .map((x) => `${DAYS[x.d]} ${x.p.map((p) => `${hm(p.openTime)} – ${hm(p.closeTime)}`).join(" et ")}`)
+          .join(" · ");
   return {
     title: str(o.title),
     phone: str(obj(o.phoneNumbers).primaryPhone),
     website: str(o.websiteUri),
-    address: [(Array.isArray(addr.addressLines) ? (addr.addressLines as unknown[]).map(String).join(" ") : ""), [str(addr.postalCode), str(addr.locality)].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
-    categories: [str(obj(cats.primaryCategory).displayName), ...arr(cats.additionalCategories).map((c) => str(c.displayName))].filter((c): c is string => !!c),
+    address:
+      [
+        Array.isArray(addr.addressLines) ? (addr.addressLines as unknown[]).map(String).join(" ") : "",
+        [str(addr.postalCode), str(addr.locality)].filter(Boolean).join(" "),
+      ]
+        .filter(Boolean)
+        .join(", ") || null,
+    categories: [
+      str(obj(cats.primaryCategory).displayName),
+      ...arr(cats.additionalCategories).map((c) => str(c.displayName)),
+    ].filter((c): c is string => !!c),
     description: str(obj(o.profile).description),
     hours,
     openStatus: str(obj(o.openInfo).status),
@@ -153,13 +282,21 @@ export async function fetchFicheInfo(token: string, locationName: string, f: Goo
  * cours, recherches du dernier mois complet, infos de la fiche. `today` : jour de Paris (les données de Google ont 2 à 3
  * jours de retard ; la période se termine la veille).
  */
-export async function fetchInsights(token: string, locationName: string, today: string, now: Date, f: GoogleFetcher = defaultFetcher()): Promise<GoogleInsights> {
+export async function fetchInsights(
+  token: string,
+  locationName: string,
+  today: string,
+  now: Date,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<GoogleInsights> {
   const end = addDays(today, -1);
   const first = `${addMonths(today.slice(0, 7), -6)}-01`;
   const start = [first, addDays(end, -55)].sort()[0]!;
   const daily = await fetchDailyMetrics(token, locationName, start, end, f);
-  const last28 = emptyTotals(), prev28 = emptyTotals();
-  const l28 = addDays(end, -27), p28 = addDays(end, -55);
+  const last28 = emptyTotals(),
+    prev28 = emptyTotals();
+  const l28 = addDays(end, -27),
+    p28 = addDays(end, -55);
   const byMonth = new Map<string, MonthPerf>();
   for (const d of daily) {
     if (d.date >= l28) addMetric(last28, d.metric, d.value);
@@ -167,17 +304,29 @@ export async function fetchInsights(token: string, locationName: string, today: 
     const m = d.date.slice(0, 7);
     if (m >= first.slice(0, 7)) {
       let t = byMonth.get(m);
-      if (!t) { t = { month: m, ...emptyTotals() }; byMonth.set(m, t); }
+      if (!t) {
+        t = { month: m, ...emptyTotals() };
+        byMonth.set(m, t);
+      }
       addMetric(t, d.metric, d.value);
     }
   }
   const months: MonthPerf[] = [];
-  for (let m = first.slice(0, 7); m <= today.slice(0, 7); m = addMonths(m, 1)) months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
+  for (let m = first.slice(0, 7); m <= today.slice(0, 7); m = addMonths(m, 1))
+    months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywords = await fetchSearchKeywords(token, locationName, kwMonth, f).catch(() => [] as GoogleKeyword[]);
   const info = await fetchFicheInfo(token, locationName, f).catch(() => null);
   if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(() => []);
-  return { fetchedAt: now.toISOString(), last28, prev28, months, keywords, keywordsMonth: keywords.length ? kwMonth : null, info };
+  return {
+    fetchedAt: now.toISOString(),
+    last28,
+    prev28,
+    months,
+    keywords,
+    keywordsMonth: keywords.length ? kwMonth : null,
+    info,
+  };
 }
 
 export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/v1";
@@ -190,16 +339,24 @@ export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/
  *   refusée ou absente : simplement moins de pages retrouvées.
  * Chaque lecture est indépendante : une erreur ne bloque pas l'autre.
  */
-export async function fetchProfileLinks(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<string[]> {
+export async function fetchProfileLinks(
+  token: string,
+  locationName: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<string[]> {
   const id = locationId(locationName);
   const [attrs, actions] = await Promise.all([
-    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(() => ({} as Record<string, unknown>)),
-    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(() => ({} as Record<string, unknown>)),
+    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(() => ({}) as Record<string, unknown>),
+    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(
+      () => ({}) as Record<string, unknown>,
+    ),
   ]);
   const uris = [
     ...arr(attrs.attributes).flatMap((a) => arr(a.uriValues).map((v) => v.uri)),
     ...arr(actions.placeActionLinks).map((l) => l.uri),
-  ].map(httpsUri).filter((u): u is string => !!u);
+  ]
+    .map(httpsUri)
+    .filter((u): u is string => !!u);
   return [...new Set(uris)].slice(0, 50);
 }
 

@@ -12,7 +12,8 @@ async function main() {
   const pool = new Pool({ connectionString: target });
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   // Rôle de connexion de l'application (SEC-006), si l'environnement le fournit (production, CI e2e).
-  const appUser = process.env.ALTAIR_APP_DB_USER?.trim(), appPassword = process.env.ALTAIR_APP_DB_PASSWORD?.trim();
+  const appUser = process.env.ALTAIR_APP_DB_USER?.trim(),
+    appPassword = process.env.ALTAIR_APP_DB_PASSWORD?.trim();
   if (appUser && appPassword) {
     await ensureAppRole(pool, appUser, appPassword);
     console.log(`Rôle applicatif ${appUser} à jour (lecture et écriture des lignes seulement)`);
@@ -20,4 +21,7 @@ async function main() {
   await pool.end();
   console.log(`Migrations appliquées sur ${new URL(target).pathname.slice(1)}`);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

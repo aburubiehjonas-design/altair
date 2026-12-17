@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, CHANNEL_CODES, categoryOf, defaultEnabled, normalizePhone, renderFor, renderTemplate, resolveEnabled, unknownVars, DEFAULT_TEMPLATES } from "@/lib/notify/catalog";
+import {
+  CATEGORIES,
+  CHANNEL_CODES,
+  categoryOf,
+  defaultEnabled,
+  normalizePhone,
+  renderFor,
+  renderTemplate,
+  resolveEnabled,
+  unknownVars,
+  DEFAULT_TEMPLATES,
+} from "@/lib/notify/catalog";
 import { mockSmsProvider, activeSmsProvider, smsSegments } from "@/lib/notify/sms";
 
 describe("catalogue du centre de notifications", () => {
@@ -31,12 +42,20 @@ describe("catalogue du centre de notifications", () => {
   });
 
   it("modèles : variables remplacées, inconnues effacées, longueurs bornées par canal", () => {
-    expect(renderTemplate("Bonjour {{prenom}}, {{ titre }} {{absente}}!", { prenom: "Léa", titre: "Planning" })).toBe("Bonjour Léa, Planning !");
+    expect(renderTemplate("Bonjour {{prenom}}, {{ titre }} {{absente}}!", { prenom: "Léa", titre: "Planning" })).toBe(
+      "Bonjour Léa, Planning !",
+    );
     expect(unknownVars("{{prenom}} {{lien}} {{mot_de_passe}} {{}}")).toEqual(["mot_de_passe", ""]);
     const sms = renderFor("sms", { subject: "", body: "x".repeat(400) }, {});
     expect(sms.body.length).toBe(320);
     expect(sms.body.endsWith("…")).toBe(true);
-    const mail = renderFor("email", DEFAULT_TEMPLATES.email, { prenom: "Léa", titre: "T", message: "", lien: "https://a/b", expediteur: "Resto" });
+    const mail = renderFor("email", DEFAULT_TEMPLATES.email, {
+      prenom: "Léa",
+      titre: "T",
+      message: "",
+      lien: "https://a/b",
+      expediteur: "Resto",
+    });
     expect(mail.subject).toBe("T");
     expect(mail.body).toBe("Bonjour Léa,\n\nT\n\nhttps://a/b\n\nResto");
   });
@@ -52,7 +71,11 @@ describe("catalogue du centre de notifications", () => {
   it("SMS : seul le prestataire simulé existe, il n'envoie rien", async () => {
     expect(activeSmsProvider()).toBe(mockSmsProvider);
     expect(mockSmsProvider.real).toBe(false);
-    expect(await mockSmsProvider.send("+33612345678", "x")).toEqual({ status: "simule", providerRef: null, error: null });
+    expect(await mockSmsProvider.send("+33612345678", "x")).toEqual({
+      status: "simule",
+      providerRef: null,
+      error: null,
+    });
     expect(smsSegments("x".repeat(160))).toBe(1);
     expect(smsSegments("x".repeat(161))).toBe(2);
   });

@@ -3,8 +3,18 @@ import { Money } from "@/lib/finance";
 import { amortization, monthlyPayment, simulate, type ScenarioInput } from "@/lib/investments/rules";
 
 const base: ScenarioInput = {
-  price: "300000", fees: "25000", works: "40000", workingCapital: "15000", equity: "80000", loanRatePct: "4.5", loanYears: 7,
-  revenueHt: "650000", ebe: "120000", adjustments: "10000", ownerPay: "40000", maintenanceCapex: "5000",
+  price: "300000",
+  fees: "25000",
+  works: "40000",
+  workingCapital: "15000",
+  equity: "80000",
+  loanRatePct: "4.5",
+  loanYears: 7,
+  revenueHt: "650000",
+  ebe: "120000",
+  adjustments: "10000",
+  ownerPay: "40000",
+  maintenanceCapex: "5000",
 };
 
 describe("investissements : règles", () => {
@@ -26,7 +36,19 @@ describe("investissements : règles", () => {
 
   it("simulation : besoin, emprunt, DSCR, multiple, capacité d'emprunt", () => {
     const s = simulate(base);
-    expect(s).toMatchObject({ needs: "380000.00", loan: "300000.00", monthly: "4170.05", annualDebt: "50040.60", adjustedEbe: "130000.00", available: "85000.00", dscr: "1.70", verdict: "confortable", multiple: "2.31", ebeMarginPct: "20.0", equityPct: "21.1" });
+    expect(s).toMatchObject({
+      needs: "380000.00",
+      loan: "300000.00",
+      monthly: "4170.05",
+      annualDebt: "50040.60",
+      adjustedEbe: "130000.00",
+      available: "85000.00",
+      dscr: "1.70",
+      verdict: "confortable",
+      multiple: "2.31",
+      ebeMarginPct: "20.0",
+      equityPct: "21.1",
+    });
     expect(s.afterDebt).toBe("34959.40");
     expect(Number(s.maxLoanComfort)).toBeGreaterThan(407600);
     expect(Number(s.maxLoanComfort)).toBeLessThan(407700);
@@ -36,7 +58,11 @@ describe("investissements : règles", () => {
   it("EBE manquant : ratios inconnus, jamais zéro ; sans emprunt", () => {
     const s = simulate({ ...base, ebe: null });
     expect(s).toMatchObject({ dscr: null, verdict: "inconnu", multiple: null, available: null });
-    expect(simulate({ ...base, equity: "400000" })).toMatchObject({ loan: "0.00", verdict: "sans_emprunt", dscr: null });
+    expect(simulate({ ...base, equity: "400000" })).toMatchObject({
+      loan: "0.00",
+      verdict: "sans_emprunt",
+      dscr: null,
+    });
     expect(simulate({ ...base, ebe: "30000", adjustments: "0" }).verdict).toBe("insuffisant");
   });
 });

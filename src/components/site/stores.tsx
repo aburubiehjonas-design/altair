@@ -3,7 +3,14 @@ import { ArrowUpRight, Smartphone, TabletSmartphone } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { SITE_HOME } from "@/lib/site/nav";
-import { STORES, STORE_APPS_ANCHOR, anyStoreLive, storeLive, storesSentence, type StoreListing } from "@/lib/site/stores";
+import {
+  STORES,
+  STORE_APPS_ANCHOR,
+  anyStoreLive,
+  storeLive,
+  storesSentence,
+  type StoreListing,
+} from "@/lib/site/stores";
 
 /**
  * Boutiques d'applications (App Store, Google Play) sur le site public, réglées dans `src/lib/site/stores.ts`.
@@ -12,8 +19,15 @@ import { STORES, STORE_APPS_ANCHOR, anyStoreLive, storeLive, storesSentence, typ
  */
 export function StoreBadges({ tone = "light", className = "" }: { tone?: "light" | "dark"; className?: string }) {
   return (
-    <ul className={`flex flex-wrap items-center justify-center gap-3 ${className}`} aria-label="Applications ALTAIR sur les boutiques">
-      {STORES.map((s) => <li key={s.id}><StoreBadge store={s} tone={tone} /></li>)}
+    <ul
+      className={`flex flex-wrap items-center justify-center gap-3 ${className}`}
+      aria-label="Applications ALTAIR sur les boutiques"
+    >
+      {STORES.map((s) => (
+        <li key={s.id}>
+          <StoreBadge store={s} tone={tone} />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -40,8 +54,22 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
       <span className="st-soon ml-1">{store.devices}</span>
     </>
   );
-  if (live) return <Link href={href} className={pill} data-store={store.id}>{body}</Link>;
-  return <span className={pill} data-store={store.id} data-store-soon aria-label={`Bientôt sur ${store.name} (${store.devices})`}>{body}</span>;
+  if (live)
+    return (
+      <Link href={href} className={pill} data-store={store.id}>
+        {body}
+      </Link>
+    );
+  return (
+    <span
+      className={pill}
+      data-store={store.id}
+      data-store-soon
+      aria-label={`Bientôt sur ${store.name} (${store.devices})`}
+    >
+      {body}
+    </span>
+  );
 }
 
 /** Icône de l'application sur les boutiques (copie 144 px de l'icône publiée, `public/brand/apps/store/`). */
@@ -54,10 +82,16 @@ export function StoreAppsPanel() {
   const live = anyStoreLive();
   const soon = STORES.filter((s) => !storeLive(s));
   return (
-    <div id={STORE_APPS_ANCHOR} className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-sheet border border-border bg-surface p-6 text-center sm:p-10" data-reveal>
+    <div
+      id={STORE_APPS_ANCHOR}
+      className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-sheet border border-border bg-surface p-6 text-center sm:p-10"
+      data-reveal
+    >
       <p className="st-eyebrow">{live ? "Sur les boutiques" : "Bientôt sur les boutiques"}</p>
       <p className="mt-3 font-display text-[clamp(1.4rem,3vw,2rem)] font-extrabold tracking-[-0.03em]">
-        {live ? "Téléchargez les applications ALTAIR." : "Les applications ALTAIR arrivent sur l'App Store et Google Play."}
+        {live
+          ? "Téléchargez les applications ALTAIR."
+          : "Les applications ALTAIR arrivent sur l'App Store et Google Play."}
       </p>
       <p className="mx-auto mt-3 max-w-2xl text-body leading-relaxed text-muted">
         {STORE_APPS.length} applications gratuites, une par métier, en France. {storesSentence()}.
@@ -66,14 +100,41 @@ export function StoreAppsPanel() {
       <StoreBadges className="mt-7" />
       <ul className="mt-8 grid gap-2.5 text-left sm:grid-cols-2">
         {STORE_APPS.map((a) => (
-          <li key={a.code} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3">
+          <li
+            key={a.code}
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3"
+          >
             <span className="inline-flex items-center gap-3 font-medium">
-              <Img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-btn shadow-pop" />ALTAIR {a.shortName}
+              <Img
+                src={storeAppIcon(a.code)}
+                alt=""
+                width={40}
+                height={40}
+                loading="lazy"
+                className="h-10 w-10 shrink-0 rounded-btn shadow-pop"
+              />
+              ALTAIR {a.shortName}
             </span>
             <span className="flex flex-wrap gap-2">
-              {STORES.map((s) => s.appUrl
-                ? <a key={s.id} href={s.appUrl(a.bundleId)} target="_blank" rel="noopener" className="st-link text-sm" data-store-app={`${s.id}:${a.code}`}>{s.name}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a>
-                : <span key={s.id} className="text-sm text-muted">{s.name} · bientôt</span>)}
+              {STORES.map((s) =>
+                s.appUrl ? (
+                  <a
+                    key={s.id}
+                    href={s.appUrl(a.bundleId)}
+                    target="_blank"
+                    rel="noopener"
+                    className="st-link text-sm"
+                    data-store-app={`${s.id}:${a.code}`}
+                  >
+                    {s.name}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                  </a>
+                ) : (
+                  <span key={s.id} className="text-sm text-muted">
+                    {s.name} · bientôt
+                  </span>
+                ),
+              )}
             </span>
           </li>
         ))}

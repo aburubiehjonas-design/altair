@@ -2,11 +2,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/planning";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
-import { duePeriodStart, runPlanningSignatureAuto, setSignatureAuto, signatureAutoSetting, weekSignatures } from "@/lib/services/planning-signatures";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import {
+  duePeriodStart,
+  runPlanningSignatureAuto,
+  setSignatureAuto,
+  signatureAutoSetting,
+  weekSignatures,
+} from "@/lib/services/team/planning-signatures";
 import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -21,13 +27,36 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Signe SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Signe Paris" })).id;
-  const contract = { kind: "cdi", startDate: "2026-11-02", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
-  lina = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", email: "lina@exemple.test", contract })).id;
+  const contract = {
+    kind: "cdi",
+    startDate: "2026-11-02",
+    position: "Serveur",
+    weeklyHours: "35",
+    hourlyRateGross: "13",
+  } as const;
+  lina = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Lina",
+      birthName: "Exemple",
+      email: "lina@exemple.test",
+      contract,
+    })
+  ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
   await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
-  await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-08", startTime: "11:00", endTime: "15:00" });
+  await createShift(A.ctx, {
+    establishmentId: est,
+    employeeId: lina,
+    date: "2026-12-08",
+    startTime: "11:00",
+    endTime: "15:00",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("envoi automatique du planning à signer", () => {
   it("période due : semaine terminée ou mois précédent", () => {
@@ -42,10 +71,15 @@ describe("envoi automatique du planning à signer", () => {
     expect(await signatureAutoSetting(A.ctx, est)).toBe("semaine");
     await expect(setSignatureAuto(A.ctx, est, "annee", "2026-12-09")).rejects.toThrow(/Période/);
     await expect(setSignatureAuto(B.ctx, est, "mois", "2026-12-09")).rejects.toThrow();
-    await expect(setSignatureAuto({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, "mois", "2026-12-09")).rejects.toThrow();
+    await expect(
+      setSignatureAuto({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, "mois", "2026-12-09"),
+    ).rejects.toThrow();
     // Le 09/12, la semaine du 30/11 est déjà terminée : elle n'est pas envoyée automatiquement.
     expect((await runPlanningSignatureAuto(new Date("2026-12-09T10:00:00Z"))).sent).toBe(0);
-    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.signature_auto")));
+    const log = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.signature_auto")));
     expect(log).toHaveLength(1);
   });
 
@@ -54,7 +88,10 @@ describe("envoi automatique du planning à signer", () => {
     expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 1, establishments: 1 });
     expect((await weekSignatures(A.ctx, est, "2026-12-07")).get(lina)!.status).toBe("envoye");
     expect(await runPlanningSignatureAuto(new Date("2026-12-14T15:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
-    const reqs = await db.select().from(schema.planningSignatureRequests).where(eq(schema.planningSignatureRequests.employeeId, lina));
+    const reqs = await db
+      .select()
+      .from(schema.planningSignatureRequests)
+      .where(eq(schema.planningSignatureRequests.employeeId, lina));
     expect(reqs.map((r) => [r.period, r.periodStart, r.sends])).toEqual([["semaine", "2026-12-07", 1]]);
   });
 

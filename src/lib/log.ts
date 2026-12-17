@@ -11,7 +11,11 @@ export type LogLevel = "error" | "warn" | "info";
 const MAX_LINE = 8_000;
 
 function describeError(e: Error): { name: string; message: string; stack?: string } {
-  const stack = e.stack?.split("\n").slice(1, 6).map((l) => l.trim()).join(" | ");
+  const stack = e.stack
+    ?.split("\n")
+    .slice(1, 6)
+    .map((l) => l.trim())
+    .join(" | ");
   return { name: e.name, message: e.message, ...(stack ? { stack } : {}) };
 }
 
@@ -21,14 +25,24 @@ export function formatLogLine(level: LogLevel, args: unknown[], now: Date = new 
   let scope: string | undefined;
   if (typeof rest[0] === "string") {
     const m = /^\[([^\]]{1,60})\]\s*/.exec(rest[0]);
-    if (m) { scope = m[1]; rest[0] = rest[0].slice(m[0].length); }
+    if (m) {
+      scope = m[1];
+      rest[0] = rest[0].slice(m[0].length);
+    }
   }
   const errors = rest.filter((a): a is Error => a instanceof Error);
   const others = rest.filter((a) => !(a instanceof Error));
-  const line: Record<string, unknown> = { t: now.toISOString(), level, ...(scope ? { scope } : {}), msg: format(...others).trim() };
+  const line: Record<string, unknown> = {
+    t: now.toISOString(),
+    level,
+    ...(scope ? { scope } : {}),
+    msg: format(...others).trim(),
+  };
   if (errors.length) line.err = errors.length === 1 ? describeError(errors[0]!) : errors.map(describeError);
   const json = JSON.stringify(line);
-  return json.length <= MAX_LINE ? json : JSON.stringify({ ...line, msg: String(line.msg).slice(0, 2_000), err: undefined, cut: true });
+  return json.length <= MAX_LINE
+    ? json
+    : JSON.stringify({ ...line, msg: String(line.msg).slice(0, 2_000), err: undefined, cut: true });
 }
 
 let installed = false;
@@ -37,10 +51,13 @@ let installed = false;
 export function installStructuredConsole(): void {
   if (installed) return;
   installed = true;
-  const write = (level: LogLevel, stream: NodeJS.WriteStream) => (...args: unknown[]) => { stream.write(formatLogLine(level, args) + "\n"); };
+  const write =
+    (level: LogLevel, stream: NodeJS.WriteStream) =>
+    (...args: unknown[]) => {
+      stream.write(formatLogLine(level, args) + "\n");
+    };
   console.error = write("error", process.stderr);
   console.warn = write("warn", process.stderr);
   console.info = write("info", process.stdout);
   console.log = write("info", process.stdout);
 }
-

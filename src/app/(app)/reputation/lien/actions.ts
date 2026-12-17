@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/review-card";
+import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): { ok: false; message: string } {
@@ -12,9 +12,17 @@ function fail(e: unknown): { ok: false; message: string } {
 }
 
 /** Enregistre la carte telle qu'elle est à l'écran (après un message du chat, un format, une annulation). */
-export async function saveReviewCardAction(establishmentId: string, card: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function saveReviewCardAction(
+  establishmentId: string,
+  card: unknown,
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const s = await requirePage("reviews.manage");
-  try { await saveReviewCard(s.ctx, establishmentId, card); return { ok: true }; } catch (e) { return fail(e); }
+  try {
+    await saveReviewCard(s.ctx, establishmentId, card);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function cardLogoAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -24,10 +32,13 @@ export async function cardLogoAction(_p: FormState, f: FormData): Promise<FormSt
     if (f.get("remove") === "1") await saveCardLogo(s.ctx, establishmentId, "remove");
     else {
       const file = f.get("logo");
-      if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une image de logo." };
+      if (!(file instanceof File) || file.size === 0)
+        return { status: "error", message: "Choisissez une image de logo." };
       await saveCardLogo(s.ctx, establishmentId, new Uint8Array(await file.arrayBuffer()));
     }
-  } catch (e) { return { status: "error", message: fail(e).message }; }
+  } catch (e) {
+    return { status: "error", message: fail(e).message };
+  }
   revalidatePath("/reputation/lien");
   return { status: "success", message: f.get("remove") === "1" ? "Logo retiré." : "Logo enregistré." };
 }

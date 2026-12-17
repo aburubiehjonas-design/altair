@@ -6,7 +6,11 @@
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },
   { code: "email", label: "E-mail", hint: "Envoyé par la boîte Gmail connectée de l'organisation." },
-  { code: "push", label: "Téléphone / ordinateur", hint: "Notification sur les appareils activés : application ALTAIR des stores ou site installé (PWA)." },
+  {
+    code: "push",
+    label: "Téléphone / ordinateur",
+    hint: "Notification sur les appareils activés : application ALTAIR des stores ou site installé (PWA).",
+  },
   { code: "sms", label: "SMS", hint: "Simulé : aucun prestataire SMS n'est choisi, rien n'est envoyé ni facturé." },
 ] as const;
 export type Channel = (typeof CHANNELS)[number]["code"];
@@ -17,7 +21,11 @@ export const channelLabel = (c: string) => CHANNELS.find((x) => x.code === c)?.l
  * « choice » : la personne choisit ; « always » : toujours envoyé (sécurité) ; « elsewhere » : réglé ailleurs
  * (par exemple la liste de destinataires d'un rapport programmé), affiché sans interrupteur avec le lien du réglage.
  */
-export type ChannelRule = { mode: "choice"; default: boolean } | { mode: "always" } | { mode: "elsewhere"; where: string; href: string } | { mode: "none" };
+export type ChannelRule =
+  | { mode: "choice"; default: boolean }
+  | { mode: "always" }
+  | { mode: "elsewhere"; where: string; href: string }
+  | { mode: "none" };
 
 export interface Category {
   code: string;
@@ -37,56 +45,212 @@ const off = { mode: "choice", default: false } as const;
 const none = { mode: "none" } as const;
 
 export const CATEGORIES: readonly Category[] = [
-  { code: "planning", label: "Planning", description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.", kinds: ["planning", "oubli_pointage"],
-    modules: ["planning", "pointeuse", "rh"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "absences", label: "Congés et absences", description: "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié.", kinds: ["absence_demande", "absence_reponse", "fiche_completee"],
-    modules: ["rh", "planning"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "documents_rh", label: "Bulletins de paie et documents", description: "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer.", kinds: ["bulletin_disponible", "document_a_signer"],
-    modules: ["rh", "planning"], channels: { in_app: on, email: off, push: on, sms: none } },
-  { code: "automatisations", label: "Alertes et automatisations", description: "Situations signalées par vos règles, brouillons à valider.", kinds: ["automatisation"],
-    modules: ["automatisations"], channels: { in_app: on, email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" }, push: on, sms: off } },
-  { code: "rapports", label: "Rapports programmés", description: "Rapport de gestion ou de fermeture envoyé.", kinds: ["rapport"],
-    modules: ["rapports"], channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
-  { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
-    modules: ["groupe"], channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
-  { code: "commandes", label: "Commandes récurrentes", description: "Brouillon de commande récurrente prêt à relire, les jours choisis.", kinds: ["commandes_du_jour", "commande_recurrente"],
-    modules: ["achats"], channels: { in_app: on, email: on, push: on, sms: off } },
+  {
+    code: "planning",
+    label: "Planning",
+    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.",
+    kinds: ["planning", "oubli_pointage"],
+    modules: ["planning", "pointeuse", "rh"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "absences",
+    label: "Congés et absences",
+    description:
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié.",
+    kinds: ["absence_demande", "absence_reponse", "fiche_completee"],
+    modules: ["rh", "planning"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "documents_rh",
+    label: "Bulletins de paie et documents",
+    description:
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer.",
+    kinds: ["bulletin_disponible", "document_a_signer"],
+    modules: ["rh", "planning"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  {
+    code: "automatisations",
+    label: "Alertes et automatisations",
+    description: "Situations signalées par vos règles, brouillons à valider.",
+    kinds: ["automatisation"],
+    modules: ["automatisations"],
+    channels: {
+      in_app: on,
+      email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" },
+      push: on,
+      sms: off,
+    },
+  },
+  {
+    code: "rapports",
+    label: "Rapports programmés",
+    description: "Rapport de gestion ou de fermeture envoyé.",
+    kinds: ["rapport"],
+    modules: ["rapports"],
+    channels: {
+      in_app: on,
+      email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" },
+      push: off,
+      sms: none,
+    },
+  },
+  {
+    code: "resume_groupe",
+    label: "Résumé du groupe",
+    description:
+      "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.",
+    kinds: ["resume_groupe"],
+    modules: ["groupe"],
+    channels: {
+      in_app: on,
+      email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" },
+      push: on,
+      sms: on,
+    },
+  },
+  {
+    code: "commandes",
+    label: "Commandes récurrentes",
+    description: "Brouillon de commande récurrente prêt à relire, les jours choisis.",
+    kinds: ["commandes_du_jour", "commande_recurrente"],
+    modules: ["achats"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
-  { code: "resume_achats", label: "Résumé Achats du lundi", description: "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.", kinds: ["resume_achats"],
-    modules: ["achats"], channels: { in_app: off, email: off, push: off, sms: none } },
+  {
+    code: "resume_achats",
+    label: "Résumé Achats du lundi",
+    description:
+      "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.",
+    kinds: ["resume_achats"],
+    modules: ["achats"],
+    channels: { in_app: off, email: off, push: off, sms: none },
+  },
   // H-14 (audit HACCP v0.429) : activé d'office pour les responsables HACCP, désactivable ici.
-  { code: "resume_haccp", label: "Résumé HACCP du lundi", description: "Chaque lundi matin : ce qui a été fait sur ce qui était attendu la semaine dernière (relevés, nettoyage, listes, livraisons) et les jours incomplets.", kinds: ["resume_haccp"],
-    modules: ["haccp"], channels: { in_app: on, email: on, push: off, sms: none } },
-  { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.", kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
-    modules: ["reservations", "reservations-google"], channels: { in_app: on, email: off, push: on, sms: off } },
-  { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.", kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
-    modules: ["reputation"], channels: { in_app: on, email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" }, push: on, sms: off } },
-  { code: "maintenance", label: "Pannes et réparations", description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
+  {
+    code: "resume_haccp",
+    label: "Résumé HACCP du lundi",
+    description:
+      "Chaque lundi matin : ce qui a été fait sur ce qui était attendu la semaine dernière (relevés, nettoyage, listes, livraisons) et les jours incomplets.",
+    kinds: ["resume_haccp"],
+    modules: ["haccp"],
+    channels: { in_app: on, email: on, push: off, sms: none },
+  },
+  {
+    code: "reservations",
+    label: "Réservations en ligne",
+    description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.",
+    kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
+    modules: ["reservations", "reservations-google"],
+    channels: { in_app: on, email: off, push: on, sms: off },
+  },
+  {
+    code: "avis",
+    label: "Avis clients",
+    description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.",
+    kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
+    modules: ["reputation"],
+    channels: {
+      in_app: on,
+      email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" },
+      push: on,
+      sms: off,
+    },
+  },
+  {
+    code: "maintenance",
+    label: "Pannes et réparations",
+    description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
     kinds: ["panne_signalee", "devis_a_valider", "devis_decide", "facture_rattachee", "panne_reparee"],
-    modules: ["maintenance"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "hygiene", label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles", description: "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée.",
-    kinds: ["temperature_hors_plage", "haccp_en_retard", "rappel_produit", "nuisibles_activite", "thermometre_a_verifier"],
-    modules: ["haccp"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "courrier", label: "Boîte mail (factures reçues)", description: "Facture ou attestation reçue par e-mail à vérifier, réponse prête à relire, boîte Gmail en échec.",
+    modules: ["maintenance"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "hygiene",
+    label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
+    description:
+      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée.",
+    kinds: [
+      "temperature_hors_plage",
+      "haccp_en_retard",
+      "rappel_produit",
+      "nuisibles_activite",
+      "thermometre_a_verifier",
+    ],
+    modules: ["haccp"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "courrier",
+    label: "Boîte mail (factures reçues)",
+    description: "Facture ou attestation reçue par e-mail à vérifier, réponse prête à relire, boîte Gmail en échec.",
     kinds: ["facture_recue", "document_recu", "boite_mail_erreur", "reponse_a_valider"],
-    modules: ["gmail"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "idees", label: "Mes idées", description: "Une idée que vous suivez change de statut ou est livrée.", kinds: ["feedback_statut", "feedback_livree"],
-    retired: true, channels: { in_app: on, email: on, push: off, sms: none } },
-  { code: "entraide", label: "Idées de l'équipe", description: "Nouvelles idées, commentaires, réponses, testeurs.",
-    kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_reponse", "feedback_fusion", "feedback_testeurs", "feedback_testeur"],
-    retired: true, channels: { in_app: on, email: off, push: off, sms: none } },
-  { code: "securite", label: "Sécurité du compte", description: "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.", kinds: ["connexion_nouvel_appareil", "journal_altere", "conservation_preavis"],
-    channels: { in_app: { mode: "always" }, email: on, push: on, sms: off } },
-  { code: "challenges", label: "Challenges des serveurs", description: "Résultat d'un challenge commercial à sa clôture (classement, récompenses).", kinds: ["challenge_resultat"],
-    modules: ["challenges"], channels: { in_app: on, email: off, push: on, sms: off } },
-  { code: "validations", label: "Situations à valider", description: "Une règle d'automatisation attend votre validation avant de prévenir l'équipe.", kinds: ["automatisation_a_valider"],
-    modules: ["automatisations"], channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "systeme", label: "Tests et messages d'ALTAIR", description: "Notifications d'essai envoyées depuis cette page.", kinds: ["test", "systeme"],
-    channels: { in_app: { mode: "always" }, email: off, push: on, sms: off } },
+    modules: ["gmail"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "idees",
+    label: "Mes idées",
+    description: "Une idée que vous suivez change de statut ou est livrée.",
+    kinds: ["feedback_statut", "feedback_livree"],
+    retired: true,
+    channels: { in_app: on, email: on, push: off, sms: none },
+  },
+  {
+    code: "entraide",
+    label: "Idées de l'équipe",
+    description: "Nouvelles idées, commentaires, réponses, testeurs.",
+    kinds: [
+      "feedback_nouveau",
+      "feedback_commentaire",
+      "feedback_reponse",
+      "feedback_fusion",
+      "feedback_testeurs",
+      "feedback_testeur",
+    ],
+    retired: true,
+    channels: { in_app: on, email: off, push: off, sms: none },
+  },
+  {
+    code: "securite",
+    label: "Sécurité du compte",
+    description:
+      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.",
+    kinds: ["connexion_nouvel_appareil", "journal_altere", "conservation_preavis"],
+    channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
+  },
+  {
+    code: "challenges",
+    label: "Challenges des serveurs",
+    description: "Résultat d'un challenge commercial à sa clôture (classement, récompenses).",
+    kinds: ["challenge_resultat"],
+    modules: ["challenges"],
+    channels: { in_app: on, email: off, push: on, sms: off },
+  },
+  {
+    code: "validations",
+    label: "Situations à valider",
+    description: "Une règle d'automatisation attend votre validation avant de prévenir l'équipe.",
+    kinds: ["automatisation_a_valider"],
+    modules: ["automatisations"],
+    channels: { in_app: on, email: on, push: on, sms: off },
+  },
+  {
+    code: "systeme",
+    label: "Tests et messages d'ALTAIR",
+    description: "Notifications d'essai envoyées depuis cette page.",
+    kinds: ["test", "systeme"],
+    channels: { in_app: { mode: "always" }, email: off, push: on, sms: off },
+  },
 ];
 
 export const categoryOf = (codeOrKind: string): Category =>
-  CATEGORIES.find((c) => c.code === codeOrKind) ?? CATEGORIES.find((c) => c.kinds.includes(codeOrKind)) ?? CATEGORIES.find((c) => c.code === "systeme")!;
+  CATEGORIES.find((c) => c.code === codeOrKind) ??
+  CATEGORIES.find((c) => c.kinds.includes(codeOrKind)) ??
+  CATEGORIES.find((c) => c.code === "systeme")!;
 
 /** Réglage par défaut (aucune préférence enregistrée). */
 export function defaultEnabled(category: string, channel: Channel): boolean {
@@ -116,7 +280,10 @@ export const TEMPLATE_VARS = [
 export type TemplateVars = Partial<Record<(typeof TEMPLATE_VARS)[number]["code"], string>>;
 
 export type TemplateChannel = "email" | "push" | "sms";
-export interface Template { subject: string; body: string }
+export interface Template {
+  subject: string;
+  body: string;
+}
 
 /** Modèles par défaut (un par canal), utilisés quand l'organisation n'a pas personnalisé le sujet. */
 export const DEFAULT_TEMPLATES: Record<TemplateChannel, Template> = {
@@ -133,21 +300,32 @@ export const TEMPLATE_LIMITS: Record<TemplateChannel, { subject: number; body: n
 
 /** Remplace {{variable}} ; une variable inconnue ou vide disparaît, les lignes laissées vides en double sont resserrées. */
 export function renderTemplate(tpl: string, vars: TemplateVars): string {
-  const out = tpl.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k: string) => (vars as Record<string, string | undefined>)[k] ?? "");
-  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const out = tpl.replace(
+    /\{\{\s*([a-z_]+)\s*\}\}/g,
+    (_, k: string) => (vars as Record<string, string | undefined>)[k] ?? "",
+  );
+  return out
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /** Variables utilisées dans un modèle qui n'existent pas (refus à l'enregistrement). */
 export function unknownVars(tpl: string): string[] {
   const known = new Set<string>(TEMPLATE_VARS.map((v) => v.code));
-  return [...new Set([...tpl.matchAll(/\{\{\s*([^}\s]*)\s*\}\}/g)].map((m) => m[1] ?? ""))].filter((k) => !known.has(k));
+  return [...new Set([...tpl.matchAll(/\{\{\s*([^}\s]*)\s*\}\}/g)].map((m) => m[1] ?? ""))].filter(
+    (k) => !known.has(k),
+  );
 }
 
 /** Rendu d'un modèle avec ses limites de longueur (SMS : 2 messages au plus). */
 export function renderFor(channel: TemplateChannel, tpl: Template, vars: TemplateVars): Template {
   const lim = TEMPLATE_LIMITS[channel];
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(0, n - 1))}…` : s);
-  return { subject: lim.subject ? cut(renderTemplate(tpl.subject, vars), lim.subject) : "", body: cut(renderTemplate(tpl.body, vars), lim.body) };
+  return {
+    subject: lim.subject ? cut(renderTemplate(tpl.subject, vars), lim.subject) : "",
+    body: cut(renderTemplate(tpl.body, vars), lim.body),
+  };
 }
 
 /* ──────────────── Historique ──────────────── */

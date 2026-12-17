@@ -24,15 +24,31 @@ export const PRICE_RANGES = ["€", "€€", "€€€", "€€€€"] as co
 export const DESCRIPTION_MIN = 150;
 export const DESCRIPTION_MAX = 750;
 
-export interface Nap { name: string; addressLine: string | null; postalCode: string | null; city: string | null; phone: string | null; website: string | null }
-
-const norm = (s: string | null | undefined) => (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
-/** Empreinte des informations clés : si elle change, chaque annuaire vérifié avant passe « à corriger ». */
-export function napHash(n: Nap): string {
-  return createHash("sha256").update([n.name, n.addressLine, n.postalCode, n.city, n.phone, n.website].map(norm).join("|")).digest("hex").slice(0, 32);
+export interface Nap {
+  name: string;
+  addressLine: string | null;
+  postalCode: string | null;
+  city: string | null;
+  phone: string | null;
+  website: string | null;
 }
 
-export interface ServiceHours { weekdays: number[]; firstTime: string; lastTime: string; durationMinutes: number }
+const norm = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+/** Empreinte des informations clés : si elle change, chaque annuaire vérifié avant passe « à corriger ». */
+export function napHash(n: Nap): string {
+  return createHash("sha256")
+    .update([n.name, n.addressLine, n.postalCode, n.city, n.phone, n.website].map(norm).join("|"))
+    .digest("hex")
+    .slice(0, 32);
+}
+
+export interface ServiceHours {
+  weekdays: number[];
+  firstTime: string;
+  lastTime: string;
+  durationMinutes: number;
+}
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 const DAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const;
 
@@ -48,15 +64,27 @@ const addMinutes = (hhmm: string, minutes: number) => {
  */
 export function openingHours(services: readonly ServiceHours[]) {
   const out: { day: number; opens: string; closes: string }[] = [];
-  for (const s of services) for (const d of s.weekdays) if (d >= 1 && d <= 7) out.push({ day: d, opens: s.firstTime, closes: addMinutes(s.lastTime, s.durationMinutes) });
+  for (const s of services)
+    for (const d of s.weekdays)
+      if (d >= 1 && d <= 7) out.push({ day: d, opens: s.firstTime, closes: addMinutes(s.lastTime, s.durationMinutes) });
   return out.sort((a, b) => a.day - b.day || a.opens.localeCompare(b.opens));
 }
 export const hoursText = (h: ReturnType<typeof openingHours>) =>
-  DAYS_FR.map((label, i) => { const d = h.filter((x) => x.day === i + 1); return `${label} : ${d.length ? d.map((x) => `${x.opens.replace(":", " h ")} – ${x.closes.replace(":", " h ")}`).join(", ") : "fermé"}`; });
+  DAYS_FR.map((label, i) => {
+    const d = h.filter((x) => x.day === i + 1);
+    return `${label} : ${d.length ? d.map((x) => `${x.opens.replace(":", " h ")} – ${x.closes.replace(":", " h ")}`).join(", ") : "fermé"}`;
+  });
 
 export interface SeoInput extends Nap {
-  description: string | null; cuisines: readonly string[]; priceRange: string | null; email: string | null; menuUrl: string | null;
-  links: Partial<Record<string, string>>; keywords: readonly string[]; hours: ReturnType<typeof openingHours>; bookingUrl: string | null;
+  description: string | null;
+  cuisines: readonly string[];
+  priceRange: string | null;
+  email: string | null;
+  menuUrl: string | null;
+  links: Partial<Record<string, string>>;
+  keywords: readonly string[];
+  hours: ReturnType<typeof openingHours>;
+  bookingUrl: string | null;
 }
 
 /** Balisage schema.org « Restaurant » (JSON-LD) à placer sur le site ; aucune note d'avis (interdit de s'auto-attribuer des avis). */
@@ -64,15 +92,31 @@ export function restaurantJsonLd(i: SeoInput): Record<string, unknown> {
   const sameAs = Object.values(i.links).filter((u): u is string => !!u);
   const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": "Restaurant", name: i.name };
   if (i.description) ld.description = i.description;
-  if (i.addressLine || i.city) ld.address = { "@type": "PostalAddress", ...(i.addressLine ? { streetAddress: i.addressLine } : {}), ...(i.postalCode ? { postalCode: i.postalCode } : {}), ...(i.city ? { addressLocality: i.city } : {}), addressCountry: "FR" };
+  if (i.addressLine || i.city)
+    ld.address = {
+      "@type": "PostalAddress",
+      ...(i.addressLine ? { streetAddress: i.addressLine } : {}),
+      ...(i.postalCode ? { postalCode: i.postalCode } : {}),
+      ...(i.city ? { addressLocality: i.city } : {}),
+      addressCountry: "FR",
+    };
   if (i.phone) ld.telephone = i.phone;
   if (i.email) ld.email = i.email;
   if (i.website) ld.url = i.website;
   if (i.cuisines.length) ld.servesCuisine = [...i.cuisines];
   if (i.priceRange) ld.priceRange = i.priceRange;
   if (i.menuUrl) ld.hasMenu = i.menuUrl;
-  if (i.bookingUrl) { ld.acceptsReservations = true; ld.potentialAction = { "@type": "ReserveAction", target: i.bookingUrl }; }
-  if (i.hours.length) ld.openingHoursSpecification = i.hours.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: `https://schema.org/${DAYS[h.day - 1]}`, opens: h.opens, closes: h.closes }));
+  if (i.bookingUrl) {
+    ld.acceptsReservations = true;
+    ld.potentialAction = { "@type": "ReserveAction", target: i.bookingUrl };
+  }
+  if (i.hours.length)
+    ld.openingHoursSpecification = i.hours.map((h) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: `https://schema.org/${DAYS[h.day - 1]}`,
+      opens: h.opens,
+      closes: h.closes,
+    }));
   if (sameAs.length) ld.sameAs = sameAs;
   return ld;
 }
@@ -92,27 +136,50 @@ export function plainProfile(i: SeoInput): string {
     i.website ? `Site : ${i.website}` : "",
     i.menuUrl ? `Carte : ${i.menuUrl}` : "",
     i.bookingUrl ? `Réservation en ligne : ${i.bookingUrl}` : "",
-    i.hours.length ? `Horaires :\n${hoursText(i.hours).map((l) => `- ${l}`).join("\n")}` : "",
-    ...Object.entries(i.links).filter(([, u]) => !!u).map(([k, u]) => `${LINK_KEYS.find((l) => l.code === k)?.label ?? k} : ${u}`),
-  ].filter((l, idx, all) => l !== "" || (idx > 0 && all[idx - 1] !== "")).join("\n").trim();
+    i.hours.length
+      ? `Horaires :\n${hoursText(i.hours)
+          .map((l) => `- ${l}`)
+          .join("\n")}`
+      : "",
+    ...Object.entries(i.links)
+      .filter(([, u]) => !!u)
+      .map(([k, u]) => `${LINK_KEYS.find((l) => l.code === k)?.label ?? k} : ${u}`),
+  ]
+    .filter((l, idx, all) => l !== "" || (idx > 0 && all[idx - 1] !== ""))
+    .join("\n")
+    .trim();
 }
 
 /** Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon. */
 export function suggestKeywords(city: string | null, cuisines: readonly string[]): string[] {
   const c = city?.trim();
   const out = new Set<string>();
-  if (c) { out.add(`restaurant ${c}`); out.add(`où manger à ${c}`); out.add(`restaurant ouvert dimanche ${c}`); out.add(`restaurant groupe ${c}`); }
-  for (const k of cuisines.slice(0, 5)) { const x = k.trim().toLocaleLowerCase("fr-FR"); if (!x) continue; out.add(c ? `restaurant ${x} ${c}` : `restaurant ${x}`); out.add(c ? `${x} ${c}` : x); }
+  if (c) {
+    out.add(`restaurant ${c}`);
+    out.add(`où manger à ${c}`);
+    out.add(`restaurant ouvert dimanche ${c}`);
+    out.add(`restaurant groupe ${c}`);
+  }
+  for (const k of cuisines.slice(0, 5)) {
+    const x = k.trim().toLocaleLowerCase("fr-FR");
+    if (!x) continue;
+    out.add(c ? `restaurant ${x} ${c}` : `restaurant ${x}`);
+    out.add(c ? `${x} ${c}` : x);
+  }
   return [...out].slice(0, 15);
 }
 
 /** Description proposée à partir des données de la fiche (à relire et personnaliser). */
-export function draftDescription(i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">): string {
+export function draftDescription(
+  i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">,
+): string {
   const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : "cuisine maison";
   const where = i.city ? ` à ${i.city}` : "";
-  return `${i.name} est un restaurant${where} qui propose une ${cuisine}, préparée avec des produits frais. `
-    + "Une adresse pour déjeuner, dîner entre amis, en famille ou fêter un événement ; groupes et privatisations sur demande. "
-    + (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes." : "Réservez votre table par téléphone.");
+  return (
+    `${i.name} est un restaurant${where} qui propose une ${cuisine}, préparée avec des produits frais. ` +
+    "Une adresse pour déjeuner, dîner entre amis, en famille ou fêter un événement ; groupes et privatisations sur demande. " +
+    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes." : "Réservez votre table par téléphone.")
+  );
 }
 
 export interface AuditContext {
@@ -124,7 +191,14 @@ export interface AuditContext {
   recentReviews: number;
   repliedRecentReviews: number;
 }
-export interface AuditCheck { code: string; label: string; ok: boolean; weight: number; advice: string; href?: string }
+export interface AuditCheck {
+  code: string;
+  label: string;
+  ok: boolean;
+  weight: number;
+  advice: string;
+  href?: string;
+}
 
 /** Contrôle de visibilité : critères pondérés (poids entiers), chacun avec un conseil concret. */
 export function auditChecks(a: AuditContext): AuditCheck[] {
@@ -133,23 +207,126 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
   return [
-    { code: "nap", label: "Nom et adresse complets", ok: !!(i.addressLine && i.postalCode && i.city), weight: 3, advice: "Complétez l'adresse de l'établissement (Administration › Établissements).", href: a.establishmentId ? `/administration/etablissements/${a.establishmentId}` : "/administration" },
-    { code: "phone", label: "Téléphone public", ok: !!i.phone, weight: 2, advice: "Ajoutez le numéro que les clients appellent." },
-    { code: "website", label: "Site internet", ok: !!i.website, weight: 2, advice: "Indiquez votre site (ou votre page de réservation)." },
-    { code: "description", label: `Description de ${DESCRIPTION_MIN} à ${DESCRIPTION_MAX} caractères`, ok: desc.length >= DESCRIPTION_MIN && desc.length <= DESCRIPTION_MAX, weight: 2, advice: "Utilisez la description proposée puis personnalisez-la." },
-    { code: "local_words", label: "La description cite la ville et la cuisine", ok: !!desc && !!i.city && lc.includes(i.city.toLocaleLowerCase("fr-FR")) && i.cuisines.some((c) => lc.includes(c.toLocaleLowerCase("fr-FR"))), weight: 2, advice: "Les recherches sont locales (« restaurant italien Lyon ») : citez la ville et le type de cuisine." },
-    { code: "cuisine", label: "Type de cuisine et gamme de prix", ok: i.cuisines.length > 0 && !!i.priceRange, weight: 1, advice: "Choisissez la cuisine et la gamme de prix." },
-    { code: "hours", label: "Horaires connus", ok: i.hours.length > 0, weight: 2, advice: "Les horaires sont repris des services de réservation : créez-les dans Réservations › Horaires.", href: "/reservations/horaires" },
+    {
+      code: "nap",
+      label: "Nom et adresse complets",
+      ok: !!(i.addressLine && i.postalCode && i.city),
+      weight: 3,
+      advice: "Complétez l'adresse de l'établissement (Administration › Établissements).",
+      href: a.establishmentId ? `/administration/etablissements/${a.establishmentId}` : "/administration",
+    },
+    {
+      code: "phone",
+      label: "Téléphone public",
+      ok: !!i.phone,
+      weight: 2,
+      advice: "Ajoutez le numéro que les clients appellent.",
+    },
+    {
+      code: "website",
+      label: "Site internet",
+      ok: !!i.website,
+      weight: 2,
+      advice: "Indiquez votre site (ou votre page de réservation).",
+    },
+    {
+      code: "description",
+      label: `Description de ${DESCRIPTION_MIN} à ${DESCRIPTION_MAX} caractères`,
+      ok: desc.length >= DESCRIPTION_MIN && desc.length <= DESCRIPTION_MAX,
+      weight: 2,
+      advice: "Utilisez la description proposée puis personnalisez-la.",
+    },
+    {
+      code: "local_words",
+      label: "La description cite la ville et la cuisine",
+      ok:
+        !!desc &&
+        !!i.city &&
+        lc.includes(i.city.toLocaleLowerCase("fr-FR")) &&
+        i.cuisines.some((c) => lc.includes(c.toLocaleLowerCase("fr-FR"))),
+      weight: 2,
+      advice: "Les recherches sont locales (« restaurant italien Lyon ») : citez la ville et le type de cuisine.",
+    },
+    {
+      code: "cuisine",
+      label: "Type de cuisine et gamme de prix",
+      ok: i.cuisines.length > 0 && !!i.priceRange,
+      weight: 1,
+      advice: "Choisissez la cuisine et la gamme de prix.",
+    },
+    {
+      code: "hours",
+      label: "Horaires connus",
+      ok: i.hours.length > 0,
+      weight: 2,
+      advice: "Les horaires sont repris des services de réservation : créez-les dans Réservations › Horaires.",
+      href: "/reservations/horaires",
+    },
     { code: "menu", label: "Carte en ligne", ok: !!i.menuUrl, weight: 1, advice: "Ajoutez le lien vers votre carte." },
-    { code: "booking", label: "Réservation en ligne active", ok: !!i.bookingUrl, weight: 2, advice: "Activez la réservation en ligne : le lien est ajouté au balisage.", href: "/reservations/horaires" },
-    { code: "social", label: "Au moins un réseau social relié", ok: Object.values(i.links).some(Boolean), weight: 1, advice: "Ajoutez vos liens Instagram, Facebook ou TikTok." },
-    { code: "review_link", label: "Lien « laisser un avis »", ok: !!a.reviewUrl, weight: 1, advice: "Renseignez le lien d'avis Google dans Réputation.", href: "/reputation" },
-    { code: "recent_reviews", label: "Avis récents (90 jours)", ok: a.recentReviews > 0, weight: 2, advice: "Demandez un avis à vos clients satisfaits (QR code sur l'addition), jamais d'avis achetés ni rédigés par vous." },
-    { code: "replies", label: "Réponse à au moins 80 % des avis récents", ok: a.recentReviews > 0 && a.repliedRecentReviews * 5 >= a.recentReviews * 4, weight: 2, advice: "Répondez aux avis : les réponses préparées sont dans Réputation.", href: "/reputation" },
-    { code: "google_listing", label: "Fiche Google vérifiée", ok: online.some((l) => l.directory === "google"), weight: 3, advice: "Créez ou revendiquez votre fiche Google, puis cochez-la ci-dessous." },
-    { code: "directories", label: "Présent sur au moins 4 annuaires", ok: online.length >= 4, weight: 2, advice: "Copiez la même fiche sur Apple Plans, Bing, Tripadvisor, TheFork…" },
-    { code: "consistent", label: "Annuaires à jour", ok: online.length > 0 && !online.some((l) => l.stale), weight: 3, advice: "Une information a changé depuis la vérification : corrigez les annuaires signalés." },
+    {
+      code: "booking",
+      label: "Réservation en ligne active",
+      ok: !!i.bookingUrl,
+      weight: 2,
+      advice: "Activez la réservation en ligne : le lien est ajouté au balisage.",
+      href: "/reservations/horaires",
+    },
+    {
+      code: "social",
+      label: "Au moins un réseau social relié",
+      ok: Object.values(i.links).some(Boolean),
+      weight: 1,
+      advice: "Ajoutez vos liens Instagram, Facebook ou TikTok.",
+    },
+    {
+      code: "review_link",
+      label: "Lien « laisser un avis »",
+      ok: !!a.reviewUrl,
+      weight: 1,
+      advice: "Renseignez le lien d'avis Google dans Réputation.",
+      href: "/reputation",
+    },
+    {
+      code: "recent_reviews",
+      label: "Avis récents (90 jours)",
+      ok: a.recentReviews > 0,
+      weight: 2,
+      advice:
+        "Demandez un avis à vos clients satisfaits (QR code sur l'addition), jamais d'avis achetés ni rédigés par vous.",
+    },
+    {
+      code: "replies",
+      label: "Réponse à au moins 80 % des avis récents",
+      ok: a.recentReviews > 0 && a.repliedRecentReviews * 5 >= a.recentReviews * 4,
+      weight: 2,
+      advice: "Répondez aux avis : les réponses préparées sont dans Réputation.",
+      href: "/reputation",
+    },
+    {
+      code: "google_listing",
+      label: "Fiche Google vérifiée",
+      ok: online.some((l) => l.directory === "google"),
+      weight: 3,
+      advice: "Créez ou revendiquez votre fiche Google, puis cochez-la ci-dessous.",
+    },
+    {
+      code: "directories",
+      label: "Présent sur au moins 4 annuaires",
+      ok: online.length >= 4,
+      weight: 2,
+      advice: "Copiez la même fiche sur Apple Plans, Bing, Tripadvisor, TheFork…",
+    },
+    {
+      code: "consistent",
+      label: "Annuaires à jour",
+      ok: online.length > 0 && !online.some((l) => l.stale),
+      weight: 3,
+      advice: "Une information a changé depuis la vérification : corrigez les annuaires signalés.",
+    },
   ];
 }
 
-export const auditScore = (checks: readonly AuditCheck[]) => ({ earned: checks.filter((c) => c.ok).reduce((s, c) => s + c.weight, 0), total: checks.reduce((s, c) => s + c.weight, 0) });
+export const auditScore = (checks: readonly AuditCheck[]) => ({
+  earned: checks.filter((c) => c.ok).reduce((s, c) => s + c.weight, 0),
+  total: checks.reduce((s, c) => s + c.weight, 0),
+});

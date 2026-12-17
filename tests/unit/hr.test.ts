@@ -20,7 +20,15 @@ describe("référentiels RH", () => {
   });
   it("regroupe les avenants enchaînés sous leur contrat initial", () => {
     const c = (id: string, amendsId: string | null, startDate: string) => ({ id, amendsId, startDate });
-    const chains = contractChains([c("a2", "a1", "2026-09-01"), c("x", null, "2027-01-01"), c("root", null, "2026-01-05"), c("a1", "root", "2026-04-01")]);
-    expect(chains.map((ch) => [ch.root.id, ch.versions.map((v) => v.id)])).toEqual([["x", ["x"]], ["root", ["root", "a1", "a2"]]]);
+    const chains = contractChains([
+      c("a2", "a1", "2026-09-01"),
+      c("x", null, "2027-01-01"),
+      c("root", null, "2026-01-05"),
+      c("a1", "root", "2026-04-01"),
+    ]);
+    expect(chains.map((ch) => [ch.root.id, ch.versions.map((v) => v.id)])).toEqual([
+      ["x", ["x"]],
+      ["root", ["root", "a1", "a2"]],
+    ]);
   });
 });

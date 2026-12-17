@@ -3,9 +3,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PennylaneError, disconnectPennylane, savePennylaneToken, syncPennylane, testPennylane, type KindSync } from "@/lib/services/pennylane";
+import {
+  PennylaneError,
+  disconnectPennylane,
+  savePennylaneToken,
+  syncPennylane,
+  testPennylane,
+  type KindSync,
+} from "@/lib/services/finance/pennylane";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
-import { diagnosePennylane } from "@/lib/services/pennylane-diagnostic";
+import { diagnosePennylane } from "@/lib/services/finance/pennylane-diagnostic";
 import { summarize } from "@/lib/pennylane/diagnostic";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -18,11 +25,17 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }
 function summary(r: Partial<Record<string, KindSync>>): FormState {
-  const parts = PENNYLANE_KINDS.map((k) => { const x = r[k.kind]; return x ? (x.error ? `${k.label} : ${x.error}` : `${k.label} : ${x.count}`) : null; }).filter(Boolean);
+  const parts = PENNYLANE_KINDS.map((k) => {
+    const x = r[k.kind];
+    return x ? (x.error ? `${k.label} : ${x.error}` : `${k.label} : ${x.count}`) : null;
+  }).filter(Boolean);
   const anyOk = Object.values(r).some((x) => x && !x.error);
   return { status: anyOk ? "success" : "error", message: `Lecture terminée. ${parts.join(" · ")}` };
 }
-const refresh = () => { revalidatePath("/banque", "layout"); revalidatePath("/connect"); };
+const refresh = () => {
+  revalidatePath("/banque", "layout");
+  revalidatePath("/connect");
+};
 
 export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("connect.manage");
@@ -31,15 +44,34 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
     refresh();
     if (!r.ok) return { status: "error", message: `Jeton enregistré, mais Pennylane le refuse : ${r.error}` };
     // Vérification complète lancée seule (lot 0) : la page montre ce qui arrive et ce qui manque.
-    try { await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis()); refresh(); } catch (e) { console.error("[pennylane] diagnostic", e); }
-    if (r.background) return { status: "success", message: `Connecté à ${r.companyName ?? "Pennylane"}. Première lecture en cours : elle peut prendre quelques minutes, rechargez la page ensuite.` };
-    return r.synced ? { ...summary(r.synced), message: `Connecté à ${r.companyName ?? "Pennylane"}. ${summary(r.synced).message}` } : { status: "success", message: "Connecté." };
-  } catch (e) { return fail(e); }
+    try {
+      await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());
+      refresh();
+    } catch (e) {
+      console.error("[pennylane] diagnostic", e);
+    }
+    if (r.background)
+      return {
+        status: "success",
+        message: `Connecté à ${r.companyName ?? "Pennylane"}. Première lecture en cours : elle peut prendre quelques minutes, rechargez la page ensuite.`,
+      };
+    return r.synced
+      ? { ...summary(r.synced), message: `Connecté à ${r.companyName ?? "Pennylane"}. ${summary(r.synced).message}` }
+      : { status: "success", message: "Connecté." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function syncAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("bank.manage");
-  try { const r = await syncPennylane(s.ctx, str(f, "establishmentId")); refresh(); return summary(r); } catch (e) { return fail(e); }
+  try {
+    const r = await syncPennylane(s.ctx, str(f, "establishmentId"));
+    refresh();
+    return summary(r);
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function testAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -47,8 +79,12 @@ export async function testAction(_p: FormState, f: FormData): Promise<FormState>
   try {
     const r = await testPennylane(s.ctx, str(f, "establishmentId"));
     refresh();
-    return r.ok ? { status: "success", message: `Accès vérifié : ${r.companyName ?? "société Pennylane"}.` } : { status: "error", message: r.error ?? "Échec du test." };
-  } catch (e) { return fail(e); }
+    return r.ok
+      ? { status: "success", message: `Accès vérifié : ${r.companyName ?? "société Pennylane"}.` }
+      : { status: "error", message: r.error ?? "Échec du test." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -57,15 +93,24 @@ export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormSt
     const d = await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());
     refresh();
     const x = summarize(d);
-    return { status: x.blocking ? "error" : "success", message: `${pluriel(x.ok, "donnée")} sur ${pluriel(x.total, "reçue")}.` };
-  } catch (e) { return fail(e); }
+    return {
+      status: x.blocking ? "error" : "success",
+      message: `${pluriel(x.ok, "donnée")} sur ${pluriel(x.total, "reçue")}.`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function disconnectAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("connect.manage");
   const establishmentId = str(f, "establishmentId");
   let deleted: number;
-  try { deleted = (await disconnectPennylane(s.ctx, establishmentId)).recordsDeleted; } catch (e) { return fail(e); }
+  try {
+    deleted = (await disconnectPennylane(s.ctx, establishmentId)).recordsDeleted;
+  } catch (e) {
+    return fail(e);
+  }
   refresh();
   // Le formulaire de déconnexion disparaît une fois Pennylane déconnecté : le message est affiché par la page.
   redirect(`/banque/pennylane?e=${encodeURIComponent(establishmentId)}&efface=${deleted}`);

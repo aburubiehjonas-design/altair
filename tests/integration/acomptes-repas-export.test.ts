@@ -3,12 +3,27 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, monthPlanningData, monthPlanningPdf, monthPlanningXlsx, updateShift } from "@/lib/services/planning";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
-import { loadAccessContext } from "@/lib/services/access";
-import { PayrollDeductionError, createDeduction, decideAdvance, deleteDeduction, listDeductions, monthDeductions, myAdvances, requestAdvance } from "@/lib/services/payroll-deductions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import {
+  createShift,
+  monthPlanningData,
+  monthPlanningPdf,
+  monthPlanningXlsx,
+  updateShift,
+} from "@/lib/services/team/planning";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import {
+  PayrollDeductionError,
+  createDeduction,
+  decideAdvance,
+  deleteDeduction,
+  listDeductions,
+  monthDeductions,
+  myAdvances,
+  requestAdvance,
+} from "@/lib/services/team/payroll-deductions";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -21,14 +36,39 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Acompte SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Acompte Paris" })).id;
-  const contract = { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
-  lina = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", email: "lina@exemple.test", contract })).id;
-  tom = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Tom", birthName: "Fictif", contract: { ...contract, position: "Chef de partie" } })).id;
+  const contract = {
+    kind: "cdi",
+    startDate: "2026-01-05",
+    position: "Serveur",
+    weeklyHours: "35",
+    hourlyRateGross: "13",
+  } as const;
+  lina = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Lina",
+      birthName: "Exemple",
+      email: "lina@exemple.test",
+      contract,
+    })
+  ).id;
+  tom = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Tom",
+      birthName: "Fictif",
+      contract: { ...contract, position: "Chef de partie" },
+    })
+  ).id;
   const g = await grantEmployeeAccess(A.ctx, lina);
   const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
   linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("acomptes et saisies sur salaire", () => {
   it("le salarié demande, la direction accepte ; une seule demande en attente par mois", async () => {
@@ -44,32 +84,100 @@ describe("acomptes et saisies sur salaire", () => {
     await decideAdvance(A.ctx, r.id, true);
     await expect(decideAdvance(A.ctx, r.id, false)).rejects.toThrow(/déjà/);
     expect((await myAdvances(linaCtx))[0]!.status).toBe("accepte");
-    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "payroll.acompte.accept")));
+    const log = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "payroll.acompte.accept")));
     expect(log).toHaveLength(1);
   });
 
   it("saisie sur salaire sur une période, totaux du mois au centime", async () => {
-    await expect(createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-11", amount: "152,40" })).rejects.toThrow(/Créancier/);
-    const sz = await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-11", monthTo: "2027-03", amount: "152,40", creditor: "Trésor public" });
-    await createDeduction(A.ctx, { establishmentId: est, employeeId: lina, kind: "acompte", monthFrom: "2026-12", amount: "50,05" });
+    await expect(
+      createDeduction(A.ctx, {
+        establishmentId: est,
+        employeeId: tom,
+        kind: "saisie",
+        monthFrom: "2026-11",
+        amount: "152,40",
+      }),
+    ).rejects.toThrow(/Créancier/);
+    const sz = await createDeduction(A.ctx, {
+      establishmentId: est,
+      employeeId: tom,
+      kind: "saisie",
+      monthFrom: "2026-11",
+      monthTo: "2027-03",
+      amount: "152,40",
+      creditor: "Trésor public",
+    });
+    await createDeduction(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      kind: "acompte",
+      monthFrom: "2026-12",
+      amount: "50,05",
+    });
     const m = await monthDeductions(A.ctx, [est], "2026-12");
     expect(m.get(lina)).toEqual({ acompte: 35005n, saisie: 0n });
     expect(m.get(tom)).toEqual({ acompte: 0n, saisie: 15240n });
     expect((await monthDeductions(A.ctx, [est], "2027-04")).size).toBe(0);
-    await expect(createDeduction(B.ctx, { establishmentId: est, employeeId: tom, kind: "acompte", monthFrom: "2026-12", amount: "10" })).rejects.toThrow();
+    await expect(
+      createDeduction(B.ctx, {
+        establishmentId: est,
+        employeeId: tom,
+        kind: "acompte",
+        monthFrom: "2026-12",
+        amount: "10",
+      }),
+    ).rejects.toThrow();
     await deleteDeduction(A.ctx, sz.id);
     expect((await monthDeductions(A.ctx, [est], "2026-12")).get(tom)).toBeUndefined();
-    await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-12", amount: "152,40", creditor: "Trésor public" });
+    await createDeduction(A.ctx, {
+      establishmentId: est,
+      employeeId: tom,
+      kind: "saisie",
+      monthFrom: "2026-12",
+      amount: "152,40",
+      creditor: "Trésor public",
+    });
   });
 
   it("export du mois : repas par jour et nombre du mois, colonnes acompte et saisie (direction seulement)", async () => {
-    const s1 = await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-07", startTime: "11:00", endTime: "15:00", meals: 1 });
-    await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-08", startTime: "11:00", endTime: "15:00" });
-    await updateShift(A.ctx, s1.id, { establishmentId: est, employeeId: lina, date: "2026-12-07", startTime: "11:00", endTime: "15:00", meals: "2" });
-    await createShift(A.ctx, { establishmentId: est, employeeId: tom, date: "2026-12-09", startTime: "18:00", endTime: "23:00", meals: 1 });
+    const s1 = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2026-12-07",
+      startTime: "11:00",
+      endTime: "15:00",
+      meals: 1,
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2026-12-08",
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    await updateShift(A.ctx, s1.id, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2026-12-07",
+      startTime: "11:00",
+      endTime: "15:00",
+      meals: "2",
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: tom,
+      date: "2026-12-09",
+      startTime: "18:00",
+      endTime: "23:00",
+      meals: 1,
+    });
     const data = await monthPlanningData(A.ctx, est, "2026-12");
     const rows = data.groups.flatMap((g) => g.rows);
-    const l = rows.find((r) => r.name === "Lina Exemple")!, t = rows.find((r) => r.name === "Tom Fictif")!;
+    const l = rows.find((r) => r.name === "Lina Exemple")!,
+      t = rows.find((r) => r.name === "Tom Fictif")!;
     expect(l.cells[6]!.meals).toBe(2);
     expect(l.cells[7]!.meals).toBeUndefined();
     expect(l.meals).toBe(2);
@@ -83,21 +191,45 @@ describe("acomptes et saisies sur salaire", () => {
     const sheet = strFromU8(unzipSync(x.bytes)["xl/worksheets/sheet1.xml"]!);
     const pdf = await monthPlanningPdf(A.ctx, est, "2026-12");
     expect(Buffer.from(pdf.bytes).subarray(0, 4).toString()).toBe("%PDF");
-    for (const s of ["Repas AN (nb)", "Acompte", "Saisie sur salaire", "350,05 €", "152,40 €", "4h 🍽", "Règles de paie"]) expect(sheet).toContain(s);
+    for (const s of [
+      "Repas AN (nb)",
+      "Acompte",
+      "Saisie sur salaire",
+      "350,05 €",
+      "152,40 €",
+      "4h 🍽",
+      "Règles de paie",
+    ])
+      expect(sheet).toContain(s);
   });
 });
 
 describe("signature du planning par semaine ou par mois (v0.272)", () => {
   it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
-    const S = await import("@/lib/services/planning-signatures");
+    const S = await import("@/lib/services/team/planning-signatures");
     const b = Buffer.alloc(33);
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-    b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(200, 16); b.writeUInt32BE(80, 20);
+    b.writeUInt32BE(13, 8);
+    b.write("IHDR", 12, "ascii");
+    b.writeUInt32BE(200, 16);
+    b.writeUInt32BE(80, 20);
     const PNG = `data:image/png;base64,${b.toString("base64")}`;
     const meta = { ip: "203.0.113.7", userAgent: "Test/1.0 (iPhone)" };
     const monday = "2027-01-04";
-    const sh = await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:00", endTime: "15:00" });
-    await createShift(A.ctx, { establishmentId: est, employeeId: tom, date: "2027-01-06", startTime: "18:00", endTime: "23:00" });
+    const sh = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2027-01-05",
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: tom,
+      date: "2027-01-06",
+      startTime: "18:00",
+      endTime: "23:00",
+    });
     expect(S.periodBounds("mois", "2027-02-14")).toEqual({ start: "2027-02-01", end: "2027-02-28" });
     expect(S.periodBounds("semaine", "2027-01-07")).toEqual({ start: monday, end: "2027-01-10" });
 
@@ -124,14 +256,26 @@ describe("signature du planning par semaine ou par mois (v0.272)", () => {
     expect(st.get(lina)!.status).toBe("signe");
 
     // Modification : à re-signer, puis un clic suffit (signature gardée).
-    await updateShift(A.ctx, sh.id, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:30", endTime: "15:00" });
+    await updateShift(A.ctx, sh.id, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2027-01-05",
+      startTime: "11:30",
+      endTime: "15:00",
+    });
     expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("a_resigner");
     await S.sendForSignature(A.ctx, est, "semaine", monday, [lina]);
     await S.signMyPeriod(linaCtx, "semaine", monday, null, meta);
     expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("signe");
 
     // Mois : la semaine du 11 au 17 janvier est couverte par la signature de janvier.
-    await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2027-01-12", startTime: "10:00", endTime: "15:00" });
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: lina,
+      date: "2027-01-12",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
     expect((await S.weekSignatures(A.ctx, est, "2027-01-11")).get(lina)!.status).toBe("non_envoye");
     await S.sendForSignature(A.ctx, est, "mois", "2027-01-20", [lina]);
     await S.signMyPeriod(linaCtx, "mois", "2027-01-01", null, meta);

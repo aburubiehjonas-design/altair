@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
-import { DocError, exportVault } from "@/lib/services/business-docs";
+import { DocError, exportVault } from "@/lib/services/finance/business-docs";
 import { zipStream } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
 import { requestIp } from "@/lib/web/request-ip";
@@ -17,10 +17,23 @@ export async function GET(req: Request) {
   const selection = sp.get("e") && sp.get("e") !== "all" ? sp.get("e")! : "all";
   const ip = requestIp(req);
   try {
-    const { entries } = await exportVault(s.ctx, { selection, includeArchived: sp.get("archives") === "1", includeVersions: sp.get("versions") === "1", ip });
-    return new Response(zipStream(entries), { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="altair-documents-${todayParis()}.zip"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    const { entries } = await exportVault(s.ctx, {
+      selection,
+      includeArchived: sp.get("archives") === "1",
+      includeVersions: sp.get("versions") === "1",
+      ip,
+    });
+    return new Response(zipStream(entries), {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="altair-documents-${todayParis()}.zip"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (e) {
-    if (e instanceof DocError) return new Response(e.message, { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (e instanceof DocError)
+      return new Response(e.message, { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     throw e;
   }

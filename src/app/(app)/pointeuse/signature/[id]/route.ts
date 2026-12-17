@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { clockEventSignature } from "@/lib/services/clock";
-import { photoHeaders } from "@/lib/services/photo-proof";
+import { clockEventSignature } from "@/lib/services/team/clock";
+import { photoHeaders } from "@/lib/services/haccp/photo-proof";
 
 /** Signature tracée sur la borne au pointage : servie au responsable de l'établissement seulement (31 jours au plus). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,5 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const p = await clockEventSignature(s.ctx, (await params).id);
     if (!p) return new Response("Signature introuvable ou effacée (31 jours)", { status: 404 });
     return new Response(new Uint8Array(p.data), { headers: photoHeaders(p.mime) });
-  } catch { return new Response("Signature introuvable", { status: 404 }); }
+  } catch {
+    return new Response("Signature introuvable", { status: 404 });
+  }
 }

@@ -2,7 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PaymentNoticeError, setPaymentNoticesEnabled, setSupplierPaymentNotice } from "@/lib/services/supplier-payment-notices";
+import {
+  PaymentNoticeError,
+  setPaymentNoticesEnabled,
+  setSupplierPaymentNotice,
+} from "@/lib/services/purchasing/supplier-payment-notices";
 
 const PAGE = "/finance/a-payer/fournisseurs-prevenus";
 

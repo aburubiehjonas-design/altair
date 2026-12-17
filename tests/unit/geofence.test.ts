@@ -16,7 +16,11 @@ describe("zone de pointage", () => {
   });
 
   it("dans la zone, au bord avec l'imprécision, hors zone", () => {
-    expect(checkGeofence(ZONE, { lat: 48.8567, lng: 2.3523, accuracy: 12 })).toMatchObject({ ok: true, distanceM: 13, accuracyM: 12 });
+    expect(checkGeofence(ZONE, { lat: 48.8567, lng: 2.3523, accuracy: 12 })).toMatchObject({
+      ok: true,
+      distanceM: 13,
+      accuracyM: 12,
+    });
     // 167 m du centre, ± 40 m : accepté (150 + 40).
     expect(checkGeofence(ZONE, { lat: 48.8581, lng: 2.3522, accuracy: 40 }).ok).toBe(true);
     // Même point, ± 5 m : refusé.
@@ -29,9 +33,16 @@ describe("zone de pointage", () => {
 
   it("sans position ou trop imprécise : refusé", () => {
     expect(checkGeofence(ZONE, null)).toMatchObject({ ok: false, reason: "no_position" });
-    expect(checkGeofence(ZONE, { lat: Number.NaN, lng: 2, accuracy: 10 })).toMatchObject({ ok: false, reason: "no_position" });
+    expect(checkGeofence(ZONE, { lat: Number.NaN, lng: 2, accuracy: 10 })).toMatchObject({
+      ok: false,
+      reason: "no_position",
+    });
     expect(checkGeofence(ZONE, { lat: 0, lng: 0, accuracy: 10 })).toMatchObject({ ok: false, reason: "no_position" });
-    expect(checkGeofence(ZONE, { lat: 48.8566, lng: 2.3522, accuracy: 900 })).toMatchObject({ ok: false, reason: "imprecise", accuracyM: 900 });
+    expect(checkGeofence(ZONE, { lat: 48.8566, lng: 2.3522, accuracy: 900 })).toMatchObject({
+      ok: false,
+      reason: "imprecise",
+      accuracyM: 900,
+    });
   });
 
   it("saisie des coordonnées et affichage", () => {

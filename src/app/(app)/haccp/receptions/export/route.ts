@@ -1,12 +1,12 @@
 import { routeSession } from "@/lib/auth/session";
-import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp";
+import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp/haccp";
 import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { fmtDateTime } from "@/lib/haccp/format";
-import { resolveEstablishmentScope } from "@/lib/services/scope";
-import { listEstablishments } from "@/lib/services/structure";
+import { resolveEstablishmentScope } from "@/lib/services/core/scope";
+import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 
@@ -17,27 +17,99 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const ests = await listEstablishments(s.ctx);
-  const scope = parseScope(sp, ests.map((e) => e.e.id));
-  const head = ["Date et heure", "Établissement", "Fournisseur", "Bon de livraison", "Photo du BL", "Catégories livrées", "État déclaré", "Problème constaté", "T° camion (°C)", "Camion propre", "Contrôle", "Catégorie", "Température (°C)", "Maximum (°C)", "DLC", "Lot", "Emballage", "Étiquetage", "Produit conforme", "Décision", "Action corrective", "Commentaire", "Fait par", "Annulé ou corrigé le", "Motif", "Corrige le contrôle"];
+  const scope = parseScope(
+    sp,
+    ests.map((e) => e.e.id),
+  );
+  const head = [
+    "Date et heure",
+    "Établissement",
+    "Fournisseur",
+    "Bon de livraison",
+    "Photo du BL",
+    "Catégories livrées",
+    "État déclaré",
+    "Problème constaté",
+    "T° camion (°C)",
+    "Camion propre",
+    "Contrôle",
+    "Catégorie",
+    "Température (°C)",
+    "Maximum (°C)",
+    "DLC",
+    "Lot",
+    "Emballage",
+    "Étiquetage",
+    "Produit conforme",
+    "Décision",
+    "Action corrective",
+    "Commentaire",
+    "Fait par",
+    "Annulé ou corrigé le",
+    "Motif",
+    "Corrige le contrôle",
+  ];
   const out: string[] = [];
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
     for (const row of await listReceptionControls(s.ctx, ids, scope.period)) {
       const { control: c, lines, by, establishmentName, hasPhoto } = await getReceptionControl(s.ctx, row.control.id);
       // Une réception sans température (produits secs) garde sa ligne dans l'export.
-      for (const l of lines.length ? lines : [null]) out.push([
-        fmtDateTime(c.receivedAt), cell(establishmentName), cell(c.supplierName), cell(c.deliveryNote), hasPhoto ? "oui" : "non", cell(c.goods.map(receptionGoodsLabel).join(", ")),
-        c.declaredConform === null ? "" : c.declaredConform ? "conforme" : "non conforme", cell(c.problem), num(c.truckTemperature), c.vehicleClean === null ? "" : c.vehicleClean ? "oui" : "non",
-        ...(l ? [
-        cell(l.label), cell(receptionCategoryLabel(l.category)), num(l.temperature), num(l.tempMax), l.dlc ?? "", cell(l.lotNumber), l.packagingOk ? "ok" : "abîmé", l.labelOk ? "ok" : "absent",
-        l.conform ? "oui" : "non"] : ["", "", "", "", "", "", "", "", c.conform ? "oui" : "non"]),
-        cell(decisionLabel(c.decision)), cell(c.correctiveAction), cell(c.comment), cell(by), c.cancelledAt ? fmtDateTime(c.cancelledAt) : "", cell(c.cancelReason), c.replacesId ?? "",
-      ].join(";"));
+      for (const l of lines.length ? lines : [null])
+        out.push(
+          [
+            fmtDateTime(c.receivedAt),
+            cell(establishmentName),
+            cell(c.supplierName),
+            cell(c.deliveryNote),
+            hasPhoto ? "oui" : "non",
+            cell(c.goods.map(receptionGoodsLabel).join(", ")),
+            c.declaredConform === null ? "" : c.declaredConform ? "conforme" : "non conforme",
+            cell(c.problem),
+            num(c.truckTemperature),
+            c.vehicleClean === null ? "" : c.vehicleClean ? "oui" : "non",
+            ...(l
+              ? [
+                  cell(l.label),
+                  cell(receptionCategoryLabel(l.category)),
+                  num(l.temperature),
+                  num(l.tempMax),
+                  l.dlc ?? "",
+                  cell(l.lotNumber),
+                  l.packagingOk ? "ok" : "abîmé",
+                  l.labelOk ? "ok" : "absent",
+                  l.conform ? "oui" : "non",
+                ]
+              : ["", "", "", "", "", "", "", "", c.conform ? "oui" : "non"]),
+            cell(decisionLabel(c.decision)),
+            cell(c.correctiveAction),
+            cell(c.comment),
+            cell(by),
+            c.cancelledAt ? fmtDateTime(c.cancelledAt) : "",
+            cell(c.cancelReason),
+            c.replacesId ?? "",
+          ].join(";"),
+        );
     }
-  } catch { return new Response("Accès refusé", { status: 403 }); }
+  } catch {
+    return new Response("Accès refusé", { status: 403 });
+  }
   const body = "﻿" + [head.join(";"), ...out].join("\r\n");
   const fileName = `altair-controles-reception-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
   // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
-  await logGeneratedDownload(s.ctx, { permission: "haccp.view", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
+  await logGeneratedDownload(s.ctx, {
+    permission: "haccp.view",
+    source: "data_export",
+    fileName,
+    disposition: "attachment",
+    bytes: body,
+    ip: requestIp(req),
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

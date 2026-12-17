@@ -2,9 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { db, pool, schema } from "@/lib/db/pool";
-import { writeAudit } from "@/lib/services/audit";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { AUDIT_PAGE_SIZE, exportAuditLogCsv, listAuditLog, parseAuditFilters, auditFilterOptions } from "@/lib/services/audit-journal";
+import { writeAudit } from "@/lib/services/core/audit";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  AUDIT_PAGE_SIZE,
+  exportAuditLogCsv,
+  listAuditLog,
+  parseAuditFilters,
+  auditFilterOptions,
+} from "@/lib/services/compliance/audit-journal";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -20,15 +26,36 @@ beforeAll(async () => {
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Un" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Deux" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 const inNextRequest = <T>(headers: Record<string, string>, fn: () => Promise<T>) =>
-  (workUnitAsyncStorage as unknown as { run: (s: object, f: () => Promise<T>) => Promise<T> }).run({ type: "request", phase: "action", headers: new Headers(headers) }, fn);
-const last = async (action: string) => (await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, action)).orderBy(sql`${schema.auditLog.chainSeq} DESC`).limit(1))[0]!;
+  (workUnitAsyncStorage as unknown as { run: (s: object, f: () => Promise<T>) => Promise<T> }).run(
+    { type: "request", phase: "action", headers: new Headers(headers) },
+    fn,
+  );
+const last = async (action: string) =>
+  (
+    await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, action))
+      .orderBy(sql`${schema.auditLog.chainSeq} DESC`)
+      .limit(1)
+  )[0]!;
 
 describe("contexte écrit avec chaque événement", () => {
   it("établissement et motif déduits des données, canal « systeme » hors requête", async () => {
-    await writeAudit(db, { organizationId: A.org.id, userId: A.userId, action: "test.cancel", entityType: "stock_transfer", entityId: "x1", before: { establishmentId: est1 }, after: { cancelReason: "  erreur de saisie  " } });
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "test.cancel",
+      entityType: "stock_transfer",
+      entityId: "x1",
+      before: { establishmentId: est1 },
+      after: { cancelReason: "  erreur de saisie  " },
+    });
     const r = await last("test.cancel");
     expect(r.establishmentId).toBe(est1);
     expect(r.reason).toBe("erreur de saisie");
@@ -38,15 +65,41 @@ describe("contexte écrit avec chaque événement", () => {
 
   it("dans une requête : canal « web », adresse IP et navigateur lus dans les en-têtes", async () => {
     await inNextRequest({ "x-forwarded-for": "203.0.113.7, 10.0.0.1", "user-agent": "Navigateur-Test/1.0" }, () =>
-      writeAudit(db, { organizationId: A.org.id, userId: A.userId, action: "test.web", entityType: "establishment", entityId: est2, after: { name: "Bistrot Deux" } }));
+      writeAudit(db, {
+        organizationId: A.org.id,
+        userId: A.userId,
+        action: "test.web",
+        entityType: "establishment",
+        entityId: est2,
+        after: { name: "Bistrot Deux" },
+      }),
+    );
     const r = await last("test.web");
-    expect(r).toMatchObject({ source: "web", ip: "203.0.113.7", userAgent: "Navigateur-Test/1.0", establishmentId: est2 });
+    expect(r).toMatchObject({
+      source: "web",
+      ip: "203.0.113.7",
+      userAgent: "Navigateur-Test/1.0",
+      establishmentId: est2,
+    });
   });
 
   it("un établissement donné explicitement prime ; une valeur qui n'est pas un identifiant est ignorée", async () => {
-    await writeAudit(db, { organizationId: A.org.id, userId: A.userId, action: "test.explicit", entityType: "test", establishmentId: est2, after: { establishmentId: est1, reason: 42 } });
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "test.explicit",
+      entityType: "test",
+      establishmentId: est2,
+      after: { establishmentId: est1, reason: 42 },
+    });
     expect(await last("test.explicit")).toMatchObject({ establishmentId: est2, reason: null });
-    await writeAudit(db, { organizationId: A.org.id, userId: A.userId, action: "test.bad", entityType: "test", after: { establishmentId: "pas-un-uuid" } });
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "test.bad",
+      entityType: "test",
+      after: { establishmentId: "pas-un-uuid" },
+    });
     expect((await last("test.bad")).establishmentId).toBeNull();
   });
 
@@ -56,10 +109,17 @@ describe("contexte écrit avec chaque événement", () => {
         a.action, a.entity_type, COALESCE(a.entity_id, ''), COALESCE(a.before::text, ''), COALESCE(a.after::text, ''), COALESCE(a.ip, ''),
         to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')), 'UTF8')), 'hex')`;
     // Ligne écrite sans contexte, comme toutes les lignes antérieures à la migration.
-    await pool.query("INSERT INTO audit_log (organization_id, action, entity_type, after) VALUES ($1, 'test.ancien', 'test', '{\"i\": 1}')", [A.org.id]);
-    const same = await pool.query<{ ok: boolean }>(`SELECT a.row_hash = ${OLD} AS ok FROM audit_log a WHERE a.action = 'test.ancien'`);
+    await pool.query(
+      "INSERT INTO audit_log (organization_id, action, entity_type, after) VALUES ($1, 'test.ancien', 'test', '{\"i\": 1}')",
+      [A.org.id],
+    );
+    const same = await pool.query<{ ok: boolean }>(
+      `SELECT a.row_hash = ${OLD} AS ok FROM audit_log a WHERE a.action = 'test.ancien'`,
+    );
     expect(same.rows[0]!.ok).toBe(true);
-    const differs = await pool.query<{ ok: boolean }>(`SELECT a.row_hash <> ${OLD} AS ok FROM audit_log a WHERE a.action = 'test.cancel'`);
+    const differs = await pool.query<{ ok: boolean }>(
+      `SELECT a.row_hash <> ${OLD} AS ok FROM audit_log a WHERE a.action = 'test.cancel'`,
+    );
     expect(differs.rows[0]!.ok).toBe(true);
     expect((await pool.query("SELECT * FROM altair_audit_verify($1)", [A.org.id])).rows).toEqual([]);
   });
@@ -70,10 +130,14 @@ describe("consultation du journal", () => {
     const all = await listAuditLog(A.ctx, {});
     expect(all.rows.every((r) => r.action)).toBe(true);
     expect((await listAuditLog(A.ctx, { establishmentId: est1 })).rows.map((r) => r.action)).toContain("test.cancel");
-    expect((await listAuditLog(A.ctx, { establishmentId: est1 })).rows.every((r) => r.establishmentId === est1)).toBe(true);
+    expect((await listAuditLog(A.ctx, { establishmentId: est1 })).rows.every((r) => r.establishmentId === est1)).toBe(
+      true,
+    );
     expect((await listAuditLog(A.ctx, { action: "test" })).rows.every((r) => r.action.startsWith("test."))).toBe(true);
     expect((await listAuditLog(A.ctx, { action: "tes" })).total).toBe(0);
-    expect((await listAuditLog(A.ctx, { entityType: "stock_transfer" })).rows.map((r) => r.action)).toEqual(["test.cancel"]);
+    expect((await listAuditLog(A.ctx, { entityType: "stock_transfer" })).rows.map((r) => r.action)).toEqual([
+      "test.cancel",
+    ]);
     expect((await listAuditLog(A.ctx, { userId: B.userId })).total).toBe(0);
     expect((await listAuditLog(A.ctx, { from: "2000-01-01", to: "2000-01-02" })).total).toBe(0);
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -86,7 +150,16 @@ describe("consultation du journal", () => {
   });
 
   it("pagination par 50, page bornée", async () => {
-    await db.transaction(async (tx) => { for (let i = 0; i < AUDIT_PAGE_SIZE + 5; i++) await writeAudit(tx, { organizationId: A.org.id, userId: A.userId, action: "test.page", entityType: "test", entityId: String(i) }); });
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < AUDIT_PAGE_SIZE + 5; i++)
+        await writeAudit(tx, {
+          organizationId: A.org.id,
+          userId: A.userId,
+          action: "test.page",
+          entityType: "test",
+          entityId: String(i),
+        });
+    });
     const p1 = await listAuditLog(A.ctx, { action: "test.page" }, 1);
     const p2 = await listAuditLog(A.ctx, { action: "test.page" }, 2);
     expect(p1).toMatchObject({ total: AUDIT_PAGE_SIZE + 5, pages: 2, page: 1 });
@@ -110,7 +183,13 @@ describe("consultation du journal", () => {
   });
 
   it("export CSV : en-tête, filtres appliqués, cellules protégées contre les formules", async () => {
-    await writeAudit(db, { organizationId: A.org.id, userId: A.userId, action: "test.formula", entityType: "test", reason: "=HYPERLINK(\"x\")" });
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "test.formula",
+      entityType: "test",
+      reason: '=HYPERLINK("x")',
+    });
     const out = await exportAuditLogCsv(A.ctx, { action: "test.formula" });
     const lines = out.body.replace(/^﻿/, "").split("\r\n");
     expect(lines[0]).toMatch(/^Date \(Paris\);N° dans la chaîne;Auteur;Action/);
@@ -121,7 +200,26 @@ describe("consultation du journal", () => {
   });
 
   it("filtres d'adresse : valeurs invalides ignorées", () => {
-    expect(parseAuditFilters({ du: "2026-12-01", au: "hier", etablissement: "x", auteur: est1, objet: "a b", action: "purchase.", ligne: "pas-un-uuid", page: "-3" }))
-      .toEqual({ from: "2026-12-01", to: null, establishmentId: null, userId: est1, entityType: null, action: "purchase.", entityId: null, page: 1 });
+    expect(
+      parseAuditFilters({
+        du: "2026-12-01",
+        au: "hier",
+        etablissement: "x",
+        auteur: est1,
+        objet: "a b",
+        action: "purchase.",
+        ligne: "pas-un-uuid",
+        page: "-3",
+      }),
+    ).toEqual({
+      from: "2026-12-01",
+      to: null,
+      establishmentId: null,
+      userId: est1,
+      entityType: null,
+      action: "purchase.",
+      entityId: null,
+      page: 1,
+    });
   });
 });

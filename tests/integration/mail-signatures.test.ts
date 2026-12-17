@@ -2,16 +2,42 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { pool, db, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/planning";
-import { updateEmployer } from "@/lib/services/hr-documents";
-import { loadAccessContext } from "@/lib/services/access";
-import { acceptInvite, decideAbsenceRequest, grantEmployeeAccess, myFiles, requestAbsence, setEmployeeAccessParts } from "@/lib/services/employee-space";
-import { MailError, activeMailConfig, deliverOutbox, disconnectMail, enqueueMail, getMailSettings, saveMailSettings } from "@/lib/services/mail";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import { updateEmployer } from "@/lib/services/team/hr-documents";
+import { loadAccessContext } from "@/lib/services/core/access";
 import {
-  SignatureError, cancelSignature, listSignatures, mySignatures, refuseSignature, requestSignature, resendSignature, sendSignatureCode, signDocument, signatureDocument, signaturePdfForManager, signatureView,
-} from "@/lib/services/signatures";
+  acceptInvite,
+  decideAbsenceRequest,
+  grantEmployeeAccess,
+  myFiles,
+  requestAbsence,
+  setEmployeeAccessParts,
+} from "@/lib/services/team/employee-space";
+import {
+  MailError,
+  activeMailConfig,
+  deliverOutbox,
+  disconnectMail,
+  enqueueMail,
+  getMailSettings,
+  saveMailSettings,
+} from "@/lib/services/core/mail";
+import {
+  SignatureError,
+  cancelSignature,
+  listSignatures,
+  mySignatures,
+  refuseSignature,
+  requestSignature,
+  resendSignature,
+  sendSignatureCode,
+  signDocument,
+  signatureDocument,
+  signaturePdfForManager,
+  signatureView,
+} from "@/lib/services/team/signatures";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -21,26 +47,79 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, emp: string, contractId: string, empCtx: AccessContext;
 const META = { ip: "203.0.113.7", userAgent: "vitest" };
 const URL_ = "https://altair.test";
-const future = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-const outbox = (kind?: string) => db.select().from(schema.emailOutbox).where(kind ? and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind)) : eq(schema.emailOutbox.organizationId, A.org.id));
+const future = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const outbox = (kind?: string) =>
+  db
+    .select()
+    .from(schema.emailOutbox)
+    .where(
+      kind
+        ? and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, kind))
+        : eq(schema.emailOutbox.organizationId, A.org.id),
+    );
 const tokenFrom = (text: string) => /#jeton=([\w-]+)/.exec(text)![1]!;
-const lastCode = async () => { const rows = await outbox("signature_code"); return /(\d{6})/.exec(rows.filter((r) => r.status === "en_attente").at(-1)!.subject)![1]!; };
+const lastCode = async () => {
+  const rows = await outbox("signature_code");
+  return /(\d{6})/.exec(rows.filter((r) => r.status === "en_attente").at(-1)!.subject)![1]!;
+};
 
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Courrier");
   B = await makeTenant("Ailleurs");
-  const co = await createCompany(A.ctx, { legalName: "Courrier Restauration SAS", legalForm: "SAS", siren: "123456789" });
-  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Courrier Paris", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" })).id;
-  await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Gérant", siret: "123 456 789 00007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", urssaf: "URSSAF Île-de-France" });
-  const r = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Léa", birthName: "Fictive", email: "lea@test.local",
-    birthDate: "1995-03-01", birthPlace: "Lyon", nationality: "française", addressLine: "2 rue Fictive", postalCode: "75000", city: "Paris",
-    contract: { kind: "cdi", startDate: "2026-01-05", trialEndDate: future(20), position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,5" } });
+  const co = await createCompany(A.ctx, {
+    legalName: "Courrier Restauration SAS",
+    legalForm: "SAS",
+    siren: "123456789",
+  });
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: co.id,
+      name: "Courrier Paris",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+    })
+  ).id;
+  await updateEmployer(A.ctx, est, {
+    representativeName: "Alex Exemple",
+    representativeTitle: "Gérant",
+    siret: "123 456 789 00007",
+    addressLine: "1 rue Exemple",
+    postalCode: "75000",
+    city: "Paris",
+    urssaf: "URSSAF Île-de-France",
+  });
+  const r = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    gender: "F",
+    firstName: "Léa",
+    birthName: "Fictive",
+    email: "lea@test.local",
+    birthDate: "1995-03-01",
+    birthPlace: "Lyon",
+    nationality: "française",
+    addressLine: "2 rue Fictive",
+    postalCode: "75000",
+    city: "Paris",
+    contract: {
+      kind: "cdi",
+      startDate: "2026-01-05",
+      trialEndDate: future(20),
+      position: "Serveuse",
+      weeklyHours: "35",
+      hourlyRateGross: "12,5",
+    },
+  });
   emp = r.id;
   const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp));
   contractId = c!.id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Boîte Gmail", () => {
   it("rien n'est mis en file tant que la boîte n'est pas configurée", async () => {
@@ -50,19 +129,39 @@ describe("Boîte Gmail", () => {
   });
 
   it("valide la saisie, chiffre le mot de passe, teste et ne le renvoie jamais", async () => {
-    await expect(saveMailSettings({ ...A.ctx, role: "manager" }, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcdabcdabcdabcd" }, URL_)).rejects.toThrow(PermissionDeniedError);
-    await expect(saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "court" }, URL_)).rejects.toThrow(MailError);
-    await expect(saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "" }, URL_)).rejects.toThrow(/Saisissez/);
-    const r = await saveMailSettings(A.ctx, { address: "Resto@Gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" }, URL_);
+    await expect(
+      saveMailSettings(
+        { ...A.ctx, role: "manager" },
+        { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcdabcdabcdabcd" },
+        URL_,
+      ),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "court" }, URL_),
+    ).rejects.toThrow(MailError);
+    await expect(
+      saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "" }, URL_),
+    ).rejects.toThrow(/Saisissez/);
+    const r = await saveMailSettings(
+      A.ctx,
+      { address: "Resto@Gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" },
+      URL_,
+    );
     expect(r).toEqual({ ok: true, error: null });
-    const [c] = await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.organizationId, A.org.id));
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.organizationId, A.org.id));
     expect(c!.secretEnc).toMatch(/^v1\./);
     expect(JSON.stringify(c)).not.toContain("abcdefghijklmnop");
     const s = await getMailSettings(A.ctx);
     expect(s).toMatchObject({ address: "resto@gmail.com", hasPassword: true, status: "connected" });
     expect(JSON.stringify(s)).not.toContain("v1.");
     // Mot de passe vide : on garde l'existant.
-    expect((await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Le Courrier", appPassword: "" }, URL_)).ok).toBe(true);
+    expect(
+      (await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Le Courrier", appPassword: "" }, URL_))
+        .ok,
+    ).toBe(true);
     expect(await activeMailConfig(B.org.id)).toBeNull();
   });
 });
@@ -78,11 +177,27 @@ describe("Notifications", () => {
     empCtx = (await loadAccessContext(s.userId, A.org.id))!;
 
     const monday = mondayOf(future(7));
-    const sh = await createShift(A.ctx, { establishmentId: est, employeeId: emp, team: "Salle", date: monday, startTime: "11:00", endTime: "15:00", breakMinutes: 0 });
+    const sh = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      team: "Salle",
+      date: monday,
+      startTime: "11:00",
+      endTime: "15:00",
+      breakMinutes: 0,
+    });
     expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(1);
     // v0.395 : republier sans changement pour elle ne lui écrit pas ; après un changement de ses horaires, « modifié ».
     expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(0);
-    await updateShift(A.ctx, sh.id, { establishmentId: est, employeeId: emp, team: "Salle", date: monday, startTime: "11:00", endTime: "16:00", breakMinutes: 0 });
+    await updateShift(A.ctx, sh.id, {
+      establishmentId: est,
+      employeeId: emp,
+      team: "Salle",
+      date: monday,
+      startTime: "11:00",
+      endTime: "16:00",
+      breakMinutes: 0,
+    });
     expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(1);
     const plans = await outbox("planning");
     expect(plans.map((p) => p.subject.startsWith("Planning modifié"))).toEqual([false, true]);
@@ -108,13 +223,20 @@ describe("Signature électronique", () => {
   let reqId: string, token: string;
   it("envoie le document figé avec un lien personnel", async () => {
     await expect(requestSignature(A.ctx, emp, "attestation", null)).rejects.toThrow(SignatureError);
-    await expect(requestSignature({ ...A.ctx, role: "chef" }, emp, "contrat", contractId)).rejects.toThrow(PermissionDeniedError);
+    await expect(requestSignature({ ...A.ctx, role: "chef" }, emp, "contrat", contractId)).rejects.toThrow(
+      PermissionDeniedError,
+    );
     reqId = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
     const mail = (await outbox("signature_demande")).at(-1)!;
     token = tokenFrom(mail.text);
     expect(mail.toEmail).toBe("lea@test.local");
     // Audit RH R-19 : le salarié qui a un accès est aussi prévenu (cloche et téléphone), sans second e-mail.
-    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")));
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")),
+      );
     expect(notes.at(-1)).toMatchObject({ href: "/mon-planning/documents" });
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.tokenHash).not.toBe(token);
@@ -141,14 +263,20 @@ describe("Signature électronique", () => {
   });
 
   it("code par e-mail : limité, vérifié, essais comptés", async () => {
-    await expect(signDocument({ token }, { code: "123456", typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/Code expiré/);
+    await expect(
+      signDocument({ token }, { code: "123456", typedName: "Léa Fictive", consent: true }, META),
+    ).rejects.toThrow(/Code expiré/);
     const sent = await sendSignatureCode({ token }, META);
     expect(sent.email).toContain("@test.local");
     await expect(sendSignatureCode({ token }, META)).rejects.toThrow(/patientez/);
     const code = await lastCode();
     const wrong = code === "000000" ? "111111" : "000000";
-    await expect(signDocument({ token }, { code: wrong, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/Code erroné/);
-    await expect(signDocument({ token }, { code, typedName: "Quelqu'un d'autre", consent: true }, META)).rejects.toThrow(/nom et prénom/);
+    await expect(
+      signDocument({ token }, { code: wrong, typedName: "Léa Fictive", consent: true }, META),
+    ).rejects.toThrow(/Code erroné/);
+    await expect(
+      signDocument({ token }, { code, typedName: "Quelqu'un d'autre", consent: true }, META),
+    ).rejects.toThrow(/nom et prénom/);
     await expect(signDocument({ token }, { code, typedName: "Léa Fictive", consent: false }, META)).rejects.toThrow();
   });
 
@@ -157,47 +285,81 @@ describe("Signature électronique", () => {
     await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META);
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
-    expect(row!.events.map((e) => e.event)).toEqual(expect.arrayContaining(["envoi", "renvoi", "ouverture", "code_envoye", "code_errone", "signature"]));
-    const original = await PDFDocument.load(row!.documentPdf), signed = await PDFDocument.load(row!.signedPdf!);
+    expect(row!.events.map((e) => e.event)).toEqual(
+      expect.arrayContaining(["envoi", "renvoi", "ouverture", "code_envoye", "code_errone", "signature"]),
+    );
+    const original = await PDFDocument.load(row!.documentPdf),
+      signed = await PDFDocument.load(row!.signedPdf!);
     expect(signed.getPageCount()).toBe(original.getPageCount() + 1);
     expect(row!.signedSha256).not.toBe(row!.documentSha256);
     const files = await myFiles(empCtx);
     expect(files.some((f) => f.category === "contrat" && f.title.startsWith("Contrat de travail"))).toBe(true);
     const done = await outbox("signature_faite");
     expect(done.map((m) => m.toEmail).sort()).toEqual(["lea@test.local", "resto@gmail.com"]);
-    await expect(signDocument({ token }, { code, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/déjà signé/);
+    await expect(signDocument({ token }, { code, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(
+      /déjà signé/,
+    );
     const mine = await signatureDocument({ token }, META);
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
     // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = confidentiel), comme par /fichiers/[id].
     const pdf = await signaturePdfForManager(A.ctx, reqId, { ip: "203.0.113.4" });
     expect(Buffer.from(pdf.bytes).equals(Buffer.from(row!.signedPdf!))).toBe(true);
-    const [dl] = await db.select().from(schema.fileDownloads).where(and(eq(schema.fileDownloads.source, "signature_request"), eq(schema.fileDownloads.entityId, reqId)));
-    expect(dl).toMatchObject({ userId: A.userId, sensitivity: "confidentiel", sha256: row!.signedSha256, ip: "203.0.113.4" });
+    const [dl] = await db
+      .select()
+      .from(schema.fileDownloads)
+      .where(and(eq(schema.fileDownloads.source, "signature_request"), eq(schema.fileDownloads.entityId, reqId)));
+    expect(dl).toMatchObject({
+      userId: A.userId,
+      sensitivity: "confidentiel",
+      sha256: row!.signedSha256,
+      ip: "203.0.113.4",
+    });
     expect((await mySignatures(empCtx)).find((x) => x.id === reqId)?.status).toBe("signe");
     const delivered = await deliverOutbox(A.org.id);
     expect(delivered.failed).toBe(0);
   });
 
   it("depuis l'espace salarié (session) : refus, et pas d'accès aux demandes d'un autre", async () => {
-    const w = (await requestSignature(A.ctx, emp, "avertissement", contractId, { warningKind: "retard", rank: "1", date: future(-1), detail: "40 minutes de retard" })).id;
+    const w = (
+      await requestSignature(A.ctx, emp, "avertissement", contractId, {
+        warningKind: "retard",
+        rank: "1",
+        date: future(-1),
+        detail: "40 minutes de retard",
+      })
+    ).id;
     await expect(signatureView({ ctx: { ...A.ctx }, id: w }, META)).resolves.toBeNull();
     expect(await signatureView({ ctx: empCtx, id: w }, META)).toMatchObject({ status: "en_attente" });
     await refuseSignature({ ctx: empCtx, id: w }, "Je conteste", META);
-    expect((await listSignatures(A.ctx, emp)).find((x) => x.id === w)).toMatchObject({ status: "refuse", refusalNote: "Je conteste" });
+    expect((await listSignatures(A.ctx, emp)).find((x) => x.id === w)).toMatchObject({
+      status: "refuse",
+      refusalNote: "Je conteste",
+    });
     expect((await outbox("signature_refus"))[0]!.toEmail).toBe("resto@gmail.com");
     await expect(cancelSignature(A.ctx, w)).rejects.toThrow(/en attente/);
   });
 
   it("code : des essais simultanés ne dépassent pas 5, chacun journalisé", async () => {
-    const id = (await requestSignature(A.ctx, emp, "avertissement", contractId, { warningKind: "retard", rank: "1", date: future(-1), detail: "Essais simultanés" })).id;
+    const id = (
+      await requestSignature(A.ctx, emp, "avertissement", contractId, {
+        warningKind: "retard",
+        rank: "1",
+        date: future(-1),
+        detail: "Essais simultanés",
+      })
+    ).id;
     await sendSignatureCode({ ctx: empCtx, id }, META);
     const code = await lastCode();
     const wrongs = Array.from({ length: 9 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
-    const results = await Promise.allSettled(wrongs.map((c) => signDocument({ ctx: empCtx, id }, { code: c, typedName: "Léa Fictive", consent: true }, META)));
+    const results = await Promise.allSettled(
+      wrongs.map((c) => signDocument({ ctx: empCtx, id }, { code: c, typedName: "Léa Fictive", consent: true }, META)),
+    );
     const messages = results.map((r) => (r.status === "rejected" ? String((r.reason as Error).message) : "signé"));
     expect(messages.filter((m) => m.startsWith("Code erroné"))).toHaveLength(5);
     expect(messages.filter((m) => m === "Trop d'essais : demandez un nouveau code.")).toHaveLength(4);
-    await expect(signDocument({ ctx: empCtx, id }, { code, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/Trop d'essais/);
+    await expect(
+      signDocument({ ctx: empCtx, id }, { code, typedName: "Léa Fictive", consent: true }, META),
+    ).rejects.toThrow(/Trop d'essais/);
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(row!.codeAttempts).toBe(5);
     expect(row!.events.filter((e) => e.event === "code_errone")).toHaveLength(5);
@@ -206,28 +368,47 @@ describe("Signature électronique", () => {
 
   it("annulation ou refus concurrents d'une signature : la signature n'est jamais écrasée", async () => {
     // Simule une signature validée entre la lecture (en attente) et l'écriture de l'annulation ou du refus.
-    const signedMeanwhile = (id: string) => new Proxy(db, {
-      get(target, prop) {
-        if (prop === "transaction") return async (fn: Parameters<typeof db.transaction>[0]) => {
-          await db.update(schema.signatureRequests).set({ status: "signe", signedAt: new Date() }).where(eq(schema.signatureRequests.id, id));
-          return target.transaction(fn);
-        };
-        const v = Reflect.get(target, prop, target);
-        return typeof v === "function" ? v.bind(target) : v;
-      },
-    }) as typeof db;
-    const statusOf = async (id: string) => (await db.select({ s: schema.signatureRequests.status }).from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id)))[0]!.s;
+    const signedMeanwhile = (id: string) =>
+      new Proxy(db, {
+        get(target, prop) {
+          if (prop === "transaction")
+            return async (fn: Parameters<typeof db.transaction>[0]) => {
+              await db
+                .update(schema.signatureRequests)
+                .set({ status: "signe", signedAt: new Date() })
+                .where(eq(schema.signatureRequests.id, id));
+              return target.transaction(fn);
+            };
+          const v = Reflect.get(target, prop, target);
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      }) as typeof db;
+    const statusOf = async (id: string) =>
+      (
+        await db
+          .select({ s: schema.signatureRequests.status })
+          .from(schema.signatureRequests)
+          .where(eq(schema.signatureRequests.id, id))
+      )[0]!.s;
     const opts = { warningKind: "retard", rank: "1", date: future(-1), detail: "Course" } as const;
     const a = (await requestSignature(A.ctx, emp, "avertissement", contractId, opts)).id;
     await expect(cancelSignature(A.ctx, a, signedMeanwhile(a))).rejects.toThrow(/en attente/);
     expect(await statusOf(a)).toBe("signe");
     const b = (await requestSignature(A.ctx, emp, "avertissement", contractId, opts)).id;
     const refusals = (await outbox("signature_refus")).length;
-    await expect(refuseSignature({ ctx: empCtx, id: b }, "Non", META, signedMeanwhile(b))).rejects.toThrow(/plus en attente/);
+    await expect(refuseSignature({ ctx: empCtx, id: b }, "Non", META, signedMeanwhile(b))).rejects.toThrow(
+      /plus en attente/,
+    );
     expect(await statusOf(b)).toBe("signe");
     expect(await outbox("signature_refus")).toHaveLength(refusals); // aucun e-mail de refus envoyé
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.org.id));
-    expect(audit.some((x) => (x.action === "signature.cancel" && JSON.stringify(x.after).includes(a)) || (x.action === "signature.refuse" && JSON.stringify(x.after).includes(b)))).toBe(false);
+    expect(
+      audit.some(
+        (x) =>
+          (x.action === "signature.cancel" && JSON.stringify(x.after).includes(a)) ||
+          (x.action === "signature.refuse" && JSON.stringify(x.after).includes(b)),
+      ),
+    ).toBe(false);
   });
 
   it("désactiver l'envoi efface le mot de passe et bloque les envois", async () => {
@@ -241,9 +422,26 @@ describe("Signature électronique", () => {
 describe("Un e-mail par accès salarié (v0.256)", () => {
   it("chaque accès ajouté envoie le lien de son application ; un accès déjà ouvert n'en renvoie pas", async () => {
     // Boîte d'envoi (re)branchée : un test précédent la débranche.
-    await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" }, URL_);
-    const r = await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", gender: "M", firstName: "Hugo", birthName: "Fictif", email: "hugo@test.local",
-      contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "35", hourlyRateGross: "12,5" } });
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" },
+      URL_,
+    );
+    const r = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      gender: "M",
+      firstName: "Hugo",
+      birthName: "Fictif",
+      email: "hugo@test.local",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Commis",
+        weeklyHours: "35",
+        hourlyRateGross: "12,5",
+      },
+    });
     const hugoMails = async () => (await outbox("app_install")).filter((m) => m.toEmail === "hugo@test.local");
     await grantEmployeeAccess(A.ctx, r.id, db, ["planning"]);
     let mails = await hugoMails();

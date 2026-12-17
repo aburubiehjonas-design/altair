@@ -11,14 +11,23 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],
-  ["vin|bordeaux|bourgogne|chablis|sancerre|merlot|chardonnay|sauvignon|pinot|syrah|cotes du|beaujolais|muscadet|riesling|grenache|cabernet", "wine-glass"],
+  [
+    "vin|bordeaux|bourgogne|chablis|sancerre|merlot|chardonnay|sauvignon|pinot|syrah|cotes du|beaujolais|muscadet|riesling|grenache|cabernet",
+    "wine-glass",
+  ],
   ["biere|ipa|lager|pils|stout|fut|kronenbourg|heineken|leffe|grimbergen|1664|affligem|desperados|corona", "beer-mug"],
-  ["whisky|whiskey|rhum|vodka|gin|cognac|armagnac|calvados|tequila|mezcal|liqueur|pastis|ricard|aperol|campari|martini|porto|spritz|get 27|cointreau|baileys|jagermeister|bourbon|spiritueux", "tumbler-glass"],
+  [
+    "whisky|whiskey|rhum|vodka|gin|cognac|armagnac|calvados|tequila|mezcal|liqueur|pastis|ricard|aperol|campari|martini|porto|spritz|get 27|cointreau|baileys|jagermeister|bourbon|spiritueux",
+    "tumbler-glass",
+  ],
   ["sirop|cocktail|mojito|grenadine|monin", "tropical-drink"],
   ["cafe|expresso|espresso|capsule", "hot-beverage"],
   ["the|tisane|infusion|matcha|rooibos", "teacup-without-handle"],
   ["eau|evian|vittel|perrier|badoit|san pellegrino|cristaline|volvic|contrex|wattwiller|chateldon", "potable-water"],
-  ["jus|soda|coca|limonade|orangina|schweppes|tonic|ice tea|fanta|sprite|pepsi|redbull|red bull|ginger beer|nectar|smoothie", "cup-with-straw"],
+  [
+    "jus|soda|coca|limonade|orangina|schweppes|tonic|ice tea|fanta|sprite|pepsi|redbull|red bull|ginger beer|nectar|smoothie",
+    "cup-with-straw",
+  ],
   ["huile|vinaigre", "jar"],
   ["patate douce", "roasted-sweet-potato"],
   ["pommes? de terre|patate|grenaille|charlotte|bintje|frite", "potato"],
@@ -41,7 +50,10 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["haricot|lentille|pois chiche|flageolet", "beans"],
   ["avocat", "avocado"],
   ["olive", "olive"],
-  ["basilic|persil|coriandre|menthe|ciboulette|aneth|thym|romarin|estragon|laurier|herbe|sauge|origan|verveine", "herb"],
+  [
+    "basilic|persil|coriandre|menthe|ciboulette|aneth|thym|romarin|estragon|laurier|herbe|sauge|origan|verveine",
+    "herb",
+  ],
   ["pomme", "red-apple"],
   ["poire", "pear"],
   ["peche|nectarine|abricot", "peach"],
@@ -65,15 +77,27 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["crevette|gambas|langoustine|scampi", "shrimp"],
   ["huitre|moule|coquillage|saint-jacques|saint jacques|palourde|bulot|coque", "oyster"],
   ["calamar|encornet|seiche|poulpe|poulpe", "squid"],
-  ["saumon|thon|cabillaud|bar |loup|dorade|daurade|sole|merlu|lieu|colin|truite|maquereau|sardine|anchois|turbot|lotte|poisson|haddock|eglefin|merlan|rouget|espadon|hareng|barbue", "fish"],
+  [
+    "saumon|thon|cabillaud|bar |loup|dorade|daurade|sole|merlu|lieu|colin|truite|maquereau|sardine|anchois|turbot|lotte|poisson|haddock|eglefin|merlan|rouget|espadon|hareng|barbue",
+    "fish",
+  ],
   ["lardon|bacon|poitrine fumee|pancetta", "bacon"],
   ["poulet|volaille|dinde|canard|pintade|caille|chapon|coquelet|magret|foie gras|cuisse", "chicken"],
-  ["jambon|saucisse|saucisson|chorizo|charcuterie|rillette|pate de|terrine|coppa|bresaola|mortadelle|chipolata|merguez|andouill", "meat-on-bone"],
-  ["boeuf|bœuf|veau|agneau|porc|filet|entrecote|bavette|onglet|steak|viande|cote|faux-filet|rumsteak|joue|paleron|hampe|carpaccio|egrene|hache|tartare|souris|gigot|epaule|echine|travers|tournedos|chateaubriand|mouton|gibier|cerf|sanglier|lapin", "cut-of-meat"],
+  [
+    "jambon|saucisse|saucisson|chorizo|charcuterie|rillette|pate de|terrine|coppa|bresaola|mortadelle|chipolata|merguez|andouill",
+    "meat-on-bone",
+  ],
+  [
+    "boeuf|bœuf|veau|agneau|porc|filet|entrecote|bavette|onglet|steak|viande|cote|faux-filet|rumsteak|joue|paleron|hampe|carpaccio|egrene|hache|tartare|souris|gigot|epaule|echine|travers|tournedos|chateaubriand|mouton|gibier|cerf|sanglier|lapin",
+    "cut-of-meat",
+  ],
   ["oeuf|œuf", "egg"],
   ["lait|creme liquide|creme fraiche|creme epaisse|creme", "glass-of-milk"],
   ["beurre", "butter"],
-  ["fromage|comte|emmental|gruyere|parmesan|mozzarella|burrata|chevre|roquefort|camembert|brie|feta|ricotta|mascarpone|reblochon|raclette|cheddar|tomme|beaufort|gorgonzola|mimolette|cantal|pecorino|stracciatella", "cheese-wedge"],
+  [
+    "fromage|comte|emmental|gruyere|parmesan|mozzarella|burrata|chevre|roquefort|camembert|brie|feta|ricotta|mascarpone|reblochon|raclette|cheddar|tomme|beaufort|gorgonzola|mimolette|cantal|pecorino|stracciatella",
+    "cheese-wedge",
+  ],
   ["yaourt|yogourt|fromage blanc|skyr", "custard"],
   ["baguette", "baguette-bread"],
   ["croissant|viennoiserie|pain au chocolat", "croissant"],
@@ -91,7 +115,10 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["poivre|epice|curry|paprika|cumin|cannelle|muscade|safran|curcuma|vanille|badiane|cardamome", "jar"],
   ["sauce|ketchup|mayonnaise|moutarde|soja|bouillon|fond|pesto|confiture|conserve|coulis", "jar"],
   ["essuie|papier|serviette|sopalin|bobine|rouleau", "roll-of-paper"],
-  ["savon|liquide vaisselle|detergent|lessive|degraissant|desinfectant|javel|nettoyant|produit vaisselle|tablette lave", "soap"],
+  [
+    "savon|liquide vaisselle|detergent|lessive|degraissant|desinfectant|javel|nettoyant|produit vaisselle|tablette lave",
+    "soap",
+  ],
   ["eponge|lavette|microfibre", "sponge"],
   ["sac poubelle|poubelle|sac a dechet", "wastebasket"],
   ["gant|film|aluminium|barquette|boite|gobelet|couvert|paille|emballage|carton|sachet|pot", "takeout-box"],
@@ -101,18 +128,33 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
 const COMPILED = RULES.map(([kw, icon]) => [new RegExp(`(^|[^a-z0-9])(${kw})(s|x)?($|[^a-z0-9])`), icon] as const);
 
 /** Illustration par catégorie d'achat quand ni le nom ni la famille ne parlent. */
-const BY_CATEGORY: Record<string, string> = { food: "fork-and-knife-with-plate", beverage: "beverage-box", cleaning_maintenance: "soap" };
+const BY_CATEGORY: Record<string, string> = {
+  food: "fork-and-knife-with-plate",
+  beverage: "beverage-box",
+  cleaning_maintenance: "soap",
+};
 const DEFAULT_ICON = "takeout-box";
 
 /** Minuscules, sans accents ni ligatures, ponctuation remplacée par des espaces. */
 export function normalizeProductName(s: string): string {
-  return `${s.toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim()}`;
+  return `${s
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 -]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()}`;
 }
 
 function matchRule(text: string | null | undefined): { icon: string; word: string } | null {
   if (!text) return null;
   const n = normalizeProductName(text).trim();
-  for (const [re, icon] of COMPILED) { const m = re.exec(n); if (m) return { icon, word: m[2]! }; }
+  for (const [re, icon] of COMPILED) {
+    const m = re.exec(n);
+    if (m) return { icon, word: m[2]! };
+  }
   return null;
 }
 const match = (text: string | null | undefined) => matchRule(text)?.icon ?? null;
@@ -124,14 +166,48 @@ export function isPhotoWord(word: string): boolean {
 
 /** Recherche Wikipédia d'un mot ambigu (« bar » le poisson, pas le débit de boissons). */
 const PHOTO_QUERY: Record<string, string> = {
-  bar: "Bar (poisson)", the: "Thé", sel: "Sel alimentaire", eau: "Eau minérale", pate: "Pâtes alimentaires", fond: "Fond de sauce",
-  coco: "Noix de coco", lime: "Citron vert", orange: "Orange (fruit)", cafe: "Café (boisson)", vin: "Vin", mais: "Maïs", peche: "Pêche (fruit)",
-  glace: "Crème glacée", gin: "Gin", fut: "Fût de bière", lait: "Lait", creme: "Crème fraîche", ble: "Blé tendre", avocat: "Avocat (fruit)",
-  olive: "Olive", sole: "Sole (poisson)", loup: "Bar (poisson)", lieu: "Lieu jaune", colin: "Merlu", cote: "Côte de bœuf", filet: "Filet de bœuf",
-  souris: "Souris d'agneau", joue: "Joue de bœuf", rouleau: "Essuie-tout", serviette: "Serviette en papier", film: "Film alimentaire",
-  carton: "Boîte en carton", pot: "Bocal", gant: "Gant jetable", boite: "Boîte de conserve", sachet: "Sachet", paille: "Paille (boisson)",
+  bar: "Bar (poisson)",
+  the: "Thé",
+  sel: "Sel alimentaire",
+  eau: "Eau minérale",
+  pate: "Pâtes alimentaires",
+  fond: "Fond de sauce",
+  coco: "Noix de coco",
+  lime: "Citron vert",
+  orange: "Orange (fruit)",
+  cafe: "Café (boisson)",
+  vin: "Vin",
+  mais: "Maïs",
+  peche: "Pêche (fruit)",
+  glace: "Crème glacée",
+  gin: "Gin",
+  fut: "Fût de bière",
+  lait: "Lait",
+  creme: "Crème fraîche",
+  ble: "Blé tendre",
+  avocat: "Avocat (fruit)",
+  olive: "Olive",
+  sole: "Sole (poisson)",
+  loup: "Bar (poisson)",
+  lieu: "Lieu jaune",
+  colin: "Merlu",
+  cote: "Côte de bœuf",
+  filet: "Filet de bœuf",
+  souris: "Souris d'agneau",
+  joue: "Joue de bœuf",
+  rouleau: "Essuie-tout",
+  serviette: "Serviette en papier",
+  film: "Film alimentaire",
+  carton: "Boîte en carton",
+  pot: "Bocal",
+  gant: "Gant jetable",
+  boite: "Boîte de conserve",
+  sachet: "Sachet",
+  paille: "Paille (boisson)",
 };
-export function photoQuery(word: string): string { return PHOTO_QUERY[word] ?? word; }
+export function photoQuery(word: string): string {
+  return PHOTO_QUERY[word] ?? word;
+}
 
 /** Mot du nom (ou de la famille) qui sert à chercher la vraie photo du produit, null si rien n'est reconnu. */
 export function productPhotoWord(name: string, family?: string | null): string | null {
@@ -152,7 +228,12 @@ export function productIllustration(name: string, family?: string | null, catego
  * Image du produit, toujours définie (jamais à ajouter à la main) : la vraie photo trouvée sur Wikipédia pour le mot reconnu
  * (`/produits/photo/<mot>`, v0.203), sinon l'illustration.
  */
-export function productImage(name: string, family?: string | null, category?: string | null, ownPhotoId?: string | null): string {
+export function productImage(
+  name: string,
+  family?: string | null,
+  category?: string | null,
+  ownPhotoId?: string | null,
+): string {
   // Photo déposée par le restaurant (v0.208) : elle passe avant tout.
   // Photothèque ALTAIR (v0.368, « lib:<id> ») : photo partagée par l'administration ALTAIR, au nom du produit.
   if (ownPhotoId?.startsWith("lib:")) return `/produits/phototheque/${encodeURIComponent(ownPhotoId.slice(4))}`;
@@ -163,19 +244,93 @@ export function productImage(name: string, family?: string | null, category?: st
 }
 
 /** Toutes les illustrations utilisées (contrôle par test : chaque fichier existe). */
-export const PRODUCT_ICONS: readonly string[] = [...new Set([...RULES.map(([, i]) => i), ...Object.values(BY_CATEGORY), DEFAULT_ICON])];
+export const PRODUCT_ICONS: readonly string[] = [
+  ...new Set([...RULES.map(([, i]) => i), ...Object.values(BY_CATEGORY), DEFAULT_ICON]),
+];
 
 const FAMILY_OF: Record<string, string> = {};
 const FAMILIES: [string, string[]][] = [
-  ["Fruits et légumes", ["tomato", "carrot", "potato", "roasted-sweet-potato", "eggplant", "cucumber", "bell-pepper", "hot-pepper", "broccoli", "green-salad", "leafy-green", "brown-mushroom", "onion", "garlic", "ginger-root", "ear-of-corn", "pea-pod", "avocado", "olive", "herb", "red-apple", "pear", "peach", "cherries", "strawberry", "blueberries", "grapes", "banana", "pineapple", "mango", "kiwi-fruit", "melon", "watermelon", "lemon", "tangerine", "coconut", "chestnut"]],
+  [
+    "Fruits et légumes",
+    [
+      "tomato",
+      "carrot",
+      "potato",
+      "roasted-sweet-potato",
+      "eggplant",
+      "cucumber",
+      "bell-pepper",
+      "hot-pepper",
+      "broccoli",
+      "green-salad",
+      "leafy-green",
+      "brown-mushroom",
+      "onion",
+      "garlic",
+      "ginger-root",
+      "ear-of-corn",
+      "pea-pod",
+      "avocado",
+      "olive",
+      "herb",
+      "red-apple",
+      "pear",
+      "peach",
+      "cherries",
+      "strawberry",
+      "blueberries",
+      "grapes",
+      "banana",
+      "pineapple",
+      "mango",
+      "kiwi-fruit",
+      "melon",
+      "watermelon",
+      "lemon",
+      "tangerine",
+      "coconut",
+      "chestnut",
+    ],
+  ],
   ["Viandes et volailles", ["cut-of-meat", "chicken"]],
   ["Charcuterie", ["bacon", "meat-on-bone"]],
   ["Poissons et fruits de mer", ["fish", "shrimp", "crab", "lobster", "oyster", "squid"]],
   ["Crèmerie", ["egg", "glass-of-milk", "butter", "cheese-wedge", "custard"]],
   ["Boulangerie", ["baguette-bread", "croissant", "bread"]],
   ["Surgelés et glaces", ["soft-ice-cream", "ice"]],
-  ["Épicerie", ["beans", "spaghetti", "cooked-rice", "sheaf-of-rice", "candy", "chocolate-bar", "honey-pot", "salt", "jar", "peanuts", "shortcake", "cookie", "pizza", "french-fries"]],
-  ["Boissons", ["wine-glass", "beer-mug", "tumbler-glass", "tropical-drink", "hot-beverage", "teacup-without-handle", "potable-water", "cup-with-straw", "bottle-with-popping-cork"]],
+  [
+    "Épicerie",
+    [
+      "beans",
+      "spaghetti",
+      "cooked-rice",
+      "sheaf-of-rice",
+      "candy",
+      "chocolate-bar",
+      "honey-pot",
+      "salt",
+      "jar",
+      "peanuts",
+      "shortcake",
+      "cookie",
+      "pizza",
+      "french-fries",
+    ],
+  ],
+  [
+    "Boissons",
+    [
+      "wine-glass",
+      "beer-mug",
+      "tumbler-glass",
+      "tropical-drink",
+      "hot-beverage",
+      "teacup-without-handle",
+      "potable-water",
+      "cup-with-straw",
+      "bottle-with-popping-cork",
+    ],
+  ],
   ["Hygiène et entretien", ["roll-of-paper", "soap", "sponge", "wastebasket", "takeout-box"]],
 ];
 for (const [f, icons] of FAMILIES) for (const i of icons) FAMILY_OF[i] = f;
@@ -183,14 +338,54 @@ const BY_WEIGHT = new Set(["Fruits et légumes", "Viandes et volailles", "Charcu
 
 /** Unité de stock lue dans une colonne « Unité » de mercuriale (KG, Lt, Pce, Btl…), null si illisible. */
 export function unitFromText(raw: string | null | undefined): string | null {
-  const u = (raw ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  const u = (raw ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
   if (!u) return null;
   const map: Record<string, string> = {
-    kg: "kg", kilo: "kg", kilos: "kg", kilogramme: "kg", g: "g", gr: "g", gramme: "g", grammes: "g",
-    l: "L", lt: "L", ltr: "L", litre: "L", litres: "L", cl: "cl",
-    p: "pièce", pc: "pièce", pce: "pièce", pcs: "pièce", piece: "pièce", pieces: "pièce", u: "pièce", un: "pièce", unite: "pièce", ut: "pièce", uv: "pièce",
-    bt: "bouteille", btl: "bouteille", bte: "bouteille", bouteille: "bouteille", bouteilles: "bouteille",
-    colis: "colis", col: "colis", cs: "colis", carton: "carton", crt: "carton", ct: "carton", botte: "botte", bottes: "botte", fut: "fût", futs: "fût", lot: "lot",
+    kg: "kg",
+    kilo: "kg",
+    kilos: "kg",
+    kilogramme: "kg",
+    g: "g",
+    gr: "g",
+    gramme: "g",
+    grammes: "g",
+    l: "L",
+    lt: "L",
+    ltr: "L",
+    litre: "L",
+    litres: "L",
+    cl: "cl",
+    p: "pièce",
+    pc: "pièce",
+    pce: "pièce",
+    pcs: "pièce",
+    piece: "pièce",
+    pieces: "pièce",
+    u: "pièce",
+    un: "pièce",
+    unite: "pièce",
+    ut: "pièce",
+    uv: "pièce",
+    bt: "bouteille",
+    btl: "bouteille",
+    bte: "bouteille",
+    bouteille: "bouteille",
+    bouteilles: "bouteille",
+    colis: "colis",
+    col: "colis",
+    cs: "colis",
+    carton: "carton",
+    crt: "carton",
+    ct: "carton",
+    botte: "botte",
+    bottes: "botte",
+    fut: "fût",
+    futs: "fût",
+    lot: "lot",
   };
   return map[u] ?? null;
 }
@@ -199,21 +394,35 @@ export function unitFromText(raw: string | null | undefined): string | null {
  * Fiche d'un produit créé depuis une mercuriale (v0.206) : famille, catégorie d'achat et unité devinées d'après le nom
  * (et la colonne « Unité » du fichier quand elle existe). Toujours modifiables ensuite sur la fiche produit.
  */
-export function guessProductSheet(name: string, fileUnit?: string | null): { family: string | null; category: "food" | "beverage" | "cleaning_maintenance"; unit: string } {
+export function guessProductSheet(
+  name: string,
+  fileUnit?: string | null,
+): { family: string | null; category: "food" | "beverage" | "cleaning_maintenance"; unit: string } {
   const icon = match(name);
-  const family = icon ? FAMILY_OF[icon] ?? null : null;
-  const category = family === "Boissons" ? "beverage" : family === "Hygiène et entretien" ? "cleaning_maintenance" : "food";
-  const unit = unitFromText(fileUnit) ?? (family === "Boissons" ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
+  const family = icon ? (FAMILY_OF[icon] ?? null) : null;
+  const category =
+    family === "Boissons" ? "beverage" : family === "Hygiène et entretien" ? "cleaning_maintenance" : "food";
+  const unit =
+    unitFromText(fileUnit) ?? (family === "Boissons" ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
   return { family, category, unit };
 }
 
 /** Icône de chaque famille (pastilles de catégorie de « Commander », v0.208) : illustration livrée avec ALTAIR. */
 const FAMILY_ICON: Record<string, string> = {
-  "Fruits et légumes": "carrot", "Viandes et volailles": "cut-of-meat", "Charcuterie": "bacon", "Poissons et fruits de mer": "fish",
-  "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
+  "Fruits et légumes": "carrot",
+  "Viandes et volailles": "cut-of-meat",
+  Charcuterie: "bacon",
+  "Poissons et fruits de mer": "fish",
+  Crèmerie: "cheese-wedge",
+  Boulangerie: "baguette-bread",
+  "Surgelés et glaces": "ice",
+  Épicerie: "jar",
+  Boissons: "wine-glass",
   "Hygiène et entretien": "soap",
   // v0.419 (demande du porteur) : deux catégories à part entière, avec leur propre icône.
-  "Vins et champagne": "bottle-with-popping-cork", "Vins et champagnes": "bottle-with-popping-cork", "Consommables": "roll-of-paper",
+  "Vins et champagne": "bottle-with-popping-cork",
+  "Vins et champagnes": "bottle-with-popping-cork",
+  Consommables: "roll-of-paper",
 };
 /** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.308). */
 export const familyKey = (family: string) => normalizeProductName(family);
@@ -226,25 +435,51 @@ export type FamilyIconMap = Readonly<Record<string, string>>;
  * Chaque catégorie de ce nom (ou d'un nom proche listé ici) la reçoit d'office ; le restaurant peut toujours en choisir une autre.
  */
 const CATEGORY_IMAGES: [file: string, names: string[]][] = [
-  ["boissons", ["Boissons", "Boisson", "Vins", "Vins et alcools", "Alcools", "Cave", "Bières", "Softs", "Boissons sans alcool"]],
+  [
+    "boissons",
+    ["Boissons", "Boisson", "Vins", "Vins et alcools", "Alcools", "Cave", "Bières", "Softs", "Boissons sans alcool"],
+  ],
   ["boulangerie", ["Boulangerie", "Pain", "Pains", "Viennoiseries", "Boulangerie viennoiserie"]],
   ["charcuterie", ["Charcuterie", "Charcuteries", "Salaisons"]],
-  ["cremerie", ["Crèmerie", "Crèmerie fromages", "Crèmerie et fromages", "Produits laitiers", "Fromages", "BOF", "Œufs et produits laitiers"]],
+  [
+    "cremerie",
+    [
+      "Crèmerie",
+      "Crèmerie fromages",
+      "Crèmerie et fromages",
+      "Produits laitiers",
+      "Fromages",
+      "BOF",
+      "Œufs et produits laitiers",
+    ],
+  ],
   ["desserts", ["Desserts", "Pâtisserie", "Pâtisseries", "Desserts et pâtisseries"]],
   ["epicerie", ["Épicerie", "Épicerie sèche", "Épicerie salée", "Épicerie sucrée"]],
   ["fruits-et-legumes", ["Fruits et légumes", "Fruits & légumes", "Légumes", "Fruits", "Primeur", "Primeurs"]],
   ["hygiene-et-entretien", ["Hygiène et entretien", "Hygiène", "Entretien", "Produits d'entretien", "Droguerie"]],
-  ["poissons-et-fruits-de-mer", ["Poissons et fruits de mer", "Poissons", "Poisson", "Fruits de mer", "Marée", "Poissonnerie"]],
+  [
+    "poissons-et-fruits-de-mer",
+    ["Poissons et fruits de mer", "Poissons", "Poisson", "Fruits de mer", "Marée", "Poissonnerie"],
+  ],
   ["surgeles-et-glaces", ["Surgelés et glaces", "Surgelés", "Surgelé", "Glaces", "Produits surgelés"]],
-  ["viandes-et-volailles", ["Viandes et volailles", "Viandes", "Viande", "Volailles", "Boucherie", "Boucherie volaille"]],
+  [
+    "viandes-et-volailles",
+    ["Viandes et volailles", "Viandes", "Viande", "Volailles", "Boucherie", "Boucherie volaille"],
+  ],
 ];
-const CATEGORY_IMAGE_OF = new Map(CATEGORY_IMAGES.flatMap(([file, names]) => names.map((n) => [normalizeProductName(n), `categorie-${file}`] as const)));
+const CATEGORY_IMAGE_OF = new Map(
+  CATEGORY_IMAGES.flatMap(([file, names]) => names.map((n) => [normalizeProductName(n), `categorie-${file}`] as const)),
+);
 /** Noms d'icône des images de catégorie (proposés en premier dans le choix d'icône). */
 export const CATEGORY_IMAGE_ICONS: readonly string[] = CATEGORY_IMAGES.map(([file]) => `categorie-${file}`);
 /** Image de catégorie livrée avec ALTAIR pour ce nom de famille, sinon null. */
-export const categoryImageIcon = (family: string): string | null => CATEGORY_IMAGE_OF.get(normalizeProductName(family)) ?? null;
+export const categoryImageIcon = (family: string): string | null =>
+  CATEGORY_IMAGE_OF.get(normalizeProductName(family)) ?? null;
 /** Adresse d'une icône : image de catégorie (`categorie-…`, WebP) ou illustration (SVG). */
-export const iconSrc = (icon: string) => (icon.startsWith("categorie-") ? `/produits/categories/${icon.slice("categorie-".length)}.webp` : `/produits/${icon}.svg`);
+export const iconSrc = (icon: string) =>
+  icon.startsWith("categorie-")
+    ? `/produits/categories/${icon.slice("categorie-".length)}.webp`
+    : `/produits/${icon}.svg`;
 
 /**
  * Nom de l'icône d'une famille : l'image de catégorie livrée avec ALTAIR pour ce nom (v0.367), sinon celle choisie par

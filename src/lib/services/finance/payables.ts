@@ -1,0 +1,217 @@
+/**
+ * Finance lot 2 « À payer » (v0.453, carte de Jonas du 14/12/2026 « Tous les lots 0 à 6 ») : les factures fournisseurs
+ * Pennylane à payer, par échéance, avec une décision simple : Bon à payer ou Ne pas payer.
+ *
+ * - La décision est proposée seule : une facture en écart ou en doublon (lot 1, `invoice-board.ts`) est « Ne pas payer »
+ *   avec la raison ; les autres « Bon à payer ». La direction peut changer la décision en un clic (tracé dans le journal).
+ * - Le paiement se fait dans Pennylane (l'API ne permet pas de payer un fournisseur, documentation lue le 14/12/2026) :
+ *   ALTAIR relit ensuite l'état du paiement à chaque synchronisation. La décision reste dans ALTAIR, jamais envoyée.
+ * Montants au centime (`Money`) ; une échéance absente s'affiche « Sans échéance », jamais inventée.
+ */
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, addDays } from "@/lib/finance";
+import { invoiceBoard } from "@/lib/services/finance/invoice-board";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+
+export type DueBucket = "retard" | "semaine" | "plus_tard" | "sans_echeance";
+export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
+  retard: "En retard",
+  semaine: "Cette semaine",
+  plus_tard: "Plus tard",
+  sans_echeance: "Sans échéance",
+};
+/** États de paiement Pennylane (payment_status des factures fournisseurs, 10 valeurs) en clair. */
+export const PAYMENT_DETAIL: Record<string, string> = {
+  to_be_processed: "À traiter",
+  to_be_paid: "À payer",
+  partially_paid: "Payée en partie",
+  payment_error: "Erreur de paiement",
+  payment_scheduled: "Paiement programmé",
+  payment_in_progress: "Paiement en cours",
+  payment_emitted: "Virement émis",
+  payment_found: "Paiement trouvé",
+  paid_offline: "Payée hors Pennylane",
+  fully_paid: "Payée",
+};
+/** Paiement déjà lancé dans Pennylane : plus rien à faire, on attend qu'il passe. */
+const ON_ITS_WAY = new Set(["payment_scheduled", "payment_in_progress", "payment_emitted", "payment_found"]);
+
+export interface Payable {
+  id: string;
+  establishmentId: string;
+  supplier: string | null;
+  number: string | null;
+  date: string | null;
+  dueDate: string | null;
+  remainingTtc: Money;
+  bucket: DueBucket;
+  daysLate: number;
+  /** Décision retenue : celle de la direction, sinon la proposition automatique. */
+  decision: "pay" | "hold";
+  decisionReason: string | null;
+  decisionAuto: boolean;
+  /** État du paiement lu dans Pennylane (« Paiement programmé »…), null si simplement à payer. */
+  paymentDetail: string | null;
+  onItsWay: boolean;
+}
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** Tranche d'échéance d'une facture (fonction pure, testée seule). */
+export function dueBucket(dueDate: string | null, today: string): { bucket: DueBucket; daysLate: number } {
+  if (!dueDate) return { bucket: "sans_echeance", daysLate: 0 };
+  if (dueDate < today) return { bucket: "retard", daysLate: daysBetween(dueDate, today) };
+  return { bucket: dueDate <= addDays(today, 7) ? "semaine" : "plus_tard", daysLate: 0 };
+}
+
+/**
+ * Factures fournisseurs non payées (reste à payer > 0) de toutes dates, la plus urgente d'abord. Droit « finance.view » ;
+ * la proposition automatique a besoin aussi de « purchases.view » (sinon tout est « Bon à payer » sauf décision posée).
+ */
+export async function payables(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Payable[]> {
+  assertPermission(ctx, "finance.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  const R = schema.pennylaneRecords;
+  const rows = (
+    await dbx
+      .select({
+        id: R.id,
+        establishmentId: R.establishmentId,
+        supplier: R.thirdParty,
+        label: R.label,
+        number: R.number,
+        date: R.date,
+        dueDate: R.dueDate,
+        remaining: R.remaining,
+        amount: R.amount,
+        paymentStatus: R.paymentStatus,
+        rawStatus: sql<string | null>`${R.raw}->>'payment_status'`,
+        payDecision: R.payDecision,
+        payDecisionReason: R.payDecisionReason,
+      })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          inArray(R.establishmentId, scope),
+          eq(R.kind, "supplier_invoice"),
+          inArray(R.paymentStatus, ["unpaid", "partial"]),
+        ),
+      )
+  ).filter((r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative());
+  if (!rows.length) return [];
+  // Proposition automatique : écarts et doublons des factures (lot 1), sur la période couverte par les factures à payer.
+  const auto = new Map<string, string>();
+  if (hasPermission(ctx, "purchases.view")) {
+    const dates = rows
+      .map((r) => r.date)
+      .filter((d): d is string => !!d)
+      .sort();
+    if (dates.length) {
+      const board = await invoiceBoard(ctx, scope, { from: dates[0]!, to: dates[dates.length - 1]! }, dbx);
+      for (const b of board.rows) {
+        if (b.state === "ecart")
+          auto.set(b.id, `Écart de ${b.gapHt ? b.gapHt.toFixed().replace(".", ",") : "?"} € HT à récupérer`);
+        if (b.state === "doublon") auto.set(b.id, "Doublon possible");
+      }
+    }
+  }
+  return rows
+    .map((r): Payable => {
+      const { bucket, daysLate } = dueBucket(r.dueDate, today);
+      // Test de charge 20 restaurants (v0.468) : seul le statut brut est lu, pas toute la pièce Pennylane.
+      const st = r.rawStatus ?? "";
+      const manual = r.payDecision === "pay" || r.payDecision === "hold" ? r.payDecision : null;
+      const autoHold = auto.get(r.id) ?? null;
+      return {
+        id: r.id,
+        establishmentId: r.establishmentId,
+        supplier: r.supplier ?? r.label,
+        number: r.number,
+        date: r.date,
+        dueDate: r.dueDate,
+        remainingTtc: Money.of(r.remaining!),
+        bucket,
+        daysLate,
+        decision: manual ?? (autoHold ? "hold" : "pay"),
+        decisionReason: manual ? r.payDecisionReason : autoHold,
+        decisionAuto: !manual,
+        paymentDetail: st && st !== "to_be_paid" ? (PAYMENT_DETAIL[st] ?? null) : null,
+        onItsWay: ON_ITS_WAY.has(st),
+      };
+    })
+    .sort(
+      (a, b) =>
+        (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") ||
+        (a.supplier ?? "").localeCompare(b.supplier ?? "", "fr"),
+    );
+}
+
+/** Totaux des tuiles : en retard, cette semaine, bloqué (ne pas payer), total à payer. */
+export function payableTotals(list: readonly Payable[]) {
+  const sum = (f: (p: Payable) => boolean) => Money.sum(list.filter(f).map((p) => p.remainingTtc));
+  const toPay = (p: Payable) => p.decision === "pay" && !p.onItsWay;
+  return {
+    late: sum((p) => toPay(p) && p.bucket === "retard"),
+    lateCount: list.filter((p) => toPay(p) && p.bucket === "retard").length,
+    week: sum((p) => toPay(p) && p.bucket === "semaine"),
+    held: sum((p) => p.decision === "hold"),
+    heldCount: list.filter((p) => p.decision === "hold").length,
+    total: sum(toPay),
+  };
+}
+
+export class PayableError extends Error {}
+
+/** Bon à payer / Ne pas payer (motif court), ou retour à la proposition automatique (`null`). Droit « bank.manage ». */
+export async function setPayDecision(
+  ctx: AccessContext,
+  recordId: string,
+  decision: "pay" | "hold" | null,
+  reason: string | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "bank.manage");
+  const R = schema.pennylaneRecords;
+  const [r] = await dbx
+    .select({
+      id: R.id,
+      establishmentId: R.establishmentId,
+      payDecision: R.payDecision,
+      payDecisionReason: R.payDecisionReason,
+    })
+    .from(R)
+    .where(and(eq(R.id, recordId), eq(R.organizationId, ctx.organizationId), eq(R.kind, "supplier_invoice")));
+  if (!r) throw new PayableError("Facture introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  const motif = decision === "hold" ? (reason ?? "").trim().slice(0, 200) || null : null;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(R)
+      .set({
+        payDecision: decision,
+        payDecisionReason: motif,
+        payDecisionBy: decision ? ctx.userId : null,
+        payDecisionAt: decision ? new Date() : null,
+      })
+      .where(eq(R.id, r.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.pay_decision",
+      entityType: "pennylane_record",
+      entityId: r.id,
+      before: { decision: r.payDecision, reason: r.payDecisionReason },
+      after: { decision, reason: motif },
+    });
+  });
+}

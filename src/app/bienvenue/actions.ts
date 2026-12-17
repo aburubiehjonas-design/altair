@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
-import { SpaceError, acceptInvite, inviteInfo } from "@/lib/services/employee-space";
+import { SpaceError, acceptInvite, inviteInfo } from "@/lib/services/team/employee-space";
 
 export type WelcomeState = { error: string | null };
 
@@ -11,11 +11,15 @@ export async function inviteInfoAction(token: string) {
 }
 
 export async function acceptInviteAction(_p: WelcomeState, f: FormData): Promise<WelcomeState> {
-  const token = String(f.get("token") ?? ""), password = String(f.get("password") ?? ""), confirm = String(f.get("confirm") ?? "");
+  const token = String(f.get("token") ?? ""),
+    password = String(f.get("password") ?? ""),
+    confirm = String(f.get("confirm") ?? "");
   if (!token || token.length > 256) return { error: "Lien invalide." };
   if (password !== confirm) return { error: "Les mots de passe ne correspondent pas." };
   let session;
-  try { session = await acceptInvite(token, password, await requestMeta()); } catch (e) {
+  try {
+    session = await acceptInvite(token, password, await requestMeta());
+  } catch (e) {
     if (e instanceof SpaceError) return { error: e.message };
     console.error("[bienvenue]", e);
     return { error: "Erreur technique : réessayez dans un instant." };

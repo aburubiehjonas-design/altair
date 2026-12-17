@@ -14,7 +14,8 @@ describe("design system (lot 3 UX)", () => {
   });
 
   it("chaque jeton de taille et de rayon cité existe (UX-18)", () => {
-    for (const t of ["body", "lead", "h3", "h2", "h1", "display", "hero", "hero-lg"]) expect(css).toContain(`--text-${t}:`);
+    for (const t of ["body", "lead", "h3", "h2", "h1", "display", "hero", "hero-lg"])
+      expect(css).toContain(`--text-${t}:`);
     for (const r of ["btn", "tile", "panel", "card", "sheet"]) expect(css).toContain(`--radius-${r}:`);
   });
 });
@@ -34,8 +35,11 @@ describe("pluriels (UX-20)", () => {
 describe("périodes des filtres (UX-23, UX-24)", () => {
   it("pastilles calculées depuis aujourd'hui", () => {
     expect(periodChips("2026-03-31").map((c) => [c.code, c.from, c.to])).toEqual([
-      ["mois", "2026-03-01", "2026-03-31"], ["mois-dernier", "2026-02-01", "2026-02-28"],
-      ["30-jours", "2026-03-02", "2026-03-31"], ["annee", "2026-01-01", "2026-03-31"]]);
+      ["mois", "2026-03-01", "2026-03-31"],
+      ["mois-dernier", "2026-02-01", "2026-02-28"],
+      ["30-jours", "2026-03-02", "2026-03-31"],
+      ["annee", "2026-01-01", "2026-03-31"],
+    ]);
     expect(periodChips("2026-01-10")[1]).toMatchObject({ from: "2025-12-01", to: "2025-12-31" });
   });
   it("période en toutes lettres, sans ambiguïté jour/mois", () => {

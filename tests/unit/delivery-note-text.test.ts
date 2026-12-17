@@ -29,18 +29,49 @@ describe("Lecture par règles du texte d'un bon de livraison", () => {
   });
 
   it("totaux, TVA, en-têtes et mentions légales écartés", () => {
-    for (const l of ["Total HT 105,30", "TVA5,5% 5,79", "Total TTC 111,09", "Réf. Désignation Qté Unité PU HT Montant HT", "SIRET 123 456 789 00012", "Frais de port 15,00"]) expect(parseProductLine(l)).toBeNull();
+    for (const l of [
+      "Total HT 105,30",
+      "TVA5,5% 5,79",
+      "Total TTC 111,09",
+      "Réf. Désignation Qté Unité PU HT Montant HT",
+      "SIRET 123 456 789 00012",
+      "Frais de port 15,00",
+    ])
+      expect(parseProductLine(l)).toBeNull();
   });
 
   it("colonnes dans un autre ordre, milliers, montant seul, quantité seule", () => {
-    expect(parseProductLine("Huile tournesol 20 L x 2,15 = 43,00")).toMatchObject({ quantity: "20", unit: "L", unitPriceHt: "2.15", lineHt: "43" });
-    expect(parseProductLine("Farine T55 1 000 kg 1,05 1 050,00")).toMatchObject({ label: "Farine T55", quantity: "1000", unit: "kg", unitPriceHt: "1.05", lineHt: "1050" });
-    expect(parseProductLine("Saumon frais 3,5 kg 87,15")).toMatchObject({ quantity: "3.5", unit: "kg", unitPriceHt: null, lineHt: "87.15" });
-    expect(parseProductLine("Persil plat 2 bottes")).toMatchObject({ quantity: "2", unit: "bottes", unitPriceHt: null, lineHt: null });
+    expect(parseProductLine("Huile tournesol 20 L x 2,15 = 43,00")).toMatchObject({
+      quantity: "20",
+      unit: "L",
+      unitPriceHt: "2.15",
+      lineHt: "43",
+    });
+    expect(parseProductLine("Farine T55 1 000 kg 1,05 1 050,00")).toMatchObject({
+      label: "Farine T55",
+      quantity: "1000",
+      unit: "kg",
+      unitPriceHt: "1.05",
+      lineHt: "1050",
+    });
+    expect(parseProductLine("Saumon frais 3,5 kg 87,15")).toMatchObject({
+      quantity: "3.5",
+      unit: "kg",
+      unitPriceHt: null,
+      lineHt: "87.15",
+    });
+    expect(parseProductLine("Persil plat 2 bottes")).toMatchObject({
+      quantity: "2",
+      unit: "bottes",
+      unitPriceHt: null,
+      lineHt: null,
+    });
   });
 
   it("produits attendus : le bruit sans prix cohérent n'est pas pris pour un produit en plus", () => {
-    const r = parseDeliveryNoteText("Livré par Jean 2 palettes\nBeurre doux 5 kg\nTomates grappe 10 kg 2,90 29,00", ["Beurre doux"]);
+    const r = parseDeliveryNoteText("Livré par Jean 2 palettes\nBeurre doux 5 kg\nTomates grappe 10 kg 2,90 29,00", [
+      "Beurre doux",
+    ]);
     expect(r.lines.map((l) => l.label)).toEqual(["Beurre doux", "Tomates grappe"]);
   });
 

@@ -24,14 +24,34 @@ export function weatherTitle(w: DayWeather, station: string | null): string {
     : `${what}Prévision, données MET Norway (CC BY 4.0)`;
 }
 
-export function DayWeatherBadge({ w, station, className, date }: { w: DayWeather | undefined; station: string | null; className?: string; date: string }) {
+export function DayWeatherBadge({
+  w,
+  station,
+  className,
+  date,
+}: {
+  w: DayWeather | undefined;
+  station: string | null;
+  className?: string;
+  date: string;
+}) {
   if (!w) return null;
-  const max = degrees(w.tMax), min = degrees(w.tMin), rain = rainLabel(w.rainMm);
+  const max = degrees(w.tMax),
+    min = degrees(w.tMin),
+    rain = rainLabel(w.rainMm);
   if (!max && !min && !w.icon) return null;
   const I = w.icon ? ICONS[w.icon] : null;
   return (
-    <span className={cn("num inline-flex items-center gap-1 text-xs font-normal leading-none", w.kind === "prevision" && "opacity-80", className)}
-      title={weatherTitle(w, station)} data-day-weather={date} data-weather-kind={w.kind}>
+    <span
+      className={cn(
+        "num inline-flex items-center gap-1 text-xs font-normal leading-none",
+        w.kind === "prevision" && "opacity-80",
+        className,
+      )}
+      title={weatherTitle(w, station)}
+      data-day-weather={date}
+      data-weather-kind={w.kind}
+    >
       {I && <I.C className={cn("h-4 w-4 shrink-0", I.cls)} aria-label={I.label} />}
       {max && <span className="font-semibold text-fg">{max}</span>}
       {min && <span className="text-muted">{min}</span>}

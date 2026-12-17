@@ -9,7 +9,12 @@ export function ChangeBadge({ pct, thresholdPct }: { pct: string | null; thresho
   if (pct === null) return <span className="text-xs text-muted">—</span>;
   const d = new D(pct);
   const label = `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
-  if (isPriceRise(d, thresholdPct)) return <Badge tone="danger" title={`Hausse de plus de ${fmtThreshold(thresholdPct)} %`}>{label}</Badge>;
+  if (isPriceRise(d, thresholdPct))
+    return (
+      <Badge tone="danger" title={`Hausse de plus de ${fmtThreshold(thresholdPct)} %`}>
+        {label}
+      </Badge>
+    );
   if (d.gt(0)) return <Badge tone="warning">{label}</Badge>;
   if (d.lt(0)) return <Badge tone="success">{label}</Badge>;
   return <Badge tone="neutral">{label}</Badge>;

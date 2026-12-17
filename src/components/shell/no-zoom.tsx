@@ -10,7 +10,9 @@ import { useEffect } from "react";
 export function NoZoom() {
   useEffect(() => {
     const block = (e: Event) => e.preventDefault();
-    const pinch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
+    const pinch = (e: TouchEvent) => {
+      if (e.touches.length > 1) e.preventDefault();
+    };
     const opts = { passive: false } as const;
     document.addEventListener("gesturestart", block, opts);
     document.addEventListener("gesturechange", block, opts);

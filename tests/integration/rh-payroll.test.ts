@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift, validateShift } from "@/lib/services/planning";
-import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { createExpense } from "@/lib/services/expenses";
-import { getRhPayroll } from "@/lib/services/rh-payroll";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift, validateShift } from "@/lib/services/team/planning";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -22,16 +22,59 @@ beforeAll(async () => {
   B = await makeTenant("MasseRhAutre");
   const co = await createCompany(A.ctx, { legalName: "Masse RH SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Masse" })).id;
-  const eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2025-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
-  await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2025-01-01", employerChargePct: "40", laborAlertPct: "", sourceNote: "Taux fictif", minProductivityHt: "", mealValue: "" });
+  const eva = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Eva",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2025-01-01",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12",
+      },
+    })
+  ).id;
+  await savePayrollParameters(A.ctx, {
+    establishmentId: est,
+    effectiveFrom: "2025-01-01",
+    employerChargePct: "40",
+    laborAlertPct: "",
+    sourceNote: "Taux fictif",
+    minProductivityHt: "",
+    mealValue: "",
+  });
   // Novembre 2026 : 8 h validées ; novembre 2025 : 7 h validées.
-  for (const [date, end] of [["2026-11-02", "17:00"], ["2025-11-03", "16:00"]] as const) {
-    const sh = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date, startTime: "09:00", endTime: end });
+  for (const [date, end] of [
+    ["2026-11-02", "17:00"],
+    ["2025-11-03", "16:00"],
+  ] as const) {
+    const sh = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date,
+      startTime: "09:00",
+      endTime: end,
+    });
     await validateShift(A.ctx, sh.id, { actualStart: "09:00", actualEnd: end });
   }
-  await createExpense(A.ctx, { establishmentId: est, category: "payroll", label: "Journal de paie novembre (fictif)", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "150.00", vatRate: "0", dataStatus: "real_unvalidated", recurrence: "none" });
+  await createExpense(A.ctx, {
+    establishmentId: est,
+    category: "payroll",
+    label: "Journal de paie novembre (fictif)",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    amountHt: "150.00",
+    vatRate: "0",
+    dataStatus: "real_unvalidated",
+    recurrence: "none",
+  });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("RH › Masse salariale (v0.386)", () => {
   it("réel, N-1 par la même règle, par poste et paie déclarée", async () => {

@@ -1,4 +1,4 @@
-import { readPublicPostImage } from "@/lib/services/social";
+import { readPublicPostImage } from "@/lib/services/marketing/social";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +11,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const n = Number(new URL(req.url).searchParams.get("n") ?? "1");
   const img = await readPublicPostImage((await params).token.replace(/\.jpg$/, ""), n);
   if (!img) return new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
-  return new Response(new Uint8Array(img.data), { headers: { "Content-Type": img.mime, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": "inline" } });
+  return new Response(new Uint8Array(img.data), {
+    headers: {
+      "Content-Type": img.mime,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
+      "Content-Disposition": "inline",
+    },
+  });
 }

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
-import { saveCleaningTask, saveZone } from "@/lib/services/haccp-routines";
-import { addHygieneProof } from "@/lib/services/haccp-personnel";
-import { haccpStarterFacts } from "@/lib/services/haccp-starter";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { addHygieneProof } from "@/lib/services/haccp/haccp-personnel";
+import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded, starterSteps } from "@/lib/haccp/starter";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -21,7 +21,9 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Neuf" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "L'Autre" })).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("HACCP › Pour démarrer", () => {
   it("compte neuf : rien n'est coché, la liste s'affiche (pas « Tout est à jour »)", async () => {
@@ -32,15 +34,33 @@ describe("HACCP › Pour démarrer", () => {
   });
 
   it("chaque étape se coche toute seule d'après ce qui est enregistré, puis la liste disparaît", async () => {
-    const frigo = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo", kind: "refrigerateur", tempMin: "0", tempMax: "4", readingsPerDay: 2 })).id;
+    const frigo = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: est,
+        name: "Frigo",
+        kind: "refrigerateur",
+        tempMin: "0",
+        tempMax: "4",
+        readingsPerDay: 2,
+      })
+    ).id;
     const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Cuisine" });
     await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Plan de travail", frequency: "jour" });
     let f = await haccpStarterFacts(A.ctx, est);
     expect(f).toMatchObject({ equipment: 1, cleaningTasks: 1, readings: 0 });
     expect(starterNeeded(f)).toBe(true);
-    await recordTemperatures(A.ctx, { establishmentId: est, entries: [{ equipmentId: frigo, temperature: "3", clientRef: "0f6c2a7e-4d1b-4c55-9a1e-7b3c2d1e0a01" }] });
-    const emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Nora", birthName: "Petit" })).id;
-    await addHygieneProof(A.ctx, { establishmentId: est, employeeId: emp, proof: "formation_14h", doneOn: "2025-03-10", renewYears: 0 }, null);
+    await recordTemperatures(A.ctx, {
+      establishmentId: est,
+      entries: [{ equipmentId: frigo, temperature: "3", clientRef: "0f6c2a7e-4d1b-4c55-9a1e-7b3c2d1e0a01" }],
+    });
+    const emp = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Nora", birthName: "Petit" })
+    ).id;
+    await addHygieneProof(
+      A.ctx,
+      { establishmentId: est, employeeId: emp, proof: "formation_14h", doneOn: "2025-03-10", renewYears: 0 },
+      null,
+    );
     f = await haccpStarterFacts(A.ctx, est);
     expect(f).toMatchObject({ equipment: 1, cleaningTasks: 1, readings: 1, trained: true, devices: 0 });
     // La tablette est proposée mais ne garde pas la liste ouverte.

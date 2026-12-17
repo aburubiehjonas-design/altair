@@ -6,13 +6,50 @@ const E = "est-a";
 const period = { from: "2026-11-02", to: "2026-11-08" };
 const today = "2026-11-04";
 const now = "2026-11-04T12:00:00.000Z";
-const pl = (date: string, minutes: number, over: Partial<PlannedRow> = {}): PlannedRow =>
-  ({ establishmentId: E, employeeId: "eva", team: "Salle", date, minutes, rate: "12", published: true, ...over });
-const ac = (date: string, minutes: number, over: Partial<ActualRow> = {}): ActualRow =>
-  ({ establishmentId: E, employeeId: "eva", team: "Salle", date, minutes, rate: "12", method: "validated", ...over });
-const v = (effectiveFrom: string, pct: string): ChargeRateVersion => ({ establishmentId: E, effectiveFrom, employerChargePct: pct, sourceNote: "Taux fictif" });
-const run = (planned: PlannedRow[], actual: ActualRow[], extra: Partial<Parameters<typeof computePayrollTracking>[0]> = {}) =>
-  computePayrollTracking({ period, today, planned, actual, versions: [v("2026-01-01", "40")], salesByDay: new Map(), threshold: null, pendingClock: 0, isDemo: false, now, ...extra });
+const pl = (date: string, minutes: number, over: Partial<PlannedRow> = {}): PlannedRow => ({
+  establishmentId: E,
+  employeeId: "eva",
+  team: "Salle",
+  date,
+  minutes,
+  rate: "12",
+  published: true,
+  ...over,
+});
+const ac = (date: string, minutes: number, over: Partial<ActualRow> = {}): ActualRow => ({
+  establishmentId: E,
+  employeeId: "eva",
+  team: "Salle",
+  date,
+  minutes,
+  rate: "12",
+  method: "validated",
+  ...over,
+});
+const v = (effectiveFrom: string, pct: string): ChargeRateVersion => ({
+  establishmentId: E,
+  effectiveFrom,
+  employerChargePct: pct,
+  sourceNote: "Taux fictif",
+});
+const run = (
+  planned: PlannedRow[],
+  actual: ActualRow[],
+  extra: Partial<Parameters<typeof computePayrollTracking>[0]> = {},
+) =>
+  computePayrollTracking({
+    period,
+    today,
+    planned,
+    actual,
+    versions: [v("2026-01-01", "40")],
+    salesByDay: new Map(),
+    threshold: null,
+    pendingClock: 0,
+    isDemo: false,
+    now,
+    ...extra,
+  });
 
 describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
   it("prévu = planning × taux × coefficient ; réel = validé ou pointé jusqu'à aujourd'hui ; écart sur les mêmes jours", () => {
@@ -51,7 +88,9 @@ describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
     expect(t.actualLoaded).toMatchObject({ value: null, status: "missing" });
     expect(t.variance.value).toBeNull();
     expect(t.hasCoefficient).toBe(false);
-    const u = run([pl("2026-11-02", 60), pl("2026-11-03", 60)], [], { versions: [v("2026-01-01", "40"), v("2026-11-03", "50")] });
+    const u = run([pl("2026-11-02", 60), pl("2026-11-03", 60)], [], {
+      versions: [v("2026-01-01", "40"), v("2026-11-03", "50")],
+    });
     expect(u.plannedLoaded.value).toBe("34.80"); // 12 × 1,4 + 12 × 1,5
   });
 
@@ -72,9 +111,16 @@ describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
 
 describe("FIN-PAYROLL-006 : ratio au CA et seuil", () => {
   it("ratio sur les jours qui ont le réel chargé et le CA ; jours au-dessus du seuil", () => {
-    const sales = new Map([["2026-11-02", "400.00"], ["2026-11-03", "1000.00"], ["2026-11-05", "900.00"]]);
-    const t = run([pl("2026-11-02", 600), pl("2026-11-03", 600), pl("2026-11-05", 600)], [ac("2026-11-02", 600), ac("2026-11-03", 600)],
-      { salesByDay: sales, threshold: { pct: "30", source: "parametre" } });
+    const sales = new Map([
+      ["2026-11-02", "400.00"],
+      ["2026-11-03", "1000.00"],
+      ["2026-11-05", "900.00"],
+    ]);
+    const t = run(
+      [pl("2026-11-02", 600), pl("2026-11-03", 600), pl("2026-11-05", 600)],
+      [ac("2026-11-02", 600), ac("2026-11-03", 600)],
+      { salesByDay: sales, threshold: { pct: "30", source: "parametre" } },
+    );
     // 168 € chargés par jour : lundi 42 %, mardi 16,8 %.
     expect(t.days[0]!.ratioActual).toBe("42.00");
     expect(t.days[1]!.ratioActual).toBe("16.80");
@@ -96,8 +142,10 @@ describe("FIN-PAYROLL-006 : ratio au CA et seuil", () => {
 
 describe("FIN-PAYROLL-007 : équipes et semaines", () => {
   it("répartition par équipe et par semaine, prévu comparable par groupe", () => {
-    const t = run([pl("2026-11-02", 420), pl("2026-11-02", 480, { employeeId: "max", team: "Cuisine" }), pl("2026-11-05", 420)],
-      [ac("2026-11-02", 450), ac("2026-11-02", 480, { employeeId: "max", team: "Cuisine" })]);
+    const t = run(
+      [pl("2026-11-02", 420), pl("2026-11-02", 480, { employeeId: "max", team: "Cuisine" }), pl("2026-11-05", 420)],
+      [ac("2026-11-02", 450), ac("2026-11-02", 480, { employeeId: "max", team: "Cuisine" })],
+    );
     expect(t.teams.map((x) => x.key)).toEqual(["Cuisine", "Salle"]);
     const salle = t.teams.find((x) => x.key === "Salle")!;
     expect(salle.planned.loaded).toBe("235.20");
@@ -131,23 +179,42 @@ describe("FIN-PAYROLL-013 : majorations dans le prévu et le réel", () => {
     // Mercredi à vendredi : 27 h × 12 = 324 + majorations 4,80 + 9,60 + 12 = 350,40.
     expect(t.plannedGross.value).toBe("350.40");
     // Sans durée de contrat transmise : taux normal.
-    const flat = run(week.map((d) => pl(d, 540)), [], { period: { from: "2026-11-04", to: "2026-11-08" }, today: "2026-11-01" });
+    const flat = run(
+      week.map((d) => pl(d, 540)),
+      [],
+      { period: { from: "2026-11-04", to: "2026-11-08" }, today: "2026-11-01" },
+    );
     expect(flat.plannedGross.value).toBe("324.00");
   });
 
   it("temps partiel 24 h et extra : complémentaires +10 % / +25 %, extra majoré seulement au-delà de 35 h", () => {
-    const tom = [pl("2026-11-02", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 }), pl("2026-11-03", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 })];
+    const tom = [
+      pl("2026-11-02", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 }),
+      pl("2026-11-03", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 }),
+    ];
     // 24 × 12 + 2,4 × 13,2 + 3,6 × 15 = 373,68.
     expect(run(tom, [], { today: "2026-11-01" }).plannedGross.value).toBe("373.68");
-    const xtra = [pl("2026-11-02", 900, { employeeId: "x", contractWeeklyMinutes: null }), pl("2026-11-03", 900, { employeeId: "x", contractWeeklyMinutes: null })];
+    const xtra = [
+      pl("2026-11-02", 900, { employeeId: "x", contractWeeklyMinutes: null }),
+      pl("2026-11-03", 900, { employeeId: "x", contractWeeklyMinutes: null }),
+    ];
     expect(run(xtra, [], { today: "2026-11-01" }).plannedGross.value).toBe("360.00");
   });
 });
 
 describe("FIN-PAYROLL-014 : primes et avantages en nature", () => {
   it("ajoutés au prévu et au réel de leur jour, chargés ; sans coefficient : brut", () => {
-    const x = (date: string, gross: string, kind: "prime" | "repas" = "prime") => ({ establishmentId: E, employeeId: "eva", team: "Salle", date, kind, gross });
-    const t = run([pl("2026-11-02", 420)], [ac("2026-11-02", 420)], { extras: [x("2026-11-02", "9", "repas"), x("2026-11-06", "100")] });
+    const x = (date: string, gross: string, kind: "prime" | "repas" = "prime") => ({
+      establishmentId: E,
+      employeeId: "eva",
+      team: "Salle",
+      date,
+      kind,
+      gross,
+    });
+    const t = run([pl("2026-11-02", 420)], [ac("2026-11-02", 420)], {
+      extras: [x("2026-11-02", "9", "repas"), x("2026-11-06", "100")],
+    });
     // Lundi : 84 + 9 = 93 × 1,4 = 130,20 ; vendredi (à venir) : prime 140 au prévu seulement.
     expect(t.actualLoaded.value).toBe("130.20");
     expect(t.plannedLoaded.value).toBe("270.20");

@@ -11,47 +11,114 @@ export default function PrivacyPage() {
       <section>
         <h2>1. Qui est responsable</h2>
         <ul>
-          <li><strong>Comptes ALTAIR</strong> (nom, e-mail, mot de passe, connexions) : l&apos;éditeur, {EDITOR.name} (<a href="/mentions-legales" className="text-accent hover:underline">mentions légales</a>).</li>
-          <li><strong>Données que le restaurant enregistre</strong> sur ses salariés, clients et fournisseurs : le restaurant est responsable ; ALTAIR les traite pour lui, selon le <a href="/sous-traitance" className="text-accent hover:underline">contrat de sous-traitance</a>.</li>
+          <li>
+            <strong>Comptes ALTAIR</strong> (nom, e-mail, mot de passe, connexions) : l&apos;éditeur, {EDITOR.name} (
+            <a href="/mentions-legales" className="text-accent hover:underline">
+              mentions légales
+            </a>
+            ).
+          </li>
+          <li>
+            <strong>Données que le restaurant enregistre</strong> sur ses salariés, clients et fournisseurs : le
+            restaurant est responsable ; ALTAIR les traite pour lui, selon le{" "}
+            <a href="/sous-traitance" className="text-accent hover:underline">
+              contrat de sous-traitance
+            </a>
+            .
+          </li>
         </ul>
-        <p>Contact pour vos données : <Value v={EDITOR.email} what="e-mail de contact" />.</p>
+        <p>
+          Contact pour vos données : <Value v={EDITOR.email} what="e-mail de contact" />.
+        </p>
       </section>
       <section>
         <h2>2. Données, raisons et bases légales</h2>
         <ul>
-          <li><strong>Compte</strong> : prénom, nom, e-mail, empreinte du mot de passe (jamais le mot de passe), rôle. Pour fournir le service (contrat).</li>
-          <li><strong>Sécurité</strong> : adresse IP, navigateur, tentatives refusées, journal des actions (qui a fait quoi et quand). Pour protéger les comptes et prouver les modifications (intérêt légitime).</li>
-          <li><strong>Restaurant</strong> : sociétés, établissements, achats, fournisseurs, stocks, recettes, relevés d&apos;hygiène. Pour le service (contrat) et les obligations d&apos;hygiène du restaurant (obligation légale).</li>
-          <li><strong>Salariés</strong>, si le restaurant les saisit : identité, contrat, planning, heures, absences, documents ; numéro de sécurité sociale et IBAN chiffrés. Pointage : signature, et photo seulement si le restaurant l&apos;active (au hasard ou à chaque pointage). Pour la gestion du personnel par le restaurant (contrat de travail, obligations légales).</li>
-          <li><strong>Clients du restaurant</strong>, si le restaurant les saisit : avis, coordonnées, consentements.</li>
+          <li>
+            <strong>Compte</strong> : prénom, nom, e-mail, empreinte du mot de passe (jamais le mot de passe), rôle.
+            Pour fournir le service (contrat).
+          </li>
+          <li>
+            <strong>Sécurité</strong> : adresse IP, navigateur, tentatives refusées, journal des actions (qui a fait
+            quoi et quand). Pour protéger les comptes et prouver les modifications (intérêt légitime).
+          </li>
+          <li>
+            <strong>Restaurant</strong> : sociétés, établissements, achats, fournisseurs, stocks, recettes, relevés
+            d&apos;hygiène. Pour le service (contrat) et les obligations d&apos;hygiène du restaurant (obligation
+            légale).
+          </li>
+          <li>
+            <strong>Salariés</strong>, si le restaurant les saisit : identité, contrat, planning, heures, absences,
+            documents ; numéro de sécurité sociale et IBAN chiffrés. Pointage : signature, et photo seulement si le
+            restaurant l&apos;active (au hasard ou à chaque pointage). Pour la gestion du personnel par le restaurant
+            (contrat de travail, obligations légales).
+          </li>
+          <li>
+            <strong>Clients du restaurant</strong>, si le restaurant les saisit : avis, coordonnées, consentements.
+          </li>
         </ul>
-        <p>Aucune publicité, aucune revente, aucune reconnaissance faciale. Un seul cookie, nécessaire à la connexion ; aucun cookie de mesure d&apos;audience.</p>
+        <p>
+          Aucune publicité, aucune revente, aucune reconnaissance faciale. Un seul cookie, nécessaire à la connexion ;
+          aucun cookie de mesure d&apos;audience.
+        </p>
       </section>
       <section>
         <h2>3. Où vont les données</h2>
         <ul>
-          <li><strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.</li>
-          <li><strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que le restaurant relie.</li>
-          <li><strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture seule), Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant ajoute sa propre clé.</li>
-          <li>Google peut traiter des données aux États-Unis : ce transfert repose sur le cadre de protection des données UE-États-Unis (décision d&apos;adéquation de la Commission européenne du 10 juillet 2023) ou sur les clauses contractuelles types du prestataire. Il en va de même pour les autres services reliés hors de l&apos;Union européenne.</li>
+          <li>
+            <strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.
+          </li>
+          <li>
+            <strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que
+            le restaurant relie.
+          </li>
+          <li>
+            <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture seule),
+            Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant
+            ajoute sa propre clé.
+          </li>
+          <li>
+            Google peut traiter des données aux États-Unis : ce transfert repose sur le cadre de protection des données
+            UE-États-Unis (décision d&apos;adéquation de la Commission européenne du 10 juillet 2023) ou sur les clauses
+            contractuelles types du prestataire. Il en va de même pour les autres services reliés hors de l&apos;Union
+            européenne.
+          </li>
         </ul>
       </section>
       <section>
         <h2>4. Combien de temps</h2>
         <ul>
           <li>Session de connexion : 12 heures. Tentatives de connexion refusées : environ 1 jour.</li>
-          <li>Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).</li>
-          <li>Données du restaurant (dont registres, plannings et relevés d&apos;hygiène) : tant que le compte existe. Le restaurant reste tenu de garder ce que la loi lui impose (par exemple le registre du personnel 5 ans après le départ du salarié) ; il les télécharge avant de fermer son compte.</li>
-          <li>Compte fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données sensibles, masquées) est gardé pour la preuve des modifications.</li>
+          <li>
+            Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).
+          </li>
+          <li>
+            Données du restaurant (dont registres, plannings et relevés d&apos;hygiène) : tant que le compte existe. Le
+            restaurant reste tenu de garder ce que la loi lui impose (par exemple le registre du personnel 5 ans après
+            le départ du salarié) ; il les télécharge avant de fermer son compte.
+          </li>
+          <li>
+            Compte fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données sensibles,
+            masquées) est gardé pour la preuve des modifications.
+          </li>
         </ul>
       </section>
       <section>
         <h2>5. Sécurité</h2>
-        <p>Connexion chiffrée (HTTPS), mots de passe protégés (argon2id), blocage après plusieurs erreurs, données sensibles chiffrées, données de chaque restaurant isolées, journal des actions, sauvegardes quotidiennes. Aucune certification n&apos;est revendiquée.</p>
+        <p>
+          Connexion chiffrée (HTTPS), mots de passe protégés (argon2id), blocage après plusieurs erreurs, données
+          sensibles chiffrées, données de chaque restaurant isolées, journal des actions, sauvegardes quotidiennes.
+          Aucune certification n&apos;est revendiquée.
+        </p>
       </section>
       <section>
         <h2>6. Vos droits</h2>
-        <p>Accès, correction, suppression, limitation, opposition et portabilité. Salariés et clients d&apos;un restaurant : adressez-vous d&apos;abord au restaurant. Sinon : <Value v={EDITOR.email} what="e-mail de contact" />. Réponse sous un mois. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+        <p>
+          Accès, correction, suppression, limitation, opposition et portabilité. Salariés et clients d&apos;un
+          restaurant : adressez-vous d&apos;abord au restaurant. Sinon :{" "}
+          <Value v={EDITOR.email} what="e-mail de contact" />. Réponse sous un mois. Vous pouvez aussi saisir la CNIL
+          (cnil.fr).
+        </p>
       </section>
     </LegalPage>
   );

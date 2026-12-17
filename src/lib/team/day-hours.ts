@@ -22,7 +22,11 @@ export interface DayShift {
   noShow: boolean;
   validatedAt: Date | null;
 }
-export interface DayClockEvent { kind: string; at: Date; status: string }
+export interface DayClockEvent {
+  kind: string;
+  at: Date;
+  status: string;
+}
 
 export interface DayHours {
   /** Minutes retenues (0 si rien). */
@@ -37,7 +41,11 @@ export interface DayHours {
   draftMinutes: number;
 }
 
-export function chooseDayMinutes(shifts: readonly DayShift[], events: readonly DayClockEvent[], opts: { plannedFallback: "any" | "published"; published?: boolean }): DayHours {
+export function chooseDayMinutes(
+  shifts: readonly DayShift[],
+  events: readonly DayClockEvent[],
+  opts: { plannedFallback: "any" | "published"; published?: boolean },
+): DayHours {
   const planned = shifts.reduce((t, s) => t + plannedMinutes(s), 0);
   const pendingClock = events.filter((e) => e.status === "a_valider").length;
   const out: DayHours = { minutes: 0, method: null, plannedMin: planned, pendingClock, draftMinutes: 0 };

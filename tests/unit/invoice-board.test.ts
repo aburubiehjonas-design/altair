@@ -1,16 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { findDuplicates, unjustifiedFee, type BoardInvoice } from "@/lib/services/invoice-board";
+import { findDuplicates, unjustifiedFee, type BoardInvoice } from "@/lib/services/finance/invoice-board";
 import { effectiveLines, linesHaveQuantities } from "@/lib/pennylane/invoice-file";
 
-const inv = (id: string, v: Partial<BoardInvoice>): BoardInvoice => ({ id, establishmentId: "e", number: null, supplier: "Marée Durand", date: "2026-12-01", amountTtc: Money.of("100"), deliveryFeeHt: null, fileSource: null, ...v });
+const inv = (id: string, v: Partial<BoardInvoice>): BoardInvoice => ({
+  id,
+  establishmentId: "e",
+  number: null,
+  supplier: "Marée Durand",
+  date: "2026-12-01",
+  amountTtc: Money.of("100"),
+  deliveryFeeHt: null,
+  fileSource: null,
+  ...v,
+});
 
 describe("Finance lot 1 : règles pures des factures", () => {
   it("doublon : seulement le même numéro (espaces et tirets ignorés) ; même montant à 2 jours ne bloque plus ; jamais entre fournisseurs différents", () => {
     const d = findDuplicates([
-      inv("a", { number: "F-12", date: "2026-12-01" }), inv("b", { number: "F 12", date: "2026-12-09", amountTtc: Money.of("55") }),
-      inv("c", { date: "2026-12-02", amountTtc: Money.of("77") }), inv("d", { date: "2026-12-04", amountTtc: Money.of("77") }),
-      inv("e", { date: "2026-12-20", amountTtc: Money.of("77") }), inv("f", { supplier: "EDF", number: "F-12", date: "2026-12-03" }),
+      inv("a", { number: "F-12", date: "2026-12-01" }),
+      inv("b", { number: "F 12", date: "2026-12-09", amountTtc: Money.of("55") }),
+      inv("c", { date: "2026-12-02", amountTtc: Money.of("77") }),
+      inv("d", { date: "2026-12-04", amountTtc: Money.of("77") }),
+      inv("e", { date: "2026-12-20", amountTtc: Money.of("77") }),
+      inv("f", { supplier: "EDF", number: "F-12", date: "2026-12-03" }),
     ]);
     expect(Object.fromEntries(d)).toEqual({ b: "a" });
   });
@@ -23,8 +36,20 @@ describe("Finance lot 1 : règles pures des factures", () => {
   });
 
   it("lignes retenues : Pennylane si quantités, sinon le fichier de la facture", () => {
-    const pl = [{ label: "Vins", reference: null, quantity: null, unit: null, unitPriceHt: null, lineHt: "72", vatRate: "20" }];
-    const file = [{ label: "Côtes du Rhône", reference: null, quantity: "12", unit: "bouteille", unitPriceHt: "6", lineHt: "72", vatRate: "20" }];
+    const pl = [
+      { label: "Vins", reference: null, quantity: null, unit: null, unitPriceHt: null, lineHt: "72", vatRate: "20" },
+    ];
+    const file = [
+      {
+        label: "Côtes du Rhône",
+        reference: null,
+        quantity: "12",
+        unit: "bouteille",
+        unitPriceHt: "6",
+        lineHt: "72",
+        vatRate: "20",
+      },
+    ];
     expect(linesHaveQuantities(pl)).toBe(false);
     expect(effectiveLines({ lines: pl, fileLines: file })).toBe(file);
     expect(effectiveLines({ lines: file, fileLines: pl })).toBe(file);

@@ -1,4 +1,4 @@
-import { signupAvailability } from "@/lib/services/signup";
+import { signupAvailability } from "@/lib/services/account/signup";
 
 const TTL_MS = 20_000;
 let cached: { at: number; open: boolean } | null = null;

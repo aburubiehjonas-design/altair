@@ -1,9 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { NO_FAMILY, byFamily, changePct, withPrevious, bySupplier, dashboardPeriods, periodCovered, sharePct, topProducts, totalIn, type ReceivedFee, type ReceivedLine } from "@/lib/purchasing/dashboard";
+import {
+  NO_FAMILY,
+  byFamily,
+  changePct,
+  withPrevious,
+  bySupplier,
+  dashboardPeriods,
+  periodCovered,
+  sharePct,
+  topProducts,
+  totalIn,
+  type ReceivedFee,
+  type ReceivedLine,
+} from "@/lib/purchasing/dashboard";
 import { Money } from "@/lib/finance";
 
-const L = (date: string, sup: string, item: string, family: string | null, lineHt: string, quantity = "1"): ReceivedLine =>
-  ({ date, supplierId: sup, supplierName: sup.toUpperCase(), itemId: item, itemName: item, family, unit: "kg", quantity, lineHt });
+const L = (
+  date: string,
+  sup: string,
+  item: string,
+  family: string | null,
+  lineHt: string,
+  quantity = "1",
+): ReceivedLine => ({
+  date,
+  supplierId: sup,
+  supplierName: sup.toUpperCase(),
+  itemId: item,
+  itemName: item,
+  family,
+  unit: "kg",
+  quantity,
+  lineHt,
+});
 
 describe("Périodes du tableau de bord des achats", () => {
   it("semaine du lundi à aujourd'hui, mêmes jours la semaine d'avant, mois en cours et même mois N-1", () => {
@@ -42,30 +71,48 @@ describe("Agrégation des réceptions (décimal exact)", () => {
     L("2026-12-05", "b", "Sel", null, "1.30"),
     L("2026-11-30", "a", "Tomate", "Légumes", "999.00"), // hors période
   ];
-  const fees: ReceivedFee[] = [{ date: "2026-12-03", supplierId: "a", supplierName: "A", feeHt: "15.00" }, { date: "2026-11-01", supplierId: "a", supplierName: "A", feeHt: "50.00" }];
+  const fees: ReceivedFee[] = [
+    { date: "2026-12-03", supplierId: "a", supplierName: "A", feeHt: "15.00" },
+    { date: "2026-11-01", supplierId: "a", supplierName: "A", feeHt: "50.00" },
+  ];
 
   it("total = marchandises + frais de livraison de la période, sans flottant", () => {
     expect(totalIn(lines, fees, month).toFixed()).toBe("151.60");
-    expect(totalIn([L("2026-12-01", "a", "x", null, "0.1"), L("2026-12-01", "a", "y", null, "0.2")], [], month).toFixed()).toBe("0.30");
+    expect(
+      totalIn([L("2026-12-01", "a", "x", null, "0.1"), L("2026-12-01", "a", "y", null, "0.2")], [], month).toFixed(),
+    ).toBe("0.30");
   });
   it("par fournisseur : frais compris, trié, parts en %", () => {
     const r = bySupplier(lines, fees, month);
-    expect(r.map((x) => [x.label, x.ht.toFixed(), x.share?.toFixed(1)])).toEqual([["B", "126.30", "83.3"], ["A", "25.30", "16.7"]]);
+    expect(r.map((x) => [x.label, x.ht.toFixed(), x.share?.toFixed(1)])).toEqual([
+      ["B", "126.30", "83.3"],
+      ["A", "25.30", "16.7"],
+    ]);
   });
   it("par famille : casse ignorée, « Sans famille », frais exclus", () => {
     const r = byFamily(lines, month);
-    expect(r.map((x) => [x.label, x.ht.toFixed()])).toEqual([["Viandes", "120.00"], ["Légumes", "15.30"], [NO_FAMILY, "1.30"]]);
+    expect(r.map((x) => [x.label, x.ht.toFixed()])).toEqual([
+      ["Viandes", "120.00"],
+      ["Légumes", "15.30"],
+      [NO_FAMILY, "1.30"],
+    ]);
   });
   it("top produits : quantités et fournisseurs cumulés, limité", () => {
     const t = topProducts(lines, month, 2);
-    expect(t.map((x) => [x.name, x.ht.toFixed(), x.quantity.toString(), x.supplierNames])).toEqual([["Bœuf", "120.00", "6", ["B"]], ["Tomate", "15.30", "6.6", ["A", "B"]]]);
+    expect(t.map((x) => [x.name, x.ht.toFixed(), x.quantity.toString(), x.supplierNames])).toEqual([
+      ["Bœuf", "120.00", "6", ["B"]],
+      ["Tomate", "15.30", "6.6", ["A", "B"]],
+    ]);
   });
   it("évolution N-1 par ligne : 0 si rien acheté en N-1 couvert, manquante si N-1 non couvert", () => {
     expect(changePct(Money.of("78.50"), Money.of("100"))!.toFixed(1)).toBe("-21.5");
     expect(changePct(Money.of("5"), Money.zero())).toBeNull();
     const rows = bySupplier(lines, fees, month);
     const prev = withPrevious(rows, (r) => r.key, new Map([["a", Money.of("20")]]));
-    expect(prev.map((r) => [r.key, r.previous?.toFixed(), r.change?.toFixed(1) ?? null])).toEqual([["b", "0.00", null], ["a", "20.00", "26.5"]]);
+    expect(prev.map((r) => [r.key, r.previous?.toFixed(), r.change?.toFixed(1) ?? null])).toEqual([
+      ["b", "0.00", null],
+      ["a", "20.00", "26.5"],
+    ]);
     expect(withPrevious(rows, (r) => r.key, null).every((r) => r.previous === null && r.change === null)).toBe(true);
   });
   it("part nulle si le total est nul", () => {

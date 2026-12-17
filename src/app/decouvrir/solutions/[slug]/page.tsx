@@ -20,8 +20,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!g) return {};
   const m = moduleBySlug(g.module)!;
   return {
-    title: g.metaTitle, description: g.metaDescription, alternates: { canonical: guidePath(g.slug) },
-    openGraph: { type: "article", title: `${g.metaTitle} · ALTAIR`, description: g.metaDescription, url: guidePath(g.slug), images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }] },
+    title: g.metaTitle,
+    description: g.metaDescription,
+    alternates: { canonical: guidePath(g.slug) },
+    openGraph: {
+      type: "article",
+      title: `${g.metaTitle} · ALTAIR`,
+      description: g.metaDescription,
+      url: guidePath(g.slug),
+      images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }],
+    },
   };
 }
 
@@ -36,41 +44,75 @@ export default async function GuidePage({ params }: Props) {
     <>
       <JsonLd data={[breadcrumb([{ name: g.label, path: guidePath(g.slug) }]), faqPage(g.faq)]} />
       <PageHero eyebrow={g.eyebrow} title={g.h1} lead={g.lead}>
-        <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">{signupOpen ? "Commencer gratuitement" : "Se connecter"}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
-        <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-white">Découvrir le module {m.name}</Link>
+        <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
+          {signupOpen ? "Commencer gratuitement" : "Se connecter"}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+        <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-white">
+          Découvrir le module {m.name}
+        </Link>
       </PageHero>
 
       <article className="st-wrap py-20 sm:py-28">
         <div className="mx-auto max-w-3xl space-y-14">
           {g.sections.map((s) => (
             <section key={s.h2}>
-              <h2 className="font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-fg">{s.h2}</h2>
-              {s.paragraphs.map((p) => <p key={p} className="mt-4 text-lead leading-relaxed text-muted">{p}</p>)}
+              <h2 className="font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-fg">
+                {s.h2}
+              </h2>
+              {s.paragraphs.map((p) => (
+                <p key={p} className="mt-4 text-lead leading-relaxed text-muted">
+                  {p}
+                </p>
+              ))}
               {s.bullets && (
                 <ul className="mt-5 space-y-3">
-                  {s.bullets.map((b) => <li key={b} className="flex gap-3 text-base leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{b}</li>)}
+                  {s.bullets.map((b) => (
+                    <li key={b} className="flex gap-3 text-base leading-relaxed text-fg">
+                      <Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />
+                      {b}
+                    </li>
+                  ))}
                 </ul>
               )}
             </section>
           ))}
           <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-muted shadow-xs">
-            Tout le détail, avec les captures de l&apos;application : <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">module {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+            Tout le détail, avec les captures de l&apos;application :{" "}
+            <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
+              module {m.name}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
           </p>
         </div>
       </article>
 
       <section className="border-y border-border bg-bg py-20 sm:py-24">
         <div className="st-wrap">
-          <h2 className="text-center font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold tracking-[-0.03em]">Questions fréquentes</h2>
-          <div className="mt-10"><FaqList items={g.faq} /></div>
+          <h2 className="text-center font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold tracking-[-0.03em]">
+            Questions fréquentes
+          </h2>
+          <div className="mt-10">
+            <FaqList items={g.faq} />
+          </div>
         </div>
       </section>
 
       <nav aria-label="Autres solutions" className="st-wrap py-20">
-        <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">Autres solutions ALTAIR</p>
+        <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+          Autres solutions ALTAIR
+        </p>
         <ul className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {others.map((o) => (
-            <li key={o.slug}><Link href={guidePath(o.slug)} className="group flex items-center justify-between rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop">{o.label}<ArrowRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-1" aria-hidden /></Link></li>
+            <li key={o.slug}>
+              <Link
+                href={guidePath(o.slug)}
+                className="group flex items-center justify-between rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"
+              >
+                {o.label}
+                <ArrowRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-1" aria-hidden />
+              </Link>
+            </li>
           ))}
         </ul>
       </nav>

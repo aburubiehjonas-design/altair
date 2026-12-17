@@ -4,22 +4,38 @@ import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { hashToken } from "@/lib/services/auth";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
-import { createShift } from "@/lib/services/planning";
-import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
-import { loadAccessContext } from "@/lib/services/access";
-import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
-import { fillPostingFields, harassmentContacts, listPostings, myEstablishmentPostings, savePosting } from "@/lib/services/compliance-postings";
-import { ComplianceError } from "@/lib/services/compliance";
-import { RhInspectionError, createRhShare, listRhShares, publicRhShareDossier, publicRhShareView, revokeRhShare, rhInspectionCheck, rhInspectionDossier } from "@/lib/services/rh-inspection";
+import { hashToken } from "@/lib/services/core/auth";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance/compliance-share";
+import {
+  fillPostingFields,
+  harassmentContacts,
+  listPostings,
+  myEstablishmentPostings,
+  savePosting,
+} from "@/lib/services/compliance/compliance-postings";
+import { ComplianceError } from "@/lib/services/compliance/compliance";
+import {
+  RhInspectionError,
+  createRhShare,
+  listRhShares,
+  publicRhShareDossier,
+  publicRhShareView,
+  revokeRhShare,
+  rhInspectionCheck,
+  rhInspectionDossier,
+} from "@/lib/services/team/rh-inspection";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { addMonths } from "@/lib/team/inspection-pack";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-const CUR = T.slice(0, 7), PREV = addMonths(CUR, -1);
+const CUR = T.slice(0, 7),
+  PREV = addMonths(CUR, -1);
 const pdf = (tag: string) => new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n`);
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -33,29 +49,107 @@ beforeAll(async () => {
   B = await makeTenant("ControleRhVoisin");
   const co = await createCompany(A.ctx, { legalName: "Controle SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Fictif" })).id;
-  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
-  const contract = { kind: "cdi", startDate: `${PREV}-01`, position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
-  ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", email: "ana-ctrl@exemple.test", gender: "F", birthDate: "1995-04-02",
-    nationality: "française", contract })).id;
-  karim = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Karim", birthName: "Fictif", nationality: "marocaine",
-    workPermits: [{ type: "Carte de résident", number: "FICTIF-1", validFrom: null, expiry: "2031-01-01", authorizationDate: null, pending: false }],
-    contract: { ...contract, position: "Commis" } })).id;
-  await uploadEmployeeFile(A.ctx, ana, { category: "dpae", title: "Accusé DPAE fictif", fileName: "dpae.pdf", bytes: pdf("dpae") });
-  await uploadEmployeeFile(A.ctx, ana, { category: "contrat", title: "Contrat signé fictif", fileName: "contrat.pdf", bytes: pdf("contrat") });
-  await uploadEmployeeFile(A.ctx, karim, { category: "identite", title: "Titre fictif", fileName: "titre.pdf", bytes: pdf("titre") });
-  await uploadEmployeeFile(A.ctx, ana, { category: "bulletin", title: "Bulletin fictif", period: PREV, fileName: "bulletin.pdf", bytes: pdf("bulletin") });
-  await createShift(A.ctx, { establishmentId: est, employeeId: ana, date: `${PREV}-03`, startTime: "11:00", endTime: "15:00" });
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  const contract = {
+    kind: "cdi",
+    startDate: `${PREV}-01`,
+    position: "Serveur",
+    weeklyHours: "35",
+    hourlyRateGross: "13",
+  } as const;
+  ana = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Ana",
+      birthName: "Exemple",
+      email: "ana-ctrl@exemple.test",
+      gender: "F",
+      birthDate: "1995-04-02",
+      nationality: "française",
+      contract,
+    })
+  ).id;
+  karim = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Karim",
+      birthName: "Fictif",
+      nationality: "marocaine",
+      workPermits: [
+        {
+          type: "Carte de résident",
+          number: "FICTIF-1",
+          validFrom: null,
+          expiry: "2031-01-01",
+          authorizationDate: null,
+          pending: false,
+        },
+      ],
+      contract: { ...contract, position: "Commis" },
+    })
+  ).id;
+  await uploadEmployeeFile(A.ctx, ana, {
+    category: "dpae",
+    title: "Accusé DPAE fictif",
+    fileName: "dpae.pdf",
+    bytes: pdf("dpae"),
+  });
+  await uploadEmployeeFile(A.ctx, ana, {
+    category: "contrat",
+    title: "Contrat signé fictif",
+    fileName: "contrat.pdf",
+    bytes: pdf("contrat"),
+  });
+  await uploadEmployeeFile(A.ctx, karim, {
+    category: "identite",
+    title: "Titre fictif",
+    fileName: "titre.pdf",
+    bytes: pdf("titre"),
+  });
+  await uploadEmployeeFile(A.ctx, ana, {
+    category: "bulletin",
+    title: "Bulletin fictif",
+    period: PREV,
+    fileName: "bulletin.pdf",
+    bytes: pdf("bulletin"),
+  });
+  await createShift(A.ctx, {
+    establishmentId: est,
+    employeeId: ana,
+    date: `${PREV}-03`,
+    startTime: "11:00",
+    endTime: "15:00",
+  });
   const g = await grantEmployeeAccess(A.ctx, ana);
-  anaCtx = (await loadAccessContext((await acceptInvite(g.token!, "MotDePasse-Ana-1", { ip: null, userAgent: null })).userId, A.org.id))!;
+  anaCtx = (await loadAccessContext(
+    (await acceptInvite(g.token!, "MotDePasse-Ana-1", { ip: null, userAgent: null })).userId,
+    A.org.id,
+  ))!;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("dossier contrôle URSSAF", () => {
   it("état du dossier : pièces prêtes et manquantes, droits et périmètre", async () => {
     const c = await rhInspectionCheck(A.ctx, est, { from: PREV, to: CUR });
     expect(c.rows.map((r) => r.name)).toEqual(["Ana EXEMPLE", "Karim FICTIF"]);
     const ana_ = Object.fromEntries(c.rows[0]!.pieces.map((p) => [p.code, p.status]));
-    expect(ana_).toMatchObject({ registre: "ok", dpae: "ok", contrat: "ok", planning: "manquant", presence: "alerte", titre: "na" });
+    expect(ana_).toMatchObject({
+      registre: "ok",
+      dpae: "ok",
+      contrat: "ok",
+      planning: "manquant",
+      presence: "alerte",
+      titre: "na",
+    });
     const k = Object.fromEntries(c.rows[1]!.pieces.map((p) => [p.code, p.status]));
     expect(k).toMatchObject({ registre: "alerte", dpae: "manquant", contrat: "manquant", titre: "ok", planning: "na" });
     expect(c.gaps.length).toBeGreaterThan(0);
@@ -64,11 +158,19 @@ describe("dossier contrôle URSSAF", () => {
     expect(m.rows[1]!.pieces.find((p) => p.code === "titre")!.status).toBe("reserve");
     await expect(rhInspectionCheck(A.ctx, estB, { from: PREV, to: CUR })).rejects.toThrow(PermissionDeniedError);
     await expect(rhInspectionCheck(as("viewer"), est, { from: PREV, to: CUR })).rejects.toThrow(PermissionDeniedError);
-    await expect(rhInspectionCheck(A.ctx, est, { from: CUR, to: addMonths(CUR, 1) })).rejects.toThrow(RhInspectionError);
+    await expect(rhInspectionCheck(A.ctx, est, { from: CUR, to: addMonths(CUR, 1) })).rejects.toThrow(
+      RhInspectionError,
+    );
   });
 
   it("ZIP : registre, DPAE, contrats, feuille de présence, titre ; jamais de bulletin ; tracé", async () => {
-    const out = await rhInspectionDossier(A.ctx, est, "inspection_travail", { from: PREV, to: CUR }, { author: "Dirigeant" });
+    const out = await rhInspectionDossier(
+      A.ctx,
+      est,
+      "inspection_travail",
+      { from: PREV, to: CUR },
+      { author: "Dirigeant" },
+    );
     const z = await unzip(zipStream(out.entries));
     const names = Object.keys(z);
     expect(names).toContain("00-sommaire.pdf");
@@ -81,9 +183,15 @@ describe("dossier contrôle URSSAF", () => {
     expect(names.join(" ")).not.toMatch(/bulletin/i);
     const csv = strFromU8(z[names.find((n) => n.endsWith(".csv"))!]!);
     expect(csv).toContain("FICTIF-1");
-    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "rh.inspection_dossier")));
+    const [audit] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "rh.inspection_dossier")));
     expect(audit).toBeTruthy();
-    const logs = await db.select().from(schema.fileDownloads).where(and(eq(schema.fileDownloads.organizationId, A.org.id), eq(schema.fileDownloads.disposition, "zip")));
+    const logs = await db
+      .select()
+      .from(schema.fileDownloads)
+      .where(and(eq(schema.fileDownloads.organizationId, A.org.id), eq(schema.fileDownloads.disposition, "zip")));
     expect(logs.length).toBe(3);
     // Sans team.sensitive : pas de copie de titre, titre masqué dans le registre ; URSSAF : pas d'affiches.
     const m = await rhInspectionDossier(as("manager"), est, "urssaf", { from: PREV, to: CUR }, { author: "Gérant" });
@@ -91,12 +199,24 @@ describe("dossier contrôle URSSAF", () => {
     expect(Object.keys(zm).some((n) => n.startsWith("05 "))).toBe(false);
     expect(Object.keys(zm).some((n) => n.startsWith("06 "))).toBe(false);
     expect(strFromU8(zm[Object.keys(zm).find((n) => n.endsWith(".csv"))!]!)).not.toContain("FICTIF-1");
-    await expect(rhInspectionDossier(as("chef"), est, "urssaf", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(PermissionDeniedError);
-    await expect(rhInspectionDossier(A.ctx, est, "police", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(RhInspectionError);
+    await expect(
+      rhInspectionDossier(as("chef"), est, "urssaf", { from: PREV, to: CUR }, { author: "x" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(rhInspectionDossier(A.ctx, est, "police", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(
+      RhInspectionError,
+    );
   });
 
   it("lien contrôleur : empreinte seule, vue et dossier sans suivi interne, coupé, autre portée refusée", async () => {
-    const r = await createRhShare(A.ctx, { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 24, label: "Contrôle fictif", authorName: "Dirigeant" });
+    const r = await createRhShare(A.ctx, {
+      establishmentId: est,
+      inspector: "urssaf",
+      from: PREV,
+      to: CUR,
+      hours: 24,
+      label: "Contrôle fictif",
+      authorName: "Dirigeant",
+    });
     const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
     expect(row!.tokenHash).toBe(hashToken(r.token));
     expect(row!.scope).toBe("rh");
@@ -113,14 +233,45 @@ describe("dossier contrôle URSSAF", () => {
     expect(list[0]!.accessCount).toBe(2);
     await revokeRhShare(A.ctx, est, r.id);
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
-    await expect(createRhShare(A.ctx, { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 999, authorName: "x" })).rejects.toThrow(RhInspectionError);
-    await expect(createRhShare(as("chef"), { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 4, authorName: "x" })).rejects.toThrow(PermissionDeniedError);
-    await expect(createRhShare(A.ctx, { establishmentId: estB, inspector: "urssaf", from: PREV, to: CUR, hours: 4, authorName: "x" })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      createRhShare(A.ctx, {
+        establishmentId: est,
+        inspector: "urssaf",
+        from: PREV,
+        to: CUR,
+        hours: 999,
+        authorName: "x",
+      }),
+    ).rejects.toThrow(RhInspectionError);
+    await expect(
+      createRhShare(as("chef"), {
+        establishmentId: est,
+        inspector: "urssaf",
+        from: PREV,
+        to: CUR,
+        hours: 4,
+        authorName: "x",
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      createRhShare(A.ctx, {
+        establishmentId: estB,
+        inspector: "urssaf",
+        from: PREV,
+        to: CUR,
+        hours: 4,
+        authorName: "x",
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 
   it("lien expiré ou jeton inconnu : indisponible", async () => {
     const past = new Date(Date.now() - 48 * 3_600_000);
-    const r = await createRhShare(A.ctx, { establishmentId: est, inspector: "inspection_travail", from: CUR, to: CUR, hours: 1, authorName: "Dirigeant" }, past);
+    const r = await createRhShare(
+      A.ctx,
+      { establishmentId: est, inspector: "inspection_travail", from: CUR, to: CUR, hours: 1, authorName: "Dirigeant" },
+      past,
+    );
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
     await expect(publicRhShareView("x".repeat(43), null)).rejects.toThrow(ShareUnavailableError);
   });
@@ -131,36 +282,71 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     const l = await listPostings(as("rh"), est, undefined, { rh: true });
     expect(l.postings.every((p) => p.model.audience === "salaries")).toBe(true);
     await expect(listPostings(as("rh"), est)).resolves.toBeTruthy(); // le rôle RH garde compliance.view
-    await expect(savePosting(as("rh"), { establishmentId: est, code: "licence", values: {} }, undefined, { rh: true })).rejects.toThrow(ComplianceError);
-    await expect(savePosting(as("chef"), { establishmentId: est, code: "inspection_travail", values: {} }, undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      savePosting(as("rh"), { establishmentId: est, code: "licence", values: {} }, undefined, { rh: true }),
+    ).rejects.toThrow(ComplianceError);
+    await expect(
+      savePosting(as("chef"), { establishmentId: est, code: "inspection_travail", values: {} }, undefined, {
+        rh: true,
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
     // v0.409 : les affiches remplies toutes seules sont lisibles sans rien enregistrer (numéros d'urgence, égalité…).
     const before = await myEstablishmentPostings(anaCtx);
-    expect(before.map((p) => p.code)).toEqual(expect.arrayContaining(["secours", "egalite", "harcelement", "discriminations"]));
+    expect(before.map((p) => p.code)).toEqual(
+      expect.arrayContaining(["secours", "egalite", "harcelement", "discriminations"]),
+    );
     expect(before.find((p) => p.code === "inspection_travail")).toBeUndefined(); // annuaire coupé en test : rien d'inventé
     expect(before.find((p) => p.code === "cse")).toBeUndefined();
     expect(before.find((p) => p.code === "harcelement")!.links).toHaveLength(2);
-    await savePosting(as("rh"), { establishmentId: est, code: "inspection_travail", values: { service: "Unité de contrôle fictive", telephone: "01 00 00 00 00" } }, undefined, { rh: true });
+    await savePosting(
+      as("rh"),
+      {
+        establishmentId: est,
+        code: "inspection_travail",
+        values: { service: "Unité de contrôle fictive", telephone: "01 00 00 00 00" },
+      },
+      undefined,
+      { rh: true },
+    );
     const mine = (await myEstablishmentPostings(anaCtx)).find((p) => p.code === "inspection_travail")!;
     expect(mine.lines).toEqual(["Unité de contrôle fictive", "Téléphone : 01 00 00 00 00"]);
   });
 
   it("v0.409 : « À compléter » en un envoi, sans rien effacer ; contacts harcèlement composés ; effectif lu", async () => {
-    await expect(fillPostingFields(as("chef"), est, [{ code: "incendie", key: "rassemblement", value: "x" }], undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
-    await expect(fillPostingFields(as("rh"), est, [{ code: "licence", key: "numero", value: "x" }], undefined, { rh: true })).rejects.toThrow(/Rien à enregistrer/);
-    const n = await fillPostingFields(as("rh"), est, [
-      { code: "inspection_travail", key: "adresse", value: "1 rue Fictive, 00000 Exempleville" },
-      { code: "inspection_travail", key: "agent", value: "Agent fictif" },
-      { code: "medecine_travail", key: "service", value: "Service fictif" },
-      { code: "medecine_travail", key: "adresse", value: "2 rue Fictive" },
-      { code: "medecine_travail", key: "telephone", value: "01 00 00 00 01" },
-      { code: "incendie", key: "rassemblement", value: "" },
-    ], undefined, { rh: true });
+    await expect(
+      fillPostingFields(as("chef"), est, [{ code: "incendie", key: "rassemblement", value: "x" }], undefined, {
+        rh: true,
+      }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      fillPostingFields(as("rh"), est, [{ code: "licence", key: "numero", value: "x" }], undefined, { rh: true }),
+    ).rejects.toThrow(/Rien à enregistrer/);
+    const n = await fillPostingFields(
+      as("rh"),
+      est,
+      [
+        { code: "inspection_travail", key: "adresse", value: "1 rue Fictive, 00000 Exempleville" },
+        { code: "inspection_travail", key: "agent", value: "Agent fictif" },
+        { code: "medecine_travail", key: "service", value: "Service fictif" },
+        { code: "medecine_travail", key: "adresse", value: "2 rue Fictive" },
+        { code: "medecine_travail", key: "telephone", value: "01 00 00 00 01" },
+        { code: "incendie", key: "rassemblement", value: "" },
+      ],
+      undefined,
+      { rh: true },
+    );
     expect(n).toBe(2);
     const l = await listPostings(as("rh"), est, undefined, { rh: true });
     const get = (c: string) => l.postings.find((p) => p.model.code === c)!;
-    expect(get("inspection_travail").values).toMatchObject({ service: "Unité de contrôle fictive", telephone: "01 00 00 00 00", agent: "Agent fictif" });
+    expect(get("inspection_travail").values).toMatchObject({
+      service: "Unité de contrôle fictive",
+      telephone: "01 00 00 00 00",
+      agent: "Agent fictif",
+    });
     expect(get("inspection_travail").state).toBe("prete");
-    expect(get("harcelement").values.contacts).toContain("Inspection du travail : Unité de contrôle fictive, 1 rue Fictive, 00000 Exempleville, tél. 01 00 00 00 00 (Agent fictif)");
+    expect(get("harcelement").values.contacts).toContain(
+      "Inspection du travail : Unité de contrôle fictive, 1 rue Fictive, 00000 Exempleville, tél. 01 00 00 00 00 (Agent fictif)",
+    );
     expect(get("harcelement").state).toBe("prete");
     expect(harassmentContacts({ service: "S" }, {})).toBe("");
     expect(l.headcount).toBeGreaterThanOrEqual(0);

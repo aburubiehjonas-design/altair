@@ -19,47 +19,148 @@ const join = (neg: boolean, digits: string) => `${neg ? "-" : ""}${digits}`;
 
 type Kind = { code: string; label: string; twoStep: boolean; rule: string };
 
-export function StartForm({ establishmentId, kinds, products }: { establishmentId: string; kinds: readonly Kind[]; products: string[] }) {
+export function StartForm({
+  establishmentId,
+  kinds,
+  products,
+}: {
+  establishmentId: string;
+  kinds: readonly Kind[];
+  products: string[];
+}) {
   const [s, action, pending] = useActionState(startProductTempAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  if (useChanged(s) && s.status === "success") { setTemp(""); }
-  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") {
+    setTemp("");
+  }
+  useEffect(() => {
+    if (s.status === "success") {
+      ref.current?.reset();
+    }
+  }, [s]);
   const def = kinds.find((k) => k.code === kind)!;
-  const out = temp !== "" && !Number.isNaN(num(temp)) && ((kind === "coeur_chaud" && num(temp) < 63) || (kind === "coeur_froid" && num(temp) > 3));
+  const out =
+    temp !== "" &&
+    !Number.isNaN(num(temp)) &&
+    ((kind === "coeur_chaud" && num(temp) < 63) || (kind === "coeur_froid" && num(temp) > 3));
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
-        <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
-          </button>
-        ))}</div>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {kinds.map((k) => (
+            <button
+              key={k.code}
+              type="button"
+              aria-pressed={kind === k.code}
+              onClick={() => setKind(k.code)}
+              className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+            >
+              <span className="block font-semibold">{k.label}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
+            </button>
+          ))}
+        </div>
       </fieldset>
-      <div><Label htmlFor="pt-p" required>Produit</Label><Input id="pt-p" name="productLabel" required maxLength={160} list="pt-products" className={big} placeholder="Ex. blanquette de veau" /></div>
-      <datalist id="pt-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
-      <div><Label htmlFor="pt-t" required>{def.twoStep ? "Température de départ (°C)" : "Température à cœur (°C)"}</Label>
-        <div className="flex gap-1"><TemperatureInput id="pt-t" required {...split(temp)} onChange={(n, d) => setTemp(join(n, d))} invalid={out} buttonClassName={signBtn} inputClassName={tempInput} /></div>
-        <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} /></div>
-      {out && <div><Label htmlFor="pt-a" required>Action corrective</Label><Input id="pt-a" name="correctiveAction" required maxLength={500} className={`${big} border-danger`} placeholder="Ex. cuisson prolongée puis nouveau contrôle" /></div>}
-      <div><Label htmlFor="pt-c">Commentaire</Label><Input id="pt-c" name="comment" maxLength={500} className={big} /></div>
-      {def.twoStep && <p className="text-xs text-muted">L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée automatiquement.</p>}
-      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}</button>
+      <div>
+        <Label htmlFor="pt-p" required>
+          Produit
+        </Label>
+        <Input
+          id="pt-p"
+          name="productLabel"
+          required
+          maxLength={160}
+          list="pt-products"
+          className={big}
+          placeholder="Ex. blanquette de veau"
+        />
+      </div>
+      <datalist id="pt-products">
+        {products.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
+      <div>
+        <Label htmlFor="pt-t" required>
+          {def.twoStep ? "Température de départ (°C)" : "Température à cœur (°C)"}
+        </Label>
+        <div className="flex gap-1">
+          <TemperatureInput
+            id="pt-t"
+            required
+            {...split(temp)}
+            onChange={(n, d) => setTemp(join(n, d))}
+            invalid={out}
+            buttonClassName={signBtn}
+            inputClassName={tempInput}
+          />
+        </div>
+        <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
+      </div>
+      {out && (
+        <div>
+          <Label htmlFor="pt-a" required>
+            Action corrective
+          </Label>
+          <Input
+            id="pt-a"
+            name="correctiveAction"
+            required
+            maxLength={500}
+            className={`${big} border-danger`}
+            placeholder="Ex. cuisson prolongée puis nouveau contrôle"
+          />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="pt-c">Commentaire</Label>
+        <Input id="pt-c" name="comment" maxLength={500} className={big} />
+      </div>
+      {def.twoStep && (
+        <p className="text-xs text-muted">
+          L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée
+          automatiquement.
+        </p>
+      )}
+      <div aria-live="polite">
+        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent"
+      >
+        {pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}
+      </button>
     </form>
   );
 }
 
-export function FinishForm({ id, kind, startAt, establishmentId }: { id: string; kind: string; startAt: string; establishmentId: string }) {
+export function FinishForm({
+  id,
+  kind,
+  startAt,
+  establishmentId,
+}: {
+  id: string;
+  kind: string;
+  startAt: string;
+  establishmentId: string;
+}) {
   const [s, action, pending] = useActionState(finishProductTempAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
   const minutes = Math.round((now - Date.parse(startAt)) / 60_000);
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;
@@ -69,14 +170,45 @@ export function FinishForm({ id, kind, startAt, establishmentId }: { id: string;
     <form action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
-      <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>{minutes} min écoulées sur {limit}{late ? " : délai dépassé" : ""}</p>
+      <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>
+        {minutes} min écoulées sur {limit}
+        {late ? " : délai dépassé" : ""}
+      </p>
       <div className="flex gap-2">
-        <TemperatureInput required ariaLabel="Température de fin (°C)" placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"} {...split(temp)} onChange={(n, d) => setTemp(join(n, d))} invalid={bad && temp !== ""} buttonClassName={signBtn} inputClassName={`${tempInput} flex-1`} />
+        <TemperatureInput
+          required
+          ariaLabel="Température de fin (°C)"
+          placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"}
+          {...split(temp)}
+          onChange={(n, d) => setTemp(join(n, d))}
+          invalid={bad && temp !== ""}
+          buttonClassName={signBtn}
+          inputClassName={`${tempInput} flex-1`}
+        />
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
-        <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50"
+        >
+          {pending ? "…" : "Terminer"}
+        </button>
       </div>
-      {bad && <Input name="correctiveAction" required maxLength={500} aria-label="Action corrective" placeholder="Action corrective (ex. produit jeté)" className={`${big} border-danger`} />}
-      {s.status === "error" && <p role="alert" className="text-xs text-danger">{s.message}</p>}
+      {bad && (
+        <Input
+          name="correctiveAction"
+          required
+          maxLength={500}
+          aria-label="Action corrective"
+          placeholder="Action corrective (ex. produit jeté)"
+          className={`${big} border-danger`}
+        />
+      )}
+      {s.status === "error" && (
+        <p role="alert" className="text-xs text-danger">
+          {s.message}
+        </p>
+      )}
     </form>
   );
 }

@@ -16,7 +16,14 @@ export const CONTRACT_KINDS = [
 export type ContractKind = (typeof CONTRACT_KINDS)[number]["code"];
 export const contractKindLabel = (k: string) => CONTRACT_KINDS.find((x) => x.code === k)?.label ?? k;
 /** Contrats qui exigent une date de fin. */
-export const FIXED_TERM: readonly ContractKind[] = ["cdd", "extra", "saisonnier", "apprentissage", "professionnalisation", "stage"];
+export const FIXED_TERM: readonly ContractKind[] = [
+  "cdd",
+  "extra",
+  "saisonnier",
+  "apprentissage",
+  "professionnalisation",
+  "stage",
+];
 
 export const CATEGORIES = [
   { code: "employe", label: "Employé" },
@@ -113,7 +120,9 @@ export function isActiveOn(c: { startDate: string; endDate: string | null }, day
  * Regroupe contrats et avenants par embauche : un avenant pointe vers la version qu'il modifie (qui peut elle-même être un avenant).
  * Retourne, pour chaque contrat initial, ses versions dans l'ordre chronologique.
  */
-export function contractChains<C extends { id: string; amendsId: string | null; startDate: string }>(contracts: C[]): { root: C; versions: C[] }[] {
+export function contractChains<C extends { id: string; amendsId: string | null; startDate: string }>(
+  contracts: C[],
+): { root: C; versions: C[] }[] {
   const byId = new Map(contracts.map((c) => [c.id, c]));
   const rootOf = (c: C): C => {
     let cur = c;

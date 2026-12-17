@@ -28,7 +28,8 @@ export const BANK_CATEGORIES = [
 ] as const;
 export type BankCategory = (typeof BANK_CATEGORIES)[number]["code"];
 export const isBankCategory = (c: string): c is BankCategory => BANK_CATEGORIES.some((x) => x.code === c);
-export const bankCategoryLabel = (c: string | null) => (c ? BANK_CATEGORIES.find((x) => x.code === c)?.label ?? c : "À classer");
+export const bankCategoryLabel = (c: string | null) =>
+  c ? (BANK_CATEGORIES.find((x) => x.code === c)?.label ?? c) : "À classer";
 
 /** Règles proposées au démarrage (mots fréquents des relevés français). Modifiables. */
 export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; category: BankCategory }[] = [
@@ -50,7 +51,11 @@ export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Première règle qui s'applique (les mots les plus longs d'abord : « remise carte » avant « carte »). */
-export function categorize(label: string, amount: string, rules: { keyword: string; direction: string; category: string }[]): string | null {
+export function categorize(
+  label: string,
+  amount: string,
+  rules: { keyword: string; direction: string; category: string }[],
+): string | null {
   const l = fold(label);
   const out = Money.of(amount).isNegative();
   const sorted = [...rules].sort((a, b) => b.keyword.length - a.keyword.length);
@@ -66,40 +71,59 @@ export function categorize(label: string, amount: string, rules: { keyword: stri
  * Note de rapprochement opération ↔ facture fournisseur (0 à 100) : montant exact obligatoire (TTC, signe inclus),
  * puis proximité de la date (échéance ou date de facture) et nom du fournisseur dans le libellé.
  */
-export function matchScore(tx: { amount: string; bookingDate: string; label: string }, inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string }): number {
-  const expected = inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
+export function matchScore(
+  tx: { amount: string; bookingDate: string; label: string },
+  inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string },
+): number {
+  const expected =
+    inv.kind === "credit_note" ? Money.of(inv.totalTtc).round() : Money.of(inv.totalTtc).round().negate();
   if (!Money.of(tx.amount).round().equals(expected)) return 0;
   const target = inv.dueDate ?? inv.invoiceDate;
   const days = Math.abs((Date.parse(tx.bookingDate) - Date.parse(target)) / 86_400_000);
   if (tx.bookingDate < addDays(inv.invoiceDate, -5)) return 0;
   let score = 50;
-  if (days <= 3) score += 20; else if (days <= 15) score += 10; else if (days > 90) score -= 20;
-  const words = fold(inv.supplier).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !["sas", "sarl", "sa", "eurl", "the", "les", "des"].includes(w));
+  if (days <= 3) score += 20;
+  else if (days <= 15) score += 10;
+  else if (days > 90) score -= 20;
+  const words = fold(inv.supplier)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !["sas", "sarl", "sa", "eurl", "the", "les", "des"].includes(w));
   if (words.some((w) => fold(tx.label).includes(w))) score += 30;
   return Math.max(1, Math.min(100, score));
 }
 
 export type PlanRecurrence = "once" | "weekly" | "monthly" | "quarterly";
 export const RECURRENCES: { code: PlanRecurrence; label: string }[] = [
-  { code: "once", label: "Une seule fois" }, { code: "weekly", label: "Chaque semaine" }, { code: "monthly", label: "Chaque mois" }, { code: "quarterly", label: "Chaque trimestre" },
+  { code: "once", label: "Une seule fois" },
+  { code: "weekly", label: "Chaque semaine" },
+  { code: "monthly", label: "Chaque mois" },
+  { code: "quarterly", label: "Chaque trimestre" },
 ];
 
 /** Ajoute n mois en gardant le jour (dernier jour du mois si besoin : 31 → 30 ou 28). */
 export function addMonths(iso: string, n: number, day = Number(iso.slice(8, 10))): string {
-  const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)) - 1 + n;
+  const y = Number(iso.slice(0, 4)),
+    m = Number(iso.slice(5, 7)) - 1 + n;
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10);
 }
 
 /** Dates d'un flux prévu entre `from` et `to` (inclus). */
-export function occurrences(item: { startDate: string; recurrence: string; endDate: string | null }, from: string, to: string): string[] {
+export function occurrences(
+  item: { startDate: string; recurrence: string; endDate: string | null },
+  from: string,
+  to: string,
+): string[] {
   const out: string[] = [];
   const end = item.endDate && item.endDate < to ? item.endDate : to;
   const day = Number(item.startDate.slice(8, 10));
   for (let i = 0, d = item.startDate; d <= end && i < 2000; i++) {
     if (d >= from) out.push(d);
     if (item.recurrence === "once") break;
-    d = item.recurrence === "weekly" ? addDays(item.startDate, 7 * (i + 1)) : addMonths(item.startDate, (i + 1) * (item.recurrence === "quarterly" ? 3 : 1), day);
+    d =
+      item.recurrence === "weekly"
+        ? addDays(item.startDate, 7 * (i + 1))
+        : addMonths(item.startDate, (i + 1) * (item.recurrence === "quarterly" ? 3 : 1), day);
   }
   return out;
 }

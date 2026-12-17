@@ -3,7 +3,13 @@ import { inRunWindow, isTrigger, matches, situationKey } from "@/lib/automations
 
 describe("automatisations : règles", () => {
   it("gravité : « urgentes seulement » ignore ce qui est à surveiller", () => {
-    const s = { kind: "stock", severity: "warning" as const, title: "Beurre : sous le minimum", detail: "", href: "/stocks/produits/1" };
+    const s = {
+      kind: "stock",
+      severity: "warning" as const,
+      title: "Beurre : sous le minimum",
+      detail: "",
+      href: "/stocks/produits/1",
+    };
     expect(matches({ trigger: "stock", minSeverity: "warning" }, s)).toBe(true);
     expect(matches({ trigger: "stock", minSeverity: "danger" }, s)).toBe(false);
     expect(matches({ trigger: "stock", minSeverity: "danger" }, { ...s, severity: "danger" })).toBe(true);
@@ -23,7 +29,16 @@ describe("automatisations : règles", () => {
 
 import { D } from "@/lib/finance";
 import {
-  ACTION_PERMISSION, TRIGGERS, TRIGGER_GROUPS, creditOccurrenceKey, isActionAllowed, isOnceTrigger, maintenanceOccurrenceKey, parseRuleParams, reorderAmount, stockOccurrenceKey,
+  ACTION_PERMISSION,
+  TRIGGERS,
+  TRIGGER_GROUPS,
+  creditOccurrenceKey,
+  isActionAllowed,
+  isOnceTrigger,
+  maintenanceOccurrenceKey,
+  parseRuleParams,
+  reorderAmount,
+  stockOccurrenceKey,
 } from "@/lib/automations/rules";
 
 describe("automatisations qui préparent (v0.88)", () => {
@@ -37,7 +52,11 @@ describe("automatisations qui préparent (v0.88)", () => {
     expect(isActionAllowed("draft_maintenance_request", "stock")).toBe(false);
     expect(isActionAllowed("commander", "stock")).toBe(false);
     expect(isActionAllowed("notify", "meteo")).toBe(false);
-    expect(ACTION_PERMISSION).toEqual({ draft_purchase_order: "purchases.manage", draft_credit_request: "purchases.manage", draft_maintenance_request: "maintenance.manage" });
+    expect(ACTION_PERMISSION).toEqual({
+      draft_purchase_order: "purchases.manage",
+      draft_credit_request: "purchases.manage",
+      draft_maintenance_request: "maintenance.manage",
+    });
   });
 
   it("codes uniques, groupes connus ; « Événements » garde devis_accepte ; « prix » garde son code", () => {
@@ -76,12 +95,22 @@ describe("automatisations qui préparent (v0.88)", () => {
     expect(creditOccurrenceKey("o1", ["a"])).not.toBe(creditOccurrenceKey("o1", ["a", "b"]));
     expect(maintenanceOccurrenceKey({ issueId: "p1" })).toBe("mi|issue:p1");
     expect(maintenanceOccurrenceKey({ equipmentId: "e1", nextDue: "2026-10-01" })).toBe("mi|service:e1|2026-10-01");
-    expect(creditOccurrenceKey("o1", Array.from({ length: 30 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`)).length).toBeLessThanOrEqual(300);
+    expect(
+      creditOccurrenceKey(
+        "o1",
+        Array.from({ length: 30 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`),
+      ).length,
+    ).toBeLessThanOrEqual(300);
   });
 
   it("quantité proposée : cible, minimum seul, aucune (Donnée manquante), colis arrondis au supérieur", () => {
     const q = (quantity: string | null, min: string | null, target: string | null, pack: string | null = null) =>
-      reorderAmount({ quantity: quantity === null ? null : new D(quantity), minStock: min ? new D(min) : null, targetStock: target ? new D(target) : null, packSize: pack });
+      reorderAmount({
+        quantity: quantity === null ? null : new D(quantity),
+        minStock: min ? new D(min) : null,
+        targetStock: target ? new D(target) : null,
+        packSize: pack,
+      });
     expect(q("2", "5", "12").amount!.toString()).toBe("10");
     expect(q("2", "5", null).amount!.toString()).toBe("3");
     expect(q("2", null, null).amount).toBeNull();
@@ -100,7 +129,14 @@ describe("réputation (v0.90) : déclencheur « avis_negatif »", () => {
     expect(t).toMatchObject({ group: "evenement", source: "evenement", once: true });
     expect(isOnceTrigger("avis_negatif")).toBe(true);
     expect(isTrigger("avis_negatif")).toBe(true);
-    const s = { kind: "avis_negatif", severity: "warning" as const, title: "t", detail: "d", href: "/reputation/x", occurrenceKey: "avis_negatif|x" };
+    const s = {
+      kind: "avis_negatif",
+      severity: "warning" as const,
+      title: "t",
+      detail: "d",
+      href: "/reputation/x",
+      occurrenceKey: "avis_negatif|x",
+    };
     expect(matches({ trigger: "avis_negatif", minSeverity: "danger" }, s)).toBe(false);
     expect(matches({ trigger: "avis_negatif", minSeverity: "warning" }, s)).toBe(true);
     expect(situationKey(s)).toBe("avis_negatif|x");

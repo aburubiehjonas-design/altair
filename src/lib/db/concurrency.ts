@@ -10,7 +10,10 @@ import { PgTransaction } from "drizzle-orm/pg-core";
 export const isTransaction = (dbx: unknown): boolean => dbx instanceof PgTransaction;
 
 /** Comme Promise.all sur des fonctions, mais séquentiel dans une transaction. L'ordre des résultats est conservé. */
-export async function allFor<const T extends readonly (() => PromiseLike<unknown>)[]>(dbx: unknown, tasks: T): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
+export async function allFor<const T extends readonly (() => PromiseLike<unknown>)[]>(
+  dbx: unknown,
+  tasks: T,
+): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
   type R = { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
   if (!isTransaction(dbx)) return (await Promise.all(tasks.map((t) => t()))) as R;
   const out: unknown[] = [];
@@ -19,12 +22,20 @@ export async function allFor<const T extends readonly (() => PromiseLike<unknown
 }
 
 /** Applique `fn` à chaque élément, `limit` à la fois au plus (1 dans une transaction). L'ordre des résultats est conservé. */
-export async function mapLimit<I, O>(dbx: unknown, items: readonly I[], limit: number, fn: (item: I, index: number) => Promise<O>): Promise<O[]> {
+export async function mapLimit<I, O>(
+  dbx: unknown,
+  items: readonly I[],
+  limit: number,
+  fn: (item: I, index: number) => Promise<O>,
+): Promise<O[]> {
   const n = isTransaction(dbx) ? 1 : Math.max(1, Math.floor(limit));
   const out = new Array<O>(items.length);
   let next = 0;
   const worker = async () => {
-    while (next < items.length) { const i = next++; out[i] = await fn(items[i]!, i); }
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!, i);
+    }
   };
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
   return out;

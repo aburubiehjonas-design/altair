@@ -19,11 +19,27 @@ async function prepare(f: File): Promise<{ blob: Blob; name: string }> {
  * Documents d'un contrat ou d'un passage nuisibles (v0.249) : voir, retirer (masqué, gardé en base), en ajouter autant que voulu.
  * Chaque fichier part dans sa propre requête : la limite d'envoi du serveur (5 Mo) s'applique fichier par fichier.
  */
-export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefBase, addAction, removeAction }: {
-  kind: string; targetId: string; docs: Doc[]; canEdit: boolean; addLabel: string; label: string;
+export function DocStrip({
+  kind,
+  targetId,
+  docs,
+  canEdit,
+  addLabel,
+  label,
+  hrefBase,
+  addAction,
+  removeAction,
+}: {
+  kind: string;
+  targetId: string;
+  docs: Doc[];
+  canEdit: boolean;
+  addLabel: string;
+  label: string;
   /** Adresse qui sert un document : `${hrefBase}/${id}`. */
   hrefBase: string;
-  addAction: (p: FormState, f: FormData) => Promise<FormState>; removeAction: (p: FormState, f: FormData) => Promise<FormState>;
+  addAction: (p: FormState, f: FormData) => Promise<FormState>;
+  removeAction: (p: FormState, f: FormData) => Promise<FormState>;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -33,13 +49,19 @@ export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefB
   const send = async (files: FileList | null) => {
     const list = Array.from(files ?? []);
     if (!list.length) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     for (const f of list) {
       const { blob, name } = await prepare(f);
       const fd = new FormData();
-      fd.set("kind", kind); fd.set("targetId", targetId); fd.append("doc", blob, name);
+      fd.set("kind", kind);
+      fd.set("targetId", targetId);
+      fd.append("doc", blob, name);
       const res = await addAction(idle, fd);
-      if (res.status === "error") { setError(`${f.name} : ${res.message}`); break; }
+      if (res.status === "error") {
+        setError(`${f.name} : ${res.message}`);
+        break;
+      }
     }
     if (input.current) input.current.value = "";
     setBusy(false);
@@ -51,28 +73,67 @@ export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefB
         {docs.map((d, i) => (
           <li key={d.id} className="relative">
             <a href={`${hrefBase}/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
-              {d.mime === "application/pdf"
-                ? <span className="grid h-16 w-16 place-items-center rounded-btn border border-border bg-surface-2 text-xs font-semibold text-danger">PDF</span>
-                : <Img src={`${hrefBase}/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-btn border border-border object-cover" />}
+              {d.mime === "application/pdf" ? (
+                <span className="grid h-16 w-16 place-items-center rounded-btn border border-border bg-surface-2 text-xs font-semibold text-danger">
+                  PDF
+                </span>
+              ) : (
+                <Img
+                  src={`${hrefBase}/${d.id}`}
+                  alt={`${label} ${i + 1}`}
+                  loading="lazy"
+                  className="h-16 w-16 rounded-btn border border-border object-cover"
+                />
+              )}
             </a>
             {canEdit && (
-              <form action={remove} onSubmit={(e) => confirmSubmit(e, "Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")}>
+              <form
+                action={remove}
+                onSubmit={(e) =>
+                  confirmSubmit(e, "Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")
+                }
+              >
                 <input type="hidden" name="id" value={d.id} />
-                <button type="submit" disabled={removing} aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50">×</button>
+                <button
+                  type="submit"
+                  disabled={removing}
+                  aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`}
+                  className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50"
+                >
+                  ×
+                </button>
               </form>
             )}
           </li>
         ))}
         {canEdit && (
           <li>
-            <input ref={input} id={`doc-${kind}-${targetId}`} type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
-            <label htmlFor={`doc-${kind}-${targetId}`} className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation">
-              <span className="text-xl leading-none" aria-hidden>＋</span>{busy ? "Envoi…" : addLabel}
+            <input
+              ref={input}
+              id={`doc-${kind}-${targetId}`}
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              className="sr-only"
+              onChange={(e) => void send(e.target.files)}
+            />
+            <label
+              htmlFor={`doc-${kind}-${targetId}`}
+              className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation"
+            >
+              <span className="text-xl leading-none" aria-hidden>
+                ＋
+              </span>
+              {busy ? "Envoi…" : addLabel}
             </label>
           </li>
         )}
       </ul>
-      {(error || r.status === "error") && <p role="alert" className="mt-1 text-xs text-danger">{error ?? r.message}</p>}
+      {(error || r.status === "error") && (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {error ?? r.message}
+        </p>
+      )}
     </div>
   );
 }

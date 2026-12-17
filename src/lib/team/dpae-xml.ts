@@ -14,25 +14,50 @@
 /** Données d'une DPAE, déjà structurées (aucune valeur inventée : un champ absent reste null et bloque). */
 export interface DpaeXmlInput {
   employer: {
-    siret: string | null; legalName: string; apeCode: string | null; urssafCode: string | null;
-    street: string | null; postalCode: string | null; city: string | null; phone?: string | null;
+    siret: string | null;
+    legalName: string;
+    apeCode: string | null;
+    urssafCode: string | null;
+    street: string | null;
+    postalCode: string | null;
+    city: string | null;
+    phone?: string | null;
   };
   employee: {
-    birthName: string; usualName: string | null; firstName: string; gender: string | null; nir: string | null;
-    birthDate: string | null; birthPlace: string | null; birthDepartment: string | null;
+    birthName: string;
+    usualName: string | null;
+    firstName: string;
+    gender: string | null;
+    nir: string | null;
+    birthDate: string | null;
+    birthPlace: string | null;
+    birthDepartment: string | null;
   };
   contract: {
-    nature: "CDI" | "CDD"; startDate: string; hireTime: string | null; endDate: string | null;
-    healthServiceCode: string | null; trialDays: number | null;
+    nature: "CDI" | "CDD";
+    startDate: string;
+    hireTime: string | null;
+    endDate: string | null;
+    healthServiceCode: string | null;
+    trialDays: number | null;
   };
 }
 
-export interface DpaeAnomaly { code: string; field: string; message: string }
+export interface DpaeAnomaly {
+  code: string;
+  field: string;
+  message: string;
+}
 
 /** Majuscules sans accents, caractères hors liste remplacés par une espace, espaces réduites. */
 export function urssafText(v: string | null | undefined, allowed: RegExp): string {
   const s = (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[Œœ]/g, "OE").replace(/[Ææ]/g, "AE").toUpperCase();
-  return s.split("").map((ch) => (allowed.test(ch) ? ch : " ")).join("").replace(/\s+/g, " ").trim();
+  return s
+    .split("")
+    .map((ch) => (allowed.test(ch) ? ch : " "))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 const NAME_CHARS = /[A-Z' .&-]/; // nom et prénom du salarié (codes 31, 32)
 const PLACE_CHARS = /[A-Z0-9 .'-]/; // lieu de naissance (code 34)
@@ -51,7 +76,8 @@ export function nirKeyValid(id: string, key: string): boolean {
   return Number(97n - (n % 97n)) === Number(key);
 }
 
-const isDate = (d: string | null) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
+const isDate = (d: string | null) =>
+  !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
 const addYears = (d: string, y: number) => `${Number(d.slice(0, 4)) + y}${d.slice(4)}`;
 
 /** Contrôles de norme de l'URSSAF appliqués avant l'envoi, avec le code d'erreur que renverrait l'URSSAF. */
@@ -59,17 +85,25 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   const a: DpaeAnomaly[] = [];
   const add = (code: string, field: string, message: string) => a.push({ code, field, message });
   const { employer: em, employee: p, contract: c } = x;
-  if (!em.siret || !/^\d{14}$/.test(em.siret)) add("01", "siret", "SIRET de l'établissement absent ou invalide (14 chiffres).");
-  if (!em.urssafCode || !/^[0-9A-Z]{3}$/.test(em.urssafCode)) add("02", "urssafCode", "Code URSSAF de l'établissement absent (3 caractères, sur un accusé de DPAE ou la liste de l'URSSAF).");
+  if (!em.siret || !/^\d{14}$/.test(em.siret))
+    add("01", "siret", "SIRET de l'établissement absent ou invalide (14 chiffres).");
+  if (!em.urssafCode || !/^[0-9A-Z]{3}$/.test(em.urssafCode))
+    add(
+      "02",
+      "urssafCode",
+      "Code URSSAF de l'établissement absent (3 caractères, sur un accusé de DPAE ou la liste de l'URSSAF).",
+    );
   const ape = (em.apeCode ?? "").replace(/[.\s]/g, "").toUpperCase();
   if (!/^\d{4}[A-Z]?$/.test(ape)) add("03", "apeCode", "Code APE (NAF) absent ou invalide.");
   if (!urssafText(em.legalName, ORG_CHARS)) add("05", "legalName", "Raison sociale absente.");
   if (!urssafText(em.street, ORG_CHARS)) add("06", "street", "Adresse de l'établissement absente.");
-  if (!em.postalCode || !/^\d{5}$/.test(em.postalCode) || em.postalCode === "00000") add("07", "postalCode", "Code postal de l'établissement invalide (5 chiffres).");
+  if (!em.postalCode || !/^\d{5}$/.test(em.postalCode) || em.postalCode === "00000")
+    add("07", "postalCode", "Code postal de l'établissement invalide (5 chiffres).");
   if (!urssafText(em.city, ORG_CHARS)) add("08", "city", "Commune de l'établissement absente.");
   if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", "Nom de naissance du salarié absent.");
   if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", "Prénom du salarié absent.");
-  if (!isDate(p.birthDate) || p.birthDate! >= today) add("33", "birthDate", "Date de naissance du salarié absente ou invalide.");
+  if (!isDate(p.birthDate) || p.birthDate! >= today)
+    add("33", "birthDate", "Date de naissance du salarié absente ou invalide.");
   if (!urssafText(p.birthPlace, PLACE_CHARS)) add("34", "birthPlace", "Commune de naissance du salarié absente.");
   if (p.gender !== "F" && p.gender !== "M") add("43", "gender", "Sexe du salarié absent (femme ou homme).");
   if (p.nir) {
@@ -77,21 +111,37 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
     if (!n) add("38", "nir", "Numéro de sécurité sociale invalide (13 ou 15 caractères).");
     else {
       if (n.key && !nirKeyValid(n.id, n.key)) add("38", "nir", "Clé du numéro de sécurité sociale invalide.");
-      if ((p.gender === "M" && n.id[0] !== "1") || (p.gender === "F" && n.id[0] !== "2")) add("38", "nir", "Le numéro de sécurité sociale ne correspond pas au sexe.");
-      if (isDate(p.birthDate) && n.id.slice(1, 5) !== `${p.birthDate!.slice(2, 4)}${p.birthDate!.slice(5, 7)}` && !/^\d\d(2\d|3\d|4[0-2]|99)$/.test(n.id.slice(1, 5)))
+      if ((p.gender === "M" && n.id[0] !== "1") || (p.gender === "F" && n.id[0] !== "2"))
+        add("38", "nir", "Le numéro de sécurité sociale ne correspond pas au sexe.");
+      if (
+        isDate(p.birthDate) &&
+        n.id.slice(1, 5) !== `${p.birthDate!.slice(2, 4)}${p.birthDate!.slice(5, 7)}` &&
+        !/^\d\d(2\d|3\d|4[0-2]|99)$/.test(n.id.slice(1, 5))
+      )
         add("38", "nir", "Le numéro de sécurité sociale ne correspond pas à la date de naissance.");
     }
   }
-  if (!p.birthDepartment || !/^(0[1-9]|[1-8]\d|9[0-5]|2[AB]|97\d?|98\d?|99)$/.test(p.birthDepartment)) add("47", "birthDepartment", "Département de naissance absent (99 si né à l'étranger).");
-  if (!isDate(c.startDate) || c.startDate < addYears(today, -1) || c.startDate > addYears(today, 1)) add("35", "startDate", "Date d'embauche invalide (ni plus d'un an dans le passé, ni plus d'un an dans le futur).");
-  if (!c.hireTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.hireTime)) add("35", "hireTime", "Heure d'embauche absente (HH:MM).");
-  if (c.nature === "CDD" && (!isDate(c.endDate) || c.endDate! < c.startDate)) add("46", "endDate", "Date de fin du CDD absente ou antérieure à l'embauche.");
-  if (!c.healthServiceCode || !/^\d{3}$/.test(c.healthServiceCode)) add("50", "healthServiceCode", "Code du service de santé au travail absent (3 chiffres, liste de l'URSSAF ou ancien accusé de DPAE).");
-  if (c.trialDays !== null && (c.trialDays < 0 || c.trialDays > 999)) add("99", "trialDays", "Période d'essai hors limites (999 jours au plus).");
+  if (!p.birthDepartment || !/^(0[1-9]|[1-8]\d|9[0-5]|2[AB]|97\d?|98\d?|99)$/.test(p.birthDepartment))
+    add("47", "birthDepartment", "Département de naissance absent (99 si né à l'étranger).");
+  if (!isDate(c.startDate) || c.startDate < addYears(today, -1) || c.startDate > addYears(today, 1))
+    add("35", "startDate", "Date d'embauche invalide (ni plus d'un an dans le passé, ni plus d'un an dans le futur).");
+  if (!c.hireTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.hireTime))
+    add("35", "hireTime", "Heure d'embauche absente (HH:MM).");
+  if (c.nature === "CDD" && (!isDate(c.endDate) || c.endDate! < c.startDate))
+    add("46", "endDate", "Date de fin du CDD absente ou antérieure à l'embauche.");
+  if (!c.healthServiceCode || !/^\d{3}$/.test(c.healthServiceCode))
+    add(
+      "50",
+      "healthServiceCode",
+      "Code du service de santé au travail absent (3 chiffres, liste de l'URSSAF ou ancien accusé de DPAE).",
+    );
+  if (c.trialDays !== null && (c.trialDays < 0 || c.trialDays > 999))
+    add("99", "trialDays", "Période d'essai hors limites (999 jours au plus).");
   return a;
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const tag = (name: string, v: string) => `<${name}>${esc(v)}</${name}>`;
 
 /**
@@ -107,7 +157,9 @@ export function buildDpaeXml(x: DpaeXmlInput, opts: { test: boolean; today: stri
   const usual = urssafText(p.usualName, NAME_CHARS).slice(0, 32).trim();
   const firstNames = urssafText(p.firstName, NAME_CHARS).split(" ").filter(Boolean);
   // Deux prénoms au plus, 16 caractères chacun (schéma) ; un prénom composé avec trait d'union reste entier.
-  const christian = [firstNames[0], firstNames.slice(1).join(" ")].filter((s): s is string => !!s).map((s) => s.slice(0, 16).trim());
+  const christian = [firstNames[0], firstNames.slice(1).join(" ")]
+    .filter((s): s is string => !!s)
+    .map((s) => s.slice(0, 16).trim());
   const nir = splitNir(p.nir);
   // Le téléphone est stocké au format international (+33…, v0.461) : la DPAE attend 10 chiffres nationaux.
   const phone = (em.phone ?? "").replace(/^\s*\+33/, "0").replace(/\D/g, "");
@@ -128,7 +180,15 @@ export function buildDpaeXml(x: DpaeXmlInput, opts: { test: boolean; today: stri
     tag("rxpadr:FR_PostalAddress.Town.Text", org(em.city, 24)),
     tag("rxpadr:FR_PostalAddress.Postal.Code", em.postalCode!),
     `</FR_EmployerAddress>`,
-    ...(phone.length === 10 ? [`<FR_EmployerContact>`, `<FR_PhoneNumber>`, tag("rxphadr:FR_PhoneAddress.PhoneNumber.Text", phone), `</FR_PhoneNumber>`, `</FR_EmployerContact>`] : []),
+    ...(phone.length === 10
+      ? [
+          `<FR_EmployerContact>`,
+          `<FR_PhoneNumber>`,
+          tag("rxphadr:FR_PhoneAddress.PhoneNumber.Text", phone),
+          `</FR_PhoneNumber>`,
+          `</FR_EmployerContact>`,
+        ]
+      : []),
     `</FR_Employer>`,
     `<FR_EmployeeGroup>`,
     `<FR_Employee>`,
@@ -137,7 +197,14 @@ export function buildDpaeXml(x: DpaeXmlInput, opts: { test: boolean; today: stri
     ...(usual && usual !== birthName ? [tag("rxpers:FR_PersonIdentity.UsualName.Text", usual)] : []),
     ...christian.map((n) => tag("rxpers:FR_PersonIdentity.ChristianName.Text", n)),
     tag("rxpers:FR_PersonIdentity.Sex.Code", p.gender === "M" ? "1" : "2"),
-    ...(nir ? [`<rxpers:FR_NNI>`, tag("rxpers:FR_NNI.NIR.Identifier", nir.id), ...(nir.key ? [tag("rxpers:FR_NNI.NIRKey.Text", nir.key)] : []), `</rxpers:FR_NNI>`] : []),
+    ...(nir
+      ? [
+          `<rxpers:FR_NNI>`,
+          tag("rxpers:FR_NNI.NIR.Identifier", nir.id),
+          ...(nir.key ? [tag("rxpers:FR_NNI.NIRKey.Text", nir.key)] : []),
+          `</rxpers:FR_NNI>`,
+        ]
+      : []),
     `<rxpers:FR_Birth>`,
     tag("rxpers:FR_Birth.Date", p.birthDate!),
     tag("rxpers:FR_Birth.Town.Text", urssafText(p.birthPlace, PLACE_CHARS).slice(0, 32).trim()),

@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createExpense } from "@/lib/services/expenses";
-import { disconnectPennylane, savePennylaneToken } from "@/lib/services/pennylane";
-import { getOperatingResult } from "@/lib/services/reporting";
-import { PennylaneCategoryError, pennylaneCategoriesOverview, setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/pennylane-categories";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import {
+  PennylaneCategoryError,
+  pennylaneCategoriesOverview,
+  setPennylaneCategorySpread,
+  setPennylaneCategoryTarget,
+} from "@/lib/services/finance/pennylane-categories";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -16,7 +21,11 @@ let est: string;
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 // Une facture hors achats est étalée sur son mois civil : la fenêtre va jusqu'à la fin du mois en cours pour compter
 // en entier la facture boissons du jeu simulé (datée de J-5), même quand J-5 tombe dans le mois en cours (échec du 06/12/2026).
-const monthEnd = (d: string) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`, -1); };
+const monthEnd = (d: string) => {
+  const y = Number(d.slice(0, 4)),
+    m = Number(d.slice(5, 7));
+  return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`, -1);
+};
 const window = { from: addDays(today, -60), to: monthEnd(today) };
 
 beforeAll(async () => {
@@ -28,18 +37,31 @@ beforeAll(async () => {
   const r = await savePennylaneToken(A.ctx, est, "pl_mock_0123456789abcdefCATS");
   expect(r.ok).toBe(true);
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
   it("catégories lues par facture, rangées automatiquement, « Non catégorisé » signalé", async () => {
-    const recs = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est));
+    const recs = await db
+      .select()
+      .from(schema.pennylaneRecords)
+      .where(eq(schema.pennylaneRecords.establishmentId, est));
     // Facture archivée (PL-F-004) : ni lue ni comptée (audit Finance F-19).
-    expect(recs.filter((x) => x.kind === "supplier_invoice" && !(x.raw as { archived_at?: string | null }).archived_at).every((x) => Array.isArray(x.categories))).toBe(true);
+    expect(
+      recs
+        .filter((x) => x.kind === "supplier_invoice" && !(x.raw as { archived_at?: string | null }).archived_at)
+        .every((x) => Array.isArray(x.categories)),
+    ).toBe(true);
     const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
     const by = Object.fromEntries(o.rows.map((x) => [x.label, [x.target, x.origin, x.invoicesHt]]));
-    expect(by).toEqual({ "Non catégorisé": [null, "none", "300.00"], Food: ["food", "auto", "1110.05"], Beverage: ["beverage", "auto", "265.33"],
+    expect(by).toEqual({
+      "Non catégorisé": [null, "none", "300.00"],
+      Food: ["food", "auto", "1110.05"],
+      Beverage: ["beverage", "auto", "265.33"],
       // Catégorie vue seulement sur une transaction (prélèvement URSSAF du transport simulé, v0.144) : aucune facture.
-      "Charges sociales": ["payroll", "auto", "0.00"] });
+      "Charges sociales": ["payroll", "auto", "0.00"],
+    });
     expect(o.unsorted).toHaveLength(1);
     expect(o.unsortedHt).toBe("300.00");
   });
@@ -59,15 +81,28 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "auto" });
     r = await getOperatingResult(A.ctx, [est], window);
     expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
-    await expect(setPennylaneCategoryTarget(A.ctx, { label: "Non catégorisé", target: "food" })).rejects.toBeInstanceOf(PennylaneCategoryError);
-    await expect(setPennylaneCategoryTarget({ ...A.ctx, role: "manager" }, { label: "Food", target: "other" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setPennylaneCategoryTarget(A.ctx, { label: "Non catégorisé", target: "food" })).rejects.toBeInstanceOf(
+      PennylaneCategoryError,
+    );
+    await expect(
+      setPennylaneCategoryTarget({ ...A.ctx, role: "manager" }, { label: "Food", target: "other" }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(pennylaneCategoriesOverview(B.ctx, [est], today)).rejects.toThrow();
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.category.map"));
     expect(audit).toHaveLength(2);
   });
 
   it("une charge saisie du même poste est remplacée par Pennylane (conservée)", async () => {
-    await createExpense(A.ctx, { establishmentId: est, category: "beverage", label: "Boissons estimées", periodStart: window.from, periodEnd: today, amountHt: "999", vatRate: "20", dataStatus: "estimated" });
+    await createExpense(A.ctx, {
+      establishmentId: est,
+      category: "beverage",
+      label: "Boissons estimées",
+      periodStart: window.from,
+      periodEnd: today,
+      amountHt: "999",
+      vatRate: "20",
+      dataStatus: "estimated",
+    });
     const r = await getOperatingResult(A.ctx, [est], window);
     expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
     expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) saisie\(s\) remplacée\(s\)/);
@@ -75,11 +110,23 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
 
   it("étalement d'une catégorie : valeurs permises, droits, audit avec ancienne et nouvelle valeur", async () => {
     await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 3 });
-    await expect(setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 5 })).rejects.toBeInstanceOf(PennylaneCategoryError);
-    await expect(setPennylaneCategorySpread({ ...A.ctx, role: "manager" }, { label: "Loyers", months: 12 })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 5 })).rejects.toBeInstanceOf(
+      PennylaneCategoryError,
+    );
+    await expect(
+      setPennylaneCategorySpread({ ...A.ctx, role: "manager" }, { label: "Loyers", months: 12 }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
     await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 1 });
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.category.spread"));
-    expect(audit.map((a) => [(a.before as { months: number }).months, (a.after as { months: number }).months])).toEqual([[1, 3], [3, 1]]);
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "pennylane.category.spread"));
+    expect(audit.map((a) => [(a.before as { months: number }).months, (a.after as { months: number }).months])).toEqual(
+      [
+        [1, 3],
+        [3, 1],
+      ],
+    );
     expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
   });
 
@@ -91,7 +138,12 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
     const [d] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.disconnect"));
     expect((d!.after as { spreadsDeleted: unknown }).spreadsDeleted).toEqual([{ categoryKey: "loyers", months: 3 }]);
-    expect(await db.select().from(schema.pennylaneCategoryMappings).where(eq(schema.pennylaneCategoryMappings.organizationId, A.ctx.organizationId))).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(schema.pennylaneCategoryMappings)
+        .where(eq(schema.pennylaneCategoryMappings.organizationId, A.ctx.organizationId)),
+    ).toHaveLength(0);
     const r = await getOperatingResult(A.ctx, [est], window);
     // Plus de pièces Pennylane : la charge saisie reprend sa place (secours).
     expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("999.00");

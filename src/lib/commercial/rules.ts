@@ -17,21 +17,35 @@ export const OPEN_STAGES: LeadStage[] = ["nouveau", "contacte", "devis", "negoci
 export const stageLabel = (c: string) => LEAD_STAGES.find((s) => s.code === c)?.label ?? c;
 
 export const LEAD_SOURCES = [
-  { code: "telephone", label: "Téléphone" }, { code: "email", label: "E-mail" }, { code: "site", label: "Site internet" },
-  { code: "sur_place", label: "Sur place" }, { code: "recommandation", label: "Recommandation" }, { code: "plateforme", label: "Plateforme (événementiel)" },
-  { code: "reseaux", label: "Réseaux sociaux" }, { code: "autre", label: "Autre" },
+  { code: "telephone", label: "Téléphone" },
+  { code: "email", label: "E-mail" },
+  { code: "site", label: "Site internet" },
+  { code: "sur_place", label: "Sur place" },
+  { code: "recommandation", label: "Recommandation" },
+  { code: "plateforme", label: "Plateforme (événementiel)" },
+  { code: "reseaux", label: "Réseaux sociaux" },
+  { code: "autre", label: "Autre" },
 ] as const;
 export const sourceLabel = (c: string | null) => LEAD_SOURCES.find((s) => s.code === c)?.label ?? "Non renseignée";
 
 export const LOST_REASONS = [
-  { code: "prix", label: "Prix" }, { code: "date", label: "Date indisponible" }, { code: "capacite", label: "Capacité insuffisante" },
-  { code: "sans_reponse", label: "Plus de réponse du client" }, { code: "concurrent", label: "Choix d'un autre lieu" }, { code: "annule", label: "Événement annulé" }, { code: "autre", label: "Autre" },
+  { code: "prix", label: "Prix" },
+  { code: "date", label: "Date indisponible" },
+  { code: "capacite", label: "Capacité insuffisante" },
+  { code: "sans_reponse", label: "Plus de réponse du client" },
+  { code: "concurrent", label: "Choix d'un autre lieu" },
+  { code: "annule", label: "Événement annulé" },
+  { code: "autre", label: "Autre" },
 ] as const;
 export const lostReasonLabel = (c: string | null) => LOST_REASONS.find((s) => s.code === c)?.label ?? "Non précisé";
 
 export const ACTIVITY_KINDS = [
-  { code: "note", label: "Note" }, { code: "appel", label: "Appel" }, { code: "email", label: "E-mail" },
-  { code: "rendez_vous", label: "Rendez-vous / visite" }, { code: "etape", label: "Étape" }, { code: "devis", label: "Devis" },
+  { code: "note", label: "Note" },
+  { code: "appel", label: "Appel" },
+  { code: "email", label: "E-mail" },
+  { code: "rendez_vous", label: "Rendez-vous / visite" },
+  { code: "etape", label: "Étape" },
+  { code: "devis", label: "Devis" },
 ] as const;
 export const activityLabel = (c: string) => ACTIVITY_KINDS.find((s) => s.code === c)?.label ?? c;
 
@@ -54,7 +68,12 @@ export function stageAfterQuote(stage: string, event: "sent" | "accepted" | "ref
   return null;
 }
 
-export type LeadForStats = { stage: string; closedAt: Date | null; quotes: { status: string; totalTtc: string }[]; budgetTtc: string | null };
+export type LeadForStats = {
+  stage: string;
+  closedAt: Date | null;
+  quotes: { status: string; totalTtc: string }[];
+  budgetTtc: string | null;
+};
 
 /**
  * Indicateurs : taux de transformation (gagnés / clôturés), chiffre signé (devis acceptés, TTC),
@@ -66,7 +85,8 @@ export function pipelineStats(leads: LeadForStats[]) {
   const closed = won.length + lost.length;
   let wonTtc = Money.zero();
   for (const l of won) for (const q of l.quotes) if (q.status === "accepte") wonTtc = wonTtc.add(Money.of(q.totalTtc));
-  let openQuoted = Money.zero(), openBudget = Money.zero();
+  let openQuoted = Money.zero(),
+    openBudget = Money.zero();
   let openCount = 0;
   for (const l of leads.filter((x) => OPEN_STAGES.includes(x.stage as LeadStage))) {
     openCount++;
@@ -75,8 +95,12 @@ export function pipelineStats(leads: LeadForStats[]) {
     else if (l.budgetTtc) openBudget = openBudget.add(Money.of(l.budgetTtc));
   }
   return {
-    openCount, wonCount: won.length, lostCount: lost.length,
+    openCount,
+    wonCount: won.length,
+    lostCount: lost.length,
     conversionPct: closed ? Math.round((won.length / closed) * 100) : null,
-    wonTtc: wonTtc.toFixed(), openQuotedTtc: openQuoted.toFixed(), openBudgetTtc: openBudget.toFixed(),
+    wonTtc: wonTtc.toFixed(),
+    openQuotedTtc: openQuoted.toFixed(),
+    openBudgetTtc: openBudget.toFixed(),
   };
 }

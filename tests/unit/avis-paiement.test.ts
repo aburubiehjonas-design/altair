@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { buildNoticeMail, matchBankPayments, matchSupplier, normalizeName } from "@/lib/services/supplier-payment-notices";
+import {
+  buildNoticeMail,
+  matchBankPayments,
+  matchSupplier,
+  normalizeName,
+} from "@/lib/services/purchasing/supplier-payment-notices";
 
 describe("Avis de paiement : fonctions pures", () => {
   it("nom comparable sans accents ni forme juridique", () => {
@@ -27,7 +32,11 @@ describe("Avis de paiement : fonctions pures", () => {
   });
 
   it("e-mail lisible, données manquantes jamais inventées", () => {
-    const m = buildNoticeMail({ sender: "Le Resto", supplier: "Metro", lines: [{ number: null, date: null, amountTtc: null, paidOn: "2026-12-15", viaBank: false }] });
+    const m = buildNoticeMail({
+      sender: "Le Resto",
+      supplier: "Metro",
+      lines: [{ number: null, date: null, amountTtc: null, paidOn: "2026-12-15", viaBank: false }],
+    });
     expect(m.subject).toBe("Paiement de votre facture : Le Resto");
     expect(m.text).toContain("• Facture, réglée le 15/12/2026");
     expect(m.text).not.toContain("0,00");

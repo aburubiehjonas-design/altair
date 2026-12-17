@@ -8,33 +8,87 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { ClubReader, ClubReadResult } from "@/lib/integrations/club-groupes";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { applyClubGroups, connectClub, disconnectClub, getClubConnection, getGroupBooking, groupCoversForPlanning, listGroupBookings, runClubSyncs, syncClub } from "@/lib/services/group-bookings";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  applyClubGroups,
+  connectClub,
+  disconnectClub,
+  getClubConnection,
+  getGroupBooking,
+  groupCoversForPlanning,
+  listGroupBookings,
+  runClubSyncs,
+  syncClub,
+} from "@/lib/services/marketing/group-bookings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
 let page: ClubReadResult;
-const reader: ClubReader = { read: async (c) => { if (c.password !== "secret-du-club") throw new Error("mauvais identifiant"); return structuredClone(page); } };
-const g1 = { externalRef: "EX-1", day: "2027-01-19", time: "12:00", service: "dejeuner" as const, state: "confirmee" as const, toValidate: true, pax: 37, freePax: 1,
-  agency: "Voyages Exemple", groupName: "Groupe Bêta", menu: "Entrée · Plat · Dessert", pricePerPax: "30.00", totalTtc: "1080.00" };
-const g2 = { externalRef: "EX-2", day: "2027-01-21", time: "19:30", service: "diner" as const, state: "option" as const, pax: 20, agency: "Cars Fictifs" };
+const reader: ClubReader = {
+  read: async (c) => {
+    if (c.password !== "secret-du-club") throw new Error("mauvais identifiant");
+    return structuredClone(page);
+  },
+};
+const g1 = {
+  externalRef: "EX-1",
+  day: "2027-01-19",
+  time: "12:00",
+  service: "dejeuner" as const,
+  state: "confirmee" as const,
+  toValidate: true,
+  pax: 37,
+  freePax: 1,
+  agency: "Voyages Exemple",
+  groupName: "Groupe Bêta",
+  menu: "Entrée · Plat · Dessert",
+  pricePerPax: "30.00",
+  totalTtc: "1080.00",
+};
+const g2 = {
+  externalRef: "EX-2",
+  day: "2027-01-21",
+  time: "19:30",
+  service: "diner" as const,
+  state: "option" as const,
+  pax: 20,
+  agency: "Cars Fictifs",
+};
 
 beforeAll(async () => {
-  vi.stubGlobal("fetch", () => { throw new Error("Appel réseau réel interdit dans les tests"); });
+  vi.stubGlobal("fetch", () => {
+    throw new Error("Appel réseau réel interdit dans les tests");
+  });
   await resetTestDatabase();
   A = await makeTenant("Groupes");
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Groupes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
-  page = { groups: [g1, g2], pdfs: [{ externalRef: "EX-1", name: "fiche.pdf", bytes: new TextEncoder().encode("%PDF-1.4 exemple") }] };
+  page = {
+    groups: [g1, g2],
+    pdfs: [{ externalRef: "EX-1", name: "fiche.pdf", bytes: new TextEncoder().encode("%PDF-1.4 exemple") }],
+  };
 });
-afterAll(async () => { vi.unstubAllGlobals(); await pool.end(); });
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await pool.end();
+});
 
 describe("compte du Club", () => {
   it("relie le compte, chiffre l'identifiant et lit les groupes", async () => {
-    const s = await connectClub(A.ctx, est, { login: "resto", password: "secret-du-club" }, new Date("2026-12-15T10:00:00Z"), db, reader);
+    const s = await connectClub(
+      A.ctx,
+      est,
+      { login: "resto", password: "secret-du-club" },
+      new Date("2026-12-15T10:00:00Z"),
+      db,
+      reader,
+    );
     expect(s).toMatchObject({ created: 2, updated: 0, cancelled: 0 });
-    const [c] = await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.provider, "club_groupes"));
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.provider, "club_groupes"));
     expect(c!.secretEnc).toBeTruthy();
     expect(c!.secretEnc).not.toContain("secret-du-club");
     expect(JSON.stringify(c!.publicConfig)).not.toContain("resto");
@@ -70,7 +124,11 @@ describe("compte du Club", () => {
     cov = await groupCoversForPlanning(A.ctx, est, "2027-01-18", "2027-01-24");
     expect(cov.byDay.get("2027-01-21")).toEqual({ midi: 0, soir: 20, groups: 1 });
     const [row] = await db.select().from(schema.groupBookings).where(eq(schema.groupBookings.externalRef, "EX-2"));
-    expect((await getGroupBooking(A.ctx, row!.id)).changes.map((c) => c.kind)).toEqual(["reprise", "annulation", "creation"]);
+    expect((await getGroupBooking(A.ctx, row!.id)).changes.map((c) => c.kind)).toEqual([
+      "reprise",
+      "annulation",
+      "creation",
+    ]);
   });
 
   it("le planificateur relit au plus toutes les 15 minutes", async () => {
@@ -81,8 +139,14 @@ describe("compte du Club", () => {
   });
 
   it("un échec de lecture est affiché sans jamais montrer le mot de passe", async () => {
-    const bad: ClubReader = { read: async () => { throw new Error("secret-du-club refusé"); } };
-    await expect(syncClub(A.ctx, est, new Date("2026-12-15T12:00:00Z"), db, bad)).rejects.toThrow("Lecture du site du Club impossible");
+    const bad: ClubReader = {
+      read: async () => {
+        throw new Error("secret-du-club refusé");
+      },
+    };
+    await expect(syncClub(A.ctx, est, new Date("2026-12-15T12:00:00Z"), db, bad)).rejects.toThrow(
+      "Lecture du site du Club impossible",
+    );
     const conn = await getClubConnection(A.ctx, est);
     expect(conn.lastError).not.toContain("secret");
   });
@@ -92,7 +156,10 @@ describe("droits et confidentialité", () => {
   it("les tarifs ne sont donnés qu'avec la gestion des réservations", async () => {
     const own = await listGroupBookings(A.ctx, est, "2026-12-15");
     expect(own.prices).toBe(true);
-    expect(own.items.find((i) => i.externalRef === "EX-1")).toMatchObject({ totalTtc: "1080.00", lastChange: "modification" });
+    expect(own.items.find((i) => i.externalRef === "EX-1")).toMatchObject({
+      totalTtc: "1080.00",
+      lastChange: "modification",
+    });
     expect(own.items.find((i) => i.externalRef === "EX-2")).toMatchObject({ unseen: false, lastChange: "reprise" });
     const viewer = { ...A.ctx, role: "viewer" as const };
     const v = await listGroupBookings(viewer, est, "2026-12-15");
@@ -102,7 +169,9 @@ describe("droits et confidentialité", () => {
     const [row] = await db.select().from(schema.groupBookings).where(eq(schema.groupBookings.externalRef, "EX-1"));
     const d = await getGroupBooking(viewer, row!.id);
     expect(d.group.pricePerPax).toBeNull();
-    await expect(connectClub(viewer, est, { login: "x", password: "y" }, new Date(), db, reader)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      connectClub(viewer, est, { login: "x", password: "y" }, new Date(), db, reader),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it("une autre organisation ne voit rien", async () => {
@@ -119,10 +188,30 @@ describe("droits et confidentialité", () => {
 
   it("arrêter la lecture efface l'identifiant et garde les groupes", async () => {
     await disconnectClub(A.ctx, est);
-    const [c] = await db.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.provider, "club_groupes"), eq(schema.integrationConnections.establishmentId, est)));
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(
+        and(
+          eq(schema.integrationConnections.provider, "club_groupes"),
+          eq(schema.integrationConnections.establishmentId, est),
+        ),
+      );
     expect(c).toMatchObject({ status: "disabled", secretEnc: null });
     expect((await listGroupBookings(A.ctx, est, "2026-12-15")).stats.groups).toBe(2);
-    const audit = await db.select({ a: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
-    expect(audit.map((x) => x.a)).toEqual(expect.arrayContaining(["integration.club_groupes.connect", "group_booking.create", "group_booking.update", "group_booking.cancel", "group_booking.restore", "integration.club_groupes.disconnect"]));
+    const audit = await db
+      .select({ a: schema.auditLog.action })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
+    expect(audit.map((x) => x.a)).toEqual(
+      expect.arrayContaining([
+        "integration.club_groupes.connect",
+        "group_booking.create",
+        "group_booking.update",
+        "group_booking.cancel",
+        "group_booking.restore",
+        "integration.club_groupes.disconnect",
+      ]),
+    );
   });
 });

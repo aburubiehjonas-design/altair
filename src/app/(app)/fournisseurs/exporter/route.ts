@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { logGeneratedDownload } from "@/lib/services/file-downloads";
-import { exportSupplierPackage } from "@/lib/services/supplier-package";
+import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
+import { exportSupplierPackage } from "@/lib/services/purchasing/supplier-package";
 import { requestIp } from "@/lib/web/request-ip";
 import { todayParis } from "@/lib/web/scope";
 
@@ -16,10 +16,22 @@ export async function GET(req: Request) {
   try {
     const { bytes } = await exportSupplierPackage(s.ctx);
     const fileName = `altair-fournisseurs-${todayParis()}.zip`;
-    await logGeneratedDownload(s.ctx, { permission: "purchases.manage", source: "data_export", fileName, disposition: "attachment", bytes, ip: requestIp(req) });
-    return new Response(Buffer.from(bytes), { headers: {
-      "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-    } });
+    await logGeneratedDownload(s.ctx, {
+      permission: "purchases.manage",
+      source: "data_export",
+      fileName,
+      disposition: "attachment",
+      bytes,
+      ip: requestIp(req),
+    });
+    return new Response(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     throw e;

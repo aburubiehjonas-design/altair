@@ -38,7 +38,7 @@ export const STORE_COMMON_PATHS: readonly string[] = data.common;
 /** Application des stores qui fait la requête (d'après le user-agent), sinon null. */
 export function storeAppFromUserAgent(ua: string | null | undefined): StoreAppDef | null {
   const m = /\bAltairApp\/([a-z-]+)/.exec(ua ?? "");
-  return m ? STORE_APPS.find((a) => a.code === m[1]) ?? null : null;
+  return m ? (STORE_APPS.find((a) => a.code === m[1]) ?? null) : null;
 }
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
@@ -67,11 +67,17 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
  * de la connexion par compte, d'appairer l'appareil partagé du restaurant avec un QR code ou un code (sans compte personnel).
  * PLANNING et MARKETING restent sur le compte du salarié. Renvoie le type d'appareil accepté par l'application, sinon null.
  */
-export function storeAppPairingMode(app: Pick<StoreAppDef, "code"> | null | undefined): "pointeuse" | "haccp" | "achats" | null {
+export function storeAppPairingMode(
+  app: Pick<StoreAppDef, "code"> | null | undefined,
+): "pointeuse" | "haccp" | "achats" | null {
   switch (app?.code) {
-    case "pointeuse": return "pointeuse";
-    case "haccp": return "haccp";
-    case "commande": return "achats";
-    default: return null;
+    case "pointeuse":
+      return "pointeuse";
+    case "haccp":
+      return "haccp";
+    case "commande":
+      return "achats";
+    default:
+      return null;
   }
 }

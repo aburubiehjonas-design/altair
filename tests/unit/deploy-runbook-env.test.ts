@@ -8,7 +8,16 @@ const appBlock = compose.slice(compose.indexOf("\n  app:"), compose.indexOf("\n 
 const dbBlock = compose.slice(compose.indexOf("\n  db:"), compose.indexOf("\n  migrate:"));
 
 describe("déploiement : variables d'exploitation transmises à l'application", () => {
-  it.each(["ALTAIR_RLS", "ALTAIR_SCHEDULER", "ALTAIR_HEARTBEAT_URL", "ALTAIR_MAIL_TRANSPORT", "ALTAIR_PUSH_TRANSPORT", "ALTAIR_CONTEXT_SYNC", "ALTAIR_RAPPELCONSO", "ALTAIR_DB_STATEMENT_TIMEOUT_MS"])("%s", (name) => {
+  it.each([
+    "ALTAIR_RLS",
+    "ALTAIR_SCHEDULER",
+    "ALTAIR_HEARTBEAT_URL",
+    "ALTAIR_MAIL_TRANSPORT",
+    "ALTAIR_PUSH_TRANSPORT",
+    "ALTAIR_CONTEXT_SYNC",
+    "ALTAIR_RAPPELCONSO",
+    "ALTAIR_DB_STATEMENT_TIMEOUT_MS",
+  ])("%s", (name) => {
     expect(appBlock).toMatch(new RegExp(`\\n\\s+${name}: \\$\\{${name}:-`));
   });
 
@@ -18,14 +27,28 @@ describe("déploiement : variables d'exploitation transmises à l'application", 
   });
 
   it("PostgreSQL réglé : mémoire, transactions oubliées coupées, requêtes lentes journalisées", () => {
-    for (const k of ["shared_buffers=", "work_mem=", "idle_in_transaction_session_timeout=", "log_min_duration_statement=", "log_parameter_max_length=0", "log_parameter_max_length_on_error=0", "max-size:", "max-file:"]) expect(dbBlock).toContain(k);
+    for (const k of [
+      "shared_buffers=",
+      "work_mem=",
+      "idle_in_transaction_session_timeout=",
+      "log_min_duration_statement=",
+      "log_parameter_max_length=0",
+      "log_parameter_max_length_on_error=0",
+      "max-size:",
+      "max-file:",
+    ])
+      expect(dbBlock).toContain(k);
     expect(dbBlock).toMatch(/shm_size: \d+mb/);
   });
 });
 
 describe("connexions de l'application (TEC-004)", () => {
   it("délai maximal par défaut, réglable, jamais sous une seconde", () => {
-    expect(poolLimits({})).toMatchObject({ statement_timeout: 30_000, idle_in_transaction_session_timeout: 60_000, connectionTimeoutMillis: 15_000 });
+    expect(poolLimits({})).toMatchObject({
+      statement_timeout: 30_000,
+      idle_in_transaction_session_timeout: 60_000,
+      connectionTimeoutMillis: 15_000,
+    });
     expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "45000" }).statement_timeout).toBe(45_000);
     expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "3600000" }).statement_timeout).toBe(120_000);
     expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "0" }).statement_timeout).toBe(30_000);

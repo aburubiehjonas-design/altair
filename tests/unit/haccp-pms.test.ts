@@ -2,21 +2,84 @@ import { describe, expect, it } from "vitest";
 import { buildPms, type PmsInput } from "@/lib/haccp/pms";
 
 const empty: PmsInput = {
-  establishment: { name: "Brasserie Test", company: null, addressLine: null, postalCode: null, city: null, siret: null, apeCode: null },
-  activity: null, profile: null, equipment: [], cleaning: [], checklists: [], coolingMethods: [],
-  shelfLife: { recipes: [], items: [] }, suppliers: [], pest: null, lab: null, records: [{ label: "Relevés de température", total: 0, nonConform: 0 }],
-  corrective: { total: 0, open: 0 }, today: "2026-12-13",
+  establishment: {
+    name: "Brasserie Test",
+    company: null,
+    addressLine: null,
+    postalCode: null,
+    city: null,
+    siret: null,
+    apeCode: null,
+  },
+  activity: null,
+  profile: null,
+  equipment: [],
+  cleaning: [],
+  checklists: [],
+  coolingMethods: [],
+  shelfLife: { recipes: [], items: [] },
+  suppliers: [],
+  pest: null,
+  lab: null,
+  records: [{ label: "Relevés de température", total: 0, nonConform: 0 }],
+  corrective: { total: 0, open: 0 },
+  today: "2026-12-13",
 };
 const full: PmsInput = {
   ...empty,
-  establishment: { name: "Brasserie Test", company: "Test SAS", addressLine: "1 rue de l'Exemple", postalCode: "75001", city: "Paris", siret: "12345678900011", apeCode: "56.10A" },
+  establishment: {
+    name: "Brasserie Test",
+    company: "Test SAS",
+    addressLine: "1 rue de l'Exemple",
+    postalCode: "75001",
+    city: "Paris",
+    siret: "12345678900011",
+    apeCode: "56.10A",
+  },
   activity: { onSite: true, takeaway: false, delivery: null, seatingCapacity: 40 },
-  profile: { responsibleName: "Chef de cuisine", waterSource: "reseau_public", waterNote: null, wasteNote: "Poubelles à pédale, collecte chaque soir." },
-  equipment: [{ name: "Frigo 1", kind: "refrigerateur", location: "Cuisine", tempTracked: true, tempMin: "0", tempMax: "4", readingsPerDay: 2, serviceEveryMonths: 12, servicePartner: "Froid Express", sensor: true },
-    { name: "Friteuse", kind: "friteuse", location: null, tempTracked: false, tempMin: null, tempMax: null, readingsPerDay: 1, serviceEveryMonths: null, servicePartner: null, sensor: false }],
-  cleaning: [{ zone: "Cuisine", tasks: [{ name: "Plans de travail", frequency: "service", method: "Dégraissant désinfectant, 5 min, rinçage" }] }],
+  profile: {
+    responsibleName: "Chef de cuisine",
+    waterSource: "reseau_public",
+    waterNote: null,
+    wasteNote: "Poubelles à pédale, collecte chaque soir.",
+  },
+  equipment: [
+    {
+      name: "Frigo 1",
+      kind: "refrigerateur",
+      location: "Cuisine",
+      tempTracked: true,
+      tempMin: "0",
+      tempMax: "4",
+      readingsPerDay: 2,
+      serviceEveryMonths: 12,
+      servicePartner: "Froid Express",
+      sensor: true,
+    },
+    {
+      name: "Friteuse",
+      kind: "friteuse",
+      location: null,
+      tempTracked: false,
+      tempMin: null,
+      tempMax: null,
+      readingsPerDay: 1,
+      serviceEveryMonths: null,
+      servicePartner: null,
+      sensor: false,
+    },
+  ],
+  cleaning: [
+    {
+      zone: "Cuisine",
+      tasks: [{ name: "Plans de travail", frequency: "service", method: "Dégraissant désinfectant, 5 min, rinçage" }],
+    },
+  ],
   coolingMethods: [{ name: "Cellule", method: "cellule", targetTemp: "10", maxMinutes: 120, maxQuantityKg: "5.00" }],
-  shelfLife: { recipes: [{ name: "Sauce tomate", days: 3, storageNote: "0 à 3 °C" }], items: [{ name: "Crème", days: 2 }] },
+  shelfLife: {
+    recipes: [{ name: "Sauce tomate", days: 3, storageNote: "0 à 3 °C" }],
+    items: [{ name: "Crème", days: 2 }],
+  },
   suppliers: [{ name: "Primeur Exemple", siret: null, family: "Fruits et légumes" }],
   pest: { provider: "Nuisibles Exemple", certibiocide: "CB-1", visitsPerYear: 4, endsOn: "2027-06-30" },
   lab: { provider: "Labo Exemple", visitsPerYear: 2, endsOn: null },
@@ -28,7 +91,16 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
     const p = buildPms(empty);
     const all = JSON.stringify(p.sections);
     expect(all).toContain("Donnée manquante");
-    expect(p.todo.map((t) => t.href)).toEqual(expect.arrayContaining(["/haccp/equipements", "/haccp/nettoyage", "/haccp/nuisibles", "/haccp/pms#reglages", "/haccp/refroidissement", "/haccp/etiquettes/conservation"]));
+    expect(p.todo.map((t) => t.href)).toEqual(
+      expect.arrayContaining([
+        "/haccp/equipements",
+        "/haccp/nettoyage",
+        "/haccp/nuisibles",
+        "/haccp/pms#reglages",
+        "/haccp/refroidissement",
+        "/haccp/etiquettes/conservation",
+      ]),
+    );
     expect(p.counts.manquant).toBeGreaterThan(0);
     // Aucun lien vers un module masqué (Conformité).
     expect(all).not.toContain("/conformite");
@@ -54,14 +126,22 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
 
   it("une obligation citée nomme toujours son texte ; sinon la phrase est « à valider »", () => {
     const p = buildPms(full);
-    const verify = p.sections.flatMap((s) => s.blocks).filter((b) => b.kind === "verify").map((b) => (b as { text: string }).text);
+    const verify = p.sections
+      .flatMap((s) => s.blocks)
+      .filter((b) => b.kind === "verify")
+      .map((b) => (b as { text: string }).text);
     expect(verify.some((t) => t.includes("décret n° 2011-731"))).toBe(true);
-    const texts = p.sections.flatMap((s) => s.blocks).filter((b) => b.kind === "text").map((b) => (b as { text: string }).text);
+    const texts = p.sections
+      .flatMap((s) => s.blocks)
+      .filter((b) => b.kind === "text")
+      .map((b) => (b as { text: string }).text);
     for (const t of texts) if (/obligatoire|oblige/i.test(t)) expect(t).toMatch(/règlement|arrêté|décret/);
   });
 
   it("contrat nuisibles échu et actions correctives ouvertes : à compléter", () => {
     const p = buildPms({ ...full, pest: { ...full.pest!, endsOn: "2026-01-01" }, corrective: { total: 3, open: 2 } });
-    expect(p.todo.map((t) => t.href)).toEqual(expect.arrayContaining(["/haccp/nuisibles", "/haccp/actions-correctives"]));
+    expect(p.todo.map((t) => t.href)).toEqual(
+      expect.arrayContaining(["/haccp/nuisibles", "/haccp/actions-correctives"]),
+    );
   });
 });

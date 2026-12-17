@@ -3,7 +3,21 @@
  * Les permissions sont vérifiées côté serveur à chaque action ; l'interface
  * ne fait que masquer ce qui est interdit.
  */
-export const ROLES = ["owner", "admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "chef", "staff", "cuisine", "viewer", "module"] as const;
+export const ROLES = [
+  "owner",
+  "admin",
+  "director",
+  "manager",
+  "rh",
+  "controller",
+  "purchasing",
+  "accountant",
+  "chef",
+  "staff",
+  "cuisine",
+  "viewer",
+  "module",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -152,22 +166,315 @@ const ALL: readonly Permission[] = PERMISSIONS;
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL,
-  director: ["mail.view", "mail.manage", "documents.sensitive", "privacy.view", "privacy.manage", "compliance.view", "compliance.manage", "budget.manage", "reviews.view", "reviews.manage", "automations.manage", "investments.view", "investments.manage", "feedback.use", "feedback.manage", "clock.kiosk", "clock.view", "clock.manage", "ai.use", "marketing.view", "marketing.manage", "reports.manage", "documents.view", "documents.manage", "quotes.view", "quotes.manage", "bank.view", "bank.manage", "pennylane.write", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "maintenance.approve", "team.view", "team.manage", "team.sensitive", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.approve", "purchases.cancel", "connect.view", "structure.view", "audit.view", "logbook.use", "cash.count"],
-  manager: ["mail.view", "compliance.view", "compliance.manage", "reviews.view", "reviews.manage", "feedback.use", "clock.kiosk", "clock.view", "clock.manage", "ai.use", "marketing.view", "marketing.manage", "documents.view", "documents.manage", "quotes.view", "quotes.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "purchases.approve", "connect.view", "structure.view", "logbook.use", "cash.count"],
-  accountant: ["mail.view", "mail.manage", "documents.sensitive", "compliance.view", "budget.manage", "reviews.view", "investments.view", "feedback.use", "clock.view", "ai.use", "reports.manage", "documents.view", "documents.manage", "quotes.view", "bank.view", "bank.manage", "self.view", "haccp.view", "tasks.view", "maintenance.view", "team.view", "team.sensitive", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
+  director: [
+    "mail.view",
+    "mail.manage",
+    "documents.sensitive",
+    "privacy.view",
+    "privacy.manage",
+    "compliance.view",
+    "compliance.manage",
+    "budget.manage",
+    "reviews.view",
+    "reviews.manage",
+    "automations.manage",
+    "investments.view",
+    "investments.manage",
+    "feedback.use",
+    "feedback.manage",
+    "clock.kiosk",
+    "clock.view",
+    "clock.manage",
+    "ai.use",
+    "marketing.view",
+    "marketing.manage",
+    "reports.manage",
+    "documents.view",
+    "documents.manage",
+    "quotes.view",
+    "quotes.manage",
+    "bank.view",
+    "bank.manage",
+    "pennylane.write",
+    "customers.view",
+    "customers.manage",
+    "reservations.view",
+    "reservations.manage",
+    "reservations.settings",
+    "floor.view",
+    "floor.manage",
+    "self.view",
+    "haccp.view",
+    "haccp.record",
+    "haccp.manage",
+    "tasks.view",
+    "tasks.do",
+    "tasks.manage",
+    "maintenance.view",
+    "maintenance.report",
+    "maintenance.manage",
+    "maintenance.approve",
+    "team.view",
+    "team.manage",
+    "team.sensitive",
+    "stock.view",
+    "stock.manage",
+    "recipes.view",
+    "recipes.manage",
+    "dashboard.view",
+    "finance.view",
+    "sales.view",
+    "sales.import",
+    "expenses.view",
+    "expenses.create",
+    "expenses.delete",
+    "purchases.view",
+    "purchases.manage",
+    "purchases.approve",
+    "purchases.cancel",
+    "connect.view",
+    "structure.view",
+    "audit.view",
+    "logbook.use",
+    "cash.count",
+  ],
+  manager: [
+    "mail.view",
+    "compliance.view",
+    "compliance.manage",
+    "reviews.view",
+    "reviews.manage",
+    "feedback.use",
+    "clock.kiosk",
+    "clock.view",
+    "clock.manage",
+    "ai.use",
+    "marketing.view",
+    "marketing.manage",
+    "documents.view",
+    "documents.manage",
+    "quotes.view",
+    "quotes.manage",
+    "customers.view",
+    "customers.manage",
+    "reservations.view",
+    "reservations.manage",
+    "reservations.settings",
+    "floor.view",
+    "floor.manage",
+    "self.view",
+    "haccp.view",
+    "haccp.record",
+    "haccp.manage",
+    "tasks.view",
+    "tasks.do",
+    "tasks.manage",
+    "maintenance.view",
+    "maintenance.report",
+    "maintenance.manage",
+    "team.view",
+    "team.manage",
+    "stock.view",
+    "stock.manage",
+    "recipes.view",
+    "recipes.manage",
+    "dashboard.view",
+    "finance.view",
+    "sales.view",
+    "sales.import",
+    "expenses.view",
+    "expenses.create",
+    "purchases.view",
+    "purchases.manage",
+    "purchases.approve",
+    "connect.view",
+    "structure.view",
+    "logbook.use",
+    "cash.count",
+  ],
+  accountant: [
+    "mail.view",
+    "mail.manage",
+    "documents.sensitive",
+    "compliance.view",
+    "budget.manage",
+    "reviews.view",
+    "investments.view",
+    "feedback.use",
+    "clock.view",
+    "ai.use",
+    "reports.manage",
+    "documents.view",
+    "documents.manage",
+    "quotes.view",
+    "bank.view",
+    "bank.manage",
+    "self.view",
+    "haccp.view",
+    "tasks.view",
+    "maintenance.view",
+    "team.view",
+    "team.sensitive",
+    "stock.view",
+    "recipes.view",
+    "dashboard.view",
+    "finance.view",
+    "sales.view",
+    "sales.import",
+    "expenses.view",
+    "expenses.create",
+    "expenses.delete",
+    "purchases.view",
+    "purchases.manage",
+    "purchases.cancel",
+    "structure.view",
+    "audit.view",
+  ],
   /** RH et planning : fiches salariés (y compris données sensibles), planning, pointeuse, documents RH. Ni finances ni achats. */
-  rh: ["feedback.use", "self.view", "team.view", "team.manage", "team.sensitive", "clock.kiosk", "clock.view", "clock.manage", "documents.view", "compliance.view", "tasks.view", "maintenance.view", "maintenance.report", "structure.view"],
+  rh: [
+    "feedback.use",
+    "self.view",
+    "team.view",
+    "team.manage",
+    "team.sensitive",
+    "clock.kiosk",
+    "clock.view",
+    "clock.manage",
+    "documents.view",
+    "compliance.view",
+    "tasks.view",
+    "maintenance.view",
+    "maintenance.report",
+    "structure.view",
+  ],
   /** Contrôleur de gestion : tous les chiffres en lecture (ventes, achats, stocks, banque, budget, rapports), sans gérer l'équipe ni les achats. */
-  controller: ["feedback.use", "self.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "stock.view", "recipes.view", "bank.view", "budget.manage", "reports.manage", "investments.view", "investments.manage", "team.view", "clock.view", "structure.view", "audit.view", "documents.view", "quotes.view", "reviews.view", "compliance.view", "connect.view", "ai.use"],
+  controller: [
+    "feedback.use",
+    "self.view",
+    "dashboard.view",
+    "finance.view",
+    "sales.view",
+    "sales.import",
+    "expenses.view",
+    "expenses.create",
+    "purchases.view",
+    "stock.view",
+    "recipes.view",
+    "bank.view",
+    "budget.manage",
+    "reports.manage",
+    "investments.view",
+    "investments.manage",
+    "team.view",
+    "clock.view",
+    "structure.view",
+    "audit.view",
+    "documents.view",
+    "quotes.view",
+    "reviews.view",
+    "compliance.view",
+    "connect.view",
+    "ai.use",
+  ],
   /** Achats : commandes, réceptions, fournisseurs, stocks et fiches techniques. */
-  purchasing: ["feedback.use", "self.view", "purchases.view", "purchases.manage", "purchases.approve", "purchases.cancel", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "expenses.view", "documents.view", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "structure.view"],
-  chef: ["feedback.use", "clock.kiosk", "clock.view", "customers.view", "reservations.view", "floor.view", "self.view", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "expenses.view", "purchases.view", "purchases.manage", "logbook.use"],
-  staff: ["feedback.use", "self.view", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use", "cash.count"],
+  purchasing: [
+    "feedback.use",
+    "self.view",
+    "purchases.view",
+    "purchases.manage",
+    "purchases.approve",
+    "purchases.cancel",
+    "stock.view",
+    "stock.manage",
+    "recipes.view",
+    "recipes.manage",
+    "expenses.view",
+    "documents.view",
+    "haccp.view",
+    "haccp.record",
+    "tasks.view",
+    "tasks.do",
+    "maintenance.view",
+    "maintenance.report",
+    "structure.view",
+  ],
+  chef: [
+    "feedback.use",
+    "clock.kiosk",
+    "clock.view",
+    "customers.view",
+    "reservations.view",
+    "floor.view",
+    "self.view",
+    "haccp.view",
+    "haccp.record",
+    "haccp.manage",
+    "tasks.view",
+    "tasks.do",
+    "tasks.manage",
+    "maintenance.view",
+    "maintenance.report",
+    "maintenance.manage",
+    "team.view",
+    "stock.view",
+    "stock.manage",
+    "recipes.view",
+    "recipes.manage",
+    "dashboard.view",
+    "expenses.view",
+    "purchases.view",
+    "purchases.manage",
+    "logbook.use",
+  ],
+  staff: [
+    "feedback.use",
+    "self.view",
+    "haccp.view",
+    "haccp.record",
+    "tasks.view",
+    "tasks.do",
+    "maintenance.view",
+    "maintenance.report",
+    "logbook.use",
+    "cash.count",
+  ],
   /** Compte de cuisine : l'HACCP, les tâches, les pannes et la borne de pointage de son établissement (ni planning, ni RH, ni messages). */
-  cuisine: ["feedback.use", "clock.kiosk", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use"],
+  cuisine: [
+    "feedback.use",
+    "clock.kiosk",
+    "haccp.view",
+    "haccp.record",
+    "tasks.view",
+    "tasks.do",
+    "maintenance.view",
+    "maintenance.report",
+    "logbook.use",
+  ],
   /** Rôles par module (v0.251) : aucun droit propre, les droits des modules choisis sont des accès ajoutés (src/lib/auth/module-roles.ts). */
   module: [],
-  viewer: ["compliance.view", "reviews.view", "feedback.use", "marketing.view", "documents.view", "quotes.view", "bank.view", "reservations.view", "floor.view", "self.view", "haccp.view", "tasks.view", "maintenance.view", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
+  viewer: [
+    "compliance.view",
+    "reviews.view",
+    "feedback.use",
+    "marketing.view",
+    "documents.view",
+    "quotes.view",
+    "bank.view",
+    "reservations.view",
+    "floor.view",
+    "self.view",
+    "haccp.view",
+    "tasks.view",
+    "maintenance.view",
+    "stock.view",
+    "recipes.view",
+    "dashboard.view",
+    "finance.view",
+    "sales.view",
+    "expenses.view",
+    "purchases.view",
+    "structure.view",
+  ],
 };
 
 /** Qui détient des droits : un rôle seul, ou un membre avec ses accès ajoutés ou retirés par le propriétaire. */
@@ -185,7 +492,11 @@ export function hasPermission(subject: PermissionSubject, permission: Permission
 }
 
 /** Droits effectifs d'un rôle après ajouts et retraits individuels (le propriétaire garde tout). */
-export function effectivePermissions(role: Role, added: readonly string[] = [], removed: readonly string[] = []): Set<Permission> {
+export function effectivePermissions(
+  role: Role,
+  added: readonly string[] = [],
+  removed: readonly string[] = [],
+): Set<Permission> {
   if (role === "owner") return new Set(ALL);
   const known = new Set<string>(PERMISSIONS);
   const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
@@ -195,10 +506,17 @@ export function effectivePermissions(role: Role, added: readonly string[] = [], 
 }
 
 /** Sujet de droits d'une ligne de membre (role + accès ajoutés / retirés lus en base). */
-export function memberSubject(m: { role: string; permissionsAdded?: readonly string[] | null; permissionsRemoved?: readonly string[] | null }): { role: Role; permissions: Set<Permission> | null } {
+export function memberSubject(m: {
+  role: string;
+  permissionsAdded?: readonly string[] | null;
+  permissionsRemoved?: readonly string[] | null;
+}): { role: Role; permissions: Set<Permission> | null } {
   const role = m.role as Role;
   const custom = !!(m.permissionsAdded?.length || m.permissionsRemoved?.length);
-  return { role, permissions: custom ? effectivePermissions(role, m.permissionsAdded ?? [], m.permissionsRemoved ?? []) : null };
+  return {
+    role,
+    permissions: custom ? effectivePermissions(role, m.permissionsAdded ?? [], m.permissionsRemoved ?? []) : null,
+  };
 }
 
 export class PermissionDeniedError extends Error {
@@ -227,7 +545,9 @@ export function assertPermission(ctx: AccessContext, permission: Permission): vo
  * la pointeuse et les données sensibles (rôle Comptable, RH-007 / K-436). Lecture seule : l'envoi reste à clock.manage.
  */
 export function canReadPayroll(ctx: AccessContext): boolean {
-  return hasPermission(ctx, "clock.manage") || (hasPermission(ctx, "clock.view") && hasPermission(ctx, "team.sensitive"));
+  return (
+    hasPermission(ctx, "clock.manage") || (hasPermission(ctx, "clock.view") && hasPermission(ctx, "team.sensitive"))
+  );
 }
 export function assertPayrollRead(ctx: AccessContext): void {
   if (!canReadPayroll(ctx)) throw new PermissionDeniedError("clock.manage");
@@ -258,7 +578,15 @@ export const mfaAvailable = (): boolean => process.env.ALTAIR_MFA === "on";
 export const mfaAvailableFor = (platformAdmin: boolean): boolean => mfaAvailable() || platformAdmin;
 
 /** Rôles de direction pour lesquels la double authentification était obligatoire (inactif tant que mfaAvailable() est faux). */
-export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "manager", "accountant", "rh", "controller"];
+export const MFA_REQUIRED_ROLES: readonly Role[] = [
+  "owner",
+  "admin",
+  "director",
+  "manager",
+  "accountant",
+  "rh",
+  "controller",
+];
 
 /**
  * Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR : toujours pour les rôles
@@ -266,7 +594,12 @@ export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director"
  * un super-administrateur de la plateforme (accès à toutes les organisations), y compris quand ALTAIR_MFA est coupé.
  * Jamais en démonstration.
  */
-export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean, platformAdmin = false): boolean {
+export function mfaSetupRequired(
+  o: { requireMfa: boolean; isDemo: boolean } | null,
+  role: Role,
+  mfaEnabled: boolean,
+  platformAdmin = false,
+): boolean {
   if (mfaEnabled) return false;
   if (platformAdmin) return true;
   if (!mfaAvailable()) return false;

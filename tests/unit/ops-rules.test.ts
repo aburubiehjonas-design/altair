@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, describeTaskRule, isLate, isoWeekday, repairVerdict, serviceDue, taskOccursOn } from "@/lib/ops/rules";
+import {
+  addMonths,
+  describeTaskRule,
+  isLate,
+  isoWeekday,
+  repairVerdict,
+  serviceDue,
+  taskOccursOn,
+} from "@/lib/ops/rules";
 
-const rule = (o: Partial<Parameters<typeof taskOccursOn>[0]>) => ({ frequency: "daily", weekdays: null, monthDay: null, onceDate: null, startsOn: "2026-11-01", ...o });
+const rule = (o: Partial<Parameters<typeof taskOccursOn>[0]>) => ({
+  frequency: "daily",
+  weekdays: null,
+  monthDay: null,
+  onceDate: null,
+  startsOn: "2026-11-01",
+  ...o,
+});
 
 describe("tâches planifiées", () => {
   it("jours de la semaine ISO", () => {
@@ -21,8 +36,12 @@ describe("tâches planifiées", () => {
     expect(isLate("09:30", "10:00")).toBe(true);
     expect(isLate("09:30", "09:30")).toBe(false);
     expect(isLate(null, "23:59")).toBe(false);
-    expect(describeTaskRule({ frequency: "weekly", weekdays: [4, 1], monthDay: null, onceDate: null }, "10:00")).toBe("Chaque lundi, jeudi avant 10 h 00");
-    expect(describeTaskRule({ frequency: "monthly", weekdays: null, monthDay: 1, onceDate: null })).toBe("Le 1er de chaque mois");
+    expect(describeTaskRule({ frequency: "weekly", weekdays: [4, 1], monthDay: null, onceDate: null }, "10:00")).toBe(
+      "Chaque lundi, jeudi avant 10 h 00",
+    );
+    expect(describeTaskRule({ frequency: "monthly", weekdays: null, monthDay: 1, onceDate: null })).toBe(
+      "Le 1er de chaque mois",
+    );
   });
 });
 

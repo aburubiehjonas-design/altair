@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { listFamilyIcons, setFamilyIcon } from "@/lib/services/platform-family-icons";
+import { listFamilyIcons, setFamilyIcon } from "@/lib/services/platform/platform-family-icons";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -15,7 +15,9 @@ beforeAll(async () => {
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, ADMIN.userId));
   R1 = await makeTenant("Bistrot");
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("Icônes des familles de produits (v0.306)", () => {
   it("l'administration choisit l'icône d'une famille, visible partout ; vide = icône automatique", async () => {
@@ -34,7 +36,9 @@ describe("Icônes des familles de produits (v0.306)", () => {
   });
 
   it("refuse une icône inconnue et un compte restaurant", async () => {
-    await expect(setFamilyIcon(ADMIN.userId, { family: "Boissons", icon: "../../etc/passwd" })).rejects.toThrow("Icône inconnue");
+    await expect(setFamilyIcon(ADMIN.userId, { family: "Boissons", icon: "../../etc/passwd" })).rejects.toThrow(
+      "Icône inconnue",
+    );
     await expect(setFamilyIcon(R1.userId, { family: "Boissons", icon: "beer-mug" })).rejects.toThrow();
     expect(await listFamilyIcons()).toEqual({ "sans famille": "takeout-box" });
   });

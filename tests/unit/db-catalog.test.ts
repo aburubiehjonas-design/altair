@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyColumn, domainOf, previewCell, SAFE_TABLE } from "@/lib/platform/db-catalog";
-import { auditTypesFor } from "@/lib/services/db-explorer";
+import { auditTypesFor } from "@/lib/services/platform/db-explorer";
 
 /** Lot 4 Base de données (v0.491) : catalogue des colonnes, masquage de l'aperçu. */
 describe("catalogue de la base", () => {

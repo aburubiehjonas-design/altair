@@ -15,7 +15,8 @@ import { D, toDecimal } from "./decimal";
 
 export type BudgetBasis = "last_year" | "previous_month";
 export const BUDGET_BASES: readonly BudgetBasis[] = ["last_year", "previous_month"];
-export const isBudgetBasis = (v: unknown): v is BudgetBasis => typeof v === "string" && (BUDGET_BASES as readonly string[]).includes(v);
+export const isBudgetBasis = (v: unknown): v is BudgetBasis =>
+  typeof v === "string" && (BUDGET_BASES as readonly string[]).includes(v);
 export const BUDGET_BASIS_LABEL: Record<BudgetBasis, string> = {
   last_year: "Même mois de l'année précédente",
   previous_month: "Mois précédent",
@@ -59,19 +60,24 @@ export interface BudgetTargets {
 const dec = (v: string | null, label: string) => (v === null ? null : toDecimal(v, label));
 
 export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct: string): BudgetTargets {
-  if (!Number.isInteger(targetDays) || targetDays < 1 || !Number.isInteger(base.days) || base.days < 1) throw new Error("Nombre de jours invalide");
+  if (!Number.isInteger(targetDays) || targetDays < 1 || !Number.isInteger(base.days) || base.days < 1)
+    throw new Error("Nombre de jours invalide");
   const g = toDecimal(growthPct, "évolution").div(100);
   const f = new D(targetDays).div(base.days);
   const k = f.times(g.plus(1));
   const rev = dec(base.revenueHt, "CA de base");
   const revOk = rev !== null && rev.gt(0);
   const revenueHt = revOk ? rev.times(k).toDecimalPlaces(2) : null;
-  const covers = base.covers === null ? null : toDecimal(base.covers, "couverts").times(k).toDecimalPlaces(0).toNumber();
+  const covers =
+    base.covers === null ? null : toDecimal(base.covers, "couverts").times(k).toDecimalPlaces(0).toNumber();
   const ratio = (v: string | null, label: string) => {
     const x = dec(v, label);
     return x === null || !revOk ? null : x.div(rev).times(100).toDecimalPlaces(2).toFixed(2);
   };
-  const variable = [base.food, base.beverage, base.payroll].reduce<D>((a, v) => (v === null ? a : a.plus(toDecimal(v, "charge variable"))), new D(0));
+  const variable = [base.food, base.beverage, base.payroll].reduce<D>(
+    (a, v) => (v === null ? a : a.plus(toDecimal(v, "charge variable"))),
+    new D(0),
+  );
   const charges = dec(base.chargesHt, "charges de base");
   const fixed = charges === null ? null : D.max(charges.minus(variable), 0);
   const chargesHt = fixed === null ? null : fixed.times(f).plus(variable.times(k)).toDecimalPlaces(2);
@@ -95,5 +101,8 @@ export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct:
 /** Objectif du jour : CA du même jour de la semaine il y a 364 jours × (1 + g), au centime. null sans vente ce jour-là. */
 export function dayTarget(baseRevenueHt: string | null, growthPct: string): string | null {
   if (baseRevenueHt === null) return null;
-  return toDecimal(baseRevenueHt, "CA J−364").times(toDecimal(growthPct, "évolution").div(100).plus(1)).toDecimalPlaces(2).toFixed(2);
+  return toDecimal(baseRevenueHt, "CA J−364")
+    .times(toDecimal(growthPct, "évolution").div(100).plus(1))
+    .toDecimalPlaces(2)
+    .toFixed(2);
 }

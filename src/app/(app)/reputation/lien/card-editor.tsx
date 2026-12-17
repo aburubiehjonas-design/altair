@@ -7,28 +7,87 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { Download, Send, Undo2 } from "lucide-react";
 import { FONT_FACE_CSS, POSTER_FONTS, cssWeight } from "@/lib/typo/rules";
 import {
-  CARD_EXAMPLES, CARD_FORMATS, CARD_MAX_MM, CARD_MIN_MM, applyCardMessage, cardSheet, cardSize, hasVerso, layoutCard,
-  type CardDefaults, type CardFormat, type CardSide, type ReviewCard,
+  CARD_EXAMPLES,
+  CARD_FORMATS,
+  CARD_MAX_MM,
+  CARD_MIN_MM,
+  applyCardMessage,
+  cardSheet,
+  cardSize,
+  hasVerso,
+  layoutCard,
+  type CardDefaults,
+  type CardFormat,
+  type CardSide,
+  type ReviewCard,
 } from "@/lib/reputation/review-card";
 import { saveReviewCardAction } from "./actions";
 
 type Msg = { from: "moi" | "altair"; text: string; undo?: ReviewCard };
 
-export function CardFace({ card, side, qrUrl, logoUrl, className }: { card: ReviewCard; side: CardSide; qrUrl: string | null; logoUrl: string | null; className?: string }) {
+export function CardFace({
+  card,
+  side,
+  qrUrl,
+  logoUrl,
+  className,
+}: {
+  card: ReviewCard;
+  side: CardSide;
+  qrUrl: string | null;
+  logoUrl: string | null;
+  className?: string;
+}) {
   const size = cardSize(card);
-  const ops = useMemo(() => layoutCard(card, side, { bleed: 0, qrUrl, hasLogo: !!logoUrl }), [card, side, qrUrl, logoUrl]);
+  const ops = useMemo(
+    () => layoutCard(card, side, { bleed: 0, qrUrl, hasLogo: !!logoUrl }),
+    [card, side, qrUrl, logoUrl],
+  );
   return (
-    <svg viewBox={`0 0 ${size.w} ${size.h}`} className={className} role="img" aria-label={side === "recto" ? "Recto de la carte d'avis" : "Verso de la carte d'avis"} data-card-face={side}>
+    <svg
+      viewBox={`0 0 ${size.w} ${size.h}`}
+      className={className}
+      role="img"
+      aria-label={side === "recto" ? "Recto de la carte d'avis" : "Verso de la carte d'avis"}
+      data-card-face={side}
+    >
       {ops.map((op, i) => {
         switch (op.k) {
-          case "rect": return <rect key={i} x={op.x} y={op.y} width={op.w} height={op.h} rx={op.r ?? 0} fill={op.fill} />;
-          case "line": return <line key={i} x1={op.x1} y1={op.y1} x2={op.x2} y2={op.y2} stroke={op.color} strokeWidth={op.width} />;
-          case "path": return <path key={i} d={op.d} fill={op.fill} transform={`translate(${op.x} ${op.y}) scale(${op.scale})`} />;
-          case "logo": return logoUrl ? <image key={i} href={logoUrl} x={op.x} y={op.y} width={op.w} height={op.h} preserveAspectRatio="xMidYMid meet" /> : null;
+          case "rect":
+            return <rect key={i} x={op.x} y={op.y} width={op.w} height={op.h} rx={op.r ?? 0} fill={op.fill} />;
+          case "line":
+            return (
+              <line key={i} x1={op.x1} y1={op.y1} x2={op.x2} y2={op.y2} stroke={op.color} strokeWidth={op.width} />
+            );
+          case "path":
+            return <path key={i} d={op.d} fill={op.fill} transform={`translate(${op.x} ${op.y}) scale(${op.scale})`} />;
+          case "logo":
+            return logoUrl ? (
+              <image
+                key={i}
+                href={logoUrl}
+                x={op.x}
+                y={op.y}
+                width={op.w}
+                height={op.h}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            ) : null;
           case "text":
             return (
-              <text key={i} x={op.x} y={op.y} fill={op.color} fontSize={op.size} fontFamily={POSTER_FONTS[op.face.family].css} fontWeight={cssWeight(op.face)}
-                textAnchor={op.align === "center" ? "middle" : op.align === "right" ? "end" : "start"} style={{ fontKerning: "none" }}>{op.text}</text>
+              <text
+                key={i}
+                x={op.x}
+                y={op.y}
+                fill={op.color}
+                fontSize={op.size}
+                fontFamily={POSTER_FONTS[op.face.family].css}
+                fontWeight={cssWeight(op.face)}
+                textAnchor={op.align === "center" ? "middle" : op.align === "right" ? "end" : "start"}
+                style={{ fontKerning: "none" }}
+              >
+                {op.text}
+              </text>
             );
         }
       })}
@@ -36,10 +95,23 @@ export function CardFace({ card, side, qrUrl, logoUrl, className }: { card: Revi
   );
 }
 
-const btn = "inline-flex h-10 items-center gap-1.5 rounded-btn border px-3 text-sm font-medium transition-colors disabled:opacity-50";
+const btn =
+  "inline-flex h-10 items-center gap-1.5 rounded-btn border px-3 text-sm font-medium transition-colors disabled:opacity-50";
 
-export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl, canManage }: {
-  establishmentId: string; initial: ReviewCard; defaults: CardDefaults; qrUrl: string | null; logoUrl: string | null; canManage: boolean;
+export function CardEditor({
+  establishmentId,
+  initial,
+  defaults,
+  qrUrl,
+  logoUrl,
+  canManage,
+}: {
+  establishmentId: string;
+  initial: ReviewCard;
+  defaults: CardDefaults;
+  qrUrl: string | null;
+  logoUrl: string | null;
+  canManage: boolean;
 }) {
   const [card, setCard] = useState(initial);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -64,7 +136,11 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
     if (!m) return;
     const r = applyCardMessage(card, m, defaults);
     const changed = JSON.stringify(r.card) !== JSON.stringify(card);
-    setMsgs((x) => [...x, { from: "moi", text: m }, { from: "altair", text: r.replies.join(" ") || "C'est déjà le cas.", ...(changed ? { undo: card } : {}) }]);
+    setMsgs((x) => [
+      ...x,
+      { from: "moi", text: m },
+      { from: "altair", text: r.replies.join(" ") || "C'est déjà le cas.", ...(changed ? { undo: card } : {}) },
+    ]);
     setText("");
     if (changed) save(r.card);
     setTimeout(() => list.current?.scrollTo({ top: list.current.scrollHeight }), 0);
@@ -73,7 +149,8 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
     setMsgs((x) => x.map((m, j) => (j === i ? { ...m, undo: undefined, text: `${m.text} (annulé)` } : m)));
     save(prev);
   };
-  const setFormat = (f: CardFormat) => save({ ...card, format: f, custom: f === "libre" ? card.custom ?? { w: 90, h: 60 } : card.custom });
+  const setFormat = (f: CardFormat) =>
+    save({ ...card, format: f, custom: f === "libre" ? (card.custom ?? { w: 90, h: 60 }) : card.custom });
 
   const size = cardSize(card);
   const verso = hasVerso(card);
@@ -89,8 +166,16 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
         <section className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Format">
             {(Object.keys(CARD_FORMATS) as CardFormat[]).map((f) => (
-              <button key={f} type="button" disabled={!canManage} onClick={() => setFormat(f)} aria-pressed={card.format === f}
-                className={`${btn} ${card.format === f ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border bg-surface text-fg hover:bg-surface-2"}`}>{CARD_FORMATS[f].label}</button>
+              <button
+                key={f}
+                type="button"
+                disabled={!canManage}
+                onClick={() => setFormat(f)}
+                aria-pressed={card.format === f}
+                className={`${btn} ${card.format === f ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
+              >
+                {CARD_FORMATS[f].label}
+              </button>
             ))}
           </div>
           {card.format === "libre" && canManage && (
@@ -98,8 +183,17 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
               {(["w", "h"] as const).map((k) => (
                 <label key={k} className="flex flex-col gap-1">
                   <span className="text-muted">{k === "w" ? "Largeur (mm)" : "Hauteur (mm)"}</span>
-                  <input type="number" min={CARD_MIN_MM} max={CARD_MAX_MM} defaultValue={size[k]} className="h-10 w-28 rounded-btn border border-border bg-surface px-3"
-                    onBlur={(e) => { const v = Number(e.target.value); if (v >= CARD_MIN_MM && v <= CARD_MAX_MM) save({ ...card, custom: { ...size, [k]: v } }); }} />
+                  <input
+                    type="number"
+                    min={CARD_MIN_MM}
+                    max={CARD_MAX_MM}
+                    defaultValue={size[k]}
+                    className="h-10 w-28 rounded-btn border border-border bg-surface px-3"
+                    onBlur={(e) => {
+                      const v = Number(e.target.value);
+                      if (v >= CARD_MIN_MM && v <= CARD_MAX_MM) save({ ...card, custom: { ...size, [k]: v } });
+                    }}
+                  />
                 </label>
               ))}
             </div>
@@ -107,45 +201,115 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
           <div className="flex flex-wrap justify-center gap-6">
             {(["recto", ...(verso ? ["verso"] : [])] as CardSide[]).map((side) => (
               <figure key={side} className="flex flex-col items-center gap-2">
-                <div className="overflow-hidden rounded-md shadow-md ring-1 ring-border" style={{ width: size.w * scale, height: size.h * scale }}>
-                  <CardFace card={card} side={side} qrUrl={qrUrl} logoUrl={card.logo ? logoUrl : null} className="block h-full w-full" />
+                <div
+                  className="overflow-hidden rounded-md shadow-md ring-1 ring-border"
+                  style={{ width: size.w * scale, height: size.h * scale }}
+                >
+                  <CardFace
+                    card={card}
+                    side={side}
+                    qrUrl={qrUrl}
+                    logoUrl={card.logo ? logoUrl : null}
+                    className="block h-full w-full"
+                  />
                 </div>
                 <figcaption className="text-xs text-muted">{side === "recto" ? "Recto" : "Verso"}</figcaption>
               </figure>
             ))}
           </div>
-          {!qrUrl && <p className="text-center text-sm text-warning">Renseignez le lien d&apos;avis ci-dessus : le QR code apparaîtra sur la carte.</p>}
+          {!qrUrl && (
+            <p className="text-center text-sm text-warning">
+              Renseignez le lien d&apos;avis ci-dessus : le QR code apparaîtra sur la carte.
+            </p>
+          )}
         </section>
 
         <section className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="font-display text-base font-semibold">Imprimer</h3>
           <div className="grid gap-3 text-sm sm:grid-cols-3">
-            <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={bleed} onChange={(e) => setBleed(e.target.checked)} /> Fond perdu 3 mm</label>
-            <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Traits de coupe</label>
-            <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={sheet && canSheet} disabled={!canSheet} onChange={(e) => setSheet(e.target.checked)} />
-              {canSheet ? `Planche A4 de ${cardSheet(size)!.cols * cardSheet(size)!.rows} ${verso ? "(recto verso)" : ""}` : "Planche A4 (format trop grand)"}</label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="h-4 w-4" checked={bleed} onChange={(e) => setBleed(e.target.checked)} />{" "}
+              Fond perdu 3 mm
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="h-4 w-4" checked={marks} onChange={(e) => setMarks(e.target.checked)} />{" "}
+              Traits de coupe
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={sheet && canSheet}
+                disabled={!canSheet}
+                onChange={(e) => setSheet(e.target.checked)}
+              />
+              {canSheet
+                ? `Planche A4 de ${cardSheet(size)!.cols * cardSheet(size)!.rows} ${verso ? "(recto verso)" : ""}`
+                : "Planche A4 (format trop grand)"}
+            </label>
           </div>
-          <p className="text-xs text-muted">Planche : pour l&apos;imprimante du bureau, recto verso bord long. Sans planche : une carte par page, avec fond perdu et traits de coupe pour un imprimeur.</p>
-          <a href={pdfHref} aria-disabled={saving} onClick={(e) => { if (saving) e.preventDefault(); }}
-            className="inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong" data-card-pdf>
+          <p className="text-xs text-muted">
+            Planche : pour l&apos;imprimante du bureau, recto verso bord long. Sans planche : une carte par page, avec
+            fond perdu et traits de coupe pour un imprimeur.
+          </p>
+          <a
+            href={pdfHref}
+            aria-disabled={saving}
+            onClick={(e) => {
+              if (saving) e.preventDefault();
+            }}
+            className="inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+            data-card-pdf
+          >
             <Download size={16} aria-hidden /> Télécharger pour imprimer (PDF)
           </a>
         </section>
       </div>
 
       {canManage && (
-        <section className="flex w-full flex-col rounded-[var(--radius-card)] border border-border bg-surface shadow-xs xl:w-[380px]" data-card-chat>
+        <section
+          className="flex w-full flex-col rounded-[var(--radius-card)] border border-border bg-surface shadow-xs xl:w-[380px]"
+          data-card-chat
+        >
           <div className="border-b border-border px-5 py-4">
             <h3 className="font-display text-lg font-semibold">Modifier par message</h3>
-            <p className="text-xs text-muted">{saving ? "Enregistrement…" : error ? <span className="text-danger">{error}</span> : "Chaque changement est enregistré."}</p>
+            <p className="text-xs text-muted">
+              {saving ? (
+                "Enregistrement…"
+              ) : error ? (
+                <span className="text-danger">{error}</span>
+              ) : (
+                "Chaque changement est enregistré."
+              )}
+            </p>
           </div>
-          <div ref={list} className="flex max-h-[460px] min-h-[200px] flex-col gap-3 overflow-y-auto px-5 py-4 text-sm leading-relaxed" aria-live="polite">
-            {msgs.length === 0 && <p className="text-muted">Écrivez ce que vous voulez changer : couleurs, textes, infos du verso, taille du QR code, police, format.</p>}
+          <div
+            ref={list}
+            className="flex max-h-[460px] min-h-[200px] flex-col gap-3 overflow-y-auto px-5 py-4 text-sm leading-relaxed"
+            aria-live="polite"
+          >
+            {msgs.length === 0 && (
+              <p className="text-muted">
+                Écrivez ce que vous voulez changer : couleurs, textes, infos du verso, taille du QR code, police,
+                format.
+              </p>
+            )}
             {msgs.map((m, i) => (
-              <div key={i} className={m.from === "moi" ? "max-w-[85%] self-end rounded-tile rounded-br-sm bg-accent px-3.5 py-2.5 text-white" : "max-w-[92%] rounded-tile rounded-bl-sm bg-surface-2 px-3.5 py-2.5"}>
+              <div
+                key={i}
+                className={
+                  m.from === "moi"
+                    ? "max-w-[85%] self-end rounded-tile rounded-br-sm bg-accent px-3.5 py-2.5 text-white"
+                    : "max-w-[92%] rounded-tile rounded-bl-sm bg-surface-2 px-3.5 py-2.5"
+                }
+              >
                 {m.text}
                 {m.undo && (
-                  <button type="button" onClick={() => undo(i, m.undo!)} className="ml-2 inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2 text-xs font-medium align-middle">
+                  <button
+                    type="button"
+                    onClick={() => undo(i, m.undo!)}
+                    className="ml-2 inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2 text-xs font-medium align-middle"
+                  >
                     <Undo2 size={13} aria-hidden /> Annuler
                   </button>
                 )}
@@ -155,14 +319,41 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
           <div className="space-y-2.5 border-t border-border px-5 py-4">
             <div className="flex flex-wrap gap-1.5">
               {CARD_EXAMPLES.map((e) => (
-                <button key={e} type="button" onClick={() => setText(e)} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-fg">{e}</button>
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => setText(e)}
+                  className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-fg"
+                >
+                  {e}
+                </button>
               ))}
             </div>
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-              <label htmlFor="card-msg" className="sr-only">Votre modification</label>
-              <input id="card-msg" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Écrivez votre modification…" autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-btn border border-border bg-surface px-3 text-sm" />
-              <button type="submit" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white"><Send size={15} aria-hidden /> Envoyer</button>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(text);
+              }}
+            >
+              <label htmlFor="card-msg" className="sr-only">
+                Votre modification
+              </label>
+              <input
+                id="card-msg"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={400}
+                placeholder="Écrivez votre modification…"
+                autoComplete="off"
+                className="h-11 min-w-0 flex-1 rounded-btn border border-border bg-surface px-3 text-sm"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white"
+              >
+                <Send size={15} aria-hidden /> Envoyer
+              </button>
             </form>
           </div>
         </section>

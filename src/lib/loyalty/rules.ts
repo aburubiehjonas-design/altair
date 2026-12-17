@@ -30,8 +30,14 @@ export interface LoyaltyState {
 }
 
 export function loyaltyState(c: LoyaltyCounts, visitsPerReward: number): LoyaltyState {
-  if (!Number.isInteger(visitsPerReward) || visitsPerReward < MIN_VISITS_PER_REWARD || visitsPerReward > MAX_VISITS_PER_REWARD) throw new RangeError("Nombre de visites par récompense invalide.");
-  for (const v of [c.visits, c.adjustments, c.consumed]) if (!Number.isInteger(v)) throw new RangeError("Compteur de fidélité non entier.");
+  if (
+    !Number.isInteger(visitsPerReward) ||
+    visitsPerReward < MIN_VISITS_PER_REWARD ||
+    visitsPerReward > MAX_VISITS_PER_REWARD
+  )
+    throw new RangeError("Nombre de visites par récompense invalide.");
+  for (const v of [c.visits, c.adjustments, c.consumed])
+    if (!Number.isInteger(v)) throw new RangeError("Compteur de fidélité non entier.");
   const balance = c.visits + c.adjustments - c.consumed;
   const usable = Math.max(balance, 0);
   const available = Math.floor(usable / visitsPerReward);
@@ -42,5 +48,7 @@ export function loyaltyState(c: LoyaltyCounts, visitsPerReward: number): Loyalty
 /** « 3 / 10 visites » ou « 1 récompense disponible ». */
 export function loyaltySummary(s: LoyaltyState, visitsPerReward: number): string {
   const next = `${s.progress} / ${visitsPerReward} visite${visitsPerReward > 1 ? "s" : ""} vers la prochaine`;
-  return s.available > 0 ? `${s.available} récompense${s.available > 1 ? "s" : ""} disponible${s.available > 1 ? "s" : ""} · ${next}` : next;
+  return s.available > 0
+    ? `${s.available} récompense${s.available > 1 ? "s" : ""} disponible${s.available > 1 ? "s" : ""} · ${next}`
+    : next;
 }

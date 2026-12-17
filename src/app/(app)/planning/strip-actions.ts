@@ -3,35 +3,57 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
+import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import type { FormState } from "@/components/ui/action-form";
 
 type Result = { ok: true } | { ok: false; message: string };
 const fail = (e: unknown, tag: string): Result => {
-  if (e instanceof ZodError) return { ok: false, message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ZodError)
+    return { ok: false, message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error(tag, e);
   return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
 };
 
 /** Panneau du planning (v0.357) : ventes budgétées de la semaine saisies directement dans la case du jour. */
-export async function saveDayBudgetValuesAction(establishmentId: string, week: string, values: Record<string, string>): Promise<Result> {
+export async function saveDayBudgetValuesAction(
+  establishmentId: string,
+  week: string,
+  values: Record<string, string>,
+): Promise<Result> {
   const s = await requirePage("team.manage");
   try {
     await saveDayBudgets(s.ctx, establishmentId, week, values);
     revalidatePath("/planning");
     return { ok: true };
-  } catch (e) { return fail(e, "[planning-budgets]"); }
+  } catch (e) {
+    return fail(e, "[planning-budgets]");
+  }
 }
 
 /** Panneau du planning (v0.357) : objectifs masse salariale max, productivité minimale, heures max de la semaine. */
-export async function savePlanningObjectivesAction(establishmentId: string, week: string, input: { maxCostPct?: string; minProductivityHt?: string; maxWeeklyHours?: string; maxWeeklyCost?: string; weekSalesHt?: string; maxMonthlyHours?: string; maxMonthlyCost?: string; objectivePeriod?: "semaine" | "mois" }): Promise<Result> {
+export async function savePlanningObjectivesAction(
+  establishmentId: string,
+  week: string,
+  input: {
+    maxCostPct?: string;
+    minProductivityHt?: string;
+    maxWeeklyHours?: string;
+    maxWeeklyCost?: string;
+    weekSalesHt?: string;
+    maxMonthlyHours?: string;
+    maxMonthlyCost?: string;
+    objectivePeriod?: "semaine" | "mois";
+  },
+): Promise<Result> {
   const s = await requirePage("team.manage");
   try {
     await savePlanningObjectives(s.ctx, establishmentId, week, input);
     revalidatePath("/planning");
     return { ok: true };
-  } catch (e) { return fail(e, "[planning-objectives]"); }
+  } catch (e) {
+    return fail(e, "[planning-objectives]");
+  }
 }
 
 /** RH › Objectifs (v0.375) : formulaire des objectifs du planning, en vigueur à partir de la semaine choisie. */
@@ -39,8 +61,17 @@ export async function saveObjectivesFormAction(_p: FormState, f: FormData): Prom
   const s = await requirePage("team.manage");
   const g = (k: string) => String(f.get(k) ?? "");
   try {
-    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), { maxCostPct: g("maxCostPct"), minProductivityHt: g("minProductivityHt"), maxWeeklyHours: g("maxWeeklyHours"), maxWeeklyCost: g("maxWeeklyCost"),
-      maxMonthlyHours: g("maxMonthlyHours"), maxMonthlyCost: g("maxMonthlyCost"), targetWeeklySalesHt: g("targetWeeklySalesHt"), targetMonthlySalesHt: g("targetMonthlySalesHt"), objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null });
+    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), {
+      maxCostPct: g("maxCostPct"),
+      minProductivityHt: g("minProductivityHt"),
+      maxWeeklyHours: g("maxWeeklyHours"),
+      maxWeeklyCost: g("maxWeeklyCost"),
+      maxMonthlyHours: g("maxMonthlyHours"),
+      maxMonthlyCost: g("maxMonthlyCost"),
+      targetWeeklySalesHt: g("targetWeeklySalesHt"),
+      targetMonthlySalesHt: g("targetMonthlySalesHt"),
+      objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null,
+    });
     revalidatePath("/planning");
     revalidatePath("/rh/objectifs");
     return { status: "success", message: "Objectifs enregistrés." };

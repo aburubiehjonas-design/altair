@@ -18,8 +18,13 @@ async function main() {
   const dryRun = process.argv.includes("--essai");
   const r = await resealAll(pool, { dryRun });
   await pool.end();
-  console.log(`${dryRun ? "Essai : " : ""}${r.resealed} secret(s) ${dryRun ? "à rechiffrer" : "rechiffré(s)"} dans ${r.columns.length} colonne(s) ; ${r.failed.length} échec(s).`);
+  console.log(
+    `${dryRun ? "Essai : " : ""}${r.resealed} secret(s) ${dryRun ? "à rechiffrer" : "rechiffré(s)"} dans ${r.columns.length} colonne(s) ; ${r.failed.length} échec(s).`,
+  );
   for (const f of r.failed) console.log(`  illisible : ${f.table}.${f.column} ${f.id}`);
   if (r.failed.length) process.exit(1);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

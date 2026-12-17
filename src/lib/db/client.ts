@@ -1,2 +1,2 @@
 import "server-only";
-export { db,  schema } from "./pool";
+export { db, schema } from "./pool";

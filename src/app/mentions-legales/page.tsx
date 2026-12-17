@@ -13,27 +13,52 @@ export default function MentionsLegalesPage() {
       <section>
         <h2>Éditeur</h2>
         <ul>
-          <li>{e.name}, <Value v={e.form} what="forme juridique" />, au capital de <Value v={e.capital} what="capital social" /></li>
-          <li>Immatriculation : <Value v={e.registration} what="SIREN ou numéro RCS" /></li>
-          <li>Siège : <Value v={e.address} what="adresse du siège" /></li>
-          <li>Téléphone : <Value v={formatPhone(e.phone) || null} what="téléphone" /> · E-mail : <Value v={e.email} what="e-mail de contact" /></li>
-          <li>Directeur de la publication : <Value v={e.publicationDirector} what="nom du directeur de la publication" /></li>
+          <li>
+            {e.name}, <Value v={e.form} what="forme juridique" />, au capital de{" "}
+            <Value v={e.capital} what="capital social" />
+          </li>
+          <li>
+            Immatriculation : <Value v={e.registration} what="SIREN ou numéro RCS" />
+          </li>
+          <li>
+            Siège : <Value v={e.address} what="adresse du siège" />
+          </li>
+          <li>
+            Téléphone : <Value v={formatPhone(e.phone) || null} what="téléphone" /> · E-mail :{" "}
+            <Value v={e.email} what="e-mail de contact" />
+          </li>
+          <li>
+            Directeur de la publication : <Value v={e.publicationDirector} what="nom du directeur de la publication" />
+          </li>
         </ul>
       </section>
       <section>
         <h2>Hébergeur</h2>
         <ul>
-          <li>{HOST.name}, {HOST.detail}</li>
-          <li>{HOST.address} · Téléphone : {HOST.phone}</li>
+          <li>
+            {HOST.name}, {HOST.detail}
+          </li>
+          <li>
+            {HOST.address} · Téléphone : {HOST.phone}
+          </li>
         </ul>
       </section>
       <section>
         <h2>Propriété</h2>
-        <p>Le nom ALTAIR, son logo, ses textes et son logiciel appartiennent à l&apos;éditeur. Les données saisies par un restaurant restent les siennes.</p>
+        <p>
+          Le nom ALTAIR, son logo, ses textes et son logiciel appartiennent à l&apos;éditeur. Les données saisies par un
+          restaurant restent les siennes.
+        </p>
       </section>
       <section>
         <h2>Données personnelles</h2>
-        <p>Voir la <a href="/confidentialite" className="text-accent hover:underline">politique de confidentialité</a>.</p>
+        <p>
+          Voir la{" "}
+          <a href="/confidentialite" className="text-accent hover:underline">
+            politique de confidentialité
+          </a>
+          .
+        </p>
       </section>
     </LegalPage>
   );

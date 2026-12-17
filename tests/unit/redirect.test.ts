@@ -17,8 +17,14 @@ describe("redirections internes (v0.467)", () => {
     expect(() => redirectTo("//exemple.fr")).toThrow();
   });
   it("aucune route ne construit une redirection sur l'adresse de la requête (0.0.0.0 derrière le proxy)", () => {
-    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []; });
-    const bad = walk("src").filter((f) => /redirect\(new URL\([^)]*,\s*(req|request)\.(url|nextUrl)/.test(readFileSync(f, "utf8")));
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = path.join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [];
+      });
+    const bad = walk("src").filter((f) =>
+      /redirect\(new URL\([^)]*,\s*(req|request)\.(url|nextUrl)/.test(readFileSync(f, "utf8")),
+    );
     expect(bad).toEqual([]);
   });
   it("le proxy ne renvoie jamais un Location relatif : Next.js le relit sans base et répond 500 (écran blanc Apple, 16/12/2026)", () => {
@@ -29,8 +35,18 @@ describe("redirections internes (v0.467)", () => {
     expect(() => proxyRedirectTo(new NextRequest("https://altair.paris/"), "//exemple.fr")).toThrow();
   });
   it("chaque application des stores ouverte sur « / » part sur la page de départ de son module, par une adresse absolue", () => {
-    for (const [code, start] of [["commande", "/achats/accueil"], ["haccp", "/haccp"], ["planning", "/planning"], ["pointeuse", "/pointeuse"], ["marketing", "/mes-fichiers"]]) {
-      const req = new NextRequest("https://altair.paris/", { headers: { "user-agent": `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}` } });
+    for (const [code, start] of [
+      ["commande", "/achats/accueil"],
+      ["haccp", "/haccp"],
+      ["planning", "/planning"],
+      ["pointeuse", "/pointeuse"],
+      ["marketing", "/mes-fichiers"],
+    ]) {
+      const req = new NextRequest("https://altair.paris/", {
+        headers: {
+          "user-agent": `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}`,
+        },
+      });
       const r = proxy(req);
       expect(r.status, code).toBe(303);
       expect(r.headers.get("location"), code).toBe(`https://altair.paris${start}`);

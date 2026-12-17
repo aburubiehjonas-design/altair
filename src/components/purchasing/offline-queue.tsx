@@ -20,11 +20,19 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     raw = readStored(storeKey);
     if (!raw || !navigator.onLine) return;
     const f = new FormData();
-    try { for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v); } catch { writeStored(storeKey, null); return; }
+    try {
+      for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v);
+    } catch {
+      writeStored(storeKey, null);
+      return;
+    }
     try {
       const r = await send({ status: "idle", message: null } as never, f);
-      writeStored(storeKey, null); setSent(r);
-    } catch { /* toujours sans réseau : on réessaiera */ }
+      writeStored(storeKey, null);
+      setSent(r);
+    } catch {
+      /* toujours sans réseau : on réessaiera */
+    }
   }, [send, storeKey]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi du formulaire gardé hors ligne dès l'ouverture (système externe : réseau)
@@ -33,24 +41,47 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     return () => window.removeEventListener("online", flush);
   }, [flush, storeKey]);
   /** À appeler dans onSubmit : true si le formulaire a été gardé (pas de réseau), l'envoi normal est alors annulé. */
-  const keepIfOffline = useCallback((e: React.FormEvent<HTMLFormElement>) => {
-    if (typeof navigator === "undefined" || navigator.onLine) return false;
-    e.preventDefault();
-    const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? undefined);
-    const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
-    try { localStorage.setItem(storeKey, JSON.stringify(entries)); } catch { return false; }
-    notifyStored();
-    return true;
-  }, [storeKey]);
+  const keepIfOffline = useCallback(
+    (e: React.FormEvent<HTMLFormElement>) => {
+      if (typeof navigator === "undefined" || navigator.onLine) return false;
+      e.preventDefault();
+      const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? undefined);
+      const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
+      try {
+        localStorage.setItem(storeKey, JSON.stringify(entries));
+      } catch {
+        return false;
+      }
+      notifyStored();
+      return true;
+    },
+    [storeKey],
+  );
   return { waiting, sent, keepIfOffline };
 }
 
 export function OfflineNotice({ waiting, sent, what }: { waiting: boolean; sent: Result | null; what: string }) {
-  if (waiting) return (
-    <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm font-medium text-warning" role="status" data-offline-waiting>
-      <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Sans réseau : {what} gardé sur cet appareil, 1 en attente d&apos;envoi. Il partira tout seul au retour du réseau (les photos ne sont pas gardées).
-    </p>
-  );
-  if (sent?.message) return <p className={`rounded-xl px-3 py-2 text-sm font-medium ${sent.status === "error" ? "bg-danger/10 text-danger" : "bg-success/10 text-success"}`} role="status" data-offline-sent>Envoyé au retour du réseau : {sent.message}</p>;
+  if (waiting)
+    return (
+      <p
+        className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm font-medium text-warning"
+        role="status"
+        data-offline-waiting
+      >
+        <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        Sans réseau : {what} gardé sur cet appareil, 1 en attente d&apos;envoi. Il partira tout seul au retour du réseau
+        (les photos ne sont pas gardées).
+      </p>
+    );
+  if (sent?.message)
+    return (
+      <p
+        className={`rounded-xl px-3 py-2 text-sm font-medium ${sent.status === "error" ? "bg-danger/10 text-danger" : "bg-success/10 text-success"}`}
+        role="status"
+        data-offline-sent
+      >
+        Envoyé au retour du réseau : {sent.message}
+      </p>
+    );
   return null;
 }

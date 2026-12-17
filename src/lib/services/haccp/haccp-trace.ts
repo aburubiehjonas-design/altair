@@ -1,0 +1,785 @@
+/**
+ * HACCP (lot 5, étape 3) : traçabilité des étiquettes (photo, lot, DLC, allergènes) et températures produit.
+ * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
+ * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
+ */
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import {
+  PRODUCT_TEMP_KINDS,
+  TRACE_USAGES,
+  freshness,
+  parseTemperature,
+  productTempCheck,
+  type ProductTempKind,
+  type TraceUsage,
+} from "@/lib/haccp/rules";
+import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
+import type { Period } from "@/lib/finance";
+import { sniffMime } from "@/lib/services/team/employee-space";
+import { writeAudit } from "@/lib/services/core/audit";
+import { finishCooling } from "@/lib/services/haccp/haccp-cooling";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
+import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => v || null);
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+async function scopeAll(ctx: AccessContext, ids: string[], dbx: DB) {
+  for (const id of ids) await requireEstablishment(ctx, id, dbx);
+}
+
+/* ──────────────── Traçabilité ──────────────── */
+
+export const traceSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  itemId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => v || null)
+    .refine((v) => v === null || isUuid(v), "Produit invalide"),
+  productLabel: z.string().trim().min(1, "Nom du produit obligatoire").max(160),
+  brand: optText(80),
+  supplierName: optText(120),
+  weight: optText(40),
+  dlc: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => v || null)
+    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
+  usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
+  lotNumber: optText(60),
+  allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
+  productionName: optText(120),
+  comment: optText(500),
+});
+export type TraceInput = z.input<typeof traceSchema>;
+
+/** Photos par étiquette (v0.249) : autant que voulu dans la limite du raisonnable, ajoutées à tout moment. */
+export const MAX_TRACE_PHOTOS = 30;
+
+/** Vérifie chaque photo (5 Mo, JPEG/PNG/WebP) et renvoie son type. */
+function checkPhotos(photos: Uint8Array[]) {
+  return photos.map((p) => {
+    if (p.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde : 5 Mo au maximum.");
+    const mime = sniffMime(p);
+    if (!mime || !mime.startsWith("image/")) throw new HaccpError("La photo doit être une image JPEG, PNG ou WebP.");
+    return { data: p, mime };
+  });
+}
+const asList = (photos: Uint8Array[] | Uint8Array | null) =>
+  (photos instanceof Uint8Array ? [photos] : (photos ?? [])).filter((p) => p.length > 0);
+
+async function insertPhotos(
+  tx: DB,
+  ctx: AccessContext,
+  traceLabelId: string,
+  establishmentId: string,
+  photos: { data: Uint8Array; mime: string }[],
+) {
+  if (!photos.length) return [];
+  return tx
+    .insert(schema.traceLabelPhotos)
+    .values(
+      photos.map((p) => ({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        traceLabelId,
+        data: Buffer.from(p.data),
+        mime: p.mime,
+        size: p.data.length,
+        addedBy: ctx.userId,
+      })),
+    )
+    .returning({ id: schema.traceLabelPhotos.id });
+}
+
+export async function recordTrace(
+  ctx: AccessContext,
+  input: TraceInput,
+  photo: Uint8Array[] | Uint8Array | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  const data = traceSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const list = asList(photo);
+  if (list.length > MAX_TRACE_PHOTOS) throw new HaccpError(`${MAX_TRACE_PHOTOS} photos au maximum par étiquette.`);
+  const photos = checkPhotos(list);
+  if (!photos.length && !data.lotNumber && !data.dlc)
+    throw new HaccpError("Prenez l'étiquette en photo ou saisissez au moins le lot ou la DLC.");
+  if (data.itemId) {
+    const [it] = await dbx
+      .select({ id: schema.purchaseItems.id })
+      .from(schema.purchaseItems)
+      .where(
+        and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)),
+      );
+    if (!it) throw new HaccpError("Produit introuvable.");
+  }
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.traceLabels)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: data.establishmentId,
+        itemId: data.itemId,
+        productLabel: data.productLabel,
+        brand: data.brand,
+        supplierName: data.supplierName,
+        weight: data.weight,
+        dlc: data.dlc,
+        usage: data.usage,
+        lotNumber: data.lotNumber,
+        allergens: data.allergens,
+        productionName: data.productionName,
+        comment: data.comment,
+        recordedBy: ctx.userId,
+      })
+      .returning({ id: schema.traceLabels.id, takenAt: schema.traceLabels.takenAt });
+    await insertPhotos(tx as unknown as DB, ctx, row!.id, data.establishmentId, photos);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "trace.record",
+      entityType: "trace_label",
+      entityId: row!.id,
+      after: { ...data, photos: photos.length },
+    });
+    return row!;
+  });
+}
+
+/** Étiquette de l'organisation, avec contrôle de l'établissement. */
+async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  const [t] = await dbx
+    .select({
+      id: schema.traceLabels.id,
+      establishmentId: schema.traceLabels.establishmentId,
+      cancelledAt: schema.traceLabels.cancelledAt,
+    })
+    .from(schema.traceLabels)
+    .where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
+  if (!t) throw new HaccpError("Étiquette introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+/** Ajouter des photos à une étiquette déjà enregistrée, autant de fois que voulu (v0.249). */
+export async function addTracePhotos(ctx: AccessContext, traceId: string, photos: Uint8Array[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const t = await loadTrace(ctx, traceId, dbx);
+  if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
+  const checked = checkPhotos(asList(photos));
+  if (!checked.length) throw new HaccpError("Choisissez au moins une photo.");
+  const P = schema.traceLabelPhotos;
+  return dbx.transaction(async (tx) => {
+    await tx
+      .select({ id: schema.traceLabels.id })
+      .from(schema.traceLabels)
+      .where(eq(schema.traceLabels.id, t.id))
+      .for("update");
+    const [{ n }] = (await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(P)
+      .where(and(eq(P.traceLabelId, t.id), isNull(P.removedAt)))) as [{ n: number }];
+    if (n + checked.length > MAX_TRACE_PHOTOS)
+      throw new HaccpError(`${MAX_TRACE_PHOTOS} photos au maximum par étiquette (déjà ${n}).`);
+    const rows = await insertPhotos(tx as unknown as DB, ctx, t.id, t.establishmentId, checked);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "trace.photo_add",
+      entityType: "trace_label",
+      entityId: t.id,
+      after: { photos: rows.map((r) => r.id) },
+    });
+    return rows;
+  });
+}
+
+/** Retirer une photo : elle disparaît de l'écran mais reste en base avec qui l'a retirée et quand (jamais effacée). */
+export async function removeTracePhoto(ctx: AccessContext, photoId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  if (!isUuid(photoId)) throw new HaccpError("Photo introuvable.");
+  const P = schema.traceLabelPhotos;
+  const [p] = await dbx
+    .select({ id: P.id, traceLabelId: P.traceLabelId, removedAt: P.removedAt })
+    .from(P)
+    .where(and(eq(P.id, photoId), eq(P.organizationId, ctx.organizationId)));
+  if (!p) throw new HaccpError("Photo introuvable.");
+  const t = await loadTrace(ctx, p.traceLabelId, dbx);
+  if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
+  if (p.removedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(P)
+      .set({ removedAt: new Date(), removedBy: ctx.userId })
+      .where(and(eq(P.id, p.id), isNull(P.removedAt)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "trace.photo_remove",
+      entityType: "trace_label",
+      entityId: t.id,
+      before: { photo: p.id },
+    });
+  });
+}
+
+/** Photos visibles d'une étiquette, dans l'ordre d'ajout. */
+const activePhotoIds = sql<
+  string[]
+>`coalesce((select array_agg(p.id::text order by p.created_at, p.id) from trace_label_photos p where p.trace_label_id = ${schema.traceLabels.id} and p.removed_at is null), '{}')`;
+
+const traceColumns = {
+  id: schema.traceLabels.id,
+  establishmentId: schema.traceLabels.establishmentId,
+  takenAt: schema.traceLabels.takenAt,
+  hasPhoto: sql<boolean>`exists (select 1 from trace_label_photos p where p.trace_label_id = ${schema.traceLabels.id} and p.removed_at is null)`,
+  photoIds: activePhotoIds,
+  productLabel: schema.traceLabels.productLabel,
+  brand: schema.traceLabels.brand,
+  supplierName: schema.traceLabels.supplierName,
+  weight: schema.traceLabels.weight,
+  dlc: schema.traceLabels.dlc,
+  usage: schema.traceLabels.usage,
+  lotNumber: schema.traceLabels.lotNumber,
+  allergens: schema.traceLabels.allergens,
+  productionName: schema.traceLabels.productionName,
+  comment: schema.traceLabels.comment,
+  cancelledAt: schema.traceLabels.cancelledAt,
+  cancelReason: schema.traceLabels.cancelReason,
+};
+
+/** Historique, avec recherche (produit, lot, marque, fournisseur, production) pour un retrait-rappel. */
+export async function listTraces(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  opts: { search?: string | null; limit?: number } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  await scopeAll(ctx, establishmentIds, dbx);
+  const t = schema.traceLabels;
+  const q = opts.search?.trim().slice(0, 80);
+  const like = q ? `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null;
+  return dbx
+    .select({ ...traceColumns, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(t)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, t.recordedBy))
+    .where(
+      and(
+        eq(t.organizationId, ctx.organizationId),
+        inArray(t.establishmentId, establishmentIds),
+        sql`${dayOf(t.takenAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        like
+          ? or(
+              ilike(t.productLabel, like),
+              ilike(t.lotNumber, like),
+              ilike(t.brand, like),
+              ilike(t.supplierName, like),
+              ilike(t.productionName, like),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(t.takenAt))
+    .limit(opts.limit ?? 2000);
+}
+
+/** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */
+export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(id)) throw new HaccpError("Photo introuvable.");
+  const P = schema.traceLabelPhotos;
+  const cols = { traceLabelId: P.traceLabelId, data: P.data, mime: P.mime };
+  let [r] = await dbx
+    .select(cols)
+    .from(P)
+    .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  if (!r)
+    [r] = await dbx
+      .select(cols)
+      .from(P)
+      .where(and(eq(P.traceLabelId, id), eq(P.organizationId, ctx.organizationId), isNull(P.removedAt)))
+      .orderBy(asc(P.createdAt), asc(P.id))
+      .limit(1);
+  if (!r) throw new HaccpError("Photo introuvable.");
+  await loadTrace(ctx, r.traceLabelId, dbx);
+  return { data: r.data, mime: r.mime };
+}
+
+export async function cancelTrace(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.");
+  const [r] = await dbx
+    .select({
+      id: schema.traceLabels.id,
+      establishmentId: schema.traceLabels.establishmentId,
+      cancelledAt: schema.traceLabels.cancelledAt,
+    })
+    .from(schema.traceLabels)
+    .where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
+  if (!r) throw new HaccpError("Enregistrement introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.traceLabels)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
+      .where(eq(schema.traceLabels.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "trace_label.cancel",
+      entityType: "trace_label",
+      entityId: id,
+      after: { cancelReason: why },
+    });
+  });
+}
+
+/** Étiquette photographiée en rafale, sans choisir le produit (v0.159) : à compléter plus tard si besoin. */
+export const UNIDENTIFIED_TRACE_LABEL = "Étiquette à identifier";
+
+/**
+ * Compléter une étiquette prise en rafale : un nouvel enregistrement détaillé reprend ses photos, et l'étiquette
+ * en rafale est annulée avec le motif « Complétée » (jamais modifiée : les enregistrements HACCP ne s'éditent pas).
+ * Ouvert à toute personne qui enregistre (haccp.record), seulement pour une étiquette « à identifier » non annulée.
+ */
+export async function completeTrace(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<TraceInput, "establishmentId">,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  const T = schema.traceLabels;
+  const [old] = await dbx
+    .select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, cancelledAt: T.cancelledAt })
+    .from(T)
+    .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!old) throw new HaccpError("Étiquette introuvable.");
+  await requireEstablishment(ctx, old.establishmentId, dbx);
+  if (old.cancelledAt) throw new HaccpError("Cette étiquette est annulée ou déjà complétée.");
+  if (old.productLabel !== UNIDENTIFIED_TRACE_LABEL)
+    throw new HaccpError("Seule une étiquette prise en rafale (à identifier) peut être complétée.");
+  const data = traceSchema.parse({ ...input, establishmentId: old.establishmentId });
+  if (data.productLabel === UNIDENTIFIED_TRACE_LABEL) throw new HaccpError("Indiquez le produit.");
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select({ cancelledAt: T.cancelledAt }).from(T).where(eq(T.id, id)).for("update");
+    if (cur!.cancelledAt) throw new HaccpError("Cette étiquette vient d'être complétée par quelqu'un d'autre.");
+    const [row] = await tx
+      .insert(T)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: old.establishmentId,
+        itemId: data.itemId,
+        productLabel: data.productLabel,
+        brand: data.brand,
+        supplierName: data.supplierName,
+        weight: data.weight,
+        dlc: data.dlc,
+        usage: data.usage,
+        lotNumber: data.lotNumber,
+        allergens: data.allergens,
+        productionName: data.productionName,
+        comment: data.comment,
+        recordedBy: ctx.userId,
+      })
+      .returning({ id: T.id });
+    await tx
+      .update(T)
+      .set({
+        cancelledAt: new Date(),
+        cancelledBy: ctx.userId,
+        cancelReason: "Complétée : remplacée par l'étiquette détaillée",
+      })
+      .where(eq(T.id, id));
+    // Les photos visibles de l'étiquette en rafale passent sur l'étiquette complétée (copie : l'original reste intact).
+    const copied =
+      await tx.execute(sql`INSERT INTO trace_label_photos (organization_id, establishment_id, trace_label_id, data, mime, size, added_by, created_at)
+      SELECT organization_id, establishment_id, ${row!.id}, data, mime, size, added_by, created_at FROM trace_label_photos WHERE trace_label_id = ${id} AND removed_at IS NULL`);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "trace.complete",
+      entityType: "trace_label",
+      entityId: row!.id,
+      before: { id },
+      after: { ...data, photos: Number((copied as { rowCount?: number }).rowCount ?? 0) },
+    });
+    return row!;
+  });
+}
+
+/* ──────────────── Températures produit ──────────────── */
+
+export const productTempStartSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  kind: z.enum(PRODUCT_TEMP_KINDS.map((k) => k.code) as [ProductTempKind, ...ProductTempKind[]], {
+    message: "Type de contrôle invalide",
+  }),
+  productLabel: z.string().trim().min(1, "Produit obligatoire").max(160),
+  temperature: z.string(),
+  correctiveAction: optText(500),
+  comment: optText(500),
+});
+
+const temp = (raw: string) => {
+  try {
+    return parseTemperature(raw);
+  } catch (e) {
+    throw new HaccpError((e as Error).message);
+  }
+};
+
+/** Démarre un refroidissement / une remise en température (mesure de départ), ou enregistre un contrôle à cœur (mesure unique). */
+export async function startProductTemperature(
+  ctx: AccessContext,
+  input: z.input<typeof productTempStartSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  const data = productTempStartSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const t = temp(data.temperature);
+  const def = PRODUCT_TEMP_KINDS.find((k) => k.code === data.kind)!;
+  const check = def.twoStep ? null : productTempCheck(data.kind, t, null, null);
+  if (check && !check.conform && !data.correctiveAction)
+    throw new HaccpError(
+      `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (cuisson prolongée, produit jeté…).`,
+    );
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.productTemperatures)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: data.establishmentId,
+        kind: data.kind,
+        productLabel: data.productLabel,
+        startTemp: t,
+        status: def.twoStep ? "en_cours" : "termine",
+        conform: check ? check.conform : null,
+        correctiveAction: check && !check.conform ? data.correctiveAction : null,
+        comment: data.comment,
+        recordedBy: ctx.userId,
+        ...(def.twoStep ? {} : { completedBy: ctx.userId }),
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product_temp.start",
+      entityType: "product_temperature",
+      entityId: row!.id,
+      after: row,
+    });
+    return row!;
+  });
+}
+
+/** Termine un refroidissement / une remise en température : mesure de fin, durée calculée par le serveur. */
+export async function finishProductTemperature(
+  ctx: AccessContext,
+  input: { id: string; temperature: string; correctiveAction?: string | null; comment?: string | null },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  if (!isUuid(input.id)) throw new HaccpError("Contrôle introuvable.");
+  const [r] = await dbx
+    .select()
+    .from(schema.productTemperatures)
+    .where(
+      and(
+        eq(schema.productTemperatures.id, input.id),
+        eq(schema.productTemperatures.organizationId, ctx.organizationId),
+      ),
+    );
+  if (!r) throw new HaccpError("Contrôle introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
+  // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
+  if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
+  const t = temp(input.temperature);
+  const minutes = Math.round((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
+  const check = productTempCheck(r.kind as ProductTempKind, r.startTemp, t, minutes);
+  const action = input.correctiveAction?.trim() || null;
+  if (!check.conform && !action)
+    throw new HaccpError(
+      `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
+    );
+  const comment = [r.comment, input.comment?.trim()].filter(Boolean).join(" · ") || null;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(schema.productTemperatures)
+      .set({
+        endAt: now,
+        endTemp: t,
+        status: "termine",
+        conform: check.conform,
+        correctiveAction: check.conform ? null : action,
+        completedBy: ctx.userId,
+        comment,
+      })
+      .where(eq(schema.productTemperatures.id, r.id))
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product_temp.finish",
+      entityType: "product_temperature",
+      entityId: r.id,
+      before: r,
+      after: row,
+    });
+    return { ...row!, minutes, problems: check.problems };
+  });
+}
+
+export async function listProductTemperatures(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  opts: { inProgressOnly?: boolean; limit?: number; excludeKind?: ProductTempKind } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  await scopeAll(ctx, establishmentIds, dbx);
+  const p = schema.productTemperatures;
+  return dbx
+    .select({ row: p, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(p)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, p.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, p.recordedBy))
+    .where(
+      and(
+        eq(p.organizationId, ctx.organizationId),
+        inArray(p.establishmentId, establishmentIds),
+        opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
+        opts.inProgressOnly
+          ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt))
+          : sql`${dayOf(p.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+      ),
+    )
+    .orderBy(desc(p.startAt))
+    .limit(opts.limit ?? 2000);
+}
+
+export async function cancelProductTemperature(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.");
+  const [r] = await dbx
+    .select()
+    .from(schema.productTemperatures)
+    .where(
+      and(eq(schema.productTemperatures.id, id), eq(schema.productTemperatures.organizationId, ctx.organizationId)),
+    );
+  if (!r) throw new HaccpError("Contrôle introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.cancelledAt) throw new HaccpError("Ce contrôle est déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(schema.productTemperatures)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
+      .where(eq(schema.productTemperatures.id, id))
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product_temperature.cancel",
+      entityType: "product_temperature",
+      entityId: id,
+      before: r,
+      after: row,
+    });
+  });
+}
+
+/** Suggestions de saisie : les fiches techniques actives. */
+export async function productTempChoices(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const rows = await dbx
+    .select({ name: schema.recipes.name })
+    .from(schema.recipes)
+    .where(and(eq(schema.recipes.organizationId, ctx.organizationId), isNull(schema.recipes.archivedAt)))
+    .orderBy(asc(schema.recipes.name))
+    .limit(500);
+  return rows.map((r) => r.name);
+}
+
+/** Synthèse pour le tableau de bord. */
+export async function traceStats(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.traceLabels,
+    p = schema.productTemperatures;
+  const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const [ts] = await dbx
+    .select({ last: sql<Date | null>`max(${t.takenAt})`, total: sql<number>`count(*)::int` })
+    .from(t)
+    .where(and(eq(t.establishmentId, establishmentId), isNull(t.cancelledAt)));
+  const [ps] = await dbx
+    .select({
+      last: sql<Date | null>`max(${p.startAt})`,
+      total: sql<number>`count(*)::int`,
+      nc: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since})::int`,
+      inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} <> 'refroidissement')::int`,
+      cooling: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement')::int`,
+      coolingLate: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement' and ${p.startAt} < ${now.toISOString()}::timestamptz - make_interval(mins => coalesce(${p.maxMinutes}, 120)))::int`,
+    })
+    .from(p)
+    .where(and(eq(p.establishmentId, establishmentId), isNull(p.cancelledAt)));
+  const d = (v: Date | string | null) => (v ? new Date(v) : null);
+  const tl = d(ts!.last),
+    pl = d(ps!.last);
+  return {
+    traces: { last: tl, total: Number(ts!.total), freshness: freshness(tl, now) },
+    productTemps: {
+      last: pl,
+      total: Number(ps!.total),
+      inProgress: Number(ps!.inProgress),
+      freshness: freshness(pl, now),
+    },
+    cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate) },
+    nonConform7d: Number(ps!.nc),
+    today: parisDay(now),
+  };
+}
+
+/* ───────────── Photos d'étiquettes gardées 6 mois (v0.410, choix de Jonas du 13/12/2026) ───────────── */
+
+/** Durée de conservation des photos d'étiquettes, en mois. Le texte de traçabilité, lui, est gardé. */
+export const TRACE_PHOTO_KEEP_MONTHS = 6;
+
+/** Date avant laquelle une photo d'étiquette est effacée (un jour de marge sur la règle de la base, « now() - 6 mois »). */
+export function tracePhotoCutoff(now: Date): Date {
+  const d = new Date(now.getTime());
+  d.setUTCMonth(d.getUTCMonth() - TRACE_PHOTO_KEEP_MONTHS);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d;
+}
+
+/**
+ * Planificateur : efface les photos d'étiquettes de plus de 6 mois, par lots de 500 (toutes organisations). Le texte de
+ * l'étiquette (produit, lot, DLC, fournisseur, qui, quand) reste au registre. Une ligne au journal par organisation.
+ */
+export async function purgeOldTracePhotos(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const P = schema.traceLabelPhotos;
+  const cutoff = tracePhotoCutoff(now);
+  const old = await dbx
+    .select({ id: P.id, org: P.organizationId })
+    .from(P)
+    .where(sql`${P.createdAt} < ${cutoff}`)
+    .orderBy(asc(P.createdAt))
+    .limit(500);
+  if (!old.length) return 0;
+  await dbx.transaction(async (tx) => {
+    await tx.delete(P).where(
+      inArray(
+        P.id,
+        old.map((r) => r.id),
+      ),
+    );
+    const byOrg = new Map<string, number>();
+    for (const r of old) byOrg.set(r.org, (byOrg.get(r.org) ?? 0) + 1);
+    for (const [organizationId, count] of byOrg) {
+      await writeAudit(tx, {
+        organizationId,
+        userId: null,
+        action: "haccp.trace_photos_expired",
+        entityType: "trace_label_photo",
+        after: { count, before: cutoff.toISOString().slice(0, 10), keepMonths: TRACE_PHOTO_KEEP_MONTHS },
+      });
+    }
+  });
+  return old.length;
+}
+
+/**
+ * H-11 (audit HACCP v0.429) : lit le lot et la date limite sur les photos d'une étiquette (Tesseract, sur le serveur,
+ * gratuit), pour pré-remplir le formulaire. Rien n'est enregistré ici. Photos envoyées, ou photos d'une étiquette prise
+ * en rafale (photoIds). Trois photos lues au plus ; une photo illisible donne simplement des champs vides.
+ */
+export async function readTraceLabel(
+  ctx: AccessContext,
+  input: { photos?: Uint8Array[]; photoIds?: string[] },
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<LabelRead> {
+  assertPermission(ctx, "haccp.record");
+  const images: { data: Uint8Array; mime: string }[] = (input.photos ?? [])
+    .slice(0, 3)
+    .map((data) => ({ data, mime: sniffMime(Buffer.from(data)) ?? "" }));
+  for (const id of (input.photoIds ?? []).slice(0, 3 - images.length)) images.push(await readTracePhoto(ctx, id, dbx));
+  const texts: string[] = [];
+  for (const im of images) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(im.mime) || im.data.length > 5 * 1024 * 1024) continue;
+    try {
+      texts.push(await ocrDocument(im.data, im.mime as OcrMime));
+    } catch (e) {
+      if (!(e instanceof OcrError)) throw e;
+    }
+  }
+  return parseLabelText(texts.join("\n"), today);
+}
+
+/**
+ * H-16 (audit HACCP v0.429) : produit retrouvé par son code-barres en traçabilité (droit d'enregistrer l'HACCP suffit,
+ * la tablette HACCP n'a pas accès aux stocks). Seulement les produits de l'organisation qui portent ce code.
+ */
+export async function traceItemByBarcode(
+  ctx: AccessContext,
+  raw: string,
+  dbx: DB = defaultDb,
+): Promise<{ code: string | null; name: string | null; error: string | null }> {
+  assertPermission(ctx, "haccp.record");
+  let code: string | null;
+  try {
+    code = normalizeBarcode(raw);
+  } catch (e) {
+    if (e instanceof BarcodeError) return { code: null, name: null, error: e.message };
+    throw e;
+  }
+  if (!code) return { code: null, name: null, error: "Code-barres vide." };
+  const I = schema.purchaseItems;
+  const [item] = await dbx
+    .select({ name: I.name })
+    .from(I)
+    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.barcode, code), isNull(I.archivedAt)));
+  return { code, name: item?.name ?? null, error: null };
+}

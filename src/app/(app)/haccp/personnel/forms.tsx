@@ -11,17 +11,33 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
 import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
 
-const big = "inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 touch-manipulation";
+const big =
+  "inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 touch-manipulation";
 
 /** Attestation : on la photographie (réduite dans le navigateur) ou on choisit un PDF. */
-export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: { establishmentId: string; staff: { id: string; name: string }[]; today: string; defaultEmployeeId?: string }) {
+export function ProofForm({
+  establishmentId,
+  staff,
+  today,
+  defaultEmployeeId,
+}: {
+  establishmentId: string;
+  staff: { id: string; name: string }[];
+  today: string;
+  defaultEmployeeId?: string;
+}) {
   const [s, action, pending] = useActionState(addHygieneProofAction, IDLE);
   const [shot, setShot] = useState<{ blob: Blob; url: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [renew, setRenew] = useState("0");
   const ref = useRef<HTMLFormElement>(null);
-  if (useChanged(s) && s.status === "success") { setRenew("0"); setShot(null); }
-  useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
+  if (useChanged(s) && s.status === "success") {
+    setRenew("0");
+    setShot(null);
+  }
+  useEffect(() => {
+    if (s.status === "success") ref.current?.reset();
+  }, [s]);
   useRevokeDropped(useMemo(() => (shot ? [shot.url] : []), [shot]));
   const pick = async (files: FileList | null) => {
     const f = files?.[0];
@@ -42,58 +58,159 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
   return (
     <form ref={ref} action={action} onSubmit={submit} className="space-y-3" data-proof-form>
       <input type="hidden" name="establishmentId" value={establishmentId} />
-      <div><Label htmlFor="pf-emp" required>Salarié</Label>
-        <Select id="pf-emp" name="employeeId" required defaultValue={defaultEmployeeId ?? ""}>
-          <option value="" disabled>Choisir…</option>
-          {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select></div>
-      <div><Label htmlFor="pf-date" required>Date de l&apos;attestation</Label><Input id="pf-date" name="doneOn" type="date" max={today} required /></div>
       <div>
-        <input id="pf-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
-        <input id="pf-file" name="photoInput" type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
+        <Label htmlFor="pf-emp" required>
+          Salarié
+        </Label>
+        <Select id="pf-emp" name="employeeId" required defaultValue={defaultEmployeeId ?? ""}>
+          <option value="" disabled>
+            Choisir…
+          </option>
+          {staff.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="pf-date" required>
+          Date de l&apos;attestation
+        </Label>
+        <Input id="pf-date" name="doneOn" type="date" max={today} required />
+      </div>
+      <div>
+        <input
+          id="pf-photo"
+          name="photoInput"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => {
+            void pick(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <input
+          id="pf-file"
+          name="photoInput"
+          type="file"
+          accept="image/*,application/pdf"
+          className="sr-only"
+          onChange={(e) => {
+            void pick(e.target.files);
+            e.target.value = "";
+          }}
+        />
         {shot ? (
           <div className="flex items-center gap-3">
-            {shot.blob.type === "application/pdf" ? <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF : {shot.name}</span>
-              : <Img src={shot.url} alt="Attestation photographiée" className="h-24 w-24 rounded-xl border border-border object-cover" />}
-            <button type="button" onClick={() => setShot(null)} className="text-sm text-danger underline">Retirer</button>
+            {shot.blob.type === "application/pdf" ? (
+              <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF : {shot.name}</span>
+            ) : (
+              <Img
+                src={shot.url}
+                alt="Attestation photographiée"
+                className="h-24 w-24 rounded-xl border border-border object-cover"
+              />
+            )}
+            <button type="button" onClick={() => setShot(null)} className="text-sm text-danger underline">
+              Retirer
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">
-            <label htmlFor="pf-photo" className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft text-accent touch-manipulation">
-              <Camera className="h-6 w-6" aria-hidden /><span className="text-sm font-semibold">{busy ? "Préparation…" : "Photo"}</span></label>
-            <label htmlFor="pf-file" className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border bg-surface text-fg touch-manipulation">
-              <span className="text-xl leading-none" aria-hidden>＋</span><span className="text-sm font-semibold">Photo ou PDF</span></label>
+            <label
+              htmlFor="pf-photo"
+              className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft text-accent touch-manipulation"
+            >
+              <Camera className="h-6 w-6" aria-hidden />
+              <span className="text-sm font-semibold">{busy ? "Préparation…" : "Photo"}</span>
+            </label>
+            <label
+              htmlFor="pf-file"
+              className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border bg-surface text-fg touch-manipulation"
+            >
+              <span className="text-xl leading-none" aria-hidden>
+                ＋
+              </span>
+              <span className="text-sm font-semibold">Photo ou PDF</span>
+            </label>
           </div>
         )}
       </div>
       <details className="rounded-xl border border-border bg-surface px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium">Plus d&apos;options</summary>
         <div className="mt-3 space-y-3">
-          <div><Label htmlFor="pf-proof">Preuve</Label>
-            <Select id="pf-proof" name="proof" defaultValue="formation_14h">{HYGIENE_PROOFS.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</Select></div>
-          <div><Label htmlFor="pf-org">Organisme</Label><Input id="pf-org" name="provider" maxLength={120} /></div>
-          <div><Label htmlFor="pf-renew">Rappel de recyclage</Label>
+          <div>
+            <Label htmlFor="pf-proof">Preuve</Label>
+            <Select id="pf-proof" name="proof" defaultValue="formation_14h">
+              {HYGIENE_PROOFS.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="pf-org">Organisme</Label>
+            <Input id="pf-org" name="provider" maxLength={120} />
+          </div>
+          <div>
+            <Label htmlFor="pf-renew">Rappel de recyclage</Label>
             <Select id="pf-renew" name="renewYears" value={renew} onChange={(e) => setRenew(e.target.value)}>
-              {RENEWAL_CHOICES.map((r) => <option key={r.years} value={String(r.years)}>{r.label}</option>)}
+              {RENEWAL_CHOICES.map((r) => (
+                <option key={r.years} value={String(r.years)}>
+                  {r.label}
+                </option>
+              ))}
               <option value="date">Me le rappeler à une date</option>
             </Select>
-            {renew === "date" && <Input name="renewOn" type="date" min={today} required className="mt-2" aria-label="Date du rappel" />}
+            {renew === "date" && (
+              <Input name="renewOn" type="date" min={today} required className="mt-2" aria-label="Date du rappel" />
+            )}
             <p className="mt-1 text-xs text-muted">Aucune durée légale (à faire valider) : votre choix.</p>
           </div>
         </div>
       </details>
-      <button type="submit" disabled={pending || busy} className={big}>{pending ? "Enregistrement…" : "Enregistrer"}</button>
-      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+      <button type="submit" disabled={pending || busy} className={big}>
+        {pending ? "Enregistrement…" : "Enregistrer"}
+      </button>
+      <div aria-live="polite">
+        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+      </div>
     </form>
   );
 }
 
 /** Changer ou retirer le rappel de recyclage d'une attestation déjà enregistrée. */
-export function RenewalForm({ establishmentId, trainingId, validUntil, min }: { establishmentId: string; trainingId: string; validUntil: string | null; min: string }) {
+export function RenewalForm({
+  establishmentId,
+  trainingId,
+  validUntil,
+  min,
+}: {
+  establishmentId: string;
+  trainingId: string;
+  validUntil: string | null;
+  min: string;
+}) {
   return (
-    <ActionForm action={setHygieneRenewalAction} hidden={{ establishmentId, trainingId }} submit="OK" className="flex flex-wrap items-end gap-2 space-y-0"
-      buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2">
-      <Input name="validUntil" type="date" min={min} defaultValue={validUntil ?? ""} aria-label="Date du rappel de recyclage (vide : aucun)" className="h-9 w-40" />
+    <ActionForm
+      action={setHygieneRenewalAction}
+      hidden={{ establishmentId, trainingId }}
+      submit="OK"
+      className="flex flex-wrap items-end gap-2 space-y-0"
+      buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2"
+    >
+      <Input
+        name="validUntil"
+        type="date"
+        min={min}
+        defaultValue={validUntil ?? ""}
+        aria-label="Date du rappel de recyclage (vide : aucun)"
+        className="h-9 w-40"
+      />
     </ActionForm>
   );
 }
@@ -101,14 +218,33 @@ export function RenewalForm({ establishmentId, trainingId, validUntil, min }: { 
 /**
  * Signature des règles d'hygiène, pensée pour la tablette : le salarié touche son nom, lit, signe au doigt (signer vaut engagement).
  */
-export function SignRulesForm({ establishmentId, employee, rules }: { establishmentId: string; employee: { id: string; name: string }; rules: readonly { title: string; text: string }[] }) {
+export function SignRulesForm({
+  establishmentId,
+  employee,
+  rules,
+}: {
+  establishmentId: string;
+  employee: { id: string; name: string };
+  rules: readonly { title: string; text: string }[];
+}) {
   return (
-    <ActionForm action={signHygieneRulesAction} hidden={{ establishmentId, employeeId: employee.id, agreed: "1" }} submit="Je signe" pending="Signature…" buttonClass={big}>
+    <ActionForm
+      action={signHygieneRulesAction}
+      hidden={{ establishmentId, employeeId: employee.id, agreed: "1" }}
+      submit="Je signe"
+      pending="Signature…"
+      buttonClass={big}
+    >
       <ol className="space-y-2" data-hygiene-rules>
         {rules.map((r, i) => (
           <li key={r.title} className="flex gap-3 rounded-xl border border-border bg-surface p-3">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">{i + 1}</span>
-            <span><span className="block font-semibold">{r.title}</span><span className="block text-sm text-muted">{r.text}</span></span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
+              {i + 1}
+            </span>
+            <span>
+              <span className="block font-semibold">{r.title}</span>
+              <span className="block text-sm text-muted">{r.text}</span>
+            </span>
           </li>
         ))}
       </ol>

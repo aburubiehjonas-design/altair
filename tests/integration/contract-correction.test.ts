@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { TeamError, addContract, correctContract, createEmployee, deleteContract, recordDpae } from "@/lib/services/team";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  TeamError,
+  addContract,
+  correctContract,
+  createEmployee,
+  deleteContract,
+  recordDpae,
+} from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -20,45 +27,97 @@ beforeAll(async () => {
   B = await makeTenant("Ailleurs");
   const co = await createCompany(A.ctx, { legalName: "Correction SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Correction Paris" })).id;
-  emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", contract: { ...base, startDate: "2027-03-02" } })).id;
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Lina",
+      birthName: "Exemple",
+      contract: { ...base, startDate: "2027-03-02" },
+    })
+  ).id;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("corriger la saisie d'un contrat (v0.289)", () => {
   it("date de début corrigée (demain → aujourd'hui), motif obligatoire, journal, droits et isolation", async () => {
     const [c] = await contractsOf(emp);
-    await expect(correctContract(as("chef"), c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" })).rejects.toThrow(PermissionDeniedError);
-    await expect(correctContract(B.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" })).rejects.toThrow(TeamError);
-    await expect(correctContract(A.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "" })).rejects.toThrow(/motif/);
+    await expect(
+      correctContract(as("chef"), c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      correctContract(B.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" }),
+    ).rejects.toThrow(TeamError);
+    await expect(correctContract(A.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "" })).rejects.toThrow(
+      /motif/,
+    );
     await correctContract(A.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date de début" });
     const [after] = await contractsOf(emp);
     expect(after).toMatchObject({ id: c!.id, startDate: "2027-03-01" });
-    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "contract.correct")));
+    const [log] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "contract.correct")));
     expect(log!.reason).toBe("mauvaise date de début");
   });
 
   it("avenant : la version précédente se termine la veille de la date corrigée ; l'avenant reste après le contrat", async () => {
     const [root] = await contractsOf(emp);
-    const av = await addContract(A.ctx, emp, { ...base, weeklyHours: "39", startDate: "2027-04-01", amendsId: root!.id });
-    await expect(correctContract(A.ctx, av.id, { ...base, weeklyHours: "39", startDate: "2027-02-01", reason: "erreur" })).rejects.toThrow(/après le/);
-    await correctContract(A.ctx, av.id, { ...base, weeklyHours: "39", startDate: "2027-04-15", reason: "date d'effet" });
+    const av = await addContract(A.ctx, emp, {
+      ...base,
+      weeklyHours: "39",
+      startDate: "2027-04-01",
+      amendsId: root!.id,
+    });
+    await expect(
+      correctContract(A.ctx, av.id, { ...base, weeklyHours: "39", startDate: "2027-02-01", reason: "erreur" }),
+    ).rejects.toThrow(/après le/);
+    await correctContract(A.ctx, av.id, {
+      ...base,
+      weeklyHours: "39",
+      startDate: "2027-04-15",
+      reason: "date d'effet",
+    });
     const [r, a] = await contractsOf(emp);
     expect(r!.endDate).toBe("2027-04-14");
     expect(a!.startDate).toBe("2027-04-15");
     // Le contrat d'origine ne peut pas commencer après son avenant.
-    await expect(correctContract(A.ctx, r!.id, { ...base, startDate: "2027-05-01", reason: "erreur" })).rejects.toThrow(/avant son avenant/);
+    await expect(correctContract(A.ctx, r!.id, { ...base, startDate: "2027-05-01", reason: "erreur" })).rejects.toThrow(
+      /avant son avenant/,
+    );
   });
 
   it("un contrat signé ne se corrige plus ; une demande en attente est annulée par la correction", async () => {
     const [, av] = await contractsOf(emp);
-    const row = { organizationId: A.org.id, establishmentId: est, employeeId: emp, kind: "avenant", contractId: av!.id, title: "Avenant", fileName: "a.pdf", documentPdf: Buffer.from("%PDF"), documentSha256: "x".repeat(64),
-      tokenHash: "t1", signerEmail: "lina@exemple.test", employerName: "Correction SAS", expiresAt: new Date(Date.now() + 86_400_000), createdBy: A.ctx.userId };
-    const [pending] = await db.insert(schema.signatureRequests).values({ ...row, status: "en_attente" } as never).returning();
+    const row = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: emp,
+      kind: "avenant",
+      contractId: av!.id,
+      title: "Avenant",
+      fileName: "a.pdf",
+      documentPdf: Buffer.from("%PDF"),
+      documentSha256: "x".repeat(64),
+      tokenHash: "t1",
+      signerEmail: "lina@exemple.test",
+      employerName: "Correction SAS",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdBy: A.ctx.userId,
+    };
+    const [pending] = await db
+      .insert(schema.signatureRequests)
+      .values({ ...row, status: "en_attente" } as never)
+      .returning();
     await correctContract(A.ctx, av!.id, { ...base, weeklyHours: "39", startDate: "2027-04-16", reason: "date" });
     const [p] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, pending!.id));
     expect(p!.status).toBe("annule");
     await db.insert(schema.signatureRequests).values({ ...row, tokenHash: "t2", status: "signe" } as never);
-    await expect(correctContract(A.ctx, av!.id, { ...base, weeklyHours: "39", startDate: "2027-04-17", reason: "date" })).rejects.toThrow(/signé/);
+    await expect(
+      correctContract(A.ctx, av!.id, { ...base, weeklyHours: "39", startDate: "2027-04-17", reason: "date" }),
+    ).rejects.toThrow(/signé/);
     await expect(deleteContract(A.ctx, av!.id, "erreur")).rejects.toThrow(/signé/);
     await db.delete(schema.signatureRequests).where(eq(schema.signatureRequests.contractId, av!.id));
   });
@@ -80,10 +139,19 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
 
 describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
   it("nouveau contrat Serveur après un contrat en Cuisine : l'équipe passe en Salle ; avenant futur appliqué le jour venu ; poste hors liste : équipe gardée", async () => {
-    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team");
+    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team/team");
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-    const id = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Sam", birthName: "Exemple", contract: { ...base, position: "Chef de partie", startDate: "2025-01-06" } })).id;
-    const team = async () => (await db.select({ t: schema.employees.team }).from(schema.employees).where(eq(schema.employees.id, id)))[0]!.t;
+    const id = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Cuisine",
+        firstName: "Sam",
+        birthName: "Exemple",
+        contract: { ...base, position: "Chef de partie", startDate: "2025-01-06" },
+      })
+    ).id;
+    const team = async () =>
+      (await db.select({ t: schema.employees.team }).from(schema.employees).where(eq(schema.employees.id, id)))[0]!.t;
     expect(await team()).toBe("Cuisine");
     const [first] = await contractsOf(id);
     await endContract(A.ctx, first!.id, { endDate: "2025-12-31", endReason: "demission" });
@@ -94,7 +162,10 @@ describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
     expect(await team()).toBe("Salle");
     expect(await syncTeamsFromContracts("2099-01-01", { organizationId: A.org.id })).toBeGreaterThanOrEqual(1);
     expect(await team()).toBe("Bar");
-    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.team_from_contract")));
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.team_from_contract")));
     expect(logs.length).toBe(2);
     // Passage quotidien : une équipe hors pôles (Plonge) n'est pas écrasée, sauf par un contrat qui commence ce jour.
     await db.update(schema.employees).set({ team: "Plonge" }).where(eq(schema.employees.id, id));
