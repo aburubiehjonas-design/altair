@@ -26,6 +26,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.539.0",
+    date: "2026-12-17",
+    title: "Finance : relier Pennylane pas à pas",
+    highlights: [
+      {
+        text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.",
+        href: "/banque/pennylane",
+      },
+    ],
+  },
+  {
     version: "0.538.0",
     date: "2026-12-17",
     title: "Serveur encore mieux protégé",
