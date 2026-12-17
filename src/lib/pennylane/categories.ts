@@ -258,14 +258,7 @@ export interface PennylaneSkipped {
   amountHt: string;
   label: string;
   reason:
-    | "uncategorized"
-    | "unmapped"
-    | "no_category"
-    | "no_ht"
-    | "payroll"
-    | "altair_purchases"
-    | "to_confirm"
-    | "ignored";
+    "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored";
   matchedInvoiceId?: string;
   /** Dernier jour que la pièce aurait couvert une fois étalée (NEW-003) : le signalement vaut pour chacun de ces mois. */
   until?: string;

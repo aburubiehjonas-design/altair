@@ -31,16 +31,7 @@ export interface RecipeFileCandidate {
 }
 
 export type RecipeColumn =
-  | "recipe"
-  | "portions"
-  | "price"
-  | "category"
-  | "ingredient"
-  | "quantity"
-  | "unit"
-  | "waste"
-  | "yield"
-  | "yieldUnit";
+  "recipe" | "portions" | "price" | "category" | "ingredient" | "quantity" | "unit" | "waste" | "yield" | "yieldUnit";
 
 /** Modèle à télécharger : titres reconnus et un exemple fictif. */
 export const RECIPE_TEMPLATE_HEAD = [

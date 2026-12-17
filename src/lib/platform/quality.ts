@@ -4,16 +4,7 @@
  * a été mesuré : ce n'est pas un chiffre calculé en direct (les mesures en direct sont dans la carte du code).
  */
 export type QualityAxis =
-  | "architecture"
-  | "noms"
-  | "codeMort"
-  | "lisibilite"
-  | "typage"
-  | "tests"
-  | "securite"
-  | "perf"
-  | "applis"
-  | "docs";
+  "architecture" | "noms" | "codeMort" | "lisibilite" | "typage" | "tests" | "securite" | "perf" | "applis" | "docs";
 
 export const QUALITY_AXES: { key: QualityAxis; label: string; measure: string }[] = [
   {

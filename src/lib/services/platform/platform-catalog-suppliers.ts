@@ -193,13 +193,11 @@ export const catalogSupplierSchema = z
     message: "Ajoutez au moins un palier de frais",
     path: ["deliveryFeeTiers"],
   })
-  .transform(
-    (v): SupplierValues => ({
-      ...v,
-      deliveryFeeFixed: v.deliveryFeeMode === "fixed" ? v.deliveryFeeFixed : null,
-      deliveryFeeTiers: v.deliveryFeeMode === "tiers" ? v.deliveryFeeTiers : null,
-    }),
-  );
+  .transform((v): SupplierValues => ({
+    ...v,
+    deliveryFeeFixed: v.deliveryFeeMode === "fixed" ? v.deliveryFeeFixed : null,
+    deliveryFeeTiers: v.deliveryFeeMode === "tiers" ? v.deliveryFeeTiers : null,
+  }));
 export type CatalogSupplierInput = z.input<typeof catalogSupplierSchema>;
 
 const decimal = (label: string, places: number) =>

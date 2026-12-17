@@ -18,13 +18,7 @@
 export type VisiteLevel = "tres_satisfaisant" | "satisfaisant" | "a_ameliorer" | "a_corriger_urgence";
 export type GapSeverity = "urgent" | "majeur" | "mineur" | "conseil";
 export type VisiteDomain =
-  | "froid"
-  | "reception"
-  | "nettoyage"
-  | "tracabilite"
-  | "cuisson"
-  | "nuisibles"
-  | "autocontroles";
+  "froid" | "reception" | "nettoyage" | "tracabilite" | "cuisson" | "nuisibles" | "autocontroles";
 
 export const LEVELS: readonly { code: VisiteLevel; label: string; hint: string }[] = [
   { code: "tres_satisfaisant", label: "Très satisfaisant", hint: "Rien à reprendre." },

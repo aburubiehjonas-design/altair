@@ -82,7 +82,12 @@ describe("affichages : règles (v0.94)", () => {
     expect(postingApplies(cse, 11)).toBe(true);
     expect(postingApplies(ri, 49)).toBe(false);
     expect(postingApplies(ri, null)).toBe(true);
-    expect(postingApplies(POSTINGS.find((p) => p.code === "egalite")!, 0)).toBe(true);
+    expect(
+      postingApplies(
+        POSTINGS.find((p) => p.code === "egalite")!,
+        0,
+      ),
+    ).toBe(true);
   });
   it("horaires collectifs depuis les modèles de shift", async () => {
     const { collectiveHoursText } = await import("@/lib/compliance/postings");

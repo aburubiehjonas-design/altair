@@ -122,8 +122,7 @@ const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels =>
   for (const k of LEVEL_KEYS) {
     const v = (
       r?.levels as
-        | Record<string, { enabled?: boolean; delayMinutes?: number; delayHours?: number } | undefined>
-        | undefined
+        Record<string, { enabled?: boolean; delayMinutes?: number; delayHours?: number } | undefined> | undefined
     )?.[k];
     if (!v) continue;
     out[k] = {

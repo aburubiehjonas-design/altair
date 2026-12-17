@@ -117,7 +117,7 @@ export function contextSummary(
   const rain = days.map((d) => d.rainMm).filter((v): v is string => v !== null);
   const avg = tmax.length ? (tmax.reduce((a, v) => a + Number(v) * 10, 0) / tmax.length / 10).toFixed(1) : null;
   const months: { month: string; occupancyPct: string | null }[] = [];
-  for (let m = period.from.slice(0, 7); m <= period.to.slice(0, 7); ) {
+  for (let m = period.from.slice(0, 7); m <= period.to.slice(0, 7);) {
     months.push({ month: m, occupancyPct: hotels.get(m) ?? null });
     const [y, mm] = m.split("-").map(Number) as [number, number];
     m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`;

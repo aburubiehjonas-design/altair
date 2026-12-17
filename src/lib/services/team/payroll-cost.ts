@@ -389,15 +389,13 @@ async function payrollCostInputsUncached(
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
     contextDays,
     bonuses: [
-      ...bonuses.map(
-        (x): PayrollBonusInput => ({
-          establishmentId: x.establishmentId,
-          employeeId: x.employeeId,
-          date: x.date,
-          amountGross: String(x.amountGross),
-          kind: "prime",
-        }),
-      ),
+      ...bonuses.map((x): PayrollBonusInput => ({
+        establishmentId: x.establishmentId,
+        employeeId: x.employeeId,
+        date: x.date,
+        amountGross: String(x.amountGross),
+        kind: "prime",
+      })),
       ...meals,
     ],
   };

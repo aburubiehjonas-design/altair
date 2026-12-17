@@ -201,9 +201,7 @@ export function suggestMapping(headers: readonly string[]): SalesMapping {
       .replace(/_+/g, "_")
       .replace(/^_|_$/g, "");
     const target = (SYNONYMS[n] ?? HEADER_ALIASES[n] ?? V2_HEADER_ALIASES[n]) as
-      | MappingTarget
-      | "type_ligne"
-      | undefined;
+      MappingTarget | "type_ligne" | undefined;
     if (!target || target === "type_ligne" || !TARGET_KEYS.has(target) || columns[target]) continue;
     columns[target] = h;
   }

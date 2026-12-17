@@ -283,8 +283,7 @@ export async function getMetaStatus(ctx: AccessContext, establishmentId: string,
 /* ──────────────── Connexion Meta en un clic (v0.449) ──────────────── */
 
 export type MetaAppConfig =
-  | { ok: true; appId: string; appSecret: string; redirectUri: string }
-  | { ok: false; reason: string };
+  { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
 /** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */
 export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConfig {
   const appId = env.META_APP_ID?.trim(),

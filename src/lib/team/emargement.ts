@@ -134,13 +134,7 @@ export function offPlan(plannedHHMM: string, at: Date): boolean {
 
 /** Statut d'une ligne d'émargement côté responsable. */
 export type EmargementStatus =
-  | "valide"
-  | "absent_valide"
-  | "a_traiter"
-  | "en_cours"
-  | "en_retard"
-  | "a_venir"
-  | "sans_shift";
+  "valide" | "absent_valide" | "a_traiter" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
 export const EMARGEMENT_STATUS_LABEL: Record<EmargementStatus, string> = {
   valide: "Validé",
   absent_valide: "Absence validée",
