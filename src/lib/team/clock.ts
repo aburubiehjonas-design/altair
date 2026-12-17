@@ -317,3 +317,47 @@ export function plannedMinutes(s: PlannedShift): number {
   if (en <= st) en += 1440;
   return Math.max(0, en - st - s.breakMinutes);
 }
+
+const OPEN_KINDS: readonly ClockKind[] = ["in", "break_start", "break_end"];
+/** Au-delà, une période restée ouverte la veille est un oubli de départ, pas un service de nuit en cours. */
+const NIGHT_SERVICE_MAX_MS = 16 * 3600_000;
+const dayBefore = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * Journée de service d'un pointage (RH-05, v0.542). La coupure de 5 h ne suffit pas aux services de nuit :
+ * - une période ouverte la veille (arrivée sans départ depuis moins de 16 h) reçoit la pause ou le départ, quelle que soit
+ *   l'heure (bar qui ferme à 6 h) ; c'est aussi l'état que la borne affiche ;
+ * - une arrivée avant 5 h après une journée déjà terminée ouvre la journée du calendrier (ouverture à 4 h 30).
+ * `lastOf(jour)` : dernier pointage valable de ce salarié ce jour-là. `kind` null : jour de l'état affiché.
+ */
+export function resolvePunchDay(
+  at: Date,
+  kind: ClockKind | null,
+  lastOf: (day: string) => ClockEventLite | null,
+): string {
+  const base = serviceDay(at);
+  const cal = parisDate(at);
+  const open = (d: string) => {
+    const l = lastOf(d);
+    return Boolean(l && OPEN_KINDS.includes(l.kind) && at.getTime() - l.at.getTime() < NIGHT_SERVICE_MAX_MS);
+  };
+  if (kind !== "in") {
+    // Avant 5 h, une journée ouverte le jour même (arrivée à 4 h 30) garde ses pointages.
+    if (base !== cal && open(cal)) return cal;
+    const prev = base === cal ? dayBefore(cal) : null;
+    if (prev && !lastOf(base) && open(prev)) return prev;
+    return base;
+  }
+  if (base !== cal && lastOf(base)?.kind === "out") return cal;
+  return base;
+}
+
+/** Jours à lire pour `resolvePunchDay` : la veille du calendrier et le jour du calendrier. */
+export const punchDayCandidates = (at: Date): string[] => {
+  const cal = parisDate(at);
+  return [dayBefore(cal), cal];
+};

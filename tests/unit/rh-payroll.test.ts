@@ -132,6 +132,7 @@ describe("Suivi par poste (v0.386)", () => {
       salesByDay: new Map(),
       threshold: null,
       pendingClock: 0,
+      paidLeavePct: "0", // hors provision de congés payés (testée dans payroll-tracking, FIN-06)
       isDemo: false,
       now: meta.computedAt,
     });

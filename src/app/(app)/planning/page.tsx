@@ -377,11 +377,15 @@ export default async function PlanningPage({
       minutes: c0.minutes,
     };
   };
-  /** Heures réalisées de la semaine : validées, sinon pointées. */
+  /**
+   * Heures réalisées de la semaine : journée entièrement validée, sinon pointée (même règle que la paie, `chooseDayMinutes`,
+   * RH-15 v0.542 ; le planning non confirmé n'y est pas compté puisqu'il s'agit d'heures réalisées).
+   */
   const workedWeek = (empId: string) =>
     w.days.reduce((n, d) => {
       const sh = allShifts.filter((x) => x.employeeId === empId && x.date === d);
-      if (sh.some((x) => x.validatedAt)) return n + sh.reduce((t, x) => t + (realWorkedMinutes(x) ?? 0), 0);
+      if (sh.length && sh.every((x) => x.validatedAt))
+        return n + sh.reduce((t, x) => t + (realWorkedMinutes(x) ?? 0), 0);
       return n + (clocked?.get(`${empId}|${d}`)?.minutes ?? 0);
     }, 0);
 

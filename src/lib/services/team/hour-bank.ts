@@ -9,20 +9,14 @@
  * hebdomadaire, l'indisponibilité, l'absence injustifiée et la récupération bande d'heures ne comptent pas.
  * Indicateur de gestion établi à partir du planning : le dispositif doit être prévu par un accord collectif.
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
-import {
-  PAID_ABSENCE_KINDS,
-  addDays,
-  isoWeekNumber,
-  mondayOf,
-  realWorkedMinutes,
-  weekDates,
-  workedMinutes,
-} from "@/lib/team/planning";
+import { paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { PAID_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -172,7 +166,7 @@ async function computeHourBank(
   ).filter((e) => !opts.employeeId || e.id === opts.employeeId);
   const ids = emps.map((e) => e.id);
   if (!ids.length) return [];
-  const [contracts, shifts, absences, adjustments] = await allFor(dbx, [
+  const [contracts, shifts, absences, adjustments, clockEvents] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
     () =>
       dbx
@@ -209,6 +203,27 @@ async function computeHourBank(
             inArray(schema.hourBankAdjustments.year, [Number(year) - 1, Number(year)]),
           ),
         ),
+    // RH-15 (v0.542) : la pointeuse compte aussi, comme pour la paie (journée validée, sinon pointée, sinon prévue).
+    () =>
+      dbx
+        .select({
+          employeeId: schema.clockEvents.employeeId,
+          day: schema.clockEvents.day,
+          kind: schema.clockEvents.kind,
+          at: schema.clockEvents.at,
+          status: schema.clockEvents.status,
+        })
+        .from(schema.clockEvents)
+        .where(
+          and(
+            eq(schema.clockEvents.organizationId, ctx.organizationId),
+            inArray(schema.clockEvents.employeeId, ids),
+            gte(schema.clockEvents.day, yearStart),
+            lte(schema.clockEvents.day, yearEnd),
+            ne(schema.clockEvents.status, "annule"),
+          ),
+        )
+        .orderBy(asc(schema.clockEvents.at)),
   ]);
   const refMonday = mondayOf(asOf);
   const out: HourBankEmployee[] = [];
@@ -216,6 +231,14 @@ async function computeHourBank(
     const own = contracts.filter((c) => c.employeeId === e.id);
     const mine = shifts.filter((s) => s.employeeId === e.id),
       abs = absences.filter((a) => a.employeeId === e.id);
+    const myEvents = clockEvents.filter((x) => x.employeeId === e.id);
+    /** Minutes d'une journée : même règle que la paie et la masse salariale (`chooseDayMinutes`, RH-15). */
+    const dayMinutes = (d: string) =>
+      chooseDayMinutes(
+        mine.filter((s) => s.date === d),
+        myEvents.filter((x) => x.day === d),
+        { plannedFallback: "any" },
+      ).minutes;
     const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
@@ -275,12 +298,10 @@ async function computeHourBank(
       const covered = days.filter((d) => isActiveOn(c, d)).length;
       const base = Math.round((weekly * covered) / 7);
       const inWeek = (d: string) => days.includes(d);
-      const worked = mine
-        .filter((s) => inWeek(s.date))
-        .reduce((n, s) => n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s)), 0);
-      const excusedTenths = abs
-        .filter((a) => inWeek(a.date) && PAID_ABSENCE_KINDS.has(a.kind))
-        .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
+      const worked = days.reduce((n, d) => n + dayMinutes(d), 0);
+      // RH-03 : au plus 5 jours payés par semaine, jamais le dimanche (un congé posé sur 7 jours = la semaine du contrat).
+      const tenths = paidAbsenceTenths(abs.filter((a) => inWeek(a.date) && PAID_ABSENCE_KINDS.has(a.kind)));
+      const excusedTenths = [...tenths.values()].reduce((n, t) => n + t, 0);
       const done = worked + Math.round((weekly * excusedTenths) / 10);
       const rbDays = abs
         .filter((a) => inWeek(a.date) && a.kind === "recup_bande")
@@ -292,14 +313,9 @@ async function computeHourBank(
       lastSunday = addDays(m, 6);
       if (m <= refMonday) refBalance = balance;
       const dayList: HourBankDay[] = weekDates(m).map((d) => {
-        const w = mine
-          .filter((s) => s.date === d)
-          .reduce((n, s) => n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s)), 0);
+        const w = dayMinutes(d);
         const a = abs.find((x) => x.date === d);
-        const credit =
-          a && PAID_ABSENCE_KINDS.has(a.kind) && inWeek(d)
-            ? Math.round((weekly * (a.part === "journee" ? 2 : 1)) / 10)
-            : 0;
+        const credit = Math.round((weekly * (tenths.get(d) ?? 0)) / 10);
         return { date: d, done: inWeek(d) ? w + credit : 0, absence: a ? absenceShortCode(a.kind) : null };
       });
       weeks.push({

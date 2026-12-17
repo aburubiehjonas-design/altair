@@ -67,15 +67,16 @@ afterAll(async () => {
 describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
   it("repas validés non valorisés tant que la valeur du repas manque, puis valorisés et chargés", async () => {
     const t0 = await getPayrollTracking(A.ctx, est, week, today);
-    expect(t0.actualLoaded.value).toBe("117.60"); // 7 h × 12 × 1,4
+    expect(t0.actualLoaded.value).toBe("129.36"); // 7 h × 12 × 1,1 (congés payés, FIN-06) × 1,4
     expect(t0.extras.value).toBeNull();
     expect(t0.warnings.join(" ")).toMatch(/2 repas validé\(s\) non valorisé\(s\)/);
     await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", mealValue: "4,50" });
     const t = await getPayrollTracking(A.ctx, est, week, today);
-    // Repas : 2 × 4,50 = 9 brut ; × 1,4 = 12,60. Ajoutés au prévu et au réel : l'écart ne bouge pas.
-    expect(t.extras.value).toBe("12.60");
-    expect(t.actualLoaded.value).toBe("130.20");
-    expect(t.plannedLoaded.value).toBe("130.20");
+    // Repas : 2 × 4,50 = 9 ; seules les cotisations patronales comptent (9 × 0,4 = 3,60, FIN-06). Ajoutés au prévu et au
+    // réel : l'écart ne bouge pas.
+    expect(t.extras.value).toBe("3.60");
+    expect(t.actualLoaded.value).toBe("132.96");
+    expect(t.plannedLoaded.value).toBe("132.96");
     expect(t.variance.value).toBe("0.00");
   });
 
@@ -95,12 +96,13 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
       amountGross: "50,00",
     });
     const t = await getPayrollTracking(A.ctx, est, week, today);
-    // Mardi : 100 × 1,4 = 140 réel ; vendredi : 50 × 1,4 = 70 prévu.
-    expect(t.actualLoaded.value).toBe("270.20");
-    expect(t.projection.value).toBe("340.20");
-    expect(t.extras.value).toBe("222.60");
-    expect(t.days.find((d) => d.date === "2026-11-03")!.actual!.loaded).toBe("140.00");
-    expect(t.teams.find((x) => x.key === "Salle")!.actual.loaded).toBe("270.20");
+    // Mardi : 100 × 1,1 × 1,4 = 154 réel ; vendredi : 50 × 1,1 × 1,4 = 77 prévu.
+    expect(t.actualLoaded.value).toBe("286.96");
+    // FIN-06 : la projection de Masse salariale égale la masse salariale du résultat d'exploitation (363,96 ci-dessous).
+    expect(t.projection.value).toBe("363.96");
+    expect(t.extras.value).toBe("234.60");
+    expect(t.days.find((d) => d.date === "2026-11-03")!.actual!.loaded).toBe("154.00");
+    expect(t.teams.find((x) => x.key === "Salle")!.actual.loaded).toBe("286.96");
     // Résultat d'exploitation (FIN-011) : 7 h × 12 + primes 100 + 50 = 234 brut, + 10 % de congés payés = 257,40.
     // Repas (2 × 4,50 = 9) : la nourriture est déjà dans le coût des marchandises ; seules les cotisations sur l'avantage
     // (9 × 40 % = 3,60) s'ajoutent au chargé : 257,40 × 1,40 + 3,60 = 363,96.

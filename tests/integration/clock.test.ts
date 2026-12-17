@@ -169,6 +169,9 @@ describe("Pointeuse", () => {
     const a = await punchOffline(A.ctx, item, t("10:30"));
     const again = await punchOffline(A.ctx, item, t("10:31"));
     expect(again).toEqual({ id: a.id, duplicate: true });
+    // RH-06 : renvoi du même pointage à quelques secondes près (réponse perdue) = doublon aussi.
+    const near = await punchOffline(A.ctx, { ...item, at: t("10:02").toISOString() }, t("10:31"));
+    expect(near).toEqual({ id: a.id, duplicate: true });
     await expect(
       punchOffline(A.ctx, { ...item, at: t("10:00", "2026-11-21").toISOString() }, t("10:30")),
     ).rejects.toThrow(/trop ancien/);
@@ -180,6 +183,29 @@ describe("Pointeuse", () => {
     await approveEvent(A.ctx, a.id, t("16:00"));
     b = await dayBoard(A.ctx, est, DAY, t("16:00"));
     expect(b.rows.find((r) => r.employee.id === max)!.issues).toContain("Départ non pointé");
+  });
+
+  it("hors ligne : la signature dessinée part avec le pointage (v0.542, RH-06)", async () => {
+    // PNG minimal (8 octets de signature + IHDR) : reconnu comme image PNG.
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const r = await punchOffline(
+      A.ctx,
+      // Autre jour : la journée du ${DAY} des tests suivants reste intacte.
+      { establishmentId: est, employeeId: max, kind: "in", at: t("15:00", "2026-11-25").toISOString() },
+      t("15:10", "2026-11-25"),
+      db,
+      png,
+    );
+    const [sig] = await db
+      .select()
+      .from(schema.clockEventSignatures)
+      .where(eq(schema.clockEventSignatures.eventId, r.id));
+    expect(sig?.mime).toBe("image/png");
   });
 
   it("journée : heures, écarts ; correction avec motif ; report dans le planning", async () => {

@@ -21,7 +21,6 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
-import { splitWeek } from "./payroll";
 
 export type LeaveUnit = "ouvrables" | "ouvres";
 export const LEAVE_UNITS: { code: LeaveUnit; label: string; hint: string }[] = [
@@ -299,11 +298,23 @@ const contractWeekMin = (contracts: readonly LeaveContract[], day: string) => {
   return c?.weeklyHours ? new D(c.weeklyHours).times(60).round().toNumber() : null;
 };
 
-/** Minutes d'heures supplémentaires majorées converties en repos pour une semaine (36e-39e +10 %, 40e-43e +20 %, 44e+ +50 %). */
-export function overtimeRestMinutes(workedMin: number): { overtimeMin: number; creditMin: number } {
-  const s = splitWeek(workedMin, null);
-  const credit = new D(s.ot10).times("1.1").plus(new D(s.ot20).times("1.2")).plus(new D(s.ot50).times("1.5"));
-  return { overtimeMin: s.ot10 + s.ot20 + s.ot50, creditMin: credit.round().toNumber() };
+/**
+ * Minutes d'heures supplémentaires majorées converties en repos pour une semaine (36e-39e +10 %, 40e-43e +20 %, 44e+ +50 %).
+ * RH-01 (v0.542) : seules les heures au-delà de la durée du contrat (au moins 35 h) comptent. Les heures prévues au
+ * contrat (39 h, 42 h) sont déjà payées dans le salaire mensuel : elles ne donnent jamais de repos.
+ */
+export function overtimeRestMinutes(
+  workedMin: number,
+  contractWeekMinutes: number | null = null,
+): { overtimeMin: number; creditMin: number } {
+  const w = Math.max(0, Math.round(workedMin));
+  const from = Math.max(35 * 60, contractWeekMinutes ?? 0);
+  const part = (lo: number, hi: number) => Math.max(0, Math.min(w, hi) - Math.max(lo, from));
+  const ot10 = part(35 * 60, 39 * 60);
+  const ot20 = part(39 * 60, 43 * 60);
+  const ot50 = part(43 * 60, Number.MAX_SAFE_INTEGER);
+  const credit = new D(ot10).times("1.1").plus(new D(ot20).times("1.2")).plus(new D(ot50).times("1.5"));
+  return { overtimeMin: ot10 + ot20 + ot50, creditMin: credit.round().toNumber() };
 }
 
 export function computeRc(input: {
@@ -320,12 +331,10 @@ export function computeRc(input: {
     for (const w of input.weeks) {
       if (addDays(w.monday, 6) >= input.today) continue;
       // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
-      if (
-        contractWeekMin(input.contracts, w.monday) === null &&
-        contractWeekMin(input.contracts, addDays(w.monday, 6)) === null
-      )
-        continue;
-      const r = overtimeRestMinutes(w.workedMin);
+      const contractMin =
+        contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
+      if (contractMin === null) continue;
+      const r = overtimeRestMinutes(w.workedMin, contractMin);
       if (r.creditMin > 0) {
         weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r });
         acquired += r.creditMin;

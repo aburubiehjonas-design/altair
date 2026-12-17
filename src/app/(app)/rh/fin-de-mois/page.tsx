@@ -141,7 +141,8 @@ export default async function RhMonthClosePage({
         </div>
       )}
       <p className="mb-4 text-xs text-muted">
-        Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.
+        Heures et majorations : semaines du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}. Absences : du 1er
+        au dernier jour du mois, avec leurs dates.
         {v.extras.hourBank ? " Bande d'heures activée." : ""}
       </p>
 

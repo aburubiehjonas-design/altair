@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## [0.545.0] — 17/12/2026 — Audit complet, lot 2 : paie juste
+
+### Corrigé (audit complet du 17/12/2026, lot 2 ; carte de Jonas : « Les 7 lots, un par un »)
+- **RH-01** : le repos compensateur ne crédite que les heures au-delà de 35 h ou de la durée du contrat si elle est plus longue (un 39 h qui fait 40 h acquiert 1 h majorée, plus 5 h) : `overtimeRestMinutes(worked, contractWeek)`.
+- **RH-02** : avec « heures sup converties en repos », ces heures sortent des colonnes payées de la paie du mois et de l'export (colonne « Heures sup converties en repos (non payées) ») ; nouvelle variable de fin de mois « Sup. converties en repos ».
+- **RH-03** : la bande d'heures compte les absences rémunérées à 7 h par jour ouvré, 35 h au plus par semaine, dimanche exclu (`paidAbsenceTenths`).
+- **RH-04** : les absences de la paie sont lues au mois civil (et non aux semaines entamées) ; la fin de mois affiche leurs dates (« Maladie 1 j (le 12/11) »).
+- **RH-05** : un service de nuit (22 h → 6 h) ou une arrivée avant 5 h reste sur une seule journée : le pointage rejoint la période ouverte de la veille (moins de 16 h) (`resolvePunchDay`).
+- **RH-06** : hors ligne, la borne garde la signature avec le pointage ; anti-doublon sur salarié + type à 2 minutes près.
+- **RH-07** : décision de Jonas (carte du 17/12) : photo au hasard, une fois sur cinq, par défaut (ADR-317).
+- **RH-08** : le pointage par QR code et par téléphone exige aussi une signature.
+- **RH-13** : les alertes du planning (48 h, amplitude, chevauchement) comptent les shifts de la semaine dans les autres restaurants.
+- **RH-14** : signatures du planning chargées en deux requêtes au lieu d'une par salarié et par semaine.
+- **RH-15** : « heures réalisées » suivent la même règle partout (planning, bande d'heures, paie : validé, sinon pointé, sinon prévu).
+- **RH-16** : une arrivée pointée sans départ est signalée en rouge avant l'envoi (fin de mois et Paie du mois, lien vers l'émargement).
+- **FIN-06** : une seule masse salariale : Masse salariale compte la provision de congés payés de 10 % et les repas par leurs seules cotisations patronales, comme Mon argent et Bénéfice (test qui compare les deux moteurs).
+- Aucune migration. ADR-317, K-564.
+
 ## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 à 6 : fournisseurs, banque, ventes, comptabilité, temps réel
 
 ### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)

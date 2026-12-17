@@ -21,6 +21,8 @@ import {
   pinProblem,
   plannedMinutes,
   serviceDay,
+  punchDayCandidates,
+  resolvePunchDay,
   stateAfter,
   workedMinutes,
   type ClockKind,
@@ -251,6 +253,23 @@ async function dayEvents(ctx: AccessContext, establishmentId: string, days: stri
     .orderBy(asc(schema.clockEvents.at));
 }
 
+/** Journée de service d'un pointage de ce salarié (RH-05) : services de nuit et ouvertures avant 5 h. */
+async function punchDay(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  at: Date,
+  kind: ClockKind | null,
+  dbx: DB,
+): Promise<string> {
+  const ev = await dayEvents(ctx, establishmentId, punchDayCandidates(at), dbx, employeeId);
+  return resolvePunchDay(at, kind, (d) => {
+    const mine = ev.filter((x) => x.day === d && x.at.getTime() <= at.getTime());
+    const l = mine[mine.length - 1];
+    return l ? { kind: l.kind as ClockKind, at: l.at } : null;
+  });
+}
+
 /** Liste de la borne : prénom et état de chacun (aucune donnée personnelle). */
 export async function kioskRoster(
   ctx: AccessContext,
@@ -337,7 +356,7 @@ async function record(
   geo: { distanceM: number; accuracyM: number } | null = null,
   mealTaken: boolean | null = null,
 ) {
-  const day = serviceDay(now);
+  const day = await punchDay(ctx, establishmentId, e.id, now, kind, dbx);
   // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
@@ -760,7 +779,13 @@ export async function qrPunchInfo(
   dbx: DB = defaultDb,
 ) {
   const { e, establishmentName } = await qrContext(ctx, establishmentId, token, now, dbx);
-  const mine = await dayEvents(ctx, establishmentId, [serviceDay(now)], dbx, e.id);
+  const mine = await dayEvents(
+    ctx,
+    establishmentId,
+    [await punchDay(ctx, establishmentId, e.id, now, null, dbx)],
+    dbx,
+    e.id,
+  );
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
   return {
     establishmentName,
@@ -783,11 +808,31 @@ export async function punchQr(
   input: z.input<typeof qrPunchSchema>,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  signature: Uint8Array | null = null,
 ) {
   const v = qrPunchSchema.parse(input);
+  // RH-08 (v0.542) : comme à la borne, la signature au doigt fait preuve du pointage.
+  const sign = punchSignature(signature);
+  if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
   const { e } = await qrContext(ctx, v.establishmentId, v.token, now, dbx);
   // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
-  return record({ ...ctx, establishmentIds: [v.establishmentId] }, e, v.establishmentId, v.kind, now, dbx, false, "qr");
+  const r = await record(
+    { ...ctx, establishmentIds: [v.establishmentId] },
+    e,
+    v.establishmentId,
+    v.kind,
+    now,
+    dbx,
+    false,
+    "qr",
+  );
+  await keepSignature(dbx, ctx.organizationId, r.id, sign);
+  return r;
+}
+
+/** Signature d'un pointage par QR code ou téléphone (RH-08) : même durée de conservation que celles de la borne. */
+async function keepSignature(dbx: DB, organizationId: string, eventId: string, sign: { data: Buffer; mime: string }) {
+  await dbx.insert(schema.clockEventSignatures).values({ eventId, organizationId, mime: sign.mime, data: sign.data });
 }
 
 const offlineSchema = z.object({
@@ -806,9 +851,11 @@ export async function punchOffline(
   input: z.input<typeof offlineSchema>,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  signature: Uint8Array | null = null,
 ) {
   assertPermission(ctx, "clock.kiosk");
   const v = offlineSchema.parse(input);
+  const sign = punchSignature(signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt)
@@ -818,7 +865,7 @@ export async function punchOffline(
     throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de la tablette.");
   if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000)
     throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
-  const day = serviceDay(at);
+  const day = await punchDay(ctx, v.establishmentId, e.id, at, v.kind as ClockKind, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, v.establishmentId, day, (m) => new ClockError(m));
   const kind = v.kind;
   const [dup] = await dbx
@@ -827,7 +874,11 @@ export async function punchOffline(
     .where(
       and(
         eq(schema.clockEvents.employeeId, e.id),
-        eq(schema.clockEvents.at, at),
+        eq(schema.clockEvents.kind, kind),
+        // RH-06 : le serveur a pu enregistrer sans répondre ; la tablette renvoie alors le même pointage, à quelques
+        // secondes près. Même salarié, même type, à 2 minutes près = doublon.
+        gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
+        lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
         ne(schema.clockEvents.status, "annule"),
       ),
     );
@@ -853,8 +904,12 @@ export async function punchOffline(
       action: "clock.punch_offline",
       entityType: "clock_event",
       entityId: row!.id,
-      after: { employeeId: e.id, kind, at: at.toISOString() },
+      after: { employeeId: e.id, kind, at: at.toISOString(), signature: !!sign },
     });
+    if (sign)
+      await tx
+        .insert(schema.clockEventSignatures)
+        .values({ eventId: row!.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
     return { id: row!.id, duplicate: false };
   });
 }
@@ -1424,9 +1479,12 @@ export async function punchPhone(
   input: z.input<typeof phonePunchSchema>,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  signature: Uint8Array | null = null,
 ) {
   assertPermission(ctx, "self.view");
   const v = phonePunchSchema.parse(input);
+  const sign = punchSignature(signature);
+  if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
   const [e] = await dbx
     .select()
     .from(schema.employees)
@@ -1463,7 +1521,7 @@ export async function punchPhone(
     geo = { distanceM: verdict.distanceM, accuracyM: verdict.accuracyM };
   }
   // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
-  return record(
+  const r = await record(
     { ...ctx, establishmentIds: [v.establishmentId] },
     e,
     v.establishmentId,
@@ -1474,6 +1532,8 @@ export async function punchPhone(
     "telephone",
     geo,
   );
+  await keepSignature(dbx, ctx.organizationId, r.id, sign);
+  return r;
 }
 
 /* ───────────── Report automatique des heures pointées dans le planning ───────────── */

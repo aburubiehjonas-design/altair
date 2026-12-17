@@ -302,9 +302,10 @@ export default async function LeaveCountersPage({
                 />
                 <span>
                   Heures supplémentaires converties en repos compensateur (au lieu d&apos;être payées) : chaque semaine
-                  terminée crédite les heures au-delà de 35 h, majorées (+10 %, +20 %, +50 %), d&apos;après les shifts
-                  validés ou la pointeuse. Un jour « Repos compensateur » au planning retire 1/5 des heures
-                  hebdomadaires du contrat.
+                  terminée crédite les heures au-delà du contrat (au moins 35 h), majorées (+10 %, +20 %, +50 %),
+                  d&apos;après les shifts validés ou la pointeuse. Ces heures ne sont plus dans les colonnes payées de
+                  la fin de mois. Un jour « Repos compensateur » au planning retire 1/5 des heures hebdomadaires du
+                  contrat.
                 </span>
               </label>
               <p className="text-xs text-muted">

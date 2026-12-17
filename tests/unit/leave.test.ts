@@ -1,3 +1,5 @@
+import { absenceRanges } from "@/lib/team/month-close";
+import { splitWeek, splitWithRest } from "@/lib/team/payroll";
 import { describe, expect, it } from "vitest";
 import {
   computeCp,
@@ -173,6 +175,17 @@ describe("repos compensateur", () => {
     expect(overtimeRestMinutes(35 * 60)).toEqual({ overtimeMin: 0, creditMin: 0 });
   });
 
+  it("seules les heures au-delà du contrat donnent du repos (v0.542, RH-01)", () => {
+    // Contrat 39 h : ses 39 h sont payées dans le salaire, aucun repos.
+    expect(overtimeRestMinutes(39 * 60, 39 * 60)).toEqual({ overtimeMin: 0, creditMin: 0 });
+    // 40 h sur un contrat 39 h : la 40e heure, majorée de 20 %.
+    expect(overtimeRestMinutes(40 * 60, 39 * 60)).toEqual({ overtimeMin: 60, creditMin: 72 });
+    // Contrat 42 h : 44 h = 1 h à +20 % (43e) + 1 h à +50 % (44e).
+    expect(overtimeRestMinutes(44 * 60, 42 * 60)).toEqual({ overtimeMin: 120, creditMin: 72 + 90 });
+    // Temps partiel : le seuil reste 35 h (heures complémentaires, payées).
+    expect(overtimeRestMinutes(36 * 60, 24 * 60)).toEqual({ overtimeMin: 60, creditMin: 66 });
+  });
+
   it("acquis par semaine terminée, pris au planning (1/5 du contrat), désactivé par défaut", () => {
     const input = {
       contracts: [cdi("2026-01-01", "39")],
@@ -188,17 +201,45 @@ describe("repos compensateur", () => {
       today: "2026-11-30",
     };
     const on = computeRc({ ...input, overtimeAsRest: true });
-    // 336 min acquis + 150 de reprise − 468 (39 h / 5) pris ; la semaine en cours ne compte pas.
+    // Contrat 39 h (RH-01) : 40 h → 1 h à +20 % = 72 min ; + 150 de reprise − 468 (39 h / 5) pris ;
+    // la semaine en cours ne compte pas.
     expect(on).toMatchObject({
       enabled: true,
-      acquiredMin: 336,
+      acquiredMin: 72,
       adjustmentsMin: 150,
       takenMin: 468,
-      balanceMin: 18,
+      balanceMin: 72 + 150 - 468,
       upcomingMin: 234,
     });
     const off = computeRc({ ...input, overtimeAsRest: false });
     expect(off).toMatchObject({ enabled: false, acquiredMin: 0, balanceMin: 150 - 468 });
     expect(fmtRestHours(-318)).toBe("-5 h 18");
+  });
+});
+
+describe("heures sup converties en repos : hors des colonnes payées (v0.542, RH-02)", () => {
+  it("contrat 39 h, 45 h faites : 36e-39e payées, 40e-45e en repos", () => {
+    const split = splitWeek(45 * 60, 39 * 60);
+    const r = splitWithRest(split, 39 * 60);
+    expect(r.paid).toMatchObject({ ot10: 240, ot20: 0, ot50: 0 });
+    expect(r.restMin).toBe(360);
+  });
+  it("contrat 35 h : toutes les heures sup en repos ; temps partiel : complémentaires payées", () => {
+    expect(splitWithRest(splitWeek(40 * 60, 35 * 60), 35 * 60)).toMatchObject({ restMin: 300, paid: { ot10: 0 } });
+    const part = splitWithRest(splitWeek(37 * 60, 30 * 60), 30 * 60);
+    expect(part.paid.complementary).toBe(300);
+    expect(part.restMin).toBe(120);
+  });
+  it("contrat 42 h, 44 h faites : 43e et 44e en repos", () => {
+    const r = splitWithRest(splitWeek(44 * 60, 42 * 60), 42 * 60);
+    expect(r.paid).toMatchObject({ ot10: 240, ot20: 180, ot50: 0 });
+    expect(r.restMin).toBe(120);
+  });
+});
+
+describe("absences de la fin de mois en plages de dates (v0.542, RH-04)", () => {
+  it("jours qui se suivent = une plage ; jours isolés à part", () => {
+    expect(absenceRanges(["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-15"])).toBe("du 01/12 au 03/12, le 15/12");
+    expect(absenceRanges(["2026-11-30", "2026-12-01"])).toBe("du 30/11 au 01/12");
   });
 });

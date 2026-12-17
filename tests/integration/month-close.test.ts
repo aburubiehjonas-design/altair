@@ -137,7 +137,7 @@ describe("RH › Fin de mois", () => {
     expect(v.rows.find((r) => r.employeeId === zoe)!.values.mouvement).toBe("Entrée le 16/11");
     const m = v.rows.find((r) => r.employeeId === max)!.values;
     expect(m.mouvement).toBe("Sortie le 20/11");
-    expect(m.absences).toBe("Maladie 1 j");
+    expect(m.absences).toBe("Maladie 1 j (le 12/11)");
     expect(v.checks.map((c) => c.key)).toEqual(["planning", "dpae", "arrets", "sorties"]);
     expect(v.checks.find((c) => c.key === "dpae")!.detail).toContain("Zoé");
     expect(v.versions).toEqual([]);

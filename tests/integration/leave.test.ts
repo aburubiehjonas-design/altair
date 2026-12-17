@@ -153,7 +153,8 @@ describe("compteurs de congés payés", () => {
 
   it("repos compensateur : heures sup réelles converties, jour de récupération décompté", async () => {
     await saveLeaveSettings(A.ctx, { establishmentId: est, cpUnit: "ouvrables", overtimeAsRest: true });
-    // Semaine du 9 novembre : 5 × 8 h validées = 40 h → 4 h à +10 % et 1 h à +20 % = 5 h 36 de repos.
+    // Semaine du 9 novembre : 5 × 8 h validées = 40 h sur un contrat 39 h → seule la 40e heure, à +20 % = 1 h 12 de
+    // repos (RH-01, v0.542 : les heures du contrat sont déjà payées).
     for (let i = 0; i < 5; i++) {
       const s = await createShift(A.ctx, {
         establishmentId: est,
@@ -167,8 +168,8 @@ describe("compteurs de congés payés", () => {
     }
     await setAbsence(A.ctx, { employeeId: eva, date: "2026-11-20", kind: "recuperation", part: "matin" });
     const [row] = await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: TODAY });
-    // 336 min acquises − 39 h / 5 / 2 = 234 min.
-    expect(row!.rc).toMatchObject({ enabled: true, acquiredMin: 336, takenMin: 234, balanceMin: 102 });
+    // 72 min acquises − 39 h / 5 / 2 = 234 min.
+    expect(row!.rc).toMatchObject({ enabled: true, acquiredMin: 72, takenMin: 234, balanceMin: 72 - 234 });
   });
 
   it("demande acceptée : le compteur bouge seul ; le salarié voit son solde", async () => {

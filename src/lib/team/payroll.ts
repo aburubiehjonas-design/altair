@@ -56,6 +56,20 @@ const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
   ot20: a.ot20 - b.ot20,
   ot50: a.ot50 - b.ot50,
 });
+/**
+ * Heures supplémentaires converties en repos (réglage « au lieu d'être payées », RH-02, v0.542) : les heures au-delà de
+ * la durée du contrat (au moins 35 h) sortent des colonnes payées et vont dans `restMin`. Les heures prévues au contrat
+ * (39 h → 36e à 39e heure majorées) et les heures complémentaires d'un temps partiel restent payées.
+ */
+export function splitWithRest(split: WeekSplit, contractMin: number | null): { paid: WeekSplit; restMin: number } {
+  const t = Math.max(35 * 60, contractMin ?? 0);
+  const keep10 = Math.min(split.ot10, Math.max(0, t - 35 * 60));
+  const keep20 = Math.min(split.ot20, Math.max(0, t - 39 * 60));
+  const keep50 = Math.min(split.ot50, Math.max(0, t - 43 * 60));
+  const restMin = split.ot10 - keep10 + (split.ot20 - keep20) + (split.ot50 - keep50);
+  return { paid: { ...split, ot10: keep10, ot20: keep20, ot50: keep50 }, restMin };
+}
+
 export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 };
 
 /**

@@ -2,7 +2,7 @@ import { devices } from "playwright";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { PDFDocument } from "pdf-lib";
-import { BASE, setAccessParts, acceptNextConfirm } from "../lib.mjs";
+import { BASE, setAccessParts, acceptNextConfirm, signPad } from "../lib.mjs";
 
 /** Parcours e2e › Équipe et planning : fiche salarié, contrats, planning, documents RH, espace salarié, e-mails. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, owner, state }) {
@@ -554,6 +554,9 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       assert.match(qrUrl ?? "", /\/moi\/pointer\?b=[0-9a-f-]{36}&t=[\w-]{22}$/);
       await m.goto(qrUrl.replace(/^https?:\/\/[^/]+/, BASE));
       await m.locator("[data-qr-punch]").getByText(`Bonjour ${first}`).waitFor();
+      // v0.542 (RH-08) : signature au doigt avant de pointer, comme à la borne.
+      assert.ok(await m.getByRole("button", { name: "Arrivée" }).isDisabled());
+      await signPad(m);
       await m.getByRole("button", { name: "Arrivée" }).click();
       await m
         .locator("[data-qr-done]")

@@ -24,6 +24,7 @@ import {
   PAYROLL_SOURCES,
   CHARGE_RATE_SOURCE,
   fmtPayrollHours,
+  PAID_LEAVE_PROVISION_PCT,
 } from "./payroll-cost";
 
 export interface TrackingRow {
@@ -83,6 +84,8 @@ export interface PayrollTrackingInput {
   extras?: readonly ExtraItem[];
   /** Repas validés non valorisés (valeur du repas non renseignée). */
   unvaluedMeals?: number;
+  /** Provision de congés payés en % (FIN-06 : 10 % par défaut, comme `computePayrollEstimate`). */
+  paidLeavePct?: string;
   isDemo: boolean;
   now?: string;
 }
@@ -151,7 +154,7 @@ export interface PayrollTracking {
 /** Libellé du regroupement des heures sans poste de contrat (extra sans contrat, contrat sans poste). */
 export const NO_POSITION = "Poste non renseigné";
 export const TRACKING_NOT_INCLUDED =
-  "Non inclus : indemnités de congés payés et absences rémunérées, primes non saisies, intérimaires.";
+  "Inclus : provision de congés payés de 10 % (même calcul que Mon argent et Bénéfice). Non inclus : absences rémunérées hors congés payés, primes non saisies, intérimaires.";
 export const PREMIUM_NOTE =
   "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 
@@ -221,16 +224,21 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
       }
     }
   }
+  const leaveFactor = new D(1).plus(
+    toDecimal(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT, "provision de congés payés").div(100),
+  );
   const add = (a: Acc, r: TrackingRow) => {
     a.minutes += r.minutes;
     if (r.rate === null) {
       a.missing += r.minutes;
       return;
     }
+    // FIN-06 : même règle que la masse salariale estimée (Mon argent, Bénéfice), provision de congés payés comprise.
     const g = toDecimal(r.rate, "taux horaire")
       .times(r.minutes)
       .div(60)
-      .times(factor.get(r) ?? 1);
+      .times(factor.get(r) ?? 1)
+      .times(leaveFactor);
     a.gross = a.gross.plus(g);
     a.valued += r.minutes;
     const v = chargeRateAt(input.versions, r.establishmentId, r.date);
@@ -244,18 +252,20 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   };
 
   const extras = (input.extras ?? []).filter((x) => inWin(x.date) && new D(x.gross).gt(0));
+  // FIN-06 : une prime porte la provision de congés payés ; un repas (avantage en nature) ne compte que pour ses
+  // cotisations patronales, la nourriture étant déjà dans le coût des marchandises (comme `computePayrollEstimate`).
   const addExtra = (a: Acc, x: ExtraItem) => {
-    const g = toDecimal(x.gross, "montant brut");
-    a.gross = a.gross.plus(g);
+    const meal = x.kind === "repas";
+    const g = toDecimal(x.gross, "montant brut").times(meal ? 1 : leaveFactor);
+    if (!meal) a.gross = a.gross.plus(g);
     a.items += 1;
     const v = chargeRateAt(input.versions, x.establishmentId, x.date);
     if (!v?.employerChargePct) {
       a.noCoef += 1;
       return;
     }
-    a.loaded = a.loaded.plus(
-      g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))),
-    );
+    const pct = toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100);
+    a.loaded = a.loaded.plus(meal ? g.times(pct) : g.times(new D(1).plus(pct)));
   };
 
   // Jour par jour.
@@ -585,7 +595,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     extras.length ? xT.loaded : null,
     "estimated",
     extras.length ? (X.noCoef ? "low" : "medium") : "medium",
-    `Σ primes saisies + repas validés × valeur du repas (avantage en nature), ${coefNote}`,
+    `Σ primes saisies (+ 10 % de congés payés) + cotisations patronales sur les repas validés (avantage en nature), ${coefNote}`,
     {
       warnings: extras.length
         ? [
