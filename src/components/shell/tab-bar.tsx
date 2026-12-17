@@ -73,7 +73,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/instagram": { label: "Instagram", icon: Camera },
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
-  "/pointeuse/borne": { label: "Borne", icon: Timer },
+  "/pointeuse/borne": { label: "Pointer", icon: Timer },
   "/achats/accueil": { label: "Achats", icon: Boxes },
   "/achats/catalogue": { label: "Commandes", icon: ShoppingCart },
   "/achats/receptions": { label: "Réceptions", icon: Truck },
