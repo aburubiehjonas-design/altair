@@ -29,6 +29,8 @@ export const RELEASES = [
         text: "Une page d'Achats réservée à l'administration vous amène à la page la plus proche. « Dates limites » est ouverte à tous les restaurants.",
         href: "/stocks/dates-limites",
       },
+      { text: "Instagram et Facebook : les pages Nouvelle publication, Idées et Réglages s'ouvrent enfin." },
+      { text: "Une notification de réservation en ligne vous amène à Réservations Google, où elle se confirme." },
       { text: "Un téléphone déconnecté ne reçoit plus les notifications du compte qu'il a quitté." },
     ],
   },

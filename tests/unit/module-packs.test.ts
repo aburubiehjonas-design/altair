@@ -35,6 +35,18 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     }
   });
 
+  it("Réseaux sociaux ouverts avec le pack Marketing, même à longueur égale avec le module du registre (v0.541, MKT-02)", () => {
+    const view = viewFor(["marketing"], hidden);
+    for (const path of [
+      "/reseaux-sociaux",
+      "/reseaux-sociaux/nouveau",
+      "/reseaux-sociaux/idees",
+      "/reseaux-sociaux/reglages",
+    ])
+      expect(pathHidden(path, view), path).toBe(false);
+    expect(pathHidden("/reseaux-sociaux/nouveau", viewFor(["haccp"], hidden))).toBe(true);
+  });
+
   it("le côté Finance et Pilotage est masqué pour l'instant (interrupteur unique)", () => {
     expect(SIDES["finance-pilotage"]).toBe(false);
   });

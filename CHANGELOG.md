@@ -9,6 +9,8 @@
 - **APP-04** : dans une appli des stores, un lien vers une page hors de l'appli est masqué (ou laissé en texte dans une phrase) au lieu de mener à une impasse.
 - **UI-01** : au téléphone, la barre du bas HACCP s'affiche dès que l'accueil n'est pas déjà le HACCP (plus de raccourcis « Résultat », « Inventaire » pour un compte HACCP + autres modules).
 - **ACH-01/02** : une page Achats réservée à l'administration ALTAIR renvoie vers la page la plus proche du compte (Avoirs, Inventaires ou Accueil Achats) avec un message, au lieu de « Page introuvable » ; « Dates limites » est ouverte aux restaurants (onglet Inventaire).
+- **MKT-02** : les pages Réseaux sociaux (nouvelle publication, idées, réglages, détail) s'ouvrent avec le pack Marketing : à longueur égale, la règle d'un pack l'emporte sur le module du registre.
+- **MKT-04** : les notifications de réservation en ligne et d'annulation mènent à Réservations Google quand le module Réservations est masqué ; la fiche client ne propose plus « Nouvelle réservation » ni de lien vers une réservation dans ce cas.
 - **APP-05** : un téléphone déconnecté (ou appairé en tablette) ne reçoit plus les notifications du compte quitté : son jeton est oublié (journalisé).
 - Aucune migration. ADR-316, K-559.
 
