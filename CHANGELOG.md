@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## [0.537.0] — 17/12/2026 — Confidentialité : données reçues de Google
+
+### Ajouté (validation de l'application Google d'ALTAIR demandée par Jonas le 17/12)
+- Section « 4. Données reçues de Google » sur `/confidentialite` (ancre `#donnees-google`) : droits demandés (openid, email, profile, business.manage), ce qu'ALTAIR lit et en fait, ce qu'il ne fait jamais, jetons chiffrés, déconnexion qui révoque l'accès et efface les avis lus, et la déclaration exigée par Google (« Google API Services User Data Policy, including the Limited Use requirements »). Sections suivantes renumérotées. Aucune migration.
 ## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)
