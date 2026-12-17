@@ -94,14 +94,14 @@ export default function PrivacyPage() {
         </p>
         <ul>
           <li>
-            <strong>Ce qu&apos;ALTAIR lit</strong> : les fiches d&apos;établissement du compte, leurs informations
-            (nom, adresse, horaires, téléphone, site, description, menu), les avis des clients et leurs réponses, les
+            <strong>Ce qu&apos;ALTAIR lit</strong> : les fiches d&apos;établissement du compte, leurs informations (nom,
+            adresse, horaires, téléphone, site, description, menu), les avis des clients et leurs réponses, les
             actualités publiées et les statistiques de la fiche.
           </li>
           <li>
             <strong>Ce qu&apos;ALTAIR en fait</strong> : les afficher au restaurant dans son espace Marketing, préparer
-            des réponses aux avis, et modifier la fiche, répondre à un avis ou publier une actualité uniquement quand une
-            personne du restaurant le valide (ou a activé elle-même la publication automatique).
+            des réponses aux avis, et modifier la fiche, répondre à un avis ou publier une actualité uniquement quand
+            une personne du restaurant le valide (ou a activé elle-même la publication automatique).
           </li>
           <li>
             <strong>Ce qu&apos;ALTAIR ne fait jamais</strong> : vendre ou transmettre ces données, s&apos;en servir pour
