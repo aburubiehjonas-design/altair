@@ -12,10 +12,16 @@ export async function phonePunchAction(input: {
   establishmentId: string;
   kind: ClockKind;
   position: { lat: number; lng: number; accuracy: number } | null;
+  /** Signature au doigt (data URL PNG), obligatoire (RH-08). */
+  signature: string;
 }): Promise<PhonePunchResult> {
   const s = await requirePage("self.view");
   try {
-    const r = await punchPhone(s.ctx, input);
+    const { signature, ...punchInput } = input;
+    const b64 =
+      typeof signature === "string" && signature.startsWith("data:image/png;base64,") ? signature.slice(22) : "";
+    const sign = b64 && b64.length <= 82_000 ? Buffer.from(b64, "base64") : null;
+    const r = await punchPhone(s.ctx, punchInput, new Date(), undefined, sign);
     revalidatePath("/moi/pointer");
     revalidatePath("/pointeuse", "layout");
     return {

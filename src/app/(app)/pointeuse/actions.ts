@@ -88,6 +88,12 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
   });
 }
 
+/** Signature envoyée par un champ de formulaire (data URL PNG du SignaturePad), 82 000 caractères au plus. */
+function dataUrlBytes(v: string): Buffer | null {
+  const b64 = v.startsWith("data:image/png;base64,") ? v.slice(22) : "";
+  return b64 && b64.length <= 82_000 ? Buffer.from(b64, "base64") : null;
+}
+
 /* Borne : réponses structurées pour l'écran tactile. */
 export type KioskResult =
   { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
@@ -125,14 +131,17 @@ export async function kioskPunchAction(input: {
 }
 
 export async function kioskOfflineAction(
-  items: { establishmentId: string; employeeId: string; kind: ClockKind; at: string }[],
+  items: { establishmentId: string; employeeId: string; kind: ClockKind; at: string; signature?: string }[],
 ): Promise<{ sent: number; rejected: string[] }> {
   const s = await requirePage("clock.kiosk");
   let sent = 0;
   const rejected: string[] = [];
   for (const it of items.slice(0, 200)) {
     try {
-      await punchOffline(s.ctx, it);
+      const { signature, ...punchInput } = it;
+      const sign =
+        typeof signature === "string" && signature.length <= 82_000 ? Buffer.from(signature, "base64") : null;
+      await punchOffline(s.ctx, punchInput, new Date(), undefined, sign);
       sent++;
     } catch (e) {
       rejected.push(errorMessage(e, "hors_ligne"));
@@ -193,7 +202,13 @@ export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormSta
   const s = await requirePage("self.view");
   const kind = str(f, "kind") as ClockKind;
   try {
-    const r = await punchQr(s.ctx, { establishmentId: str(f, "establishmentId"), token: str(f, "token"), kind });
+    const r = await punchQr(
+      s.ctx,
+      { establishmentId: str(f, "establishmentId"), token: str(f, "token"), kind },
+      new Date(),
+      undefined,
+      dataUrlBytes(str(f, "signature")),
+    );
     revalidatePath("/pointeuse", "layout");
     revalidatePath("/moi/pointer");
     return {

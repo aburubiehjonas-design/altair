@@ -5,7 +5,7 @@
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -801,10 +801,27 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     weeks[i]! += workedMinutes(h);
   }
   const previousWeeks = (id: string) => weeklyMinutes.get(id) ?? Array<number>(11).fill(0);
+  // RH-13 (v0.542) : un salarié prêté à un autre restaurant de l'organisation : ses shifts de la semaine là-bas comptent
+  // aussi pour les alertes (48 h, 11 h 30 par jour, chevauchement), comme pour la paie.
+  const elsewhere = rowIds.length
+    ? await dbx
+        .select()
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            inArray(schema.shifts.employeeId, rowIds),
+            ne(schema.shifts.establishmentId, establishmentId),
+            gte(schema.shifts.date, monday),
+            lte(schema.shifts.date, sunday),
+          ),
+        )
+    : [];
+  const weekShifts = [...prevShifts, ...shiftRows, ...elsewhere];
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     alerts.push(
-      ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences, {
+      ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
       }),

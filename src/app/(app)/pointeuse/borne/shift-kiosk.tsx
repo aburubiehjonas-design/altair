@@ -14,7 +14,8 @@ type PhotoMode = "jamais" | "hasard" | "toujours";
 type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: PhotoMode };
 /** Part des pointages photographiés en mode « hasard » (même valeur que PHOTO_RANDOM_SHARE côté serveur). */
 const RANDOM_SHARE = 0.2;
-type Queued = { establishmentId: string; employeeId: string; kind: ClockKind; at: string };
+/** Pointage gardé hors ligne, avec la signature dessinée (RH-06, v0.542) pour ne pas la perdre. */
+type Queued = { establishmentId: string; employeeId: string; kind: ClockKind; at: string; signature?: string };
 type Step = "detail" | "photo" | "signature";
 type Flow = {
   card: KioskCard;
@@ -57,6 +58,13 @@ function writeQueue(q: Queued[]) {
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
   } catch {
+    // Mémoire de la tablette pleine : le pointage passe avant les signatures (jamais de pointage perdu).
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(q.map(({ signature: _s, ...rest }) => rest)));
+      return;
+    } catch {
+      /* stockage indisponible */
+    }
     /* stockage indisponible */
   }
 }
@@ -167,8 +175,11 @@ export function ShiftKiosk({
     resultTimer.current = setTimeout(() => setResult(null), r?.tone === "error" ? 6000 : 4000);
   };
 
-  const keepOffline = (card: KioskCard, kind: ClockKind) => {
-    const q = [...readQueue(), { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString() }];
+  const keepOffline = (card: KioskCard, kind: ClockKind, signature?: string) => {
+    const q = [
+      ...readQueue(),
+      { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString(), signature },
+    ];
     writeQueue(q);
     setQueued(q.filter((x) => x.establishmentId === establishmentId).length);
     setOnline(false);
@@ -198,8 +209,9 @@ export function ShiftKiosk({
 
   const choose = (kind: ClockKind) => {
     if (!flow) return;
+    // Hors ligne : la signature est demandée et gardée avec le pointage (RH-06) ; pas de photo.
     if (!online) {
-      keepOffline(flow.card, kind);
+      setFlow({ ...flow, kind, step: "signature" });
       return;
     }
     // Photo selon le réglage : jamais, environ 1 pointage sur 5, ou à chaque fois (audit RH-002, CNIL).
@@ -212,6 +224,10 @@ export function ShiftKiosk({
     if (!flow?.kind) return;
     setBusy(true);
     const { card, kind } = flow;
+    if (!online) {
+      keepOffline(card, kind, signature);
+      return;
+    }
     try {
       const r = await kioskPunchAction({
         establishmentId,
@@ -239,7 +255,7 @@ export function ShiftKiosk({
         done({ tone: "error", text: r.message });
       }
     } catch {
-      keepOffline(card, kind);
+      keepOffline(card, kind, signature);
     }
   };
 

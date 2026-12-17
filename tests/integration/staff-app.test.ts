@@ -16,6 +16,13 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
+const SIG = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
+
 // Données fictives uniquement (coordonnées : centre de Paris, sans lien avec un établissement réel).
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, eva: string, leo: string, _max: string, evaCtx: AccessContext, _leoCtx: AccessContext;
@@ -59,7 +66,7 @@ describe("pointage depuis le téléphone", () => {
   const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 
   it("coupé par défaut ; réglage par un responsable de l'établissement seulement", async () => {
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "in", position: HERE }, T0)).rejects.toThrow(
+    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "in", position: HERE }, T0, db, SIG)).rejects.toThrow(
       /pas activé/,
     );
     await expect(
@@ -81,15 +88,15 @@ describe("pointage depuis le téléphone", () => {
 
   it("sans zone : pointe d'où il veut, source « telephone », heure du serveur", async () => {
     await setPhoneSettings(A.ctx, est, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
-    const r = await punchPhone(evaCtx, { establishmentId: est, kind: "in", position: null }, T0);
+    const r = await punchPhone(evaCtx, { establishmentId: est, kind: "in", position: null }, T0, db, SIG);
     expect(r).toMatchObject({ firstName: "Eva", kind: "in", time: "09:58" });
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
     expect(ev).toMatchObject({ source: "telephone", status: "ok", geoDistanceM: null });
     // Un autre établissement de la même organisation : pas de fiche, refusé.
     await setPhoneSettings(A.ctx, est2, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
-    await expect(punchPhone(evaCtx, { establishmentId: est2, kind: "in", position: null }, T0)).rejects.toThrow(
-      /aucune fiche/,
-    );
+    await expect(
+      punchPhone(evaCtx, { establishmentId: est2, kind: "in", position: null }, T0, db, SIG),
+    ).rejects.toThrow(/aucune fiche/);
     // Max n'a pas de compte : le compte d'Eva ne pointe que pour Eva.
     expect((await myPhoneClock(evaCtx, at(1)))[0]).toMatchObject({
       state: "present",
@@ -112,10 +119,10 @@ describe("pointage depuis le téléphone", () => {
       autoApply: false,
     });
     await expect(
-      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: FAR }, at(120)),
+      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: FAR }, at(120), db, SIG),
     ).rejects.toThrow(/1,1 km de l'établissement/);
     await expect(
-      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: null }, at(120)),
+      punchPhone(evaCtx, { establishmentId: est, kind: "break_start", position: null }, at(120), db, SIG),
     ).rejects.toThrow(/Position introuvable/);
     const refused = await db
       .select()
@@ -127,15 +134,17 @@ describe("pointage depuis le téléphone", () => {
       evaCtx,
       { establishmentId: est, kind: "break_start", position: { lat: 48.8567, lng: 2.3523, accuracy: 12 } },
       at(120),
+      db,
+      SIG,
     );
     const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, ok.id));
     expect(ev).toMatchObject({ source: "telephone", geoDistanceM: 13, geoAccuracyM: 12 });
-    await punchPhone(evaCtx, { establishmentId: est, kind: "break_end", position: HERE }, at(150));
-    await punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(400));
+    await punchPhone(evaCtx, { establishmentId: est, kind: "break_end", position: HERE }, at(150), db, SIG);
+    await punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(400), db, SIG);
     // L'enchaînement reste imposé.
-    await expect(punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(402))).rejects.toThrow(
-      ClockError,
-    );
+    await expect(
+      punchPhone(evaCtx, { establishmentId: est, kind: "out", position: HERE }, at(402), db, SIG),
+    ).rejects.toThrow(ClockError);
   });
 
   it("report automatique le lendemain matin, avec les droits de la personne qui l'a activé, une seule fois", async () => {

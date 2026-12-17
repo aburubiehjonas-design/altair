@@ -16,6 +16,8 @@ export const VARIABLE_FIELDS = [
   { key: "sup10", label: "Sup. +10 %" },
   { key: "sup20", label: "Sup. +20 %" },
   { key: "sup50", label: "Sup. +50 %" },
+  // RH-02 (v0.542) : réglage « heures sup converties en repos » : ces heures ne sont pas dans les colonnes Sup. payées.
+  { key: "repos", label: "Sup. converties en repos" },
   { key: "repas", label: "Repas" },
   { key: "absences", label: "Absences" },
   { key: "injustifiees", label: "Absences injustifiées" },
@@ -29,6 +31,28 @@ export type VariableKey = (typeof VARIABLE_FIELDS)[number]["key"];
 export type VariableRow = { employeeId: string; name: string; team: string; values: Record<VariableKey, string> };
 export const visibleFields = (sensitive: boolean) =>
   VARIABLE_FIELDS.filter((f) => sensitive || !("sensitive" in f && f.sensitive));
+
+/**
+ * Dates d'absence en plages lisibles (RH-04, v0.542) : « du 01/12 au 03/12, le 15/12 ». Des jours qui se suivent forment une
+ * plage ; le cabinet de paie en a besoin pour les indemnités journalières et la carence.
+ */
+export function absenceRanges(dates: readonly string[]): string {
+  const days = [...new Set(dates)].sort();
+  const fr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const next = (d: string) => {
+    const x = new Date(`${d}T00:00:00Z`);
+    x.setUTCDate(x.getUTCDate() + 1);
+    return x.toISOString().slice(0, 10);
+  };
+  const out: string[] = [];
+  for (let i = 0; i < days.length;) {
+    let j = i;
+    while (j + 1 < days.length && days[j + 1] === next(days[j]!)) j++;
+    out.push(i === j ? `le ${fr(days[i]!)}` : `du ${fr(days[i]!)} au ${fr(days[j]!)}`);
+    i = j + 1;
+  }
+  return out.join(", ");
+}
 
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
 export const EMPTY = "";
@@ -81,6 +105,8 @@ export type CheckInput = {
   /** Jours comptés d'après le planning faute de shift validé ou de pointage. */
   plannedOnly: { name: string; days: number }[];
   pendingClock: number;
+  /** Arrivée pointée sans départ, journée non validée (RH-16) : ces heures ne comptent pas. */
+  incompleteClock?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   withoutHours: { id: string; name: string }[];
@@ -126,6 +152,21 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${plural(i.pendingClock, "pointage")} hors ligne non compté(s)`,
       href: `/pointeuse${e}`,
       action: "Pointeuse",
+    });
+  const incomplete = (i.incompleteClock ?? []).filter((x) => x.days.length);
+  if (incomplete.length)
+    out.push({
+      key: "pointage-incomplet",
+      severity: "rouge",
+      title: "Pointage incomplet",
+      detail: `${incomplete
+        .slice(0, 6)
+        .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
+        .join(
+          ", ",
+        )}${incomplete.length > 6 ? ` et ${incomplete.length - 6} autre(s)` : ""} : départ non pointé, heures non comptées`,
+      href: `/pointeuse/emargement${e}`,
+      action: "Émargement",
     });
   if (i.withoutContract.length)
     out.push({

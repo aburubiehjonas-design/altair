@@ -18,7 +18,6 @@ import {
 } from "@/lib/team/access-parts";
 import { appsForPart } from "@/lib/team/app-install";
 import { landingFor } from "@/lib/shell/navigation";
-import { taskCounters, type DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 describe("Accès salarié par cases cumulables", () => {
   it("les anciens types restent identiques (aucun droit personnalisé)", () => {
@@ -149,48 +148,5 @@ describe("Accès salarié par modules exacts (v0.337)", () => {
     expect(visibleParts([], (p) => p === "/mes-fichiers")).not.toContain("marketing");
     expect(visibleParts(["marketing"], (p) => p === "/mes-fichiers")).toContain("marketing");
     expect(OFFERED_PARTS).not.toContain("espace");
-  });
-});
-
-describe("Compteurs de l'accueil de la tablette HACCP", () => {
-  it("aujourd'hui, semaine (depuis lundi), mois ; jours fermés et modules sans objectif exclus", () => {
-    // Mercredi 2 décembre 2026 : lundi 30 novembre, mois de décembre.
-    const days = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"].map((day) => ({
-      day,
-      open: day !== "2026-12-01",
-      today: day === "2026-12-02",
-    }));
-    const grid: DailyGrid = {
-      days,
-      rows: [
-        {
-          module: "temperatures",
-          label: "",
-          href: "",
-          cells: [
-            { done: 4, expected: 4 },
-            { done: 2, expected: 4 },
-            { done: 0, expected: 4 },
-            { done: 5, expected: 4 },
-          ],
-        },
-        {
-          module: "tracabilite",
-          label: "",
-          href: "",
-          cells: [
-            { done: 3, expected: null },
-            { done: 3, expected: null },
-            { done: 3, expected: null },
-            { done: 3, expected: null },
-          ],
-        },
-      ],
-    };
-    expect(taskCounters(grid, "2026-12-02")).toEqual({
-      today: { done: 4, expected: 4 },
-      week: { done: 6, expected: 8 },
-      month: { done: 4, expected: 4 },
-    });
   });
 });

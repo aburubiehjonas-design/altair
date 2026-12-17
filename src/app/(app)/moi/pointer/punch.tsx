@@ -1,9 +1,10 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { qrPunchAction } from "../../pointeuse/actions";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SignaturePad } from "@/components/ui/signature-pad";
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -26,6 +27,8 @@ export function QrPunch({
     message: null,
   } as FormState);
   const actionSubmit = useKeptSubmit(state, action);
+  // RH-08 (v0.542) : signature au doigt à chaque pointage, comme à la borne.
+  const [signature, setSignature] = useState("");
   return (
     <form action={action} onSubmit={actionSubmit} className="mt-4 grid gap-3">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -47,6 +50,9 @@ export function QrPunch({
           {state.message}
         </p>
       )}
+      {state.status !== "success" && next.length > 0 && (
+        <SignaturePad name="signature" label="Signez pour pointer" onChange={setSignature} />
+      )}
       {state.status !== "success" &&
         next.map((k) => (
           <button
@@ -54,7 +60,7 @@ export function QrPunch({
             type="submit"
             name="kind"
             value={k}
-            disabled={pending}
+            disabled={pending || !signature}
             className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} disabled:opacity-50`}
           >
             {CLOCK_KIND_LABEL[k]}

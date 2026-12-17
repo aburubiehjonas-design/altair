@@ -27,22 +27,8 @@ import { parisHHMM } from "@/lib/team/clock";
 import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
-/** H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil, 72 h au plus). */
-export type OfflineMark = { at: string; clientRef: string };
-const OFFLINE_MAX_HOURS = 72;
-const offlineSchema = z.object({
-  at: z.string().datetime({ offset: true, message: "Heure hors ligne invalide" }),
-  clientRef: z.string().uuid("Enregistrement hors ligne invalide"),
-});
-function offlineTime(o: OfflineMark, now: Date): Date {
-  const v = offlineSchema.parse(o);
-  const at = new Date(v.at);
-  if (at.getTime() > now.getTime() + 5 * 60_000)
-    throw new HaccpError("Heure dans le futur : vérifiez l'heure de l'appareil.");
-  if (at.getTime() < now.getTime() - OFFLINE_MAX_HOURS * 3600_000)
-    throw new HaccpError(`Saisie hors ligne trop ancienne (plus de ${OFFLINE_MAX_HOURS} h) : refaites-la.`);
-  return at;
-}
+import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
+export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -655,14 +641,21 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
  */
 export async function recordCleaning(
   ctx: AccessContext,
-  input: { establishmentId: string; taskIds: string[]; comment?: string | null; offline?: OfflineMark | null },
+  input: {
+    establishmentId: string;
+    taskIds: string[];
+    comment?: string | null;
+    offline?: OfflineMark | null;
+    /** HACCP-08 : identifiant d'appareil d'un envoi en ligne, pour qu'un renvoi (réponse perdue) ne crée pas de doublon. */
+    clientRef?: string | null;
+  },
   dbx: DB = defaultDb,
   photos: Record<string, Uint8Array> = {},
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
   const doneAt = input.offline ? offlineTime(input.offline, now) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   const data = z
     .object({
       establishmentId: z.string().uuid("Établissement obligatoire"),

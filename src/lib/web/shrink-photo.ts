@@ -28,3 +28,21 @@ export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?
     return file;
   }
 }
+
+/**
+ * HACCP-13 : réduit sur place la photo choisie dans un champ fichier (réception, listes de contrôle), pour que le
+ * formulaire envoie ~300 Ko au lieu de 3 à 5 Mo. En cas d'échec, la photo d'origine reste dans le champ.
+ */
+export async function shrinkInputPhoto(input: HTMLInputElement, opts: { maxSide?: number; quality?: number } = {}) {
+  const f = input.files?.[0];
+  if (!f || !f.type.startsWith("image/")) return;
+  const blob = await shrinkPhoto(f, opts);
+  if (blob === f || blob.size >= f.size) return;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], `${f.name.replace(/\.[^.]*$/, "") || "photo"}.jpg`, { type: "image/jpeg" }));
+    input.files = dt.files;
+  } catch {
+    // Navigateur sans DataTransfer : la photo d'origine part telle quelle (5 Mo au plus côté serveur).
+  }
+}

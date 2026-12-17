@@ -51,12 +51,15 @@ import { productTempKindLabel } from "@/lib/haccp/rules";
 import {
   markOpenToday,
   saveClosedWeekdays,
+  saveClosure,
+  removeClosure,
   saveHaccpDaySettings,
   saveWitnessSamples,
 } from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { pluriel } from "@/lib/format/pluriel";
 
 function toError(e: unknown): FormState {
@@ -155,6 +158,20 @@ export async function syncOfflineHaccpAction(
         comment: String(p.comment ?? ""),
         offline,
       });
+    } else if (p?.kind === "refroidissement") {
+      const input = {
+        id: String(p.coolingId ?? ""),
+        temperature: String(p.temperature ?? ""),
+        offline,
+      };
+      if (p.finish) {
+        try {
+          await finishCooling(s.ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
+        } catch (e) {
+          // Fin déjà reçue (renvoi après une coupure) : rien à refaire.
+          if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
+        }
+      } else await addCoolingPoint(s.ctx, { ...input, note: String(p.note ?? "") });
     } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };
@@ -288,7 +305,12 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
     }
     const n = await recordCleaning(
       ctx,
-      { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") },
+      {
+        establishmentId: str(f, "establishmentId"),
+        taskIds,
+        comment: str(f, "comment"),
+        clientRef: str(f, "clientRef"),
+      },
       undefined,
       photos,
     );
@@ -657,6 +679,22 @@ export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Prom
     const planning = str(f, "mode") !== "fixe";
     await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
     return "Enregistré.";
+  });
+}
+
+/** Fermeture exceptionnelle (HACCP-01) : congés, travaux, jour férié. */
+export async function saveClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const from = str(f, "from");
+    await saveClosure(ctx, str(f, "establishmentId"), { from, to: str(f, "to") || from, label: str(f, "label") });
+    return "Fermeture notée : rien ne sera attendu ces jours-là.";
+  });
+}
+
+export async function removeClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    await removeClosure(ctx, str(f, "establishmentId"), str(f, "from"));
+    return "Fermeture retirée.";
   });
 }
 

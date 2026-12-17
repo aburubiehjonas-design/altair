@@ -29,6 +29,7 @@ import { openedProductsWatch, openedStatus } from "@/lib/services/haccp/haccp-op
 import { listAlerts } from "@/lib/services/core/alerts";
 import { POST } from "@/app/api/haccp/sondes/route";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -133,6 +134,11 @@ describe("sondes connectées", () => {
     expect(open).toHaveLength(1);
     expect(open[0]!.action.source).toBe("sonde_hors_plage");
     expect(open[0]!.action.title).toContain("7,5 °C");
+  });
+  it("HACCP-07 : dans le dossier, sondes conformes résumées par jour, écarts détaillés", async () => {
+    const d = await haccpDossier(A.ctx, est, { from: "2026-11-30", to: "2026-11-30" }, mins(60));
+    expect(d.sensorSummaryRows).toBe(1);
+    expect(d.counts.find((x) => x.label === "Relevés de température")).toMatchObject({ n: 5, nc: 2 });
   });
   it("refuse une mesure illisible, future ou trop ancienne, et un jeton inconnu", async () => {
     await expect(ingestSensorReading(token, { temperature: "chaud" }, T0)).rejects.toThrow(/illisible/);

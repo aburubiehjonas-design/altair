@@ -134,6 +134,22 @@ describe("préparation de la paie", () => {
     const p = await payrollMonth(A.ctx, est, "2026-11");
     expect(p.rows.find((r) => r.employee.id === max)!.pendingClock).toBe(1);
   });
+
+  it("RH-16 : une arrivée pointée sans départ est signalée comme journée incomplète", async () => {
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: max,
+      kind: "in",
+      at: new Date("2026-11-05T10:00:00+01:00"),
+      day: "2026-11-05",
+      source: "manuel",
+      status: "ok",
+      createdBy: A.ctx.userId,
+    });
+    const p = await payrollMonth(A.ctx, est, "2026-11");
+    expect(p.rows.find((r) => r.employee.id === max)!.incompleteDays).toContain("2026-11-05");
+  });
 });
 
 describe("préparation de la paie : changements en cours de mois", () => {

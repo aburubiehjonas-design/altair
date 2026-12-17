@@ -79,19 +79,19 @@ afterAll(async () => {
 describe("RH › Masse salariale (v0.386)", () => {
   it("réel, N-1 par la même règle, par poste et paie déclarée", async () => {
     const r = await getRhPayroll(A.ctx, est, nov, today);
-    // 8 h × 12 × 1,4 = 134,40 ; N-1 : 7 h × 12 × 1,4 = 117,60.
-    expect(r.current.actualLoaded.value).toBe("134.40");
-    expect(r.previous.actualLoaded.value).toBe("117.60");
+    // 8 h × 12 × 1,1 (congés payés, FIN-06) × 1,4 = 147,84 ; N-1 : 7 h × 12 × 1,1 × 1,4 = 129,36.
+    expect(r.current.actualLoaded.value).toBe("147.84");
+    expect(r.previous.actualLoaded.value).toBe("129.36");
     expect(r.previousPeriod).toEqual({ from: "2025-11-01", to: "2025-11-30" });
     expect(r.current.positions.map((p) => p.key)).toEqual(["Serveuse"]);
     expect(r.bookedN?.value).toBe("150.00");
     expect(r.bookedN1?.value).toBeNull();
-    expect(r.comparison.find((x) => x.key === "loaded")).toMatchObject({ delta: "16.80", deltaPct: "14.29" });
-    expect(r.gap).toEqual({ amount: "15.60", pct: "11.61" });
+    expect(r.comparison.find((x) => x.key === "loaded")).toMatchObject({ delta: "18.48", deltaPct: "14.29" });
+    expect(r.gap).toEqual({ amount: "2.16", pct: "1.46" });
   });
   it("le rôle RH (données sensibles, sans Finance) voit la masse salariale mais pas la paie déclarée", async () => {
     const r = await getRhPayroll(as("rh"), est, nov, today);
-    expect(r.current.actualLoaded.value).toBe("134.40");
+    expect(r.current.actualLoaded.value).toBe("147.84");
     expect(r.canBooked).toBe(false);
     expect(r.bookedN).toBeNull();
   });

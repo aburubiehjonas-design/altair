@@ -9,10 +9,24 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeek, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
+import { serviceDay } from "@/lib/team/clock";
+import {
+  EMPTY_SPLIT,
+  addSplits,
+  mondaysOfMonth,
+  splitWeek,
+  splitWeekAcross,
+  splitWithRest,
+  type WeekSplit,
+} from "@/lib/team/payroll";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export class PayrollError extends Error {}
+/** Dernier jour d'un mois « AAAA-MM ». */
+const lastDayOf = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10);
+};
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${e.lastName || e.birthName}`.trim();
 
@@ -24,6 +38,8 @@ export type PayrollRow = {
   /** Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). */
   days: { validated: number; clock: number; planned: number };
   split: WeekSplit;
+  /** Heures sup converties en repos (réglage des congés) : hors des colonnes payées (RH-02). */
+  restMin: number;
   /** Minutes faites les mêmes semaines dans d'autres établissements de la même société (comptées pour les majorations, FIN-012). */
   elsewhereMin: number;
   /** Heures planifiées mais ni validées ni pointées dans un autre établissement de la même société : non comptées dans le seuil, signalées. */
@@ -36,7 +52,11 @@ export type PayrollRow = {
   meals: number;
   noShows: number;
   absences: Record<string, number>;
+  /** Dates de chaque absence, par motif (RH-04) : le cabinet en a besoin pour les indemnités et la carence. */
+  absenceDates: Record<string, string[]>;
   pendingClock: number;
+  /** Jours avec une arrivée pointée sans départ, non validés (RH-16) : heures non comptées, à corriger. */
+  incompleteDays: string[];
 };
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
@@ -48,6 +68,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Semaines entières rattachées au mois (lundi dans le mois) : du premier lundi au dimanche suivant le dernier.
   const from = mondays[0]!,
     to = addDays(mondays[mondays.length - 1]!, 6);
+  const monthLast = lastDayOf(month);
+  // Journée de service en cours : un salarié encore en service n'est pas un oubli.
+  const today = serviceDay(new Date());
   const org = eq(schema.shifts.organizationId, ctx.organizationId);
   const [shifts, events, absences, employees] = await Promise.all([
     dbx
@@ -81,8 +104,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         and(
           eq(schema.planningAbsences.organizationId, ctx.organizationId),
           eq(schema.employees.establishmentId, establishmentId),
-          gte(schema.planningAbsences.date, from),
-          lte(schema.planningAbsences.date, to),
+          // RH-04 (v0.542) : absences au mois civil (le cabinet fait les bulletins au mois civil), pas aux semaines.
+          gte(schema.planningAbsences.date, `${month}-01`),
+          lte(schema.planningAbsences.date, monthLast),
         ),
       ),
     dbx
@@ -151,6 +175,16 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       ).map((x) => x.id)
     : [];
   const hourBank = own0?.hourBank ?? false;
+  const [leave] = await dbx
+    .select({ overtimeAsRest: schema.leaveSettings.overtimeAsRest })
+    .from(schema.leaveSettings)
+    .where(
+      and(
+        eq(schema.leaveSettings.organizationId, ctx.organizationId),
+        eq(schema.leaveSettings.establishmentId, establishmentId),
+      ),
+    );
+  const overtimeAsRest = leave?.overtimeAsRest ?? false;
   const peopleIds = people.map((p) => p.id);
   const [otherShifts, otherEvents] =
     siblings.length && peopleIds.length
@@ -195,13 +229,16 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         plannedMin: 0,
         days: { validated: 0, clock: 0, planned: 0 },
         split: EMPTY_SPLIT,
+        restMin: 0,
         elsewhereMin: 0,
         elsewherePendingMin: 0,
         elsewhereHidden: false,
         meals: 0,
         noShows: 0,
         absences: {},
+        absenceDates: {},
         pendingClock: 0,
+        incompleteDays: [],
       };
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
@@ -220,6 +257,18 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           row.plannedMin += h.plannedMin;
           row.pendingClock += h.pendingClock;
           const worked = h.minutes;
+          // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
+          const okEv = ev.filter((x) => x.status === "ok");
+          const lastKind = okEv[okEv.length - 1]?.kind;
+          if (
+            h.method !== "validated" &&
+            lastKind &&
+            lastKind !== "out" &&
+            day >= `${month}-01` &&
+            day <= monthLast &&
+            day < today
+          )
+            row.incompleteDays.push(day);
           if (worked > 0 && h.method === "validated") row.days.validated++;
           else if (worked > 0 && h.method === "clock") row.days.clock++;
           else if (worked > 0 && h.method === "planning") row.days.planned++;
@@ -245,11 +294,16 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
         if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
           row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
-        } else
-          row.split = addSplits(
-            row.split,
-            splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT,
-          );
+        } else {
+          const ws =
+            splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT;
+          // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
+          if (overtimeAsRest && wc && wc.kind !== "extra") {
+            const r = splitWithRest(ws, contractMin);
+            row.split = addSplits(row.split, r.paid);
+            row.restMin += r.restMin;
+          } else row.split = addSplits(row.split, ws);
+        }
       }
       if (
         siblings.some((x) => !canAccessEstablishment(ctx, x)) &&
@@ -261,10 +315,18 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       }
       for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
         row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
+        (row.absenceDates[a.kind] ??= []).push(a.date);
       }
       return row;
     })
-    .filter((r) => r.workedMin > 0 || r.plannedMin > 0 || Object.keys(r.absences).length > 0 || r.pendingClock > 0)
+    .filter(
+      (r) =>
+        r.workedMin > 0 ||
+        r.plannedMin > 0 ||
+        Object.keys(r.absences).length > 0 ||
+        r.pendingClock > 0 ||
+        r.incompleteDays.length > 0,
+    )
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
 
   return {
@@ -273,6 +335,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     to,
     weeks: mondays.length,
     hourBank,
+    overtimeAsRest,
     rows,
     absenceKinds: ABSENCE_KINDS.filter((k) => rows.some((r) => r.absences[k.code])),
   };

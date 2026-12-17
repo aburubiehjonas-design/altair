@@ -86,6 +86,64 @@ async function periodContent(dbx: DB, organizationId: string, employeeId: string
   return { shifts, absences, hash: weekContentHash(shifts, absences) };
 }
 
+type PeriodContent = Awaited<ReturnType<typeof periodContent>>;
+type ContentOf = (employeeId: string, start: string, end: string) => Promise<PeriodContent>;
+
+/**
+ * Contenus de plusieurs salariés lus en 2 requêtes (RH-14, v0.542), puis découpés en mémoire par période : même tri et même
+ * empreinte que `periodContent`. Évite 2 requêtes par salarié et par semaine à chaque ouverture du planning et à l'export.
+ */
+async function contentLoader(
+  dbx: DB,
+  organizationId: string,
+  employeeIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<ContentOf> {
+  const ids = [...new Set(employeeIds)];
+  const [shifts, absences] = ids.length
+    ? await Promise.all([
+        dbx
+          .select()
+          .from(schema.shifts)
+          .where(
+            and(
+              eq(schema.shifts.organizationId, organizationId),
+              inArray(schema.shifts.employeeId, ids),
+              gte(schema.shifts.date, from),
+              lte(schema.shifts.date, to),
+            ),
+          )
+          .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+        dbx
+          .select()
+          .from(schema.planningAbsences)
+          .where(
+            and(
+              eq(schema.planningAbsences.organizationId, organizationId),
+              inArray(schema.planningAbsences.employeeId, ids),
+              gte(schema.planningAbsences.date, from),
+              lte(schema.planningAbsences.date, to),
+            ),
+          )
+          .orderBy(asc(schema.planningAbsences.date)),
+      ])
+    : [[], []];
+  return async (employeeId, start, end) => {
+    // Hors de la plage chargée : lecture directe (jamais une empreinte fausse).
+    if (!ids.includes(employeeId) || start < from || end > to)
+      return periodContent(dbx, organizationId, employeeId, start, end);
+    const sh = shifts.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
+    const ab = absences.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
+    return { shifts: sh, absences: ab, hash: weekContentHash(sh, ab) };
+  };
+}
+/** Plage qui couvre une période et les mois qu'elle touche (signatures au mois). */
+const coveringRange = (start: string, end: string) => {
+  const last = new Date(Date.UTC(Number(end.slice(0, 4)), Number(end.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  return { from: `${start.slice(0, 7)}-01`, to: last };
+};
+
 async function me(ctx: AccessContext, dbx: DB) {
   assertPermission(ctx, "self.view");
   const [e] = await dbx
@@ -415,6 +473,7 @@ async function stateFor(
   start: string,
   end: string,
   dbx: DB,
+  contentOf: ContentOf = (id, a, b) => periodContent(dbx, ctx.organizationId, id, a, b),
 ): Promise<SignatureState> {
   const P = schema.planningSignatures,
     R = schema.planningSignatureRequests;
@@ -446,7 +505,7 @@ async function stateFor(
       ),
     );
   const fresh = async (s: { start: string; end: string | null; hash: string }) =>
-    (await periodContent(dbx, ctx.organizationId, employeeId, s.start, s.end ?? addDays(s.start, 6))).hash === s.hash;
+    (await contentOf(employeeId, s.start, s.end ?? addDays(s.start, 6))).hash === s.hash;
   const own = sigs.find((s) => s.period === period && s.start === start);
   if (own && (await fresh(own))) return { status: "signe", signedAt: own.signedAt, sentAt: null, via: period };
   if (months.length) {
@@ -480,8 +539,16 @@ export async function weekSignatures(
   const out = new Map<string, SignatureState>();
   if (!isoDate.test(monday)) return out;
   const { start, end } = periodBounds("semaine", monday);
-  for (const e of await periodEmployees(ctx, establishmentId, start, end, dbx))
-    out.set(e.id, await stateFor(ctx, e.id, "semaine", start, end, dbx));
+  const people = await periodEmployees(ctx, establishmentId, start, end, dbx);
+  const { from, to } = coveringRange(start, end);
+  const contentOf = await contentLoader(
+    dbx,
+    ctx.organizationId,
+    people.map((e) => e.id),
+    from,
+    to,
+  );
+  for (const e of people) out.set(e.id, await stateFor(ctx, e.id, "semaine", start, end, dbx, contentOf));
   return out;
 }
 
@@ -534,10 +601,17 @@ export async function monthSignatures(
         ),
       ),
     );
+  const contentOf = await contentLoader(
+    dbx,
+    ctx.organizationId,
+    employeeIds,
+    mondays[0]! < start ? mondays[0]! : start,
+    addDays(mondays.at(-1)!, 6) > end ? addDays(mondays.at(-1)!, 6) : end,
+  );
   for (const id of employeeIds) {
     const mine = sigs.filter((x) => x.employeeId === id);
     const monthSig = mine.find((x) => x.period === "mois");
-    const content = await periodContent(dbx, ctx.organizationId, id, start, end);
+    const content = await contentOf(id, start, end);
     if (!content.shifts.length && !content.absences.length) {
       out.set(id, { status: "aucun", png: null, signedAt: null, weeksSigned: 0, weeksTotal: 0, periods: [] });
       continue;
@@ -566,7 +640,7 @@ export async function monthSignatures(
       total++;
       const w = mine.find((x) => x.period === "semaine" && x.start === m);
       if (!w) continue;
-      if ((await periodContent(dbx, ctx.organizationId, id, m, addDays(m, 6))).hash === w.hash) fresh.push(w);
+      if ((await contentOf(id, m, addDays(m, 6))).hash === w.hash) fresh.push(w);
       else stale = true;
     }
     const latest = fresh.reduce<(typeof fresh)[number] | null>((a, x) => (!a || x.signedAt > a.signedAt ? x : a), null);
@@ -608,7 +682,16 @@ export async function signatureCandidates(
   const period = asPeriod(periodIn);
   const { start, end } = periodBounds(period, anyDate);
   const candidates: SignatureCandidate[] = [];
-  for (const e of await periodEmployees(ctx, establishmentId, start, end, dbx)) {
+  const people = await periodEmployees(ctx, establishmentId, start, end, dbx);
+  const range = coveringRange(start, end);
+  const contentOf = await contentLoader(
+    dbx,
+    ctx.organizationId,
+    people.map((e) => e.id),
+    range.from,
+    range.to,
+  );
+  for (const e of people) {
     const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
     candidates.push({
       id: e.id,
@@ -616,7 +699,7 @@ export async function signatureCandidates(
       email: e.email ?? null,
       canSign: !reason,
       reason,
-      state: await stateFor(ctx, e.id, period, start, end, dbx),
+      state: await stateFor(ctx, e.id, period, start, end, dbx, contentOf),
     });
   }
   return { period, start, end, label: periodLabel(period, start, end), candidates };

@@ -167,6 +167,7 @@ export default async function CoolingPage({
                           <MeasureForm
                             id={p.id}
                             establishmentId={est.id}
+                            productLabel={p.productLabel}
                             startAt={new Date(p.startAt).toISOString()}
                             lastAt={last.at.toISOString()}
                             exitAt={a.dangerExitAt?.toISOString() ?? null}

@@ -149,6 +149,66 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(f.dangerMinutes).toBe(140);
   });
 
+  it("HACCP-09 : mesures faites sans réseau, heure de l'appareil gardée, jamais comptées deux fois", async () => {
+    // Établissement à part : les comptes des autres tests ne bougent pas.
+    const est2 = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Froid Bis SAS" })).id,
+        name: "Brasserie Froid Bis",
+      })
+    ).id;
+    const s = await startCooling(cook, {
+      establishmentId: est2,
+      productLabel: "Bolognaise",
+      method: "cellule",
+      temperature: "75",
+    });
+    const ref = "8f0c1f8e-3c55-4c1b-9d6c-0a6f2f6f0a01";
+    const off = (min: number, clientRef = crypto.randomUUID()) => ({ at: at(min).toISOString(), clientRef });
+    // Envoyée 20 min plus tard : l'heure retenue est celle de la mesure sur l'appareil.
+    const p = await addCoolingPoint(
+      cook,
+      { id: s.id, temperature: "30", note: "remué", offline: off(30, ref) },
+      at(50),
+    );
+    expect(new Date(p.measuredAt).getTime()).toBe(at(30).getTime());
+    expect(p.note).toBe("remué · saisi hors ligne");
+    const again = await addCoolingPoint(cook, { id: s.id, temperature: "30", offline: off(30, ref) }, at(51));
+    expect(again.id).toBe(p.id);
+    await expect(addCoolingPoint(cook, { id: s.id, temperature: "20", offline: off(-5) }, at(52))).rejects.toThrow(
+      /avant le début/,
+    );
+    await expect(addCoolingPoint(cook, { id: s.id, temperature: "20", offline: off(70) }, at(52))).rejects.toThrow(
+      /futur/,
+    );
+    await expect(finishCooling(cook, { id: s.id, temperature: "8", offline: off(20) }, at(60))).rejects.toThrow(
+      /avant la dernière mesure/,
+    );
+    const f = await finishCooling(cook, { id: s.id, temperature: "8", offline: off(60) }, at(95));
+    expect(new Date(f.endAt!).getTime()).toBe(at(60).getTime());
+    expect(f.conform).toBe(true);
+    expect(f.comment).toMatch(/fin saisi hors ligne/);
+  });
+
+  it("HACCP-15 : passé sous la cible dans le délai = mesure de fin à prendre, pas « hors délai »", async () => {
+    const est3 = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Froid Ter SAS" })).id,
+        name: "Brasserie Froid Ter",
+      })
+    ).id;
+    const ok = await startCooling(cook, {
+      establishmentId: est3,
+      productLabel: "Purée",
+      method: "cellule",
+      temperature: "70",
+    });
+    await startCooling(cook, { establishmentId: est3, productLabel: "Sauce", method: "cellule", temperature: "70" });
+    await addCoolingPoint(cook, { id: ok.id, temperature: "8" }, at(40));
+    const st = await traceStats(A.ctx, est3, at(300));
+    expect(st.cooling).toEqual({ inProgress: 2, late: 1, endDue: 1 });
+  });
+
   it("un refroidissement démarré à l'ancienne (2 mesures) se termine avec la même analyse", async () => {
     const { startProductTemperature } = await import("@/lib/services/haccp/haccp-trace");
     const s = await startProductTemperature(cook, {
@@ -174,7 +234,7 @@ describe("refroidissement tracé : départ, points, fin", () => {
     await db.execute(sql`update product_temperatures set start_at = now() - interval '3 hours' where id = ${s.id}`);
     await db.execute(sql`alter table product_temperatures enable trigger product_temperatures_guard`);
     const st = await traceStats(A.ctx, est);
-    expect(st.cooling).toEqual({ inProgress: 1, late: 1 });
+    expect(st.cooling).toEqual({ inProgress: 1, late: 1, endDue: 0 });
     const h = await haccpHistory(A.ctx, [est], "refroidissement", { from: today(), to: today() });
     const blanquette = h.find((r) => r.item === "Blanquette")!;
     expect(blanquette.detail).toBe("Cellule cuisine · 12,5 kg · bac GN 1/1, 5 cm");

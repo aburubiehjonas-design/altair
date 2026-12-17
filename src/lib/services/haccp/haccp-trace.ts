@@ -649,6 +649,8 @@ export async function traceStats(
   const t = schema.traceLabels,
     p = schema.productTemperatures;
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const pt = schema.productTemperaturePoints;
+  const cooledInTime = sql`exists (select 1 from ${pt} where ${pt.productTemperatureId} = ${p.id} and ${pt.cancelledAt} is null and ${pt.temperature} < coalesce(${p.targetTemp}, 10) and ${pt.measuredAt} <= ${p.startAt} + make_interval(mins => coalesce(${p.maxMinutes}, 120)))`;
   const [ts] = await dbx
     .select({ last: sql<Date | null>`max(${t.takenAt})`, total: sql<number>`count(*)::int` })
     .from(t)
@@ -660,7 +662,10 @@ export async function traceStats(
       nc: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since})::int`,
       inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} <> 'refroidissement')::int`,
       cooling: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement')::int`,
-      coolingLate: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement' and ${p.startAt} < ${now.toISOString()}::timestamptz - make_interval(mins => coalesce(${p.maxMinutes}, 120)))::int`,
+      // HACCP-15 : un refroidissement déjà passé sous la cible dans le délai n'est pas « hors délai » : il ne manque que
+      // la mesure de fin (compté à part).
+      coolingLate: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement' and ${p.startAt} < ${now.toISOString()}::timestamptz - make_interval(mins => coalesce(${p.maxMinutes}, 120)) and not ${cooledInTime})::int`,
+      coolingEndDue: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement' and ${p.startAt} < ${now.toISOString()}::timestamptz - make_interval(mins => coalesce(${p.maxMinutes}, 120)) and ${cooledInTime})::int`,
     })
     .from(p)
     .where(and(eq(p.establishmentId, establishmentId), isNull(p.cancelledAt)));
@@ -675,7 +680,7 @@ export async function traceStats(
       inProgress: Number(ps!.inProgress),
       freshness: freshness(pl, now),
     },
-    cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate) },
+    cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate), endDue: Number(ps!.coolingEndDue) },
     nonConform7d: Number(ps!.nc),
     today: parisDay(now),
   };

@@ -130,9 +130,11 @@ export default async function HaccpPage({
               title: "Refroidir",
               hint: tr.cooling.late
                 ? `${tr.cooling.late} hors délai`
-                : tr.cooling.inProgress
-                  ? `${tr.cooling.inProgress} en cours`
-                  : "63 → 10 °C",
+                : tr.cooling.endDue
+                  ? "Mesure de fin à prendre"
+                  : tr.cooling.inProgress
+                    ? `${tr.cooling.inProgress} en cours`
+                    : "63 → 10 °C",
               icon: Snowflake,
               alert: tr.cooling.late > 0,
             },

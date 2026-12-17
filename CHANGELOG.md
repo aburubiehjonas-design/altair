@@ -21,6 +21,46 @@
 - **FIN-20** : un montant illisible de la balance comptable n'est plus lu comme 0.
 - Aucune migration. K-566.
 
+## [0.546.0] — 17/12/2026 — Audit complet, lot 3 : HACCP sans fausses alertes
+
+### Corrigé (audit complet du 17/12/2026, lot 3 ; carte de Jonas : « Les 7 lots, un par un »)
+- **HACCP-01** : fermetures exceptionnelles (congés, travaux) dans Réglages › Heures : pas d'alerte ni de case rouge ces jours-là (92 jours au plus par période, sans chevauchement).
+- **HACCP-02** : chaque jour rouvert (« Ouvert aujourd'hui ») est gardé, pas seulement le dernier.
+- **HACCP-03** : un nettoyage « après chaque service » est attendu le midi puis le soir (soir seulement si un service du soir est planifié).
+- **HACCP-04** : la DLC d'une livraison est jugée au jour de la livraison, pas au jour de la saisie.
+- **HACCP-05** : viande hachée et poisson d'une commande reliée : contrôle complémentaire obligatoire (2 °C au plus).
+- **HACCP-06** : dossier PDF : lignes de toutes les livraisons lues en une requête.
+- **HACCP-07** : dossier PDF : relevés conformes des sondes résumés par jour (écarts toujours détaillés).
+- **HACCP-08** : nettoyage gardé sur l'appareil si l'envoi échoue (Wi-Fi sans Internet), envoyé ensuite sans doublon.
+- **HACCP-09** : refroidissement mesuré sans réseau : point ou fin gardés avec l'heure de l'appareil (72 h au plus, jamais avant le départ ni dans le futur), marqués « saisi hors ligne », jamais comptés deux fois.
+- **HACCP-10** : page publique des allergènes gardée 60 s par société ; lignes de fiches regroupées en une passe.
+- **HACCP-11** : la tablette HACCP partagée n'ouvre plus les attestations de formation, les signatures ni le dossier PDF ; l'équipe y signe toujours les règles d'hygiène.
+- **HACCP-13** : photos de réception et de listes de contrôle réduites dans le navigateur (~300 Ko).
+- **HACCP-14** : délai de refroidissement jugé à la seconde ; le PMS dit « en moins de 2 h ».
+- **HACCP-15** : un refroidissement passé sous la cible dans le délai affiche « Mesure de fin à prendre » et non « hors délai ».
+- **HACCP-16** : code mort des compteurs de la tablette retiré.
+- **HACCP-19** : dossier : « Nombre » sans les annulés (dits à part) ; registre des actions correctives jamais tronqué en silence.
+- **VIS-06** : historiques HACCP et des températures par pages de 100.
+- Migration 0249_haccp_fermetures (jours ouverts, fermetures, identifiant d'appareil des points de refroidissement). ADR-318, K-565.
+
+## [0.545.0] — 17/12/2026 — Audit complet, lot 2 : paie juste
+
+### Corrigé (audit complet du 17/12/2026, lot 2 ; carte de Jonas : « Les 7 lots, un par un »)
+- **RH-01** : le repos compensateur ne crédite que les heures au-delà de 35 h ou de la durée du contrat si elle est plus longue (un 39 h qui fait 40 h acquiert 1 h majorée, plus 5 h) : `overtimeRestMinutes(worked, contractWeek)`.
+- **RH-02** : avec « heures sup converties en repos », ces heures sortent des colonnes payées de la paie du mois et de l'export (colonne « Heures sup converties en repos (non payées) ») ; nouvelle variable de fin de mois « Sup. converties en repos ».
+- **RH-03** : la bande d'heures compte les absences rémunérées à 7 h par jour ouvré, 35 h au plus par semaine, dimanche exclu (`paidAbsenceTenths`).
+- **RH-04** : les absences de la paie sont lues au mois civil (et non aux semaines entamées) ; la fin de mois affiche leurs dates (« Maladie 1 j (le 12/11) »).
+- **RH-05** : un service de nuit (22 h → 6 h) ou une arrivée avant 5 h reste sur une seule journée : le pointage rejoint la période ouverte de la veille (moins de 16 h) (`resolvePunchDay`).
+- **RH-06** : hors ligne, la borne garde la signature avec le pointage ; anti-doublon sur salarié + type à 2 minutes près.
+- **RH-07** : décision de Jonas (carte du 17/12) : photo au hasard, une fois sur cinq, par défaut (ADR-317).
+- **RH-08** : le pointage par QR code et par téléphone exige aussi une signature.
+- **RH-13** : les alertes du planning (48 h, amplitude, chevauchement) comptent les shifts de la semaine dans les autres restaurants.
+- **RH-14** : signatures du planning chargées en deux requêtes au lieu d'une par salarié et par semaine.
+- **RH-15** : « heures réalisées » suivent la même règle partout (planning, bande d'heures, paie : validé, sinon pointé, sinon prévu).
+- **RH-16** : une arrivée pointée sans départ est signalée en rouge avant l'envoi (fin de mois et Paie du mois, lien vers l'émargement).
+- **FIN-06** : une seule masse salariale : Masse salariale compte la provision de congés payés de 10 % et les repas par leurs seules cotisations patronales, comme Mon argent et Bénéfice (test qui compare les deux moteurs).
+- Aucune migration. ADR-317, K-564.
+
 ## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lots 2 à 6 : fournisseurs, banque, ventes, comptabilité, temps réel
 
 ### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)

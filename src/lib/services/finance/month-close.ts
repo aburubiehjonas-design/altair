@@ -13,6 +13,7 @@ import { absenceShort, addDays } from "@/lib/team/planning";
 import { decimalHours } from "@/lib/team/payroll";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import {
+  absenceRanges,
   diffVariables,
   monthBounds,
   monthChecks,
@@ -199,7 +200,10 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const absences = r
       ? Object.entries(r.absences)
           .filter(([k]) => k !== "repos_hebdo")
-          .map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`)
+          .map(
+            ([k, n]) =>
+              `${absenceShort(k)} ${String(n).replace(".", ",")} j (${absenceRanges(r.absenceDates[k] ?? [])})`,
+          )
           .join(" · ")
       : "";
     const mouvement = [
@@ -220,6 +224,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       sup10: r ? hh(r.split.ot10) : "",
       sup20: r ? hh(r.split.ot20) : "",
       sup50: r ? hh(r.split.ot50) : "",
+      repos: r?.restMin ? hh(r.restMin) : "",
       repas: r?.meals ? String(r.meals) : "",
       absences,
       injustifiees: r?.noShows ? String(r.noShows) : "",
@@ -263,6 +268,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     establishmentId,
     plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.planned })),
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
+    incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
     withoutContract,
     withoutHours,

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { phonePunchAction } from "../actions";
+import { SignaturePad } from "@/components/ui/signature-pad";
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -40,6 +41,8 @@ export function PhonePunch({
   const [pending, start] = useTransition();
   const [step, setStep] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // RH-08 (v0.542) : signature au doigt à chaque pointage, comme à la borne.
+  const [signature, setSignature] = useState("");
   const punch = (kind: ClockKind) =>
     start(async () => {
       setResult(null);
@@ -49,7 +52,7 @@ export function PhonePunch({
         position = await locate();
       }
       setStep("Enregistrement…");
-      const r = await phonePunchAction({ establishmentId, kind, position });
+      const r = await phonePunchAction({ establishmentId, kind, position, signature });
       setStep(null);
       setResult(r);
       if (r.ok) router.refresh();
@@ -77,13 +80,16 @@ export function PhonePunch({
           {step}
         </p>
       )}
+      {!result?.ok && next.length > 0 && (
+        <SignaturePad name="signature" label="Signez pour pointer" onChange={setSignature} />
+      )}
       {!result?.ok &&
         next.map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => punch(k)}
-            disabled={pending}
+            disabled={pending || !signature}
             className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} touch-manipulation disabled:opacity-50`}
           >
             {CLOCK_KIND_LABEL[k]}

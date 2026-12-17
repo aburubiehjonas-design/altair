@@ -32,6 +32,40 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.546.0",
+    date: "2026-12-17",
+    title: "HACCP : plus de fausses alertes",
+    highlights: [
+      {
+        text: "Déclarez vos fermetures exceptionnelles (congés, travaux) : plus d'alerte ces jours-là.",
+        href: "/haccp/heures",
+      },
+      { text: "Le nettoyage « après chaque service » est attendu le midi et le soir." },
+      { text: "Sans réseau, le nettoyage et le refroidissement sont gardés avec leur heure réelle, puis envoyés." },
+      { text: "Un refroidissement déjà froid à temps affiche « Mesure de fin à prendre » et non « hors délai »." },
+      { text: "La tablette de cuisine ne montre plus les attestations, les signatures ni le dossier PDF." },
+      { text: "Dossier PDF plus rapide et exact, historiques par pages de 100." },
+    ],
+  },
+  {
+    version: "0.545.0",
+    date: "2026-12-17",
+    title: "Paie : des heures justes",
+    highlights: [
+      {
+        text: "Les heures sup converties en repos ne sont plus payées en plus, et le repos se calcule au-delà du contrat.",
+      },
+      { text: "Un service de nuit, de 22 h à 6 h, reste sur une seule journée à la pointeuse." },
+      { text: "La signature est demandée partout pour pointer : borne, QR code, téléphone, même hors connexion." },
+      {
+        text: "Une arrivée pointée sans départ est signalée avant l'envoi de la paie.",
+        href: "/pointeuse/paie",
+      },
+      { text: "Le planning vous alerte aussi quand un salarié travaille dans un autre de vos restaurants." },
+      { text: "Masse salariale, Mon argent et Bénéfice donnent maintenant le même montant (congés payés compris)." },
+    ],
+  },
+  {
     version: "0.544.0",
     date: "2026-12-17",
     title: "Pennylane dans ALTAIR : fournisseurs, banque, ventes, comptabilité et temps réel",
