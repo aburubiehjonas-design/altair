@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.535.0",
+    date: "2026-12-17",
+    title: "Groupes du Club : le menu et la TVA dans ALTAIR",
+    highlights: [
+      {
+        text: "Fiche du groupe : la formule, le menu plat par plat, les infos et les créneaux d'arrivée sont recopiés depuis la fiche PDF du Club. La direction voit aussi le prix, la TVA 10 % et 20 % et le montant HT.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
     version: "0.534.0",
     date: "2026-12-17",
     title: "Le gérant d'un groupe devient Administrateur",

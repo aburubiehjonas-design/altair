@@ -21,6 +21,7 @@ import {
   syncClub,
 } from "@/lib/services/marketing/group-bookings";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { fictionalSheetPdf } from "../fixtures/club-sheet";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
 let page: ClubReadResult;
@@ -213,5 +214,88 @@ describe("droits et confidentialité", () => {
         "integration.club_groupes.disconnect",
       ]),
     );
+  });
+});
+
+describe("fiche PDF du groupe", () => {
+  const G = schema.groupBookings;
+  const row = async (ref: string) =>
+    (
+      await db
+        .select()
+        .from(G)
+        .where(and(eq(G.establishmentId, est), eq(G.externalRef, ref)))
+    )[0]!;
+  const plain = {
+    externalRef: "PDF-1",
+    day: "2027-01-19",
+    time: "12:00",
+    service: "dejeuner",
+    state: "confirmee",
+    pax: 40,
+    freePax: 2,
+    agency: "Voyages Exemple",
+    groupName: "GRP BETA",
+  } as const;
+
+  it("recopie menu, tarif, TVA, divers et arrivées depuis la fiche, puis les garde aux lectures suivantes", async () => {
+    const bytes = await fictionalSheetPdf();
+    const s1 = await applyClubGroups(
+      A.ctx,
+      est,
+      { groups: [plain], pdfs: [{ externalRef: "PDF-1", name: "f.pdf", bytes }] },
+      "compte",
+    );
+    expect(s1.created).toBe(1);
+    const r = await row("PDF-1");
+    expect(r).toMatchObject({
+      menuTitle: "MENU 2 + KIR + CAFE",
+      nationality: "BELGIQUE",
+      billing: "FACTURE APRES PASSAGE",
+    });
+    expect(r.menu).toContain("POULET RÔTI");
+    expect(Number(r.pricePerPax)).toBe(32);
+    expect(Number(r.vat20PerPax)).toBe(4);
+    expect(r.arrivals).toHaveLength(2);
+    // Lecture suivante sans nouvelle fiche : rien ne change, rien n'est effacé.
+    const s2 = await applyClubGroups(A.ctx, est, { groups: [plain] }, "compte");
+    expect(s2).toMatchObject({ unchanged: 1, updated: 0 });
+    expect((await row("PDF-1")).menuTitle).toBe("MENU 2 + KIR + CAFE");
+  });
+
+  it("lit une fois, sans historique, la fiche d'un groupe reçu avant la lecture des fiches", async () => {
+    await applyClubGroups(A.ctx, est, { groups: [{ ...plain, externalRef: "PDF-2" }] }, "compte");
+    await db
+      .update(G)
+      .set({ pdf: Buffer.from(await fictionalSheetPdf()) })
+      .where(eq(G.externalRef, "PDF-2"));
+    const s = await applyClubGroups(A.ctx, est, { groups: [{ ...plain, externalRef: "PDF-2" }] }, "compte");
+    expect(s).toMatchObject({ unchanged: 1, updated: 0 });
+    expect((await row("PDF-2")).menuTitle).toBe("MENU 2 + KIR + CAFE");
+    const changes = await db
+      .select()
+      .from(schema.groupBookingChanges)
+      .where(eq(schema.groupBookingChanges.groupBookingId, (await row("PDF-2")).id));
+    expect(changes.map((c) => c.kind)).toEqual(["creation"]);
+  });
+
+  it("une nouvelle fiche qui change le prix laisse une trace dans l'historique", async () => {
+    const bytes = await fictionalSheetPdf(
+      (await import("../fixtures/club-sheet")).FICTIONAL_SHEET.map((i) =>
+        i.s === "32.00 €" ? { ...i, s: "34.00 €" } : i,
+      ),
+    );
+    const s = await applyClubGroups(
+      A.ctx,
+      est,
+      { groups: [plain], pdfs: [{ externalRef: "PDF-1", name: "f.pdf", bytes }] },
+      "compte",
+    );
+    expect(s.updated).toBe(1);
+    const changes = await db
+      .select()
+      .from(schema.groupBookingChanges)
+      .where(eq(schema.groupBookingChanges.groupBookingId, (await row("PDF-1")).id));
+    expect(changes.flatMap((c) => c.changes).map((x) => x.field)).toEqual(["pricePerPax"]);
   });
 });
