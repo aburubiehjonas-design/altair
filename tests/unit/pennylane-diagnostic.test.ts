@@ -43,7 +43,7 @@ describe("vérification de Pennylane, règles (Finance lot 0)", () => {
   });
 
   it("un refus 403 dit quel droit cocher ; seules les clés des champs sont gardées", () => {
-    expect(failure(def("trial_balance"), 403, "x").detail).toContain("trial_balance:readonly");
+    expect(failure(def("trial_balance"), 403, "x").detail).toContain("« Balance générale »");
     expect(failure(def("me"), 500, "Pennylane ne répond pas").status).toBe("error");
     expect(evaluate(def("transactions"), { date: "d", label: "SECRET", amount: "1" }).fields).toEqual([
       "amount",
@@ -66,5 +66,16 @@ describe("vérification de Pennylane, règles (Finance lot 0)", () => {
     expect(summarize(d)).toEqual({ ok: 1, total: 2, blocking: true });
     expect(parseDiagnostic(d)?.checks).toHaveLength(2);
     expect(parseDiagnostic({ at: 1 })).toBeNull();
+  });
+});
+
+describe("guide du jeton en français", () => {
+  it("couvre chaque droit lu par ALTAIR, écriture sur les factures fournisseurs", async () => {
+    const { TOKEN_GUIDE_FR, TOKEN_SCOPES, SCOPE_LABELS_FR, scopeHintFr } = await import("@/lib/pennylane/diagnostic");
+    const all = [...TOKEN_GUIDE_FR.checkboxes, ...TOKEN_GUIDE_FR.readOnly, ...TOKEN_GUIDE_FR.readWrite] as string[];
+    expect(TOKEN_SCOPES.every((x) => all.includes(SCOPE_LABELS_FR[x]!))).toBe(true);
+    expect(TOKEN_GUIDE_FR.readWrite).toContain("Factures fournisseurs");
+    expect(scopeHintFr("customer_invoices:readonly")).toBe("« Factures client » (Lecture seule)");
+    expect(scopeHintFr("suppliers:readonly")).toBe("« Fournisseurs » (Lecture et écriture)");
   });
 });

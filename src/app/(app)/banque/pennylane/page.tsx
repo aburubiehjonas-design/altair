@@ -15,7 +15,7 @@ import { paidAction } from "../actions";
 import { TOKEN_WARN_DAYS } from "@/lib/services/finance/pennylane";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
 import { DiagnosticCard } from "./diagnostic-card";
-import { TOKEN_SCOPES } from "@/lib/pennylane/diagnostic";
+import { TOKEN_GUIDE_FR } from "@/lib/pennylane/diagnostic";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Pennylane" };
@@ -121,7 +121,7 @@ export default async function PennylanePage({
             <div className="mb-3">
               <Alert
                 tone="warning"
-                title="Ce jeton ne permet pas de contester ni de marquer payée. Créez-en un avec supplier_invoices:all et remplacez-le ici."
+                title="Ce token ne permet pas de contester ni de marquer payée. Créez-en un avec « Factures fournisseurs » en « Lecture et écriture » et remplacez-le ici."
               />
             </div>
           )}
@@ -172,12 +172,12 @@ export default async function PennylanePage({
               <ActionForm
                 action={saveTokenAction}
                 hidden={hidden}
-                submit={connected ? "Remplacer le jeton" : "Connecter Pennylane"}
+                submit={connected ? "Remplacer le token" : "Connecter Pennylane"}
                 pending="Connexion à Pennylane…"
                 reset
               >
                 <Label htmlFor="pl-token" required>
-                  Jeton d&apos;API Pennylane
+                  Token API Pennylane
                 </Label>
                 <Input
                   id="pl-token"
@@ -186,29 +186,38 @@ export default async function PennylanePage({
                   required
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder={connected ? "Nouveau jeton : remplace l'ancien" : "Collez le jeton ici"}
+                  placeholder={connected ? "Nouveau token : remplace l'ancien" : "Collez le token ici"}
                 />
               </ActionForm>
-              <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted">
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-muted" data-token-guide>
                 <li>
-                  Dans Pennylane : Paramètres › Connectivité › Développeurs › « Générer un jeton d&apos;API »
-                  (abonnement Essentiel ou plus, accès administrateur).
+                  Dans Pennylane : <strong className="text-fg">Paramètres › Connectivité › Développeurs</strong>, puis «
+                  Générer un token ». Il faut être administrateur, abonnement Essentiel ou plus.
                 </li>
                 <li>
-                  Choisissez « API V2 » et cochez ces cases :{" "}
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {TOKEN_SCOPES.map((x) => (
-                      <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg">
-                        {x}
-                      </code>
-                    ))}
-                  </span>{" "}
-                  Tout est en lecture, sauf les factures fournisseurs : ALTAIR peut les contester ou les marquer payées,
-                  seulement quand vous cliquez. Durée : 12 mois conseillé.
+                  Nom : <strong className="text-fg">ALTAIR</strong>.
                 </li>
                 <li>
-                  Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni
-                  par message ni par e-mail.
+                  <strong className="text-fg">API V2</strong>, cochez :
+                  <Chips items={TOKEN_GUIDE_FR.checkboxes} />
+                </li>
+                <li>
+                  Colonne « Lecture seule » :
+                  <Chips items={TOKEN_GUIDE_FR.readOnly} />
+                </li>
+                <li>
+                  Colonne « Lecture et écriture » :
+                  <Chips items={TOKEN_GUIDE_FR.readWrite} />
+                  ALTAIR n&apos;écrit que sur les factures fournisseurs, et seulement sur votre clic.
+                </li>
+                <li>
+                  <strong className="text-fg">API AFNOR Flow</strong>, « Lecture seule » :
+                  <Chips items={TOKEN_GUIDE_FR.afnorReadOnly} />
+                </li>
+                <li>Rien dans API V1. Période de validité : la plus longue. Puis « Générer un token ».</li>
+                <li>
+                  Copiez le token et collez-le ci-dessus. Il est chiffré et ne s&apos;affiche plus jamais. Ne
+                  l&apos;envoyez à personne, ni par message ni par e-mail.
                 </li>
               </ol>
               {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (
@@ -376,5 +385,17 @@ export default async function PennylanePage({
         </p>
       )}
     </>
+  );
+}
+
+function Chips({ items }: { items: readonly string[] }) {
+  return (
+    <span className="my-1 flex flex-wrap gap-1">
+      {items.map((x) => (
+        <span key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg">
+          {x}
+        </span>
+      ))}
+    </span>
   );
 }

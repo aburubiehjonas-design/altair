@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.539.0] — 17/12/2026 — Finance : créer son token Pennylane, pas à pas
+
+### Modifié (Jonas, 17/12/2026 16:43 : « change pour que les clients se retrouvent, comment activer la clé Pennylane »)
+- **Finance › Pennylane** (`/banque/pennylane`) : le guide de création du token reprend mot pour mot la page Pennylane en français (« Générez un nouveau Token API ») : les autorisations choisies par Jonas le 17/12 : Balance générale et Exercices fiscaux cochés, « Lecture seule » sur les autres données (clients, banque, comptes, écritures, factures client, journaux, transactions…), « Lecture et écriture » sur Catégories, Factures fournisseurs et Fournisseurs, AFNOR Flows en lecture seule, rien en API V1, validité la plus longue. Le contrôle « Ce que Pennylane envoie » nomme la case à cocher en français. Fini les noms techniques (`supplier_invoices:all`…).
+- `TOKEN_GUIDE_FR`, `SCOPE_LABELS_FR` et `scopeHintFr()` dans `src/lib/pennylane/diagnostic.ts` ; test dans `tests/unit/pennylane-diagnostic.test.ts`.
+
 ## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 2 ; carte de Jonas : « Les 3 lots, un par un » ; serveur lu en lecture seule le 17/12 avec son accord)

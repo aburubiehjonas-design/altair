@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance › Pennylane : guide du token en français, cases de la page Pennylane mot pour mot (v0.539).
 - [x] Admin ALTAIR lot 1 (audit du 16/12) : surveillance des restaurants retirée (AD-01 à AD-06), équipe par pôle retirée (AD-07), cube limité à l'activité (AD-08) (v0.525, migration 0247).
 - [x] Admin ALTAIR lot 2 « Aider vite » (AD-09 à AD-15) (v0.528).
 - [x] Admin ALTAIR lot 3 « Ranger » (AD-16 à AD-20) (v0.532).
