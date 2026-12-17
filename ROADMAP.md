@@ -1,6 +1,6 @@
 # Feuille de route
 
-**17/12/2026 (v0.539)** : Audit complet lot 1 sur 7, applis et impasses : salarié « planning seul » dans la POINTEUSE, documents dans toutes les applis, liens hors appli masqués, barre HACCP au téléphone, pages Achats réservées redirigées, notifications oubliées à la déconnexion.
+**17/12/2026 (v0.541)** : Audit complet lot 1 sur 7, applis et impasses : salarié « planning seul » dans la POINTEUSE, documents dans toutes les applis, liens hors appli masqués, barre HACCP au téléphone, pages Achats réservées redirigées, notifications oubliées à la déconnexion.
 **17/12/2026 (v0.535)** : Groupes du Club, menu, tarif, TVA et créneaux recopiés depuis la fiche PDF du Club.
 **17/12/2026 (v0.532)** : Admin ALTAIR lot 3 sur 3, ranger : accueil du fondateur en chiffres, cinq onglets, groupe depuis la fiche client, sélecteur « Aider un restaurant » avec recherche. Audit de l'espace administrateur terminé.
 **17/12/2026 (v0.528)** : Admin ALTAIR lot 2 sur 3, aider vite : clients en cartes au téléphone, fiche « Qui appeler », historique et motif des assistances, temps restant dans le bandeau, assistance écrite dans les CGU.

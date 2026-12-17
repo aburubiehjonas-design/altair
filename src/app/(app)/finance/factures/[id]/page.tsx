@@ -1,0 +1,247 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Download, Maximize2 } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { INVOICE_STATE_LABELS } from "@/lib/services/finance/invoice-board";
+import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { editAction, linkOrderAction, matchAction, payStatusAction } from "./actions";
+
+export const metadata: Metadata = { title: "Facture" };
+
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "Donnée manquante");
+const PAY: Record<string, { label: string; tone: "success" | "warning" | "neutral" }> = {
+  paid: { label: "Payée", tone: "success" },
+  unpaid: { label: "À payer", tone: "warning" },
+  partial: { label: "Payée en partie", tone: "warning" },
+  unknown: { label: "Paiement inconnu", tone: "neutral" },
+};
+/** Résultat d'un geste (codes fixes : aucun texte venu de l'adresse n'est affiché). */
+const PL: Record<string, { ok: boolean; text: string }> = {
+  modifiee: { ok: true, text: "Facture modifiée dans Pennylane." },
+  payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
+  a_payer: { ok: true, text: "Facture remise à payer dans Pennylane." },
+  rapprochee: { ok: true, text: "Paiement rapproché dans Pennylane." },
+  commande_reliee: { ok: true, text: "Commande envoyée et reliée à la facture dans Pennylane." },
+  deja_reliee: { ok: false, text: "Cette commande est déjà reliée dans Pennylane." },
+  tva: { ok: false, text: "Un produit de la commande n'a pas de TVA : choisissez-la dans le produit, puis réessayez." },
+  adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
+  droit: {
+    ok: false,
+    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  },
+  refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
+  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+};
+const btn =
+  "h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg hover:border-border-strong hover:bg-surface-2";
+const primary = "h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong";
+
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+      <span className="text-muted">{label}</span>
+      <span className="text-right font-medium text-fg">{children}</span>
+    </div>
+  );
+}
+
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("finance.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const d = await invoiceDetail(s.ctx, id);
+  if (!d) notFound();
+  const r = d.record;
+  const write = hasPermission(s.ctx, "pennylane.write");
+  const pay = PAY[r.paymentStatus] ?? PAY.unknown!;
+  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const file = `/finance/factures/${r.id}/fichier`;
+  const hidden = <input type="hidden" name="id" value={r.id} />;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Finance › Factures"
+        title={r.thirdParty ?? "Fournisseur inconnu"}
+        description={`${r.number ? `N° ${r.number} · ` : ""}${day(r.date)} · ${eur(r.amount)} TTC`}
+        actions={
+          <Link href="/finance/factures" className={`${btn} inline-flex items-center gap-1.5`}>
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Factures
+          </Link>
+        }
+      />
+      {pl && (
+        <div className="mb-4" aria-live="polite">
+          <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
+        </div>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card className="min-w-0 p-2" data-section="invoice-file">
+          {d.hasFile ? (
+            <>
+              <div className="flex justify-end gap-2 px-2 pb-2">
+                <a href={file} target="_blank" rel="noopener" className={`${btn} inline-flex items-center gap-1.5`}>
+                  <Maximize2 className="h-4 w-4" aria-hidden />
+                  Plein écran
+                </a>
+                <a href={`${file}?dl=1`} className={`${btn} inline-flex items-center gap-1.5`}>
+                  <Download className="h-4 w-4" aria-hidden />
+                  Télécharger
+                </a>
+              </div>
+              <iframe
+                src={file}
+                title={`Facture ${r.number ?? ""}`}
+                className="h-[78vh] w-full rounded-lg border-0 bg-surface-2"
+              />
+            </>
+          ) : (
+            <p className="p-8 text-center text-sm text-muted">Pas de fichier pour cette facture dans Pennylane.</p>
+          )}
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <CardTitle>Facture</CardTitle>
+            <Line label="Montant TTC">{eur(r.amount)}</Line>
+            <Line label="Échéance">{day(d.deadline)}</Line>
+            <Line label="Paiement">
+              <Badge tone={pay.tone}>{pay.label}</Badge>
+            </Line>
+            {d.row && (
+              <Line label="Contrôle">
+                <Badge tone={d.row.state === "conforme" ? "success" : d.row.state === "ecart" ? "warning" : "neutral"}>
+                  {INVOICE_STATE_LABELS[d.row.state]}
+                </Badge>
+              </Line>
+            )}
+            {d.row?.reason && d.row.state !== "conforme" && <p className="pt-1 text-xs text-muted">{d.row.reason}</p>}
+            {write && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {r.paymentStatus !== "paid" && (
+                  <form action={payStatusAction}>
+                    {hidden}
+                    <input type="hidden" name="status" value="paid" />
+                    <button className={btn}>Payée</button>
+                  </form>
+                )}
+                {(r.paymentStatus === "paid" || d.rawPaymentStatus === "to_be_processed") && (
+                  <form action={payStatusAction}>
+                    {hidden}
+                    <input type="hidden" name="status" value="to_be_paid" />
+                    <button className={btn}>À payer</button>
+                  </form>
+                )}
+              </div>
+            )}
+          </Card>
+
+          <Card data-section="invoice-order">
+            <CardTitle>Commande</CardTitle>
+            {d.row?.order ? (
+              <>
+                <Line label="Bon">
+                  <Link href={`/achats/commandes/${d.row.order.id}`} className="text-accent hover:underline">
+                    {d.row.order.number ?? "Commande"}
+                  </Link>
+                </Line>
+                <Line label="Livrée le">{day(d.row.order.date)}</Line>
+                <Line label="Commandé HT">{formatEUR(d.row.order.orderedHt)}</Line>
+                {d.purchaseRequestId ? (
+                  <p className="mt-2 text-sm font-medium text-success">Reliée dans Pennylane</p>
+                ) : (
+                  write && (
+                    <form action={linkOrderAction} className="mt-3">
+                      {hidden}
+                      <input type="hidden" name="order" value={d.row.order.id} />
+                      <button className={primary}>Relier dans Pennylane</button>
+                      <p className="mt-1.5 text-xs text-muted">
+                        Le bon de commande part dans Pennylane, relié à la facture.
+                      </p>
+                    </form>
+                  )
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted">Aucune commande trouvée pour cette facture.</p>
+            )}
+          </Card>
+
+          <Card data-section="invoice-bank">
+            <CardTitle>Paiement en banque</CardTitle>
+            {d.matched.map((t) => (
+              <Line key={t.externalId} label={`${day(t.date)} · ${t.label ?? ""}`}>
+                <span className="text-success">Rapproché</span>
+              </Line>
+            ))}
+            {d.candidates.length
+              ? d.candidates.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex items-center justify-between gap-3 border-t border-border/70 py-2 text-sm first:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-fg">{t.label ?? "Paiement"}</p>
+                      <p className="text-xs text-muted">
+                        {day(t.date)} · {formatEUR(Money.of(t.amount))}
+                        {t.exact ? "" : " (montant proche)"}
+                      </p>
+                    </div>
+                    {write && (
+                      <form action={matchAction}>
+                        {hidden}
+                        <input type="hidden" name="transaction" value={t.id} />
+                        <button className={btn}>Rapprocher</button>
+                      </form>
+                    )}
+                  </div>
+                ))
+              : !d.matched.length && <p className="text-sm text-muted">Aucun paiement trouvé en banque.</p>}
+          </Card>
+
+          {write && (
+            <Card>
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold text-fg">Modifier la facture</summary>
+                <form action={editAction} className="mt-3 space-y-3">
+                  {hidden}
+                  <div>
+                    <Label htmlFor="f-number">Numéro</Label>
+                    <Input id="f-number" name="number" defaultValue={r.number ?? ""} required maxLength={100} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label htmlFor="f-date">Date</Label>
+                      <Input id="f-date" name="date" type="date" defaultValue={r.date ?? ""} required />
+                    </div>
+                    <div>
+                      <Label htmlFor="f-deadline">Échéance</Label>
+                      <Input id="f-deadline" name="deadline" type="date" defaultValue={d.deadline ?? ""} />
+                    </div>
+                  </div>
+                  <div>
+                    <Label htmlFor="f-label">Libellé</Label>
+                    <Input id="f-label" name="label" defaultValue={r.label ?? ""} maxLength={2000} />
+                  </div>
+                  <button className={primary}>Enregistrer dans Pennylane</button>
+                </form>
+              </details>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

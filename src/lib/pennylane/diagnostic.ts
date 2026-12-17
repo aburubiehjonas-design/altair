@@ -171,6 +171,57 @@ export const TOKEN_SCOPES: readonly string[] = READ_SCOPES.map((x) =>
   x === "supplier_invoices:readonly" ? WRITE_SCOPE : x,
 );
 
+/**
+ * Guide du token, choisi par Jonas le 17/12/2026 (captures de la page Pennylane « Générez un nouveau
+ * Token API », API V2, en français), dans l'ordre où Pennylane affiche les cases.
+ * ALTAIR n'écrit que sur un clic : factures fournisseurs, et commande envoyée comme demande d'achat (v0.540).
+ */
+export const TOKEN_GUIDE_FR = {
+  /** Cases carrées (une seule colonne). */
+  checkboxes: ["Fichiers", "Balance générale", "Exercices fiscaux"],
+  readOnly: [
+    "Abonnements de facturation",
+    "Clients",
+    "Comptes bancaires",
+    "Comptes comptables",
+    "Devis",
+    "Documents commerciaux",
+    "Écritures comptables",
+    "Factures client",
+    "Journaux",
+    "Mandats clients",
+    "Produits",
+    "Transactions",
+  ],
+  // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
+  readWrite: ["Catégories", "Demandes d'achat", "Factures fournisseurs", "Fournisseurs"],
+  afnorReadOnly: ["AFNOR Flows"],
+} as const;
+
+/** Libellé de la case Pennylane pour chaque droit technique utilisé par ALTAIR. */
+export const SCOPE_LABELS_FR: Readonly<Record<string, string>> = {
+  "trial_balance:readonly": "Balance générale",
+  "fiscal_years:readonly": "Exercices fiscaux",
+  "categories:readonly": "Catégories",
+  "bank_accounts:readonly": "Comptes bancaires",
+  "customer_invoices:readonly": "Factures client",
+  "suppliers:readonly": "Fournisseurs",
+  "transactions:readonly": "Transactions",
+  "supplier_invoices:readonly": "Factures fournisseurs",
+  [WRITE_SCOPE]: "Factures fournisseurs",
+};
+/** Case et colonne à cocher pour un droit manquant, selon le guide. */
+export function scopeHintFr(scope: string): string {
+  const label = SCOPE_LABELS_FR[scope] ?? scope;
+  const g = TOKEN_GUIDE_FR;
+  const col = (g.readWrite as readonly string[]).includes(label)
+    ? " (Lecture et écriture)"
+    : (g.readOnly as readonly string[]).includes(label)
+      ? " (Lecture seule)"
+      : "";
+  return `« ${label} »${col}`;
+}
+
 export interface CheckResult {
   code: string;
   status: CheckStatus;
@@ -241,7 +292,7 @@ export function failure(def: CheckDef, status: number | null, message: string): 
     return {
       code: def.code,
       status: "denied",
-      detail: def.scope ? `Droit à cocher sur le jeton : ${def.scope}.` : message,
+      detail: def.scope ? `Case à cocher dans le token Pennylane : ${scopeHintFr(def.scope)}.` : message,
       missing: [],
       fields: [],
     };

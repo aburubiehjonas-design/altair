@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.539.0",
+    version: "0.541.0",
     date: "2026-12-17",
     title: "Applis : plus d'impasses",
     highlights: [
@@ -32,6 +32,32 @@ export const RELEASES = [
       { text: "Instagram et Facebook : les pages Nouvelle publication, Idées et Réglages s'ouvrent enfin." },
       { text: "Une notification de réservation en ligne vous amène à Réservations Google, où elle se confirme." },
       { text: "Un téléphone déconnecté ne reçoit plus les notifications du compte qu'il a quitté." },
+    ],
+  },
+  {
+    version: "0.540.0",
+    date: "2026-12-17",
+    title: "Finance : la facture comme dans Pennylane",
+    highlights: [
+      {
+        text: "Factures : cliquez sur une facture pour la voir en grand, la zoomer ou la télécharger.",
+        href: "/finance/factures",
+      },
+      {
+        text: "Modifier, marquer payée ou à payer, rapprocher le paiement en banque et relier la commande dans Pennylane, d'un clic.",
+        href: "/finance/factures",
+      },
+    ],
+  },
+  {
+    version: "0.539.0",
+    date: "2026-12-17",
+    title: "Finance : relier Pennylane pas à pas",
+    highlights: [
+      {
+        text: "Finance › Pennylane : les cases à cocher pour créer votre token, avec les mêmes mots que la page Pennylane.",
+        href: "/banque/pennylane",
+      },
     ],
   },
   {

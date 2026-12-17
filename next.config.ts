@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Fichier d'une facture (v0.541) : affiché dans la page de la facture d'ALTAIR même (jamais par un autre site).
+      { source: "/finance/factures/:id/fichier", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Images du site public et logos (v0.321) : gardés un jour par le navigateur au lieu d'être redemandés à chaque page.
       {
         source: "/site/:path*",
