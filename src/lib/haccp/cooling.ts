@@ -75,6 +75,9 @@ export function analyseCooling(
     remarks: string[] = [];
   const exit = pts.find((p) => p.kind !== "debut" && new D(p.temp).lt(target)) ?? null;
   const dangerMinutes = exit ? minutesBetween(start.at, exit.at) : null;
+  // HACCP-14 : délai jugé à la seconde (2 h 00 min 29 s n'est plus arrondi à 2 h donc « conforme »).
+  const over = (from: Date, to: Date) => to.getTime() - from.getTime() > max * 60_000;
+  const dangerOver = exit ? over(start.at, exit.at) : false;
   const last = pts[pts.length - 1]!;
   const elapsedMinutes = minutesBetween(start.at, opts.finished ? last.at : (opts.now ?? last.at));
   const t = target.toString().replace(".", ",");
@@ -85,11 +88,11 @@ export function analyseCooling(
     const end = pts.find((p) => p.kind === "fin") ?? last;
     if (!new D(end.temp).lt(target)) problems.push(`pas descendu sous ${t} °C`);
     if (dangerMinutes === null) problems.push(`jamais mesuré sous ${t} °C`);
-    else if (dangerMinutes > max)
+    else if (dangerOver)
       problems.push(`zone de danger quittée en ${formatMinutes(dangerMinutes)} (plus de ${formatMinutes(max)})`);
-  } else if (dangerMinutes === null && elapsedMinutes > max)
+  } else if (dangerMinutes === null && over(start.at, opts.now ?? last.at))
     problems.push(`délai de ${formatMinutes(max)} dépassé sans passer sous ${t} °C`);
-  else if (dangerMinutes !== null && dangerMinutes > max)
+  else if (dangerMinutes !== null && dangerOver)
     problems.push(`zone de danger quittée en ${formatMinutes(dangerMinutes)} (plus de ${formatMinutes(max)})`);
 
   if (opts.checkEveryMinutes) {

@@ -274,6 +274,15 @@ describe("Tablettes de l'établissement", () => {
     expect(tabletAllowedPath("haccp", false, "/haccp")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/haccp/releves")).toBe(true);
     expect(tabletAllowedPath("haccp", true, "/haccpx")).toBe(false);
+    // HACCP-11 : la signature des règles reste sur la tablette, pas la consultation des attestations ni du dossier.
+    expect(tabletAllowedPath("haccp", true, "/haccp/personnel")).toBe(true);
+    for (const p of [
+      "/haccp/personnel/attestation/x",
+      "/haccp/personnel/signature/x",
+      "/haccp/dossier",
+      "/haccp/dossier/pdf",
+    ])
+      expect(tabletAllowedPath("haccp", true, p)).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/equipe")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/")).toBe(false);
     for (const p of ["/achats/accueil", "/achats/catalogue", "/fournisseurs/x", "/stocks/inventaires", "/menus"])

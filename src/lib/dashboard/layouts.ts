@@ -14,7 +14,7 @@ export const DASHBOARD_BLOCKS = [
   },
   {
     key: "rentabilite",
-    label: "Rentabilité : résultat, marges, food cost, masse salariale",
+    label: "Rentabilité : résultat, marges, coût nourriture, masse salariale",
     size: "large",
     permission: "finance.view",
   },

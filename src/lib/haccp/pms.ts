@@ -460,7 +460,7 @@ export function buildPms(input: PmsInput): {
         "Refroidissement rapide",
         "Multiplication des spores (ex. Clostridium perfringens)",
         "Cellule ou bain glacé, petites quantités",
-        `De ${formatTemperature(COOLING_LIMIT.startTemp)} à moins de ${formatTemperature(COOLING_LIMIT.targetTemp)} en ${COOLING_LIMIT.maxMinutes / 60} h au plus (arrêté du 21 décembre 2009)`,
+        `De ${formatTemperature(COOLING_LIMIT.startTemp)} à moins de ${formatTemperature(COOLING_LIMIT.targetTemp)} en moins de ${COOLING_LIMIT.maxMinutes / 60} h (arrêté du 21 décembre 2009)`,
         "Refroidissement, courbe mesurée",
         "Produit jeté si le délai est dépassé",
       ],

@@ -557,7 +557,7 @@ export function SetMenuForm({
                   "—"
                 )}
               </dd>
-              <dt className="text-muted">Food cost</dt>
+              <dt className="text-muted">Coût nourriture</dt>
               <dd className="num text-right">
                 {preview.foodCostWorstPct && !preview.priceHt.isZero()
                   ? `${preview.foodCostBestPct && preview.foodCostBestPct !== preview.foodCostWorstPct ? `${preview.foodCostBestPct.replace(".", ",")} à ` : ""}${preview.foodCostWorstPct.replace(".", ",")} %`

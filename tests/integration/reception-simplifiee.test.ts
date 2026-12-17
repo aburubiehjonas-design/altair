@@ -11,6 +11,8 @@ import {
   type ReceptionInput,
 } from "@/lib/services/haccp/haccp";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Réception simplifiée en 2 étapes (v0.350) : catégories livrées, une température par catégorie, sans produit obligatoire. */
@@ -258,5 +260,42 @@ describe("isolation et historique", () => {
     );
     const full = await getReceptionControl(A.ctx, c.id);
     expect([full.control.goods, full.control.declaredConform, full.lines[0]!.lotNumber]).toEqual([[], null, "L1"]);
+  });
+});
+
+describe("HACCP-04/05 : date de la livraison, viande hachée et poisson à part", () => {
+  it("une correction le lendemain juge la DLC au jour de la livraison", async () => {
+    const d0 = new Date("2026-12-10T09:00:00+01:00");
+    const line = { label: "Yaourts", category: "laitier" as const, temperature: "5", dlc: "2026-12-10" };
+    const orig = await createReceptionControl(staff, base({ lines: [line] }), d0);
+    expect(orig.conform).toBe(true);
+    const fixed = await createReceptionControl(
+      staff,
+      base({ lines: [{ ...line, temperature: "6" }], replacesId: orig.id, correctionReason: "Faute de frappe" }),
+      new Date("2026-12-11T10:00:00+01:00"),
+    );
+    expect(fixed.conform).toBe(true);
+  });
+
+  it("viande hachée dans la commande : contrôle complémentaire exigé, conforme à 2 °C au plus", async () => {
+    const hache = (await createProduct(A.ctx, { name: "Steak haché 15 %", unit: "kg", category: "food" })).id;
+    const po = (await createOrder(A.ctx, { establishmentId: est, supplierId: metro, expectedDate: "2026-12-12" })).id;
+    await saveOrderDraft(A.ctx, po, {
+      expectedDate: "2026-12-12",
+      lines: [{ itemId: hache, amount: "5", unitPriceHt: "9" }],
+    });
+    const input = base({ purchaseOrderId: po, goods: ["frais"], temperatures: { frais: "3" } });
+    await expect(createReceptionControl(staff, input, now)).rejects.toThrow(/Viande hachée dans la commande/);
+    const c = await createReceptionControl(
+      staff,
+      {
+        ...input,
+        lines: [{ category: "viande_hachee", temperature: "3,5" }],
+        decision: "accepte_reserve",
+        correctiveAction: "Mis au froid, avoir demandé",
+      },
+      now,
+    );
+    expect(c.conform).toBe(false);
   });
 });

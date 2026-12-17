@@ -443,7 +443,7 @@ export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
       makeFig(
         b,
         "goal_food_cost",
-        "Baisse du food cost (points de CA)",
+        "Baisse du coût nourriture (points de CA)",
         foodCostPts,
         "percent",
         "Bénéfice visé ÷ CA HT × 100",

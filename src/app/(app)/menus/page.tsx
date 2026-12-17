@@ -175,7 +175,7 @@ export default async function MenusPage({
               }
             >
               {!archived &&
-                "Composez un plat à partir de vos produits et de vos préparations de base : ALTAIR calcule son coût par portion, son food cost, ses allergènes et un prix conseillé."}
+                "Composez un plat à partir de vos produits et de vos préparations de base : ALTAIR calcule son coût par portion, son coût nourriture, ses allergènes et un prix conseillé."}
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
@@ -185,7 +185,7 @@ export default async function MenusPage({
                     <th>Fiche</th>
                     <th className="text-right">Coût / portion</th>
                     <th className="text-right">Prix TTC</th>
-                    <th className="text-right">Food cost</th>
+                    <th className="text-right">Coût nourriture</th>
                     <th className="text-right">Coefficient</th>
                     <th className="text-right">Marge HT / portion</th>
                     <th>Allergènes</th>
@@ -274,7 +274,7 @@ export default async function MenusPage({
               </table>
               <p className="mt-3 text-xs text-muted">
                 Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil d&apos;alerte
-                food cost : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
+                coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
               </p>
             </div>
           )}

@@ -8,6 +8,10 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "../ui";
 import { pluriel } from "@/lib/format/pluriel";
+import { Pager } from "@/components/ui/pager";
+
+/** VIS-06 : 100 lignes par page (12 mois × plusieurs équipements ne font plus une page de 19 000 px). */
+const PAGE_SIZE = 100;
 
 export const metadata: Metadata = { title: "Historique HACCP" };
 
@@ -28,6 +32,9 @@ export default async function HaccpHistoryPage({
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const href = (o: Record<string, string>) =>
     `/haccp/historique?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}), ...o })}`;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(one("p"), 10) || 1));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <PageHeader
@@ -128,7 +135,7 @@ export default async function HaccpHistoryPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                     <td className="num whitespace-nowrap">
                       {fmtDateTime(r.at)}
@@ -162,6 +169,13 @@ export default async function HaccpHistoryPage({
             </table>
           </div>
         )}
+        <Pager
+          className="mt-4"
+          page={page}
+          pages={pages}
+          label="Pages de l'historique"
+          href={(n) => (n === 1 ? href({}) : href({ p: String(n) }))}
+        />
       </Card>
     </>
   );

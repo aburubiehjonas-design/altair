@@ -345,17 +345,20 @@ export async function syncSupplierNames(
       if (e instanceof PennylaneError && (e.status === 401 || e.status === 403)) break;
     }
   }
-  for (const [id, name] of Object.entries(names)) {
-    if (!ids.includes(id)) continue;
+  // FIN-21 : une seule mise à jour pour tous les fournisseurs (et non une par fournisseur).
+  const map = Object.fromEntries(Object.entries(names).filter(([id]) => ids.includes(id)));
+  if (Object.keys(map).length) {
+    const json = JSON.stringify(map);
+    const name = sql`(${json}::jsonb ->> (${R.raw}->'supplier'->>'id'))`;
     await dbx
       .update(R)
-      .set({ thirdParty: name })
+      .set({ thirdParty: sql`${name}` })
       .where(
         and(
           eq(R.organizationId, organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "supplier_invoice"),
-          sql`${R.raw}->'supplier'->>'id' = ${id}`,
+          sql`${name} IS NOT NULL`,
           sql`${R.thirdParty} IS DISTINCT FROM ${name}`,
         ),
       );
@@ -555,6 +558,35 @@ export async function runPennylaneSync(
 ) {
   if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  // FIN-03 : jamais deux lectures en même temps pour une connexion (bouton manuel et lecture automatique).
+  if (RUNNING_SYNCS.has(c.id)) {
+    if (by.trigger === "manual")
+      throw new PennylaneError(
+        "Une lecture Pennylane est déjà en cours pour cet établissement : rechargez la page dans quelques minutes.",
+      );
+    return {} as Awaited<ReturnType<typeof runPennylaneSyncLocked>>;
+  }
+  RUNNING_SYNCS.add(c.id);
+  try {
+    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher);
+  } finally {
+    RUNNING_SYNCS.delete(c.id);
+  }
+}
+
+/** Lectures en cours (un seul processus serveur : un verrou en mémoire suffit). */
+const RUNNING_SYNCS = new Set<string>();
+
+async function runPennylaneSyncLocked(
+  c: Connection,
+  by: { userId: string | null; trigger: "manual" | "auto" },
+  dbx: DB,
+  fetcher: Fetcher | undefined,
+  now: Date,
+  fileFetcher: FileFetcher | undefined,
+) {
+  if (!c.secretEnc || !c.establishmentId)
+    throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   const establishmentId = c.establishmentId;
   const token = open(c.secretEnc);
   const result: Partial<Record<PennylaneKind, KindSync>> = {};
@@ -664,7 +696,9 @@ export async function runPennylaneSync(
           ...(fileSync ? { lastFileSync: fileSync } : {}),
           supplierNames,
           ...(outcome !== "error" &&
-          PENNYLANE_KINDS.every((k) => result[k.kind] && !result[k.kind]!.error && !result[k.kind]!.truncated)
+          // FIN-04 : une liste tronquée (plus de 5 000 pièces, les plus anciennes) ne bloque plus la lecture partielle :
+          // sans cela, chaque lecture relisait les 50 pages pour toujours.
+          PENNYLANE_KINDS.every((k) => result[k.kind] && !result[k.kind]!.error)
             ? { fullSyncAt: cfg0.fullSyncAt ?? parisDay(finished) }
             : {}),
         },

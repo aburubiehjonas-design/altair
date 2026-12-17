@@ -334,7 +334,7 @@ export default async function BudgetPage({
                     />
                     <HistRow
                       k="foodCostPct"
-                      label="Food cost"
+                      label="Coût nourriture"
                       base={
                         preview.base.food &&
                         `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA)` : ""}`
@@ -343,7 +343,7 @@ export default async function BudgetPage({
                     />
                     <HistRow
                       k="beverageCostPct"
-                      label="Beverage cost"
+                      label="Coût boissons"
                       base={
                         preview.base.beverage &&
                         `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA)` : ""}`
@@ -352,7 +352,7 @@ export default async function BudgetPage({
                     />
                     <HistRow
                       k="laborCostPct"
-                      label="Labor cost"
+                      label="Coût du personnel"
                       base={
                         preview.base.payroll &&
                         `${eur(preview.base.payroll)}${preview.targets.laborCostPct ? ` (${pctFr(preview.targets.laborCostPct)} du CA)` : ""}`
@@ -511,7 +511,7 @@ export default async function BudgetPage({
                         />
                       </div>
                       <div>
-                        <Label htmlFor={`fc-${y.month}`}>Food cost (%)</Label>
+                        <Label htmlFor={`fc-${y.month}`}>Coût nourriture (%)</Label>
                         <Input
                           id={`fc-${y.month}`}
                           name="foodCostPct"
@@ -521,7 +521,7 @@ export default async function BudgetPage({
                         />
                       </div>
                       <div>
-                        <Label htmlFor={`bc-${y.month}`}>Beverage cost (%)</Label>
+                        <Label htmlFor={`bc-${y.month}`}>Coût boissons (%)</Label>
                         <Input
                           id={`bc-${y.month}`}
                           name="beverageCostPct"
@@ -530,7 +530,7 @@ export default async function BudgetPage({
                         />
                       </div>
                       <div>
-                        <Label htmlFor={`lc-${y.month}`}>Labor cost (%)</Label>
+                        <Label htmlFor={`lc-${y.month}`}>Coût du personnel (%)</Label>
                         <Input
                           id={`lc-${y.month}`}
                           name="laborCostPct"

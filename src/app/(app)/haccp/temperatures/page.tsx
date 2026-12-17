@@ -12,6 +12,10 @@ import { cancelReadingAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { fmtDateTime } from "../ui";
 import { pluriel } from "@/lib/format/pluriel";
+import { Pager } from "@/components/ui/pager";
+
+/** VIS-06 : 100 relevés par page. */
+const PAGE_SIZE = 100;
 
 export const metadata: Metadata = { title: "Historique des températures" };
 
@@ -39,6 +43,9 @@ export default async function TemperaturesPage({
     ...(equipmentId ? { eq: equipmentId } : {}),
     ...(nc ? { nc: "1" } : {}),
   }).toString();
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(one("p"), 10) || 1));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <PageHeader
@@ -134,7 +141,7 @@ export default async function TemperaturesPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
+                {shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
                   <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                     <td className="num whitespace-nowrap">
                       {fmtDateTime(r.readAt)}
@@ -180,6 +187,13 @@ export default async function TemperaturesPage({
             </table>
           </div>
         )}
+        <Pager
+          className="mt-4"
+          page={page}
+          pages={pages}
+          label="Pages des relevés"
+          href={(n) => `/haccp/temperatures?${qs}${n === 1 ? "" : `&p=${n}`}`}
+        />
       </Card>
     </>
   );

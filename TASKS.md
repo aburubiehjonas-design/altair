@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit complet lot 5 (Marketing et site, v0.548) : MKT-01, 03, 13, 17 à 22 ; SITE-01 à 06, 08 à 14, 16 (SITE-07 et SITE-15 : choix du porteur).
+- [x] Audit complet lot 4 (Finance et Pennylane, v0.547) : FIN-02 à 05 (05 reporté), 07 à 18, 20 à 22.
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
 - [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).
@@ -21,6 +22,8 @@
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
 - [x] Audit complet lot 1 (applis et impasses, v0.541) : APP-01/02/04/05, MKT-05, UI-01, ACH-01/02.
 - [x] Audit complet lot 2 (paie juste, v0.545) : RH-01 à 08, RH-13 à 16, FIN-06.
+- [x] Audit complet lot 3 (HACCP sans fausses alertes, v0.546) : HACCP-01 à 11, 13 à 16, 19, VIS-06.
+- [ ] HACCP-12 (« Qui êtes-vous ? » sur la tablette, sans code) et durée de conservation des photos HACCP (HACCP-13) : décisions de Jonas.
 - [ ] Audit complet lots 3 à 7 (HACCP sans fausses alertes, Finance/Pennylane, Marketing et site, exploitation, finitions), un par un avec la carte de Jonas.
 - [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.535).
 - [ ] Groupes du Club : dépôt manuel d'une fiche PDF en secours ; confirmer la lecture des créneaux d'arrivée sur une vraie fiche qui en a.

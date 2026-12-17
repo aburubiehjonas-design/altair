@@ -31,6 +31,37 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.547.0",
+    date: "2026-12-17",
+    title: "Finance : des chiffres sans faux pas",
+    highlights: [
+      { text: "La lecture Pennylane longue continue toute seule, sans erreur ni double lecture." },
+      { text: "Pas d'impôt affiché sur une période en perte, et « Perte de … » écrit comme tel." },
+      { text: "Mots français partout : coût nourriture, coût boissons, coût du personnel." },
+      { text: "Les factures Pennylane sans TVA sont signalées dans la trésorerie prévue." },
+      {
+        text: "Sans fichier de caisse, Mon argent vous mène au chiffre d'affaires de votre comptable.",
+        href: "/finance/mon-argent",
+      },
+    ],
+  },
+  {
+    version: "0.546.0",
+    date: "2026-12-17",
+    title: "HACCP : plus de fausses alertes",
+    highlights: [
+      {
+        text: "Déclarez vos fermetures exceptionnelles (congés, travaux) : plus d'alerte ces jours-là.",
+        href: "/haccp/heures",
+      },
+      { text: "Le nettoyage « après chaque service » est attendu le midi et le soir." },
+      { text: "Sans réseau, le nettoyage et le refroidissement sont gardés avec leur heure réelle, puis envoyés." },
+      { text: "Un refroidissement déjà froid à temps affiche « Mesure de fin à prendre » et non « hors délai »." },
+      { text: "La tablette de cuisine ne montre plus les attestations, les signatures ni le dossier PDF." },
+      { text: "Dossier PDF plus rapide et exact, historiques par pages de 100." },
+    ],
+  },
+  {
     version: "0.545.0",
     date: "2026-12-17",
     title: "Paie : des heures justes",

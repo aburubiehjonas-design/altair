@@ -60,7 +60,6 @@ export interface RevenueSplit {
 const DRINK_WORDS = new Set([
   "boisson",
   "boissons",
-  "bar",
   "vin",
   "vins",
   "biere",
@@ -73,8 +72,6 @@ const DRINK_WORDS = new Set([
   "digestifs",
   "soft",
   "softs",
-  "cafe",
-  "cafes",
   "the",
   "thes",
   "spiritueux",
@@ -86,7 +83,6 @@ const DRINK_WORDS = new Set([
   "drinks",
   "eau",
   "eaux",
-  "jus",
   "soda",
   "sodas",
   "cave",
@@ -100,9 +96,6 @@ const DRINK_WORDS = new Set([
   "cidre",
   "infusion",
   "infusions",
-  "chaud",
-  "chaudes",
-  "froides",
 ]);
 
 /**
@@ -117,8 +110,18 @@ export function salesSide(category: string | null | undefined): "food" | "drinks
     .toLowerCase()
     .split(/[^a-z]+/)
     .filter(Boolean);
-  return words.some((w) => DRINK_WORDS.has(w)) ? "drinks" : "food";
+  if (words.some((w) => DRINK_WORDS.has(w))) return "drinks";
+  // FIN-07 : mots ambigus (« Plat chaud », « Jus de viande », « Café gourmand », « Le bar à huîtres ») : boisson seulement
+  // s'ils sont seuls (« Bar », « Cafés ») ou avec un fruit (« Jus d'orange »).
+  const meaningful = words.filter((w) => !STOP_WORDS.has(w));
+  if (meaningful.length === 1 && AMBIGUOUS_DRINK_WORDS.has(meaningful[0]!)) return "drinks";
+  if (meaningful.includes("jus") && meaningful.some((w) => FRUIT_WORDS.has(w))) return "drinks";
+  return "food";
 }
+
+const AMBIGUOUS_DRINK_WORDS = new Set(["bar", "cafe", "cafes", "jus", "chaud", "chauds", "chaudes", "froides"]);
+const FRUIT_WORDS = new Set(["fruit", "fruits", "orange", "oranges", "pomme", "pommes", "presse", "presses", "frais"]);
+const STOP_WORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "et", "a", "au", "aux"]);
 
 /** Les huit cartes de « Mon argent » pour une période. */
 export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {
@@ -160,7 +163,7 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
   const purchases = { ...r.costOfGoods, label: "Coût d'achat" };
   const foodFig = amountFig(
     "food",
-    "Food cost",
+    "Coût nourriture",
     food ? Money.of(food.amountHt).round().toFixed() : null,
     "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés",
     r.foodCostRatio,

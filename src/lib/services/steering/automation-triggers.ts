@@ -120,14 +120,14 @@ async function foodCostAbove(
     const target = params.thresholdPct ?? budgets.find((b) => b.est === id)?.pct ?? null;
     if (!target) {
       notes.push(
-        `${N.get(id) ?? "Établissement"} : objectif food cost non défini : Donnée manquante (budget du mois ou seuil de la règle).`,
+        `${N.get(id) ?? "Établissement"} : objectif coût nourriture non défini : Donnée manquante (budget du mois ou seuil de la règle).`,
       );
       return [];
     }
     const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);
     const fc = r.foodCostRatio;
     if (fc.value === null || fc.reliability === "none") {
-      notes.push(`${N.get(id) ?? "Établissement"} : food cost du mois : Donnée manquante.`);
+      notes.push(`${N.get(id) ?? "Établissement"} : coût nourriture du mois : Donnée manquante.`);
       return [];
     }
     if (!new D(fc.value).gt(target)) return [];
@@ -135,7 +135,7 @@ async function foodCostAbove(
       {
         kind: "food_cost",
         severity: "warning",
-        title: `${N.get(id) ?? "Établissement"} : food cost ${fr(fc.value)} % (objectif ${fr(target)} %)`,
+        title: `${N.get(id) ?? "Établissement"} : coût nourriture ${fr(fc.value)} % (objectif ${fr(target)} %)`,
         detail: `Depuis le ${frDay(from)} · ${params.thresholdPct ? "seuil de la règle" : "objectif du budget"} · estimation de gestion, pas la comptabilité`,
         href: `/finance/resultat?e=${id}&from=${from}&to=${today}`,
         occurrenceKey: foodCostKey(id, from),

@@ -284,7 +284,7 @@ async function buildClosingReport(
         return {
           "labour.labor_cost": ratioTarget(
             "target.labor_cost",
-            "Objectif labor cost",
+            "Objectif coût du personnel",
             b?.laborCostPct ?? null,
             day,
             isDemo,

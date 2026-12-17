@@ -12,6 +12,8 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { kgText } from "@/lib/haccp/cooling-text";
+import { TECHNICAL_FAILURE, isOffline, keepOffline } from "../offline-sync";
+import { coolingFromForm } from "@/lib/haccp/offline-actions";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
@@ -168,6 +170,7 @@ export function StartCoolingForm({
 export function MeasureForm({
   id,
   establishmentId,
+  productLabel,
   startAt,
   lastAt,
   exitAt,
@@ -178,6 +181,7 @@ export function MeasureForm({
 }: {
   id: string;
   establishmentId: string;
+  productLabel: string;
   startAt: string;
   lastAt: string;
   exitAt: string | null;
@@ -186,7 +190,24 @@ export function MeasureForm({
   checkEveryMinutes: number | null;
   steps: string[];
 }) {
-  const [s, action, pending] = useActionState(coolingMeasureAction, idle);
+  // HACCP-09 : sans réseau (ou serveur injoignable), la mesure est gardée sur l'appareil avec son heure réelle et
+  // envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
+  const [s, action, pending] = useActionState(async (prev: FormState, fd: FormData): Promise<FormState> => {
+    const keep = (): FormState => {
+      const a = coolingFromForm(fd, establishmentId, productLabel, () => crypto.randomUUID(), new Date());
+      return a && keepOffline(a)
+        ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
+        : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
+    };
+    if (isOffline()) return keep();
+    try {
+      const r = await coolingMeasureAction(prev, fd);
+      return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+    } catch (e) {
+      if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+      throw e; // redirection après « Terminer », autres erreurs
+    }
+  }, idle);
   const submit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");

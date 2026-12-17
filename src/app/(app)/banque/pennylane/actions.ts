@@ -66,7 +66,17 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
 export async function syncAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("bank.manage");
   try {
-    const r = await syncPennylane(s.ctx, str(f, "establishmentId"));
+    // FIN-03 : une lecture complète peut dépasser la minute (limite du serveur web) : au-delà de 40 s, elle continue
+    // en arrière-plan et la page le dit, au lieu d'une erreur technique.
+    const run = syncPennylane(s.ctx, str(f, "establishmentId"));
+    const r = await Promise.race([run, new Promise<null>((ok) => setTimeout(() => ok(null), 40_000))]);
+    if (r === null) {
+      run.catch((e) => console.error("[pennylane] lecture manuelle", e));
+      return {
+        status: "success",
+        message: "Lecture longue : elle continue en arrière-plan. Rechargez la page dans quelques minutes.",
+      };
+    }
     refresh();
     return summary(r);
   } catch (e) {

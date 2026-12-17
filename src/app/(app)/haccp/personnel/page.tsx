@@ -198,7 +198,9 @@ export default async function HaccpPersonnelPage({
                           )}
                         </td>
                         <td>
-                          {r.training?.fileTrainingId ? (
+                          {r.training?.fileTrainingId && s.tablet ? (
+                            <span className="text-xs text-muted">Enregistrée</span>
+                          ) : r.training?.fileTrainingId ? (
                             <a
                               href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`}
                               target="_blank"
@@ -239,7 +241,9 @@ export default async function HaccpPersonnelPage({
                           )}
                         </td>
                         <td>
-                          {r.signedAt && r.signedVersion === board.version ? (
+                          {r.signedAt && r.signedVersion === board.version && s.tablet ? (
+                            <span className="text-sm text-success">Signé {fmtSigned(r.signedAt)}</span>
+                          ) : r.signedAt && r.signedVersion === board.version ? (
                             <a
                               href={`/haccp/personnel/signature/${r.employeeId}`}
                               target="_blank"

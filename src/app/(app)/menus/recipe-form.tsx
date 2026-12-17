@@ -433,7 +433,7 @@ export function RecipeForm({
             <span className="text-sm text-muted">%</span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Vide : {defaultMarginPct} % (food cost {100 - Number(defaultMarginPct)} %).
+            Vide : {defaultMarginPct} % (coût nourriture {100 - Number(defaultMarginPct)} %).
           </p>
         </div>
         <div className="sm:col-span-1 lg:col-span-2">
@@ -780,7 +780,7 @@ export function RecipeForm({
             </dd>
             <dt className="text-muted">Prix de vente HT</dt>
             <dd className="num text-right">{preview?.sellingPriceHt ? formatEUR(preview.sellingPriceHt) : "—"}</dd>
-            <dt className="font-medium">Food cost</dt>
+            <dt className="font-medium">Coût nourriture</dt>
             <dd className="num text-right font-medium">{preview?.foodCostPct ? pct(preview.foodCostPct) : "—"}</dd>
             <dt className="text-muted">Prix conseillé TTC</dt>
             <dd className="num text-right">

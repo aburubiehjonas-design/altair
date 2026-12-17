@@ -23,6 +23,7 @@ import {
 } from "@/lib/haccp/cooling";
 import { toDecimal, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -307,17 +308,44 @@ async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
   return r;
 }
 
-/** Ajoute un point intermédiaire (heure serveur). */
+/** Mention ajoutée à une mesure faite sans réseau (visible dans le dossier et l'historique). */
+export const OFFLINE_NOTE = "saisi hors ligne";
+
+/**
+ * HACCP-09 : heure d'une mesure faite sans réseau (heure de l'appareil, 72 h au plus, pas dans le futur), jamais avant
+ * le début du refroidissement.
+ */
+function offlineCoolingTime(r: { startAt: Date }, o: OfflineMark, now: Date): Date {
+  const at = offlineTime(o, now);
+  if (at.getTime() < new Date(r.startAt).getTime())
+    throw new HaccpError("Heure de mesure avant le début du refroidissement : vérifiez l'heure de l'appareil.");
+  return at;
+}
+
+/** Ajoute un point intermédiaire (heure serveur, ou heure de l'appareil si la mesure a été faite sans réseau). */
 export async function addCoolingPoint(
   ctx: AccessContext,
-  input: { id: string; temperature: string; note?: string | null },
+  input: { id: string; temperature: string; note?: string | null; offline?: OfflineMark | null },
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
+  if (input.offline) {
+    // Renvoi d'une mesure déjà reçue : rien de plus (jamais deux fois).
+    const ref = input.offline.clientRef;
+    if (isUuid(ref)) {
+      const [done] = await dbx
+        .select()
+        .from(PT)
+        .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
+      if (done) return done;
+    }
+  }
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
-  const note = input.note?.trim().slice(0, 160) || null;
+  const at = input.offline ? offlineCoolingTime(r, input.offline, now) : now;
+  const typed = input.note?.trim().slice(0, 160) || null;
+  const note = input.offline ? [typed, OFFLINE_NOTE].filter(Boolean).join(" · ") : typed;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(PT)
@@ -325,10 +353,11 @@ export async function addCoolingPoint(
         organizationId: ctx.organizationId,
         establishmentId: r.establishmentId,
         productTemperatureId: r.id,
-        measuredAt: now,
+        measuredAt: at,
         temperature: t,
         note,
         recordedBy: ctx.userId,
+        clientRef: input.offline?.clientRef ?? null,
       })
       .returning();
     await writeAudit(tx, {
@@ -383,7 +412,13 @@ export function curveOf(
 /** Termine : mesure de fin, sortie de zone de danger et conformité calculées par le serveur ; action corrective si écart. */
 export async function finishCooling(
   ctx: AccessContext,
-  input: { id: string; temperature: string; correctiveAction?: string | null; comment?: string | null },
+  input: {
+    id: string;
+    temperature: string;
+    correctiveAction?: string | null;
+    comment?: string | null;
+    offline?: OfflineMark | null;
+  },
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
@@ -391,19 +426,25 @@ export async function finishCooling(
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
   const pts = (await pointsOf(ctx.organizationId, [r.id], dbx)).get(r.id) ?? [];
-  const curve = [...curveOf(r, pts), { at: now, temp: t, kind: "fin" as const }];
+  const endAt = input.offline ? offlineCoolingTime(r, input.offline, now) : now;
+  const lastPoint = pts.filter((p) => !p.point.cancelledAt).at(-1);
+  if (lastPoint && endAt.getTime() < new Date(lastPoint.point.measuredAt).getTime())
+    throw new HaccpError("Heure de fin avant la dernière mesure : vérifiez l'heure de l'appareil.");
+  const curve = [...curveOf(r, pts), { at: endAt, temp: t, kind: "fin" as const }];
   const a = analyseCooling(curve, { targetTemp: r.targetTemp, maxMinutes: r.maxMinutes, finished: true });
   const action = input.correctiveAction?.trim() || null;
   if (!a.conform && !action)
     throw new HaccpError(
       `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
     );
-  const comment = [r.comment, input.comment?.trim()].filter(Boolean).join(" · ") || null;
+  const comment =
+    [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
+    null;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(P)
       .set({
-        endAt: now,
+        endAt,
         endTemp: t,
         status: "termine",
         conform: a.conform,

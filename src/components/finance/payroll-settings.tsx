@@ -326,8 +326,8 @@ export function PayrollSettings({
             <p className="text-xs text-muted">
               Le coefficient est affiché partout avec la mention « à valider par l&apos;expert-comptable ». Un champ
               laissé vide reprend la valeur de la version précédente (même date d&apos;effet : la valeur déjà saisie est
-              gardée ; pour l&apos;effacer, supprimez la version). Sans seuil ni objectif labor cost au budget du mois,
-              aucune alerte n&apos;est émise.
+              gardée ; pour l&apos;effacer, supprimez la version). Sans seuil ni objectif coût du personnel au budget du
+              mois, aucune alerte n&apos;est émise.
             </p>
           </ActionForm>
         </Card>

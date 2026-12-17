@@ -26,7 +26,7 @@ export default async function HaccpRegistersPage({
   const manageOnly = new Set(["/haccp/appareils", "/haccp/heures"]);
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const allowed = HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter(
-    (h) => canManage || !manageOnly.has(h),
+    (h) => (canManage || !manageOnly.has(h)) && !(s.tablet && h === "/haccp/dossier"),
   );
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false, allowEmpty: true });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

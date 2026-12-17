@@ -28,7 +28,7 @@ export default async function PayrollSettingsPage({
   const today = todayParis();
   const sp = await searchParams;
   const { period, presets } = payrollPeriod(sp, today);
-  const canBonus = hasPermission(s.ctx.role, "team.sensitive") && hasPermission(s.ctx.role, "team.view");
+  const canBonus = hasPermission(s.ctx, "team.sensitive") && hasPermission(s.ctx, "team.view");
   const [versions, tr, bonuses, people] = est
     ? await Promise.all([
         getPayrollParameters(s.ctx, est.id),
