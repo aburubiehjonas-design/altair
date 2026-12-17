@@ -59,6 +59,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { pluriel } from "@/lib/format/pluriel";
 
 function toError(e: unknown): FormState {
@@ -157,6 +158,20 @@ export async function syncOfflineHaccpAction(
         comment: String(p.comment ?? ""),
         offline,
       });
+    } else if (p?.kind === "refroidissement") {
+      const input = {
+        id: String(p.coolingId ?? ""),
+        temperature: String(p.temperature ?? ""),
+        offline,
+      };
+      if (p.finish) {
+        try {
+          await finishCooling(s.ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
+        } catch (e) {
+          // Fin déjà reçue (renvoi après une coupure) : rien à refaire.
+          if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
+        }
+      } else await addCoolingPoint(s.ctx, { ...input, note: String(p.note ?? "") });
     } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };

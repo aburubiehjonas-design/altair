@@ -3233,8 +3233,11 @@ export const productTemperaturePoints = pgTable("product_temperature_points", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** HACCP-09 : identifiant créé sur l'appareil pour une mesure faite sans réseau (un renvoi ne compte jamais deux fois). */
+  clientRef: uuid("client_ref"),
   createdAt: createdAt(),
 }, (t) => [
+  uniqueIndex("product_temperature_points_client_ref_uq").on(t.organizationId, t.clientRef),
   index("product_temperature_points_org_idx").on(t.organizationId, t.productTemperatureId),
   index("product_temperature_points_pt_idx").on(t.productTemperatureId, t.measuredAt),
   index("product_temperature_points_est_idx").on(t.establishmentId),

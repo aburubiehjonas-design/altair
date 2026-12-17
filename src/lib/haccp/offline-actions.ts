@@ -14,12 +14,21 @@ export type OfflineChecklist = {
   answers: { answer: "oui" | "non" | "na"; comment: string }[];
   comment: string;
 };
+/** HACCP-09 : mesure de refroidissement (point ou fin) faite sans réseau. */
+export type OfflineCooling = {
+  kind: "refroidissement";
+  coolingId: string;
+  temperature: string;
+  note: string;
+  finish: boolean;
+  correctiveAction: string;
+};
 export type OfflineAction = {
   id: string;
   establishmentId: string;
   at: string;
   label: string;
-  payload: OfflineCleaning | OfflineChecklist;
+  payload: OfflineCleaning | OfflineChecklist | OfflineCooling;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -31,7 +40,7 @@ const valid = (a: unknown): a is OfflineAction => {
     typeof x.id === "string" &&
     typeof x.at === "string" &&
     !!x.payload &&
-    (x.payload.kind === "nettoyage" || x.payload.kind === "liste")
+    (x.payload.kind === "nettoyage" || x.payload.kind === "liste" || x.payload.kind === "refroidissement")
   );
 };
 
@@ -91,6 +100,34 @@ export function checklistFromForm(
       templateId: String(f.get("templateId") ?? ""),
       answers,
       comment: String(f.get("comment") ?? "").trim(),
+    },
+  };
+}
+
+/** Formulaire de mesure de refroidissement (id, temperature, note, intent, correctiveAction) → action gardée. */
+export function coolingFromForm(
+  f: FormData,
+  establishmentId: string,
+  productLabel: string,
+  uuid: () => string,
+  now: Date,
+): OfflineAction | null {
+  const coolingId = String(f.get("id") ?? "");
+  const temperature = String(f.get("temperature") ?? "").trim();
+  if (!coolingId || !temperature) return null;
+  const finish = String(f.get("intent") ?? "") === "fin";
+  return {
+    id: uuid(),
+    establishmentId,
+    at: now.toISOString(),
+    label: `${finish ? "Fin de refroidissement" : "Mesure de refroidissement"} : ${productLabel} ${temperature.replace(".", ",")} °C`,
+    payload: {
+      kind: "refroidissement",
+      coolingId,
+      temperature,
+      note: String(f.get("note") ?? "").trim(),
+      finish,
+      correctiveAction: String(f.get("correctiveAction") ?? "").trim(),
     },
   };
 }
