@@ -52,7 +52,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("charges fixes du mois (v0.569)", () => {
+describe("charges fixes du mois (v0.568)", () => {
   it("CA par jour, charges fixes saisies par poste et résultat du mois", async () => {
     const d = await fixedChargesOfMonth(A.ctx, [est], nov);
     expect(d.result.revenueHt.value).toBe("3000.00");

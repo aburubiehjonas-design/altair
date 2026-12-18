@@ -39,7 +39,7 @@ const dayName = (iso: string) => DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]!
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 
 /**
- * Charges fixes (v0.569, demande du porteur 18/12) : le mois en trois chiffres (CA de caisse, charges, résultat estimé), le
+ * Charges fixes (v0.568, demande du porteur 18/12) : le mois en trois chiffres (CA de caisse, charges, résultat estimé), le
  * CA jour par jour, puis les charges fixes poste par poste. Pennylane d'abord (bail, énergie, eau lus et rangés tout seuls) ;
  * la saisie en quatre champs ne sert qu'en secours.
  */

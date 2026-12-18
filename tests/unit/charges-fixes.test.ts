@@ -13,7 +13,7 @@ import {
   shiftMonth,
 } from "@/lib/finance";
 
-describe("charges fixes (v0.569)", () => {
+describe("charges fixes (v0.568)", () => {
   it("chaque type va dans un poste fixe existant avec un taux de TVA connu", () => {
     for (const k of FIXED_CHARGE_KINDS) {
       expect(EXPENSE_CATEGORY_CODES).toContain(k.category);

@@ -9,7 +9,7 @@ import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 import type { FormState } from "@/components/ui/action-form";
 
-/** Ajout d'une charge fixe en quatre champs : quoi, combien, à quelle fréquence, depuis quand (v0.569). */
+/** Ajout d'une charge fixe en quatre champs : quoi, combien, à quelle fréquence, depuis quand (v0.568). */
 export async function createFixedChargeAction(_prev: FormState, form: FormData): Promise<FormState> {
   const s = await requirePage("expenses.create");
   const kind = fixedChargeKind(String(form.get("kind") ?? ""));

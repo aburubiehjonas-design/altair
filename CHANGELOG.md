@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.569.0] — 18/12/2026 — Finance : charges fixes et résultat du mois
+## [0.568.0] — 18/12/2026 — Finance : charges fixes et résultat du mois
 
 ### Ajouté (Jonas, 18/12 : « mettre mon bail, charges, électricité, eau, gaz… pour avoir les charges fixes et le résultat chaque mois, au plus simple »)
 - **Finance › Charges fixes** (`/finance/charges-fixes`) : le mois en trois chiffres (CA HT de caisse, charges, résultat estimé), le CA jour par jour, puis les charges fixes poste par poste (loyer et charges locatives, énergie, assurance, télécoms et logiciels, honoraires, banque, entretien, impôts et taxes, autres).

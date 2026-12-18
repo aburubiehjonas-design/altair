@@ -1,5 +1,5 @@
 /**
- * Charges fixes du mois (v0.569) : résultat estimé du mois (CA de caisse, charges, résultat) et, poste par poste, d'où
+ * Charges fixes du mois (v0.568) : résultat estimé du mois (CA de caisse, charges, résultat) et, poste par poste, d'où
  * viennent les charges fixes : factures Pennylane rangées automatiquement (bail, énergie, eau…) ou saisie de secours.
  * Lecture seule ; la saisie passe par `createExpense` (charges récurrentes). Rien n'est jamais écrit dans Pennylane.
  */

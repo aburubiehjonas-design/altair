@@ -1,5 +1,5 @@
 /**
- * Charges fixes (v0.569) : saisie la plus simple possible du bail, des charges locatives, de l'électricité, du gaz, de l'eau…
+ * Charges fixes (v0.568) : saisie la plus simple possible du bail, des charges locatives, de l'électricité, du gaz, de l'eau…
  * Chaque type choisi devient une charge récurrente d'un poste ALTAIR existant (loyer, énergie…) avec son taux de TVA
  * habituel. Une facture Pennylane rangée dans le même poste remplace la saisie sur sa période (moteur du résultat, FIN-PENNY-002) :
  * la saisie n'est qu'un secours. Fonctions pures.
