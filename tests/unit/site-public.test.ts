@@ -279,3 +279,33 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(privacy).toContain("Apple Wallet");
   });
 });
+
+describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
+  it("chaque capture a ses variantes réduites et, sur ordinateur, son image de partage JPEG (SV-07, SV-22)", async () => {
+    const { SHOT_WIDTHS, shotSrcSet } = await import("@/lib/site/shots");
+    const shots = readdirSync("public/site").filter((f) => /-(d|t|m)\.webp$/.test(f));
+    expect(shots.length).toBeGreaterThan(10);
+    for (const f of shots) {
+      const [, base, kind] = /^(.+)-(d|t|m)\.webp$/.exec(f)!;
+      for (const w of SHOT_WIDTHS[kind as keyof typeof SHOT_WIDTHS]) {
+        expect(existsSync(`public/site/${base}-${kind}-${w}.webp`), `${base}-${kind}-${w}.webp`).toBe(true);
+      }
+      if (kind === "d") expect(existsSync(`public/site/${base}-og.jpg`), `${base}-og.jpg`).toBe(true);
+      expect(shotSrcSet(`/site/${f}`)).toContain(`/site/${f} `);
+    }
+  });
+
+  it("titres et descriptions tiennent dans un résultat Google (SV-13)", async () => {
+    const { GUIDES } = await import("@/lib/site/guides");
+    const { ALTERNATIVES } = await import("@/lib/site/alternatives");
+    const items = [
+      ...MODULES.map((m) => [m.seoTitle, m.seoDescription] as const),
+      ...GUIDES.map((g) => [g.metaTitle, g.metaDescription] as const),
+      ...ALTERNATIVES.map((a) => [a.metaTitle, a.metaDescription] as const),
+    ];
+    for (const [title, description] of items) {
+      expect(`${title} · ALTAIR`.length, title).toBeLessThanOrEqual(65);
+      expect(description.length, description).toBeLessThanOrEqual(160);
+    }
+  });
+});

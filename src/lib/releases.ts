@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.586.0",
+    date: "2026-12-19",
+    title: "Site ALTAIR plus rapide",
+    highlights: [
+      { text: "Les pages du site s'affichent plus vite sur téléphone, avec des images plus légères." },
+      { text: "Les titres sur Google et les aperçus partagés sur les réseaux sont plus nets." },
+    ],
+  },
+  {
     version: "0.585.0",
     date: "2026-12-18",
     title: "Site ALTAIR : des textes exacts",
