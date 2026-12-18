@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Finance lot 1 « Chiffres vrais » (v0.599) : FI-06, FI-09, FI-13, FI-17 (FI-05 dans la v0.579). Lots 2 (v0.600) et 3 (v0.601) à suivre.
 - [x] Pennylane avec les vraies données (v0.579) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).

@@ -188,7 +188,10 @@ describe("centre des connexions", () => {
   });
 
   it("déconnexion : jeton, données lues, historique et réglage automatique effacés ; l'autre établissement intact", async () => {
-    await savePennylaneToken(A.ctx, est2, TOKEN, db, fake);
+    // Audit Finance FI-09 (v0.599) : une société Pennylane par établissement ; le second relie une autre société.
+    const other: Fetcher = async (url, init) =>
+      new URL(url).pathname.endsWith("/me") ? res(200, { company: { id: 8, name: "Autre SAS" } }) : fake(url, init);
+    await savePennylaneToken(A.ctx, est2, TOKEN, db, other);
     const before2 = (await runs(est2)).length;
     expect(before2).toBe(1);
     const r = await disconnectConnector(A.ctx, "pennylane", est1);

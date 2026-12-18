@@ -129,6 +129,8 @@ export interface OperatingResult {
   chargesByCategory: { category: ExpenseCategory; label: string; amountHt: string; entries: number }[];
   dailyRevenueHt: { date: string; amountHt: string }[];
   salesDaysCovered: number;
+  /** Part du CA venue du comptable (mois entiers, sans détail par jour) : « all », « some » ou null (audit FI-06). */
+  revenueFromBooks: "all" | "some" | null;
   periodDays: number;
   missingCategories: ExpenseCategory[];
   /** Coût des marchandises (food + beverage) après prorata (FIN-RESULT-001 ou FIN-PURCH-001). */
@@ -605,6 +607,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     })),
     dailyRevenueHt,
     salesDaysCovered,
+    revenueFromBooks: fromBooks ? "all" : anyBooks ? "some" : null,
     periodDays,
     missingCategories,
     costOfGoods: {

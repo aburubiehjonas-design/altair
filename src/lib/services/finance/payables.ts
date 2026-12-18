@@ -156,6 +156,60 @@ export async function payables(
     );
 }
 
+/** Avoir fournisseur pas encore utilisé (reste négatif dans Pennylane) : à déduire du total à payer (audit FI-13). */
+export interface SupplierCredit {
+  id: string;
+  establishmentId: string;
+  supplier: string | null;
+  number: string | null;
+  date: string | null;
+  /** Montant de l'avoir, positif. */
+  amountTtc: Money;
+}
+
+/** Avoirs fournisseurs non utilisés (montant et reste négatifs), le plus récent d'abord. Droit « finance.view ». */
+export async function supplierCredits(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<SupplierCredit[]> {
+  assertPermission(ctx, "finance.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  const R = schema.pennylaneRecords;
+  const rows = await dbx
+    .select({
+      id: R.id,
+      establishmentId: R.establishmentId,
+      supplier: R.thirdParty,
+      label: R.label,
+      number: R.number,
+      date: R.date,
+      remaining: R.remaining,
+      amount: R.amount,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.establishmentId, scope),
+        eq(R.kind, "supplier_invoice"),
+        inArray(R.paymentStatus, ["unpaid", "partial"]),
+      ),
+    );
+  return rows
+    .filter((r) => r.amount && r.remaining && Money.of(r.amount).isNegative() && Money.of(r.remaining).isNegative())
+    .map((r) => ({
+      id: r.id,
+      establishmentId: r.establishmentId,
+      supplier: r.supplier ?? r.label,
+      number: r.number,
+      date: r.date,
+      amountTtc: Money.of(r.remaining!).negate(),
+    }))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
 /** Totaux des tuiles : en retard, cette semaine, bloqué (ne pas payer), total à payer. */
 export function payableTotals(list: readonly Payable[]) {
   const sum = (f: (p: Payable) => boolean) => Money.sum(list.filter(f).map((p) => p.remainingTtc));

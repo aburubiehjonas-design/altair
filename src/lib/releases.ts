@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.599.0",
+    date: "2026-12-18",
+    title: "Finance : des chiffres vrais",
+    highlights: [
+      {
+        text: "Le chiffre d'affaires de votre comptable compte par mois entier : plus de montant inventé jour par jour.",
+        href: "/finance/mon-argent",
+      },
+      { text: "À payer : vos avoirs fournisseurs sont déduits du total.", href: "/finance/a-payer" },
+      { text: "Une société Pennylane ne se relie qu'à un seul établissement : rien n'est compté deux fois." },
+    ],
+  },
+  {
     version: "0.579.0",
     date: "2026-12-18",
     title: "Pennylane : vos vraies données, chiffres justes",
