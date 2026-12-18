@@ -95,8 +95,8 @@ export default async function PurchasingHome({
           key: `x-${e}`,
           href: `/stocks/inventaires/express?e=${e}`,
           icon: ClipboardList,
-          title: "Inventaire express de la semaine",
-          hint: ["20 produits, 5 minutes", multi ? (estName.get(e) ?? null) : null].filter(Boolean).join(" · "),
+          title: "Inventaire express",
+          hint: ["cette semaine, 5 minutes", multi ? (estName.get(e) ?? null) : null].filter(Boolean).join(" · "),
         });
     });
   }

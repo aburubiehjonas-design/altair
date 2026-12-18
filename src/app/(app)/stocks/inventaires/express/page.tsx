@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { expressCountSheet } from "@/lib/services/purchasing/express-count";
-import { EXPRESS_COUNT_SIZE, type ExpressCountLine } from "@/lib/purchasing/express-count";
+import type { ExpressCountLine } from "@/lib/purchasing/express-count";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, Input } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -46,7 +46,7 @@ function GapTable({ lines }: { lines: ExpressCountLine[] }) {
               </span>
             </span>
             <span className={`shrink-0 text-right font-semibold tabular-nums ${tone}`}>
-              {g === null ? "—" : `${g.isNegative() ? "" : "+"}${qty(l.gap!)} ${l.unit}`}
+              {g === null ? "—" : `${g.isNegative() ? "−" : "+"}${qty(g.abs().toFixed())} ${l.unit}`}
               <span className="block text-xs font-normal">{l.gapValue === null ? "" : euros(l.gapValue)}</span>
             </span>
           </li>
@@ -72,9 +72,7 @@ export default async function ExpressCountPage({
     <>
       <ModuleHeader title="Inventaire express" back="/stocks/inventaires" />
       <p className="mb-4 text-sm text-muted">
-        {est.name} · les {EXPRESS_COUNT_SIZE} produits qui pèsent le plus dans votre stock, une fois par semaine, en 5
-        minutes. Le comptage montre les écarts avec le stock attendu ; il ne remplace pas l&apos;inventaire complet et
-        ne change pas le stock.
+        {est.name} · les produits qui pèsent le plus, à compter en 5 minutes chaque semaine. Ne change pas le stock.
       </p>
 
       {done && (
