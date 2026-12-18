@@ -2378,6 +2378,8 @@ export const emailOutbox = pgTable("email_outbox", {
   attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
+  /** Campagnes, client d'accord pour la mesure (v0.570) : adresse https du pixel d'ouverture ajouté à la version HTML. */
+  trackingPixel: text("tracking_pixel"),
   /** « plateforme » : envoyé par la boîte ALTAIR en secours d'un restaurant sans Gmail relié (v0.323) ; null = boîte du restaurant. */
   via: text("via"),
   /** en_attente, envoye, echec */
@@ -3631,6 +3633,12 @@ export const customers = pgTable("customers", {
   consentSms: boolean("consent_sms").notNull().default(false),
   /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
   consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
+  /**
+   * Accord séparé (CNIL, recommandation pixels de suivi 2026) pour mesurer l'ouverture et les clics des e-mails d'information (v0.570).
+   * Sans cet accord, l'e-mail part sans pixel ni lien suivi. Retrait aussi simple que l'accord (page de désabonnement).
+   */
+  consentEmailTracking: boolean("consent_email_tracking").notNull().default(false),
+  consentTrackingAt: timestamp("consent_tracking_at", { withTimezone: true }),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
@@ -4361,9 +4369,16 @@ export const campaignRecipients = pgTable("campaign_recipients", {
   email: text("email").notNull(),
   unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
   unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  /** Mesure (v0.570), seulement si le client l'a acceptée : empreinte du jeton du pixel et des liens suivis. */
+  trackTokenHash: text("track_token_hash"),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  opens: integer("opens").notNull().default(0),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }),
+  clicks: integer("clicks").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("campaign_recipients_token_uq").on(t.unsubscribeTokenHash),
+  uniqueIndex("campaign_recipients_track_uq").on(t.trackTokenHash),
   uniqueIndex("campaign_recipients_campaign_customer_uq").on(t.campaignId, t.customerId),
   index("campaign_recipients_customer_idx").on(t.customerId),
 ]);

@@ -1776,8 +1776,15 @@
     {
       "idx": 253,
       "version": "7",
-      "when": 1797601695952,
-      "tag": "0255_achats_livraisons_inventaire_express",
+      "when": 1797597184366,
+      "tag": "0255_mesure_newsletter",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1797602246071,
+      "tag": "0256_achats_livraisons_inventaire_express",
       "breakpoints": true
     }
   ]

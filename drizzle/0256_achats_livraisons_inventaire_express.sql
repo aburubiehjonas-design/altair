@@ -1,4 +1,4 @@
--- Lot 3 de l'audit Achats (v0.5xx) : notifications de livraison (une fois par commande) et inventaire express de la semaine.
+-- Lot 3 de l'audit Achats (v0.577) : notifications de livraison (une fois par commande) et inventaire express de la semaine.
 CREATE TABLE "express_counts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
