@@ -25,7 +25,11 @@ mkdir -p backups && chmod 700 backups
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 FILE="backups/altair-$STAMP-$LABEL.dump"
 DB_EXEC="docker compose -f docker-compose.prod.yml --env-file .env exec -T db"
-$DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc -Z 6' > "$FILE" || { rm -f "$FILE"; fail "pg_dump en échec"; }
+# Compression zstd niveau 3 (test de charge 20 restaurants, base d'un an de 3,9 Go, 18/12/2026) : 40 s au lieu de 4 min 26 d'un
+# cœur plein et 0,8 Go au lieu de 2,4 Go avec gzip 6, qui recompressait pour rien les photos JPEG pendant le service.
+# Si le pg_dump du conteneur ne connaît pas zstd, repli sur gzip 1 (1 min 30, 2,5 Go).
+$DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc --compress=zstd:3' > "$FILE" \
+  || $DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc -Z 1' > "$FILE" || { rm -f "$FILE"; fail "pg_dump en échec"; }
 [ -s "$FILE" ] || { rm -f "$FILE"; fail "Sauvegarde vide : échec"; }
 # Contrôle : l'archive est relue et décompressée en entier par pg_restore (fichier illisible ou corrompu = échec).
 # Le statut de pg_dump, vérifié juste au-dessus, couvre l'écriture incomplète (disque plein) ; restore-test.sh restaure chaque semaine.
