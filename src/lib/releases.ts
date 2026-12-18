@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.604.0",
+    version: "0.572.2",
     date: "2026-12-18",
     title: "Notifications enregistrées sous vos yeux",
     highlights: [
@@ -25,6 +25,19 @@ export const RELEASES = [
         text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
         href: "/notifications/preferences",
       },
+    ],
+  },
+  {
+    version: "0.572.1",
+    date: "2026-12-18",
+    title: "Pennylane : vos vraies données, chiffres justes",
+    highlights: [
+      { text: "Trésorerie : les factures à payer sont bien retirées du solde prévu." },
+      {
+        text: "Sans caisse, le chiffre d'affaires saisi par votre comptable dans Pennylane remplit Mon argent et les charges fixes.",
+        href: "/finance/mon-argent",
+      },
+      { text: "Pennylane est relu tout seul chaque jour, sans rien cocher.", href: "/banque/pennylane" },
     ],
   },
   {
