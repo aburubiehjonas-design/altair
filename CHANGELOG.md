@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.574.0] — 18/12/2026 — Finance : importer un relevé depuis la Trésorerie
+
+### Ajouté (Jonas, 15/12 et 18/12 : « si j'ai pas accès Pennylane avoir l'option importer les relevés bancaires »)
+- **Finance › Trésorerie** : pour un établissement sans Pennylane connecté, bouton « Importer un relevé » à côté de « Connecter Pennylane » (vers `/banque/import`, réservé à `bank.manage`). Le solde se calcule alors sur les relevés importés, comme avant. Avec Pennylane connecté, le bouton n'apparaît pas.
+- Aucune migration.
+
 ## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
 
 ### Changé (liste de Jonas du 18/12)
