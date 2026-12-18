@@ -13,7 +13,8 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
-import { mailboxSummary } from "@/lib/services/core/mail";
+import { enqueueMail, mailboxSummary, teamMailConfig } from "@/lib/services/core/mail";
+import { suspensionMail } from "@/lib/mail/messages";
 import {
   getPlatformSettings,
   platformMail,
@@ -392,9 +393,13 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
 async function suspendOrganizationUnscoped(
   adminUserId: string,
   organizationId: string,
-  meta: Meta = { ip: null },
+  meta: Meta & { reason?: string | null; notify?: boolean; onMailQueued?: (organizationId: string) => void } = {
+    ip: null,
+  },
   dbx: DB = defaultDb,
 ) {
+  // Motif (audit admin AA-12, v0.603) : facultatif, écrit au journal du client et repris dans l'e-mail au propriétaire.
+  const reason = (meta.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
@@ -410,6 +415,40 @@ async function suspendOrganizationUnscoped(
         "Impossible de suspendre une organisation dont un administrateur de la plateforme est membre.",
       );
     const now = new Date();
+    // E-mail au propriétaire préparé AVANT la suspension (après, la boîte du compte n'envoie plus rien).
+    let emailed = 0;
+    if (meta.notify) {
+      const cfg = await teamMailConfig(org.id, tx);
+      const owners = cfg
+        ? await tx
+            .select({ name: schema.users.displayName, email: schema.users.email })
+            .from(schema.memberships)
+            .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+            .where(
+              and(
+                eq(schema.memberships.organizationId, org.id),
+                eq(schema.memberships.role, "owner"),
+                eq(schema.memberships.viaGroup, false),
+                isNull(schema.users.disabledAt),
+              ),
+            )
+        : [];
+      for (const o of owners)
+        if (
+          await enqueueMail(
+            tx,
+            org.id,
+            {
+              kind: "suspension",
+              to: o.email,
+              ...suspensionMail({ name: o.name, organization: org.name, reason, sender: cfg!.senderName }),
+            },
+            cfg,
+          )
+        )
+          emailed++;
+      if (emailed) meta.onMailQueued?.(org.id);
+    }
     await tx.update(schema.organizations).set({ suspendedAt: now }).where(eq(schema.organizations.id, org.id));
     // Sessions ouvertes sur cette organisation : fermées tout de suite (les autres organisations du compte restent accessibles).
     const memberIds = tx
@@ -434,7 +473,8 @@ async function suspendOrganizationUnscoped(
       entityType: "organization",
       entityId: org.id,
       before: { suspendedAt: null },
-      after: { suspendedAt: now.toISOString(), closedSessions: closed.length },
+      after: { suspendedAt: now.toISOString(), closedSessions: closed.length, emailed },
+      reason,
       ip: meta.ip,
     });
     return { suspended: true, changed: true };

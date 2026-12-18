@@ -107,18 +107,16 @@ describe("articles connus (purchases-read)", () => {
 });
 
 describe("centrale d'achat (platform-catalog-common)", () => {
-  it("rôle relu en base : super-administrateur, responsable des achats, compte désactivé, inconnu", async () => {
+  it("rôle relu en base : super-administrateur seul, compte désactivé, inconnu", async () => {
     expect(await platformPurchasingRole(A.userId)).toBeNull();
+    // Ancien « responsable des achats » (platform_purchasing) : plus aucun droit sur la base (v0.603, AA-09).
     await db.update(schema.users).set({ platformPurchasing: true }).where(eq(schema.users.id, A.userId));
-    expect(await platformPurchasingRole(A.userId)).toBe("purchasing");
+    expect(await platformPurchasingRole(A.userId)).toBeNull();
     await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
     expect(await platformPurchasingRole(A.userId)).toBe("admin");
     await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, A.userId));
     expect(await platformPurchasingRole(A.userId)).toBeNull();
-    await db
-      .update(schema.users)
-      .set({ disabledAt: null, platformAdmin: false, platformPurchasing: false })
-      .where(eq(schema.users.id, A.userId));
+    await db.update(schema.users).set({ disabledAt: null, platformAdmin: false }).where(eq(schema.users.id, A.userId));
     expect(await platformPurchasingRole("pas-un-uuid")).toBeNull();
     expect(await platformPurchasingRole(null)).toBeNull();
   });

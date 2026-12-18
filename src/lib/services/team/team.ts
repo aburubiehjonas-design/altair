@@ -27,6 +27,7 @@ import {
   type ContractKind,
 } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
+import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
@@ -49,8 +50,14 @@ const HR_SENSITIVE_FIELDS = [
   "medicalVisitNextDue",
 ] as const;
 type HrSensitive = Record<(typeof HR_SENSITIVE_FIELDS)[number], string | null>;
-const hideHrSensitive = <T extends HrSensitive>(ctx: AccessContext, e: T): T =>
-  hasPermission(ctx, "team.sensitive")
+/**
+ * Pendant une assistance ALTAIR (audit admin AA-05, v0.602+) : NIR, IBAN, titre de séjour, visites médicales et RQTH restent
+ * masqués même avec team.sensitive ; « Afficher » les montre, inscrit au journal du client.
+ */
+const seesHrSensitive = (ctx: AccessContext, reveal = false) =>
+  hasPermission(ctx, "team.sensitive") && (reveal || !inAssistance());
+const hideHrSensitive = <T extends HrSensitive>(canSee: boolean, e: T): T =>
+  canSee
     ? e
     : {
         ...e,
@@ -387,7 +394,13 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   if (!before) throw new TeamError("Salarié introuvable.");
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  const sensitive = hasPermission(ctx, "team.sensitive");
+  // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
+  const sensitive = seesHrSensitive(ctx);
+  if (inAssistance()) {
+    data.socialSecurity = undefined;
+    data.iban = undefined;
+    data.medicalVisitNextDue = undefined;
+  }
   if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined))
     throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
   if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
@@ -1166,7 +1179,7 @@ export async function listEmployees(
           current.startDate)
         : null;
       return {
-        employee: hideHrSensitive(ctx, r.e),
+        employee: hideHrSensitive(seesHrSensitive(ctx), r.e),
         establishmentName: r.establishmentName,
         contract: current,
         hiredOn,
@@ -1202,7 +1215,8 @@ export async function getEmployee(
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, e.establishmentId));
-  const canSee = hasPermission(ctx, "team.sensitive");
+  const assisted = inAssistance();
+  const canSee = seesHrSensitive(ctx, opts.reveal);
   const read = (v: string | null) => {
     if (!v) return null;
     try {
@@ -1212,7 +1226,7 @@ export async function getEmployee(
       return "Illisible (clé de chiffrement)";
     }
   };
-  if (opts.reveal && canSee && (e.socialSecurityEnc || e.ibanEnc))
+  if (opts.reveal && canSee && (e.socialSecurityEnc || e.ibanEnc || assisted))
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1224,13 +1238,15 @@ export async function getEmployee(
   const t = today();
   const { socialSecurityEnc: _n, ibanEnc: _i, ...rest } = e;
   return {
-    employee: hideHrSensitive(ctx, rest),
+    employee: hideHrSensitive(canSee, rest),
     establishmentName: est?.name ?? "",
     contracts,
     current: contracts.find((c) => isActiveOn(c, t)) ?? null,
     socialSecurity: read(e.socialSecurityEnc),
     iban: read(e.ibanEnc),
     canSeeSensitive: canSee,
+    /** Assistance ALTAIR : données sensibles masquées, « Afficher » possible (inscrit au journal). */
+    assistanceMasked: assisted && !opts.reveal && hasPermission(ctx, "team.sensitive"),
   };
 }
 
@@ -1266,7 +1282,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     .map(({ root, versions }) => {
       const last = versions[versions.length - 1]!;
       return {
-        e: hideHrSensitive(ctx, root.e),
+        e: hideHrSensitive(seesHrSensitive(ctx), root.e),
         c: root.c,
         establishmentName: root.establishmentName,
         lastEndDate: last.c.endDate,

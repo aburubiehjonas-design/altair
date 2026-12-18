@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.603.0] — 18/12/2026 — Administration ALTAIR : assistance plus discrète et ménage
+
+### Changé (audit du compte administrateur du 18/12, lot 3 « Assistance et ménage », choix de Jonas)
+- **Données sensibles masquées en assistance (AA-05)** : sur la fiche d'un salarié, NIR, IBAN, titre de séjour, visites médicales et RQTH restent masqués pendant une assistance ALTAIR, même avec le droit « données sensibles » ; « Afficher en clair » les montre et s'inscrit au journal du restaurant. Le formulaire enregistré en assistance ne réécrit jamais ces champs.
+- **Plus de « responsable des achats de la plateforme » (AA-09)** : seul le super-administrateur gère la Base Achats (éteinte depuis la v0.336) ; la case pour donner ce rôle est retirée et la migration retire ce droit à tout compte qui l'avait. La colonne reste pour les parcours de test.
+- **Menu du compte ALTAIR épuré (AA-10)** : sans restaurant, il n'affiche plus Mes restaurants, Connexions ni Modules.
+- **Suspension avec motif et e-mail (AA-12)** : motif facultatif écrit au journal du client ; case « Prévenir le propriétaire par e-mail » (cochée par défaut), e-mail sans lien, texte validé par Jonas.
+- **Liste des clients par pages de 50 et motif depuis la liste (AA-13)**.
+- Migration 0264_retrait_responsable_achats. K-632.
+
 ## [0.602.0] — 18/12/2026 — Administration ALTAIR : gestes sensibles protégés
 
 ### Changé (audit du compte administrateur du 18/12, lot 2 « Gestes sensibles », choix de Jonas)

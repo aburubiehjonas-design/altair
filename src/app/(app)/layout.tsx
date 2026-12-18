@@ -148,7 +148,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       centralPurchasing: isCentralPurchasing(s.user),
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
-      reglages: { members: hasPermission(s.ctx, "members.manage"), journal: hasPermission(s.ctx, "audit.view") },
+      reglages: {
+        members: hasPermission(s.ctx, "members.manage"),
+        journal: hasPermission(s.ctx, "audit.view"),
+        console: platformConsole,
+      },
     },
   );
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».

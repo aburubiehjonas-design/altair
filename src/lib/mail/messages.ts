@@ -90,6 +90,17 @@ export function groupAccessMail(o: {
   };
 }
 
+/**
+ * Suspension du compte par l'équipe ALTAIR (audit admin AA-12, v0.603) : prévient le propriétaire, avec le motif s'il est donné.
+ * Aucun lien (ressemblerait à un hameçonnage) : il répond à l'e-mail pour en savoir plus ou demander la réactivation.
+ */
+export function suspensionMail(o: { name: string; organization: string; reason: string | null; sender: string }) {
+  return {
+    subject: `${o.organization} : accès à ALTAIR suspendu`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a suspendu l'accès de ${o.organization} à ALTAIR. Plus personne ne peut s'y connecter pour le moment. Vos données sont conservées, rien n'est supprimé.${o.reason ? `\n\nMotif : ${o.reason}` : ""}\n\nPour en savoir plus ou demander la réactivation, répondez à cet e-mail.${sign(o.sender)}`,
+  };
+}
+
 /** Sans `name` (envoi par la boîte de la plateforme) : « Bonjour, » seulement, aucun texte choisi par un restaurant. */
 export function passwordResetMail(o: { name?: string; link: string; expiresAt: Date; sender: string }) {
   return {
