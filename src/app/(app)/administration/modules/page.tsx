@@ -9,7 +9,12 @@ import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primiti
 
 export const metadata: Metadata = { title: "Réglages des modules" };
 
-const DOT = { haccp: "bg-[var(--mod-haccp)]", achats: "bg-[var(--mod-achats)]", rh: "bg-[var(--mod-rh)]" } as const;
+const DOT = {
+  haccp: "bg-[var(--mod-haccp)]",
+  achats: "bg-[var(--mod-achats)]",
+  rh: "bg-[var(--mod-rh)]",
+  marketing: "bg-[var(--mod-marketing)]",
+} as const;
 
 /** Réglages des modules (audit Réglages RG-09b, lot 2) : un raccourci vers les réglages de chaque module ouvert. */
 export default async function ModuleSettingsPage() {

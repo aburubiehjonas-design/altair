@@ -12,13 +12,6 @@ import { DAYS, type Day, type WeekHours, emptyWeek } from "@/lib/google/fiche-ed
 
 export const NAP_FIELDS = ["name", "address", "phone", "website", "hours"] as const;
 export type NapField = (typeof NAP_FIELDS)[number];
-export const NAP_LABELS: Record<NapField, string> = {
-  name: "Nom",
-  address: "Adresse",
-  phone: "Téléphone",
-  website: "Site",
-  hours: "Horaires",
-};
 export const isNapField = (v: string): v is NapField => (NAP_FIELDS as readonly string[]).includes(v);
 
 export interface NapRecord {
@@ -196,5 +189,3 @@ export function compareNap(ref: NapRecord, site: NapRecord): FieldCompare[] {
   });
   return out;
 }
-
-export const DAY_SHORT = FMT_DAY;

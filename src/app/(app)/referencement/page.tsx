@@ -401,37 +401,6 @@ export default async function SeoPage({
               <p className="whitespace-pre-line text-sm">{p?.description ?? "Description non renseignée."}</p>
             )}
           </Card>
-
-          <Card>
-            <CardTitle hint="À coller dans l'en-tête de votre site (ou à donner à votre prestataire web)">
-              Balisage pour Google et les assistants IA
-            </CardTitle>
-            <textarea
-              readOnly
-              aria-label="Balisage JSON-LD"
-              data-jsonld
-              className={`${area} min-h-48 font-mono text-xs`}
-              value={`<script type="application/ld+json">\n${JSON.stringify(g.jsonLd, null, 2)}\n</script>`}
-            />
-            <p className="mt-1 text-xs text-muted">
-              Format schema.org « Restaurant », lu par Google, Bing et les assistants IA. Il figure aussi sur votre page
-              de réservation en ligne, que Google n'indexe pas : collez-le sur votre site pour qu'il compte. Aucune note
-              d&apos;avis n&apos;y figure : Google interdit de s&apos;attribuer ses propres avis.
-            </p>
-          </Card>
-
-          <Card>
-            <CardTitle hint="Même texte partout : Google, Apple Plans, Bing, TheFork, Tripadvisor, votre site">
-              Fiche à copier
-            </CardTitle>
-            <textarea
-              readOnly
-              aria-label="Fiche texte"
-              data-plain-profile
-              className={`${area} min-h-48 text-xs`}
-              value={g.plain}
-            />
-          </Card>
         </div>
       </div>
 

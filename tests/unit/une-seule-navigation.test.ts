@@ -29,8 +29,8 @@ describe("Une seule navigation", () => {
     for (const [path, href] of [
       ["/facebook/programmer", "/instagram"],
       ["/marketing/nouvelle", "/clients"],
-      ["/referencement/partout", "/reputation"],
-      ["/reputation/analyse", "/reputation"],
+      ["/referencement", "/reputation"],
+      ["/reputation/fiche", "/reputation"],
     ] as const)
       expect(activeEntry(path, [cat])?.href, path).toBe(href);
   });

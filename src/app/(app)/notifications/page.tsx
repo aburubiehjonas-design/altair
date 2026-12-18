@@ -19,7 +19,7 @@ export default async function NotificationsPage() {
       <PageHeader
         eyebrow="Mon espace"
         title="Notifications"
-        description="Tout ce qu'ALTAIR vous signale : planning, absences, alertes, réservations, avis, idées. Réglez les canaux dans « Mes préférences »."
+        description="Tout ce qu'ALTAIR vous signale : planning, absences, alertes, réservations, avis, idées. Réglez-les dans Réglages › Mon compte › Mes notifications."
       />
       {list.length > 0 && (
         <ActionForm

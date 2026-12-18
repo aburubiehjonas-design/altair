@@ -255,7 +255,7 @@ export function publishReadiness(s: GoogleAccessState): {
       ready: false,
       code: "api",
       text: "Prêt, en attente de l'accès API Google : les actualités se préparent et se valident, mais rien n'est publié tant que Google n'a pas ouvert l'accès.",
-      href: "/reputation/google",
+      href: "/administration/connexions",
     };
   if (!s.googleConnected)
     return {
@@ -269,9 +269,9 @@ export function publishReadiness(s: GoogleAccessState): {
       ready: false,
       code: "location",
       text: "Fiche Google non choisie pour cet établissement.",
-      href: "/reputation/google",
+      href: "/administration/connexions",
     };
-  if (s.apiError) return { ready: false, code: "error", text: s.apiError, href: "/reputation/google" };
+  if (s.apiError) return { ready: false, code: "error", text: s.apiError, href: "/administration/connexions" };
   return {
     ready: true,
     code: "ready",

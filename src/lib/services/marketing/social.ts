@@ -337,9 +337,11 @@ interface MetaFlow {
   b: string;
   exp: number;
 }
-/** Page où revenir après la connexion : seulement Instagram, Facebook ou Réseaux sociaux. */
+/** Page où revenir après la connexion : Réglages › Connexions (v0.569), ou Instagram, Facebook, Réseaux sociaux. */
 export const metaBack = (back: string | null | undefined) =>
-  back && /^\/(instagram|facebook|reseaux-sociaux)(\/[a-z-]*)?$/.test(back) ? back : "/instagram/connexion";
+  back && /^\/(instagram|facebook|reseaux-sociaux|administration\/connexions)(\/[a-z-]*)?$/.test(back)
+    ? back
+    : "/administration/connexions";
 
 /** Début de connexion : adresse de la fenêtre Facebook et cookie chiffré qui protège le retour. */
 export async function beginMetaConnect(
@@ -440,7 +442,7 @@ export async function finishMetaConnect(
   assertPermission(ctx, "connect.manage");
   const app = requireMetaApp();
   const flow = readMetaFlow(flowCookie);
-  const back = flow?.b ?? "/instagram/connexion";
+  const back = flow?.b ?? "/administration/connexions";
   if (params.error)
     throw new SocialError(
       params.error === "access_denied"

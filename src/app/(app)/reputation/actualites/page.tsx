@@ -158,7 +158,7 @@ export default async function GooglePostsPage({
                     ? "Comptes à relier"
                     : x.r.code === "stop"
                       ? "Automatisations"
-                      : "Connexion Google"}
+                      : "Réglages › Connexions"}
                 </Link>
               )}
             </Alert>

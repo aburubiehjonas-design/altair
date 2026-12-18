@@ -236,16 +236,18 @@ export function categoriesFor(
 export type ReglagesAccess = { members: boolean; journal: boolean };
 
 /**
- * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026) : Mon compte, Mes restaurants, Équipe et accès, Notifications,
- * Réglages des modules, Journal et données. Aucune adresse ne change ; la page « Réglages des modules » renvoie vers les
+ * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026 ; v0.569) : Mon compte (et ses notifications), Mes restaurants,
+ * Équipe et accès, Connexions, Réglages des modules, Journal et données. Aucune adresse ne change ; la page « Réglages des modules » renvoie vers les
  * réglages de chaque module (les tablettes restent une page par module, choix du porteur en v0.202).
  */
 export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
   return [
-    { href: "/profil", label: "Mon compte", icon: "UserRound", also: [] },
+    // Notifications rangées dans Mon compte (demande du porteur, 18/12/2026) : réglées par chaque utilisateur, pour tous ses restaurants.
+    { href: "/profil", label: "Mon compte", icon: "UserRound", also: ["/notifications/preferences"] },
     { href: "/administration", label: "Mes restaurants", icon: "Store", also: [] },
     ...(a.members ? [{ href: "/administration/membres", label: "Équipe et accès", icon: "Users", also: [] }] : []),
-    { href: "/notifications/preferences", label: "Notifications", icon: "Bell", also: [] },
+    // Connexions (18/12/2026) : Google, Facebook et Instagram se relient ici, et plus dans chaque module.
+    { href: "/administration/connexions", label: "Connexions", icon: "Plug", also: [] },
     { href: "/administration/modules", label: "Modules", icon: "SlidersHorizontal", also: [] },
     ...(a.journal
       ? [

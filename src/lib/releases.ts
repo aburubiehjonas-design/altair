@@ -17,6 +17,30 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.569.0",
+    date: "2026-12-18",
+    title: "Marketing et Réglages simplifiés",
+    highlights: [
+      {
+        text: "Avis : les 5 derniers par défaut (5, 10, 20, 50 ou 100 au choix) et l'analyse des notes à côté de la répartition.",
+        href: "/reputation",
+      },
+      {
+        text: "Réponses aux avis : publiées 1 heure après l'avis, avec une phrase sur ce que le client a aimé ou regretté.",
+        href: "/administration/modules/reponses-avis",
+      },
+      {
+        text: "Réglages › Connexions : Google, Facebook et Instagram se relient à un seul endroit.",
+        href: "/administration/connexions",
+      },
+      { text: "Instagram et Facebook : statistiques réunies sur une page.", href: "/reseaux-sociaux/statistiques" },
+      { text: "Notifications : chacun règle les siennes dans Mon compte.", href: "/notifications/preferences" },
+      {
+        text: "Retirés : Mes notes partout, Visible partout, balisage, fiche à copier, Nouveau client, historique et modèles des notifications.",
+      },
+    ],
+  },
+  {
     version: "0.568.0",
     date: "2026-12-18",
     title: "Charges fixes et résultat du mois",

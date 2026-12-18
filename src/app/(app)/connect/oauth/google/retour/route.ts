@@ -47,9 +47,11 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   const flow = jar.get(FLOW_COOKIE)?.value ?? null;
   jar.delete({ name: FLOW_COOKIE, path: "/connect/oauth" });
-  // Connexion lancée depuis Marketing › Google (v0.280) : retour sur cette page.
+  // Connexion lancée depuis Réglages › Connexions (v0.569) : retour sur cette page.
   const back =
-    jar.get("altair_google_back")?.value === "/reputation/google" ? "/reputation/google" : "/connect/comptes";
+    jar.get("altair_google_back")?.value === "/administration/connexions"
+      ? "/administration/connexions"
+      : "/connect/comptes";
   jar.delete({ name: "altair_google_back", path: "/connect/oauth" });
   let target: string;
   try {

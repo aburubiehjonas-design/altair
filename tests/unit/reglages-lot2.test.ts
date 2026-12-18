@@ -12,14 +12,14 @@ describe("RG-09 : menu Réglages en entrées claires", () => {
       "Mon compte",
       "Mes restaurants",
       "Équipe et accès",
-      "Notifications",
+      "Connexions",
       "Modules",
       "Journal et données",
     ]);
     expect(reglagesEntries({ members: false, journal: false }).map((e) => e.href)).toEqual([
       "/profil",
       "/administration",
-      "/notifications/preferences",
+      "/administration/connexions",
       "/administration/modules",
     ]);
   });

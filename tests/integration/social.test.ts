@@ -636,10 +636,11 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
 
   it("retour limité aux pages Instagram / Facebook", () => {
     expect(metaBack("/instagram/connexion")).toBe("/instagram/connexion");
+    expect(metaBack("/administration/connexions")).toBe("/administration/connexions");
     expect(metaBack("/facebook/page")).toBe("/facebook/page");
-    expect(metaBack("https://evil.test")).toBe("/instagram/connexion");
-    expect(metaBack("//evil.test")).toBe("/instagram/connexion");
-    expect(metaBack("/instagram/../admin")).toBe("/instagram/connexion");
+    expect(metaBack("https://evil.test")).toBe("/administration/connexions");
+    expect(metaBack("//evil.test")).toBe("/administration/connexions");
+    expect(metaBack("/instagram/../admin")).toBe("/administration/connexions");
   });
 
   it("connexion Facebook Login : état vérifié, page unique reliée directement, jeton jamais exposé", async () => {
@@ -710,7 +711,7 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     const { url, cookie } = await beginMetaConnect(A.ctx, est, null, undefined, NOW);
     const state = new URL(url).searchParams.get("state")!;
     expect(await finishMetaConnect(A.ctx, { code: "c", state }, cookie, undefined, NOW, two)).toEqual({
-      back: "/instagram/connexion",
+      back: "/administration/connexions",
       linked: null,
     });
     const st = await getMetaStatus(A.ctx, est, undefined, NOW);
