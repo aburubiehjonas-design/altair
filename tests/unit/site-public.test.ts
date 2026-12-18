@@ -253,7 +253,11 @@ describe("site public : seuils de connexion non publiés", () => {
 // Audit du site vitrine du 18/12/2026 (v0.585) : le site ne dit que ce qui est vrai dans l'application et sur le serveur.
 describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
   it("SV-01 : chaque pack ouvert aux membres a sa page, et le site ne dit plus que la Finance arrive « bientôt »", () => {
-    for (const p of PACKS) expect(MODULES.map((m) => m.name), p.label).toContain(p.label);
+    for (const p of PACKS)
+      expect(
+        MODULES.map((m) => m.name),
+        p.label,
+      ).toContain(p.label);
     expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
     expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("Marketing, Finance)");
   });

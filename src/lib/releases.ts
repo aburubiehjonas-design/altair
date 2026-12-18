@@ -22,7 +22,20 @@ export const RELEASES = [
     title: "Site ALTAIR : des textes exacts",
     highlights: [
       { text: "Le site présente maintenant le module Finance, avec Pennylane." },
-      { text: "Les pages Marketing, Sécurité, Conditions d'utilisation et Confidentialité disent exactement ce que fait ALTAIR." },
+      {
+        text: "Les pages Marketing, Sécurité, Conditions d'utilisation et Confidentialité disent exactement ce que fait ALTAIR.",
+      },
+    ],
+  },
+  {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
     ],
   },
   {

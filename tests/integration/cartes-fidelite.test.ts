@@ -56,15 +56,19 @@ describe("cartes de fidélité (v0.571)", () => {
     await expect(
       publicSignup(code, { firstName: "R", lastName: "Bot", email: "bot@example.com", website: "x" }, { ip: null }),
     ).rejects.toThrow(/refusée/);
-    const card = await publicSignup(
-      code,
-      { firstName: "Léa", lastName: "Test", email: "Lea.Carte@example.com", consentEmail: true },
-      { ip: "203.0.113.9" },
-    );
-    // Même client qui se réinscrit : même carte, pas de doublon.
+    const card = (
+      await publicSignup(
+        code,
+        { firstName: "Léa", lastName: "Test", email: "Lea.Carte@example.com", consentEmail: true },
+        { ip: "203.0.113.9" },
+      )
+    ).card!;
+    expect(card).toMatch(/^[A-HJ-NP-Z2-9]{10}$/);
+    // Fiche existante (même e-mail ou même téléphone) : la carte n'est jamais rendue à qui tape ces données (audit 18/12),
+    // son lien part à l'e-mail de la fiche. Pas de doublon de client.
     expect(
-      await publicSignup(code, { firstName: "Léa", lastName: "Test", email: "lea.carte@example.com" }, { ip: null }),
-    ).toBe(card);
+      await publicSignup(code, { firstName: "Intrus", lastName: "X", email: "lea.carte@example.com" }, { ip: null }),
+    ).toEqual({ card: null });
     const customers = await db
       .select()
       .from(schema.customers)
@@ -119,5 +123,12 @@ describe("cartes de fidélité (v0.571)", () => {
     });
     await expect(stampCard(A.ctx, card, TODAY)).rejects.toThrow(/réservation/);
     expect(await publicCard(card, TODAY)).toMatchObject({ progress: 1, firstName: "Paul" });
+    // Faille signalée par l'audit : quelqu'un tape le téléphone de Paul sur le QR d'inscription. Il ne reçoit pas sa carte.
+    const code = await ensureSignupCode(A.ctx, est);
+    expect(
+      await publicSignup(code, { firstName: "Faux", lastName: "Paul", phone: "06 12 34 56 78" }, { ip: null }),
+    ).toEqual({
+      card: null,
+    });
   });
 });
