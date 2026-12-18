@@ -38,7 +38,12 @@ const optText = (max: number) =>
     .optional()
     .nullable()
     .transform((v) => v || null);
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+/**
+ * Photo d'étiquette : 1,5 Mo au plus (test de charge 20 restaurants, 18/12/2026). L'application la réduit à 1 200 px
+ * (130 à 450 Ko) ; le serveur acceptait 5 Mo, si bien qu'une photo non réduite (vieux navigateur) pesait 10 fois plus
+ * pendant les 6 mois de conservation. Les autres photos (nettoyage, réception, affichages) gardent 5 Mo.
+ */
+export const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
 
 async function scopeAll(ctx: AccessContext, ids: string[], dbx: DB) {
   for (const id of ids) await requireEstablishment(ctx, id, dbx);
@@ -78,7 +83,7 @@ export const MAX_TRACE_PHOTOS = 30;
 /** Vérifie chaque photo (5 Mo, JPEG/PNG/WebP) et renvoie son type. */
 function checkPhotos(photos: Uint8Array[]) {
   return photos.map((p) => {
-    if (p.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde : 5 Mo au maximum.");
+    if (p.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde (1,5 Mo au maximum) : reprenez-la depuis l'application ALTAIR, qui la réduit toute seule.");
     const mime = sniffMime(p);
     if (!mime || !mime.startsWith("image/")) throw new HaccpError("La photo doit être une image JPEG, PNG ou WebP.");
     return { data: p, mime };

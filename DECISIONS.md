@@ -914,3 +914,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : pages et services de surveillance supprimés (pas masqués) ; équipe par pôle supprimée avec ses colonnes ; `platformAccess` ne rend plus que `{ admin: true }` pour un super-administrateur actif. Le cube garde l'activité du journal (volumes sans personne).
 - Gardé : l'assistance « Se connecter » (session de 2 h, bandeau, journal, sans e-mail au client), la liaison des groupes, les contenus partagés, Développeurs et Base de données (lecture seule, colonnes personnelles jamais lues).
 - Migration 0247 : `ALTER TABLE users DROP COLUMN` des 4 pôles. `platform_purchasing` reste (Base Achats éteinte, ADR existant).
+
+## ADR-324 — Sauvegardes en zstd, photos d'étiquettes plafonnées à 1,5 Mo (v0.576, 18/12/2026)
+- Contexte : test de charge 20 restaurants × 20 salariés, base vieillie d'un an (3,9 Go, dont des photos JPEG). `pg_dump -Fc -Z 6` occupait un cœur plein 4 min 26 et produisait 2,4 Go ; la base n'a qu'un cœur en production et la sauvegarde d'avant mise en ligne tourne en journée.
+- Décision : `--compress=zstd:3` (40 s, 0,8 Go mesurés), repli sur `-Z 1` si le pg_dump ne connaît pas zstd. Restauration toujours par le pg_restore du conteneur de la base (même version, zstd compris).
+- Photos d'étiquettes (conservées 6 mois, premier poste du disque) : 1,5 Mo au plus côté serveur ; l'application les réduit à 1 200 px. Les autres photos gardent 5 Mo (moins nombreuses, purgées ou rares).
+

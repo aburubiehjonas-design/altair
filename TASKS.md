@@ -48,7 +48,8 @@
 - [x] Achats v0.472 : rappels « Commander <fournisseur> » retirés (À faire, accueil Achats, notification du matin) ; audit A-20 « Tout est commandé » abandonné (plus de rappel de commande).
 - [x] Vitesse lot 1 « Finance rapide » (test de charge 20 restaurants × 20 salariés, base de 12 mois) : contrôle des commandes / Factures / À payer en lectures groupées, À payer 50 par échéance (v0.468).
 - [x] Vitesse lot 2 « Pages qui ne vieillissent pas » : Planning, Commandes (100 récentes), Réceptions (> 60 jours signalées), accueil Achats, stock en continu, derniers prix, masse salariale lue une fois (v0.476).
-- [ ] Vitesse lots 3 et 4 : serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
+- [x] Vitesse lot 3 « Serveur et sauvegardes » : sauvegarde zstd (40 s au lieu de 4 min 26, 3 fois plus légère), photos d'étiquettes 1,5 Mo au plus côté serveur (v0.576).
+- [ ] Vitesse lot 4 : nouveau test de charge sur une base d'un an.
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
 - [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).
