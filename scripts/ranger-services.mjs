@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 
 /** Domaine de chaque service. Un nouveau service va directement dans son dossier (un test l'impose). */
 export const DOMAINES = {
-  core: "audit audit-chain scope access auth notification-center mail mailbox file-downloads sync-journal search alerts feedback",
+  core: "assistance-guard audit audit-chain scope access auth notification-center mail mailbox file-downloads sync-journal search alerts feedback",
   account:
     "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   haccp:
