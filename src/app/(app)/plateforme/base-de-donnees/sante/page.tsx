@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CheckCircle2, CircleAlert, Info, XCircle } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -8,8 +7,9 @@ import { dbGuardOverview } from "@/lib/services/platform/db-guard";
 import { Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Santé de la base" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Santé de la base");
 export const dynamic = "force-dynamic";
 
 const ICON = {

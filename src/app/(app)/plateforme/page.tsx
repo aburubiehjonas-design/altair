@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,8 +12,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
 import { PlatformTabs, dateFr, dateTimeFr, iconButton } from "./tabs";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR" };
+export const generateMetadata = platformMetadata("Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
 const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "neutral"; label: string }> = {

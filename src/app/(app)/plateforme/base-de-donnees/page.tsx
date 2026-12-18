@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -9,8 +8,9 @@ import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableCl
 import { PlatformTabs } from "../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
 import { pluriel } from "@/lib/format/pluriel";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Base de données" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Base de données");
 export const dynamic = "force-dynamic";
 
 type Sp = { domaine?: string; perso?: string; q?: string; tri?: string };
