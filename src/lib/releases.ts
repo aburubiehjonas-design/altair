@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.575.0",
+    date: "2026-12-18",
+    title: "Instagram retrouvé tout seul",
+    highlights: [
+      {
+        text: "Instagram rattaché à votre page Facebook après la liaison : ALTAIR le retrouve seul en quelques minutes, sans tout relier de nouveau.",
+        href: "/instagram/profil",
+      },
+    ],
+    fixes: ["La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide."],
+  },
+  {
     version: "0.569.0",
     date: "2026-12-18",
     title: "Marketing et Réglages simplifiés",
