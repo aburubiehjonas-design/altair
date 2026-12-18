@@ -1,5 +1,9 @@
 # Feuille de route
 
+**18/12/2026 (v0.577)** : Achats lot 3 sur 3 : livraisons du jour et en retard, écarts et commandes à valider sur le téléphone, inventaire express des 20 produits les plus chers. Audit Achats terminé.
+**18/12/2026 (v0.576)** : vitesse lot 3 sur 4 : sauvegarde de la base en 40 s au lieu de 4 min, trois fois plus légère ; photos d'étiquettes plafonnées.
+**18/12/2026 (v0.573)** : onglets de l'application plus rapides (0,33 s → 0,04-0,12 s par clic en local), Planning, Commander, ajout de shift et envoi de commande deux fois plus rapides au rush.
+**18/12/2026 (v0.572)** : copie de sauvegarde hors serveur possible sur Backblaze B2 (gratuit jusqu'à 10 Go, sans moyen de paiement).
 **18/12/2026 (v0.568)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
 **17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
@@ -261,7 +265,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
 ## Marketing, avis et réglages simplifiés (v0.569)
-Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). Suite : lot C (cartes de fidélité et Wallet).
+Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). v0.571 : cartes de fidélité ALTAIR (QR d'inscription, tampons, statistiques, Apple Wallet et Google Wallet).
 
 ## Site vitrine plus rapide (v0.566)
 Introduction animée retirée, plus rien de visible n'attend le script, effets allégés sur téléphone. Reste possible : feuille de style dédiée au site public (K-585).

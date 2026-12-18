@@ -8,6 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { WorkPermit } from "../team/work-permits";
+import type { ExpressCountLine } from "../purchasing/express-count";
 import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, RETENTION_RULE_KEYS, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
@@ -1441,6 +1442,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   rejectedAt: timestamp("rejected_at", { withTimezone: true }),
   rejectedBy: uuid("rejected_by").references((): AnyPgColumn => users.id),
   rejectReason: text("reject_reason"),
+  /** Lot 3 de l'audit Achats (A-19) : notification « livraison attendue aujourd'hui » puis « livraison en retard », une fois chacune. */
+  deliveryDueAlertAt: timestamp("delivery_due_alert_at", { withTimezone: true }),
+  deliveryLateAlertAt: timestamp("delivery_late_alert_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
@@ -1454,6 +1458,27 @@ export const purchaseOrders = pgTable("purchase_orders", {
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
   check("purchase_orders_time_ck", sql`${t.receivedTime} IS NULL OR ${t.receivedTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+/**
+ * Inventaire express de la semaine (lot 3 de l'audit Achats, A-21) : les 20 produits qui pèsent le plus, comptés en quelques
+ * minutes et comparés au stock attendu. Ce n'est PAS un inventaire validé : il ne change ni le stock, ni la valorisation, ni le
+ * coût matière (un inventaire partiel fausserait le stock des autres produits). Lignes figées au moment de l'enregistrement.
+ */
+export const expressCounts = pgTable("express_counts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  countDate: date("count_date").notNull(),
+  lines: jsonb("lines").notNull().$type<ExpressCountLine[]>(),
+  /** Somme des écarts valorisés (négatif = il manque de la marchandise), HT ; null si aucun écart n'est chiffrable. */
+  gapValue: money("gap_value"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("express_counts_est_idx").on(t.establishmentId, t.countDate),
+  index("express_counts_org_idx").on(t.organizationId),
+  index("express_counts_created_by_idx").on(t.createdBy),
 ]);
 
 /** Budget d'achat de la semaine par poste et par établissement (v0.401), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
@@ -5960,11 +5985,14 @@ export const loyaltyPrograms = pgTable("loyalty_programs", {
   rewardLabel: text("reward_label").notNull(),
   /** Visites comptées à partir de ce jour (inclus). */
   startsOn: date("starts_on", { mode: "string" }).notNull(),
+  /** Lien public d'inscription à la carte de fidélité (QR affiché au restaurant, v0.571) ; null tant qu'il n'est pas créé. */
+  signupCode: text("signup_code"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  uniqueIndex("loyalty_programs_signup_uq").on(t.signupCode),
   index("loyalty_programs_org_idx").on(t.organizationId),
   check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
 ]);
@@ -5988,6 +6016,31 @@ export const loyaltyEvents = pgTable("loyalty_events", {
   index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
   check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
   check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visites du programme, QR à montrer au personnel,
+ * ajout dans Apple Wallet ou Google Wallet. `code` est le numéro de la carte (QR, adresse publique de la carte) : il ne
+ * montre que le prénom, l'établissement et les tampons.
+ */
+export const loyaltyCards = pgTable("loyalty_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  code: text("code").notNull(),
+  /** inscription (QR du restaurant) ou equipe (créée depuis la fiche client). */
+  source: text("source").notNull(),
+  lastStampAt: timestamp("last_stamp_at", { withTimezone: true }),
+  appleWalletAt: timestamp("apple_wallet_at", { withTimezone: true }),
+  googleWalletAt: timestamp("google_wallet_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("loyalty_cards_code_uq").on(t.code),
+  uniqueIndex("loyalty_cards_customer_uq").on(t.establishmentId, t.customerId),
+  index("loyalty_cards_customer_idx").on(t.customerId),
+  index("loyalty_cards_org_idx").on(t.organizationId, t.establishmentId),
+  check("loyalty_cards_source_ck", sql`${t.source} IN ('inscription', 'equipe')`),
 ]);
 
 /**

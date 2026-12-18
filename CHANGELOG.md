@@ -6,7 +6,91 @@
 - **Envoi des DPAE à l'URSSAF** dans Administration › établissement › Employeur (et Équipe › Mentions employeur) : SIRET, nom, prénom et mot de passe de l'abonné urssaf.fr de la société. Mot de passe chiffré (secret-box) dans `integration_connections` (fournisseur `urssaf_dpae`, par établissement employeur), jamais réaffiché ni journalisé ; champ vide = mot de passe gardé ; bouton « Effacer ces identifiants ».
 - **Essai par défaut** (indicateur 1 : l'URSSAF contrôle sans enregistrer) ; la société passe elle-même en « Réel » (indicateur 120).
 - « Envoyer la DPAE » et la lecture des accusés (planificateur) utilisent les identifiants de la société du salarié ; repli sur ceux du serveur (DPAE_URSSAF_*, v0.565) si la société n'a rien saisi. Service `src/lib/services/team/dpae-login.ts` (team.manage, établissement vérifié, audit `dpae.login.save` / `dpae.login.delete` sans secret).
-- Aucune migration. K-590.
+- Aucune migration. K-611.
+
+## [0.577.0] — 18/12/2026 — Achats : notifications de livraison et inventaire express (lot 3 de l'audit Achats)
+
+### Ajouté (audit Achats A-19 et A-21, carte de Jonas du 18/12 « Oui, lancer le lot 3 »)
+- **Sujet de notifications « Achats »** (cloche et téléphone activés d'office, e-mail au choix) : `livraison_du_jour`, `livraison_en_retard`, `ecart_fournisseur` (rangé jusqu'ici dans « Tests et messages »), `commande_a_valider`, `commande_validee`, `commande_refusee`.
+- **Livraisons** (`src/lib/services/purchasing/delivery-alerts.ts`, étape « livraisons achats » du planificateur) : à partir de 7 h (Paris), une notification par établissement pour les commandes envoyées ou confirmées attendues aujourd'hui, puis le lendemain (jusqu'à 3 jours) pour celles pas reçues ; une seule fois par commande (`purchase_orders.delivery_due_alert_at`, `delivery_late_alert_at`, réservées avant l'envoi). Jamais pour une démonstration. Aucun rappel de commande (Jonas, 15/12).
+- **Validations** : demande de validation → personnes qui peuvent valider dans l'établissement ; validation ou refus (avec le motif) → la personne qui a passé la commande.
+- **Inventaire express de la semaine** (`/stocks/inventaires/express`, A-21) : les 20 produits les plus lourds (valeur du stock attendu, sinon valeur achetée), comptés puis comparés au stock attendu, écarts en quantité et en euros (« Donnée manquante » si non chiffrable). Table `express_counts`, lignes figées, audit `express_count.create`. Pas un inventaire validé : stock, valorisation et coût matière inchangés. Ligne « Inventaire express » dans « À faire maintenant » de l'accueil Achats tant qu'il n'est pas fait (après une première commande), bouton sur la page Inventaires.
+- **Mes notifications** : chaque appareil indique un refus d'envoi plus récent que le dernier envoi réussi, ou une clé Firebase / Apple absente du serveur.
+- Vérifié : les notifications HACCP en retard (H-13) et oubli de pointage (R-19) passent déjà par le téléphone (sujets « Hygiène » et « Planning »).
+- Migration 0258_achats_livraisons_inventaire_express. K-598.
+## [0.576.0] — 18/12/2026 — Vitesse lot 3 : sauvegardes rapides, photos d'étiquettes plafonnées
+
+### Amélioré (test de charge 20 restaurants × 20 salariés, base d'un an ; Jonas, carte « Les 4 lots, un par un »)
+- Sauvegarde (`deploy/backup.sh`) : `pg_dump -Fc --compress=zstd:3` au lieu de gzip 6. Mesuré sur une base de 3,9 Go : 40 s au lieu de 4 min 26 d'un cœur plein, 0,8 Go au lieu de 2,4 Go (gzip recompressait pour rien les photos JPEG, pendant le service quand une mise en ligne tombe en journée). Repli automatique sur gzip 1 si le pg_dump du conteneur ne connaît pas zstd. Restauration inchangée (pg_restore du même conteneur). Copie hors serveur non modifiée.
+- Photos d'étiquettes (traçabilité) : 1,5 Mo au plus côté serveur au lieu de 5 Mo (`MAX_PHOTO_BYTES`, `haccp-trace.ts`) ; l'application les réduit déjà à 1 200 px (130 à 450 Ko). Une photo non réduite pesait 10 fois plus pendant ses 6 mois de conservation. Test dans `tests/integration/haccp-trace.test.ts`. ADR-324. Sans migration.
+## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison
+
+### Corrigé (Jonas, 18/12 : page « Profil » Instagram vide)
+- Quand le compte Instagram professionnel est rattaché à la page Facebook **après** la liaison Meta, ALTAIR le retrouve seul (nouvelle recherche au plus toutes les 5 minutes, à l'affichage du Profil ou à la publication), sans « Relier de nouveau ». Audit `social.meta_instagram_found`.
+- La page Instagram › Profil n'est plus blanche quand aucun compte Instagram n'est rattaché : elle explique où le rattacher dans Facebook.
+
+## [0.574.0] — 18/12/2026 — Finance : importer un relevé depuis la Trésorerie
+
+### Ajouté (Jonas, 15/12 et 18/12 : « si j'ai pas accès Pennylane avoir l'option importer les relevés bancaires »)
+- **Finance › Trésorerie** : pour un établissement sans Pennylane connecté, bouton « Importer un relevé » à côté de « Connecter Pennylane » (vers `/banque/import`, réservé à `bank.manage`). Le solde se calcule alors sur les relevés importés, comme avant. Avec Pennylane connecté, le bouton n'apparaît pas.
+- Aucune migration.
+
+## [0.573.2] — 18/12/2026 — Correctif : groupes du Club « à valider » et scanner de carte de fidélité
+
+### Corrigé (signalé par Jonas le 18/12)
+- **Marketing › Groupes** : une fiche validée (« OK ») sur le site du Club restait comptée « à valider sous 48 h » dans ALTAIR. L'indicateur n'était pas suivi d'une lecture à l'autre : sans autre changement, la nouvelle lecture ne le mettait pas à jour. Il suit maintenant toujours la dernière lecture (sans ligne d'historique). Les fiches déjà en base se corrigent à la lecture suivante (15 minutes).
+- **Fidélité › Scanner une carte** (avancé du lot 4 Marketing, MK-09 ; Jonas, 18/12 : « je suis sur l'application MARKETING mais j'ai pas pour scanner ») : bouton « Scanner une carte » dans « Tamponner une carte » (Clients › Fidélité), qui lit le QR de la carte du client avec l'appareil photo du téléphone ou de la tablette et remplit son numéro. Le lecteur de QR des tablettes passe dans `src/components/scan/qr-scanner.tsx`. L'application MARKETING permet aussi les pages `/carte` (carte du client ouverte au comptoir).
+- Aucune migration.
+
+## [0.573.1] — 18/12/2026 — Mes notifications : enregistrement visible
+
+### Corrigé (retour de Jonas)
+- **Réglages › Mon compte › Mes notifications** : il n'y avait pas de bouton d'enregistrement, et rien ne montrait que le choix était gardé. Chaque case est toujours enregistrée tout de suite, mais affiche maintenant « Enregistrement… » puis « Enregistré ». Une phrase sous le titre l'explique.
+- **Google Wallet** : un espace ou un retour à la ligne copiés avec `GOOGLE_WALLET_ISSUER_ID` décalaient la lecture du compte de service, et le serveur ignorait Google Wallet. L'ID (et le Pass Type ID Apple) est maintenant nettoyé avant l'envoi, et le journal de déploiement dit lequel des deux secrets ne va pas.
+
+## [0.573.0] — 18/12/2026 — Onglets de l'application plus rapides
+
+### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)
+- **Changement d'onglet** : l'écran « Chargement… » (logo et barre, `loading.tsx` de l'application et de l'Admin ALTAIR) est retiré. React garde un écran d'attente affiché au moins 300 ms : une page prête en 30 ms s'ouvrait donc en 330 ms. L'ancienne page reste maintenant en place jusqu'à ce que la nouvelle soit prête, et une fine barre bleue en haut de l'écran montre que le clic est pris en compte (seulement si l'ouverture dépasse 120 ms). Mesuré en local, connecté : 0,32-0,44 s par clic → 0,04-0,12 s pour la plupart des onglets.
+- **Moins de travail pour le serveur** : sans écran d'attente, chaque page affichée ne déclenche plus 10 à 20 préchargements des liens du menu (chacun recalculait l'en-tête et le menu du compte).
+- **Planning** : les 12 lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre) ; les signatures de la semaine sont lues en 2 requêtes au lieu de 2 par salarié.
+- **Ajouter, déplacer, supprimer un shift** : le planning n'est plus recalculé deux fois (l'action renvoie déjà la page à jour ; le rafraîchissement ajouté ensuite par le navigateur est retiré).
+- **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
+- **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
+- **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
+- Aucune migration. K-591, ADR-324.
+
+## [0.572.1] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
+
+### Corrigé (premier essai avec de vraies données Pennylane, 18/12/2026 ; accord permanent)
+- **Reste à payer à l'envers** : Pennylane donne le reste à payer d'une facture fournisseur en négatif. ALTAIR le prenait tel quel, la trésorerie ajoutait donc les factures à payer au lieu de les retirer (solde prévu bien au-dessus du solde en banque). Le reste prend maintenant le signe du montant (un avoir reste négatif) ; corrigé à la prochaine lecture.
+- **Trésorerie** : « Fournisseurs à payer sous 30 j » et « Clients à encaisser sous 30 j » (la page Pennylane montre tout le reste à payer, sans limite de date : les deux montants ne comptent pas la même chose).
+- **Page Pennylane** : « factures absentes d'ALTAIR » retiré (Pennylane est la source des factures, ce n'est pas un écart) ; la carte « Écarts avec ALTAIR » ne s'affiche que s'il y a un vrai désaccord.
+- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0257). La dernière lecture ne reste plus figée au jour du jeton.
+
+### Ajouté
+- **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Établissement par établissement : dans la vue « Tous », celui qui n'a pas de caisse ajoute son CA du comptable à la caisse des autres (audit Finance du 18/12) ; une vente de caisse sur la période reprend la main pour son établissement. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`, `tests/integration/books-revenue.test.ts`. Limites : K-597.
+
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
+## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
+
+### Ajouté (liste de Jonas du 18/12, lot C)
+- **Cartes de fidélité faites par ALTAIR** (`loyalty_cards`) : une carte par client et par établissement, tampons = visites du programme existant (récompense toutes les N). Inscription libre par le QR du restaurant (`/fidelite/[code]`, fiche client retrouvée par e-mail ou téléphone, sinon créée ; accord e-mail facultatif ; 5 inscriptions par connexion en 10 min ; champ piège) ; carte du client `/carte/[numéro]` avec tampons, récompense à prendre et QR.
+- **Tamponner en scannant** : le personnel connecté (droit clientèle) qui ouvre la carte voit « Ajouter un tampon » et « Remettre la récompense » ; aussi par numéro dans Clients › Fidélité, et « Créer sa carte » sur la fiche client. Pas deux tampons en moins de 2 h ; pas de tampon si la visite du jour est déjà comptée par une réservation honorée.
+- **Statistiques** (Clients › Fidélité) : cartes (dont ce mois-ci), actives sur 90 jours, revenues au moins 2 fois, tampons et récompenses du mois, cartes ajoutées à un Wallet.
+- **Apple Wallet et Google Wallet** : `.pkpass` signé (PKCS #7, `node-forge`) et lien « Ajouter à Google Wallet » (JWT RS256), carte Google mise à jour à chaque tampon. Boutons affichés seulement quand les identifiants du porteur sont dans les secrets GitHub (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`, écrits dans `.env` au déploiement).
+- Migration 0256_cartes_fidelite. K-590, ADR-323.
 
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 

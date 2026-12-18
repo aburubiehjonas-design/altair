@@ -1779,6 +1779,27 @@
       "when": 1797597184366,
       "tag": "0255_mesure_newsletter",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1797597740536,
+      "tag": "0256_cartes_fidelite",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1797603552534,
+      "tag": "0257_pennylane_relecture_auto",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1797623023019,
+      "tag": "0258_achats_livraisons_inventaire_express",
+      "breakpoints": true
     }
   ]
 }

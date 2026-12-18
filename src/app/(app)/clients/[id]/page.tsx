@@ -23,12 +23,14 @@ import {
   adjustLoyaltyAction,
   anonymizeAction,
   consentAction,
+  createCardAction,
   mergeCustomerAction,
   redeemRewardAction,
   updateCustomerAction,
 } from "../actions";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
 import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
+import { formatCode } from "@/lib/services/marketing/loyalty-cards";
 import { CustomerFields } from "../customer-fields";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
@@ -289,6 +291,24 @@ export default async function CustomerPage({
               <p className="mb-3 text-sm" data-loyalty-summary>
                 {loyaltySummary(l.state, l.program.visitsPerReward)}
               </p>
+              {l.card ? (
+                <Link
+                  href={`/carte/${l.card}`}
+                  className="mb-3 inline-block text-sm text-accent hover:underline"
+                  data-customer-card
+                >
+                  Voir sa carte de fidélité ({formatCode(l.card)})
+                </Link>
+              ) : (
+                canManage && (
+                  <ActionForm
+                    action={createCardAction}
+                    hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }}
+                    submit="Créer sa carte de fidélité"
+                    buttonClass={`${btn} mb-3 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                  />
+                )
+              )}
               {canManage && l.program.active && l.state.available > 0 && (
                 <ActionForm
                   action={redeemRewardAction}
