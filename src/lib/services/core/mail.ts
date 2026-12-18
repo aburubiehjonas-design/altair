@@ -37,7 +37,8 @@ export const nextAttempt = (attempts: number, now: Date) =>
  * demande (lien valable 1 heure), y compris en mode « log ». Jamais renvoyé depuis la page : la personne refait une demande.
  */
 export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
-export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
+// Lien de carte de fidélité (v0.571) : il ouvre la carte, effacé du journal une fois envoyé.
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien"];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
 const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
 
@@ -387,6 +388,8 @@ export interface OutgoingMail {
   text: string;
   signatureRequestId?: string | null;
   /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null;
+  /** Campagnes, client d'accord pour la mesure : adresse https du pixel d'ouverture (version HTML seulement). */
+  trackingPixel?: string | null;
   /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?:
     string | null;
 }
@@ -428,6 +431,7 @@ export async function enqueueMailId(
       signatureRequestId: mail.signatureRequestId ?? null,
       attachmentId: mail.attachmentId ?? null,
       listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null,
+      trackingPixel: mail.trackingPixel?.startsWith("https://") ? mail.trackingPixel : null,
       via: active.via ?? null,
     })
     .returning({ id: schema.emailOutbox.id });
@@ -603,6 +607,7 @@ export async function deliverOutbox(
             subject: m.subject,
             sender: viaPlat ? (org?.name ?? BRAND_NAME) : sender.senderName,
             platform: viaPlat || isPlatformOrg,
+            pixel: m.trackingPixel,
           }),
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
           attachments:

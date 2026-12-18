@@ -2354,6 +2354,8 @@ export const emailOutbox = pgTable("email_outbox", {
   attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
+  /** Campagnes, client d'accord pour la mesure (v0.570) : adresse https du pixel d'ouverture ajouté à la version HTML. */
+  trackingPixel: text("tracking_pixel"),
   /** « plateforme » : envoyé par la boîte ALTAIR en secours d'un restaurant sans Gmail relié (v0.323) ; null = boîte du restaurant. */
   via: text("via"),
   /** en_attente, envoye, echec */
@@ -3607,6 +3609,12 @@ export const customers = pgTable("customers", {
   consentSms: boolean("consent_sms").notNull().default(false),
   /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
   consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
+  /**
+   * Accord séparé (CNIL, recommandation pixels de suivi 2026) pour mesurer l'ouverture et les clics des e-mails d'information (v0.570).
+   * Sans cet accord, l'e-mail part sans pixel ni lien suivi. Retrait aussi simple que l'accord (page de désabonnement).
+   */
+  consentEmailTracking: boolean("consent_email_tracking").notNull().default(false),
+  consentTrackingAt: timestamp("consent_tracking_at", { withTimezone: true }),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
@@ -4337,9 +4345,16 @@ export const campaignRecipients = pgTable("campaign_recipients", {
   email: text("email").notNull(),
   unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
   unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  /** Mesure (v0.570), seulement si le client l'a acceptée : empreinte du jeton du pixel et des liens suivis. */
+  trackTokenHash: text("track_token_hash"),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  opens: integer("opens").notNull().default(0),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }),
+  clicks: integer("clicks").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("campaign_recipients_token_uq").on(t.unsubscribeTokenHash),
+  uniqueIndex("campaign_recipients_track_uq").on(t.trackTokenHash),
   uniqueIndex("campaign_recipients_campaign_customer_uq").on(t.campaignId, t.customerId),
   index("campaign_recipients_customer_idx").on(t.customerId),
 ]);
@@ -5945,11 +5960,14 @@ export const loyaltyPrograms = pgTable("loyalty_programs", {
   rewardLabel: text("reward_label").notNull(),
   /** Visites comptées à partir de ce jour (inclus). */
   startsOn: date("starts_on", { mode: "string" }).notNull(),
+  /** Lien public d'inscription à la carte de fidélité (QR affiché au restaurant, v0.571) ; null tant qu'il n'est pas créé. */
+  signupCode: text("signup_code"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  uniqueIndex("loyalty_programs_signup_uq").on(t.signupCode),
   index("loyalty_programs_org_idx").on(t.organizationId),
   check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
 ]);
@@ -5973,6 +5991,31 @@ export const loyaltyEvents = pgTable("loyalty_events", {
   index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
   check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
   check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visites du programme, QR à montrer au personnel,
+ * ajout dans Apple Wallet ou Google Wallet. `code` est le numéro de la carte (QR, adresse publique de la carte) : il ne
+ * montre que le prénom, l'établissement et les tampons.
+ */
+export const loyaltyCards = pgTable("loyalty_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  code: text("code").notNull(),
+  /** inscription (QR du restaurant) ou equipe (créée depuis la fiche client). */
+  source: text("source").notNull(),
+  lastStampAt: timestamp("last_stamp_at", { withTimezone: true }),
+  appleWalletAt: timestamp("apple_wallet_at", { withTimezone: true }),
+  googleWalletAt: timestamp("google_wallet_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("loyalty_cards_code_uq").on(t.code),
+  uniqueIndex("loyalty_cards_customer_uq").on(t.establishmentId, t.customerId),
+  index("loyalty_cards_customer_idx").on(t.customerId),
+  index("loyalty_cards_org_idx").on(t.organizationId, t.establishmentId),
+  check("loyalty_cards_source_ck", sql`${t.source} IN ('inscription', 'equipe')`),
 ]);
 
 /**

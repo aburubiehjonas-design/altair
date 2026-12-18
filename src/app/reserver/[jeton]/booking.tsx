@@ -163,6 +163,13 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
               <input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />
               Par WhatsApp
             </label>
+            <label className="flex items-start gap-2 text-sm" data-consent-tracking>
+              <input type="checkbox" name="consentEmailTracking" value="1" className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>
+                J&apos;accepte que le restaurant mesure si j&apos;ouvre ses e-mails et clique sur leurs liens
+                <span className="block text-xs text-muted">Facultatif, sans effet sur la réception des e-mails.</span>
+              </span>
+            </label>
           </fieldset>
           <p className="text-xs text-muted">
             Vos coordonnées servent à gérer cette réservation avec {info.restaurant}. Les nouvelles ne vous sont

@@ -125,7 +125,7 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       return;
     case "clients":
       await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
-        preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false,
+        preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false, consent_email_tracking = false,
         consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
       return;
     case "prospects":

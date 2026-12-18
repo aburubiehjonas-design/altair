@@ -14,6 +14,7 @@ import {
   MAX_SMS_LENGTH,
   RESULT_DAYS,
   SEGMENTS,
+  campaignLinks,
   campaignText,
   inSegment,
   isSegment,
@@ -92,6 +93,7 @@ async function audience(
       email: c.email,
       phone: c.phone,
       firstName: c.firstName,
+      tracking: c.consentEmailTracking,
       vip: c.vip,
       tags: c.tags,
       birthday: c.birthday,
@@ -226,19 +228,35 @@ export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = d
   });
 }
 
+export interface Results {
+  unsubscribed: number;
+  /** Destinataires d'accord pour la mesure (pixel + liens suivis). */
+  measured: number;
+  opened: number;
+  clicked: number;
+  /** Réservations prises après un clic dans l'e-mail. */
+  bookedAfterClick: number;
+  bookings: number;
+  covers: number;
+  honored: number;
+  honoredCovers: number;
+}
+
 /** Résultats : désabonnements et réservations des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
 async function results(ids: string[], dbx: DB) {
-  if (!ids.length)
-    return new Map<
-      string,
-      { unsubscribed: number; bookings: number; covers: number; honored: number; honoredCovers: number }
-    >();
+  if (!ids.length) return new Map<string, Results>();
   const cr = schema.campaignRecipients,
     r = schema.reservations,
     mc = schema.marketingCampaigns;
-  const [unsub, bookings] = await Promise.all([
+  const [unsub, bookings, viaMail] = await Promise.all([
     dbx
-      .select({ id: cr.campaignId, n: sql<number>`count(*) filter (where ${cr.unsubscribedAt} is not null)::int` })
+      .select({
+        id: cr.campaignId,
+        n: sql<number>`count(*) filter (where ${cr.unsubscribedAt} is not null)::int`,
+        measured: sql<number>`count(*) filter (where ${cr.trackTokenHash} is not null)::int`,
+        opened: sql<number>`count(*) filter (where ${cr.openedAt} is not null)::int`,
+        clicked: sql<number>`count(*) filter (where ${cr.clickedAt} is not null)::int`,
+      })
       .from(cr)
       .where(inArray(cr.campaignId, ids))
       .groupBy(cr.campaignId),
@@ -263,19 +281,38 @@ async function results(ids: string[], dbx: DB) {
       )
       .where(inArray(cr.campaignId, ids))
       .groupBy(cr.campaignId),
+    // Réservations « grâce au mail » : prises par un destinataire après avoir cliqué un lien de l'e-mail (fenêtre de 30 jours).
+    dbx
+      .select({ id: cr.campaignId, n: sql<number>`count(distinct ${r.id})::int` })
+      .from(cr)
+      .innerJoin(mc, eq(mc.id, cr.campaignId))
+      .innerJoin(
+        r,
+        and(
+          eq(r.customerId, cr.customerId),
+          eq(r.establishmentId, mc.establishmentId),
+          sql`${r.createdAt} >= ${cr.clickedAt}`,
+          sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`,
+        ),
+      )
+      .where(and(inArray(cr.campaignId, ids), sql`${cr.clickedAt} is not null`))
+      .groupBy(cr.campaignId),
   ]);
-  const m = new Map<
-    string,
-    { unsubscribed: number; bookings: number; covers: number; honored: number; honoredCovers: number }
-  >();
-  for (const id of ids)
+  const m = new Map<string, Results>();
+  for (const id of ids) {
+    const u = unsub.find((x) => x.id === id);
     m.set(id, {
-      unsubscribed: unsub.find((u) => u.id === id)?.n ?? 0,
+      unsubscribed: u?.n ?? 0,
+      measured: u?.measured ?? 0,
+      opened: u?.opened ?? 0,
+      clicked: u?.clicked ?? 0,
+      bookedAfterClick: viaMail.find((x) => x.id === id)?.n ?? 0,
       bookings: 0,
       covers: 0,
       honored: 0,
       honoredCovers: 0,
     });
+  }
   for (const b of bookings)
     Object.assign(m.get(b.id)!, {
       bookings: b.n,
@@ -411,12 +448,15 @@ export async function sendCampaign(
     if (!claimed.length) throw new CampaignError("Campagne déjà envoyée.");
     for (const p of list) {
       const token = randomBytes(24).toString("base64url");
+      // Mesure seulement pour les clients qui l'ont acceptée (accord séparé, CNIL) : pixel + liens suivis.
+      const track = p.tracking ? randomBytes(24).toString("base64url") : null;
       await tx.insert(cr).values({
         organizationId: ctx.organizationId,
         campaignId: id,
         customerId: p.id,
         email: p.email,
         unsubscribeTokenHash: hashToken(token),
+        trackTokenHash: track ? hashToken(track) : null,
       });
       await enqueueMail(
         tx,
@@ -428,8 +468,10 @@ export async function sendCampaign(
           text: campaignText(c.body, p.firstName, {
             establishment: est?.name ?? "",
             unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}`,
+            trackLink: track ? (i) => `${cfg.appUrl}/api/campagne/lien/${track}/${i}` : undefined,
           }),
           listUnsubscribe: `${cfg.appUrl}/api/desabonnement?jeton=${encodeURIComponent(token)}`,
+          trackingPixel: track ? `${cfg.appUrl}/api/campagne/ouverture/${track}` : null,
         },
         cfg,
       );
@@ -440,7 +482,7 @@ export async function sendCampaign(
       action: "campaign.send",
       entityType: "campaign",
       entityId: id,
-      after: { recipients: list.length, segment: c.segment },
+      after: { recipients: list.length, segment: c.segment, measured: list.filter((p) => p.tracking).length },
     });
   });
   return { recipients: list.length };
@@ -451,13 +493,18 @@ export async function unsubscribeInfo(token: string, dbx: DB = defaultDb) {
   if (!token || token.length > 100) return null;
   const cr = schema.campaignRecipients;
   const [row] = await dbx
-    .select({ done: cr.unsubscribedAt, establishment: schema.establishments.name })
+    .select({
+      done: cr.unsubscribedAt,
+      establishment: schema.establishments.name,
+      measured: sql<boolean>`${cr.trackTokenHash} is not null and coalesce(${schema.customers.consentEmailTracking}, false)`,
+    })
     .from(cr)
     .innerJoin(schema.marketingCampaigns, eq(schema.marketingCampaigns.id, cr.campaignId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.marketingCampaigns.establishmentId))
+    .leftJoin(schema.customers, eq(schema.customers.id, cr.customerId))
     .where(eq(cr.unsubscribeTokenHash, hashToken(token)))
     .limit(1);
-  return row ? { establishment: row.establishment, done: !!row.done } : null;
+  return row ? { establishment: row.establishment, done: !!row.done, measured: !!row.measured } : null;
 }
 
 /** Retire l'accord e-mail de la fiche client (et de toute fiche à la même adresse dans l'organisation). */
@@ -477,7 +524,14 @@ export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB
       .where(eq(cr.id, row.id));
     await tx
       .update(schema.customers)
-      .set({ consentEmail: false, consentAt: now, consentSource: "desabonnement", updatedAt: now })
+      .set({
+        consentEmail: false,
+        consentEmailTracking: false,
+        consentTrackingAt: now,
+        consentAt: now,
+        consentSource: "desabonnement",
+        updatedAt: now,
+      })
       .where(
         and(
           eq(schema.customers.organizationId, row.organizationId),
@@ -496,6 +550,90 @@ export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB
       });
   });
   return true;
+}
+
+/**
+ * Retrait de la seule mesure (ouvertures et clics), aussi simple que l'accord : le client continue de recevoir les nouvelles,
+ * sans pixel ni lien suivi. Vaut pour toute fiche à la même adresse dans l'organisation.
+ */
+export async function stopTracking(token: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<boolean> {
+  if (!token || token.length > 100) return false;
+  const cr = schema.campaignRecipients;
+  const [row] = await dbx
+    .select()
+    .from(cr)
+    .where(eq(cr.unsubscribeTokenHash, hashToken(token)))
+    .limit(1);
+  if (!row) return false;
+  await dbx.transaction(async (tx) => {
+    const changed = await tx
+      .update(schema.customers)
+      .set({ consentEmailTracking: false, consentTrackingAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(schema.customers.organizationId, row.organizationId),
+          sql`lower(${schema.customers.email}) = ${row.email}`,
+          eq(schema.customers.consentEmailTracking, true),
+        ),
+      )
+      .returning({ id: schema.customers.id });
+    if (changed.length)
+      await writeAudit(tx, {
+        organizationId: row.organizationId,
+        userId: null,
+        action: "campaign.tracking_off",
+        entityType: "customer",
+        entityId: row.customerId,
+        after: { campaignId: row.campaignId },
+      });
+  });
+  return true;
+}
+
+/** Le client d'un envoi a-t-il toujours accepté la mesure ? (un retrait arrête tout enregistrement, même d'anciens e-mails) */
+const stillMeasured = (cr: typeof schema.campaignRecipients) =>
+  sql`exists (select 1 from ${schema.customers} cu where cu.id = ${cr.customerId} and cu.consent_email_tracking)`;
+
+/** Pixel d'ouverture : première ouverture datée, nombre d'ouvertures. Rien n'est noté sans accord en cours. */
+export async function recordOpen(trackToken: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<void> {
+  if (!trackToken || trackToken.length > 100) return;
+  const cr = schema.campaignRecipients;
+  await dbx
+    .update(cr)
+    .set({ openedAt: sql`coalesce(${cr.openedAt}, ${now})`, opens: sql`${cr.opens} + 1` })
+    .where(and(eq(cr.trackTokenHash, hashToken(trackToken)), stillMeasured(cr)));
+}
+
+/**
+ * Lien suivi n° index : renvoie l'adresse du lien d'origine de la campagne (jamais une adresse venue de la requête),
+ * et note le clic (un clic vaut aussi ouverture) si le client a toujours accepté la mesure. Jeton inconnu : null.
+ */
+export async function recordClick(
+  trackToken: string,
+  index: number,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  if (!trackToken || trackToken.length > 100 || !Number.isInteger(index) || index < 0 || index > 200) return null;
+  const cr = schema.campaignRecipients;
+  const [row] = await dbx
+    .select({ id: cr.id, body: schema.marketingCampaigns.body })
+    .from(cr)
+    .innerJoin(schema.marketingCampaigns, eq(schema.marketingCampaigns.id, cr.campaignId))
+    .where(eq(cr.trackTokenHash, hashToken(trackToken)))
+    .limit(1);
+  if (!row) return null;
+  const url = campaignLinks(personalize(row.body, null).trim())[index];
+  if (!url) return null;
+  await dbx
+    .update(cr)
+    .set({
+      clickedAt: sql`coalesce(${cr.clickedAt}, ${now})`,
+      clicks: sql`${cr.clicks} + 1`,
+      openedAt: sql`coalesce(${cr.openedAt}, ${now})`,
+    })
+    .where(and(eq(cr.id, row.id), stillMeasured(cr)));
+  return url;
 }
 
 /**

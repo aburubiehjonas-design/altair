@@ -21,7 +21,7 @@ import {
 } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { createOrder, saveOrderDraft, OrderError } from "@/lib/services/purchasing/orders";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -90,6 +90,8 @@ export async function orderPlan(
   establishmentId: string,
   now = new Date(),
   dbx: DB = defaultDb,
+  /** Niveaux de stock déjà lus par l'appelant pour le même jour (Commander, v0.572) : évite de tout relire une seconde fois. */
+  pre?: { levels?: StockRow[] },
 ): Promise<{
   today: string;
   time: string;
@@ -112,7 +114,7 @@ export async function orderPlan(
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)))
       .orderBy(asc(sql`lower(${schema.suppliers.name})`)),
-    stockLevels(ctx, establishmentId, { asOf: today }, dbx),
+    pre?.levels ?? stockLevels(ctx, establishmentId, { asOf: today }, dbx),
     dbx
       .select({ date: sql<string>`${S.businessDate}::text`, amountHt: sql<string>`sum(${S.amountHt})::text` })
       .from(S)

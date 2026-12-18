@@ -16,6 +16,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
 GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""; DPAE_SIRET=""; DPAE_NOM=""; DPAE_PRENOM=""; DPAE_MDP=""; DPAE_MODE=""
+AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -40,6 +41,14 @@ if [ ! -t 0 ]; then
   DPAE_PRENOM=$(printf '%s\n' "$STDIN_DATA" | sed -n 19p)
   DPAE_MDP=$(printf '%s\n' "$STDIN_DATA" | sed -n 20p)
   DPAE_MODE=$(printf '%s\n' "$STDIN_DATA" | sed -n 21p)
+  # Cartes de fidélité dans les Wallet (v0.571, facultatives) : Apple (lignes 22 à 26) puis Google (27 et 28).
+  AW_PASS=$(printf '%s\n' "$STDIN_DATA" | sed -n 22p)
+  AW_TEAM=$(printf '%s\n' "$STDIN_DATA" | sed -n 23p)
+  AW_P12=$(printf '%s\n' "$STDIN_DATA" | sed -n 24p)
+  AW_PWD=$(printf '%s\n' "$STDIN_DATA" | sed -n 25p)
+  AW_WWDR=$(printf '%s\n' "$STDIN_DATA" | sed -n 26p)
+  GW_ISSUER=$(printf '%s\n' "$STDIN_DATA" | sed -n 27p)
+  GW_SA=$(printf '%s\n' "$STDIN_DATA" | sed -n 28p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -78,11 +87,14 @@ elif [ -n "$META_ID$META_SECRET" ]; then
 fi
 unset META_ID META_SECRET
 # Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
-# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ».
+# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ». Backblaze B2 : région lue dans l'adresse.
 if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \
   && [[ "$OFF_KEY" =~ ^[A-Za-z0-9]{16,128}$ ]] && [[ "$OFF_SECRET" =~ ^[A-Za-z0-9/+=_-]{16,128}$ ]]; then
   if [[ "$OFF_END" == *.r2.cloudflarestorage.com ]]; then set_var BACKUP_REMOTE_TYPE Cloudflare; set_var BACKUP_REMOTE_REGION auto
-  else set_var BACKUP_REMOTE_TYPE Other; fi
+  elif [[ "$OFF_END" =~ ^https://s3\.([a-z0-9-]+)\.backblazeb2\.com$ ]]; then
+    # Backblaze B2 (Jonas 18/12/2026, sans moyen de paiement) : la signature S3 doit porter la région de l'adresse.
+    set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION "${BASH_REMATCH[1]}"
+  else set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION ""; fi
   set_var BACKUP_REMOTE_ENDPOINT "$OFF_END"; set_var BACKUP_REMOTE_BUCKET "$OFF_BUCKET"
   set_var BACKUP_REMOTE_ACCESS_KEY "$OFF_KEY"; set_var BACKUP_REMOTE_SECRET_KEY "$OFF_SECRET"
   echo "Copie hors serveur : réglages à jour dans .env"
@@ -114,6 +126,16 @@ elif [ -n "$DPAE_SIRET$DPAE_NOM$DPAE_PRENOM$DPAE_MDP" ]; then
   echo "DPAE URSSAF : identifiants ignorés (forme inattendue)" >&2
 fi
 unset DPAE_SIRET DPAE_NOM DPAE_PRENOM DPAE_MDP DPAE_MODE
+# Cartes de fidélité Apple Wallet et Google Wallet (v0.571) : même règle, valeurs longues en base64 vérifiées sans regex bornée.
+if [[ "$AW_PASS" =~ ^pass\.[A-Za-z0-9.-]{3,100}$ ]] && [[ "$AW_TEAM" =~ ^[A-Z0-9]{10}$ ]] && b64_ok "$AW_P12" 500 20000 && b64_ok "$AW_WWDR" 500 10000 \
+  && { [ -z "$AW_PWD" ] || b64_ok "$AW_PWD" 2 400; }; then
+  set_var APPLE_WALLET_PASS_TYPE_ID "$AW_PASS"; set_var APPLE_WALLET_TEAM_ID "$AW_TEAM"; set_var APPLE_WALLET_P12 "$AW_P12"
+  set_var APPLE_WALLET_P12_PASSWORD "$AW_PWD"; set_var APPLE_WALLET_WWDR "$AW_WWDR"; echo "Apple Wallet : certificat à jour dans .env"
+elif [ -n "$AW_PASS$AW_P12$AW_WWDR" ]; then echo "Apple Wallet : identifiants ignorés (forme inattendue)" >&2; fi
+if [[ "$GW_ISSUER" =~ ^[0-9]{10,25}$ ]] && b64_ok "$GW_SA" 500 12000; then
+  set_var GOOGLE_WALLET_ISSUER_ID "$GW_ISSUER"; set_var GOOGLE_WALLET_SERVICE_ACCOUNT "$GW_SA"; echo "Google Wallet : émetteur à jour dans .env"
+elif [ -n "$GW_ISSUER$GW_SA" ]; then echo "Google Wallet : identifiants ignorés (forme inattendue)" >&2; fi
+unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
 # Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans
