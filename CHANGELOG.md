@@ -7,6 +7,28 @@
 - Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
 - Aucune migration. ADR-319 complété.
 
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
+## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
+
+### Ajouté (liste de Jonas du 18/12, lot C)
+- **Cartes de fidélité faites par ALTAIR** (`loyalty_cards`) : une carte par client et par établissement, tampons = visites du programme existant (récompense toutes les N). Inscription libre par le QR du restaurant (`/fidelite/[code]`, fiche client retrouvée par e-mail ou téléphone, sinon créée ; accord e-mail facultatif ; 5 inscriptions par connexion en 10 min ; champ piège) ; carte du client `/carte/[numéro]` avec tampons, récompense à prendre et QR.
+- **Tamponner en scannant** : le personnel connecté (droit clientèle) qui ouvre la carte voit « Ajouter un tampon » et « Remettre la récompense » ; aussi par numéro dans Clients › Fidélité, et « Créer sa carte » sur la fiche client. Pas deux tampons en moins de 2 h ; pas de tampon si la visite du jour est déjà comptée par une réservation honorée.
+- **Statistiques** (Clients › Fidélité) : cartes (dont ce mois-ci), actives sur 90 jours, revenues au moins 2 fois, tampons et récompenses du mois, cartes ajoutées à un Wallet.
+- **Apple Wallet et Google Wallet** : `.pkpass` signé (PKCS #7, `node-forge`) et lien « Ajouter à Google Wallet » (JWT RS256), carte Google mise à jour à chaque tampon. Boutons affichés seulement quand les identifiants du porteur sont dans les secrets GitHub (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`, écrits dans `.env` au déploiement).
+- Migration 0256_cartes_fidelite. K-590, ADR-323.
+
+## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
+
+### Ajouté (liste de Jonas du 18/12, lot B)
+- **Résultats de chaque newsletter** : destinataires mesurés, ouvertures, clics, réservations prises après un clic dans l'e-mail (fenêtre de 30 jours), en plus des réservations des destinataires et des désabonnements ; résumé dans la liste des campagnes.
+- **Accord séparé pour la mesure** (recommandation CNIL sur les pixels de suivi, délibération 2026-042 du 12/03/2026) : `customers.consent_email_tracking` (+ date), case facultative non cochée sur la réservation en ligne et sur la fiche client, seulement avec l'accord e-mail. Sans cet accord : e-mail sans pixel ni lien suivi. Avec : pixel d'ouverture (`/api/campagne/ouverture/[jeton]`) et liens suivis (`/api/campagne/lien/[jeton]/[n]`, renvoi vers le n-ième lien du message d'origine, jamais une adresse de la requête), mention en pied d'e-mail.
+- **Retrait aussi simple que l'accord** : la page de désabonnement propose « Garder les e-mails, sans mesure » ; un désabonnement retire aussi la mesure ; plus rien n'est noté après un retrait, même pour d'anciens e-mails. Page Confidentialité complétée. Export clients : colonne « Mesure des ouvertures ».
+- Migration 0255_mesure_newsletter. K-589, ADR-322.
+
 ## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
 
 ### Changé (liste de Jonas du 18/12)

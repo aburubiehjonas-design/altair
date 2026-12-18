@@ -25,6 +25,47 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.571.0",
+    date: "2026-12-18",
+    title: "Cartes de fidélité",
+    highlights: [
+      {
+        text: "Vos clients s'inscrivent en scannant un QR au comptoir et gardent leur carte de fidélité sur leur téléphone.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Un tampon en scannant leur carte, la récompense au bout de N tampons, et les chiffres du programme.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.570.0",
+    date: "2026-12-18",
+    title: "Newsletter : ouvertures, clics et réservations",
+    highlights: [
+      {
+        text: "Chaque newsletter montre combien de clients l'ont ouverte, ont cliqué et ont réservé après un clic.",
+        href: "/marketing",
+      },
+      {
+        text: "Aux normes CNIL : la mesure ne se fait que chez les clients qui l'acceptent par une case à part, et s'arrête en un clic.",
+        href: "/clients",
+      },
+    ],
+  },
+  {
     version: "0.569.0",
     date: "2026-12-18",
     title: "Marketing et Réglages simplifiés",

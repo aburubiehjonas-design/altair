@@ -2,14 +2,17 @@
 import { useEffect, useState, useTransition } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert, Button } from "@/components/ui/primitives";
-import { unsubscribeAction, unsubscribeInfoAction } from "./actions";
+import { stopTrackingAction, unsubscribeAction, unsubscribeInfoAction } from "./actions";
 
 /** Désabonnement en un clic : le jeton reste dans l'ancre de l'URL (jamais envoyé dans l'adresse au serveur). */
 export function UnsubscribeView() {
   const token = useUrlToken();
-  const [loaded, setInfo] = useState<{ establishment: string; done: boolean } | null | undefined>(undefined);
+  const [loaded, setInfo] = useState<{ establishment: string; done: boolean; measured: boolean } | null | undefined>(
+    undefined,
+  );
   const info = token === null ? null : loaded;
   const [done, setDone] = useState(false);
+  const [untracked, setUntracked] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   useEffect(() => {
@@ -45,6 +48,12 @@ export function UnsubscribeView() {
         Vous ne recevrez plus nos nouvelles par e-mail. Les e-mails liés à vos réservations (confirmation) ne sont pas
         concernés.
       </p>
+      {info.measured && (
+        <p className="text-sm text-muted">
+          Vous aviez accepté que nous mesurions l&apos;ouverture de nos e-mails et les clics. Vous pouvez arrêter
+          seulement cette mesure.
+        </p>
+      )}
       {failed && <Alert tone="danger" title="Erreur technique : réessayez dans un instant." />}
       <Button
         type="button"
@@ -60,6 +69,27 @@ export function UnsubscribeView() {
       >
         {pending ? "…" : "Me désabonner"}
       </Button>
+      {info.measured && !untracked && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-11 w-full"
+          disabled={pending}
+          data-stop-tracking
+          onClick={() =>
+            start(async () => {
+              const ok = await stopTrackingAction(token);
+              setUntracked(ok);
+              setFailed(!ok);
+            })
+          }
+        >
+          {pending ? "…" : "Garder les e-mails, sans mesure"}
+        </Button>
+      )}
+      {untracked && (
+        <Alert tone="success" title="C'est fait : nous ne mesurons plus l'ouverture ni les clics de vos e-mails." />
+      )}
     </section>
   );
 }
