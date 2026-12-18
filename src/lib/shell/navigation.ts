@@ -22,6 +22,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   intelligence: ["ai.use"],
   finance: ["finance.view"],
   "mon-argent": ["finance.view"],
+  "charges-fixes": ["finance.view"],
   benefice: ["finance.view"],
   "factures-pennylane": ["finance.view"],
   "a-payer": ["finance.view"],

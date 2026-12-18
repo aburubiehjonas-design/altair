@@ -1,5 +1,6 @@
 # Feuille de route
 
+**18/12/2026 (v0.569)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
 **17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
 **17/12/2026 (v0.548)** : Audit complet lot 5 sur 7, Marketing et site : publications à partir d'une photo, droits RGPD sur la réservation, attente de l'accord de Meta affichée, site et captures sans fonctions retirées.
