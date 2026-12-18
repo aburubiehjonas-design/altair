@@ -36,6 +36,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.580.0",
+    date: "2026-12-18",
+    title: "Administration ALTAIR plus discrète",
+    highlights: [
+      {
+        text: "L'équipe ALTAIR ne voit plus aucun texte de votre compte (avis, e-mails, notes) dans ses outils techniques, ni le nom de vos salariés : seulement des chiffres et des rôles.",
+      },
+    ],
+  },
+  {
     version: "0.578.0",
     date: "2026-12-18",
     title: "DPAE : chaque société relie son espace urssaf.fr",

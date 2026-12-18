@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, History, LogIn, Mail, Pencil, Phone, Trash2, X } from "lucide-react";
@@ -28,8 +27,9 @@ import { dateFr, dateTimeFr, iconButton } from "../tabs";
 import { pluriel } from "@/lib/format/pluriel";
 import { listEstablishmentGroups } from "@/lib/services/account/establishment-groups";
 import { addEstablishmentToGroupAction, removeEstablishmentFromGroupAction } from "../groupes/actions";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Client · Administration ALTAIR" };
+export const generateMetadata = platformMetadata("Client · Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
 /** Fiche d'un client : actions (se connecter, suspendre, supprimer), établissements et comptes. */
