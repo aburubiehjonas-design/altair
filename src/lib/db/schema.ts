@@ -1478,6 +1478,7 @@ export const expressCounts = pgTable("express_counts", {
 }, (t) => [
   index("express_counts_est_idx").on(t.establishmentId, t.countDate),
   index("express_counts_org_idx").on(t.organizationId),
+  index("express_counts_created_by_idx").on(t.createdBy),
 ]);
 
 /** Budget d'achat de la semaine par poste et par établissement (v0.401), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
