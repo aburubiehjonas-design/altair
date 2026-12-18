@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.573.2] — 18/12/2026 — Correctif : groupes du Club « à valider » et scanner de carte de fidélité
+
+### Corrigé (signalé par Jonas le 18/12)
+- **Marketing › Groupes** : une fiche validée (« OK ») sur le site du Club restait comptée « à valider sous 48 h » dans ALTAIR. L'indicateur n'était pas suivi d'une lecture à l'autre : sans autre changement, la nouvelle lecture ne le mettait pas à jour. Il suit maintenant toujours la dernière lecture (sans ligne d'historique). Les fiches déjà en base se corrigent à la lecture suivante (15 minutes).
+- **Fidélité › Scanner une carte** (avancé du lot 4 Marketing, MK-09 ; Jonas, 18/12 : « je suis sur l'application MARKETING mais j'ai pas pour scanner ») : bouton « Scanner une carte » dans « Tamponner une carte » (Clients › Fidélité), qui lit le QR de la carte du client avec l'appareil photo du téléphone ou de la tablette et remplit son numéro. Le lecteur de QR des tablettes passe dans `src/components/scan/qr-scanner.tsx`. L'application MARKETING permet aussi les pages `/carte` (carte du client ouverte au comptoir).
+- Aucune migration.
+
 ## [0.573.1] — 18/12/2026 — Mes notifications : enregistrement visible
 
 ### Corrigé (retour de Jonas)
