@@ -136,7 +136,7 @@ export async function accountingView(
   // Estimations ALTAIR des mêmes établissements, mêmes dates : seulement ceux reliés à Pennylane (audit Finance F-09).
   let compare: AccountingCompare[] = [];
   if (sig) {
-    const r = await getOperatingResult(ctx, linked, period, dbx);
+    const r = await getOperatingResult(ctx, linked, period, dbx, { withBooks: false });
     const val = (f: Figure) => f.value;
     const payroll = r.chargesByCategory.find((c) => c.category === "payroll")?.amountHt ?? null;
     const row = (key: string, label: string, accountant: string, altair: string | null): AccountingCompare => ({

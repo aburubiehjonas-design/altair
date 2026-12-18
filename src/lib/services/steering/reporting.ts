@@ -144,10 +144,13 @@ export async function getOperatingResult(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
+  opts: { withBooks?: boolean } = {},
 ) {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend pas le CA du comptable (sinon elle se comparerait à lui-même).
+  const inputs = opts.withBooks === false ? { ...loaded, books: [] } : loaded;
   return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
 }
 
