@@ -8,6 +8,11 @@
 
 ### Retiré (Jonas, 18/12 : « jamais leurs noms aux sociétés »)
 - Site public : pages « Alternative gratuite à … » (5 pages), comparateur de prix, calculateur d'économies, bloc « Pourquoi continuer à payer autant de logiciels ? » de l'accueil et bloc « logiciels comparables » des pages modules. Fichiers `competitors.ts`, `alternatives.ts`, `savings.ts` supprimés (`formatEuros` déplacé dans `src/lib/site/format.ts`). Anciennes adresses redirigées (301) vers `/decouvrir`. Menu « Comparer » renommé « Essayer ». Un test interdit les noms d'éditeurs concurrents dans le site public.
+
+### Ajouté (audit juridique du 18/12)
+- **RH › Affichage obligatoire** : nouvelle fiche « Pointeuse : information des salariés » (signature, photo au hasard si activée, position seulement au pointage, 31 jours, droits CNIL ; sources CNIL ; CSE à consulter).
+- **Générer un document** (fiche salarié) : « Modèle à vérifier avant signature ».
+- `docs/juridique/` : registre des traitements d'AJM (RGPD art. 30) et procédure en cas de fuite de données (art. 33-34).
 - Aucune migration. `LEGAL_VERSION` inchangé ici (passé au 18/12 par la v0.585).
 
 ## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison

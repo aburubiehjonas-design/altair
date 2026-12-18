@@ -517,6 +517,11 @@ export async function DocumentsTab({
 
       {sp.fenetre === "generer" && canManage && (
         <Modal title="Générer un document" closeHref={base} wide>
+          {/* Audit juridique J-03 (v0.605) : ALTAIR fournit des modèles, le restaurant reste seul responsable de ses contrats. */}
+          <p className="mb-3 text-xs text-muted" data-modele-a-verifier>
+            Modèle à vérifier avant signature : ALTAIR ne donne pas de conseil juridique, faites-le relire par votre
+            conseil en cas de doute.
+          </p>
           {models.length ? (
             <GenerateDocumentForm
               employeeId={e.id}

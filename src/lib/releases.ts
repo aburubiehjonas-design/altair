@@ -26,6 +26,10 @@ export const RELEASES = [
         href: "/cgu",
       },
       { text: "Le site public ne cite plus aucun autre logiciel : il présente seulement ALTAIR." },
+      {
+        text: "Nouvelle affiche « Pointeuse : information des salariés », prête à remplir et à imprimer.",
+        href: "/rh/affichages",
+      },
     ],
   },
   {

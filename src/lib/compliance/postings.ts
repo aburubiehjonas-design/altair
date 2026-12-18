@@ -309,6 +309,40 @@ export const POSTINGS: PostingModel[] = [
     legal: { level: "obligatoire", medium: "affichage", refs: [ct("R4121-4", "LEGIARTI000045386451"), SP] },
   },
   {
+    // Audit juridique J-08 (v0.605) : information des salariés avant la pointeuse ALTAIR (RGPD art. 13, Code du travail
+    // L1222-4). Le restaurant est responsable du traitement ; ALTAIR fournit le modèle.
+    code: "pointeuse",
+    audience: "salaries",
+    title: "Pointeuse : information des salariés",
+    body: [
+      "Les heures d'arrivée et de départ sont enregistrées avec ALTAIR pour gérer le temps de travail et préparer la paie.",
+      "Responsable : {responsable}. Contact pour vos données : {contact}.",
+      "Au pointage : une signature ; une photo au hasard, si l'établissement l'a activée ; sur téléphone, la position est lue seulement au moment du pointage, pour vérifier la présence sur place (seule la distance est gardée).",
+      "Les photos et signatures sont effacées après 31 jours ; les heures sont gardées le temps imposé par la loi.",
+      "Vous pouvez accéder à vos données, les faire corriger et vous plaindre auprès de la CNIL (cnil.fr).",
+    ],
+    fields: [
+      { key: "responsable", label: "Employeur responsable", prefill: "establishment_name" },
+      { key: "contact", label: "Contact pour les données" },
+    ],
+    legal: {
+      level: "situation",
+      medium: "tout_moyen",
+      refs: [
+        {
+          label: "CNIL, accès aux locaux et contrôle des horaires",
+          url: "https://www.cnil.fr/fr/acces-locaux-controle-des-horaires-au-travail",
+        },
+        {
+          label: "CNIL, badgeuses photo : mise en demeure (collecte excessive)",
+          url: "https://www.cnil.fr/fr/badgeuses-photo-mise-en-demeure-de-plusieurs-employeurs-pour-collecte-excessive-de-donnees",
+        },
+      ],
+      check:
+        "S'il y a un CSE, il doit être consulté avant la mise en place. Photo : à n'activer que si elle est justifiée.",
+    },
+  },
+  {
     code: "fumer_salaries",
     audience: "salaries",
     title: "Interdiction de fumer et de vapoter",
