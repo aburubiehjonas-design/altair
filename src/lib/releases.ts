@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.581.0",
+    date: "2026-12-18",
+    title: "Fiches clients plus sûres",
+    highlights: [
+      {
+        text: "Quelqu'un qui réserve avec le téléphone d'un de vos clients n'écrit plus rien sur sa fiche : une fiche à part est créée.",
+        href: "/clients",
+      },
+      {
+        text: "La fiche client garde la date et l'origine de chaque accord (e-mail, SMS, WhatsApp).",
+        href: "/clients",
+      },
+      {
+        text: "Une carte de fidélité scannée deux fois d'affilée ne compte qu'un tampon, et vos habitués ne sont plus effacés au bout de 3 ans.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
     version: "0.571.0",
     date: "2026-12-18",
     title: "Cartes de fidélité",

@@ -3617,6 +3617,16 @@ export const customers = pgTable("customers", {
   consentTrackingAt: timestamp("consent_tracking_at", { withTimezone: true }),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  /**
+   * Preuve de l'accord canal par canal (RGPD art. 7.1, audit Marketing MK-16) : date et origine du dernier changement de
+   * chaque accord. `consentAt` / `consentSource` restent le dernier changement, tous canaux confondus.
+   */
+  consentEmailAt: timestamp("consent_email_at", { withTimezone: true }),
+  consentEmailSource: text("consent_email_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentSmsAt: timestamp("consent_sms_at", { withTimezone: true }),
+  consentSmsSource: text("consent_sms_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentWhatsappAt: timestamp("consent_whatsapp_at", { withTimezone: true }),
+  consentWhatsappSource: text("consent_whatsapp_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
   anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -3626,6 +3636,9 @@ export const customers = pgTable("customers", {
   index("customers_phone_idx").on(t.organizationId, t.phone),
   index("customers_email_idx").on(t.organizationId, t.email),
   check("customers_consent_source_ck", sql`${t.consentSource} IS NULL OR ${t.consentSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_email_source_ck", sql`${t.consentEmailSource} IS NULL OR ${t.consentEmailSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_sms_source_ck", sql`${t.consentSmsSource} IS NULL OR ${t.consentSmsSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_whatsapp_source_ck", sql`${t.consentWhatsappSource} IS NULL OR ${t.consentWhatsappSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
 ]);
 
 /**

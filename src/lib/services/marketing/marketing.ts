@@ -528,6 +528,8 @@ export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB
         consentEmail: false,
         consentEmailTracking: false,
         consentTrackingAt: now,
+        consentEmailAt: now,
+        consentEmailSource: "desabonnement",
         consentAt: now,
         consentSource: "desabonnement",
         updatedAt: now,

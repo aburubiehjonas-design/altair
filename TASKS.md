@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Marketing lot 1 (v0.581) : MK-02, 07, 16, 25, 26 (MK-01 fait par la discussion « Simplifier Marketing »). Lots 2 à 4 : v0.582 à v0.584.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).
 - [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).
