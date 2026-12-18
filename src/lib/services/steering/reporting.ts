@@ -28,6 +28,8 @@ import {
   type DataStatus,
   type InventorySnapshot,
   type Period,
+  type SaleInput,
+  BOOKS_BATCH,
   type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
@@ -142,10 +144,13 @@ export async function getOperatingResult(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
+  opts: { withBooks?: boolean } = {},
 ) {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend pas le CA du comptable (sinon elle se comparerait à lui-même).
+  const inputs = opts.withBooks === false ? { ...loaded, books: [] } : loaded;
   return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
 }
 
@@ -177,6 +182,7 @@ export async function loadOperatingInputs(
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
+  const books = await booksRevenueInputs(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] =
     await Promise.all([
       getOrganization(ctx, dbx),
@@ -226,7 +232,70 @@ export async function loadOperatingInputs(
     pennylane,
     feeRules: feeRules as FeeRule[],
     assets,
+    books,
   };
+}
+
+/**
+ * Chiffre d'affaires du comptable par mois (comptes 70 lus dans Pennylane à chaque lecture) pour chaque établissement relié.
+ * Une société Pennylane partagée par plusieurs établissements n'est comptée qu'une fois (sur le premier).
+ */
+async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  if (!establishmentIds.length) return [];
+  const IC = schema.integrationConnections;
+  const rows = await dbx
+    .select({ establishmentId: IC.establishmentId, cfg: IC.publicConfig })
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, ctx.organizationId),
+        eq(IC.provider, "pennylane"),
+        inArray(IC.establishmentId, establishmentIds),
+        sql`${IC.secretEnc} IS NOT NULL`,
+      ),
+    );
+  const seen = new Set<string>();
+  const out: { establishmentId: string; month: string; amountHt: string }[] = [];
+  for (const r of rows.sort((a, b) => String(a.establishmentId).localeCompare(String(b.establishmentId)))) {
+    const cfg = (r.cfg ?? {}) as { companyId?: string | null; booksRevenue?: Record<string, string | null> };
+    const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${r.establishmentId}`;
+    if (seen.has(key) || !r.establishmentId) continue;
+    seen.add(key);
+    for (const [month, amountHt] of Object.entries(cfg.booksRevenue ?? {}))
+      if (amountHt && /^\d{4}-\d{2}$/.test(month)) out.push({ establishmentId: r.establishmentId, month, amountHt });
+  }
+  return out;
+}
+
+/**
+ * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable (mois touchés, au prorata des jours)
+ * tient lieu de ventes : une entrée par mois, marquée « fromBooks », pour chaque établissement donné (ceux sans caisse).
+ */
+function booksSales(
+  books: readonly { establishmentId: string; month: string; amountHt: string }[],
+  ests: Set<string>,
+  period: Period,
+) {
+  const out: SaleInput[] = [];
+  for (const b of books) {
+    if (!ests.has(b.establishmentId)) continue;
+    const from = `${b.month}-01`;
+    const to = addDays(`${addDays(`${b.month}-28`, 4).slice(0, 7)}-01`, -1);
+    const f = prorataFactor({ from, to }, period);
+    if (f.isZero()) continue;
+    const ht = Money.of(b.amountHt).mul(f).round().toFixed();
+    out.push({
+      id: `compta:${b.establishmentId}:${b.month}`,
+      businessDate: from > period.from ? from : period.from,
+      amountHt: ht,
+      amountTtc: ht,
+      covers: null,
+      status: "real_unvalidated",
+      batchId: BOOKS_BATCH,
+      fromBooks: true,
+    });
+  }
+  return out;
 }
 
 const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
@@ -473,18 +542,27 @@ export function operatingResultFromInputs(
     extraWarnings.push(
       `${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`,
     );
+  // Par établissement (audit Finance 18/12) : celui qui n'a aucune vente de caisse sur la période prend le CA du comptable,
+  // même si un autre établissement de la vue en a.
+  const withSales = new Set(
+    sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to).map((x) => x.establishmentId),
+  );
+  const fromBooks = booksSales(inp.books ?? [], new Set([...ests].filter((e) => !withSales.has(e))), period);
   return computeOperatingResult({
     period,
-    sales: sales.map((s) => ({
-      id: s.id,
-      businessDate: s.businessDate,
-      amountHt: s.amountHt,
-      amountTtc: s.amountTtc,
-      covers: s.covers,
-      status: s.dataStatus as DataStatus,
-      batchId: s.batchId,
-      lines: s.lines,
-    })),
+    sales: [
+      ...sales.map((s) => ({
+        id: s.id,
+        businessDate: s.businessDate,
+        amountHt: s.amountHt,
+        amountTtc: s.amountTtc,
+        covers: s.covers,
+        status: s.dataStatus as DataStatus,
+        batchId: s.batchId,
+        lines: s.lines,
+      })),
+      ...fromBooks,
+    ],
     expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses, fees.expenses, dotations),
     lastSyncAt: inp.lastSyncAt,
     isDemo: inp.isDemo,

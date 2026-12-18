@@ -93,7 +93,7 @@ describe("audit Finance lot 1 (15/12/2026)", () => {
   });
 
   it("F-26 : la balance se lit par curseur, sans paramètre « page » inventé", async () => {
-    const { readTrialBalance } = await import("@/lib/services/finance/accounting-balance");
+    const { readTrialBalance } = await import("@/lib/pennylane/trial-balance");
     const asked: string[] = [];
     const fetcher: import("@/lib/pennylane/client").Fetcher = async (url) => {
       const u = new URL(url);
