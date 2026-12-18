@@ -6,6 +6,25 @@
 - Quand le compte Instagram professionnel est rattaché à la page Facebook **après** la liaison Meta, ALTAIR le retrouve seul (nouvelle recherche au plus toutes les 5 minutes, à l'affichage du Profil ou à la publication), sans « Relier de nouveau ». Audit `social.meta_instagram_found`.
 - La page Instagram › Profil n'est plus blanche quand aucun compte Instagram n'est rattaché : elle explique où le rattacher dans Facebook.
 
+## [0.574.0] — 18/12/2026 — Finance : importer un relevé depuis la Trésorerie
+
+### Ajouté (Jonas, 15/12 et 18/12 : « si j'ai pas accès Pennylane avoir l'option importer les relevés bancaires »)
+- **Finance › Trésorerie** : pour un établissement sans Pennylane connecté, bouton « Importer un relevé » à côté de « Connecter Pennylane » (vers `/banque/import`, réservé à `bank.manage`). Le solde se calcule alors sur les relevés importés, comme avant. Avec Pennylane connecté, le bouton n'apparaît pas.
+- Aucune migration.
+
+## [0.573.2] — 18/12/2026 — Correctif : groupes du Club « à valider » et scanner de carte de fidélité
+
+### Corrigé (signalé par Jonas le 18/12)
+- **Marketing › Groupes** : une fiche validée (« OK ») sur le site du Club restait comptée « à valider sous 48 h » dans ALTAIR. L'indicateur n'était pas suivi d'une lecture à l'autre : sans autre changement, la nouvelle lecture ne le mettait pas à jour. Il suit maintenant toujours la dernière lecture (sans ligne d'historique). Les fiches déjà en base se corrigent à la lecture suivante (15 minutes).
+- **Fidélité › Scanner une carte** (avancé du lot 4 Marketing, MK-09 ; Jonas, 18/12 : « je suis sur l'application MARKETING mais j'ai pas pour scanner ») : bouton « Scanner une carte » dans « Tamponner une carte » (Clients › Fidélité), qui lit le QR de la carte du client avec l'appareil photo du téléphone ou de la tablette et remplit son numéro. Le lecteur de QR des tablettes passe dans `src/components/scan/qr-scanner.tsx`. L'application MARKETING permet aussi les pages `/carte` (carte du client ouverte au comptoir).
+- Aucune migration.
+
+## [0.573.1] — 18/12/2026 — Mes notifications : enregistrement visible
+
+### Corrigé (retour de Jonas)
+- **Réglages › Mon compte › Mes notifications** : il n'y avait pas de bouton d'enregistrement, et rien ne montrait que le choix était gardé. Chaque case est toujours enregistrée tout de suite, mais affiche maintenant « Enregistrement… » puis « Enregistré ». Une phrase sous le titre l'explique.
+- **Google Wallet** : un espace ou un retour à la ligne copiés avec `GOOGLE_WALLET_ISSUER_ID` décalaient la lecture du compte de service, et le serveur ignorait Google Wallet. L'ID (et le Pass Type ID Apple) est maintenant nettoyé avant l'envoi, et le journal de déploiement dit lequel des deux secrets ne va pas.
+
 ## [0.573.0] — 18/12/2026 — Onglets de l'application plus rapides
 
 ### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)

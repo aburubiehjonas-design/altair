@@ -31,6 +31,43 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.574.0",
+    date: "2026-12-18",
+    title: "Importer un relevé depuis la Trésorerie",
+    highlights: [
+      {
+        text: "Sans Pennylane, un bouton « Importer un relevé » apparaît sur la Trésorerie : le solde se calcule sur vos relevés bancaires.",
+        href: "/banque",
+      },
+    ],
+  },
+  {
+    version: "0.573.2",
+    date: "2026-12-18",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
+    highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.573.1",
+    date: "2026-12-18",
+    title: "Notifications enregistrées sous vos yeux",
+    highlights: [
+      {
+        text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
     version: "0.573.0",
     date: "2026-12-18",
     title: "Onglets plus rapides",

@@ -10,7 +10,7 @@ import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
-import { QrScanner } from "./qr-scanner";
+import { QrScanner } from "@/components/scan/qr-scanner";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
