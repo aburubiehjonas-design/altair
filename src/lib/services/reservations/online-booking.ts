@@ -329,6 +329,7 @@ export async function publicBook(
           ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})`
           : "Réservation en ligne",
       sendEmail: status === "confirmee" && !!d.email,
+      publicBooking: true,
     },
     dbx,
   );
@@ -353,8 +354,12 @@ export async function publicBook(
     await dbx
       .update(schema.customers)
       .set({
-        ...(email ? { consentEmail: true } : {}),
-        ...(whatsapp ? { consentWhatsapp: true } : {}),
+        ...(email
+          ? { consentEmail: true, consentEmailAt: now, consentEmailSource: "reservation_en_ligne" as const }
+          : {}),
+        ...(whatsapp
+          ? { consentWhatsapp: true, consentWhatsappAt: now, consentWhatsappSource: "reservation_en_ligne" as const }
+          : {}),
         ...(tracking ? { consentEmailTracking: true, consentTrackingAt: now } : {}),
         consentAt: now,
         consentSource: "reservation_en_ligne",

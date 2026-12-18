@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.581.0] — 18/12/2026 — Audit Marketing, lot 1 : fiches clients sûres
+
+### Corrigé (audit Marketing du 18/12, lot 1 choisi par Jonas)
+- **MK-02 — Réservation en ligne** : une réservation faite par le client (page publique, bouton Google ou Instagram) ne reprend une fiche que si le téléphone et l'e-mail tapés sont tous les deux les siens, et n'y ajoute plus rien. Avant, le téléphone d'un client suivi d'un autre e-mail inscrivait cet e-mail sur sa fiche, puis l'accord e-mail. Sinon une fiche séparée est créée, à fusionner par l'équipe (doublons proposés sur la fiche).
+- **MK-25 — Doublons** : l'e-mail est retrouvé sans tenir compte des majuscules à la saisie d'une réservation ; les fiches anonymisées ne sont jamais reprises.
+- **MK-16 — Preuve des accords** : date et origine gardées pour chaque canal (e-mail, SMS, WhatsApp), affichées sur la fiche client et dans l'export ; un désabonnement e-mail ne touche plus la preuve de l'accord WhatsApp. Reprise des accords en cours depuis la dernière date connue.
+- **MK-26 — Double scan** : deux scans de la même carte au même instant ne donnent qu'un tampon (mise à jour conditionnelle).
+- **MK-07 — Conservation** : un tampon ou une récompense de fidélité compte comme une visite ; un habitué qui vient sans réserver n'est plus anonymisé au bout de 36 mois.
+- MK-01 (carte de fidélité rendue à qui tape le téléphone d'un client) corrigé dans la discussion « Simplifier Marketing, avis et réglages ».
+- Migration 0259_preuve_accords_par_canal. K-612, ADR-325.
+
 ## [0.580.0] — 18/12/2026 — Administration ALTAIR : plus rien de personnel des restaurants
 
 ### Changé (audit du compte administrateur du 18/12, lot 1 « Confidentialité », choix de Jonas)

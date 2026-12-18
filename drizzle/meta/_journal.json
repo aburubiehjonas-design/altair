@@ -1800,6 +1800,13 @@
       "when": 1797623023019,
       "tag": "0258_achats_livraisons_inventaire_express",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1797633004606,
+      "tag": "0259_preuve_accords_par_canal",
+      "breakpoints": true
     }
   ]
 }

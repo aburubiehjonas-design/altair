@@ -1,3 +1,4 @@
+import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -391,14 +392,17 @@ export default async function CustomerPage({
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> ·
               WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b> · Mesure des ouvertures :{" "}
               <b data-consent-tracking>{c.consentEmailTracking ? "acceptée" : "non"}</b>
-              {c.consentAt && (
-                <span className="block text-xs text-muted">
-                  Mis à jour le {fmtDateTime(c.consentAt)}
-                  {c.consentSource
-                    ? ` · ${c.consentSource === "retrait" ? "retrait de l'accord" : consentSourceLabel(c.consentSource)}`
-                    : ""}
-                </span>
-              )}
+              {(["email", "sms", "whatsapp"] as const).map((ch) => {
+                const pr = channelProof(c, ch);
+                return pr.at ? (
+                  <span key={ch} className="block text-xs text-muted" data-consent-proof={ch}>
+                    {ch === "email" ? "E-mail" : ch === "sms" ? "SMS" : "WhatsApp"} : changé le {fmtDateTime(pr.at)}
+                    {pr.source
+                      ? ` · ${pr.source === "retrait" ? "retrait de l'accord" : consentSourceLabel(pr.source)}`
+                      : ""}
+                  </span>
+                ) : null;
+              })}
             </p>
             {canManage && (
               <ActionForm
