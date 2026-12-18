@@ -216,30 +216,36 @@ export async function orderingCatalog(
   const active = levels.filter((r) => !r.item.archivedAt);
   const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));
   const supIds = new Set(sups.map((s) => s.id));
-  const offerMaps = await offerPricesForSuppliers(
-    ctx,
-    offerSuppliers.map((o) => o.id).filter((id) => supIds.has(id)),
-    itemsRef,
-    dbx,
-  );
-  let suggested = new Map<string, string>();
-  try {
-    const plan = await orderPlan(ctx, establishmentId, now, dbx);
-    suggested = new Map(
-      plan.suppliers.flatMap((p) =>
-        p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const),
-      ),
-    );
-  } catch (e) {
-    console.error("[catalogue] quantités proposées", e);
-  }
-  // Lot 2 (A-14) : sans seuil réglé, la quantité vient des commandes des 8 dernières semaines (produit à recommander).
-  let habits = new Map<string, Habit>();
-  try {
-    habits = habitByItem(await establishmentOrderHabits(ctx, establishmentId, now, dbx));
-  } catch (e) {
-    console.error("[catalogue] habitudes", e);
-  }
+  // v0.572 : prix, quantités proposées et habitudes lus ensemble, et le stock déjà lu ci-dessus resservi au plan de commande
+  // (avant : lus l'un après l'autre, et tout le stock relu une seconde fois par orderPlan).
+  const [offerMaps, suggested, habits] = await Promise.all([
+    offerPricesForSuppliers(
+      ctx,
+      offerSuppliers.map((o) => o.id).filter((id) => supIds.has(id)),
+      itemsRef,
+      dbx,
+    ),
+    orderPlan(ctx, establishmentId, now, dbx, { levels })
+      .then(
+        (plan) =>
+          new Map<string, string>(
+            plan.suppliers.flatMap((p) =>
+              p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const),
+            ),
+          ),
+      )
+      .catch((e: unknown) => {
+        console.error("[catalogue] quantités proposées", e);
+        return new Map<string, string>();
+      }),
+    // Lot 2 (A-14) : sans seuil réglé, la quantité vient des commandes des 8 dernières semaines (produit à recommander).
+    establishmentOrderHabits(ctx, establishmentId, now, dbx)
+      .then(habitByItem)
+      .catch((e: unknown) => {
+        console.error("[catalogue] habitudes", e);
+        return new Map<string, Habit>();
+      }),
+  ]);
 
   const suppliers: CatalogSupplier[] = sups.map((s) => {
     const d = deliveryIfOrderedNow(today, time, s);
