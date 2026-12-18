@@ -247,11 +247,12 @@ export default async function PennylanePage({
         <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
           <FigureCard figure={o.figures.supplierDue} />
           <FigureCard figure={o.figures.customerDue} />
-          {o.counts.suppliers > 0 && (
+          {/* Vraies données 18/12 : Pennylane est la source des factures ; une facture absente des achats ALTAIR n'est pas un
+              écart. Seuls les vrais désaccords sont montrés. */}
+          {o.counts.suppliers > 0 && o.gaps.paid + o.gaps.amount + o.notInPennylane.length > 0 && (
             <Card className="sm:col-span-2">
               <h2 className="mb-1 text-body font-semibold text-fg">Écarts avec ALTAIR</h2>
               <ul className="space-y-1 text-sm">
-                <li>{pluriel(o.gaps.missing, "facture")} fournisseur dans Pennylane absente(s) d&apos;ALTAIR</li>
                 <li>{pluriel(o.gaps.paid, "facture payée")} dans Pennylane mais à payer dans ALTAIR</li>
                 <li>{pluriel(o.gaps.amount, "facture")} au montant différent</li>
                 <li>{pluriel(o.notInPennylane.length, "facture")} d&apos;ALTAIR introuvable(s) dans Pennylane</li>
