@@ -10,7 +10,7 @@
 - **Réseaux sociaux** : statistiques Instagram et Facebook réunies sur `/reseaux-sociaux/statistiques` (total des deux puis détail par réseau).
 - **Notifications** : « Mes notifications » rangées dans Mon compte (onglet), entrée « Notifications » retirée du menu Réglages ; « Historique des envois » et « Modèles » retirés, les modèles déjà enregistrés ne sont plus utilisés (texte par défaut).
 - **Clients** : « Nouveau client » retiré (fiches créées à chaque réservation).
-- Code mort retiré (actions des pages retirées, statistiques d'envoi). Aucune migration. K-587, ADR-321.
+- Code mort retiré (actions des pages retirées, statistiques d'envoi). Migration 0254_reponses_avis_une_heure (délais de réponse automatique sous 1 h portés à 1 h). K-587, ADR-321.
 
 ## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points
 
