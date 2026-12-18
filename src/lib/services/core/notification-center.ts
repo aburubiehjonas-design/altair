@@ -134,7 +134,7 @@ export async function dispatchNotification(
     );
   const saved = (u: string, c: Channel) => prefs.find((p) => p.userId === u && p.channel === c)?.enabled;
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
-  // Personnalisation des modèles retirée (v0.568, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
+  // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
   const tpl = (_c: TemplateChannel): Template | null => null;
   const [org] = await dbx

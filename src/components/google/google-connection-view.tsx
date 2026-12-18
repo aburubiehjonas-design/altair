@@ -25,7 +25,7 @@ const stamp = (d: Date | string) =>
 type Session = Awaited<ReturnType<typeof requirePage>>;
 
 /**
- * Connexion Google (fiche, avis, réponses) : depuis la v0.568 (demande du porteur, 18/12/2026) dans Réglages › Connexions,
+ * Connexion Google (fiche, avis, réponses) : depuis la v0.569 (demande du porteur, 18/12/2026) dans Réglages › Connexions,
  * plus dans le sous-menu Google du module Marketing. Les messages de retour (`relie`, `erreur`) sont affichés par la page.
  */
 export async function GoogleConnectionView({ s, back }: { s: Session; back: string }) {

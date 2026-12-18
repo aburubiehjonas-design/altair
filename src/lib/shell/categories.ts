@@ -235,7 +235,7 @@ export function categoriesFor(
 export type ReglagesAccess = { members: boolean; journal: boolean };
 
 /**
- * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026 ; v0.568) : Mon compte (et ses notifications), Mes restaurants,
+ * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026 ; v0.569) : Mon compte (et ses notifications), Mes restaurants,
  * Équipe et accès, Connexions, Réglages des modules, Journal et données. Aucune adresse ne change ; la page « Réglages des modules » renvoie vers les
  * réglages de chaque module (les tablettes restent une page par module, choix du porteur en v0.202).
  */

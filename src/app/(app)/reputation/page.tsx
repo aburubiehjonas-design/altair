@@ -22,7 +22,7 @@ import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
 
 export const metadata: Metadata = { title: "Avis" };
 /**
- * Avis affichés par page : les 5 derniers par défaut, réglable 5 / 10 / 20 / 50 / 100 (v0.568, demande du porteur :
+ * Avis affichés par page : les 5 derniers par défaut, réglable 5 / 10 / 20 / 50 / 100 (v0.569, demande du porteur :
  * « que les 5 derniers, trop long »).
  */
 const PER_PAGE_CHOICES = [5, 10, 20, 50, 100] as const;

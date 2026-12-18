@@ -303,7 +303,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await shot(g.page, "73-notifications-preferences");
     await g.page.goto(BASE + "/notifications");
     await g.page.getByText("Notification d'essai").first().waitFor();
-    // v0.568 : « Historique des envois » et « Modèles » retirés ; les anciennes adresses mènent aux préférences (Mon compte).
+    // v0.569 : « Historique des envois » et « Modèles » retirés ; les anciennes adresses mènent aux préférences (Mon compte).
     await g.page.goto(BASE + "/notifications/modeles");
     await g.page.waitForURL(/\/notifications\/preferences$/);
     await g.ctx.close();

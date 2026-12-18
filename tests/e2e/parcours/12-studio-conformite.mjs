@@ -83,7 +83,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await shot(g.page, "69-reseaux-sociaux-programmer");
       // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
       await g.page.goto(BASE + "/reseaux-sociaux/reglages");
-      // v0.568 : connexions et réglages des réseaux dans Réglages › Connexions ; statistiques réunies.
+      // v0.569 : connexions et réglages des réseaux dans Réglages › Connexions ; statistiques réunies.
       await g.page.waitForURL(/\/administration\/connexions/);
       await g.page.locator('[data-meta-state="awaiting"]').waitFor();
       const auto = g.page.locator("form").filter({ has: g.page.locator('input[name="autoMenu"]') });

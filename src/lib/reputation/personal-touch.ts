@@ -1,5 +1,5 @@
 /**
- * Phrase personnalisée d'une réponse d'avis (v0.568, demande du porteur du 18/12/2026 : « que les réponses soient
+ * Phrase personnalisée d'une réponse d'avis (v0.569, demande du porteur du 18/12/2026 : « que les réponses soient
  * personnalisées par rapport à l'avis laissé par le client »). Entièrement déterministe, sans IA payante : ALTAIR repère
  * dans le texte de l'avis ce dont parle le client (service, plats, attente…) et si chaque passage est un compliment ou un
  * reproche, puis écrit une phrase qui y répond. La tournure change d'un avis à l'autre (choisie à partir du texte), pour

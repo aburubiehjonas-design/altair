@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing simplifié lot A (v0.568) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
+- [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [ ] Marketing lot B : newsletter (ouvertures, clics, réservations dues au mail, conformité CNIL/RGPD).
 - [ ] Marketing lot C : cartes de fidélité maison avec indicateurs, Apple Wallet et Google Wallet (coût à valider par Jonas).
 - [x] Audit complet lot 7 (finitions, v0.550) : SITE-07 (12 caractères), IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 08.

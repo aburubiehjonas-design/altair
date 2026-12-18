@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Connexions" };
 export const dynamic = "force-dynamic";
 
 /**
- * Réglages › Connexions (v0.568, demande du porteur du 18/12/2026) : tous les comptes à relier au même endroit (Google,
+ * Réglages › Connexions (v0.569, demande du porteur du 18/12/2026) : tous les comptes à relier au même endroit (Google,
  * Facebook et Instagram, Pennylane quand la Finance est ouverte). Les onglets « Connexion » des modules sont retirés et
  * leurs anciennes adresses mènent ici.
  */

@@ -6,7 +6,7 @@ import { activeEntry, categoriesFor, reglagesEntries } from "@/lib/shell/categor
 import { moduleSettingsFor } from "@/lib/shell/module-settings";
 import { metaBack } from "@/lib/services/marketing/social";
 
-// v0.568 (demande du porteur du 18/12/2026) : Marketing, avis et réglages simplifiés.
+// v0.569 (demande du porteur du 18/12/2026) : Marketing, avis et réglages simplifiés.
 describe("réponses aux avis personnalisées selon l'avis", () => {
   it("repère ce que le client a aimé et regretté, passage par passage", () => {
     expect(reviewFeel("Plats délicieux mais le service était très lent.", 4)).toEqual({

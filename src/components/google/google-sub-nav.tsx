@@ -1,7 +1,7 @@
 import { SubNav } from "@/components/shell/sub-nav";
 
 /**
- * Sous-menu « Google » du module Marketing (v0.280). Simplifié en v0.568 (demande du porteur, 18/12/2026) : « Mes notes
+ * Sous-menu « Google » du module Marketing (v0.280). Simplifié en v0.569 (demande du porteur, 18/12/2026) : « Mes notes
  * partout » et « Visible partout » retirés, l'analyse des notes rejoint « Avis », les réponses aux avis et la connexion
  * Google passent dans Réglages (Modules, Connexions).
  */

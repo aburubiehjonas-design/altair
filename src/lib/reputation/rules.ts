@@ -523,7 +523,7 @@ export function buildReplyDraft(
         : "Nous avons partagé vos remarques avec l'équipe.";
   const kws = keywordsFor(r, o.keywords ?? [], 2);
   const kw = kws[0] ?? null;
-  // Phrase personnalisée selon l'avis (v0.568) : ce que le client a aimé ou regretté.
+  // Phrase personnalisée selon l'avis (v0.569) : ce que le client a aimé ou regretté.
   const touch = personalTouch(r, lang);
   let body: string;
   if (o.template) {

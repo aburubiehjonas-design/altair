@@ -97,7 +97,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
     ],
   },
   {
-    // Marketing (v0.568, demande du porteur du 18/12/2026) : les réglages se font ici, plus dans le sous-menu Google.
+    // Marketing (v0.569, demande du porteur du 18/12/2026) : les réglages se font ici, plus dans le sous-menu Google.
     module: "reputation",
     label: "Marketing",
     tone: "marketing",

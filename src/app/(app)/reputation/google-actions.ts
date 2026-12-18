@@ -107,7 +107,7 @@ const parisTime = (d: Date) =>
 
 /**
  * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et l'interrupteur « Automatique ».
- * Automatique = chaque nouvel avis Google reçoit la réponse de sa note, personnalisée, 1 h après son arrivée (v0.568, de 8 h à 22 h).
+ * Automatique = chaque nouvel avis Google reçoit la réponse de sa note, personnalisée, 1 h après son arrivée (v0.569, de 8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");

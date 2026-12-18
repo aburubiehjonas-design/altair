@@ -155,7 +155,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
   );
 
   await step(
-    "référencement : fiche reprise des données, annuaire vérifié puis à corriger (balisage et fiche à copier retirés, v0.568)",
+    "référencement : fiche reprise des données, annuaire vérifié puis à corriger (balisage et fiche à copier retirés, v0.569)",
     async () => {
       const p = owner.page;
       await p.goto(BASE + "/referencement");

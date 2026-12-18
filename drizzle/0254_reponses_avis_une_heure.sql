@@ -1,4 +1,4 @@
--- v0.568 (demande du porteur du 18/12/2026) : les réponses automatiques aux avis Google partent 1 heure après la lecture de
+-- v0.569 (demande du porteur du 18/12/2026) : les réponses automatiques aux avis Google partent 1 heure après la lecture de
 -- l'avis, plus tout de suite. Les réglages enregistrés avec un délai plus court passent à 60 minutes ; un délai plus long reste.
 UPDATE "review_autopublish" SET "levels" = (
   SELECT jsonb_object_agg(e.k, CASE

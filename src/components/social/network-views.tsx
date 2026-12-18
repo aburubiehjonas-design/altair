@@ -71,7 +71,7 @@ import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
 const base = (n: SocialNetwork) => `/${n}`;
-/** Réglages › Connexions (v0.568) : seul endroit où Google, Facebook et Instagram se relient. */
+/** Réglages › Connexions (v0.569) : seul endroit où Google, Facebook et Instagram se relient. */
 export const CONNECTIONS_PATH = "/administration/connexions";
 const small =
   "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
@@ -558,7 +558,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
 /* ──────────────── Statistiques ──────────────── */
 
 /**
- * Statistiques réunies (v0.568, demande du porteur du 18/12/2026) : Instagram et Facebook sur une seule page, avec le total
+ * Statistiques réunies (v0.569, demande du porteur du 18/12/2026) : Instagram et Facebook sur une seule page, avec le total
  * des deux réseaux puis le détail de chacun. Les onglets « Statistiques » d'Instagram et de Facebook mènent ici.
  */
 export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
@@ -825,7 +825,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
 /* ──────────────── Connexion et automatique ──────────────── */
 
 /**
- * Relier Facebook et Instagram + publications automatiques. Depuis la v0.568 (demande du porteur, 18/12/2026) affiché dans
+ * Relier Facebook et Instagram + publications automatiques. Depuis la v0.569 (demande du porteur, 18/12/2026) affiché dans
  * Réglages › Connexions (`path`, `embedded`) : plus d'onglet « Connexion » dans Instagram ni Facebook.
  */
 export async function NetworkConnection({

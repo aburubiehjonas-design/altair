@@ -153,7 +153,7 @@ describe("centre de notifications", () => {
       email: () => ({ subject: "ignoré", text: "ignoré" }),
     });
     [m] = await db.select().from(schema.emailOutbox);
-    // v0.568 : personnalisation des modèles retirée, le texte par défaut part même si un modèle avait été enregistré.
+    // v0.569 : personnalisation des modèles retirée, le texte par défaut part même si un modèle avait été enregistré.
     expect(m!.subject).toBe("ignoré");
     expect(m!.text).toBe("ignoré");
     const t = await listTemplates(A.ctx);

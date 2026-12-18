@@ -21,7 +21,7 @@ const EXAMPLE: Record<string, string> = {
 };
 
 /**
- * Réponses aux avis (v0.329 ; dans Réglages › Modules depuis la v0.568, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
+ * Réponses aux avis (v0.329 ; dans Réglages › Modules depuis la v0.569, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
  * et un interrupteur « Automatique ». Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
  * (réglages déjà enregistrés conservés).
  */

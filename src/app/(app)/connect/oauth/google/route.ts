@@ -6,7 +6,7 @@ import { redirectTo } from "@/lib/http/redirect";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 const GOOGLE_BACK_COOKIE = "altair_google_back";
-/** Page où revenir : Réglages › Connexions (v0.568 ; avant, Marketing › Google) ; sinon « Comptes à relier ». */
+/** Page où revenir : Réglages › Connexions (v0.569 ; avant, Marketing › Google) ; sinon « Comptes à relier ». */
 const safeBack = (v: string | null) =>
   v === "/administration/connexions" ? v : v === "/reputation/google" ? "/administration/connexions" : null;
 

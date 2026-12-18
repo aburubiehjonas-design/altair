@@ -74,7 +74,7 @@ export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3": 720, "2": 1440, "1": 2880 };
 /**
  * Délai de la publication automatique réglée depuis « Réponses aux avis » : 1 heure après la lecture de l'avis chez Google
- * (relevé chaque minute), le temps de relire, modifier ou annuler (v0.568, demande du porteur du 18/12/2026). Les réglages
+ * (relevé chaque minute), le temps de relire, modifier ou annuler (v0.569, demande du porteur du 18/12/2026). Les réglages
  * enregistrés avant avec un délai plus court passent à 1 h par la migration « reponses_avis_une_heure ».
  */
 export const AUTO_REPLY_DELAY_MINUTES = 60;

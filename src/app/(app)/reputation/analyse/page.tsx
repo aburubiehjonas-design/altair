@@ -1,6 +1,6 @@
 import { redirectKeepingQuery } from "@/lib/web/redirect-keep";
 
-/** Ancienne adresse : l'analyse des notes est dans « Avis », à gauche de la répartition (v0.568, demande du porteur). */
+/** Ancienne adresse : l'analyse des notes est dans « Avis », à gauche de la répartition (v0.569, demande du porteur). */
 export default async function Page({
   searchParams,
 }: {

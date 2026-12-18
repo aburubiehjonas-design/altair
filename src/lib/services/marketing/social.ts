@@ -337,7 +337,7 @@ interface MetaFlow {
   b: string;
   exp: number;
 }
-/** Page où revenir après la connexion : Réglages › Connexions (v0.568), ou Instagram, Facebook, Réseaux sociaux. */
+/** Page où revenir après la connexion : Réglages › Connexions (v0.569), ou Instagram, Facebook, Réseaux sociaux. */
 export const metaBack = (back: string | null | undefined) =>
   back && /^\/(instagram|facebook|reseaux-sociaux|administration\/connexions)(\/[a-z-]*)?$/.test(back)
     ? back

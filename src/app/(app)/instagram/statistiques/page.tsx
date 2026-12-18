@@ -1,6 +1,6 @@
 import { redirectKeepingQuery } from "@/lib/web/redirect-keep";
 
-/** Statistiques réunies d'Instagram et de Facebook sur une seule page (v0.568, demande du porteur). */
+/** Statistiques réunies d'Instagram et de Facebook sur une seule page (v0.569, demande du porteur). */
 export default async function Page({
   searchParams,
 }: {

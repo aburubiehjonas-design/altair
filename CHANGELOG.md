@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.568.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
+## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
 
 ### Changé (liste de Jonas du 18/12)
 - **Avis (Marketing › Google)** : description et détail Tripadvisor / TheFork retirés ; les 5 derniers avis par défaut, réglable 5 / 10 / 20 / 50 / 100 (`?n=`) ; « Analyse des notes » (courbe sur 12 mois) à gauche de « Répartition », comparatif des établissements en bas en vue « Tous » ; « Ce dont parlent vos clients » : positifs au-dessus des négatifs.

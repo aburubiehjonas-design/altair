@@ -22,7 +22,7 @@ function Cell({ f, suffix = "" }: { f: Figure; suffix?: string }) {
   );
 }
 
-/** Analyse des notes (v0.568 : dans « Avis », à gauche de la répartition) : note moyenne mois par mois sur 12 mois. */
+/** Analyse des notes (v0.569 : dans « Avis », à gauche de la répartition) : note moyenne mois par mois sur 12 mois. */
 export function MonthlyRatingCard({ monthly }: { monthly: Awaited<ReturnType<typeof reputationMonthly>> }) {
   return (
     <Card className="min-w-0" data-rating-analysis>

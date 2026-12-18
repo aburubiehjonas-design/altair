@@ -1,6 +1,6 @@
 import { redirectKeepingQuery } from "@/lib/web/redirect-keep";
 
-/** Ancienne adresse : Google, Facebook et Instagram se relient dans Réglages › Connexions (v0.568, demande du porteur). */
+/** Ancienne adresse : Google, Facebook et Instagram se relient dans Réglages › Connexions (v0.569, demande du porteur). */
 export default async function Page({
   searchParams,
 }: {
