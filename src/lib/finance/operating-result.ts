@@ -48,6 +48,8 @@ export interface SaleInput {
   batchId: string;
   /** Nombre de lignes de vente représentées (ventes agrégées en base, TEC-001) ; 1 par défaut. */
   lines?: number;
+  /** Chiffre d'affaires du comptable (comptes 70 Pennylane, mois au prorata), faute de fichier de caisse : HT seulement. */
+  fromBooks?: boolean;
 }
 
 export interface ExpenseInput {
@@ -183,15 +185,18 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     knownLines = lineCount(coversKnown);
   const covers = coversKnown.reduce((a, x) => a + (x.covers ?? 0), 0);
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
+  // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers, au prorata) ; ni TTC, ni détail par jour.
+  const fromBooks = s.length > 0 && s.every((x) => x.fromBooks);
   const batchIds = [...new Set(s.map((x) => x.batchId))];
 
   const daily = new Map<string, Money>();
-  for (const x of s) daily.set(x.businessDate, (daily.get(x.businessDate) ?? Money.zero()).add(Money.of(x.amountHt)));
+  if (!fromBooks)
+    for (const x of s) daily.set(x.businessDate, (daily.get(x.businessDate) ?? Money.zero()).add(Money.of(x.amountHt)));
   const dailyRevenueHt = eachDay(period).map((date) => ({
     date,
     amountHt: (daily.get(date) ?? Money.zero()).toFixed(),
   }));
-  const salesDaysCovered = daily.size;
+  const salesDaysCovered = fromBooks ? periodDays : daily.size;
 
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
@@ -248,6 +253,10 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     warnings.push(
       `Catégories essentielles sans charge saisie : ${missingCategories.join(", ")}. Le résultat est surestimé.`,
     );
+  if (fromBooks)
+    warnings.push(
+      "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours.",
+    );
   warnings.push("Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.");
 
   const reliability: Reliability = !s.length
@@ -264,7 +273,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     computedAt,
     isDemo,
   };
-  const salesSources = ["Ventes importées (CSV) — module ALTAIR Ventes"];
+  const salesSources = fromBooks
+    ? ["Pennylane › balance du comptable (comptes 70)"]
+    : ["Ventes importées (CSV) — module ALTAIR Ventes"];
   const cogsDetail = input.cogs ?? [];
   const usesStock = usedExpenses.some((e) => e.source === "consumption");
   // Transferts entre établissements : charges de repli (« stock_transfer ») ou inclus dans les segments de consommation.
@@ -292,7 +303,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       ? ["Registre des immobilisations — dotations estimées en ligne droite (FIN-008)"]
       : []),
   ];
-  const evidenceSales = batchIds.map((b) => `import:${b}`);
+  const evidenceSales = fromBooks ? [] : batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
     if (
@@ -471,20 +482,26 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       unit: "EUR",
       status: salesStatus,
       reliability: s.length ? "high" : "none",
-      formula: "Σ montant HT des ventes de la période",
+      formula: fromBooks
+        ? "Chiffre d'affaires HT saisi par le comptable (comptes 70 de la balance Pennylane), mois au prorata des jours"
+        : "Σ montant HT des ventes de la période",
       sources: salesSources,
       validation: "not_validated",
       evidence: evidenceSales,
-      warnings: s.length ? [] : ["Aucune vente importée sur la période."],
+      warnings: s.length
+        ? fromBooks
+          ? ["Aucune vente de caisse : chiffre d'affaires du comptable, sans détail par jour."]
+          : []
+        : ["Aucune vente importée sur la période."],
     },
     revenueTtc: {
       ...base,
       key: "revenue_ttc",
       label: "Chiffre d'affaires TTC",
-      value: s.length ? revenueTtc.toFixed() : null,
+      value: s.length && !fromBooks ? revenueTtc.toFixed() : null,
       unit: "EUR",
-      status: salesStatus,
-      reliability: s.length ? "high" : "none",
+      status: fromBooks ? "missing" : salesStatus,
+      reliability: s.length && !fromBooks ? "high" : "none",
       formula: "Σ montant TTC des ventes de la période",
       sources: salesSources,
       validation: "not_validated",

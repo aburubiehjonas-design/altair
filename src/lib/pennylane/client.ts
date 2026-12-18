@@ -308,6 +308,15 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   }
   const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
+  // Vraies données (18/12/2026) : Pennylane donne le reste à payer d'une facture fournisseur en négatif
+  // (montant positif). Le reste prend le signe du montant : positif pour une facture, négatif pour un avoir.
+  if (
+    remaining &&
+    amt &&
+    !Money.of(remaining).isZero() &&
+    Money.of(remaining).isNegative() !== Money.of(amt).isNegative()
+  )
+    remaining = Money.of(remaining).negate().toFixed();
   const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
   const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";

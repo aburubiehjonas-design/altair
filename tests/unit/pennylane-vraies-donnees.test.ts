@@ -1,0 +1,62 @@
+/**
+ * Vraies données Pennylane (18/12/2026) : reste à payer négatif, chiffre d'affaires du comptable sans caisse.
+ */
+import { describe, expect, it } from "vitest";
+import { mapRecord } from "@/lib/pennylane/client";
+import { lastMonths } from "@/lib/pennylane/trial-balance";
+import { Money, computeOperatingResult } from "@/lib/finance";
+
+describe("reste à payer Pennylane", () => {
+  it("prend le signe du montant : une facture fournisseur reste positive", () => {
+    const r = mapRecord("supplier_invoice", {
+      id: 1,
+      amount: "120.00",
+      remaining_amount_with_tax: "-120.00",
+      payment_status: "to_be_paid",
+      date: "2026-12-10",
+    });
+    expect(r?.paymentStatus).toBe("unpaid");
+    expect(Money.of(r!.remaining!).equals(Money.of("120"))).toBe(true);
+  });
+  it("garde un avoir négatif", () => {
+    const r = mapRecord("supplier_invoice", {
+      id: 2,
+      amount: "-30.00",
+      remaining_amount_with_tax: "-30.00",
+      payment_status: "to_be_paid",
+    });
+    expect(Money.of(r!.remaining!).equals(Money.of("-30"))).toBe(true);
+  });
+});
+
+describe("chiffre d'affaires du comptable", () => {
+  it("liste les mois du plus récent au plus ancien, à cheval sur l'année", () => {
+    expect(lastMonths("2026-02-14", 3)).toEqual(["2026-02", "2026-01", "2025-12"]);
+  });
+  it("tient lieu de ventes sans caisse : CA HT, pas de TTC ni de détail par jour", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      sales: [
+        {
+          id: "compta:e:2026-11",
+          businessDate: "2026-11-01",
+          amountHt: "30000.00",
+          amountTtc: "30000.00",
+          covers: null,
+          status: "real_unvalidated",
+          batchId: "compta",
+          fromBooks: true,
+        },
+      ],
+      expenses: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: "2026-12-18T00:00:00Z",
+    });
+    expect(Money.of(r.revenueHt.value!).equals(Money.of("30000"))).toBe(true);
+    expect(r.revenueHt.sources[0]).toContain("comptes 70");
+    expect(r.revenueTtc.value).toBeNull();
+    expect(r.salesDaysCovered).toBe(30);
+    expect(r.dailyRevenueHt.every((d) => Money.of(d.amountHt).isZero())).toBe(true);
+  });
+});

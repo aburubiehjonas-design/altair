@@ -95,7 +95,9 @@ describe("centre des connexions", () => {
     expect(Object.keys(h[0]!.errors as object)).toEqual(["transaction", "bank_account"]);
     const d = await connectorDetail(A.ctx, "pennylane");
     const c1 = d!.connections.find((c) => c.establishmentId === est1)!;
-    expect(c1).toMatchObject({ health: "healthy", autoSync: false, nextSyncAt: null });
+    // v0.579 : relecture automatique activée d'office avec le jeton (prochaine lecture programmée).
+    expect(c1).toMatchObject({ health: "healthy", autoSync: true });
+    expect(c1.nextSyncAt).toBeTruthy();
     expect(d!.held).toEqual([{ label: "Factures fournisseurs", count: 1, establishmentName: "Rive gauche" }]);
     expect(d!.missing.some((m) => m.startsWith("Rive gauche : Transactions bancaires non lues"))).toBe(true);
     expect(d!.missing.some((m) => m.startsWith("Rive droite"))).toBe(true);
