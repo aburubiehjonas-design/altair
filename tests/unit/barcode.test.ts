@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gs1CheckDigit, normalizeBarcode } from "@/lib/stock/barcode";
+import { gs1CheckDigit, expandUpcE, normalizeBarcode } from "@/lib/stock/barcode";
 
 describe("codes-barres produits", () => {
   it("clé de contrôle GS1", () => {
@@ -21,5 +21,15 @@ describe("codes-barres produits", () => {
     expect(() => normalizeBarcode("3017620422004")).toThrow(/clé de contrôle/);
     expect(() => normalizeBarcode("12345")).toThrow(/8, 12, 13 ou 14/);
     expect(() => normalizeBarcode("30176204220A3")).toThrow(/chiffres uniquement/);
+  });
+});
+
+// Audit 60 métiers A-37 (v0.556) : UPC-E développé en UPC-A, puis forme EAN-13.
+describe("UPC-E", () => {
+  it("développe selon la règle GS1 et vérifie la clé", () => {
+    expect(expandUpcE("01234565")).toBe("012345000065");
+    expect(normalizeBarcode(expandUpcE("01234565")!)).toBe("0012345000065");
+    expect(expandUpcE("01234564")).toBeNull(); // clé fausse
+    expect(expandUpcE("21234565")).toBeNull(); // système 0 ou 1 seulement
   });
 });

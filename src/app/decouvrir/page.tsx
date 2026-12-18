@@ -48,25 +48,23 @@ export default async function SiteHome() {
         <div aria-hidden className="st-stars" />
         <div aria-hidden className="st-gridlines" />
         <div className="st-wrap text-center">
-          <p
-            className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-meta font-medium text-white/85"
-            data-reveal
-          >
+          {/* Audit 60 métiers A-18 (v0.556) : le haut de l'accueil est visible sans attendre le script (pas d'apparition). */}
+          <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-meta font-medium text-white/85">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ko-light" />
             Le système d&apos;exploitation de la restauration
           </p>
-          <h1 className="st-display mx-auto mt-7 max-w-6xl uppercase" data-reveal style={delay(100)}>
+          <h1 className="st-display mx-auto mt-7 max-w-6xl uppercase">
             Tout votre restaurant.
             <br />
             Un seul système.
             <br />
             <span className="st-grad">0&nbsp;€. À vie.</span>
           </h1>
-          <p className="st-lead mx-auto mt-7 max-w-2xl" data-reveal style={delay(220)}>
+          <p className="st-lead mx-auto mt-7 max-w-2xl">
             Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats et la communication
             de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour toujours.
           </p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3" data-reveal style={delay(320)}>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">
               {start.label}
               <ArrowRight className="h-4 w-4" aria-hidden />

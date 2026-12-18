@@ -41,8 +41,9 @@ export function vatOptionValue(rate: string | null | undefined): string {
 export const vatLabel = (rate: string | null | undefined) =>
   rate === null || rate === undefined ? "TVA à choisir" : formatVatRate(rate);
 
+/** Audit 60 métiers A-33 (v0.556) : « rosé » = vin, sauf sirop, poivre, eau, pétales… de rose. */
 const ALCOHOL =
-  /\b(vins?|bieres?|champagnes?|cremants?|proseccos?|spiritueux|whiske?y|rhums?|vodkas?|gins?|liqueurs?|cidres?|aperitifs?|portos?|pastis|cognacs?|armagnacs?|calvados|tequilas?|mezcals?|digestifs?|alcools?|kir|martini|vermouths?|ricard|get 27|baileys|limoncello|grappa|sakes?|ros[eé]|bordeaux|bourgogne|chablis|sancerre|muscadet|beaujolais|ruinart)\b/;
+  /\b(vins?|bieres?|champagnes?|cremants?|proseccos?|spiritueux|whiske?y|rhums?|vodkas?|gins?|liqueurs?|cidres?|aperitifs?|portos?|pastis|cognacs?|armagnacs?|calvados|tequilas?|mezcals?|digestifs?|alcools?|kir|martini|vermouths?|ricard|get 27|baileys|limoncello|grappa|sakes?|(?<!(?:sirop|poivre|eau|confit|creme|gelee|petales?|baies|the|infusion|pamplemousse|ail|oignon)s? (?:de |d')?)ros[eé]s?|provence|tavel|bandol|bordeaux|bourgogne|chablis|sancerre|muscadet|beaujolais|ruinart)\b/;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**

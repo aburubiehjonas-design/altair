@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.556.0] — 18/12/2026 — Audit 60 métiers, lot 8 : finitions
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 8 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-11** : le document unique (DUERP) s'ouvre dans RH › Contrôle › DUERP (Conformité reste masquée) : obligatoire dès le premier salarié.
+- **A-18** : le titre, le texte et les boutons du haut de l'accueil du site s'affichent tout de suite, sans attendre le script.
+- **A-33** : « Sirop de rose », « Poivre rose », « Eau de rose » ne sont plus classés en vin (TVA proposée 5,5 %) ; les rosés de Provence, Tavel et Bandol restent à 20 %.
+- **A-34** : une commande en retard de plus de 14 jours dit quoi faire : la réceptionner si elle est arrivée, sinon l'annuler.
+- **A-36** : commentaire de la DPAE à jour (l'envoi réel existe, verrouillé).
+- **A-37** : un code UPC-E lu par la caméra est développé en UPC-A avant le contrôle de la clé.
+- **A-41** : les identifiants de l'ancien envoi WhatsApp par Meta (jeton chiffré compris) sont effacés ; le numéro du bouton WhatsApp reste. Migration 0252.
+- Migration 0252. K-575.
+
 ## [0.555.0] — 18/12/2026 — Audit 60 métiers, lot 5 : Finance
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 5 ; Jonas, 18/12 : « Lance tout les lots… »)

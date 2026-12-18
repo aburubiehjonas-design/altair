@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { ScanBarcode, X } from "lucide-react";
-import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+import { BarcodeError, expandUpcE, normalizeBarcode } from "@/lib/stock/barcode";
 
-type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string; format?: string }[]> };
 type DetectorCtor = new (o: { formats: string[] }) => Detector;
 
 /**
@@ -94,7 +94,8 @@ export function BarcodeScan({
           if (stopped || !video.current) return;
           try {
             const found = await detector.detect(video.current);
-            const raw = found[0]?.rawValue;
+            const hit = found[0];
+            const raw = hit?.format === "upc_e" ? (expandUpcE(hit.rawValue) ?? hit.rawValue) : hit?.rawValue;
             if (raw) {
               try {
                 const c = normalizeBarcode(raw);

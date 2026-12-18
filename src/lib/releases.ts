@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.556.0",
+    date: "2026-12-18",
+    title: "Petites corrections",
+    highlights: [
+      { text: "Le document unique (DUERP) est dans RH › Contrôle." },
+      { text: "Le sirop de rose n'est plus proposé à la TVA du vin." },
+      { text: "Les codes-barres courts (UPC-E) sont reconnus." },
+      { text: "L'accueil du site s'affiche tout de suite." },
+    ],
+  },
+  {
     version: "0.555.0",
     date: "2026-12-18",
     title: "Factures à deux taux de TVA",

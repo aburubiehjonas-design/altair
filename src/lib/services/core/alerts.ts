@@ -521,7 +521,11 @@ export async function listAlerts(
         kind: "commande",
         severity: o.daysLate > 2 ? "danger" : "warning",
         title: `Commande ${o.order.number ?? ""} ${o.supplierName ?? ""} en retard`.replace(/\s+/g, " ").trim(),
-        detail: `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${o.daysLate} jour(s) de retard`,
+        // Audit 60 métiers A-34 (v0.556) : au-delà de 14 jours, la commande est sans doute livrée ou abandonnée : dire quoi faire.
+        detail:
+          o.daysLate > 14
+            ? `${o.daysLate} jours de retard : réceptionnez-la si elle est arrivée, sinon annulez-la`
+            : `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${o.daysLate} jour(s) de retard`,
         href: `/achats/commandes/${o.order.id}`,
         date: o.order.expectedDate,
       });

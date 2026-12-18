@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-575 | Faible | Audit 60 métiers lot 8 v0.556 : fonctions du code PIN de pointeuse encore présentes côté serveur (A-35, sans écran) ; prix des concurrents à revérifier chaque mois (A-42). | Lots suivants. |
 | K-574 | Faible | Audit 60 métiers lot 5 v0.555 : trois taux ou plus sur une facture : à corriger dans Pennylane ; A-09 (essai réel des écritures avec le comptable), A-22 (écran facturation électronique) et A-26 (CA de la balance Pennylane) restent à faire. | Lots suivants ; essai réel avec Jonas. |
 | K-573 | Faible | Audit 60 métiers lot 4 v0.554 : délai de prévenance de 7 jours d'un temps partiel quand on modifie une semaine publiée non contrôlé (A-13 partiel) ; pas de date de fin pour « Photo à chaque pointage » (A-14 partiel) ; pièces d'identité et de santé non chiffrées (A-06), DUERP toujours masqué avec Conformité (A-11), tirage de la photo fait par la tablette (A-28) : lots suivants. | Lots suivants. |
 | K-572 | Faible | Audit 60 métiers lot 3 v0.553 : les enregistrements de la tablette HACCP restent signés « Tablette HACCP » (A-08 : choix du prénom après « Enregistrer », à faire) ; la page publique des allergènes montre encore les fiches de toute la société (A-20) ; durée de 3 ans des photos HACCP à confirmer par un professionnel. | Lots suivants. |
