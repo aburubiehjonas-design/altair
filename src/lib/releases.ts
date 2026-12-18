@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.562.0",
+    date: "2026-12-18",
+    title: "Mise en place calculée",
+    highlights: [
+      {
+        text: "Fiches techniques › Mise en place : couverts prévus → préparations et produits à sortir.",
+        href: "/menus/mise-en-place",
+      },
+    ],
+  },
+  {
     version: "0.561.0",
     date: "2026-12-18",
     title: "Allergènes : chaque restaurant montre ses plats",

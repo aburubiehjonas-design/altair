@@ -18,6 +18,8 @@ const EXEMPT: Record<string, string> = {
   "product-photos.ts": "cache en mémoire seulement",
   "sync-journal.ts": "journal technique des synchronisations (integration_sync_runs), il est lui-même une trace",
   "sensitive-views.ts": "journal des consultations sensibles, il est lui-même une trace",
+  "file-encryption.ts":
+    "chiffrement en place des anciennes pièces (A-06) : même contenu, seul le stockage change ; le planificateur trace le lot",
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
   "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
   "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",

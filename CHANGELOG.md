@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.562.0] — 18/12/2026 — Audit 60 métiers : la mise en place calculée
+
+### Ajouté (audit « 60 métiers et 25 concurrents », A-45, fonction 9 des concurrents)
+- **A-45** : Fiches techniques › « Mise en place » : le chef saisit les couverts prévus par plat ; ALTAIR calcule les préparations de base à faire et les produits à sortir (sous-recettes déroulées quand leur rendement est connu, pertes de préparation comprises). Liste imprimable et cochable sur tablette.
+- Aucune migration, aucune écriture (calcul à la demande). K-581.
+
 ## [0.561.0] — 18/12/2026 — Audit 60 métiers : allergènes, chaque restaurant ses plats
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », A-20)

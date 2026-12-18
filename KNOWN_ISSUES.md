@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-581 | Faible | Audit 60 métiers A-45 v0.562 : couverts saisis à la main (pas encore proposés depuis l'historique de caisse ou les réservations) ; quantités dans l'unité des fiches, sans conversion entre unités ; liste non enregistrée (cases cochées perdues au rechargement). | Imprimer la liste. |
 | K-580 | Faible | Audit 60 métiers A-20 v0.561 : le choix des plats par établissement vaut pour la page publique seulement ; la matrice imprimée et l'écran HACCP montrent encore toute la carte de la société. | Imprimer depuis la page publique de l'établissement si besoin. |
 | K-579 | Faible | Audit 60 métiers A-28 v0.560 : une photo tirée mais absente n'empêche pas de pointer (caméra en panne) : elle est seulement notée au journal, pas encore montrée sur l'écran Émargement ; hors ligne, tirage par la tablette. Chemin PIN encore présent côté serveur (A-35, K-575). | Lire le journal en cas de doute. |
 | K-578 | Faible | Audit 60 métiers A-15 v0.559 : disponibilités par jour de la semaine seulement (pas de date précise ni d'alternance une semaine sur deux) ; pas de notification au responsable quand le salarié les change (le journal garde chaque modification). | Une date précise passe par une demande d'absence. |
