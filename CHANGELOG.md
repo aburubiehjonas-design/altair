@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.565.0] — 18/12/2026 — DPAE : identifiants URSSAF par les secrets GitHub
+
+### Corrigé
+- **DPAE** : les identifiants de l'abonné urssaf.fr n'arrivaient pas jusqu'à l'application (absents du fichier de lancement), le bouton « Envoyer la DPAE » ne pouvait donc jamais s'activer. Ils passent maintenant par 4 secrets GitHub (DPAE_URSSAF_SIRET, _NOM, _PRENOM, _MOTDEPASSE), gardés en base64 sur le serveur ; mode essai par défaut, envoi réel seulement si le secret DPAE_URSSAF_MODE vaut « reel ».
+- Aucune migration. K-584.
+
 ## [0.564.0] — 18/12/2026 — Audit ChatGPT : la deuxième vague de corrections
 
 ### Corrigé (points restés ouverts après la v0.563)

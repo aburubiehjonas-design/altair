@@ -110,6 +110,12 @@ services:
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
+      # DPAE par l'API de l'URSSAF (identifiants de l'abonné urssaf.fr, en base64 sauf le SIRET) ; essai si DPAE_URSSAF_TEST=oui.
+      DPAE_URSSAF_SIRET: ${DPAE_URSSAF_SIRET:-}
+      DPAE_URSSAF_NOM_B64: ${DPAE_URSSAF_NOM_B64:-}
+      DPAE_URSSAF_PRENOM_B64: ${DPAE_URSSAF_PRENOM_B64:-}
+      DPAE_URSSAF_MOTDEPASSE_B64: ${DPAE_URSSAF_MOTDEPASSE_B64:-}
+      DPAE_URSSAF_TEST: ${DPAE_URSSAF_TEST:-oui}
       # Notifications des applications des stores (v0.414) : Firebase (Android) et APNs (iPhone), en base64.
       ALTAIR_FCM_SERVICE_ACCOUNT: ${ALTAIR_FCM_SERVICE_ACCOUNT:-}
       ALTAIR_APNS_KEY_P8: ${ALTAIR_APNS_KEY_P8:-}
