@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.591.0] — 19/12/2026 — Applis : rester connecté et prévenu
+
+### Corrigé (audit des applis du 18/12, lot 2 sur 3)
+- **Session de 30 jours dans les applis (AP-05, choix de Jonas)** : une connexion depuis une application des stores (`AltairApp/…`) dure 30 jours et se prolonge à chaque usage (au plus une écriture par jour, `getSession`) ; navigateur inchangé (12 h, `SESSION_TTL_HOURS`) ; jamais pour une session d'assistance. Le témoin de session d'une appli dure 400 jours, la date en base fait foi.
+- **Wi-Fi partagé du restaurant (AP-05)** : quand l'adresse IP est bloquée par les erreurs d'autres personnes, un appareil déjà utilisé par le compte (témoin « appareil ») se connecte encore ; un appareil inconnu reste bloqué.
+- **Notifications dans Mon espace (AP-04)** : l'appli PLANNING propose et enregistre enfin les notifications (pont `AppPushBridge` monté dans `/mon-planning`).
+- **Accès « Pointeuse » (AP-08)** : plus l'onglet ni la page « Semaine » (heures de toute l'équipe) sans le droit `team.view` ; il garde la borne et les présents du jour.
+- **Borne (AP-12)** : un shift déjà fini sans aucun pointage est signalé (« n'a pas pointé pour le service de 11 h 00 ») même quand un autre shift est encore à venir ; plus de « Tout le monde attendu est arrivé » à tort.
+- **Déconnexion de l'appareil (AP-18)** : le bouton rouge se maintient 2 secondes au doigt, sans code ; au clavier, activation directe.
+- Aucune migration. ADR-331, K-617.
+
 ## [0.590.0] — 19/12/2026 — Applis : fichiers et documents qui s'ouvrent
 
 ### Corrigé (audit des applis du 18/12, lot 1 sur 3, choix de Jonas « Lots 1 à 3, un par un »)

@@ -33,12 +33,15 @@ const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
 
 export async function setSessionCookie(token: string, expiresAt: Date) {
+  // Application des stores (AP-05) : la session se prolonge à l'usage côté serveur, le témoin dure donc le maximum
+  // permis (400 jours) ; c'est la date en base qui fait foi.
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: PROD,
     sameSite: "lax",
     path: "/",
-    expires: expiresAt,
+    expires: app ? new Date(Math.max(expiresAt.getTime(), Date.now() + 400 * 86_400_000)) : expiresAt,
   });
 }
 export async function clearSessionCookie() {

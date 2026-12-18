@@ -17,6 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.591.0",
+    date: "2026-12-19",
+    title: "Applis : rester connecté et prévenu",
+    highlights: [
+      { text: "Dans les applis, vous restez connecté 30 jours, et chaque ouverture repart pour 30 jours." },
+      {
+        text: "L'appli PLANNING peut maintenant vous envoyer des notifications, par exemple quand votre planning change.",
+      },
+      { text: "La borne signale aussi un salarié qui a manqué le service du midi, même s'il travaille le soir." },
+    ],
+    fixes: [
+      "Wi-Fi du restaurant : un téléphone déjà utilisé se connecte même si d'autres ont fait des erreurs de mot de passe.",
+      "Pour déconnecter une tablette ou la borne, il faut maintenir le bouton rouge 2 secondes.",
+      "L'accès « Pointeuse » ne montre plus les heures de toute l'équipe sur la semaine.",
+    ],
+  },
+  {
     version: "0.590.0",
     date: "2026-12-19",
     title: "Applis : les fichiers s'ouvrent",
