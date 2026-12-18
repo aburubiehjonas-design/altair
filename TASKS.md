@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit sécurité du 18/12, lot 1 (v0.593) : toutes les pièces salariés chiffrées, export ZIP lisible, FEC réservé, vrais 404, compteurs newsletter plafonnés, test des pages publiques. Restent lot 2 (serveur) et lot 3 (choix de Jonas).
 - [x] Copie hors serveur sur Backblaze B2 (v0.572) ; reste : Jonas crée le bucket et les 4 secrets, vérifier la première copie.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).

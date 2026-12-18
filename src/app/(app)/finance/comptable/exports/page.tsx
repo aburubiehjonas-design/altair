@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
+import { hasPermission } from "@/lib/auth/permissions";
+import { EXPORT_PERMISSION, exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
 import { loadScope } from "../../../scope-data";
 import { exportAction } from "./actions";
 
@@ -29,6 +30,13 @@ export default async function ExportsPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  if (!hasPermission(s.ctx, EXPORT_PERMISSION))
+    return (
+      <>
+        <PageHeader eyebrow="Finance" title="Exports" description="Préparés par Pennylane." />
+        <Alert tone="info" title="Réservé à la direction et au comptable." />
+      </>
+    );
   const today = todayParis();
   const from = ISO.test(one(sp.du)) ? one(sp.du) : `${today.slice(0, 4)}-01-01`;
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;

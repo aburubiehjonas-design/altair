@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.593.0] — 18/12/2026 — Sécurité des données, lot 1
+
+### Corrigé (audit sécurité du 18/12, lot 1 choisi par Jonas)
+- **Toutes les pièces des salariés chiffrées (N-06)** : contrats, bulletins, attestations, « Autre »… sont chiffrés dans la base comme les pièces d'identité et de santé (AES-256-GCM, `ALTAIR_ENCRYPTION_KEY`) ; les pièces déjà déposées sont chiffrées par le planificateur, 50 à chaque passage. Le changement de clé (`scripts/rotate-encryption-key.ts`) rechiffre aussi ces pièces.
+- **Export « Tout télécharger » lisible (N-19)** : les pièces chiffrées (identité, santé depuis v0.558) sortaient chiffrées, donc illisibles, dans l'archive ZIP ; elles sont maintenant rendues en clair au propriétaire.
+- **Export FEC et grand livre réservés (N-09)** : il faut le droit « Documents restreints (banque, impôts) » (direction, comptable) ; un responsable ou un compte « lecture » voit la page avec « Réservé à la direction et au comptable ».
+- **Vraies pages 404 (N-10)** : un numéro de carte de fidélité ou un lien d'inscription inconnu répond 404 (même message qu'avant).
+- **Compteurs de newsletter plafonnés (N-12)** : 50 ouvertures et 50 clics au plus par destinataire, le lien continue de fonctionner.
+- **Pages publiques relues (N-08)** : nouveau test `tests/unit/surface-publique.test.ts`, toute page ou route ouverte sans compte doit être listée avec la raison qui la rend sûre.
+- Nom du restaurant pilote retiré des commentaires du code public (N-13).
+- Aucune migration. K-591, ADR-324.
+
 ## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
 ### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)

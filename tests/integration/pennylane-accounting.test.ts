@@ -10,6 +10,7 @@ import {
   requestExport,
 } from "@/lib/services/finance/accounting-ledger";
 import { type Fetcher } from "@/lib/pennylane/client";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot 5 « Pennylane dans ALTAIR » : la comptabilité lue, exports FEC et grand livre. Aucun réseau.
@@ -94,5 +95,25 @@ describe("Pennylane dans ALTAIR, lot 5 : comptabilité", () => {
     await expect(requestExport(A.ctx, est, "fec", "2026-12-17", "2026-01-01", db, fake)).rejects.toThrow(/Période/);
     const acts = (await db.select().from(schema.auditLog)).map((a) => a.action);
     expect(acts).toContain("pennylane.export.fec");
+    // Audit sécurité N-09 : un responsable ou un compte « lecture » voit la finance mais n'exporte pas toute la comptabilité.
+    for (const role of ["manager", "viewer"] as const) {
+      await expect(
+        requestExport({ ...A.ctx, role, permissions: null }, est, "fec", "2026-01-01", "2026-12-17", db, fake),
+      ).rejects.toBeInstanceOf(PermissionDeniedError);
+      await expect(
+        exportStatus({ ...A.ctx, role, permissions: null }, est, "fec", "77", db, fake),
+      ).rejects.toBeInstanceOf(PermissionDeniedError);
+    }
+    await expect(
+      requestExport(
+        { ...A.ctx, role: "accountant", permissions: null },
+        est,
+        "fec",
+        "2026-01-01",
+        "2026-12-17",
+        db,
+        fake,
+      ),
+    ).resolves.toBe("77");
   });
 });
