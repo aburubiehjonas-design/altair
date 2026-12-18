@@ -7,6 +7,7 @@ import {
   ClockError,
   clockEventSignature,
   getPhotoMode,
+  kioskPhotoNeeded,
   punch,
   punchSignature,
   setPhotoMode,
@@ -186,15 +187,24 @@ describe("Émargement", () => {
     await expect(
       punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG),
     ).rejects.toThrow(/Signature obligatoire/);
+    // A-28 (v0.560) : tirage au sort fait par le serveur, figé jusqu'au prochain pointage.
+    const ask = { establishmentId: est, employeeId: eve, kind: "in" as const };
+    const drawn = await kioskPhotoNeeded(kitchen, ask);
+    for (let i = 0; i < 5; i++) expect(await kioskPhotoNeeded(kitchen, ask)).toBe(drawn);
+    await expect(kioskPhotoNeeded(B.ctx, ask)).rejects.toThrow();
     const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, {
       signature: PNG,
     });
     expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: false, signature: true });
+    // Photo tirée mais absente : le pointage passe, le journal le garde.
+    const missing = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "clock.photo_missing"));
+    expect(missing.some((m) => m.entityId === r.id)).toBe(drawn);
     // « À chaque pointage » : la photo redevient obligatoire.
     await expect(setPhotoMode(kitchen, est, "toujours")).rejects.toThrow(PermissionDeniedError);
     await expect(setPhotoMode(A.ctx, est, "parfois")).rejects.toThrow(ClockError);
     await expect(setPhotoMode(A.ctx, est, "toujours")).rejects.toThrow(/motif/);
     await setPhotoMode(A.ctx, est, "toujours", undefined, "Fraude constatée le 10/12");
+    expect(await kioskPhotoNeeded(kitchen, { ...ask, kind: "out" })).toBe(true);
     await expect(
       punch(kitchen, { establishmentId: est, employeeId: eve, kind: "out" }, later, undefined, null, {
         signature: PNG,
@@ -207,6 +217,7 @@ describe("Émargement", () => {
     // « Jamais » : la signature suffit.
     await setPhotoMode(A.ctx, est, "jamais");
     expect(await getPhotoMode(kitchen, est)).toBe("jamais");
+    expect(await kioskPhotoNeeded(kitchen, ask)).toBe(false);
     await expect(
       punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG }),
     ).rejects.toThrow();

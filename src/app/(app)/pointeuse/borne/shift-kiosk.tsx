@@ -7,7 +7,7 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
 import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
-import { kioskBoardAction, kioskOfflineAction, kioskPunchAction } from "../actions";
+import { kioskBoardAction, kioskOfflineAction, kioskPhotoNeededAction, kioskPunchAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 
 type PhotoMode = "jamais" | "hasard" | "toujours";
@@ -215,8 +215,19 @@ export function ShiftKiosk({
       return;
     }
     // Photo selon le réglage : jamais, environ 1 pointage sur 5, ou à chaque fois (audit RH-002, CNIL).
-    const photo = board.photoMode === "toujours" || (board.photoMode === "hasard" && Math.random() < RANDOM_SHARE);
-    setFlow({ ...flow, kind, step: photo ? "photo" : "signature" });
+    if (board.photoMode !== "hasard") {
+      setFlow({ ...flow, kind, step: board.photoMode === "toujours" ? "photo" : "signature" });
+      return;
+    }
+    // A-28 (v0.560) : le tirage au sort est fait par le serveur ; la tablette ne tire elle-même qu'en cas d'erreur.
+    setBusy(true);
+    void kioskPhotoNeededAction({ establishmentId, employeeId: flow.card.employeeId, kind })
+      .catch(() => null)
+      .then((drawn) => {
+        const photo = drawn ?? Math.random() < RANDOM_SHARE;
+        setFlow((f) => (f ? { ...f, kind, step: photo ? "photo" : "signature" } : f));
+      })
+      .finally(() => setBusy(false));
   };
 
   /** Pas de code : la signature (et la photo quand elle est demandée) valide le pointage. */

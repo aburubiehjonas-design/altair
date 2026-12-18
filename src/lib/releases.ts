@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.560.0",
+    date: "2026-12-18",
+    title: "Pointeuse : photo tirée au sort par ALTAIR",
+    highlights: [
+      { text: "En mode « Au hasard », c'est ALTAIR qui décide quand la borne prend la photo, plus la tablette." },
+    ],
+  },
+  {
     version: "0.559.0",
     date: "2026-12-18",
     title: "Vos salariés déclarent leurs disponibilités",

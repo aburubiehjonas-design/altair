@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.560.0] — 18/12/2026 — Audit 60 métiers : la photo de pointage tirée au sort par le serveur
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-28)
+- **A-28** : en mode « Au hasard », c'est le serveur qui tire au sort la photo (environ 1 pointage sur 5), plus la tablette. Le tirage est figé jusqu'au pointage suivant : redemander ne change rien. Une photo tirée mais absente (caméra en panne, tablette modifiée) n'empêche pas de pointer mais s'écrit dans le journal (« clock.photo_missing »). Hors ligne, la tablette tire elle-même comme avant.
+- Aucune migration. K-579.
+
 ## [0.559.0] — 18/12/2026 — Audit 60 métiers : le salarié déclare ses disponibilités
 
 ### Ajouté (audit « 60 métiers et 25 concurrents », A-15 ; Jonas, 18/12 : « Lance tout les lots… »)
