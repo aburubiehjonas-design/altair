@@ -50,7 +50,8 @@ const PLUS_RH =
   "RH & Planning : planning de la semaine, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, export mensuel pour le comptable.";
 const PLUS_ACHATS =
   "Achats : commandes fournisseurs avec bon de commande par e-mail, réceptions, demandes d'avoir, inventaires chiffrés, fiches techniques.";
-const PLUS_MARKETING = "Marketing : suivi et réponse aux avis, fiche et actualités Google, menus et affiches rangés.";
+const PLUS_MARKETING =
+  "Marketing : avis et fiche Google, Instagram et Facebook, newsletter, carte de fidélité, menus et affiches rangés.";
 
 export const ALTERNATIVES: Alternative[] = [
   {

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.585.0",
+    date: "2026-12-18",
+    title: "Site ALTAIR : des textes exacts",
+    highlights: [
+      { text: "Le site présente maintenant le module Finance, avec Pennylane." },
+      { text: "Les pages Marketing, Sécurité, Conditions d'utilisation et Confidentialité disent exactement ce que fait ALTAIR." },
+    ],
+  },
+  {
     version: "0.571.0",
     date: "2026-12-18",
     title: "Cartes de fidélité",

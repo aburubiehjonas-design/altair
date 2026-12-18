@@ -249,3 +249,29 @@ describe("site public : seuils de connexion non publiés", () => {
     expect(SITE_TEXT).not.toMatch(/(cinq|5) erreurs|verrouill\S* (quinze|15) minutes/i);
   });
 });
+
+// Audit du site vitrine du 18/12/2026 (v0.585) : le site ne dit que ce qui est vrai dans l'application et sur le serveur.
+describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
+  it("SV-01 : chaque pack ouvert aux membres a sa page, et le site ne dit plus que la Finance arrive « bientôt »", () => {
+    for (const p of PACKS) expect(MODULES.map((m) => m.name), p.label).toContain(p.label);
+    expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
+    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("Marketing, Finance)");
+  });
+  it("SV-02 : la durée de conservation des sauvegardes annoncée est celle du script du serveur", () => {
+    const backup = readFileSync("deploy/backup.sh", "utf8");
+    const days = Number(/-name 'altair-\*-daily\.dump' -mtime \+(\d+) -delete/.exec(backup)?.[1]) + 1;
+    expect(days).toBe(7);
+    const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
+    expect(text).toContain("sept derniers jours");
+  });
+  it("SV-04 : les CGU tiennent la promesse « jamais payant »", () => {
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
+    expect(cgu).not.toMatch(/option payante appara/);
+    expect(cgu).toContain("ne sera jamais payant");
+  });
+  it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
+    const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");
+    expect(privacy).toContain("Google Wallet");
+    expect(privacy).toContain("Apple Wallet");
+  });
+});

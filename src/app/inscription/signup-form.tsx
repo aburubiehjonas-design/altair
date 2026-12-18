@@ -300,7 +300,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         {pending ? "Création du compte…" : "Créer mon compte"}
       </Button>
       <p className="text-center text-xs text-muted">
-        Vos modules (HACCP, RH &amp; Planning, Achats, Marketing) se choisissent à la première connexion.
+        Vos modules (HACCP, RH &amp; Planning, Achats, Marketing, Finance) se choisissent à la première connexion.
       </p>
       <p className="text-center text-sm text-muted">
         Déjà un compte ?{" "}

@@ -51,14 +51,15 @@ export const GUIDES: Guide[] = [
           "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",
           "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
           "Achats : commandes fournisseurs avec bon de commande envoyé par e-mail, réception sur tablette, demandes d'avoir, inventaires chiffrés, fiches techniques et coût par portion.",
-          "Marketing : suivi et réponse aux avis, fiche et actualités Google, menus et affiches rangés.",
+          "Marketing : avis et fiche Google, Instagram et Facebook, newsletter, carte de fidélité, menus et affiches rangés.",
+          "Finance, avec votre compte Pennylane : bénéfice avant et après impôt, factures rapprochées des commandes, échéances et trésorerie.",
           "Plusieurs sociétés et établissements dans un seul compte, avec des rôles par module.",
         ],
       },
       {
         h2: "Ce qu'ALTAIR ne remplace pas",
         paragraphs: [
-          "Votre caisse reste votre caisse officielle et votre comptabilité reste chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. Les seuls frais possibles sont ceux de tiers : votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
+          "Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. Les seuls frais possibles sont ceux de tiers : votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
         ],
       },
       {
