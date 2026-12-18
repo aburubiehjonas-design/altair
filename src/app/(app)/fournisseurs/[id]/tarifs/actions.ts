@@ -63,6 +63,8 @@ export type PriceImportState =
       accounts: string[];
       columns: { ref: string | null; name: string | null; price: string };
       headerLine: number;
+      /** Photo ou PDF à plusieurs prix par ligne (OPS-18) : colonnes vues et colonne lue. */
+      priceColumns: { count: number; chosen: number } | null;
       rows: PreviewRow[];
     };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
@@ -109,7 +111,11 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = mime ? await ocrDocument(bytes, mime) : null;
     const table = mime ? null : readTable(file.name, bytes);
-    const list = text !== null ? priceRowsFromText(text) : extractPriceRows(table!);
+    const col = Number(f.get("priceColumn") ?? 0);
+    const list =
+      text !== null
+        ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
+        : extractPriceRows(table!);
     // Mercuriales › Importer : sans fournisseur choisi, il est reconnu par son nom dans le nom du fichier ou dans le document.
     if (!supplierId && !f.get("baseSupplierId")) {
       const found = recognizeSupplier(
@@ -150,6 +156,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       accounts: baseId ? accountsOf(f) : [],
       columns: list.columns,
       headerLine: list.headerLine,
+      priceColumns: list.priceColumns ?? null,
       rows: lines.map((l) => ({
         line: l.line,
         ref: l.ref,

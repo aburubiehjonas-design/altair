@@ -21,6 +21,17 @@ describe("priceRowsFromText", () => {
       [4, null, "15.90"],
     ]);
   });
+  it("plusieurs prix par ligne (kilo et colis, OPS-18) : colonnes signalées, colonne choisie lue, jamais complétée", () => {
+    const text = ["Tomates grappe 3,20 16,00", "Courgettes 2,10 10,50", "Persil botte 0,90"].join("\n");
+    const d = priceRowsFromText(text);
+    expect(d.priceColumns).toEqual({ count: 2, chosen: 2 });
+    expect(d.rows.map((r) => r.price)).toEqual(["16.00", "10.50", "0.90"]);
+    const kilo = priceRowsFromText(text, 1);
+    expect(kilo.priceColumns).toEqual({ count: 2, chosen: 1 });
+    expect(kilo.rows.map((r) => r.price)).toEqual(["3.20", "2.10", "0.90"]);
+    expect(priceRowsFromText(text, 2).rows.map((r) => r.price)).toEqual(["16.00", "10.50", null]);
+    expect(priceRowsFromText("Tomates 3,20").priceColumns).toBeUndefined();
+  });
   it("aucun prix lisible : message clair", () => {
     expect(() => priceRowsFromText("photo floue\nrien ici")).toThrow(PriceListError);
   });

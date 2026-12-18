@@ -6,7 +6,8 @@
  * supplier_invoices:all, jeton « Lecture et écriture »). Droit « pennylane.write » (direction, audit F-10), établissement contrôlé, organisation
  * filtrée, journal d'audit. La fiche locale est mise à jour ; la synchronisation suivante relit l'état réel.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -478,6 +479,87 @@ async function markReadOnly(connId: string, readOnly: boolean, dbx: DB) {
     .where(eq(C.id, connId));
 }
 
+/* ───────── Création chez Pennylane avec reprise sûre (audit ChatGPT OPS-20) ───────── */
+
+const ATTEMPT = "pennylane.create.attempt";
+const ATTEMPT_DONE = "pennylane.create.done";
+const ATTEMPT_FAILED = "pennylane.create.failed";
+const ATTEMPT_WINDOW_MS = 24 * 3600_000;
+
+/** Empreinte stable d'une création (même facture, même fichier = même clé). */
+export function creationKey(kind: string, establishmentId: string, body: unknown, fileBytes?: Uint8Array): string {
+  const h = createHash("sha256").update(kind).update("\0").update(establishmentId).update("\0");
+  h.update(JSON.stringify(body));
+  if (fileBytes) h.update("\0").update(fileBytes);
+  return h.digest("hex").slice(0, 32);
+}
+
+/**
+ * Pennylane n'offre pas de clé d'idempotence : une tentative est notée dans le journal AVANT l'appel. Si l'appel aboutit
+ * chez Pennylane mais qu'ALTAIR n'enregistre pas le résultat (coupure, erreur), la même création est refusée pendant 24 h
+ * avec « peut-être déjà créée chez Pennylane, synchronisation en attente » au lieu de partir en double. Un refus net de
+ * Pennylane (erreur 4xx) libère la tentative.
+ */
+async function guardedCreate<T>(
+  ctx: AccessContext,
+  establishmentId: string,
+  kind: string,
+  key: string,
+  dbx: DB,
+  remote: () => Promise<T>,
+  now: Date = new Date(),
+): Promise<T> {
+  const A = schema.auditLog;
+  const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
+  const rows = await dbx
+    .select({ action: A.action, at: A.createdAt })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        sql`${A.action} in (${ATTEMPT}, ${ATTEMPT_DONE}, ${ATTEMPT_FAILED})`,
+        sql`${A.after}->>'key' = ${key}`,
+        gte(A.createdAt, since),
+      ),
+    );
+  const started = rows.filter((r) => r.action === ATTEMPT).length;
+  const ended = rows.filter((r) => r.action !== ATTEMPT).length;
+  if (rows.some((r) => r.action === ATTEMPT_DONE))
+    throw new PennylaneError("Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.", 409);
+  if (started > ended)
+    throw new PennylaneError(
+      "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (synchronisation en attente). Vérifiez dans Pennylane ou attendez la prochaine synchronisation avant de recommencer.",
+      409,
+    );
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: ATTEMPT,
+    entityType: "pennylane_record",
+    entityId: null,
+    establishmentId,
+    before: null,
+    after: { key, kind },
+  });
+  try {
+    return await remote();
+  } catch (e) {
+    // Refus net de Pennylane (rien n'a été créé) : la tentative est close, on peut corriger et renvoyer.
+    if (e instanceof PennylaneError && e.status !== null && e.status >= 400 && e.status < 500 && e.status !== 408)
+      await writeAudit(dbx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: ATTEMPT_FAILED,
+        entityType: "pennylane_record",
+        entityId: null,
+        establishmentId,
+        before: null,
+        after: { key, kind, status: e.status },
+      });
+    throw e;
+  }
+}
+
 /* ───────── Lot 2 Pennylane dans ALTAIR : fournisseurs, suite (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
 
 async function write(
@@ -705,62 +787,92 @@ export async function importInvoiceToPennylane(
   const ht = lines.reduce((a, l) => a.add(l.ht), Money.zero());
   const tax = ttc.sub(ht);
   const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
-  const fileId = await (async () => {
-    try {
-      return await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);
-    } catch (e) {
-      if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
-      throw e;
-    }
-  })();
-  const body: Record<string, unknown> = {
-    file_attachment_id: fileId,
-    supplier_id: Number(inv.supplierId),
-    date: inv.date,
-    deadline: inv.deadline,
-    currency_amount_before_tax: ht.toFixed(),
-    currency_amount: ttc.toFixed(),
-    currency_tax: tax.toFixed(),
-    invoice_lines: lines.map((l) => ({
-      currency_amount: l.ttc.toFixed(),
-      currency_tax: l.tax.toFixed(),
-      vat_rate: l.code,
-    })),
-  };
-  if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
-  const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
-  const id = String(j?.id ?? "");
-  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
-  const R = schema.pennylaneRecords;
-  const [row] = await dbx
-    .insert(R)
-    .values({
-      organizationId: ctx.organizationId,
-      establishmentId,
-      kind: "supplier_invoice",
-      externalId: id,
-      number: inv.number?.trim() || null,
-      thirdParty: inv.supplierName.slice(0, 150),
-      date: inv.date,
-      dueDate: inv.deadline,
-      amount: ttc.toFixed(),
-      remaining: ttc.toFixed(),
-      paymentStatus: "unpaid",
-      currency: "EUR",
-      tax: tax.toFixed(),
-      raw: { ...(j ?? {}), supplier: { id: Number(inv.supplierId) }, altair_imported: true },
-    })
-    .onConflictDoNothing()
-    .returning({ id: R.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.invoice.import",
-    entityType: "pennylane_record",
-    entityId: row?.id ?? null,
+  const key = creationKey(
+    "supplier_invoice",
     establishmentId,
-    before: null,
-    after: { supplier: inv.supplierName, number: inv.number, amountTtc: ttc.toFixed(), pennylaneId: id },
+    [
+      inv.supplierId,
+      inv.date,
+      inv.deadline,
+      ttc.toFixed(),
+      inv.number?.trim() ?? "",
+      parts.map((p) => [p.code, p.ttc.toFixed()]),
+    ],
+    inv.file.bytes,
+  );
+  const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async () => {
+    const fileId = await (async () => {
+      try {
+        return await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);
+      } catch (e) {
+        if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
+        throw e;
+      }
+    })();
+    const body: Record<string, unknown> = {
+      file_attachment_id: fileId,
+      supplier_id: Number(inv.supplierId),
+      date: inv.date,
+      deadline: inv.deadline,
+      currency_amount_before_tax: ht.toFixed(),
+      currency_amount: ttc.toFixed(),
+      currency_tax: tax.toFixed(),
+      invoice_lines: lines.map((l) => ({
+        currency_amount: l.ttc.toFixed(),
+        currency_tax: l.tax.toFixed(),
+        vat_rate: l.code,
+      })),
+    };
+    if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
+    const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
+    const id = String(j?.id ?? "");
+    if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+    return { j, id };
+  });
+  const R = schema.pennylaneRecords;
+  // Miroir, journal et fin de tentative ensemble : tout ou rien.
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(R)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        kind: "supplier_invoice",
+        externalId: id,
+        number: inv.number?.trim() || null,
+        thirdParty: inv.supplierName.slice(0, 150),
+        date: inv.date,
+        dueDate: inv.deadline,
+        amount: ttc.toFixed(),
+        remaining: ttc.toFixed(),
+        paymentStatus: "unpaid",
+        currency: "EUR",
+        tax: tax.toFixed(),
+        raw: { ...(j ?? {}), supplier: { id: Number(inv.supplierId) }, altair_imported: true },
+      })
+      .onConflictDoNothing()
+      .returning({ id: R.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.invoice.import",
+      entityType: "pennylane_record",
+      entityId: row?.id ?? null,
+      establishmentId,
+      before: null,
+      after: { supplier: inv.supplierName, number: inv.number, amountTtc: ttc.toFixed(), pennylaneId: id },
+    });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: ATTEMPT_DONE,
+      entityType: "pennylane_record",
+      entityId: row?.id ?? null,
+      establishmentId,
+      before: null,
+      after: { key, kind: "supplier_invoice", pennylaneId: id },
+    });
+    return row;
   });
   return row?.id ?? id;
 }
@@ -1055,43 +1167,60 @@ export async function createCustomerInvoiceInPennylane(
   };
   if (inv.label?.trim()) body.label = inv.label.trim().slice(0, 2000);
   const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
-  const j = (await write(connId, token, "POST", "/customer_invoices", body, dbx, fetcher)) as Record<
-    string,
-    unknown
-  > | null;
-  const id = String(j?.id ?? "");
-  if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+  const key = creationKey("customer_invoice", establishmentId, body);
+  const { j, id } = await guardedCreate(ctx, establishmentId, "customer_invoice", key, dbx, async () => {
+    const j = (await write(connId, token, "POST", "/customer_invoices", body, dbx, fetcher)) as Record<
+      string,
+      unknown
+    > | null;
+    const id = String(j?.id ?? "");
+    if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+    return { j, id };
+  });
   const R = schema.pennylaneRecords;
-  const [row] = await dbx
-    .insert(R)
-    .values({
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(R)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        kind: "customer_invoice",
+        externalId: id,
+        number: typeof j?.invoice_number === "string" ? j.invoice_number : null,
+        label: inv.label?.trim() || null,
+        thirdParty: inv.customerName.slice(0, 150),
+        date: inv.date,
+        dueDate: inv.deadline,
+        amount: t.ttc.toFixed(),
+        remaining: inv.draft ? null : t.ttc.toFixed(),
+        paymentStatus: inv.draft ? "unknown" : "unpaid",
+        currency: "EUR",
+        tax: t.tax.toFixed(),
+        raw: { ...(j ?? {}), draft: inv.draft, customer: { id: Number(inv.customerId) }, altair_created: true },
+      })
+      .onConflictDoNothing()
+      .returning({ id: R.id });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "pennylane.customer_invoice.create",
+      entityType: "pennylane_record",
+      entityId: row?.id ?? null,
       establishmentId,
-      kind: "customer_invoice",
-      externalId: id,
-      number: typeof j?.invoice_number === "string" ? j.invoice_number : null,
-      label: inv.label?.trim() || null,
-      thirdParty: inv.customerName.slice(0, 150),
-      date: inv.date,
-      dueDate: inv.deadline,
-      amount: t.ttc.toFixed(),
-      remaining: inv.draft ? null : t.ttc.toFixed(),
-      paymentStatus: inv.draft ? "unknown" : "unpaid",
-      currency: "EUR",
-      tax: t.tax.toFixed(),
-      raw: { ...(j ?? {}), draft: inv.draft, customer: { id: Number(inv.customerId) }, altair_created: true },
-    })
-    .onConflictDoNothing()
-    .returning({ id: R.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "pennylane.customer_invoice.create",
-    entityType: "pennylane_record",
-    entityId: row?.id ?? null,
-    establishmentId,
-    before: null,
-    after: { customer: inv.customerName, ttc: t.ttc.toFixed(), draft: inv.draft, pennylaneId: id },
+      before: null,
+      after: { customer: inv.customerName, ttc: t.ttc.toFixed(), draft: inv.draft, pennylaneId: id },
+    });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: ATTEMPT_DONE,
+      entityType: "pennylane_record",
+      entityId: row?.id ?? null,
+      establishmentId,
+      before: null,
+      after: { key, kind: "customer_invoice", pennylaneId: id },
+    });
+    return row;
   });
   return row?.id ?? id;
 }

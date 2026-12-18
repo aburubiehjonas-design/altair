@@ -17,18 +17,32 @@ const normalize = (raw: string): string | null => {
   return /^\d{1,13}\.\d{2}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
 };
 
-/** Lignes de prix lues dans le texte d'une photo ou d'un PDF de mercuriale. */
-export function priceRowsFromText(text: string): PriceList {
+/**
+ * Lignes de prix lues dans le texte d'une photo ou d'un PDF de mercuriale. `column` : colonne de prix à lire quand une
+ * ligne en porte plusieurs (1 = la plus à gauche) ; par défaut la dernière. Une ligne qui n'a pas cette colonne est gardée
+ * sans prix (« illisible » dans l'aperçu), jamais complétée par un autre prix de la ligne.
+ */
+export function priceRowsFromText(text: string, column?: number): PriceList {
   const rows: PriceListRow[] = [];
+  let count = 1;
   text.split(/\r?\n/).forEach((raw, i) => {
     const p = parseProductLine(raw);
     if (!p) return;
-    const prices = [...raw.matchAll(PRICE)];
-    const last = prices[prices.length - 1];
-    if (!last) return;
-    const price = normalize(last[1]!);
-    if (price === null || price === "0.00") return;
-    rows.push({ line: i + 1, ref: p.reference, name: p.label, unit: p.unit, price, rawPrice: last[1]! });
+    const prices = [...raw.matchAll(PRICE)].filter((m) => {
+      const v = normalize(m[1]!);
+      return v !== null && v !== "0.00";
+    });
+    if (!prices.length) return;
+    count = Math.max(count, prices.length);
+    const pick = column ? prices[column - 1] : prices[prices.length - 1];
+    rows.push({
+      line: i + 1,
+      ref: p.reference,
+      name: p.label,
+      unit: p.unit,
+      price: pick ? normalize(pick[1]!) : null,
+      rawPrice: pick?.[1] ?? "",
+    });
   });
   if (!rows.length)
     throw new PriceListError(
@@ -39,6 +53,7 @@ export function priceRowsFromText(text: string): PriceList {
     rows,
     headerLine: 0,
     columns: { ref: "Référence (lue)", name: "Désignation (lue)", price: "Prix (lu)", unit: null },
+    ...(count > 1 ? { priceColumns: { count, chosen: column && column <= count ? column : count } } : {}),
   };
 }
 

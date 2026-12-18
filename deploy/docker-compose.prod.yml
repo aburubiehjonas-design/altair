@@ -5,7 +5,8 @@ name: altair
 
 services:
   db:
-    image: postgres:16-alpine
+    # Image de base épinglée par son empreinte (audit ChatGPT SEC-11) : mise à jour par Dependabot (docker-compose).
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     # Réglages (TEC-004) pour un conteneur de 2 Go : mémoire partagée, tri en mémoire, transactions oubliées coupées,
     # requêtes de plus de 2 s inscrites au journal de PostgreSQL (docker compose logs db).
@@ -133,7 +134,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     environment:
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:?ALTAIR_DOMAIN manquant}

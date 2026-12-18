@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points
+
+### Corrigé (points gardés pour plus tard dans K-583, lancés à la demande de Jonas)
+- **Changement d'heure (PEO-18)** : des heures réelles validées comptent le temps réellement écoulé ; un shift de nuit fin mars dure une heure de moins, fin octobre une heure de plus.
+- **Tout le HACCP (OPS-07)** : vue « Tous les établissements » : pour chaque registre, l'état le plus grave parmi les sites avec le site en cause, sites non évalués nommés, heure du calcul ; le nom du site reste visible au téléphone.
+- **Mercuriale en photo ou PDF (OPS-18)** : une ligne à plusieurs prix (kilo et colis) est signalée ; choix de la colonne lue et case « j'ai vérifié » obligatoire avant d'appliquer.
+- **Pennylane (OPS-20)** : chaque création de facture (client ou fournisseur) est notée avant l'envoi ; si l'envoi est coupé après la création chez Pennylane, le même envoi est refusé 24 h (« peut-être déjà chez Pennylane, synchronisation en attente ») au lieu de partir en double ; miroir, journal et fin de tentative enregistrés ensemble.
+- **Serveur** : images de base (Node, PostgreSQL, Caddy) épinglées par leur empreinte ; Dependabot propose chaque mois la nouvelle empreinte.
+- Aucune migration. K-586.
+
 ## [0.566.0] — 18/12/2026 — Site vitrine : affichage plus rapide sur téléphone et ordinateur
 
 ### Corrigé (Jonas, 18/12 : « le site vitrine prend du temps à s'afficher sur mobile et sur le web »)

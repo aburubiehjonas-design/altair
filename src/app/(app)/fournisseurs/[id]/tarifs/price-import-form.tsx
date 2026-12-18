@@ -128,6 +128,23 @@ export function PriceImportForm({
             (divisés par le contenu du colis)
           </label>
         </fieldset>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="t-col" className="text-xs text-muted">
+            Photo ou PDF avec plusieurs prix par ligne : lire
+          </label>
+          <select
+            id="t-col"
+            name="priceColumn"
+            defaultValue=""
+            className="rounded-lg border border-border bg-surface px-2 py-1 text-sm"
+            data-price-column
+          >
+            <option value="">la dernière colonne de prix</option>
+            <option value="1">la 1re colonne de prix</option>
+            <option value="2">la 2e colonne de prix</option>
+            <option value="3">la 3e colonne de prix</option>
+          </select>
+        </div>
         <Button type="submit" size="sm" disabled={p} data-price-read>
           {p ? "Lecture…" : "Lire le fichier"}
         </Button>
@@ -481,6 +498,21 @@ function Preview({
         Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis
         relancez l&apos;import. Les factures restent la référence pour la valeur du stock.
       </p>
+      {state.priceColumns && (
+        <Alert
+          tone="warning"
+          title={`Ce document a jusqu'à ${state.priceColumns.count} prix par ligne : vous lisez la colonne ${state.priceColumns.chosen}.`}
+        >
+          <p className="text-sm">
+            Prix au kilo ou au colis ? Vérifiez quelques lignes. Si ce n&apos;est pas la bonne colonne, choisissez-la
+            au-dessus et relisez le document.
+          </p>
+          <label className="mt-2 flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" required className="h-4 w-4 accent-[var(--accent)]" data-price-column-ok />
+            J&apos;ai vérifié que la colonne lue est le bon prix
+          </label>
+        </Alert>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={p || (!selected.length && !toCreate.length)} data-price-apply>
           {toCreate.length
