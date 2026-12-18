@@ -4,7 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
-| K-582 | Faible | Site vitrine v0.563 : la feuille de style commune à toute l'application (~196 Ko, 32 Ko compressés) est aussi chargée par le site public ; la séparer demanderait une seconde compilation Tailwind. Premier affichage mesuré ~2,4 s sur téléphone simulé en 4G lente. | À reprendre si le premier affichage reste jugé lent. |
+| K-583 | Faible | Site vitrine v0.564 : la feuille de style commune à toute l'application (~196 Ko, 32 Ko compressés) est aussi chargée par le site public ; la séparer demanderait une seconde compilation Tailwind. Premier affichage mesuré ~2,4 s sur téléphone simulé en 4G lente. | À reprendre si le premier affichage reste jugé lent. |
 | K-581 | Faible | Audit 60 métiers A-45 v0.562 : couverts saisis à la main (pas encore proposés depuis l'historique de caisse ou les réservations) ; quantités dans l'unité des fiches, sans conversion entre unités ; liste non enregistrée (cases cochées perdues au rechargement). | Imprimer la liste. |
 | K-580 | Faible | Audit 60 métiers A-20 v0.561 : le choix des plats par établissement vaut pour la page publique seulement ; la matrice imprimée et l'écran HACCP montrent encore toute la carte de la société. | Imprimer depuis la page publique de l'établissement si besoin. |
 | K-579 | Faible | Audit 60 métiers A-28 v0.560 : une photo tirée mais absente n'empêche pas de pointer (caméra en panne) : elle est seulement notée au journal, pas encore montrée sur l'écran Émargement ; hors ligne, tirage par la tablette. Chemin PIN encore présent côté serveur (A-35, K-575). | Lire le journal en cas de doute. |
