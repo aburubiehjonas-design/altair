@@ -547,7 +547,50 @@ export function hourlyRateWithMethod(
 export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(60).toDecimalPlaces(2, D.ROUND_HALF_UP);
 
 /** Heures réellement travaillées d'un shift validé (heures saisies, sinon prévues) ; 0 si absent ; null si non validé. */
+/** Décalage (minutes) de Paris sur UTC à un instant donné (heure d'été +120, d'hiver +60). */
+function parisOffsetMin(at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(at);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - at.getTime()) / 60000;
+}
+/** Instant d'une heure murale de Paris (heure absente au passage à l'été : l'heure qui suit ; heure doublée à l'hiver : la première). */
+function parisWall(day: string, hhmm: string, plusDays: number): number {
+  const guess = Date.UTC(
+    +day.slice(0, 4),
+    +day.slice(5, 7) - 1,
+    +day.slice(8, 10) + plusDays,
+    toMinutes(hhmm) / 60,
+    toMinutes(hhmm) % 60,
+  );
+  const first = parisOffsetMin(new Date(guess - 60 * 60000));
+  const t = guess - first * 60000;
+  const off = parisOffsetMin(new Date(t));
+  return off === first ? t : guess - off * 60000;
+}
+/**
+ * Durée écoulée réelle d'un shift daté (audit ChatGPT PEO-18) : un shift de nuit qui traverse le changement d'heure dure une
+ * heure de moins (fin mars) ou de plus (fin octobre) que ce que disent ses heures murales.
+ */
+export function elapsedSpanMinutes(day: string, startTime: string, endTime: string): number {
+  const { start, end } = span({ startTime, endTime });
+  const a = parisWall(day, startTime, 0);
+  const b = parisWall(day, endTime, end >= 1440 ? 1 : 0);
+  const elapsed = Math.round((b - a) / 60000);
+  // Garde-fou : jamais plus d'une heure d'écart avec les heures murales.
+  return Math.abs(elapsed - (end - start)) <= 60 ? elapsed : end - start;
+}
+
 export function realWorkedMinutes(s: {
+  /** Date du shift (AAAA-MM-JJ) : quand elle est connue, la durée suit le temps écoulé (changement d'heure). */
+  date?: string;
   startTime: string;
   endTime: string;
   breakMinutes: number;
@@ -559,11 +602,12 @@ export function realWorkedMinutes(s: {
 }): number | null {
   if (!s.validatedAt) return null;
   if (s.noShow) return 0;
-  return workedMinutes({
-    startTime: s.actualStart ?? s.startTime,
-    endTime: s.actualEnd ?? s.endTime,
-    breakMinutes: s.actualBreakMinutes ?? s.breakMinutes,
-  });
+  const startTime = s.actualStart ?? s.startTime,
+    endTime = s.actualEnd ?? s.endTime,
+    breakMinutes = s.actualBreakMinutes ?? s.breakMinutes;
+  if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date))
+    return Math.max(0, elapsedSpanMinutes(s.date, startTime, endTime) - breakMinutes);
+  return workedMinutes({ startTime, endTime, breakMinutes });
 }
 
 /** Productivité : chiffre d'affaires HT par heure travaillée (null si l'un manque). */

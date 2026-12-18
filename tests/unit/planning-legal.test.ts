@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, checkEmployeeWeek, minutesInWindow, weekDates, type PlannedShift } from "@/lib/team/planning";
+import {
+  ageOn,
+  checkEmployeeWeek,
+  elapsedSpanMinutes,
+  minutesInWindow,
+  realWorkedMinutes,
+  weekDates,
+  type PlannedShift,
+} from "@/lib/team/planning";
 
 /** RH-001 (audit 13/12/2026) : mineurs, pause de 20 min, nuit, moyenne sur 12 semaines, 1er mai. Alertes seulement. */
 const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0): PlannedShift => ({
@@ -162,5 +170,26 @@ describe("repos hebdomadaire continu (audit ChatGPT JUR-04)", () => {
   it("du samedi soir au lundi matin : 35 h, pas d'alerte", () => {
     const shifts = [0, 1, 2, 3, 4, 5].map((i) => sh(W[i]!, "10:00", "23:00", 60));
     expect(continuous(shifts)).toHaveLength(0);
+  });
+});
+
+describe("changement d'heure (audit ChatGPT PEO-18)", () => {
+  const v = {
+    breakMinutes: 0,
+    actualStart: null,
+    actualEnd: null,
+    actualBreakMinutes: null,
+    noShow: false,
+    validatedAt: new Date(),
+  };
+  it("nuit du passage à l'heure d'été : une heure de moins ; à l'heure d'hiver : une heure de plus", () => {
+    expect(elapsedSpanMinutes("2027-03-27", "22:00", "06:00")).toBe(7 * 60);
+    expect(elapsedSpanMinutes("2026-10-24", "22:00", "06:00")).toBe(9 * 60);
+    expect(elapsedSpanMinutes("2026-12-18", "22:00", "06:00")).toBe(8 * 60);
+    expect(elapsedSpanMinutes("2027-03-28", "10:00", "15:00")).toBe(5 * 60);
+  });
+  it("heures réelles validées : temps écoulé quand la date est connue, heures murales sinon", () => {
+    expect(realWorkedMinutes({ ...v, date: "2026-10-24", startTime: "23:00", endTime: "07:00" })).toBe(9 * 60);
+    expect(realWorkedMinutes({ ...v, startTime: "23:00", endTime: "07:00" })).toBe(8 * 60);
   });
 });

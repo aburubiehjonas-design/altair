@@ -169,6 +169,33 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
     );
   });
 
+  it("OPS-20 : envoi coupé après création chez Pennylane → pas de doublon ; refus net de Pennylane → renvoi possible", async () => {
+    const inv = {
+      customerId: "9",
+      customerName: "Traiteur SA",
+      date: "2026-12-18",
+      deadline: "2027-01-17",
+      label: "Coupure",
+      draft: true,
+      lines: [{ label: "Repas", quantity: "3", unitPriceHt: "12,00", vatRate: "0.1" }],
+    };
+    const cut: Fetcher = async (url, init) => {
+      if (init.method === "POST" && url.includes("/customer_invoices")) throw new Error("connexion coupée");
+      return fake(url, init);
+    };
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, cut)).rejects.toThrow(/injoignable/);
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, fake)).rejects.toThrow(
+      /peut-être déjà chez Pennylane/,
+    );
+    const other = { ...inv, label: "Refus" };
+    const refuse: Fetcher = async (url, init) =>
+      init.method === "POST" && url.includes("/customer_invoices") ? res(422, '{"error":"x"}') : fake(url, init);
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, other, db, refuse)).rejects.toThrow(PennylaneError);
+    const ok = await createCustomerInvoiceInPennylane(A.ctx, est, other, db, fake);
+    expect(ok).toBeTruthy();
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, other, db, fake)).rejects.toThrow(/déjà d.être créée/);
+  });
+
   it("refuse une ligne incomplète ou une échéance avant la date", async () => {
     const base = { customerId: "9", customerName: "T", label: null, draft: true };
     await expect(

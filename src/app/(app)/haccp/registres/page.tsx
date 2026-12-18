@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { HACCP_REGISTER_GROUPS } from "@/lib/haccp/sections";
-import { hubStatuses, type HubStatus } from "@/lib/haccp/hub";
+import { hubStatuses, mergeHubStatuses, type HubStatus } from "@/lib/haccp/hub";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -28,11 +28,27 @@ export default async function HaccpRegistersPage({
   const allowed = HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter(
     (h) => (canManage || !manageOnly.has(h)) && !(s.tablet && h === "/haccp/dossier"),
   );
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false, allowEmpty: true });
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: true, allowEmpty: true });
+  const all = scope.selection === "all" && scope.establishments.length > 1;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const statuses: Promise<Record<string, HubStatus> | null> = est
-    ? haccpVisiteBlanche(s.ctx, est.id).then(hubStatuses, () => null)
-    : Promise.resolve(null);
+  const one = (id: string) => haccpVisiteBlanche(s.ctx, id).then(hubStatuses, () => null);
+  // « Tous les établissements » (OPS-07) : pire état par registre parmi les sites (6 au plus, comme l'accueil).
+  const sites = all ? scope.establishments.slice(0, 6) : [];
+  const statuses: Promise<{ statuses: Record<string, HubStatus>; notEvaluated: string[] } | null> = all
+    ? Promise.all(sites.map(async (e) => ({ name: e.name, statuses: await one(e.id) }))).then(mergeHubStatuses)
+    : est
+      ? one(est.id).then((r) => (r ? { statuses: r, notEvaluated: [] } : null))
+      : Promise.resolve(null);
+  const computedAt = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+  const statusFor = all
+    ? `tous les établissements${scope.establishments.length > 6 ? ` (6 sur ${scope.establishments.length})` : ""}`
+    : scope.establishments.length > 1
+      ? est?.name
+      : undefined;
   return (
     <>
       <PageHeader
@@ -41,11 +57,7 @@ export default async function HaccpRegistersPage({
         description="Registres, dossier de contrôle et réglages : trouvez une page en un coup d'œil."
       />
       <Suspense fallback={<HaccpHub allowed={allowed} statuses={null} />}>
-        <WithStatuses
-          allowed={allowed}
-          statuses={statuses}
-          statusFor={scope.establishments.length > 1 ? est?.name : undefined}
-        />
+        <WithStatuses allowed={allowed} statuses={statuses} statusFor={statusFor} computedAt={computedAt} />
       </Suspense>
     </>
   );
@@ -55,10 +67,21 @@ async function WithStatuses({
   allowed,
   statuses,
   statusFor,
+  computedAt,
 }: {
   allowed: string[];
-  statuses: Promise<Record<string, HubStatus> | null>;
+  statuses: Promise<{ statuses: Record<string, HubStatus>; notEvaluated: string[] } | null>;
   statusFor?: string;
+  computedAt: string;
 }) {
-  return <HaccpHub allowed={allowed} statuses={await statuses} statusFor={statusFor} />;
+  const r = await statuses;
+  return (
+    <HaccpHub
+      allowed={allowed}
+      statuses={r?.statuses ?? null}
+      statusFor={statusFor}
+      computedAt={computedAt}
+      notEvaluated={r?.notEvaluated ?? []}
+    />
+  );
 }

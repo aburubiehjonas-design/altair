@@ -2,7 +2,9 @@
 #   cible « app »   : serveur Next.js autonome (utilisateur non root)
 #   cible « tools » : migrations et création de compte administrateur
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+# Image de base épinglée par son empreinte (audit ChatGPT SEC-11) : la même image à chaque construction ; Dependabot propose
+# chaque mois la nouvelle empreinte, testée par la CI.
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1

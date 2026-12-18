@@ -113,10 +113,14 @@ export function HaccpHub({
   allowed,
   statuses,
   statusFor,
+  computedAt,
+  notEvaluated = [],
 }: {
   allowed: string[];
   statuses: Record<string, HubStatus> | null;
   statusFor?: string;
+  computedAt?: string;
+  notEvaluated?: string[];
 }) {
   const router = useRouter();
   const inputId = useId();
@@ -239,11 +243,11 @@ export function HaccpHub({
             );
           })}
         </div>
-        <p className={cn("text-meta text-muted", !query && "max-sm:hidden")} aria-live="polite">
+        <p className={cn("text-meta text-muted", !query && !statusFor && "max-sm:hidden")} aria-live="polite">
           {query
             ? `${total} page${total > 1 ? "s" : ""} pour « ${query} »${first ? " · Entrée ouvre la première" : ""}`
             : statuses
-              ? `Pastilles : l'état des 30 derniers jours${statusFor ? ` à ${statusFor}` : ""}, d'après la visite blanche.`
+              ? `Pastilles : l'état des 30 derniers jours${statusFor ? ` (${statusFor})` : ""}, d'après la visite blanche${computedAt ? `, calculé à ${computedAt}` : ""}.${notEvaluated.length ? ` Non évalué : ${notEvaluated.join(", ")}.` : ""}`
               : "Chaque page HACCP, rangée en trois parties."}
         </p>
       </div>

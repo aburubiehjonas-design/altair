@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { HACCP_REGISTER_GROUPS } from "@/lib/haccp/sections";
-import { filterHub, hubStatuses, toFixCount, VISITE_CHECK_TO_HREF, type HubGroup } from "@/lib/haccp/hub";
+import {
+  filterHub,
+  hubStatuses,
+  mergeHubStatuses,
+  toFixCount,
+  VISITE_CHECK_TO_HREF,
+  type HubGroup,
+} from "@/lib/haccp/hub";
 
 const groups: HubGroup[] = HACCP_REGISTER_GROUPS.map((g) => ({
   code: g.code,
@@ -70,5 +77,28 @@ describe("Tout le HACCP clair et visuel (v0.507)", () => {
     expect(st["/haccp/temperatures"]).toEqual({ tone: "success", label: "À jour" });
     expect(st["/haccp/visite-blanche"]).toEqual({ tone: "warning", label: "À améliorer" });
     expect(st["/haccp/allergenes"]).toBeUndefined();
+  });
+});
+
+describe("vue « Tous les établissements » (audit ChatGPT OPS-07)", () => {
+  it("pire état par registre avec le site en cause, « À jour » seulement si chaque site l'est, sites non évalués à part", () => {
+    const ok = { tone: "success" as const, label: "À jour" };
+    const r = mergeHubStatuses([
+      {
+        name: "Bistrot",
+        statuses: { "/haccp/temperatures": { tone: "danger", label: "Urgent" }, "/haccp/huiles": ok },
+      },
+      { name: "Brasserie", statuses: { "/haccp/temperatures": ok, "/haccp/huiles": ok, "/haccp/nuisibles": ok } },
+      { name: "Cantine", statuses: null },
+    ]);
+    expect(r.statuses["/haccp/temperatures"]).toEqual({ tone: "danger", label: "Urgent · Bistrot" });
+    expect(r.statuses["/haccp/huiles"]).toEqual(ok);
+    expect(r.statuses["/haccp/nuisibles"]).toBeUndefined();
+    expect(r.notEvaluated).toEqual(["Cantine"]);
+    const two = mergeHubStatuses([
+      { name: "A", statuses: { x: { tone: "warning", label: "À reprendre" } } },
+      { name: "B", statuses: { x: { tone: "warning", label: "À reprendre" } } },
+    ]);
+    expect(two.statuses.x!.label).toBe("À reprendre · 2 sites");
   });
 });

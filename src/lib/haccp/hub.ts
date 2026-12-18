@@ -63,6 +63,35 @@ export function hubStatuses(r: Pick<VisiteResult, "gaps" | "ok" | "level">): Rec
   return out;
 }
 
+const TONE_RANK: Record<HubTone, number> = { danger: 0, warning: 1, neutral: 2, success: 3 };
+
+/**
+ * Vue « Tous les établissements » (audit ChatGPT OPS-07) : pour chaque registre, l'état le plus grave parmi les sites,
+ * avec le nom du site (ou le nombre de sites) en cause ; « À jour » seulement si chaque site évalué l'est. Les sites dont
+ * la visite blanche n'a pas pu être calculée sont rendus à part, jamais comptés comme « à jour ».
+ */
+export function mergeHubStatuses(sites: readonly { name: string; statuses: Record<string, HubStatus> | null }[]): {
+  statuses: Record<string, HubStatus>;
+  notEvaluated: string[];
+} {
+  const notEvaluated = sites.filter((x) => !x.statuses).map((x) => x.name);
+  const evaluated = sites.filter((x): x is { name: string; statuses: Record<string, HubStatus> } => !!x.statuses);
+  const hrefs = new Set(evaluated.flatMap((x) => Object.keys(x.statuses)));
+  const statuses: Record<string, HubStatus> = {};
+  for (const href of hrefs) {
+    const per = evaluated.flatMap((x) => (x.statuses[href] ? [{ name: x.name, st: x.statuses[href]! }] : []));
+    const worst = Math.min(...per.map((p) => TONE_RANK[p.st.tone]));
+    const bad = per.filter((p) => TONE_RANK[p.st.tone] === worst);
+    const base = bad[0]!.st;
+    if (base.tone === "success" && per.length < evaluated.length) continue;
+    statuses[href] =
+      base.tone === "success"
+        ? base
+        : { tone: base.tone, label: `${base.label} · ${bad.length > 1 ? `${bad.length} sites` : bad[0]!.name}` };
+  }
+  return { statuses, notEvaluated };
+}
+
 /** Minuscules sans accents : « temperature » trouve « Températures ». */
 export const foldText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 

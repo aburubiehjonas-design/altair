@@ -27,6 +27,11 @@ export interface PriceList {
   rows: PriceListRow[];
   headerLine: number;
   columns: { ref: string | null; name: string | null; price: string; unit: string | null };
+  /**
+   * Photo ou PDF avec plusieurs prix par ligne (prix au kilo et au colis…, audit ChatGPT OPS-18) : nombre de colonnes de
+   * prix vues et colonne lue (1 = la plus à gauche). Absent quand chaque ligne n'a qu'un prix.
+   */
+  priceColumns?: { count: number; chosen: number };
 }
 
 /* ───────────── Lecture du fichier ───────────── */

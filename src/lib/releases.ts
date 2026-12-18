@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.567.0",
+    date: "2026-12-18",
+    title: "Derniers points de l'audit",
+    highlights: [
+      {
+        text: "Tout le HACCP : vue de tous vos établissements, l'état le plus grave en premier.",
+        href: "/haccp/registres",
+      },
+      { text: "Mercuriale en photo : choisissez la colonne de prix quand il y en a plusieurs (kilo, colis)." },
+      { text: "Shift de nuit au changement d'heure : les heures comptent le temps réellement passé." },
+    ],
+  },
+  {
     version: "0.565.0",
     date: "2026-12-18",
     title: "DPAE prête à brancher",
