@@ -73,6 +73,15 @@ export default async function StocksPage({
   return (
     <>
       <ModuleHeader title="Inventaires">
+        {scope.establishments.length > 0 && (
+          <Link
+            href={`/stocks/inventaires/express${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`}
+            className={buttonClass("secondary")}
+            data-express-link
+          >
+            Inventaire express
+          </Link>
+        )}
         {canManage && scope.establishments.length > 0 && (
           <ModalButton label="Nouvel inventaire" title="Nouvel inventaire" id="nouvel-inventaire">
             <NewInventoryForm

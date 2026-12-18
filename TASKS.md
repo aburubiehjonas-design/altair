@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
 - [x] Onglets plus rapides : écran « Chargement… » remplacé par une fine barre, Planning et Commander allégés, shift et commande plus rapides au rush (v0.573).
 - [x] Pennylane avec les vraies données (v0.572.1) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.
 - [x] Copie hors serveur sur Backblaze B2 (v0.572) ; reste : Jonas crée le bucket et les 4 secrets, vérifier la première copie.
