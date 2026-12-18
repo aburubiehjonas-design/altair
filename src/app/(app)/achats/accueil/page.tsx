@@ -27,6 +27,7 @@ import { BudgetBar } from "@/components/purchasing/budget-bar";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { COST_CENTER_LABELS } from "@/lib/purchasing/cost-centers";
 import { formatEUR, Money } from "@/lib/finance";
+import { expressDoneThisWeek } from "@/lib/services/purchasing/express-count";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () =>
@@ -65,6 +66,8 @@ export default async function PurchasingHome({
   // « À faire maintenant » (audit Achats A-02) : livraisons du jour et en retard. Plus de rappel « Commander <fournisseur> »
   // ni « Comme d'habitude » ici (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
   const canOrder = hasPermission(s.ctx, "purchases.manage");
+  // Lu dans les compteurs par statut : plus besoin de charger tout l'historique des commandes.
+  const firstSent = counts.sent + counts.confirmed + counts.received + counts.cancelled > 0;
   const multi = scope.establishmentIds.length > 1;
   const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger" }[] = [
     ...rec.days
@@ -81,6 +84,22 @@ export default async function PurchasingHome({
         ...(o.state === "en_retard" ? { tone: "danger" as const } : {}),
       })),
   ].slice(0, 8);
+  // Inventaire express de la semaine (audit Achats A-21) : tant qu'il n'est pas fait, une ligne par établissement (3 au plus),
+  // seulement une fois que des commandes sont passées (sinon il n'y a rien à compter).
+  if (hasPermission(s.ctx, "stock.manage") && firstSent) {
+    const ests = scope.establishmentIds.slice(0, 3);
+    const done = await Promise.all(ests.map((e) => expressDoneThisWeek(s.ctx, e)));
+    ests.forEach((e, i) => {
+      if (!done[i])
+        now.push({
+          key: `x-${e}`,
+          href: `/stocks/inventaires/express?e=${e}`,
+          icon: ClipboardList,
+          title: "Inventaire express de la semaine",
+          hint: ["20 produits, 5 minutes", multi ? (estName.get(e) ?? null) : null].filter(Boolean).join(" · "),
+        });
+    });
+  }
   const withBudget = boards.filter((b) => b.anyBudget);
   const waiting = rec.days.flatMap((d) => d.orders).filter((o) => o.state !== "recue");
   const late = waiting.filter((o) => o.state === "en_retard").length;
@@ -89,8 +108,6 @@ export default async function PurchasingHome({
   // Premier démarrage (audit ACHATS-001) : un compte neuf n'a ni fournisseur ni prix. Trois étapes, cochées toutes seules,
   // jusqu'à la première commande envoyée ; la carte disparaît ensuite.
   const canSetUp = hasPermission(s.ctx, "purchases.manage") && hasPermission(s.ctx, "stock.manage");
-  // Lu dans les compteurs par statut : plus besoin de charger tout l'historique des commandes.
-  const firstSent = counts.sent + counts.confirmed + counts.received + counts.cancelled > 0;
   const noPrices = sups.find((x) => !refs.get(x.id)?.refs);
   const start =
     canSetUp && !firstSent

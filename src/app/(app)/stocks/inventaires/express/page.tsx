@@ -1,0 +1,153 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { D, Money, formatEUR } from "@/lib/finance";
+import { expressCountSheet } from "@/lib/services/purchasing/express-count";
+import { EXPRESS_COUNT_SIZE, type ExpressCountLine } from "@/lib/purchasing/express-count";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, CardTitle, EmptyState, Input } from "@/components/ui/primitives";
+import { ModuleHeader } from "@/components/purchasing/module-header";
+import { loadScope } from "../../../scope-data";
+import { saveExpressCountAction } from "./actions";
+
+export const metadata: Metadata = { title: "Inventaire express" };
+
+const qty = (v: string) => new D(v).toDecimalPlaces(2).toString().replace(".", ",");
+const longDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const euros = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
+
+function GapTable({ lines }: { lines: ExpressCountLine[] }) {
+  const sorted = [...lines].sort(
+    (a, b) =>
+      (b.gapValue === null ? -1 : Math.abs(Number(b.gapValue))) -
+      (a.gapValue === null ? -1 : Math.abs(Number(a.gapValue))),
+  );
+  return (
+    <ul className="mt-3 divide-y divide-border" data-express-gaps>
+      {sorted.map((l) => {
+        const g = l.gap === null ? null : new D(l.gap);
+        const tone = g === null || g.isZero() ? "text-muted" : g.isNegative() ? "text-danger" : "text-success";
+        return (
+          <li key={l.itemId} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-fg">{l.name}</span>
+              <span className="block text-xs text-muted">
+                Compté {qty(l.counted)} {l.unit}
+                {l.expected !== null ? ` · attendu ${qty(l.expected)} ${l.unit}` : " · stock attendu : Donnée manquante"}
+              </span>
+            </span>
+            <span className={`shrink-0 text-right font-semibold tabular-nums ${tone}`}>
+              {g === null ? "—" : `${g.isNegative() ? "" : "+"}${qty(l.gap!)} ${l.unit}`}
+              <span className="block text-xs font-normal">{l.gapValue === null ? "" : euros(l.gapValue)}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default async function ExpressCountPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("stock.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
+  const sheet = await expressCountSheet(s.ctx, est.id);
+  const canManage = hasPermission(s.ctx, "stock.manage");
+  const done = sheet.thisWeek;
+  return (
+    <>
+      <ModuleHeader title="Inventaire express" back="/stocks/inventaires" />
+      <p className="mb-4 text-sm text-muted">
+        {est.name} · les {EXPRESS_COUNT_SIZE} produits qui pèsent le plus dans votre stock, une fois par semaine, en 5 minutes.
+        Le comptage montre les écarts avec le stock attendu ; il ne remplace pas l&apos;inventaire complet et ne change pas
+        le stock.
+      </p>
+
+      {done && (
+        <Card className="mb-4" data-express-done>
+          <CardTitle>
+            Fait {longDay(done.countDate)} · écart {euros(done.gapValue)}
+          </CardTitle>
+          <p className="text-sm text-muted">
+            En rouge, ce qui manque par rapport au stock attendu (perte, casse, oubli de saisie) ; en vert, ce qui est en plus
+            (livraison non saisie, erreur de comptage).
+          </p>
+          <GapTable lines={done.lines} />
+        </Card>
+      )}
+
+      {!sheet.items.length ? (
+        <EmptyState title="Rien à compter pour l'instant">
+          Il faut des produits achetés avec un prix (commandes reçues ou factures) pour choisir les plus importants.
+        </EmptyState>
+      ) : canManage ? (
+        <Card>
+          <CardTitle>{done ? "Recompter" : "Compter maintenant"}</CardTitle>
+          <ActionForm
+            action={saveExpressCountAction}
+            hidden={{ establishmentId: est.id }}
+            submit="Voir les écarts"
+            pending="Calcul…"
+          >
+            <ol className="divide-y divide-border" data-express-sheet>
+              {sheet.items.map((i, n) => (
+                <li key={i.itemId} className="flex items-center justify-between gap-3 py-2.5">
+                  <label htmlFor={`q-${i.itemId}`} className="min-w-0 flex-1 text-sm">
+                    <span className="block truncate font-medium text-fg">
+                      {n + 1}. {i.name}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      Attendu : {i.expected === null ? "Donnée manquante" : `${qty(i.expected)} ${i.unit}`}
+                    </span>
+                  </label>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Input
+                      id={`q-${i.itemId}`}
+                      name={`q:${i.itemId}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      className="w-24 text-right"
+                      aria-label={`Quantité comptée de ${i.name} (${i.unit})`}
+                    />
+                    <span className="w-10 text-xs text-muted">{i.unit}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </ActionForm>
+        </Card>
+      ) : (
+        <Alert tone="info" title="Seules les personnes qui gèrent le stock peuvent compter." />
+      )}
+
+      {sheet.history.length > 1 && (
+        <Card className="mt-4">
+          <CardTitle>Semaines précédentes</CardTitle>
+          <ul className="mt-2 divide-y divide-border text-sm" data-express-history>
+            {sheet.history.slice(done ? 1 : 0).map((h) => (
+              <li key={h.id} className="flex justify-between py-2">
+                <span>{longDay(h.countDate)}</span>
+                <span className="tabular-nums">{euros(h.gapValue)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <p className="mt-4 text-xs text-muted">
+        Pour corriger le stock, faites un{" "}
+        <Link href="/stocks/inventaires" className="text-accent hover:underline">
+          inventaire complet
+        </Link>
+        .
+      </p>
+    </>
+  );
+}
