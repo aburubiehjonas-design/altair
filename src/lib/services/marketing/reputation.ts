@@ -279,7 +279,7 @@ export async function applyReviewRules(
               kind: "avis_alerte",
               to: p.email,
               subject: title,
-              text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
+              text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/administration/modules/reponses-avis\n\n${cfg.senderName}`,
             },
             cfg,
           );

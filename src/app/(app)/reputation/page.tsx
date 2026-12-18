@@ -4,7 +4,12 @@ import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
-import { REVIEW_FILTERS, listReviews } from "@/lib/services/marketing/reputation";
+import {
+  REVIEW_FILTERS,
+  listReviews,
+  reputationComparison,
+  reputationMonthly,
+} from "@/lib/services/marketing/reputation";
 import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/review-autopublish";
 import { replyToOldReviewsAction } from "./google-actions";
 import { todayParis } from "@/lib/web/scope";
@@ -13,10 +18,15 @@ import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
+import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
 
-export const metadata: Metadata = { title: "Réputation" };
-/** Avis affichés par page (v0.303, demande du porteur : éviter une page très longue). */
-const REVIEWS_PER_PAGE = 20;
+export const metadata: Metadata = { title: "Avis" };
+/**
+ * Avis affichés par page : les 5 derniers par défaut, réglable 5 / 10 / 20 / 50 / 100 (v0.568, demande du porteur :
+ * « que les 5 derniers, trop long »).
+ */
+const PER_PAGE_CHOICES = [5, 10, 20, 50, 100] as const;
+const DEFAULT_PER_PAGE = 5;
 const LABEL: Record<string, string> = {
   a_repondre: "À répondre",
   negatifs: "Négatifs (1-2 ★)",
@@ -36,11 +46,19 @@ export default async function ReputationPage({
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
   const manage = hasPermission(s.ctx, "reviews.manage");
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
-  const { rows: all, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
-  const pages = Math.max(1, Math.ceil(all.length / REVIEWS_PER_PAGE));
+  const perPage =
+    PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
+  const [{ rows: all, stats, themes }, monthly, cmp] = await Promise.all([
+    listReviews(s.ctx, { selection: scope.selection, filter, theme }, today),
+    reputationMonthly(s.ctx, { selection: scope.selection }, today),
+    scope.selection === "all" && scope.establishments.length > 1
+      ? reputationComparison(s.ctx, { selection: scope.selection, preset: "12m" }, today)
+      : Promise.resolve(null),
+  ]);
+  const pages = Math.max(1, Math.ceil(all.length / perPage));
   const page = Math.min(pages, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
   const showAll = sp.p === "tout";
-  const rows = showAll ? all : all.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
+  const rows = showAll ? all : all.slice((page - 1) * perPage, page * perPage);
   const pubs = await publicationsFor(
     s.ctx,
     rows.map((r) => r.id),
@@ -54,16 +72,12 @@ export default async function ReputationPage({
     stats.average90 && stats.averagePrevious90
       ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", ""))
       : null;
-  const link = (f: string, t?: string, p: number | "tout" = 1) =>
-    `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
+  const link = (f: string, t?: string, p: number | "tout" = 1, n: number = perPage) =>
+    `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(n !== DEFAULT_PER_PAGE ? { n: String(n) } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
-      <PageHeader
-        eyebrow="Marketing · Google"
-        title="Réputation"
-        description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note."
-      />
+      <PageHeader eyebrow="Marketing · Google" title="Avis" />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
           <p className="text-xs font-medium text-muted">Note moyenne</p>
@@ -106,6 +120,27 @@ export default async function ReputationPage({
         </Card>
       </div>
 
+      <div className="mb-6 grid items-start gap-6 xl:grid-cols-[1fr_380px]">
+        <MonthlyRatingCard monthly={monthly} />
+        <Card data-distribution>
+          <CardTitle>Répartition</CardTitle>
+          <ul className="space-y-1.5">
+            {[...stats.distribution].reverse().map((d) => (
+              <li key={d.stars} className="flex items-center gap-2 text-xs">
+                <span className="w-8">{d.stars} ★</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
+                  <span
+                    className="block h-full rounded-full bg-warning"
+                    style={{ width: `${(d.count / max) * 100}%` }}
+                  />
+                </span>
+                <span className="num w-8 text-right">{d.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           {old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
@@ -126,8 +161,11 @@ export default async function ReputationPage({
                     {old.unanswered > 0 && (
                       <>
                         Chaque avis reçoit votre réponse de sa note (
-                        <Link href={`/reputation/reponses?c=${bulkEst!.id}`} className="text-accent underline">
-                          Règles de réponses
+                        <Link
+                          href={`/administration/modules/reponses-avis?c=${bulkEst!.id}`}
+                          className="text-accent underline"
+                        >
+                          Réponses aux avis
                         </Link>
                         ).
                       </>
@@ -157,20 +195,6 @@ export default async function ReputationPage({
               href: link(f, theme),
             }))}
           />
-          <p className="mb-3 text-sm">
-            <Link href="/reputation/analyse" className="text-accent underline">
-              Voir l&apos;évolution et le comparatif
-            </Link>
-            {manage && (
-              <>
-                {" "}
-                ·{" "}
-                <Link href="/reputation/reponses" className="text-accent underline">
-                  Règles de réponses
-                </Link>
-              </>
-            )}
-          </p>
           {theme && (
             <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
@@ -181,7 +205,7 @@ export default async function ReputationPage({
           )}
           {rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
-              Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Connexion Google), avec une
+              Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une
               réponse écrite pour chacun.
             </EmptyState>
           ) : (
@@ -231,11 +255,26 @@ export default async function ReputationPage({
             </Card>
           )}
           {all.length > 0 && (
-            <p className="mt-3 text-xs text-muted" data-reviews-range>
-              {showAll
-                ? `${all.length} avis`
-                : `Avis ${(page - 1) * REVIEWS_PER_PAGE + 1} à ${(page - 1) * REVIEWS_PER_PAGE + rows.length} sur ${all.length}`}
-            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="text-xs text-muted" data-reviews-range>
+                {showAll
+                  ? `${all.length} avis`
+                  : `Avis ${(page - 1) * perPage + 1} à ${(page - 1) * perPage + rows.length} sur ${all.length}`}
+              </p>
+              <nav aria-label="Avis affichés" className="ml-auto flex items-center gap-1 text-xs" data-per-page>
+                <span className="mr-1 text-muted">Afficher</span>
+                {PER_PAGE_CHOICES.map((n) => (
+                  <Link
+                    key={n}
+                    href={link(filter, theme, 1, n)}
+                    aria-current={!showAll && n === perPage ? "true" : undefined}
+                    className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full border px-2 font-semibold lg:h-7 lg:min-w-7 ${!showAll && n === perPage ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+                  >
+                    {n}
+                  </Link>
+                ))}
+              </nav>
+            </div>
           )}
           <Pager
             page={page}
@@ -251,28 +290,6 @@ export default async function ReputationPage({
           />
         </div>
         <div className="min-w-0 space-y-6">
-          <Card>
-            <CardTitle>Répartition</CardTitle>
-            <ul className="space-y-1.5">
-              {[...stats.distribution].reverse().map((d) => (
-                <li key={d.stars} className="flex items-center gap-2 text-xs">
-                  <span className="w-8">{d.stars} ★</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
-                    <span
-                      className="block h-full rounded-full bg-warning"
-                      style={{ width: `${(d.count / max) * 100}%` }}
-                    />
-                  </span>
-                  <span className="num w-8 text-right">{d.count}</span>
-                </li>
-              ))}
-            </ul>
-            {stats.bySource.length > 0 && (
-              <p className="mt-3 text-xs text-muted">
-                {stats.bySource.map((b) => `${b.label} : ${fr1(b.average)} (${b.count})`).join(" · ")}
-              </p>
-            )}
-          </Card>
           <Card data-themes>
             <CardTitle hint="Repérés par mots-clés dans le texte des avis des 12 derniers mois : indicatif, à vérifier en lisant les avis.">
               Ce dont parlent vos clients
@@ -295,16 +312,19 @@ export default async function ReputationPage({
                     >
                       <span className="min-w-0 flex-1">{t.label}</span>
                       <span className="num text-xs text-muted">{t.count} avis</span>
-                      {t.negative > 0 && (
-                        <Badge tone="danger">
-                          {t.negative} négatif{t.negative > 1 ? "s" : ""}
-                        </Badge>
-                      )}
-                      {t.positive > 0 && (
-                        <Badge tone="success">
-                          {t.positive} positif{t.positive > 1 ? "s" : ""}
-                        </Badge>
-                      )}
+                      {/* Positif au-dessus du négatif, alignés (demande du porteur, 18/12/2026). */}
+                      <span className="flex w-24 shrink-0 flex-col items-end gap-1" data-theme-split>
+                        {t.positive > 0 && (
+                          <Badge tone="success">
+                            {t.positive} positif{t.positive > 1 ? "s" : ""}
+                          </Badge>
+                        )}
+                        {t.negative > 0 && (
+                          <Badge tone="danger">
+                            {t.negative} négatif{t.negative > 1 ? "s" : ""}
+                          </Badge>
+                        )}
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -318,6 +338,7 @@ export default async function ReputationPage({
           </Card>
         </div>
       </div>
+      {cmp && <ComparisonCard cmp={cmp} />}
     </>
   );
 }

@@ -134,14 +134,9 @@ export async function dispatchNotification(
     );
   const saved = (u: string, c: Channel) => prefs.find((p) => p.userId === u && p.channel === c)?.enabled;
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
-  const templates = await dbx
-    .select()
-    .from(T)
-    .where(and(eq(T.organizationId, organizationId), eq(T.category, cat.code)));
-  const tpl = (c: TemplateChannel): Template | null => {
-    const t = templates.find((x) => x.channel === c);
-    return t ? { subject: t.subject, body: t.body } : null;
-  };
+  // Personnalisation des modèles retirée (v0.568, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
+  // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
+  const tpl = (_c: TemplateChannel): Template | null => null;
   const [org] = await dbx
     .select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -836,8 +831,6 @@ export async function resetTemplate(
 
 /* ──────────────── Historique ──────────────── */
 
-export const canSeeAllHistory = (ctx: AccessContext) => hasPermission(ctx, TEMPLATE_PERMISSION);
-
 export async function listDeliveries(
   ctx: AccessContext,
   opts: { all?: boolean; channel?: string | null; limit?: number } = {},
@@ -885,17 +878,4 @@ export async function listDeliveries(
       sentAt: d.channel === "email" ? (mailSentAt ?? d.sentAt) : d.sentAt,
     };
   });
-}
-
-/** Compteurs des 30 derniers jours par canal et état (organisation). */
-export async function deliveryStats(ctx: AccessContext, now = new Date(), dbx: DB = defaultDb) {
-  assertPermission(ctx, TEMPLATE_PERMISSION);
-  const rows = await dbx
-    .select({ channel: D.channel, status: D.status, n: sql<number>`count(*)::int` })
-    .from(D)
-    .where(
-      and(eq(D.organizationId, ctx.organizationId), sql`${D.createdAt} > ${new Date(now.getTime() - 30 * 86_400_000)}`),
-    )
-    .groupBy(D.channel, D.status);
-  return rows.map((r) => ({ ...r, n: Number(r.n) }));
 }

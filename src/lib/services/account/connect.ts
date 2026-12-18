@@ -42,8 +42,8 @@ export const SETUP_HREF: Record<string, string> = {
   [PENNYLANE_PROVIDER]: "/banque/pennylane",
   [MAIL_PROVIDER]: "/equipe/emails",
   [AI_PROVIDER]: "/intelligence/reglages",
-  [GOOGLE_ACCOUNT_PROVIDER]: "/connect/comptes",
-  meta: "/instagram/connexion",
+  [GOOGLE_ACCOUNT_PROVIDER]: "/administration/connexions",
+  meta: "/administration/connexions",
 };
 const isSyncable = (p: string) => (SYNCABLE_PROVIDERS as readonly string[]).includes(p);
 const isPerEstablishment = isSyncable;

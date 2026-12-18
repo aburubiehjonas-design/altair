@@ -203,7 +203,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Lecture : avis (note, texte, auteur, dates, réponse existante). Écriture : réponse aux avis (updateReply), seulement si la publication automatique est activée pour la note ; actualités de la fiche (localPosts create et delete, v0.136), seulement après validation d'une personne ou publication automatique confirmée ; lien du bouton « Réserver une table » (placeActionLinks create/patch, v0.447), seulement au clic « Poser le bouton sur Google » d'une personne de la direction.",
     fallback:
       "Avis saisis ou importés (CSV), réponses préparées par modèle à copier ; lecture dès l'accès accordé, avec le compte Google relié (Comptes à relier)",
-    fallbackHref: "/reputation/google",
+    fallbackHref: "/administration/connexions",
     docsUrl: "https://developers.google.com/my-business/content/prereqs",
   },
   {

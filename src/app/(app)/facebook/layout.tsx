@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 
-/** Marketing › Facebook (v0.449) : publications, programmer, photos, statistiques, page et connexion. */
+/** Marketing › Facebook (v0.449) : publications, programmer, photos, page ; statistiques réunies et connexion dans Réglages (v0.568). */
 export default async function FacebookLayout({ children }: { children: ReactNode }) {
   await requirePage("marketing.view");
   return (
@@ -13,9 +13,8 @@ export default async function FacebookLayout({ children }: { children: ReactNode
           { href: "/facebook", label: "Publications", exact: true },
           { href: "/facebook/programmer", label: "Programmer" },
           { href: "/facebook/photos", label: "Mes photos" },
-          { href: "/facebook/statistiques", label: "Statistiques" },
+          { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },
           { href: "/facebook/page", label: "Ma page" },
-          { href: "/facebook/connexion", label: "Connexion" },
         ]}
       />
       {children}

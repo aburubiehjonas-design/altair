@@ -99,8 +99,6 @@ export function parseCount(raw: string): number | null | undefined {
 export const ratingFromApi = (n: number) =>
   Number.isFinite(n) && n >= 1 && n <= 5 ? new D(String(n)).toDecimalPlaces(1).toFixed(1) : null;
 
-export const frRating = (r: string) => r.replace(".", ",");
-
 /** Écart entre deux notes (« +0,2 », « −0,1 », « = ») ; null si l'une manque. */
 export function ratingDelta(now: string | null, before: string | null): string | null {
   if (!now || !before) return null;

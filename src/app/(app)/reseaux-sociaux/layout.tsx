@@ -12,6 +12,7 @@ export default async function SocialLayout({ children }: { children: ReactNode }
         items={[
           { href: "/instagram", label: "Instagram" },
           { href: "/facebook", label: "Facebook" },
+          { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },
           { href: "/reseaux-sociaux/idees", label: "Idées et horaires" },
         ]}
       />

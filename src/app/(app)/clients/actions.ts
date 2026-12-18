@@ -1,14 +1,12 @@
 "use server";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   CustomerError,
   anonymizeCustomer,
-  createCustomer,
   mergeCustomers,
   setConsent,
   updateCustomer,
@@ -46,18 +44,6 @@ const input = (f: FormData): CustomerInput => ({
   preferences: str(f, "preferences"),
   notes: str(f, "notes"),
 });
-
-export async function createCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("customers.manage");
-  let id: string;
-  try {
-    id = (await createCustomer(s.ctx, input(f))).id;
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/clients", "layout");
-  redirect(`/clients/${id}?ok=1`);
-}
 
 export async function updateCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("customers.manage");

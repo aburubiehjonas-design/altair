@@ -1,15 +1,10 @@
-import type { Metadata } from "next";
-import { requirePage } from "@/lib/auth/session";
-import { NetworkStats } from "@/components/social/network-views";
+import { redirectKeepingQuery } from "@/lib/web/redirect-keep";
 
-export const metadata: Metadata = { title: "Statistiques · Facebook" };
-export const dynamic = "force-dynamic";
-
+/** Statistiques réunies d'Instagram et de Facebook sur une seule page (v0.568, demande du porteur). */
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  return <NetworkStats s={s} network="facebook" sp={await searchParams} />;
+  redirectKeepingQuery("/reseaux-sociaux/statistiques", await searchParams);
 }

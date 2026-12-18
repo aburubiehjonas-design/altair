@@ -297,8 +297,8 @@ export default async function GooglePostSettingsPage({
           ) : !canAuto ? (
             <p className="text-sm" data-autopublish-unavailable>
               Disponible une fois le compte Google relié et la fiche choisie.{" "}
-              <Link href="/reputation/google" className="text-accent underline">
-                Connexion Google
+              <Link href="/administration/connexions" className="text-accent underline">
+                Réglages › Connexions
               </Link>
             </p>
           ) : (

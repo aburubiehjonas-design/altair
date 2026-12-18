@@ -9,6 +9,7 @@ import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
 
 export { findForbiddenWords } from "./words";
+import { insertTouch, personalTouch } from "./personal-touch";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" },
@@ -126,7 +127,7 @@ export const IMMEDIATE_WINDOW_DAYS = 7;
  * les réglages enregistrés (e-mail, responsable) sont conservés.
  */
 export const reviewAlertsEnabled = () => process.env.ALTAIR_REVIEW_ALERTS === "1";
-export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}", "{motcle}"] as const;
+export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}", "{motcle}", "{perso}"] as const;
 /** Mots-clés par note (v0.280) : 5 au plus, 40 caractères chacun ; un seul par réponse, choisi en alternance selon l'avis. */
 export const KEYWORDS_MAX = 5;
 export const KEYWORD_MAX_LEN = 40;
@@ -522,6 +523,8 @@ export function buildReplyDraft(
         : "Nous avons partagé vos remarques avec l'équipe.";
   const kws = keywordsFor(r, o.keywords ?? [], 2);
   const kw = kws[0] ?? null;
+  // Phrase personnalisée selon l'avis (v0.568) : ce que le client a aimé ou regretté.
+  const touch = personalTouch(r, lang);
   let body: string;
   if (o.template) {
     const themePhrase =
@@ -538,6 +541,9 @@ export function buildReplyDraft(
       .replace(/[ \t]+([,.])/g, "$1")
       .replace(/[ \t]{2,}/g, " ")
       .trim();
+    // Le texte du porteur reste tel quel ; la phrase personnalisée s'y glisse ({perso}, ou après la première phrase),
+    // sauf s'il cite déjà les thèmes avec {themes}.
+    if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
   } else {
     const b = BODIES[lang][tone];
     const key =
@@ -549,6 +555,7 @@ export function buildReplyDraft(
             ? "inviter"
             : "remercier";
     body = b[key]({ est: o.establishment, about });
+    if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
     // v0.287 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
     if (kw && (key === "remercier" || key === "inviter")) {

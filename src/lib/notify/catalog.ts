@@ -15,8 +15,6 @@ export const CHANNELS = [
 ] as const;
 export type Channel = (typeof CHANNELS)[number]["code"];
 export const CHANNEL_CODES = CHANNELS.map((c) => c.code) as readonly Channel[];
-export const channelLabel = (c: string) => CHANNELS.find((x) => x.code === c)?.label ?? c;
-
 /**
  * « choice » : la personne choisit ; « always » : toujours envoyé (sécurité) ; « elsewhere » : réglé ailleurs
  * (par exemple la liste de destinataires d'un rapport programmé), affiché sans interrupteur avec le lien du réglage.
@@ -327,18 +325,6 @@ export function renderFor(channel: TemplateChannel, tpl: Template, vars: Templat
     body: cut(renderTemplate(tpl.body, vars), lim.body),
   };
 }
-
-/* ──────────────── Historique ──────────────── */
-
-export const DELIVERY_STATUSES = [
-  { code: "envoye", label: "Envoyé" },
-  { code: "en_attente", label: "En attente" },
-  { code: "echec", label: "Échec" },
-  { code: "simule", label: "Simulé (rien envoyé)" },
-  { code: "desactive", label: "Désactivé par la personne" },
-  { code: "indisponible", label: "Canal indisponible" },
-] as const;
-export const deliveryStatusLabel = (s: string) => DELIVERY_STATUSES.find((x) => x.code === s)?.label ?? s;
 
 /** Numéro de téléphone pour les SMS : format international +33…, 8 à 15 chiffres. Renvoie null si invalide. */
 export function normalizePhone(raw: string): string | null {

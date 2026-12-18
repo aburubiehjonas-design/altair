@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GoogleError, setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import {
   AUTOPUBLISH_CONFIRMATION,
+  AUTO_REPLY_DELAY_MINUTES,
   AutopublishError,
   LEVEL_KEYS,
   cancelScheduledReply,
@@ -106,7 +107,7 @@ const parisTime = (d: Date) =>
 
 /**
  * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et l'interrupteur « Automatique ».
- * Automatique = chaque nouvel avis Google reçoit la réponse de sa note dès sa lecture (délai 0, de 8 h à 22 h).
+ * Automatique = chaque nouvel avis Google reçoit la réponse de sa note, personnalisée, 1 h après son arrivée (v0.568, de 8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
@@ -118,10 +119,12 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
     return fail(e);
   }
   refresh();
-  // Interrupteur seulement s'il change (ou pour remettre le délai à 0 quand il reste actif).
+  // Interrupteur seulement s'il change (ou pour remettre le délai d'1 h quand il reste actif).
   if (auto || f.get("autoWas") === "on") {
     try {
-      const levels = Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: auto, delayMinutes: 0 }]));
+      const levels = Object.fromEntries(
+        LEVEL_KEYS.map((k) => [k, { enabled: auto, delayMinutes: AUTO_REPLY_DELAY_MINUTES }]),
+      );
       await saveAutopublish(s.ctx, establishmentId, { levels, confirmation: auto ? AUTOPUBLISH_CONFIRMATION : "" });
     } catch (e) {
       const r = fail(e);
@@ -135,7 +138,7 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   return {
     status: "success",
     message: auto
-      ? "Réponses enregistrées. Automatique : chaque nouvel avis reçoit votre réponse dès sa lecture."
+      ? "Réponses enregistrées. Automatique : chaque nouvel avis reçoit sa réponse personnalisée 1 heure après son arrivée."
       : "Réponses enregistrées.",
   };
 }

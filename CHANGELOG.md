@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.568.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
+
+### Changé (liste de Jonas du 18/12)
+- **Avis (Marketing › Google)** : description et détail Tripadvisor / TheFork retirés ; les 5 derniers avis par défaut, réglable 5 / 10 / 20 / 50 / 100 (`?n=`) ; « Analyse des notes » (courbe sur 12 mois) à gauche de « Répartition », comparatif des établissements en bas en vue « Tous » ; « Ce dont parlent vos clients » : positifs au-dessus des négatifs.
+- **Sous-menu Google** : « Mes notes partout », « Analyse », « Visible partout », « Règles de réponses » et « Connexion Google » retirés (anciennes adresses redirigées, données gardées). Référencement : « Balisage pour Google » et « Fiche à copier » retirés.
+- **Réponses aux avis** : publication automatique 1 h après l'arrivée de l'avis chez Google (`AUTO_REPLY_DELAY_MINUTES`, un délai réglé plus long reste appliqué) ; chaque réponse reçoit une phrase personnalisée selon l'avis (`src/lib/reputation/personal-touch.ts` : thèmes cités, compliment ou reproche passage par passage, tournure stable par avis, sans IA payante), glissée après la première phrase du texte du porteur ou à la place du nouveau marqueur `{perso}`. Page déplacée dans Réglages › Modules › Réponses aux avis.
+- **Réglages › Connexions** (`/administration/connexions`) : Google (fiche, avis), Facebook et Instagram (et publications automatiques), Pennylane si la Finance est ouverte. Onglets « Connexion » d'Instagram et de Facebook retirés ; retours OAuth Google et Meta sur cette page.
+- **Réseaux sociaux** : statistiques Instagram et Facebook réunies sur `/reseaux-sociaux/statistiques` (total des deux puis détail par réseau).
+- **Notifications** : « Mes notifications » rangées dans Mon compte (onglet), entrée « Notifications » retirée du menu Réglages ; « Historique des envois » et « Modèles » retirés, les modèles déjà enregistrés ne sont plus utilisés (texte par défaut).
+- **Clients** : « Nouveau client » retiré (fiches créées à chaque réservation).
+- Code mort retiré (actions des pages retirées, statistiques d'envoi). Aucune migration. K-587, ADR-321.
+
 ## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points
 
 ### Corrigé (points gardés pour plus tard dans K-583, lancés à la demande de Jonas)

@@ -71,6 +71,8 @@ import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
 const base = (n: SocialNetwork) => `/${n}`;
+/** Réglages › Connexions (v0.568) : seul endroit où Google, Facebook et Instagram se relient. */
+export const CONNECTIONS_PATH = "/administration/connexions";
 const small =
   "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const primary =
@@ -114,8 +116,8 @@ function NotLinked({ network, state }: { network: SocialNetwork; state: string }
             : `${LABEL[network]} pas encore relié : rien n'est publié.`
         }
       >
-        <Link href={`${base(network)}/connexion`} className="underline">
-          Connexion
+        <Link href={CONNECTIONS_PATH} className="underline">
+          Relier dans Réglages › Connexions
         </Link>
       </Alert>
     </div>
@@ -555,25 +557,34 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
 
 /* ──────────────── Statistiques ──────────────── */
 
-export async function NetworkStats({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+/**
+ * Statistiques réunies (v0.568, demande du porteur du 18/12/2026) : Instagram et Facebook sur une seule page, avec le total
+ * des deux réseaux puis le détail de chacun. Les onglets « Statistiques » d'Instagram et de Facebook mènent ici.
+ */
+export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
-  const { figures, posts } = await socialStats(
-    s.ctx,
-    scope.establishmentIds,
-    scope.period.from,
-    scope.period.to,
-    network,
+  const args = [s.ctx, scope.establishmentIds, scope.period.from, scope.period.to] as const;
+  const [all, ig, fb] = await Promise.all([
+    socialStats(...args, "all"),
+    socialStats(...args, "instagram"),
+    socialStats(...args, "facebook"),
+  ]);
+  const metricsOf = (n: SocialNetwork) =>
+    STAT_METRICS.filter((m) => n === "instagram" || (m.code !== "views" && m.code !== "saved"));
+  const keep = (figs: typeof all.figures, n: SocialNetwork | "all") =>
+    figs.filter((f) => (n === "all" ? STAT_METRICS : metricsOf(n)).some((m) => `social.${m.code}` === f.key));
+  const rows = all.posts.flatMap((p) =>
+    (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })),
   );
-  const metrics = STAT_METRICS.filter((m) => network === "instagram" || (m.code !== "views" && m.code !== "saved"));
   return (
     <>
       <PageHeader
-        eyebrow={`Marketing · ${LABEL[network]}`}
+        eyebrow="Marketing · Réseaux sociaux"
         title="Statistiques"
-        description="Lues chez Meta toutes les 6 heures, pendant 30 jours après chaque publication."
+        description="Instagram et Facebook réunis. Lues chez Meta toutes les 6 heures, pendant 30 jours après chaque publication."
         actions={
           <ScopeFilter
-            action={`${base(network)}/statistiques`}
+            action="/reseaux-sociaux/statistiques"
             establishments={scope.establishments}
             selected={scope.selection}
             from={scope.period.from}
@@ -581,14 +592,30 @@ export async function NetworkStats({ s, network, sp }: { s: Session; network: So
           />
         }
       />
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures>
-        {figures
-          .filter((f) => metrics.some((m) => `social.${m.code}` === f.key))
-          .map((f) => (
-            <FigureCard key={f.key} figure={f} />
-          ))}
+      <h2 className="mb-3 text-body font-semibold text-fg">Les deux réseaux</h2>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures="all">
+        {keep(all.figures, "all").map((f) => (
+          <FigureCard key={f.key} figure={f} />
+        ))}
       </div>
-      {posts.length === 0 ? (
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {(
+          [
+            ["instagram", ig],
+            ["facebook", fb],
+          ] as const
+        ).map(([n, st]) => (
+          <section key={n} data-social-figures={n}>
+            <h2 className="mb-3 text-body font-semibold text-fg">{LABEL[n]}</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {keep(st.figures, n).map((f) => (
+                <FigureCard key={f.key} figure={f} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {rows.length === 0 ? (
         <EmptyState title="Aucune publication publiée sur la période" />
       ) : (
         <Card className="overflow-x-auto p-0">
@@ -596,7 +623,8 @@ export async function NetworkStats({ s, network, sp }: { s: Session; network: So
             <thead>
               <tr>
                 <th>Publication</th>
-                {metrics.map((m) => (
+                <th>Réseau</th>
+                {STAT_METRICS.map((m) => (
                   <th key={m.code} className="text-right">
                     {m.label}
                   </th>
@@ -604,25 +632,28 @@ export async function NetworkStats({ s, network, sp }: { s: Session; network: So
               </tr>
             </thead>
             <tbody>
-              {posts
-                .filter((p) => p.networks.includes(network))
-                .map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                        {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
-                      </Link>
-                      <span className="block text-xs text-muted">
-                        {p.day} {p.time} · {kindLabel(p.kind)}
-                      </span>
+              {rows.map(({ p, n }) => (
+                <tr key={`${p.id}-${n}`}>
+                  <td>
+                    <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
+                      {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                    </Link>
+                    <span className="block text-xs text-muted">
+                      {p.day} {p.time} · {kindLabel(p.kind)}
+                    </span>
+                  </td>
+                  <td>{LABEL[n]}</td>
+                  {STAT_METRICS.map((m) => (
+                    <td key={m.code} className="num text-right">
+                      {metricsOf(n).some((x) => x.code === m.code) ? (
+                        (p.stats[n]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>)
+                      ) : (
+                        <span className="text-xs text-muted">—</span>
+                      )}
                     </td>
-                    {metrics.map((m) => (
-                      <td key={m.code} className="num text-right">
-                        {p.stats[network]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </Card>
@@ -793,17 +824,37 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
 
 /* ──────────────── Connexion et automatique ──────────────── */
 
-export async function NetworkConnection({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
-  const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/connexion`);
+/**
+ * Relier Facebook et Instagram + publications automatiques. Depuis la v0.568 (demande du porteur, 18/12/2026) affiché dans
+ * Réglages › Connexions (`path`, `embedded`) : plus d'onglet « Connexion » dans Instagram ni Facebook.
+ */
+export async function NetworkConnection({
+  s,
+  network,
+  sp,
+  path = CONNECTIONS_PATH,
+  embedded = false,
+}: {
+  s: Session;
+  network: SocialNetwork;
+  sp: SP;
+  path?: string;
+  embedded?: boolean;
+}) {
+  const { est, filter } = await oneEstablishment(s, sp, path);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const connect = hasPermission(s.ctx, "connect.manage");
   const [st, meta] = await Promise.all([getSocialSettings(s.ctx, est.id), getMetaStatus(s.ctx, est.id)]);
   const msg = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
-  const linkHref = `/connect/oauth/meta?etablissement=${est.id}&retour=${encodeURIComponent(`${base(network)}/connexion`)}`;
+  const linkHref = `/connect/oauth/meta?etablissement=${est.id}&retour=${encodeURIComponent(path)}`;
   const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm";
   return (
     <>
-      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Connexion" actions={filter} />
+      {embedded ? (
+        filter && <div className="mb-4">{filter}</div>
+      ) : (
+        <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Connexion" actions={filter} />
+      )}
       {msg("meta_relie") && (
         <div className="mb-4">
           <Alert tone="success" title={msg("meta_relie")!} />

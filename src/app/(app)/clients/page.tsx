@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterChips } from "@/components/ui/filter-chips";
-import { AlertTriangle, Download, Plus, Star } from "lucide-react";
+import { AlertTriangle, Download, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -50,13 +50,6 @@ export default async function CustomersPage({
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Link
-                href="/clients/nouveau"
-                className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                Nouveau client
-              </Link>
               <a
                 href="/clients/export"
                 className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"

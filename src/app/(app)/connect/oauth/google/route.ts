@@ -6,8 +6,9 @@ import { redirectTo } from "@/lib/http/redirect";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 const GOOGLE_BACK_COOKIE = "altair_google_back";
-/** Page où revenir (v0.280) : seulement la connexion Google du module Marketing ; sinon « Comptes à relier ». */
-const safeBack = (v: string | null) => (v === "/reputation/google" ? v : null);
+/** Page où revenir : Réglages › Connexions (v0.568 ; avant, Marketing › Google) ; sinon « Comptes à relier ». */
+const safeBack = (v: string | null) =>
+  v === "/administration/connexions" ? v : v === "/reputation/google" ? "/administration/connexions" : null;
 
 /** « Se connecter avec Google » : prépare la demande (état + PKCE dans un cookie chiffré) et envoie vers la page de Google. */
 export async function GET(req: Request) {

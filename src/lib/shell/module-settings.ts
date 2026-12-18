@@ -9,7 +9,7 @@ export type ModuleSettingsLink = { href: string; label: string; hint: string; pe
 export type ModuleSettingsCard = {
   module: string;
   label: string;
-  tone: "haccp" | "achats" | "rh";
+  tone: "haccp" | "achats" | "rh" | "marketing";
   links: readonly ModuleSettingsLink[];
 };
 
@@ -93,6 +93,26 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
         label: "Tablettes et téléphones",
         hint: "Relier une borne de pointage",
         permission: "clock.manage",
+      },
+    ],
+  },
+  {
+    // Marketing (v0.568, demande du porteur du 18/12/2026) : les réglages se font ici, plus dans le sous-menu Google.
+    module: "reputation",
+    label: "Marketing",
+    tone: "marketing",
+    links: [
+      {
+        href: "/administration/modules/reponses-avis",
+        label: "Réponses aux avis",
+        hint: "Une réponse par note, personnalisée et publiée 1 h après l'avis",
+        permission: "reviews.view",
+      },
+      {
+        href: "/reputation/actualites/reglages",
+        label: "Actualités Google automatiques",
+        hint: "Publications sur votre fiche Google",
+        permission: "marketing.view",
       },
     ],
   },

@@ -1,15 +1,10 @@
-import type { Metadata } from "next";
-import { requirePage } from "@/lib/auth/session";
-import { NetworkConnection } from "@/components/social/network-views";
+import { redirectKeepingQuery } from "@/lib/web/redirect-keep";
 
-export const metadata: Metadata = { title: "Connexion · Instagram" };
-export const dynamic = "force-dynamic";
-
+/** Ancienne adresse : Google, Facebook et Instagram se relient dans Réglages › Connexions (v0.568, demande du porteur). */
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  return <NetworkConnection s={s} network="instagram" sp={await searchParams} />;
+  redirectKeepingQuery("/administration/connexions", await searchParams);
 }

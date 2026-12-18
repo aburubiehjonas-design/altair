@@ -10,9 +10,10 @@ import { phoneAction, removePushAction, testNotificationAction } from "../action
 import { PrefToggle, PushActivate } from "./client";
 import { frDateTime } from "../../idees/ui";
 import { Hint } from "@/components/ui/hint";
+import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { formatPhone } from "@/lib/contact";
 
-export const metadata: Metadata = { title: "Préférences de notification" };
+export const metadata: Metadata = { title: "Mes notifications" };
 
 export default async function PreferencesPage() {
   const s = await requirePage();
@@ -23,10 +24,11 @@ export default async function PreferencesPage() {
   const channels = CHANNELS.filter((c) => c.code !== "sms" || p.sms.real);
   return (
     <>
+      <AccountSubNav />
       <PageHeader
-        eyebrow="Réglages"
-        title="Mes préférences de notification"
-        description="Où ALTAIR vous prévient, sujet par sujet."
+        eyebrow="Réglages · Mon compte"
+        title="Mes notifications"
+        description="Où ALTAIR vous prévient, sujet par sujet. Ces choix sont les vôtres et valent pour tous vos restaurants."
       />
       {!p.mailActive && <Alert tone="info" title="E-mails en attente : aucune boîte d'envoi connectée." />}
       <Card className="mt-4 overflow-x-auto p-0">

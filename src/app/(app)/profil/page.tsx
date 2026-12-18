@@ -7,6 +7,7 @@ import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account/account";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { InstallCard } from "@/components/shell/install-hint";
+import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -46,6 +47,7 @@ export default async function ProfilePage({
 
   return (
     <>
+      <AccountSubNav />
       <PageHeader
         eyebrow="Réglages"
         title="Mon compte"

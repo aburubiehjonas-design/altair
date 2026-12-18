@@ -155,7 +155,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
   );
 
   await step(
-    "référencement : fiche reprise des données, balisage schema.org, annuaire vérifié puis à corriger",
+    "référencement : fiche reprise des données, annuaire vérifié puis à corriger (balisage et fiche à copier retirés, v0.568)",
     async () => {
       const p = owner.page;
       await p.goto(BASE + "/referencement");
@@ -165,7 +165,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
       await p.getByText(/Fiche enregistrée/).waitFor();
       await p.reload();
-      assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
+      assert.equal(await p.locator("[data-jsonld], [data-plain-profile]").count(), 0);
       await p
         .locator('[data-directory="google"]')
         .getByRole("button", { name: /Inscrit et à jour|Corrigé/ })
@@ -187,24 +187,10 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     },
   );
 
-  await step("visible partout : semaine, cohérence Google et page publique (démonstration jamais servie)", async () => {
+  await step("visible partout retiré du sous-menu Google : l'ancienne adresse mène au référencement", async () => {
     const p = owner.page;
     await p.goto(BASE + "/referencement/partout");
-    await p.locator("[data-weekly]").waitFor();
-    await p.locator('[data-coherence] [data-site="google"]').waitFor();
-    const first = p.locator("[data-weekly] [data-task]").first();
-    if (await first.count()) {
-      const code = await first.getAttribute("data-task");
-      await first.getByRole("button", { name: "Fait" }).click();
-      await p.locator(`[data-task-done="${code}"]`).waitFor();
-    }
-    await p.locator("[data-public-page]").getByRole("button", { name: "Mettre en ligne" }).click();
-    await p.locator("[data-public-url]").waitFor();
-    const url = new URL(await p.locator("[data-public-url]").innerText());
-    // Organisation de démonstration : la page n'est jamais servie au public.
-    const res = await p.request.get(BASE + url.pathname);
-    assert.equal(res.status(), 404);
-    await shot(p, "44b-visible-partout");
+    await p.waitForURL(/\/referencement$/);
   });
 
   await step(

@@ -72,6 +72,12 @@ export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /** Délais par défaut (minutes) : le temps pour une personne de relire, plus long pour les avis négatifs. */
 export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3": 720, "2": 1440, "1": 2880 };
+/**
+ * Délai de la publication automatique réglée depuis « Réponses aux avis » : 1 heure après la lecture de l'avis chez Google
+ * (relevé chaque minute), le temps de relire, modifier ou annuler (v0.568, demande du porteur du 18/12/2026). Les réglages
+ * enregistrés avant avec un délai plus court passent à 1 h par la migration « reponses_avis_une_heure ».
+ */
+export const AUTO_REPLY_DELAY_MINUTES = 60;
 /** Délai maximal : 7 jours (en minutes). */
 export const MAX_DELAY_MINUTES = 10_080;
 export const defaultLevels = (): AutopublishLevels =>
@@ -561,7 +567,7 @@ export async function replyToOldReviews(
           body: out.words.size
             ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} »). Rien n'a été publié pour ces avis ; brouillons à corriger.`
             : "Réponse trop longue : rien n'a été publié pour ces avis.",
-          href: "/reputation/reponses",
+          href: "/administration/modules/reponses-avis",
         },
       );
     }
@@ -778,7 +784,7 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
         kind: "avis_alerte",
         title: "Publication automatique des avis en pause",
         body: reason,
-        href: "/reputation/reponses",
+        href: "/administration/modules/reponses-avis",
       },
     );
     await writeAudit(tx, {

@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   } catch (e) {
     if (!(e instanceof SocialError)) console.error("[meta] retour de connexion", e);
     target = withParam(
-      "/instagram/connexion",
+      "/administration/connexions",
       "meta_erreur",
       e instanceof SocialError ? e.message : "Connexion à Facebook impossible pour le moment.",
     );
