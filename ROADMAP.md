@@ -1,5 +1,9 @@
 # Feuille de route
 
+**18/12/2026 (v0.577)** : Achats lot 3 sur 3 : livraisons du jour et en retard, écarts et commandes à valider sur le téléphone, inventaire express des 20 produits les plus chers. Audit Achats terminé.
+**18/12/2026 (v0.576)** : vitesse lot 3 sur 4 : sauvegarde de la base en 40 s au lieu de 4 min, trois fois plus légère ; photos d'étiquettes plafonnées.
+**18/12/2026 (v0.573)** : onglets de l'application plus rapides (0,33 s → 0,04-0,12 s par clic en local), Planning, Commander, ajout de shift et envoi de commande deux fois plus rapides au rush.
+**18/12/2026 (v0.572)** : copie de sauvegarde hors serveur possible sur Backblaze B2 (gratuit jusqu'à 10 Go, sans moyen de paiement).
 **18/12/2026 (v0.568)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
 **17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.

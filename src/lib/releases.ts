@@ -27,6 +27,139 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.578.0",
+    date: "2026-12-18",
+    title: "DPAE : chaque société relie son espace urssaf.fr",
+    highlights: [
+      {
+        text: "Dans la fiche de l'établissement, onglet Employeur : saisissez une fois les identifiants de votre espace urssaf.fr, puis « Envoyer la DPAE » part en un clic depuis la fiche du salarié.",
+        href: "/equipe/employeur",
+      },
+      {
+        text: "Le mot de passe est gardé chiffré et n'est jamais réaffiché. Les envois commencent en essai : passez en « Réel » quand l'essai est concluant.",
+      },
+    ],
+  },
+  {
+    version: "0.577.0",
+    date: "2026-12-18",
+    title: "Achats : livraisons sur le téléphone et inventaire express",
+    highlights: [
+      {
+        text: "Le téléphone prévient le matin des livraisons attendues dans la journée, puis le lendemain si une livraison n'est pas arrivée (une seule fois par commande).",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Écart lu sur un bon de livraison, commande à valider, commande validée ou refusée : notification sur le téléphone, réglable dans « Achats ».",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Inventaire express de la semaine : les 20 produits qui pèsent le plus, comptés en 5 minutes, avec les écarts en euros. Il ne change pas le stock.",
+        href: "/stocks/inventaires/express",
+      },
+      {
+        text: "Mes notifications : chaque téléphone affiche si le dernier envoi a été refusé, pour savoir s'il reçoit vraiment.",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
+    version: "0.576.0",
+    date: "2026-12-18",
+    title: "Sauvegardes plus rapides et plus légères",
+    highlights: [
+      {
+        text: "La sauvegarde de la base prend 40 secondes au lieu de 4 minutes et pèse trois fois moins : le site reste fluide pendant une mise à jour, même avec un an d'historique et 20 restaurants.",
+      },
+      {
+        text: "Photos d'étiquettes en traçabilité : 1,5 Mo au plus. L'application les réduit toute seule, rien ne change pour vous.",
+        href: "/haccp/tracabilite",
+      },
+    ],
+  },
+  {
+    version: "0.575.0",
+    date: "2026-12-18",
+    title: "Instagram retrouvé tout seul",
+    highlights: [
+      {
+        text: "Instagram rattaché à votre page Facebook après la liaison : ALTAIR le retrouve seul en quelques minutes, sans tout relier de nouveau.",
+        href: "/instagram/profil",
+      },
+    ],
+    fixes: [
+      "La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide.",
+    ],
+  },
+  {
+    version: "0.574.0",
+    date: "2026-12-18",
+    title: "Importer un relevé depuis la Trésorerie",
+    highlights: [
+      {
+        text: "Sans Pennylane, un bouton « Importer un relevé » apparaît sur la Trésorerie : le solde se calcule sur vos relevés bancaires.",
+        href: "/banque",
+      },
+    ],
+  },
+  {
+    version: "0.573.2",
+    date: "2026-12-18",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
+    highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.573.1",
+    date: "2026-12-18",
+    title: "Notifications enregistrées sous vos yeux",
+    highlights: [
+      {
+        text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
+    version: "0.573.0",
+    date: "2026-12-18",
+    title: "Onglets plus rapides",
+    highlights: [
+      { text: "Les onglets s'ouvrent presque instantanément : plus d'écran « Chargement… » entre deux pages." },
+      { text: "Une fine barre en haut de l'écran montre qu'une page plus longue est en train de s'ouvrir." },
+      { text: "Planning et Commander s'affichent plus vite, même en plein service.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.572.1",
+    date: "2026-12-18",
+    title: "Pennylane : vos vraies données, chiffres justes",
+    highlights: [
+      { text: "Trésorerie : les factures à payer sont bien retirées du solde prévu." },
+      {
+        text: "Sans caisse, le chiffre d'affaires saisi par votre comptable dans Pennylane remplit Mon argent et les charges fixes.",
+        href: "/finance/mon-argent",
+      },
+      { text: "Pennylane est relu tout seul chaque jour, sans rien cocher.", href: "/banque/pennylane" },
+    ],
+  },
+  {
+    version: "0.572.0",
+    date: "2026-12-18",
+    title: "Sauvegarde hors serveur sur Backblaze",
+    highlights: [
+      { text: "La copie de sauvegarde de chaque nuit peut partir sur Backblaze B2, gratuit et sans carte bancaire." },
+    ],
+  },
+  {
     version: "0.571.1",
     date: "2026-12-18",
     title: "Carte de fidélité protégée",

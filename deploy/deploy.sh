@@ -87,11 +87,14 @@ elif [ -n "$META_ID$META_SECRET" ]; then
 fi
 unset META_ID META_SECRET
 # Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
-# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ».
+# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ». Backblaze B2 : région lue dans l'adresse.
 if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \
   && [[ "$OFF_KEY" =~ ^[A-Za-z0-9]{16,128}$ ]] && [[ "$OFF_SECRET" =~ ^[A-Za-z0-9/+=_-]{16,128}$ ]]; then
   if [[ "$OFF_END" == *.r2.cloudflarestorage.com ]]; then set_var BACKUP_REMOTE_TYPE Cloudflare; set_var BACKUP_REMOTE_REGION auto
-  else set_var BACKUP_REMOTE_TYPE Other; fi
+  elif [[ "$OFF_END" =~ ^https://s3\.([a-z0-9-]+)\.backblazeb2\.com$ ]]; then
+    # Backblaze B2 (Jonas 18/12/2026, sans moyen de paiement) : la signature S3 doit porter la région de l'adresse.
+    set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION "${BASH_REMATCH[1]}"
+  else set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION ""; fi
   set_var BACKUP_REMOTE_ENDPOINT "$OFF_END"; set_var BACKUP_REMOTE_BUCKET "$OFF_BUCKET"
   set_var BACKUP_REMOTE_ACCESS_KEY "$OFF_KEY"; set_var BACKUP_REMOTE_SECRET_KEY "$OFF_SECRET"
   echo "Copie hors serveur : réglages à jour dans .env"
@@ -131,7 +134,11 @@ if [[ "$AW_PASS" =~ ^pass\.[A-Za-z0-9.-]{3,100}$ ]] && [[ "$AW_TEAM" =~ ^[A-Z0-9
 elif [ -n "$AW_PASS$AW_P12$AW_WWDR" ]; then echo "Apple Wallet : identifiants ignorés (forme inattendue)" >&2; fi
 if [[ "$GW_ISSUER" =~ ^[0-9]{10,25}$ ]] && b64_ok "$GW_SA" 500 12000; then
   set_var GOOGLE_WALLET_ISSUER_ID "$GW_ISSUER"; set_var GOOGLE_WALLET_SERVICE_ACCOUNT "$GW_SA"; echo "Google Wallet : émetteur à jour dans .env"
-elif [ -n "$GW_ISSUER$GW_SA" ]; then echo "Google Wallet : identifiants ignorés (forme inattendue)" >&2; fi
+elif [ -n "$GW_ISSUER$GW_SA" ]; then
+  # Dire lequel des deux secrets cloche (jamais sa valeur) : ID d'émetteur = chiffres seuls ; compte de service = JSON entier.
+  if ! [[ "$GW_ISSUER" =~ ^[0-9]{10,25}$ ]]; then echo "Google Wallet : identifiants ignorés (GOOGLE_WALLET_ISSUER_ID : chiffres seuls attendus, ${#GW_ISSUER} caractères reçus)" >&2
+  else echo "Google Wallet : identifiants ignorés (GOOGLE_WALLET_SERVICE_ACCOUNT vide ou illisible, ${#GW_SA} caractères reçus)" >&2; fi
+fi
 unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).

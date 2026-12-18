@@ -39,6 +39,7 @@ import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 export class OrderError extends Error {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
@@ -475,6 +476,41 @@ async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB
   return c;
 }
 
+/**
+ * Notifications de validation (lot 3 de l'audit Achats, A-19) : « commande à valider » aux personnes qui peuvent valider dans
+ * l'établissement, puis « commande validée / refusée » à la personne qui l'a passée. Cloche et téléphone selon les préférences.
+ */
+async function notifyApproval(
+  ctx: AccessContext,
+  o: typeof schema.purchaseOrders.$inferSelect,
+  kind: "commande_a_valider" | "commande_validee" | "commande_refusee",
+  to: string[],
+  detail: string | null,
+  dbx: DB,
+) {
+  const ids = to.filter((u) => u !== ctx.userId);
+  if (!ids.length) return;
+  const [sup] = await dbx
+    .select({ name: schema.suppliers.name })
+    .from(schema.suppliers)
+    .where(eq(schema.suppliers.id, o.supplierId));
+  const name = sup?.name ?? "fournisseur";
+  const total = `${Money.of(o.totalHt).toFixed().replace(".", ",")} € HT`;
+  const title =
+    kind === "commande_a_valider"
+      ? `Commande à valider : ${name} (${total})`
+      : kind === "commande_validee"
+        ? `Commande ${name} validée et envoyée`
+        : `Commande ${name} refusée`;
+  await dispatchNotification(dbx, ctx.organizationId, ids, {
+    category: "achats",
+    kind,
+    title,
+    body: detail,
+    href: `/achats/commandes/${o.id}`,
+  });
+}
+
 /** Met une commande en attente de validation (brouillon marqué « à valider »). Sans effet si elle l'est déjà. */
 export async function requestApproval(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -502,6 +538,8 @@ export async function requestApproval(ctx: AccessContext, id: string, reason: st
       after: { costCenter: o.costCenter, totalHt: o.totalHt, reason },
     });
   });
+  const approvers = await membersWith(dbx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
+  await notifyApproval(ctx, o, "commande_a_valider", approvers, reason, dbx);
 }
 
 /**
@@ -542,6 +580,8 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
   });
+  if (o.approvalRequestedBy)
+    await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
   return number;
 }
 
@@ -574,6 +614,8 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
       after: { reason: why },
     });
   });
+  if (o.approvalRequestedBy)
+    await notifyApproval(ctx, o, "commande_refusee", [o.approvalRequestedBy], `Motif : ${why.slice(0, 300)}`, dbx);
 }
 
 export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

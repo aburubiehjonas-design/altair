@@ -7,7 +7,7 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -36,7 +36,13 @@ import {
 } from "@/lib/notify/catalog";
 import { activeSmsProvider } from "@/lib/notify/sms";
 import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
-import { isNativeEndpoint, nativeEndpoint, parseNativeEndpoint, sendNativePush } from "@/lib/notify/native-push";
+import {
+  isNativeEndpoint,
+  nativeEndpoint,
+  nativePushReady,
+  parseNativeEndpoint,
+  sendNativePush,
+} from "@/lib/notify/native-push";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -462,6 +468,35 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     activeMailConfig(ctx.organizationId, dbx),
   ]);
   const sms = activeSmsProvider();
+  // Lot 3 de l'audit Achats (A-19) : pour chaque appareil, le dernier refus d'envoi plus récent que le dernier envoi réussi
+  // (jeton périmé, clé absente…), pour voir d'un coup d'œil si le téléphone reçoit vraiment.
+  const errors = subs.length
+    ? await dbx
+        .select({ sub: D.pushSubscriptionId, error: D.error, at: D.createdAt })
+        .from(D)
+        .where(
+          and(
+            eq(D.organizationId, ctx.organizationId),
+            eq(D.channel, "push"),
+            inArray(
+              D.pushSubscriptionId,
+              subs.map((x) => x.id),
+            ),
+            isNotNull(D.error),
+          ),
+        )
+        .orderBy(desc(D.createdAt))
+        .limit(50)
+    : [];
+  const ready = nativePushReady();
+  const deviceIssue = (d: (typeof subs)[number]): string | null => {
+    const target = isNativeEndpoint(d.endpoint) ? parseNativeEndpoint(d.endpoint) : null;
+    if (target?.kind === "fcm" && !ready.android) return "Clé d'envoi Android (Firebase) absente du serveur.";
+    if (target?.kind === "apns" && !ready.ios) return "Clé d'envoi Apple absente du serveur.";
+    const e = errors.find((x) => x.sub === d.id);
+    if (e && (!d.lastSuccessAt || e.at > d.lastSuccessAt)) return `Dernier envoi refusé : ${e.error}`;
+    return null;
+  };
   return {
     categories: CATEGORIES.map((c) => ({
       code: c.code,
@@ -484,6 +519,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     phone: me?.phone ?? null,
     devices: subs.map(({ endpoint, ...d }) => ({
       ...d,
+      issue: deviceIssue({ endpoint, ...d }),
       endpointHint: isNativeEndpoint(endpoint) ? "application des stores" : new URL(endpoint).hostname,
     })),
     mailActive: !!cfg,

@@ -53,7 +53,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Achats et stocks",
     hint: "Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques",
     match: [
-      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|recipe|set_menus|invoice_label)/,
+      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|express_count|recipe|set_menus|invoice_label)/,
     ],
   },
   {

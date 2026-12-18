@@ -30,6 +30,10 @@ export default async function PreferencesPage() {
         title="Mes notifications"
         description="Où ALTAIR vous prévient, sujet par sujet. Ces choix sont les vôtres et valent pour tous vos restaurants."
       />
+      <p className="mt-2 text-sm text-muted" data-pref-autosave>
+        Pas de bouton à cliquer : chaque case est enregistrée dès que vous la cochez ou la décochez, et « Enregistré »
+        s&apos;affiche à côté.
+      </p>
       {!p.mailActive && <Alert tone="info" title="E-mails en attente : aucune boîte d'envoi connectée." />}
       <Card className="mt-4 overflow-x-auto p-0">
         <table
@@ -112,6 +116,11 @@ export default async function PreferencesPage() {
                       Activé le {frDateTime(d.createdAt)}
                       {d.lastSuccessAt ? ` · dernier envoi ${frDateTime(d.lastSuccessAt)}` : ""}
                     </span>
+                    {d.issue && (
+                      <span className="block text-xs font-semibold text-danger" data-push-issue>
+                        {d.issue}
+                      </span>
+                    )}
                   </span>
                   <ActionForm
                     action={removePushAction}
