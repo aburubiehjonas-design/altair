@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.588.0",
+    date: "2026-12-19",
+    title: "Achats : plus d'impasse ni de message trompeur",
+    highlights: [
+      {
+        text: "Une commande ne peut plus être datée d'hier ni d'un jour où le fournisseur ne livre pas.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Les demandes d'avoir partent aussi sans boîte e-mail reliée, comme les commandes.",
+        href: "/achats/avoirs",
+      },
+      { text: "Un seul nom, « Fiches techniques », partout dans le menu.", href: "/menus" },
+    ],
+    fixes: [
+      "Une commande d'un autre établissement affiche un refus clair au lieu d'une erreur.",
+      "Le premier inventaire explique comment valider même sans prix d'achat connu.",
+      "Liens et textes qui menaient à des pages réservées corrigés ; prix de réception à 2 décimales.",
+    ],
+  },
+  {
     version: "0.587.0",
     date: "2026-12-19",
     title: "Achats : chaque commande arrive vraiment au fournisseur",
@@ -1677,7 +1698,7 @@ export const RELEASES = [
     highlights: [
       {
         text: "L'unité de stock d'un produit se change toujours, même s'il a déjà été commandé ou compté, même en kg ou en L. Les quantités et prix déjà enregistrés gardent leur nombre : la fiche le rappelle avant d'enregistrer.",
-        href: "/stocks/produits",
+        href: "/achats/mercuriales",
       },
       { text: "Nouvelles unités de stock : BIB, caisse et pack.", href: "/stocks/produits/nouveau" },
     ],

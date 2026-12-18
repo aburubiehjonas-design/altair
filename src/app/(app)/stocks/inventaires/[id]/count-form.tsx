@@ -113,7 +113,7 @@ export function CountForm({
     if (!r) {
       setScan({
         tone: "warning",
-        text: `Code ${code} inconnu : ajoutez-le sur la fiche du produit (Stocks › Produits) pour le retrouver au prochain scan.`,
+        text: `Code ${code} inconnu : ajoutez-le sur la fiche du produit (son code-barres) pour le retrouver au prochain scan.`,
       });
       return;
     }

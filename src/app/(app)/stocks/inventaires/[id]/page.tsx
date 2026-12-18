@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getInventory, lastPrices, listItems } from "@/lib/services/purchasing/stock";
@@ -27,7 +28,9 @@ export default async function InventoryPage({
   const s = await requirePage("stock.view");
   const { id } = await params;
   const imported = (await searchParams).import === "1";
-  const data = await getInventory(s.ctx, id);
+  const data = await unlessOtherEstablishment(getInventory(s.ctx, id));
+  if (data === OTHER)
+    return <OtherEstablishment what="inventaire" back="/stocks/inventaires" backLabel="Mes inventaires" />;
   if (!data) notFound();
   const { inv, lines } = data;
   const draft = inv.status === "draft";

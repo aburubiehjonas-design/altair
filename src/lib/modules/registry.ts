@@ -343,7 +343,7 @@ export const MODULES: readonly ModuleDef[] = [
     icon: "Boxes",
     phase: 3,
     status: "in_development",
-    href: "/stocks",
+    href: "/stocks/inventaires", // AC-12 : /stocks est réservé à l'administration ALTAIR
     specSection: 15,
     summary:
       "Produits, stock en continu, seuils et alertes, pertes, inventaires valorisés et consommation réelle ; stock théorique (ventes × fiches, chiffre séparé), écart théorique / réel valorisé, rotation et alerte de surstock ; transferts entre établissements valorisés au coût de sortie ; DLC à venir.",

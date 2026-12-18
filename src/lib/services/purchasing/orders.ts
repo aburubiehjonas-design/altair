@@ -5,6 +5,8 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { namePackSize } from "@/lib/purchasing/pack-count";
+import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
+import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
@@ -1175,6 +1177,51 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
  * d'une commande précédente, au prix de l'offre active du fournisseur, sinon aux derniers prix connus (sinon au prix de la
  * commande d'origine). Produits archivés ignorés.
  */
+/**
+ * Date de livraison d'une commande faite à la main (AC-05, audit Achats du 18/12/2026, v0.588) : comme au panier (v0.260),
+ * jamais une date passée ni un jour où le fournisseur ne peut pas livrer (jours de livraison, délai, heure limite).
+ * Appelée par les formulaires (création, envoi, « Commander à nouveau ») ; le service garde les dates libres pour l'historique.
+ */
+export async function assertDeliveryDate(
+  ctx: AccessContext,
+  supplierId: string,
+  date: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "purchases.view");
+  const d = isoDate.parse(date);
+  const today = todayParis(now);
+  if (d < today) throw new OrderError("La date de livraison est passée : choisissez aujourd'hui ou plus tard.");
+  const [s] = await dbx
+    .select({
+      name: schema.suppliers.name,
+      deliveryDays: schema.suppliers.deliveryDays,
+      cutoff: schema.suppliers.orderCutoff,
+      leadTimeDays: schema.suppliers.leadTimeDays,
+    })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!s || !hasRhythm(s)) return;
+  const hhmm = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
+  if (isDeliverable(d, today, hhmm, s)) return;
+  const first = earliestDelivery(today, hhmm, s);
+  const fr = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+  throw new OrderError(
+    `${s.name} ne peut pas livrer le ${fr(d)}${first ? ` : première livraison possible le ${fr(first)}` : ""}.`,
+  );
+}
+
 export async function reorderOrder(ctx: AccessContext, sourceId: string, expectedDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const src = await mustLoad(ctx, sourceId, dbx, ["sent", "confirmed", "received", "cancelled"]);

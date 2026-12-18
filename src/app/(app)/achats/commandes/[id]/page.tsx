@@ -3,6 +3,7 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
@@ -59,7 +60,9 @@ export default async function OrderPage({
   const s = await requirePage("purchases.view");
   const { id } = await params;
   const { ok, mail: mailResult, haccp: haccpResult } = await searchParams;
-  const data = await getOrder(s.ctx, id);
+  const data = await unlessOtherEstablishment(getOrder(s.ctx, id));
+  if (data === OTHER)
+    return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
   // TVA par taux d'après le taux de chaque produit (v0.290) ; un produit sans taux rend la TVA incomplète.
@@ -191,7 +194,8 @@ export default async function OrderPage({
                 <Mail className="h-4 w-4" /> E-mail au fournisseur
               </a>
             )}
-            <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+            {/* Téléphone : le fil d'Ariane fait déjà le retour (AC-15), un seul « ‹ Commandes ». */}
+            <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Commandes
             </Link>
           </div>
@@ -358,6 +362,7 @@ export default async function OrderPage({
           </CardTitle>
           <OrderEditor
             orderId={id}
+            today={todayParis()}
             catalog={catalog}
             others={others}
             supplier={{

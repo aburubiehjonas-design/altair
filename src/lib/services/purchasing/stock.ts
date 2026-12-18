@@ -535,7 +535,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
   if (missing.length)
     throw new StockError(
-      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Saisissez la facture correspondante ou retirez ces articles.`,
+      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Leur prix vient de la première commande réceptionnée (ou de la fiche du produit) : videz leur quantité pour valider cet inventaire aujourd'hui, ils seront comptés au prochain.`, // AC-07 : la saisie de facture est réservée à l'administration
     );
   const method = await getValuationMethod(ctx, dbx);
   // Stock de départ du CUMP / FIFO : inventaire validé précédent du même établissement.

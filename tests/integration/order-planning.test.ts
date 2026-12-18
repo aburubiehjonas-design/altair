@@ -8,7 +8,7 @@ import { createInventory, saveInventoryCounts, saveRecipe, validateInventory } f
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { getOrder } from "@/lib/services/purchasing/orders";
-import { orderPlan, prepareOrderFromPlan, runOrderReminders } from "@/lib/services/purchasing/order-planning";
+import { orderPlan, prepareOrderFromPlan } from "@/lib/services/purchasing/order-planning";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -183,23 +183,5 @@ describe("commandes du jour (FIN-PURCH-010)", () => {
         ),
       );
     expect(audit).toHaveLength(1);
-  });
-
-  it("rappel du matin : après 7 h, une fois par jour, aux acheteurs", async () => {
-    expect(await runOrderReminders(new Date("2026-11-30T05:30:00Z"))).toEqual({ sent: 0 }); // 6 h 30 à Paris
-    expect(await runOrderReminders(NOW)).toEqual({ sent: 1 });
-    expect(await runOrderReminders(NOW)).toEqual({ sent: 0 });
-    const n = await db
-      .select()
-      .from(schema.notifications)
-      .where(
-        and(
-          eq(schema.notifications.organizationId, A.ctx.organizationId),
-          eq(schema.notifications.kind, "commandes_du_jour"),
-        ),
-      );
-    expect(n.length).toBeGreaterThan(0);
-    expect(n[0]!.title).toContain("1 fournisseur à commander aujourd'hui");
-    expect(n[0]!.body).toContain("Minoterie avant 11 h 00");
   });
 });

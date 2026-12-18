@@ -146,7 +146,7 @@ export default async function MappingsPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Ventes ↔ fiches"
         description="Associez chaque produit vendu (libellé de caisse des ventes au format ALTAIR v2) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée."
       />
