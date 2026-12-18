@@ -19,8 +19,12 @@ export const RELEASES = [
   {
     version: "0.572.3",
     date: "2026-12-18",
-    title: "Groupes du Club : compteur « à valider » juste",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
     highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
       {
         text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
         href: "/groupes",
