@@ -59,6 +59,12 @@ export default function PrivacyPage() {
             santé, utilisée seulement pour le service), avis. Le restaurant en est responsable ; ALTAIR les traite pour
             son compte (voir le contrat de sous-traitance).
           </li>
+          <li>
+            <strong>Mesure des e-mails d&apos;information</strong> : l&apos;ouverture (image invisible) et les clics ne
+            sont mesurés que si le client l&apos;a accepté par une case séparée, comme le demande la CNIL pour les
+            pixels de suivi. Chaque e-mail mesuré le dit et permet d&apos;arrêter la mesure en un clic, sans se
+            désabonner. Sans cet accord, l&apos;e-mail part sans image ni lien suivi.
+          </li>
         </ul>
         <p>
           Aucune publicité, aucune revente, aucune reconnaissance faciale. Seulement des cookies nécessaires au

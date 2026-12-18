@@ -162,11 +162,11 @@ describe("campagnes e-mail", () => {
     const r = await getCampaign(A.ctx, c!.id, TODAY);
     expect(r.results).toMatchObject({ bookings: 1, covers: 2, honored: 0, unsubscribed: 1 });
 
-    expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: false });
+    expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: false, measured: false });
     expect(await unsubscribe(token)).toBe(true);
     expect(await unsubscribe(token)).toBe(true);
     expect(await unsubscribe("faux")).toBe(false);
-    expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: true });
+    expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: true, measured: false });
     const fiche = await getCustomer(A.ctx, ids.habitue!, TODAY);
     expect(fiche.customer).toMatchObject({ consentEmail: false, consentSource: "desabonnement" });
     // Léa (lien) et Marc (un clic).

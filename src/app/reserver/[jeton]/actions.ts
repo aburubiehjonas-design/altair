@@ -39,6 +39,7 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
         website: s("website"),
         consentEmail: s("consentEmail") === "1",
         consentWhatsapp: s("consentWhatsapp") === "1",
+        consentEmailTracking: s("consentEmailTracking") === "1",
       },
       await requestMeta(),
       undefined,
