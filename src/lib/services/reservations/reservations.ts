@@ -164,7 +164,16 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
 }
 
 /** Services proposés au démarrage : midi et soir, tous les jours (à ajuster). */
-export async function createDefaultServices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+/**
+ * Services Midi et Soir tous les jours. `serviceCapacity` : couverts possibles par service, demandés à la création depuis
+ * Marketing › Réservations (audit Marketing MK-17, v0.583) ; sans capacité, la page de réservation ne peut pas s'ouvrir.
+ */
+export async function createDefaultServices(
+  ctx: AccessContext,
+  establishmentId: string,
+  opts: { serviceCapacity?: number | null } = {},
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "reservations.settings");
   if ((await listServices(ctx, establishmentId, dbx)).length) throw new ReservationError("Des services existent déjà.");
   const all = [1, 2, 3, 4, 5, 6, 7];
@@ -175,6 +184,7 @@ export async function createDefaultServices(ctx: AccessContext, establishmentId:
       establishmentId,
       name: "Midi",
       weekdays: all,
+      serviceCapacity: opts.serviceCapacity ?? null,
       firstTime: "12:00",
       lastTime: "14:00",
       slotMinutes: 30,
@@ -189,6 +199,7 @@ export async function createDefaultServices(ctx: AccessContext, establishmentId:
       establishmentId,
       name: "Soir",
       weekdays: all,
+      serviceCapacity: opts.serviceCapacity ?? null,
       firstTime: "19:00",
       lastTime: "22:00",
       slotMinutes: 30,

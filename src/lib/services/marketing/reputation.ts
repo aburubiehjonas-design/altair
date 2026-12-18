@@ -496,45 +496,91 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
 export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous", "transmis"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
+/** « Voir tout » : au plus ce nombre d'avis sur une page. */
+export const REVIEWS_SHOW_ALL_MAX = 1000;
+
+/**
+ * Avis du périmètre. Audit Marketing MK-10 (v0.583) : les chiffres sont calculés sur des colonnes légères (note, dates,
+ * plateforme) et la page d'avis est tirée par la base (filtre, tri, limite, décalage) ; le texte n'est lu que pour la page
+ * affichée et pour les thèmes des 12 derniers mois. Plus de plafond silencieux à 300 avis.
+ */
 export async function listReviews(
   ctx: AccessContext,
-  opts: { selection: string | "all"; filter?: ReviewFilter; source?: string; theme?: string },
+  opts: {
+    selection: string | "all";
+    filter?: ReviewFilter;
+    source?: string;
+    theme?: string;
+    /** Page (1…) de `perPage` avis ; sans `perPage`, les 300 plus récents (accueil, tableau de bord). */
+    page?: number;
+    perPage?: number;
+    /** « Voir tout » : jusqu'à REVIEWS_SHOW_ALL_MAX avis. */
+    all?: boolean;
+  },
   today: string,
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reviews.view");
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
   const isDemo = await orgIsDemo(ctx.organizationId, dbx);
-  if (!ests.length) return { rows: [], stats: reviewStats([], today), themes: themeStats([]), isDemo };
-  const all = await dbx
-    .select({ r: V, est: schema.establishments.name })
-    .from(V)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
-    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests)))
-    .orderBy(desc(V.reviewedOn), desc(V.createdAt));
-  const stats = reviewStats(
-    all.map((x) => x.r),
-    today,
-  );
+  if (!ests.length) return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), isDemo };
+  const scope = and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests));
+  const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
+  const [light, yearTexts] = await Promise.all([
+    dbx
+      .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
+      .from(V)
+      .where(scope),
+    dbx
+      .select({ rating: V.rating, text: V.text })
+      .from(V)
+      .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
+  ]);
+  const stats = reviewStats(light, today);
   const f = opts.filter ?? "tous";
   const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;
-  const rows = all
-    .map(({ r, est }) => ({ ...r, establishmentName: est, themes: themesOf(r.text) }))
-    .filter(
-      (r) =>
-        (f === "a_repondre"
-          ? !r.repliedAt
-          : f === "negatifs"
-            ? r.rating <= 2
-            : f === "transmis"
-              ? r.assignedTo === ctx.userId && !r.repliedAt
-              : true) &&
-        (!opts.source || r.source === opts.source) &&
-        (!theme || r.themes.includes(theme)),
-    )
-    .slice(0, 300);
-  const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  return { rows, stats, themes: themeStats(all.map(({ r }) => r).filter((r) => r.reviewedOn > yearAgo)), isDemo };
+  const where = and(
+    scope,
+    f === "a_repondre"
+      ? isNull(V.repliedAt)
+      : f === "negatifs"
+        ? lte(V.rating, 2)
+        : f === "transmis"
+          ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
+          : undefined,
+    opts.source ? eq(V.source, opts.source) : undefined,
+  );
+  const perPage = opts.all ? REVIEWS_SHOW_ALL_MAX : (opts.perPage ?? 300);
+  const page = Math.max(1, Math.floor(opts.page ?? 1));
+  const offset = opts.all ? 0 : (page - 1) * perPage;
+  const base = () =>
+    dbx
+      .select({ r: V, est: schema.establishments.name })
+      .from(V)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
+      .where(where)
+      .orderBy(desc(V.reviewedOn), desc(V.createdAt), desc(V.id));
+  const enrich = (xs: { r: typeof V.$inferSelect; est: string }[]) =>
+    xs.map(({ r, est }) => ({ ...r, establishmentName: est, themes: themesOf(r.text) }));
+  let rows: ReturnType<typeof enrich>;
+  let total: number;
+  if (theme) {
+    // Les thèmes viennent du texte (mots-clés) : filtrés ici, sur les avis du filtre choisi.
+    const matching = enrich(await base()).filter((r) => r.themes.includes(theme));
+    total = matching.length;
+    rows = matching.slice(offset, offset + perPage);
+  } else {
+    const [list, [count]] = await Promise.all([
+      base().limit(perPage).offset(offset),
+      dbx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(V)
+        .where(where),
+    ]);
+    rows = enrich(list);
+    total = count?.n ?? 0;
+  }
+  return { rows, total, stats, themes: themeStats(yearTexts), isDemo };
 }
 
 export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

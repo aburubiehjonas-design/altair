@@ -50,17 +50,17 @@ export default async function ReputationPage({
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
   const perPage =
     PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
-  const [{ rows: all, stats, themes, isDemo }, monthly, cmp] = await Promise.all([
-    listReviews(s.ctx, { selection: scope.selection, filter, theme }, today),
+  const showAll = sp.p === "tout";
+  const askedPage = Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1);
+  const [{ rows, total, stats, themes, isDemo }, monthly, cmp] = await Promise.all([
+    listReviews(s.ctx, { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll }, today),
     reputationMonthly(s.ctx, { selection: scope.selection }, today),
     scope.selection === "all" && scope.establishments.length > 1
       ? reputationComparison(s.ctx, { selection: scope.selection, preset: "12m" }, today)
       : Promise.resolve(null),
   ]);
-  const pages = Math.max(1, Math.ceil(all.length / perPage));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
-  const showAll = sp.p === "tout";
-  const rows = showAll ? all : all.slice((page - 1) * perPage, page * perPage);
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(pages, askedPage);
   const pubs = await publicationsFor(
     s.ctx,
     rows.map((r) => r.id),
@@ -229,12 +229,12 @@ export default async function ReputationPage({
               </ul>
             </Card>
           )}
-          {all.length > 0 && (
+          {total > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className="text-xs text-muted" data-reviews-range>
                 {showAll
-                  ? `${all.length} avis`
-                  : `Avis ${(page - 1) * perPage + 1} à ${(page - 1) * perPage + rows.length} sur ${all.length}`}
+                  ? `${rows.length < total ? `${rows.length} avis sur ${total}` : `${total} avis`}`
+                  : `Avis ${(page - 1) * perPage + 1} à ${(page - 1) * perPage + rows.length} sur ${total}`}
               </p>
               <nav aria-label="Avis affichés" className="ml-auto flex items-center gap-1 text-xs" data-per-page>
                 <span className="mr-1 text-muted">Afficher</span>

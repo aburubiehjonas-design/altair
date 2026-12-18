@@ -87,6 +87,27 @@ export async function saveOnlineSettings(
       .select()
       .from(t)
       .where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)));
+    // Audit Marketing MK-17 (v0.583) : une page ouverte sans capacité accepterait toutes les réservations du bouton Google.
+    // Pour ouvrir la page, chaque service actif doit avoir une capacité (par créneau ou par service).
+    if (d.enabled && !cur?.onlineEnabled) {
+      const rs = schema.reservationServices;
+      const active = await tx
+        .select({ name: rs.name, slot: rs.slotCapacity, service: rs.serviceCapacity })
+        .from(rs)
+        .where(
+          and(
+            eq(rs.organizationId, ctx.organizationId),
+            eq(rs.establishmentId, d.establishmentId),
+            eq(rs.active, true),
+          ),
+        );
+      if (!active.length) throw new ReservationError("Réglez au moins un service avant d'ouvrir la page.");
+      const open = active.filter((x) => x.slot === null && x.service === null).map((x) => x.name);
+      if (open.length)
+        throw new ReservationError(
+          `Indiquez le nombre de couverts possibles pour ${open.join(", ")} (Modifier les horaires) avant d'ouvrir la page : sinon toutes les réservations seraient acceptées.`,
+        );
+    }
     const token = !cur?.onlineToken || opts.newLink ? randomBytes(18).toString("base64url") : cur.onlineToken;
     const values = {
       onlineEnabled: d.enabled,

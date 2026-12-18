@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.583.0] — 18/12/2026 — Audit Marketing, lot 3 : rapide et léger
+
+### Corrigé (audit Marketing du 18/12, lot 3)
+- **MK-10 — Avis** : la page Avis ne charge plus tous les avis du restaurant : chiffres calculés sur des colonnes légères, page d'avis tirée par la base (filtre, limite, décalage), texte lu seulement pour la page affichée et les thèmes des 12 derniers mois. Plus de plafond silencieux à 300 avis : tous les avis sont atteignables page par page.
+- **MK-11 — Export clients** : une seule requête pour toutes les fiches (avant : 200 pages de 50 au plus, coupées sans prévenir).
+- **MK-13 — Newsletter et Gmail** : la limite de 450 par jour compte toute la file d'e-mails de la boîte du restaurant sur 24 h (confirmations de réservation, bons de commande…), pas seulement les campagnes ; une réserve reste pour les e-mails de service. Le message dit combien sont déjà partis.
+- **MK-17 — Réservations** : la page de réservation ne s'ouvre plus tant qu'un service actif n'a pas de capacité (risque de surbooking par le bouton Google) ; « Créer Midi et Soir » demande les couverts par service.
+- **MK-27 — QR d'avis** : une même connexion compte au plus 3 scans par heure (le client est toujours renvoyé vers la plateforme).
+- **MK-12 — Mes fichiers** : miniature WebP (480 px) créée au dépôt, ou au premier affichage pour les fichiers déjà déposés ; la liste ne charge plus les fichiers d'origine (jusqu'à 25 Mo chacun).
+- **MK-15 — WhatsApp** : les identifiants Meta de l'ancien envoi payant (retiré en v0.477) et l'historique des envois sont effacés de la base.
+- MK-28 (cibles tactiles de Référencement) : déjà couvert par la règle 44 px au doigt (UX-12) ; la mesure de l'audit était faite à la souris.
+- Migration 0260_audit_marketing_lot3. K-614.
+
 ## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
 
 ### Corrigé (audit Marketing du 18/12, lot 2)

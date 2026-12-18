@@ -168,6 +168,8 @@ export async function listCustomers(
     page?: number;
     today: string;
     includeAnonymized?: boolean;
+    /** Export : toutes les fiches en une seule requête, sans pages (audit Marketing MK-11). */
+    all?: boolean;
   },
   dbx: DB = defaultDb,
 ) {
@@ -211,8 +213,8 @@ export async function listCustomers(
   const where = and(...conds);
   const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
   const [rows, totals] = await allFor(dbx, [
-    () =>
-      dbx
+    () => {
+      const q = dbx
         .select({
           c,
           bookings: st.bookings,
@@ -224,9 +226,9 @@ export async function listCustomers(
         .from(c)
         .leftJoin(st, eq(st.customerId, c.id))
         .where(where)
-        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id))
-        .limit(50)
-        .offset((page - 1) * 50),
+        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
+      return opts.all ? q : q.limit(50).offset((page - 1) * 50);
+    },
     () =>
       dbx
         .select({ total: sql<number>`count(*)::int` })
@@ -546,12 +548,8 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
 export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const all: Awaited<ReturnType<typeof listCustomers>>["rows"] = [];
-  for (let page = 1; page <= 200; page++) {
-    const p = await listCustomers(ctx, { today, page }, dbx);
-    all.push(...p.rows);
-    if (page >= p.pages) break;
-  }
+  // Une seule requête, toutes les fiches (audit Marketing MK-11 : avant, 200 pages de 50 au plus, coupées sans prévenir).
+  const { rows: all } = await listCustomers(ctx, { today, all: true }, dbx);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

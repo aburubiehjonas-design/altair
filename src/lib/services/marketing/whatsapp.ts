@@ -3,8 +3,8 @@
  * Saint-Valentin…). Gratuit seulement : numéro du restaurant pour le bouton « Écrire sur WhatsApp » et annonce prête à
  * partager depuis l'application WhatsApp Business (lien wa.me). Rien n'est envoyé par ALTAIR.
  * v0.477 (Jonas, 15/12/2026 : « enlève les messages promotionnels ») : l'envoi automatique par l'API Cloud de Meta (payant par
- * message) est retiré. Les tables `whatsapp_settings` (identifiants Meta) et `whatsapp_sends` sont gardées telles quelles, sans
- * plus aucun envoi (le planificateur ne les lit plus).
+ * message) est retiré. v0.583 (audit Marketing MK-15) : migration 0258 efface les identifiants Meta de `whatsapp_settings` et vide
+ * `whatsapp_sends` (aucun envoi depuis la v0.477, le planificateur ne les lit plus).
  * Droits : lecture `marketing.view`, réglage du numéro `marketing.manage` ; établissement vérifié ; réglage audité.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";

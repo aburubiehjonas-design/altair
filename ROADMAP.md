@@ -1,5 +1,7 @@
 # Feuille de route
 
+**18/12/2026 (v0.583)** : Audit Marketing, lot 3 sur 4 : rapide et léger (avis paginés par la base, export en une requête, limite Gmail sur toute la boîte, capacité exigée avant d'ouvrir la page de réservation, miniatures, jetons WhatsApp effacés).
+
 **18/12/2026 (v0.582)** : Audit Marketing, lot 2 sur 4 : rien de mort à l'écran (Studio retiré des options, beaux avis anonymisés, chiffres Avis traçables, menu et textes).
 
 **18/12/2026 (v0.581)** : Audit Marketing, lot 1 sur 4 : fiches clients sûres (réservation en ligne, preuve des accords par canal, double tampon, habitués de la carte gardés).

@@ -426,13 +426,22 @@ export async function sendCampaign(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,
     );
   const cr = schema.campaignRecipients;
+  // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
+  // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
+  const ob = schema.emailOutbox;
   const [{ n: sentToday } = { n: 0 }] = await dbx
     .select({ n: sql<number>`count(*)::int` })
-    .from(cr)
-    .where(and(eq(cr.organizationId, ctx.organizationId), gte(cr.createdAt, sql`now() - interval '24 hours'`)));
+    .from(ob)
+    .where(
+      and(
+        eq(ob.organizationId, ctx.organizationId),
+        isNull(ob.via),
+        gte(ob.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    );
   if (sentToday + list.length > MAX_MARKETING_PER_DAY)
     throw new CampaignError(
-      `Limite d'envoi de Gmail : ${MAX_MARKETING_PER_DAY - sentToday} destinataire(s) possible(s) d'ici demain, ${list.length} prévus.`,
+      `Limite d'envoi de Gmail : ${Math.max(0, MAX_MARKETING_PER_DAY - sentToday)} destinataire(s) possible(s) d'ici demain (${sentToday} e-mail(s) déjà partis en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
     );
   const [est] = await dbx
     .select({ name: schema.establishments.name })

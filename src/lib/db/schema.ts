@@ -5340,6 +5340,8 @@ export const marketingFiles = pgTable("marketing_files", {
   size: integer("size").notNull(),
   sha256: text("sha256").notNull(),
   data: bytea("data").notNull(),
+  /** Miniature WebP (480 px de large au plus) des images, pour la liste (audit Marketing MK-12, v0.583) ; null pour un PDF. */
+  thumb: bytea("thumb"),
   /** Date du menu, de l'affiche ou de l'événement (facultative), pour ranger et retrouver. */
   fileDate: date("file_date", { mode: "string" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
