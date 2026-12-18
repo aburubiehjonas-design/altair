@@ -40,6 +40,129 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.576.0",
+    date: "2026-12-18",
+    title: "Sauvegardes plus rapides et plus légères",
+    highlights: [
+      {
+        text: "La sauvegarde de la base prend 40 secondes au lieu de 4 minutes et pèse trois fois moins : le site reste fluide pendant une mise à jour, même avec un an d'historique et 20 restaurants.",
+      },
+      {
+        text: "Photos d'étiquettes en traçabilité : 1,5 Mo au plus. L'application les réduit toute seule, rien ne change pour vous.",
+        href: "/haccp/tracabilite",
+      },
+    ],
+  },
+  {
+    version: "0.575.0",
+    date: "2026-12-18",
+    title: "Instagram retrouvé tout seul",
+    highlights: [
+      {
+        text: "Instagram rattaché à votre page Facebook après la liaison : ALTAIR le retrouve seul en quelques minutes, sans tout relier de nouveau.",
+        href: "/instagram/profil",
+      },
+    ],
+    fixes: [
+      "La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide.",
+    ],
+  },
+  {
+    version: "0.574.0",
+    date: "2026-12-18",
+    title: "Importer un relevé depuis la Trésorerie",
+    highlights: [
+      {
+        text: "Sans Pennylane, un bouton « Importer un relevé » apparaît sur la Trésorerie : le solde se calcule sur vos relevés bancaires.",
+        href: "/banque",
+      },
+    ],
+  },
+  {
+    version: "0.573.2",
+    date: "2026-12-18",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
+    highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.573.1",
+    date: "2026-12-18",
+    title: "Notifications enregistrées sous vos yeux",
+    highlights: [
+      {
+        text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
+
+    version: "0.573.0",
+    date: "2026-12-18",
+    title: "Onglets plus rapides",
+    highlights: [
+      { text: "Les onglets s'ouvrent presque instantanément : plus d'écran « Chargement… » entre deux pages." },
+      { text: "Une fine barre en haut de l'écran montre qu'une page plus longue est en train de s'ouvrir." },
+      { text: "Planning et Commander s'affichent plus vite, même en plein service.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.572.1",
+    date: "2026-12-18",
+    title: "Pennylane : vos vraies données, chiffres justes",
+    highlights: [
+      { text: "Trésorerie : les factures à payer sont bien retirées du solde prévu." },
+      {
+        text: "Sans caisse, le chiffre d'affaires saisi par votre comptable dans Pennylane remplit Mon argent et les charges fixes.",
+        href: "/finance/mon-argent",
+      },
+      { text: "Pennylane est relu tout seul chaque jour, sans rien cocher.", href: "/banque/pennylane" },
+    ],
+  },
+  {
+    version: "0.572.0",
+    date: "2026-12-18",
+    title: "Sauvegarde hors serveur sur Backblaze",
+    highlights: [
+      { text: "La copie de sauvegarde de chaque nuit peut partir sur Backblaze B2, gratuit et sans carte bancaire." },
+    ],
+  },
+  {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.571.0",
+    date: "2026-12-18",
+    title: "Cartes de fidélité",
+    highlights: [
+      {
+        text: "Vos clients s'inscrivent en scannant un QR au comptoir et gardent leur carte de fidélité sur leur téléphone.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Un tampon en scannant leur carte, la récompense au bout de N tampons, et les chiffres du programme.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
     version: "0.570.0",
     date: "2026-12-18",
     title: "Newsletter : ouvertures, clics et réservations",

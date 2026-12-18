@@ -18,7 +18,13 @@ export function PrefToggle({
 }) {
   const [on, setOn] = useState(enabled);
   const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 2500);
+    return () => clearTimeout(t);
+  }, [saved]);
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
       <input
@@ -31,15 +37,22 @@ export function PrefToggle({
           const next = e.currentTarget.checked;
           setOn(next);
           setErr(null);
+          setSaved(false);
           start(async () => {
             const r = await togglePreferenceAction(category, channel, next);
             if (r.status === "error") {
               setOn(!next);
               setErr(r.message);
-            }
+            } else setSaved(true);
           });
         }}
       />
+      {pending && <span className="text-xs text-muted">Enregistrement…</span>}
+      {saved && !pending && (
+        <span role="status" className="text-xs font-semibold text-success" data-pref-saved>
+          Enregistré
+        </span>
+      )}
       {err && (
         <span role="alert" className="text-xs text-danger">
           {err}

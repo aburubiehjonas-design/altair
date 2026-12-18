@@ -3,10 +3,13 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
+- [x] Onglets plus rapides : écran « Chargement… » remplacé par une fine barre, Planning et Commander allégés, shift et commande plus rapides au rush (v0.573).
+- [x] Pennylane avec les vraies données (v0.572.1) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.
+- [x] Copie hors serveur sur Backblaze B2 (v0.572) ; reste : Jonas crée le bucket et les 4 secrets, vérifier la première copie.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
+- [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).
 - [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).
 - [x] Marketing lot B : newsletter (ouvertures, clics, réservations après un clic, accord séparé de mesure CNIL, retrait en un clic) (v0.570).
-- [ ] Marketing lot C : cartes de fidélité maison avec indicateurs, Apple Wallet et Google Wallet (coût à valider par Jonas).
 - [x] Audit complet lot 7 (finitions, v0.550) : SITE-07 (12 caractères), IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 08.
 - [x] Audit complet lot 6 (exploitation, v0.549) : OPS-01, 02, 04 à 09, 12 ; APP-06 à 12 (OPS-03 : copie R2 prête, secrets à poser par Jonas ; OPS-10, OPS-11 : prochain passage sur le serveur).
 - [x] Audit complet lot 5 (Marketing et site, v0.548) : MKT-01, 03, 13, 17 à 22 ; SITE-01 à 06, 08 à 14, 16 (SITE-07 et SITE-15 : choix du porteur).
@@ -51,7 +54,8 @@
 - [x] Achats v0.472 : rappels « Commander <fournisseur> » retirés (À faire, accueil Achats, notification du matin) ; audit A-20 « Tout est commandé » abandonné (plus de rappel de commande).
 - [x] Vitesse lot 1 « Finance rapide » (test de charge 20 restaurants × 20 salariés, base de 12 mois) : contrôle des commandes / Factures / À payer en lectures groupées, À payer 50 par échéance (v0.468).
 - [x] Vitesse lot 2 « Pages qui ne vieillissent pas » : Planning, Commandes (100 récentes), Réceptions (> 60 jours signalées), accueil Achats, stock en continu, derniers prix, masse salariale lue une fois (v0.476).
-- [ ] Vitesse lots 3 et 4 : serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
+- [x] Vitesse lot 3 « Serveur et sauvegardes » : sauvegarde zstd (40 s au lieu de 4 min 26, 3 fois plus légère), photos d'étiquettes 1,5 Mo au plus côté serveur (v0.576).
+- [ ] Vitesse lot 4 : nouveau test de charge sur une base d'un an.
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
 - [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).

@@ -741,6 +741,33 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     );
   });
 
+  it("Instagram rattaché à la page après la liaison : retrouvé seul", async () => {
+    const IC = schema.integrationConnections;
+    const row = async () =>
+      (await db.select().from(IC).where(eq(IC.establishmentId, est))).find((r) => r.provider === "meta")!;
+    const before = await row();
+    const cfg = before.publicConfig as Record<string, unknown>;
+    const old = new Date(Date.now() - 10 * 60_000);
+    await db
+      .update(IC)
+      .set({ publicConfig: { ...cfg, igUserId: null, igUsername: null }, lastSyncAt: old })
+      .where(eq(IC.id, before.id));
+    const noIg: MetaFetcher = async () =>
+      new Response(JSON.stringify({ id: "1", name: "Page de test" }), { status: 200 });
+    await expect(getInstagramProfile(as("viewer"), est, undefined, noIg)).rejects.toThrow(/Comptes liés/);
+    // Recherche espacée : un second appel immédiat n'interroge pas Meta.
+    let calls = 0;
+    const counting: MetaFetcher = async (...a) => {
+      calls++;
+      return noIg(...a);
+    };
+    await expect(getInstagramProfile(as("viewer"), est, undefined, counting)).rejects.toThrow();
+    expect(calls).toBe(0);
+    await db.update(IC).set({ lastSyncAt: old }).where(eq(IC.id, before.id));
+    expect(await getInstagramProfile(as("viewer"), est)).toMatchObject({ username: "altair_test" });
+    expect(((await row()).publicConfig as Record<string, unknown>).igUserId).toBe("17841400000000001");
+  });
+
   it("profil Instagram en lecture, page Facebook modifiable", async () => {
     expect(await getInstagramProfile(as("viewer"), est)).toMatchObject({ username: "altair_test", followers: 1312 });
     expect(await getFacebookPage(as("viewer"), est)).toMatchObject({

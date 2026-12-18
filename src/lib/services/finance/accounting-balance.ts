@@ -8,12 +8,12 @@
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
-import { MAX_PAGES, PAGE_SIZE, PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
+import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
+import { readTrialBalance } from "@/lib/pennylane/trial-balance";
 import {
   Money,
   addMonthsClamped,
   computeSig,
-  parseTrialBalanceLine,
   type Figure,
   type Period,
   type Sig,
@@ -23,37 +23,6 @@ import { connection, type PennylaneConfig } from "@/lib/services/finance/pennyla
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
-
-/** Toutes les pages de la balance d'une période (pagination par curseur, seule documentée par Pennylane, lue le 15/12/2026). */
-export async function readTrialBalance(
-  token: string,
-  period: Period,
-  fetcher?: Fetcher,
-): Promise<{ lines: TrialBalanceLine[]; truncated: boolean }> {
-  const lines: TrialBalanceLine[] = [];
-  let cursor: string | null = null;
-  for (let n = 0; n < MAX_PAGES; n++) {
-    const body = (await pennylaneGet(
-      token,
-      "/trial_balance",
-      {
-        period_start: period.from,
-        period_end: period.to,
-        limit: String(PAGE_SIZE),
-        ...(cursor ? { cursor } : {}),
-      },
-      fetcher,
-    )) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
-    if (!Array.isArray(body?.items)) throw new PennylaneError("Format de balance inattendu (champ « items » absent).");
-    for (const o of body.items) {
-      const l = o && typeof o === "object" ? parseTrialBalanceLine(o as Record<string, unknown>) : null;
-      if (l) lines.push(l);
-    }
-    cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
-    if (!(body.has_more && cursor)) return { lines, truncated: false };
-  }
-  return { lines, truncated: true };
-}
 
 /** Cache court en mémoire (10 min) : la page se recharge sans redemander la balance à Pennylane. */
 const CACHE_MS = 10 * 60 * 1000;
@@ -167,7 +136,7 @@ export async function accountingView(
   // Estimations ALTAIR des mêmes établissements, mêmes dates : seulement ceux reliés à Pennylane (audit Finance F-09).
   let compare: AccountingCompare[] = [];
   if (sig) {
-    const r = await getOperatingResult(ctx, linked, period, dbx);
+    const r = await getOperatingResult(ctx, linked, period, dbx, { withBooks: false });
     const val = (f: Figure) => f.value;
     const payroll = r.chargesByCategory.find((c) => c.category === "payroll")?.amountHt ?? null;
     const row = (key: string, label: string, accountant: string, altair: string | null): AccountingCompare => ({
