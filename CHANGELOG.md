@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.600.0] — 18/12/2026 — Finance : écrire dans Pennylane sans risque (audit Finance lot 2)
+
+### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)
+- **FI-02 · Confirmer avant d'écrire** : Payée, À payer, Rapprocher, Défaire, Valider la comptabilité, Relier dans Pennylane, Finaliser, Envoyer, Payée (factures client), Payée hors Pennylane et Retirer la contestation ouvrent une fenêtre qui dit ce qui change. Le serveur refuse le geste sans cette confirmation (`ConfirmForm`, `src/components/finance/confirm-form.tsx` ; code `non_confirme`).
+- **FI-07 · Ranger une facture ventilée** : si le comptable a réparti une facture sur plusieurs catégories, « Ranger » demande une confirmation avant de la remettre sur une seule (`replaceSplit`).
+- **FI-08 · Double clic** : le contrôle « déjà envoyée ? » et l'inscription de la tentative se font sous un verrou par clé (`pg_advisory_xact_lock`) ; la facture fournisseur porte la clé dans Pennylane (`external_reference = altair-…`).
+- **FI-14** : un libellé vidé l'est aussi dans ALTAIR. **FI-15** : « Défaire » le dernier paiement retire la marque « rapprochée ». **FI-16** : une facture client garde les montants rendus par Pennylane (arrondi de TVA sur le total). **FI-18** : après un import refusé, le fichier déjà déposé chez Pennylane est réutilisé au nouvel essai (jamais celui d'une facture créée).
+- Tests : `tests/integration/finance-ecrire-sans-risque.test.ts`. Pas de migration. FI-04 (essai sur le vrai Pennylane) : à faire avec Jonas, geste par geste. Limites : K-611.
+
 ## [0.599.0] — 18/12/2026 — Finance : des chiffres vrais (audit Finance lot 1)
 
 ### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)

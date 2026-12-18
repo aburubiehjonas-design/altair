@@ -17,13 +17,15 @@ const code = (e: PennylaneError) =>
     ? "droit"
     : e.status === 409
       ? "pas_pret"
-      : /déjà envoyée/.test(e.message)
-        ? "deja_envoyee"
-        : /Adresse/.test(e.message)
-          ? "adresse"
-          : e.status === 422
-            ? "refusee"
-            : "erreur";
+      : e.status === 428
+        ? "non_confirme"
+        : /déjà envoyée/.test(e.message)
+          ? "deja_envoyee"
+          : /Adresse/.test(e.message)
+            ? "adresse"
+            : e.status === 422
+              ? "refusee"
+              : "erreur";
 
 /** Finaliser, envoyer au client ou marquer payée : un clic, une écriture dans Pennylane, retour avec un code fixe. */
 export async function saleAction(f: FormData): Promise<void> {
@@ -34,7 +36,8 @@ export async function saleAction(f: FormData): Promise<void> {
   let msg = ok[action] ?? "erreur";
   try {
     if (!UUID.test(id) || !(action in ok)) throw new PennylaneError("Geste inconnu.", 422);
-    if (action === "send" && f.get("confirm") !== "1") throw new PennylaneError("Envoi non confirmé.", 422);
+    // Audit Finance FI-02 (v0.600) : finaliser, envoyer et marquer payée passent tous par la fenêtre « Confirmer ».
+    if (f.get("confirm") !== "1") throw new PennylaneError("Geste non confirmé.", 428);
     await customerInvoiceAction(s.ctx, id, action);
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;

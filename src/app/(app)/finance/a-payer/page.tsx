@@ -14,6 +14,7 @@ import {
 import { Alert, Badge, EmptyState, PageHeader, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { ConfirmForm } from "@/components/finance/confirm-form";
 import { markPaidAction, payDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "À payer" };
@@ -47,6 +48,7 @@ function Tile({ label, value, sub, tone }: { label: string; value: Money; sub?: 
 
 /** Résultat d'une écriture dans Pennylane (codes fixes). */
 const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  non_confirme: { ok: false, text: "Geste non confirmé : rien n'a été changé dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   lecture_seule: {
     ok: false,
@@ -140,7 +142,12 @@ function Row({
           <span className="basis-full text-xs text-muted sm:text-right">{p.decisionReason}</span>
         )}
         {canWrite && !p.onItsWay && (
-          <form action={markPaidAction} className="basis-full sm:text-right" data-mark-paid>
+          <ConfirmForm
+            action={markPaidAction}
+            className="basis-full sm:text-right"
+            message="La facture sera marquée payée dans Pennylane (chèque, espèces) et sortira de « À payer »."
+            confirmLabel="Marquer payée"
+          >
             <input type="hidden" name="id" value={p.id} />
             <input type="hidden" name="back" value={back} />
             <button
@@ -149,7 +156,7 @@ function Row({
             >
               Payée hors Pennylane
             </button>
-          </form>
+          </ConfirmForm>
         )}
       </div>
     </li>

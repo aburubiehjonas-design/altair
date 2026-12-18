@@ -7,6 +7,7 @@ import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
+import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
 import { saleState, SALE_STATES } from "./state";
 
@@ -18,6 +19,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   creee_finalisee: { ok: true, text: "Facture créée et finalisée dans Pennylane." },
   finalisee: { ok: true, text: "Facture finalisée dans Pennylane." },
   envoyee: { ok: true, text: "Facture envoyée au client par Pennylane." },
+  non_confirme: { ok: false, text: "Geste non confirmé : rien n'a été changé dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   deja_envoyee: { ok: false, text: "Cette facture a déjà été envoyée." },
   pas_pret: { ok: false, text: "Pennylane prépare encore le PDF : réessayez dans quelques minutes." },
@@ -99,36 +101,40 @@ export default async function SalesInvoicesPage({
                       {r.amount ? formatEUR(Money.of(r.amount)) : "Donnée manquante"}
                     </span>
                     {write && saleState(r) === "brouillon" && (
-                      <form action={saleAction}>
+                      <ConfirmForm
+                        action={saleAction}
+                        message="La facture recevra son numéro définitif dans Pennylane : elle ne pourra plus être modifiée, seulement annulée par un avoir."
+                        confirmLabel="Finaliser"
+                      >
                         {hidden}
                         <input type="hidden" name="action" value="finalize" />
                         <button className={btn}>Finaliser</button>
-                      </form>
+                      </ConfirmForm>
                     )}
                     {write &&
                       saleState(r) !== "brouillon" &&
                       raw.email_status !== "sent" &&
                       raw.email_status !== "opened" && (
-                        <details className="relative">
-                          <summary className={`${btn} inline-flex cursor-pointer items-center`}>Envoyer</summary>
-                          <form
-                            action={saleAction}
-                            className="absolute right-0 z-10 mt-1 w-60 rounded-lg border border-border bg-surface p-3 shadow-md"
-                          >
-                            {hidden}
-                            <input type="hidden" name="action" value="send" />
-                            <input type="hidden" name="confirm" value="1" />
-                            <p className="mb-2 text-xs text-muted">Pennylane envoie la facture à l'e-mail du client.</p>
-                            <button className={`${btn} w-full`}>Confirmer l'envoi</button>
-                          </form>
-                        </details>
+                        <ConfirmForm
+                          action={saleAction}
+                          message="Pennylane envoie la facture à l'e-mail du client."
+                          confirmLabel="Envoyer"
+                        >
+                          {hidden}
+                          <input type="hidden" name="action" value="send" />
+                          <button className={btn}>Envoyer</button>
+                        </ConfirmForm>
                       )}
                     {write && (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") && (
-                      <form action={saleAction}>
+                      <ConfirmForm
+                        action={saleAction}
+                        message="La facture sera marquée payée dans Pennylane."
+                        confirmLabel="Marquer payée"
+                      >
                         {hidden}
                         <input type="hidden" name="action" value="paid" />
                         <button className={btn}>Payée</button>
-                      </form>
+                      </ConfirmForm>
                     )}
                   </div>
                 </li>
