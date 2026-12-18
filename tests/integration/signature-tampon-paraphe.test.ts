@@ -17,7 +17,8 @@ import {
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
 import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-space";
+import { changePassword } from "@/lib/services/account/account";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPngDataUrl } from "../fixtures/png";
@@ -198,6 +199,14 @@ describe("Mon planning › Ma signature (v0.286)", () => {
 
     const { id } = await requestSignature(A.ctx, emp, "contrat", contractId);
     await expect(signWithMySignature({ ...empCtx, userId: A.ctx.userId }, id, META)).rejects.toThrow(SignatureError);
+    // RHP-05 (v0.597) : mot de passe fixé par le responsable → signature d'un clic refusée jusqu'au mot de passe à soi.
+    await setEmployeePassword(A.ctx, emp, "Responsable-Connu-1");
+    await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/propre mot de passe/);
+    await changePassword(
+      empCtx.userId,
+      { current: "Responsable-Connu-1", next: "Le-Mien-Rien-Qu-A-Moi-7", keepSessionId: "aucune" },
+      META,
+    );
     await signWithMySignature(empCtx, id, META);
     const [r] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(r!.status).toBe("signe");

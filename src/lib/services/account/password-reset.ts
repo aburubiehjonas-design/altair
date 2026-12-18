@@ -376,7 +376,13 @@ export async function completePasswordReset(token: string, password: string, met
       .where(and(eq(schema.accountInvites.userId, r.user.id), isNull(schema.accountInvites.usedAt)));
     await tx
       .update(schema.users)
-      .set({ passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null })
+      .set({
+        passwordHash,
+        passwordChangedAt: new Date(),
+        passwordMustChange: false,
+        failedLoginCount: 0,
+        lockedUntil: null,
+      })
       .where(eq(schema.users.id, r.user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, r.user.id));
     // Audit sécurité S-02 : le compte protégé après des essais depuis plusieurs IP se rouvre avec le nouveau mot de passe.

@@ -16,7 +16,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { PAID_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
+import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -300,7 +300,7 @@ async function computeHourBank(
       const inWeek = (d: string) => days.includes(d);
       const worked = days.reduce((n, d) => n + dayMinutes(d), 0);
       // RH-03 : au plus 5 jours payés par semaine, jamais le dimanche (un congé posé sur 7 jours = la semaine du contrat).
-      const tenths = paidAbsenceTenths(abs.filter((a) => inWeek(a.date) && PAID_ABSENCE_KINDS.has(a.kind)));
+      const tenths = paidAbsenceTenths(abs.filter((a) => inWeek(a.date) && CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)));
       const excusedTenths = [...tenths.values()].reduce((n, t) => n + t, 0);
       const done = worked + Math.round((weekly * excusedTenths) / 10);
       const rbDays = abs

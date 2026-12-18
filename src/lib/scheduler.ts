@@ -31,7 +31,7 @@ import { runWeatherSync } from "@/lib/services/steering/weather";
 import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
-import { sealLegacyEmployeeFiles } from "@/lib/services/team/file-encryption";
+import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
@@ -365,7 +365,9 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       name: "chiffrement des pièces",
       run: async () => {
         const n = await sealLegacyEmployeeFiles();
-        if (n) info(`chiffrement des pièces : ${n} pièce(s) d'identité ou de santé chiffrée(s)`);
+        if (n) info(`chiffrement des pièces : ${n} pièce(s) du dossier salarié chiffrée(s)`);
+        const g = await sealLegacySignaturePdfs();
+        if (g) info(`chiffrement des pièces : ${g} contrat(s) envoyé(s) en signature chiffré(s)`);
       },
     },
     // Photos et signatures de pointage : 31 jours, quelle que soit la voie du pointage (audit ChatGPT PEO-04, v0.563).

@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.597.0] — 18/12/2026 — RH : preuves et droit (audit RH du 18/12, lot 2)
+
+### Corrigé (audit RH & Planning v0.571, lot 2)
+- **RHP-04 Dossiers chiffrés** : en plus du chiffrement de toutes les pièces du dossier (N-06, v0.593), le PDF déposé des bulletins avant distribution et les PDF envoyés en signature (d'origine et signé) sont chiffrés dans la base ; ceux d'avant sont rechiffrés par le planificateur (`sealLegacySignaturePdfs`), empreintes inchangées. Le n° de titre de séjour reste réservé aux rôles « données sensibles » (ADR-095).
+- **RHP-05 Signature** : un mot de passe fixé par le responsable (accès ou « Nouveau mot de passe ») doit être remplacé par le salarié avant de signer d'un clic un planning ou un contrat (`users.password_must_change`) ; bandeau « Choisissez votre propre mot de passe » dans Mon espace. Le code reçu par e-mail reste possible.
+- **RHP-08 Contrats** : alerte non bloquante sur la fiche (onglet Contrats) pour un CDD de plus de 18 mois, une période d'essai au-delà du maximum (CDI 2/3/4 mois selon le statut, CDD 1 jour par semaine), un temps partiel sous 24 h (`src/lib/team/contract-checks.ts`).
+- **RHP-09 Congés payés** : absence injustifiée, mise à pied, grève et congé parental ne donnent plus de CP (comme le sans solde) ; accident du travail, maladie professionnelle, maternité restent assimilés (`CP_NOT_ACCRUING`, à valider par le cabinet).
+- **RHP-10 Délai de prévenance** : alerte dans le planning quand l'horaire d'un salarié à temps partiel est changé après publication moins de 7 jours avant (3 avec son accord), sans bloquer.
+- **RHP-21 DPAE** : sans réglage, le code envoie en essai ; seul `DPAE_URSSAF_TEST=non` (posé par le déploiement quand le secret `DPAE_URSSAF_MODE` vaut « reel ») envoie pour de vrai.
+- **RHP-22** : `PAID_ABSENCE_KINDS` devient `CONTRACT_EXEMPT_ABSENCE_KINDS` (la liste contient aussi des absences non payées).
+- Migration 0263_rh_mot_de_passe_salarie. ADR-334. K-626.
+
 ## [0.596.0] — 18/12/2026 — RH : paie sans ambiguïté (audit RH du 18/12, lot 1)
 
 ### Corrigé (audit RH & Planning v0.571, choix de Jonas « Les 3 lots, un par un »)

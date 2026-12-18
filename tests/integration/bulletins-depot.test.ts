@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -14,7 +15,6 @@ import {
   payslipBatchPage,
   payslipMonthStatus,
 } from "@/lib/services/team/payslip-batches";
-import { openFileData } from "@/lib/team/file-crypt";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement (noms et NIR inventés).

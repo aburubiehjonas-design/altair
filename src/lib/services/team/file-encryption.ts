@@ -33,3 +33,34 @@ export async function sealLegacyEmployeeFiles(limit = BATCH, dbx: DB = defaultDb
     return n;
   });
 }
+
+/**
+ * Documents envoyés en signature avant v0.597 (audit RH RHP-04) : PDF d'origine et PDF signé rechiffrés
+ * par petits paquets, empreintes inchangées (elles portent sur le PDF en clair).
+ */
+export async function sealLegacySignaturePdfs(limit = BATCH, dbx: DB = defaultDb): Promise<number> {
+  if (!encryptionAvailable()) return 0;
+  const G = schema.signatureRequests;
+  const magic = sql`convert_to('ALTAIR-CHIFFRE-1:', 'UTF8')`;
+  return withoutTenant(async () => {
+    const rows = await dbx
+      .select({ id: G.id, doc: G.documentPdf, signed: G.signedPdf })
+      .from(G)
+      .where(
+        sql`(substring(${G.documentPdf} from 1 for 17) <> ${magic} OR (${G.signedPdf} IS NOT NULL AND substring(${G.signedPdf} from 1 for 17) <> ${magic}))`,
+      )
+      .limit(limit);
+    let n = 0;
+    for (const r of rows) {
+      await dbx
+        .update(G)
+        .set({
+          documentPdf: isSealedFile(r.doc) ? r.doc : sealFileData(r.doc),
+          signedPdf: r.signed && !isSealedFile(r.signed) ? sealFileData(r.signed) : r.signed,
+        })
+        .where(eq(G.id, r.id));
+      n++;
+    }
+    return n;
+  });
+}

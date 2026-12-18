@@ -62,6 +62,19 @@ export const monthlyRate = (unit: LeaveUnit) => (unit === "ouvres" ? new D(25).d
 export const maxPerPeriod = (unit: LeaveUnit) => new D(unit === "ouvres" ? 25 : 30);
 /** Part du droit mensuel gardée pendant un arrêt maladie non professionnel (2 / 2,5). */
 const SICK_RATIO = new D(4).div(5);
+/**
+ * Absences qui ne donnent pas de congés payés (audit RH RHP-09, v0.597, à valider par le cabinet) : sans solde, absence
+ * injustifiée, mise à pied disciplinaire, grève (suspension du contrat, pas de travail effectif ni d'assimilation légale,
+ * art. L3141-5) et congé parental d'éducation. Maladie ordinaire : 2 jours par mois (SICK_RATIO). Accident du travail,
+ * maladie professionnelle, maternité, paternité, adoption, activité partielle et formation restent assimilés.
+ */
+export const CP_NOT_ACCRUING: ReadonlySet<string> = new Set([
+  "sans_solde",
+  "absence_injustifiee",
+  "mise_a_pied",
+  "greve",
+  "conge_parental",
+]);
 
 /** Début (1er juin) de la période d'acquisition contenant `iso`. */
 export const periodStartOf = (iso: string) => {
@@ -199,7 +212,7 @@ export function computeCp(input: {
         let w = new D(1);
         for (const a of byDay.get(day) ?? []) {
           const part = partValue(a.part);
-          if (a.kind === "sans_solde") w = w.minus(part);
+          if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
           else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
         }
         if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
