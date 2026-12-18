@@ -11,6 +11,7 @@ import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
+import { StoreAppFiles } from "@/components/shell/store-app-files";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -65,6 +66,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
           <OfflinePlanning />
+          <StoreAppFiles />
           {children}
         </main>
       </div>

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit des applis lot 1 (v0.590) : AP-01, 02, 09, 10, 11, 16, 17. Reste : Jonas recopie les textes POINTEUSE et MARKETING dans les consoles ; lots 2 (session, notifications Mon espace) et 3 (nouvelle version des applis).
 - [x] Copie hors serveur sur Backblaze B2 (v0.572) ; reste : Jonas crée le bucket et les 4 secrets, vérifier la première copie.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).

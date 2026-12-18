@@ -17,6 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.590.0",
+    date: "2026-12-18",
+    title: "Applis : les fichiers s'ouvrent",
+    highlights: [
+      {
+        text: "Dans les applis, une fiche de paie, un PDF ou un export s'ouvre dans le navigateur du téléphone, prêt à être enregistré ou partagé.",
+      },
+      { text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique." },
+    ],
+    fixes: [
+      "POINTEUSE : plus de cloche ni de menu qui menaient à une page refusée pour un salarié « planning seul ».",
+      "COMMANDE : « Fournisseurs et prix » n'est plus coupé sur téléphone.",
+    ],
+  },
+  {
     version: "0.572.0",
     date: "2026-12-18",
     title: "Sauvegarde hors serveur sur Backblaze",

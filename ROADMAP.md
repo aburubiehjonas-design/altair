@@ -1,5 +1,6 @@
 # Feuille de route
 
+**18/12/2026 (v0.590)** : Audit des applis lot 1 sur 3 : fichiers, PDF et fiches de paie ouverts dans le navigateur du téléphone depuis les applis, HACCP en lecture seule sans impasse, textes des fiches store justes.
 **18/12/2026 (v0.572)** : copie de sauvegarde hors serveur possible sur Backblaze B2 (gratuit jusqu'à 10 Go, sans moyen de paiement).
 **18/12/2026 (v0.568)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.

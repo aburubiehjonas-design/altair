@@ -14,7 +14,7 @@ export const STORE_TABS: Record<string, { href: string; permission: Permission; 
   ],
   haccp: [
     { href: "/haccp", permission: "haccp.view" },
-    { href: "/haccp/releves", permission: "haccp.view" },
+    { href: "/haccp/releves", permission: "haccp.record" },
     { href: "/haccp/historique", permission: "haccp.view" },
     { href: "/haccp/suivi", permission: "haccp.view" },
   ],

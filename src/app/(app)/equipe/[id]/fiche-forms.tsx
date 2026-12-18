@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -473,7 +474,7 @@ export function GenerateDocumentForm({
                 const v = fd.get(k);
                 if (typeof v === "string" && v) q.set(k, v);
               }
-              window.open(`/equipe/${employeeId}/document?${q.toString()}`, "_blank", "noopener");
+              void openAppFile(`/equipe/${employeeId}/document?${q.toString()}`, { newTab: true });
             }}
           >
             Aperçu

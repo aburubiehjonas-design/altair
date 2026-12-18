@@ -267,6 +267,30 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
 }
 
 /**
+ * Session de quelques instants pour un fichier ouvert dans le navigateur du téléphone depuis une application des stores
+ * (route /ouvrir/<jeton>, v0.590) : créée par le serveur pour lire ce seul fichier avec les droits de la personne, jamais
+ * donnée au navigateur, effacée dès la réponse lue (2 minutes au plus). Pas de journal « connexion » : la lecture du
+ * fichier est journalisée par sa propre route.
+ */
+export async function createFileReadSession(
+  userId: string,
+  organizationId: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await dbx.insert(schema.sessions).values({
+    id: hashToken(token),
+    userId,
+    organizationId,
+    expiresAt: new Date(Date.now() + 2 * 60_000),
+    ip: meta.ip,
+    userAgent: "ALTAIR, fichier ouvert depuis une application",
+  });
+  return token;
+}
+
+/**
  * Clé de verrouillage d'un couple (adresse saisie, adresse IP) : un tiers ne peut pas verrouiller un compte depuis une
  * autre connexion, et une adresse inconnue se comporte exactement comme une adresse existante.
  */
