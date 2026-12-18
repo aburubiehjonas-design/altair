@@ -44,6 +44,8 @@ import {
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { TtlCache } from "@/lib/cache/ttl";
+import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 
 export class ProfitError extends Error {}
@@ -242,6 +244,9 @@ export interface ProfitBreakdown {
   canEditTax: boolean;
 }
 
+/** Taux d'impôt des exercices déjà passés (comparaison N-1), 10 minutes (v0.572). */
+const PAST_TAX_RATES = new TtlCache<EffectiveTaxRate[]>(10 * 60 * 1000, 300);
+
 interface Group {
   companyId: string;
   companyName: string;
@@ -332,10 +337,6 @@ export async function getProfitBreakdown(
   const compWindow = comparePeriod ? envelope([comparePeriod, ...bucketComps.filter((p): p is Period => !!p)]) : null;
 
   const groups = await companyGroups(ctx, establishmentIds, dbx);
-  const [cur, prev] = await Promise.all([
-    loadOperatingInputs(ctx, establishmentIds, viewPeriod, dbx),
-    compWindow ? loadOperatingInputs(ctx, establishmentIds, compWindow, dbx) : null,
-  ]);
   const withDetail = hasPermission(ctx, "team.view");
 
   // Taux effectif par société sur l'exercice en cours jusqu'à la fin de la période affichée (FIN-010) : le même jour
@@ -347,10 +348,6 @@ export async function getProfitBreakdown(
       inputs: basis.length ? await loadOperatingInputs(ctx, establishmentIds, envelope(basis), dbx) : null,
     };
   };
-  const [curTax, prevTax] = await Promise.all([
-    taxWindows(viewPeriod.to),
-    prev && comparePeriod ? taxWindows(comparePeriod.to) : null,
-  ]);
   const S = schema.salesEntries;
   /** Dernière vente des établissements avant une date (null : aucune). */
   const lastSaleBefore = async (ids: string[], before: string) =>
@@ -393,9 +390,27 @@ export async function getProfitBreakdown(
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
   };
-  const [curRates, prevRates] = await Promise.all([
-    Promise.all(groups.map((g, i) => rateOf(curTax, i, g))),
-    prevTax ? Promise.all(groups.map((g, i) => rateOf(prevTax, i, g))) : null,
+  /**
+   * Taux de chaque société pour un exercice arrêté au jour `to`. Un exercice qui s'arrête avant aujourd'hui (comparaison avec
+   * l'an passé) ne bouge presque plus : son taux est gardé 10 minutes (v0.572), comme les années passées de Mon argent,
+   * au lieu de relire et chiffrer toute une année de ventes, d'achats et d'heures à chaque ouverture.
+   */
+  const ratesFor = async (to: string) => {
+    const past = to < todayParis();
+    const key = `${ctx.organizationId}|${[...establishmentIds].sort().join(",")}|${to}|${withDetail ? 1 : 0}|${JSON.stringify(groups)}`;
+    const hit = past ? PAST_TAX_RATES.get(key) : undefined;
+    if (hit) return hit;
+    const w = await taxWindows(to);
+    const rates = await Promise.all(groups.map((g, i) => rateOf(w, i, g)));
+    if (past) PAST_TAX_RATES.set(key, rates);
+    return rates;
+  };
+  // v0.572 : période affichée, comparaison et taux d'impôt lus ensemble (avant : en trois vagues).
+  const [cur, prev, curRates, prevRates] = await Promise.all([
+    loadOperatingInputs(ctx, establishmentIds, viewPeriod, dbx),
+    compWindow ? loadOperatingInputs(ctx, establishmentIds, compWindow, dbx) : null,
+    ratesFor(viewPeriod.to),
+    compWindow && comparePeriod ? ratesFor(comparePeriod.to) : null,
   ]);
   const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId,

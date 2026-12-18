@@ -32,6 +32,7 @@ import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
@@ -101,6 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepScroll />
             <ScrollRegions />
             <KeepAwake />
+            <NavProgress />
           </Suspense>
           {children}
         </main>
@@ -397,6 +399,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Suspense fallback={null}>
               <KeepScroll />
               <ScrollRegions />
+              <NavProgress />
             </Suspense>
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
