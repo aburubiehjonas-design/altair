@@ -4,67 +4,97 @@ import { EDITOR } from "@/lib/site/legal";
 
 export const metadata: Metadata = { title: "Conditions générales d'utilisation" };
 
-/** CGU (v0.412, audit REG-003) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
+/** CGU (v0.412, audit REG-003 ; v0.602 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
       <section>
         <h2>1. Objet</h2>
         <p>
-          ALTAIR est un logiciel en ligne pour gérer un restaurant : hygiène (HACCP), équipe et planning, pointage,
-          achats et stocks, communication. Ces conditions s&apos;appliquent au restaurant qui crée un compte (« le
-          client ») et aux personnes qu&apos;il invite.
+          ALTAIR est une plateforme d&apos;entraide entre restaurants : un outil en ligne gratuit, mis à disposition tel
+          quel, pour gérer un restaurant (hygiène, équipe et planning, pointage, achats et stocks, communication). Les
+          membres l&apos;utilisent en toute autonomie. Ces conditions s&apos;appliquent au restaurant qui crée un compte
+          (« le client ») et aux personnes qu&apos;il invite. Créer un compte ou utiliser ALTAIR vaut acceptation de ces
+          conditions.
         </p>
       </section>
       <section>
-        <h2>2. Éditeur</h2>
+        <h2>2. Éditeur, seul interlocuteur</h2>
         <p>
-          {EDITOR.name}, voir les{" "}
+          ALTAIR est édité par la société {EDITOR.name}, voir les{" "}
           <a href="/mentions-legales" className="text-accent hover:underline">
             mentions légales
           </a>
-          . Contact : <Value v={EDITOR.email} what="e-mail de contact" />.
+          . Contact : <Value v={EDITOR.email} what="e-mail de contact" />. Le contrat est conclu avec la société{" "}
+          {EDITOR.name} seule : ses dirigeants, associés et membres de l&apos;équipe ALTAIR n&apos;y sont pas parties à
+          titre personnel.
         </p>
       </section>
       <section>
-        <h2>3. Prix</h2>
+        <h2>3. Réservé aux professionnels</h2>
+        <p>
+          ALTAIR est destiné aux restaurants et à leurs équipes, pour leur activité professionnelle. Il n&apos;est pas
+          proposé aux consommateurs.
+        </p>
+      </section>
+      <section>
+        <h2>4. Prix</h2>
         <p>
           ALTAIR est gratuit. Aucun abonnement, aucune carte bancaire demandée. Si un jour une option payante apparaît,
           elle sera facultative et annoncée au moins 30 jours avant ; ce qui est gratuit le reste.
         </p>
       </section>
       <section>
-        <h2>4. Compte</h2>
+        <h2>5. Compte</h2>
         <p>
           Le compte est créé par une personne habilitée à représenter le restaurant. Il est actif tout de suite. Cette
           personne devient « Propriétaire » : elle invite les autres et leur donne un rôle. Chacun garde son mot de
-          passe pour lui et retire l&apos;accès des personnes qui partent.
+          passe pour lui et retire l&apos;accès des personnes qui partent. Tout ce qui est fait depuis un compte est
+          fait sous la responsabilité du client.
         </p>
       </section>
       <section>
-        <h2>5. Ce que fait ALTAIR, et ce qu&apos;il ne fait pas</h2>
+        <h2>6. Ce que fait ALTAIR, et ce qu&apos;il ne fait pas</h2>
         <ul>
           <li>
-            Les chiffres sont calculés à partir des données du client. Une donnée absente s&apos;affiche « Donnée
-            manquante » ; une estimation est signalée comme telle.
+            ALTAIR est un outil d&apos;aide. Les chiffres sont calculés à partir des données du client. Une donnée
+            absente s&apos;affiche « Donnée manquante » ; une estimation est signalée comme telle.
           </li>
           <li>
             ALTAIR ne tient pas la comptabilité officielle, ne fait pas la paie et ne remplace ni
-            l&apos;expert-comptable ni la caisse.
+            l&apos;expert-comptable, ni l&apos;avocat, ni la caisse.
           </li>
           <li>
-            Les alertes (planning, hygiène…) aident sans décider : le client reste responsable du respect de ses
-            obligations.
+            Les alertes (planning, hygiène…) aident sans décider : le client reste seul responsable du respect de ses
+            obligations (hygiène, droit du travail, déclarations sociales et fiscales).
           </li>
-          <li>Les documents générés (contrats, registres, affiches…) sont des modèles à vérifier avant usage.</li>
           <li>
-            Les liaisons avec d&apos;autres services (Pennylane, Google, Meta…) ne marchent qu&apos;avec les accès du
-            client.
+            Les documents générés (contrats, registres, affiches, bons de commande…) sont des modèles : le client les
+            vérifie avant de les signer, de les afficher ou de les envoyer.
+          </li>
+          <li>
+            Les envois faits depuis ALTAIR (commandes aux fournisseurs, déclarations, publications…) sont faits au nom
+            et sous la responsabilité du client.
           </li>
         </ul>
       </section>
       <section>
-        <h2>6. Engagements du client</h2>
+        <h2>7. Fichiers et contenus déposés par les utilisateurs</h2>
+        <p>
+          Les fichiers, photos, textes et données mis en ligne dans ALTAIR (documents de salariés, factures, photos,
+          publications…) sont déposés par les utilisateurs, sous leur seule responsabilité. Pour ces contenus,
+          l&apos;éditeur agit comme simple hébergeur (loi n° 2004-575 du 21 juin 2004, art. 6) : il ne les choisit pas,
+          ne les contrôle pas avant leur mise en ligne et n&apos;en connaît pas le contenu. Les membres agissent seuls :
+          l&apos;éditeur n&apos;a aucun rôle dans ce qu&apos;ils font, publient ou échangent.
+        </p>
+        <p>
+          Le client garantit qu&apos;il a le droit de les déposer et de les partager. Un contenu manifestement illicite
+          peut être signalé à <Value v={EDITOR.email} what="e-mail de contact" /> ; l&apos;éditeur le retire alors
+          promptement.
+        </p>
+      </section>
+      <section>
+        <h2>8. Engagements du client</h2>
         <ul>
           <li>
             Utiliser ALTAIR pour ses propres établissements, dans le respect de la loi, notamment du droit du travail et
@@ -72,17 +102,31 @@ export default function CguPage() {
             exemple de la pointeuse).
           </li>
           <li>Ne pas tenter d&apos;accéder aux données d&apos;un autre restaurant ni de perturber le service.</li>
+          <li>Garder ses propres copies des documents importants, grâce aux exports d&apos;ALTAIR.</li>
+          <li>
+            Garantir l&apos;éditeur contre toute réclamation d&apos;un tiers (salarié, client, fournisseur,
+            administration) liée aux contenus du client ou à son usage d&apos;ALTAIR.
+          </li>
         </ul>
       </section>
       <section>
-        <h2>7. Disponibilité et sauvegardes</h2>
+        <h2>9. Services d&apos;autres sociétés</h2>
         <p>
-          L&apos;éditeur fait de son mieux pour que le service fonctionne en continu, sans garantie de disponibilité. La
-          base est sauvegardée chaque jour et avant chaque mise à jour.
+          Les liaisons avec d&apos;autres services (Pennylane, Google, Meta, Apple, URSSAF…) ne marchent qu&apos;avec
+          les accès du client et dépendent de ces sociétés. L&apos;éditeur ne répond pas de leurs pannes, de leurs
+          changements ni des données qu&apos;elles fournissent.
         </p>
       </section>
       <section>
-        <h2>8. Données</h2>
+        <h2>10. Disponibilité et sauvegardes</h2>
+        <p>
+          ALTAIR est fourni gratuitement, tel quel. L&apos;éditeur fait de son mieux pour que le service fonctionne en
+          continu, sans garantie de disponibilité ni d&apos;absence d&apos;erreur. La base est sauvegardée chaque jour
+          et avant chaque mise à jour.
+        </p>
+      </section>
+      <section>
+        <h2>11. Données</h2>
         <p>
           Les données du client restent les siennes. L&apos;éditeur les traite pour son compte selon le{" "}
           <a href="/sous-traitance" className="text-accent hover:underline">
@@ -92,7 +136,7 @@ export default function CguPage() {
           <a href="/confidentialite" className="text-accent hover:underline">
             politique de confidentialité
           </a>
-          , acceptés à l&apos;inscription.
+          , acceptés à l&apos;inscription. Le client reste responsable des données qu&apos;il y met.
         </p>
         {/* Assistance (audit admin AD-15, v0.528) : texte validé par le porteur avant la mise en ligne. */}
         <p data-cgu-assistance>
@@ -102,24 +146,36 @@ export default function CguPage() {
         </p>
       </section>
       <section>
-        <h2>9. Fin d&apos;utilisation</h2>
+        <h2>12. Fin d&apos;utilisation</h2>
         <p>
           Le client peut arrêter à tout moment, sans frais. Il télécharge ses données depuis ALTAIR (exports des
           registres, plannings, relevés…), puis demande la fermeture de son compte. Ses données sont alors supprimées
           dans les 30 jours, sauf celles que la loi impose de garder. L&apos;éditeur peut suspendre un compte utilisé
-          contre ces conditions, après avoir prévenu le client sauf urgence.
+          contre ces conditions, après avoir prévenu le client sauf urgence. Il peut modifier ou arrêter tout ou partie
+          du service à tout moment ; il s&apos;efforce alors de prévenir les membres pour qu&apos;ils exportent leurs
+          données.
         </p>
       </section>
       <section>
-        <h2>10. Responsabilité</h2>
-        <p>
-          Le service étant gratuit, l&apos;éditeur n&apos;est responsable que des dommages directs causés par sa faute
-          prouvée. Il ne répond pas des pertes indirectes (chiffre d&apos;affaires, image), ni des décisions prises par
-          le client à partir des chiffres ou alertes d&apos;ALTAIR.
-        </p>
+        <h2>13. Responsabilité</h2>
+        <ul>
+          <li>
+            Le service étant gratuit, l&apos;éditeur n&apos;est responsable que des dommages directs causés par sa faute
+            prouvée, dans la limite de 100 € au total par client.
+          </li>
+          <li>
+            Il ne répond pas des pertes indirectes (chiffre d&apos;affaires, image, données), ni des décisions prises
+            par le client à partir des chiffres, alertes ou documents d&apos;ALTAIR, ni des contenus déposés par les
+            utilisateurs, ni des pannes d&apos;autres services ou d&apos;Internet.
+          </li>
+          <li>
+            Ces limites ne s&apos;appliquent pas en cas de faute lourde ou intentionnelle, ni lorsque la loi les
+            interdit.
+          </li>
+        </ul>
       </section>
       <section>
-        <h2>11. Modifications et droit applicable</h2>
+        <h2>14. Modifications et droit applicable</h2>
         <p>
           Une modification importante de ces conditions est annoncée dans ALTAIR au moins 30 jours avant. Le droit
           français s&apos;applique. En cas de litige, les parties cherchent d&apos;abord un accord amiable ; à défaut,
