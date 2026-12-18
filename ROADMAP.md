@@ -1,6 +1,7 @@
 # Feuille de route
 
 **18/12/2026 (v0.572)** : onglets de l'application plus rapides (0,33 s → 0,04-0,12 s par clic en local), Planning, Commander, ajout de shift et envoi de commande deux fois plus rapides au rush.
+**18/12/2026 (v0.568)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
 **17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
 **17/12/2026 (v0.548)** : Audit complet lot 5 sur 7, Marketing et site : publications à partir d'une photo, droits RGPD sur la réservation, attente de l'accord de Meta affichée, site et captures sans fonctions retirées.
@@ -259,6 +260,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Marketing, avis et réglages simplifiés (v0.569)
+Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). Suite : lot C (cartes de fidélité et Wallet).
 
 ## Site vitrine plus rapide (v0.566)
 Introduction animée retirée, plus rien de visible n'attend le script, effets allégés sur téléphone. Reste possible : feuille de style dédiée au site public (K-585).

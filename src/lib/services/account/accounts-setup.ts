@@ -213,7 +213,7 @@ export async function accountsToConnect(
           : null,
     fallback:
       g.state === "connected"
-        ? { label: "Choisir les fiches (Réputation › Google)", href: "/reputation/google" }
+        ? { label: "Choisir les fiches (Réglages › Connexions)", href: "/administration/connexions" }
         : { label: "Avis importés en attendant", href: "/reputation" },
   });
 

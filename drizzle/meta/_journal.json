@@ -1765,6 +1765,20 @@
       "when": 1797553702663,
       "tag": "0253_allergenes_par_etablissement",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1797596217645,
+      "tag": "0254_reponses_avis_une_heure",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1797597184366,
+      "tag": "0255_mesure_newsletter",
+      "breakpoints": true
     }
   ]
 }

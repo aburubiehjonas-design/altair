@@ -27,6 +27,60 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.570.0",
+    date: "2026-12-18",
+    title: "Newsletter : ouvertures, clics et réservations",
+    highlights: [
+      {
+        text: "Chaque newsletter montre combien de clients l'ont ouverte, ont cliqué et ont réservé après un clic.",
+        href: "/marketing",
+      },
+      {
+        text: "Aux normes CNIL : la mesure ne se fait que chez les clients qui l'acceptent par une case à part, et s'arrête en un clic.",
+        href: "/clients",
+      },
+    ],
+  },
+  {
+    version: "0.569.0",
+    date: "2026-12-18",
+    title: "Marketing et Réglages simplifiés",
+    highlights: [
+      {
+        text: "Avis : les 5 derniers par défaut (5, 10, 20, 50 ou 100 au choix) et l'analyse des notes à côté de la répartition.",
+        href: "/reputation",
+      },
+      {
+        text: "Réponses aux avis : publiées 1 heure après l'avis, avec une phrase sur ce que le client a aimé ou regretté.",
+        href: "/administration/modules/reponses-avis",
+      },
+      {
+        text: "Réglages › Connexions : Google, Facebook et Instagram se relient à un seul endroit.",
+        href: "/administration/connexions",
+      },
+      { text: "Instagram et Facebook : statistiques réunies sur une page.", href: "/reseaux-sociaux/statistiques" },
+      { text: "Notifications : chacun règle les siennes dans Mon compte.", href: "/notifications/preferences" },
+      {
+        text: "Retirés : Mes notes partout, Visible partout, balisage, fiche à copier, Nouveau client, historique et modèles des notifications.",
+      },
+    ],
+  },
+  {
+    version: "0.568.0",
+    date: "2026-12-18",
+    title: "Charges fixes et résultat du mois",
+    highlights: [
+      {
+        text: "Finance › Charges fixes : bail, électricité, gaz, eau, assurance… lus tout seuls dans Pennylane, poste par poste.",
+        href: "/finance/charges-fixes",
+      },
+      {
+        text: "Ce qui manque s'ajoute en quatre champs (quoi, montant, fréquence, depuis quand) et se répète tout seul.",
+      },
+      { text: "Chaque mois en trois chiffres : CA de la caisse, charges, résultat, avec le CA jour par jour." },
+    ],
+  },
+  {
     version: "0.567.0",
     date: "2026-12-18",
     title: "Derniers points de l'audit",

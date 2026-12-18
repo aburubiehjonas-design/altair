@@ -369,7 +369,8 @@ export default async function CustomerPage({
             </p>
             <p className="mb-3 text-sm">
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> ·
-              WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b>
+              WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b> · Mesure des ouvertures :{" "}
+              <b data-consent-tracking>{c.consentEmailTracking ? "acceptée" : "non"}</b>
               {c.consentAt && (
                 <span className="block text-xs text-muted">
                   Mis à jour le {fmtDateTime(c.consentAt)}
@@ -395,6 +396,16 @@ export default async function CustomerPage({
                     className="h-5 w-5"
                   />
                   Accepte les e-mails (offres, événements)
+                </label>
+                <label className="flex items-center gap-2 pl-7 text-sm">
+                  <input
+                    type="checkbox"
+                    name="consentEmailTracking"
+                    value="1"
+                    defaultChecked={c.consentEmailTracking}
+                    className="h-5 w-5"
+                  />
+                  Accepte qu&apos;on mesure l&apos;ouverture et les clics
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input

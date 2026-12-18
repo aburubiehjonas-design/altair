@@ -10,6 +10,32 @@
 - **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
 - **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
 - **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
+## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
+
+### Ajouté (liste de Jonas du 18/12, lot B)
+- **Résultats de chaque newsletter** : destinataires mesurés, ouvertures, clics, réservations prises après un clic dans l'e-mail (fenêtre de 30 jours), en plus des réservations des destinataires et des désabonnements ; résumé dans la liste des campagnes.
+- **Accord séparé pour la mesure** (recommandation CNIL sur les pixels de suivi, délibération 2026-042 du 12/03/2026) : `customers.consent_email_tracking` (+ date), case facultative non cochée sur la réservation en ligne et sur la fiche client, seulement avec l'accord e-mail. Sans cet accord : e-mail sans pixel ni lien suivi. Avec : pixel d'ouverture (`/api/campagne/ouverture/[jeton]`) et liens suivis (`/api/campagne/lien/[jeton]/[n]`, renvoi vers le n-ième lien du message d'origine, jamais une adresse de la requête), mention en pied d'e-mail.
+- **Retrait aussi simple que l'accord** : la page de désabonnement propose « Garder les e-mails, sans mesure » ; un désabonnement retire aussi la mesure ; plus rien n'est noté après un retrait, même pour d'anciens e-mails. Page Confidentialité complétée. Export clients : colonne « Mesure des ouvertures ».
+- Migration 0255_mesure_newsletter. K-589, ADR-322.
+
+## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
+
+### Changé (liste de Jonas du 18/12)
+- **Avis (Marketing › Google)** : description et détail Tripadvisor / TheFork retirés ; les 5 derniers avis par défaut, réglable 5 / 10 / 20 / 50 / 100 (`?n=`) ; « Analyse des notes » (courbe sur 12 mois) à gauche de « Répartition », comparatif des établissements en bas en vue « Tous » ; « Ce dont parlent vos clients » : positifs au-dessus des négatifs.
+- **Sous-menu Google** : « Mes notes partout », « Analyse », « Visible partout », « Règles de réponses » et « Connexion Google » retirés (anciennes adresses redirigées, données gardées). Référencement : « Balisage pour Google » et « Fiche à copier » retirés.
+- **Réponses aux avis** : publication automatique 1 h après l'arrivée de l'avis chez Google (`AUTO_REPLY_DELAY_MINUTES`, un délai réglé plus long reste appliqué) ; chaque réponse reçoit une phrase personnalisée selon l'avis (`src/lib/reputation/personal-touch.ts` : thèmes cités, compliment ou reproche passage par passage, tournure stable par avis, sans IA payante), glissée après la première phrase du texte du porteur ou à la place du nouveau marqueur `{perso}`. Page déplacée dans Réglages › Modules › Réponses aux avis.
+- **Réglages › Connexions** (`/administration/connexions`) : Google (fiche, avis), Facebook et Instagram (et publications automatiques), Pennylane si la Finance est ouverte. Onglets « Connexion » d'Instagram et de Facebook retirés ; retours OAuth Google et Meta sur cette page.
+- **Réseaux sociaux** : statistiques Instagram et Facebook réunies sur `/reseaux-sociaux/statistiques` (total des deux puis détail par réseau).
+- **Notifications** : « Mes notifications » rangées dans Mon compte (onglet), entrée « Notifications » retirée du menu Réglages ; « Historique des envois » et « Modèles » retirés, les modèles déjà enregistrés ne sont plus utilisés (texte par défaut).
+- **Clients** : « Nouveau client » retiré (fiches créées à chaque réservation).
+- Code mort retiré (actions des pages retirées, statistiques d'envoi). Migration 0254_reponses_avis_une_heure (délais de réponse automatique sous 1 h portés à 1 h). K-588, ADR-321.
+## [0.568.0] — 18/12/2026 — Finance : charges fixes et résultat du mois
+
+### Ajouté (Jonas, 18/12 : « mettre mon bail, charges, électricité, eau, gaz… pour avoir les charges fixes et le résultat chaque mois, au plus simple »)
+- **Finance › Charges fixes** (`/finance/charges-fixes`) : le mois en trois chiffres (CA HT de caisse, charges, résultat estimé), le CA jour par jour, puis les charges fixes poste par poste (loyer et charges locatives, énergie, assurance, télécoms et logiciels, honoraires, banque, entretien, impôts et taxes, autres).
+- Pennylane d'abord : les factures rangées par poste (Loyers, Énergie, Eau…, rangement automatique existant) apparaissent seules avec leur fournisseur, badge « Pennylane ». Lien « Relier Pennylane » si rien n'est relié.
+- Saisie de secours en quatre champs : quoi (bail, charges locatives, électricité, gaz, eau, assurance…), montant HT, fréquence (mois, trimestre, an), à partir du ; précision facultative. Elle devient une charge récurrente du bon poste avec son taux de TVA habituel, remplacée par Pennylane sur les jours couverts (jamais en double). Retrait tracé dans l'audit.
+- Service `fixedChargesOfMonth` (lecture seule, `finance.view`, établissements vérifiés), fonctions pures `src/lib/finance/fixed-charges.ts`.
 - Aucune migration. K-587.
 
 ## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points

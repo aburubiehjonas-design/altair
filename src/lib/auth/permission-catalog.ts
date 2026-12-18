@@ -23,7 +23,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     module: "Pilotage et finances",
     items: [
       { code: "dashboard.view", label: "Voir le tableau de bord" },
-      { code: "finance.view", label: "Voir les finances et le résultat estimé", modules: ["mon-argent", "finance"] },
+      {
+        code: "finance.view",
+        label: "Voir les finances et le résultat estimé",
+        modules: ["mon-argent", "charges-fixes", "finance"],
+      },
       { code: "sales.view", label: "Voir les ventes", modules: ["ventes"] },
       { code: "sales.import", label: "Importer les ventes", modules: ["ventes"] },
       { code: "expenses.view", label: "Voir les dépenses", modules: ["charges"] },

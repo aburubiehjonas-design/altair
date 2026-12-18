@@ -109,7 +109,7 @@ export default async function GoogleFichePage({
         <div className="mb-4" data-fiche-waiting>
           <Alert tone={f.insightsError ? "warning" : "info"} title={f.missingReason}>
             {!f.location ? (
-              <Link href="/reputation/google" className="underline">
+              <Link href="/administration/connexions" className="underline">
                 Relier ma fiche Google
               </Link>
             ) : (

@@ -275,8 +275,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
                   {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
                   ALTAIR (elle annule une publication automatique prévue).{" "}
-                  <Link href="/reputation/reponses" className="text-accent underline">
-                    Règles de réponses
+                  <Link href="/administration/modules/reponses-avis" className="text-accent underline">
+                    Réponses aux avis
                   </Link>
                 </p>
               </ActionForm>

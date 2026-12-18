@@ -1,14 +1,16 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { SocialStatsAll } from "@/components/social/network-views";
 
-/** Ancienne adresse des réseaux sociaux : Instagram et Facebook ont leurs entrées dans Marketing (v0.449). */
+export const metadata: Metadata = { title: "Statistiques · Réseaux sociaux" };
+export const dynamic = "force-dynamic";
+
+/** Statistiques réunies d'Instagram et de Facebook (v0.569, demande du porteur du 18/12/2026). */
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const sp = await searchParams;
-  const q = new URLSearchParams(
-    Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])) as [string, string][],
-  ).toString();
-  redirect(`/instagram/statistiques${q ? `?${q}` : ""}`);
+  const s = await requirePage("marketing.view");
+  return <SocialStatsAll s={s} sp={await searchParams} />;
 }

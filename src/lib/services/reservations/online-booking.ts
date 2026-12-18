@@ -281,6 +281,11 @@ export const publicBookingSchema = z.object({
     .union([z.boolean(), z.literal("1"), z.literal("")])
     .optional()
     .transform((v) => v === true || v === "1"),
+  /** Accord séparé (CNIL) : mesurer l'ouverture et les clics des e-mails d'information. Ne vaut qu'avec l'accord e-mail. */
+  consentEmailTracking: z
+    .union([z.boolean(), z.literal("1"), z.literal("")])
+    .optional()
+    .transform((v) => v === true || v === "1"),
 });
 
 export class PublicBookingError extends Error {}
@@ -342,13 +347,15 @@ export async function publicBook(
   const sameEmail = !!fiche?.email && normalizeEmailLikeDb(fiche.email) === normalizeEmailLikeDb(d.email);
   const samePhone = !!fiche?.phone && normalizePhoneLikeDb(fiche.phone) === normalizePhoneLikeDb(d.phone);
   const email = d.consentEmail && !!d.email && sameEmail,
-    whatsapp = d.consentWhatsapp && samePhone;
+    whatsapp = d.consentWhatsapp && samePhone,
+    tracking = email && d.consentEmailTracking;
   if ((email || whatsapp) && reservation.customerId) {
     await dbx
       .update(schema.customers)
       .set({
         ...(email ? { consentEmail: true } : {}),
         ...(whatsapp ? { consentWhatsapp: true } : {}),
+        ...(tracking ? { consentEmailTracking: true, consentTrackingAt: now } : {}),
         consentAt: now,
         consentSource: "reservation_en_ligne",
         updatedAt: now,

@@ -70,8 +70,8 @@ export default async function ReviewLinkPage({
                     placeholder="https://g.page/r/…/review"
                   />
                   <p className="mt-1 text-xs text-muted">
-                    Reliez votre fiche dans Connexion Google pour qu&apos;il soit repris tout seul ; sinon, dans Google
-                    : votre fiche, « Demander des avis », puis copier le lien.
+                    Reliez votre fiche dans Réglages › Connexions pour qu&apos;il soit repris tout seul ; sinon, dans
+                    Google : votre fiche, « Demander des avis », puis copier le lien.
                   </p>
                 </div>
               )}

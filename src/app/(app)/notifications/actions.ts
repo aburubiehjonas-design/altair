@@ -7,10 +7,8 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError,
   removePushSubscription,
-  resetTemplate,
   saveNativePushSubscription,
   savePushSubscription,
-  saveTemplate,
   sendTestNotification,
   setNotificationPhone,
   setPreference,
@@ -113,29 +111,6 @@ export async function removePushAction(_p: FormState, f: FormData): Promise<Form
     await removePushSubscription(s.ctx, String(f.get("id") ?? ""));
     return "Appareil retiré.";
   }, "/notifications/preferences");
-}
-
-export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage();
-  return guard(async () => {
-    await saveTemplate(s.ctx, {
-      category: String(f.get("category") ?? ""),
-      channel: String(f.get("channel") ?? "") as "email",
-      subject: String(f.get("subject") ?? ""),
-      body: String(f.get("body") ?? ""),
-    });
-    return "Modèle enregistré.";
-  }, "/notifications/modeles");
-}
-
-export async function resetTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage();
-  return guard(async () => {
-    const ch = String(f.get("channel") ?? "");
-    if (ch !== "email" && ch !== "push" && ch !== "sms") throw new NotificationError("Canal inconnu.");
-    await resetTemplate(s.ctx, String(f.get("category") ?? ""), ch);
-    return "Modèle par défaut rétabli.";
-  }, "/notifications/modeles");
 }
 
 export async function clearNotificationsAction(_p: FormState): Promise<FormState> {
