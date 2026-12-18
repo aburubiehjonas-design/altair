@@ -37,7 +37,8 @@ export const nextAttempt = (attempts: number, now: Date) =>
  * demande (lien valable 1 heure), y compris en mode « log ». Jamais renvoyé depuis la page : la personne refait une demande.
  */
 export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
-export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
+// Lien de carte de fidélité (v0.571) : il ouvre la carte, effacé du journal une fois envoyé.
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien"];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
 const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
 
