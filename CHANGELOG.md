@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
+
+### Ajouté (liste de Jonas du 18/12, lot B)
+- **Résultats de chaque newsletter** : destinataires mesurés, ouvertures, clics, réservations prises après un clic dans l'e-mail (fenêtre de 30 jours), en plus des réservations des destinataires et des désabonnements ; résumé dans la liste des campagnes.
+- **Accord séparé pour la mesure** (recommandation CNIL sur les pixels de suivi, délibération 2026-042 du 12/03/2026) : `customers.consent_email_tracking` (+ date), case facultative non cochée sur la réservation en ligne et sur la fiche client, seulement avec l'accord e-mail. Sans cet accord : e-mail sans pixel ni lien suivi. Avec : pixel d'ouverture (`/api/campagne/ouverture/[jeton]`) et liens suivis (`/api/campagne/lien/[jeton]/[n]`, renvoi vers le n-ième lien du message d'origine, jamais une adresse de la requête), mention en pied d'e-mail.
+- **Retrait aussi simple que l'accord** : la page de désabonnement propose « Garder les e-mails, sans mesure » ; un désabonnement retire aussi la mesure ; plus rien n'est noté après un retrait, même pour d'anciens e-mails. Page Confidentialité complétée. Export clients : colonne « Mesure des ouvertures ».
+- Migration 0255_mesure_newsletter. K-589, ADR-322.
+
 ## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
 
 ### Changé (liste de Jonas du 18/12)

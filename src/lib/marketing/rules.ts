@@ -95,10 +95,41 @@ export function personalize(text: string, firstName: string | null): string {
 export function campaignText(
   body: string,
   firstName: string | null,
-  footer: { establishment: string; unsubscribe: string },
+  footer: { establishment: string; unsubscribe: string; trackLink?: (index: number) => string },
 ): string {
-  return `${personalize(body, firstName).trim()}\n\n—\n${footer.establishment}\nVous recevez cet e-mail parce que vous avez accepté de recevoir nos nouvelles. Pour ne plus en recevoir : ${footer.unsubscribe}`;
+  const text = personalize(body, firstName).trim();
+  const main = footer.trackLink ? trackLinks(text, footer.trackLink) : text;
+  const measure = footer.trackLink
+    ? `\nComme vous l'avez accepté, nous mesurons l'ouverture de cet e-mail et les clics sur ses liens. Pour arrêter cette mesure ou ne plus recevoir nos nouvelles : ${footer.unsubscribe}`
+    : `\nVous recevez cet e-mail parce que vous avez accepté de recevoir nos nouvelles. Pour ne plus en recevoir : ${footer.unsubscribe}`;
+  return `${main}\n\n—\n${footer.establishment}${measure}`;
 }
+
+/* ───────────── v0.570 : mesure des ouvertures et des clics (avec accord séparé du client, CNIL) ───────────── */
+
+const LINK_RE = /https?:\/\/[^\s<>"']+/g;
+/** Ponctuation finale qui n'appartient pas au lien (même règle que la mise en page HTML des e-mails). */
+const splitTail = (u: string) => {
+  const m = /[).,;:!?»]+$/.exec(u);
+  return m ? { url: u.slice(0, m.index), rest: m[0] } : { url: u, rest: "" };
+};
+
+/** Liens du message, dans l'ordre : le lien suivi n° i renvoie toujours vers le i-ième (jamais vers une adresse reçue). */
+export function campaignLinks(text: string): string[] {
+  return [...text.matchAll(LINK_RE)].map((m) => splitTail(m[0]).url).filter((u) => u.length > 0);
+}
+
+/** Remplace chaque lien du message par son lien suivi (n° d'ordre), sans toucher au texte autour. */
+export function trackLinks(text: string, link: (index: number) => string): string {
+  let i = 0;
+  return text.replace(LINK_RE, (m) => {
+    const { url, rest } = splitTail(m);
+    return url ? link(i++) + rest : m;
+  });
+}
+
+/** Taux en pour cent entier (« Donnée manquante » quand personne n'est mesuré : null). */
+export const rate = (n: number, of: number): number | null => (of > 0 ? Math.round((n * 100) / of) : null);
 
 /* ───────────── v0.111 : campagnes suggérées et version SMS ───────────── */
 

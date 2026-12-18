@@ -64,6 +64,7 @@ export async function consentAction(_p: FormState, f: FormData): Promise<FormSta
       email: str(f, "consentEmail") === "1",
       sms: str(f, "consentSms") === "1",
       whatsapp: str(f, "consentWhatsapp") === "1",
+      tracking: str(f, "consentEmailTracking") === "1",
       source: str(f, "source"),
     });
   } catch (e) {
