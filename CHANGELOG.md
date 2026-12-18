@@ -11,6 +11,13 @@
 - MK-01 (carte de fidélité rendue à qui tape le téléphone d'un client) corrigé dans la discussion « Simplifier Marketing, avis et réglages ».
 - Migration 0257_preuve_accords_par_canal. K-591, ADR-324.
 
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
 ## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
 
 ### Corrigé (audit Marketing MK-01)
