@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.572.0] — 18/12/2026 — Onglets de l'application plus rapides
+## [0.573.0] — 18/12/2026 — Onglets de l'application plus rapides
 
 ### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)
 - **Changement d'onglet** : l'écran « Chargement… » (logo et barre, `loading.tsx` de l'application et de l'Admin ALTAIR) est retiré. React garde un écran d'attente affiché au moins 300 ms : une page prête en 30 ms s'ouvrait donc en 330 ms. L'ancienne page reste maintenant en place jusqu'à ce que la nouvelle soit prête, et une fine barre bleue en haut de l'écran montre que le clic est pris en compte (seulement si l'ouverture dépasse 120 ms). Mesuré en local, connecté : 0,32-0,44 s par clic → 0,04-0,12 s pour la plupart des onglets.
