@@ -12,6 +12,7 @@ import {
   saveEmployerStamp,
   updateEmployer,
 } from "@/lib/services/team/hr-documents";
+import { DpaeLoginError, deleteDpaeLogin, saveDpaeLogin } from "@/lib/services/team/dpae-login";
 import type { FormState } from "@/components/ui/action-form";
 
 export type ActionState = {
@@ -114,4 +115,41 @@ export async function saveEmployerStampAction(_p: FormState, f: FormData): Promi
 export async function deleteEmployerStampAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   return runSig(() => deleteEmployerStamp(s.ctx, String(f.get("establishmentId") ?? "")), "Tampon retiré.");
+}
+
+/* v0.571 : identifiants de l'espace urssaf.fr de la société, pour « Envoyer la DPAE » (mot de passe chiffré, jamais réaffiché). */
+export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try {
+    const v = await saveDpaeLogin(s.ctx, String(f.get("establishmentId") ?? ""), {
+      siret: String(f.get("siret") ?? ""),
+      nom: String(f.get("nom") ?? ""),
+      prenom: String(f.get("prenom") ?? ""),
+      password: String(f.get("password") ?? ""),
+      mode: String(f.get("mode") ?? "essai"),
+    });
+    revalidatePath("/equipe", "layout");
+    revalidatePath("/administration", "layout");
+    return {
+      status: "success",
+      message:
+        v.mode === "reel"
+          ? "Espace urssaf.fr relié : les DPAE partent pour de vrai à l'URSSAF."
+          : "Espace urssaf.fr relié en essai : l'URSSAF contrôle vos DPAE sans les enregistrer.",
+    };
+  } catch (e) {
+    if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+    if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
+    console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+}
+
+export async function deleteDpaeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  return runSig(
+    () => deleteDpaeLogin(s.ctx, String(f.get("establishmentId") ?? "")),
+    "Identifiants urssaf.fr effacés d'ALTAIR.",
+  );
 }
