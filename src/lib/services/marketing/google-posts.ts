@@ -156,8 +156,9 @@ export const DEFAULT_SETTINGS = {
   perWeek: 2,
   postTime: "10:00",
   leadHours: 48,
-  srcMenu: true,
-  srcEvents: true,
+  // Menu du jour et événements venaient des visuels du Studio, masqué depuis le 17/12 (audit Marketing MK-05).
+  srcMenu: false,
+  srcEvents: false,
   srcHours: true,
   srcBestSellers: true,
   srcSeasonal: true,

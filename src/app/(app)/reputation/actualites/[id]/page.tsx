@@ -16,13 +16,11 @@ import {
   type PostFacts,
 } from "@/lib/google-posts/rules";
 import { GooglePostError, accessState, getGooglePost, publishReadiness } from "@/lib/services/marketing/google-posts";
-import { listVisuals } from "@/lib/services/marketing/studio";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import {
   approveGooglePostAction,
-  attachGooglePostImageAction,
   cancelGooglePostAction,
   publishGooglePostNowAction,
   regenerateGooglePostAction,
@@ -63,10 +61,6 @@ export default async function GooglePostPage({
   const editable = manage && EDITABLE.includes(p.status as GooglePostStatus);
   const st = statusInfo(p.status);
   const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
-  const visuals =
-    editable && hasPermission(s.ctx, "marketing.view")
-      ? (await listVisuals(s.ctx, [p.establishmentId])).filter((v) => v.format !== "story")
-      : [];
   const today = todayParis();
   const facts = p.facts as PostFacts | null;
   const info = { name: p.establishmentName, city: null, today };
@@ -258,40 +252,6 @@ export default async function GooglePostPage({
               <p className="mt-3 text-xs text-muted">Exemple de démonstration : rien n&apos;a été envoyé à Google.</p>
             )}
           </Card>
-          {editable && (
-            <Card>
-              <CardTitle hint="Image dessinée depuis un visuel du Studio et envoyée à Google avec l'actualité.">
-                Image
-              </CardTitle>
-              {visuals.length ? (
-                <ActionForm
-                  action={attachGooglePostImageAction}
-                  hidden={{ id: p.id }}
-                  submit="Utiliser cette image"
-                  pending="Dessin…"
-                  buttonClass={small}
-                >
-                  <Label htmlFor="visualId">Visuel du Studio</Label>
-                  <Select id="visualId" name="visualId" defaultValue={p.visualId ?? ""}>
-                    {[
-                      <option key="" value="">
-                        Aucune image
-                      </option>,
-                      ...visuals.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.title}
-                        </option>
-                      )),
-                    ]}
-                  </Select>
-                </ActionForm>
-              ) : (
-                <p className="text-sm text-muted">
-                  Aucun visuel pour cet établissement : ajoutez plutôt une photo à l&apos;actualité.
-                </p>
-              )}
-            </Card>
-          )}
           {(p.rationale || facts) && (
             <Card data-gpost-why>
               <CardTitle>Pourquoi cette actualité</CardTitle>

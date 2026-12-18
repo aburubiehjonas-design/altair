@@ -66,8 +66,8 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
       perWeek: str(f, "perWeek") as unknown as number,
       postTime: str(f, "postTime"),
       leadHours: str(f, "leadHours") as unknown as number,
-      srcMenu: on(f, "srcMenu"),
-      srcEvents: on(f, "srcEvents"),
+      srcMenu: false, // Studio retiré (audit Marketing MK-05) : source sans contenu
+      srcEvents: false,
       srcHours: on(f, "srcHours"),
       srcBestSellers: on(f, "srcBestSellers"),
       srcSeasonal: on(f, "srcSeasonal"),

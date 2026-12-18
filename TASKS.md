@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Marketing lot 2 (v0.582) : MK-05, 06, 19 à 24, 29, 30.
 - [x] Audit Marketing lot 1 (v0.581) : MK-02, 07, 16, 25, 26 (MK-01 fait par la discussion « Simplifier Marketing »). Lots 2 à 4 : v0.582 à v0.584.
 - [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
 - [x] Onglets plus rapides : écran « Chargement… » remplacé par une fine barre, Planning et Commander allégés, shift et commande plus rapides au rush (v0.573).

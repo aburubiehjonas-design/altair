@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
+
+### Corrigé (audit Marketing du 18/12, lot 2)
+- **MK-05 — Studio** : les options « Image / Visuel du Studio » (actualité Google), « Menu du jour (Studio) » et « Événements (Studio) » (actualités automatiques) et « Menu du jour » (Instagram / Facebook automatique) sont retirées ; elles menaient à un module masqué. Les publications partent d'une photo de Mes photos (choix de Jonas du 17/12).
+- **Instagram / Facebook — bloc « Automatique » retiré** (Jonas, 18/12 : « ça sert à rien, mettre direct dans le module pour poster ») : plus de menu du jour, événements, fermetures, beaux avis ni réglages automatiques. L'écran « Programmer » garde le choix Instagram / Facebook et reçoit un champ « Hashtags » ajoutés à la fin de la légende ; réseaux et hashtags choisis sont gardés pour la prochaine fois. Le moteur ne prépare plus que les photos de « Publier seul » (Mes photos) ; d'anciens réglages cochés en base sont ignorés.
+- **MK-06 — Beaux avis sur Instagram / Facebook** : couvert par le retrait ci-dessus (plus aucun avis repris seul) ; l'extrait anonymisé reste pour les actualités Google.
+- **MK-19 — Chiffres de la page Avis** : note moyenne, note des 90 jours, taux de réponse et avis négatifs en attente sont des chiffres traçables (source « avis enregistrés dans ALTAIR » avec les plateformes, formule, période).
+- **MK-20 — Registres** : Google Business Profile note le bouton « Réserver » posé le 15/12 ; Studio, Réseaux sociaux, Instagram et Facebook décrits tels qu'ils sont (Studio masqué, examen Meta pas encore envoyé).
+- **MK-21 — Menu** : « Réservations » et « Clients » au lieu de libellés coupés.
+- **MK-22 / MK-30 — Réservations** : titre « Réservations » (la liste montre Google, le site et le téléphone), filtre « Venues de Google », heure sur une seule ligne.
+- **MK-23 — Fidélité** : texte juste (tampons par la carte et réservations honorées) ; sur-titre « Marketing · Clients » sur les pages Clients.
+- **MK-24 — Connexion Google** : « Ce qu'ALTAIR lit et écrit » en mots simples, détails techniques repliés.
+- **MK-29 — Démonstration** : le bandeau ne dit plus que tous les comptes sont reliés.
+- Pas de migration. K-613, ADR-326.
+
 ## [0.581.0] — 18/12/2026 — Audit Marketing, lot 1 : fiches clients sûres
 
 ### Corrigé (audit Marketing du 18/12, lot 1 choisi par Jonas)

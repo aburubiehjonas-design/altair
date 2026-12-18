@@ -255,27 +255,33 @@ export default async function ConnectorPage({
 
         <div className="grid min-w-0 content-start gap-6">
           <Card>
-            <CardTitle>Autorisations et données</CardTitle>
+            <CardTitle>Ce qu&apos;ALTAIR lit et écrit</CardTitle>
+            {/* Audit Marketing MK-24 : l'essentiel en mots simples, les détails techniques repliés. */}
             <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
-              <dt className="text-muted">API officielle</dt>
-              <dd>{def.officialApi}</dd>
-              <dt className="text-muted">Autorisations</dt>
-              <dd>{def.auth}</dd>
-              <dt className="text-muted">Données visées</dt>
+              <dt className="text-muted">Données</dt>
               <dd>{def.dataScope}</dd>
-              <dt className="text-muted">Mode de secours</dt>
-              <dd>{def.fallback ?? "Aucun pour l'instant"}</dd>
+              <dt className="text-muted">Sans connexion</dt>
+              <dd>{def.fallback ?? "Aucune solution de secours pour l'instant"}</dd>
             </dl>
-            {def.docsUrl && (
-              <a
-                href={def.docsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${buttonClass("secondary", "sm")} mt-3`}
-              >
-                Documentation officielle ↗
-              </a>
-            )}
+            <details className="mt-3 text-xs" data-tech-details>
+              <summary className="cursor-pointer text-muted">Détails techniques</summary>
+              <dl className="mt-2 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5">
+                <dt className="text-muted">Service utilisé</dt>
+                <dd>{def.officialApi}</dd>
+                <dt className="text-muted">Accès</dt>
+                <dd>{def.auth}</dd>
+              </dl>
+              {def.docsUrl && (
+                <a
+                  href={def.docsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${buttonClass("secondary", "sm")} mt-3`}
+                >
+                  Documentation officielle ↗
+                </a>
+              )}
+            </details>
           </Card>
 
           <Card>
