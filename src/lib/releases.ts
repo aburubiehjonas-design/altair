@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.574.0",
+    date: "2026-12-18",
+    title: "Importer un relevé depuis la Trésorerie",
+    highlights: [
+      {
+        text: "Sans Pennylane, un bouton « Importer un relevé » apparaît sur la Trésorerie : le solde se calcule sur vos relevés bancaires.",
+        href: "/banque",
+      },
+    ],
+  },
+  {
     version: "0.573.2",
     date: "2026-12-18",
     title: "Scanner une carte de fidélité, groupes du Club justes",
