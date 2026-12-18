@@ -25,6 +25,7 @@ import { googleWalletConfig } from "@/lib/wallet/config";
 import { updateObject } from "@/lib/wallet/google";
 import type { WalletCard } from "@/lib/wallet/card";
 import { siteUrl } from "@/lib/site/url";
+import { enqueueMail } from "@/lib/services/core/mail";
 
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
 export const STAMP_GAP_MINUTES = 120;
@@ -85,6 +86,12 @@ export async function signupInfo(code: string, dbx: DB = defaultDb) {
     : null;
 }
 
+/** card : code de la nouvelle carte à ouvrir ; null quand la fiche existait déjà (lien envoyé par e-mail ou à demander). */
+export type SignupResult = { card: string | null };
+export const CARD_LINK_MAIL_KIND = "carte_fidelite_lien";
+export const EXISTING_CUSTOMER_MESSAGE =
+  "Vous avez déjà une fiche chez ce restaurant. Si une adresse e-mail y figure, le lien de votre carte vient d'y être envoyé ; sinon, demandez votre carte à l'équipe, elle l'ouvre en un instant.";
+
 export const signupSchema = z
   .object({
     firstName: z.string().trim().min(1, "Prénom obligatoire").max(60),
@@ -121,7 +128,7 @@ export async function publicSignup(
   meta: { ip: string | null },
   now: Date = new Date(),
   dbx: DB = defaultDb,
-): Promise<string> {
+): Promise<SignupResult> {
   return withoutTenant(async () => {
     const r = await programBySignup(code, dbx);
     if (!r) throw new LoyaltyError("Cette carte de fidélité n'est pas disponible. Demandez au restaurant.");
@@ -166,15 +173,19 @@ export async function publicSignup(
               lastName: d.lastName,
               email: d.email,
               phone: d.phone,
-              ...(consent ? { consentEmail: true, consentAt: now, consentSource: "site" as const } : {}),
+              ...(consent
+                ? {
+                    consentEmail: true,
+                    consentAt: now,
+                    consentSource: "site" as const,
+                    // Preuve par canal (audit Marketing MK-16, v0.581).
+                    consentEmailAt: now,
+                    consentEmailSource: "site" as const,
+                  }
+                : {}),
             })
             .returning()
         )[0]!;
-      if (found && consent && !found.consentEmail && (found.email ?? "").toLowerCase() === d.email)
-        await tx
-          .update(c)
-          .set({ consentEmail: true, consentAt: now, consentSource: "site", updatedAt: now })
-          .where(eq(c.id, found.id));
       const card = await cardFor(tx as unknown as DB, org, r.p.establishmentId, customer.id, "inscription");
       if (card.created)
         await writeAudit(tx, {
@@ -185,7 +196,26 @@ export async function publicSignup(
           entityId: customer.id,
           after: { establishmentId: r.p.establishmentId, source: "inscription", existing: !!found },
         });
-      return card.code;
+      if (!found) return { card: card.code };
+      // Fiche existante : un téléphone ou un e-mail tapé ne prouve pas l'identité (audit Marketing 18/12). La carte n'est
+      // jamais montrée ici : son lien part à l'adresse e-mail déjà sur la fiche, sinon l'équipe l'ouvre au restaurant.
+      // Même réponse dans les deux cas, pour ne pas révéler ce que contient la fiche.
+      const to = (found.email ?? "").trim();
+      if (to)
+        await enqueueMail(tx, org, {
+          kind: CARD_LINK_MAIL_KIND,
+          to,
+          subject: `Votre carte de fidélité ${r.establishment}`,
+          text: [
+            `Bonjour ${found.firstName ?? ""},`.replace(" ,", ","),
+            "",
+            `Voici le lien de votre carte de fidélité ${r.establishment} :`,
+            cardUrl(card.code),
+            "",
+            "Gardez ce lien pour vous : il ouvre votre carte. Si vous n'avez rien demandé, ignorez ce message.",
+          ].join("\n"),
+        });
+      return { card: null };
     });
   });
 }

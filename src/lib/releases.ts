@@ -36,6 +36,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
     version: "0.571.0",
     date: "2026-12-18",
     title: "Cartes de fidélité",
