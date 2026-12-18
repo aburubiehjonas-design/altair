@@ -263,7 +263,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       // pendant l'hydratation pouvait revenir cochée sur la CI.
       await p
         .getByRole("navigation", { name: "Sections de la fiche" })
-        .getByRole("link", { name: "Planification et accès" })
+        .getByRole("link", { name: "Accès à ALTAIR" })
         .click();
       await setAccessParts(p, ["haccp"]);
       await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();

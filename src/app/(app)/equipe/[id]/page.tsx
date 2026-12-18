@@ -46,10 +46,10 @@ const dec = (v: string | null, unit: string) =>
 const TABS = [
   { key: "informations", label: "Informations personnelles" },
   { key: "contrats", label: "Contrats" },
-  { key: "temps", label: "Temps de travail et disponibilités" },
-  { key: "conges", label: "Congés et Absences" },
+  { key: "temps", label: "Heures et disponibilités" },
+  { key: "conges", label: "Absences et congés" },
   { key: "documents", label: "Documents" },
-  { key: "acces", label: "Planification et accès" },
+  { key: "acces", label: "Accès à ALTAIR" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 const LEAD_ROLES = ["owner", "admin", "director", "manager"];
@@ -162,7 +162,7 @@ export default async function EmployeePage({
                   data-supervises
                   className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--mod-rh-soft)] px-3 py-1 text-sm font-medium text-[var(--mod-rh)] hover:brightness-95"
                 >
-                  <Users className="h-4 w-4" aria-hidden /> Supervise {hierarchy.supervised.length} personne
+                  <Users className="h-4 w-4" aria-hidden /> Responsable de {hierarchy.supervised.length} personne
                   {hierarchy.supervised.length > 1 ? "s" : ""} <ChevronRight className="h-4 w-4" aria-hidden />
                 </Link>
               )}
@@ -517,7 +517,7 @@ export default async function EmployeePage({
       {tab === "acces" && (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card className="xl:col-span-2" data-manager-card>
-            <CardTitle hint="Sur la fiche de la personne choisie, « Supervise N personnes » apparaît sous son nom (cliquable : la liste)">
+            <CardTitle hint="Sur la fiche de la personne choisie, « Responsable de N personnes » apparaît sous son nom (cliquable : la liste)">
               Responsable hiérarchique
             </CardTitle>
             {canManage && !e.archivedAt ? (

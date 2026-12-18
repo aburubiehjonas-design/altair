@@ -12,6 +12,7 @@
 ### Ajouté (audit juridique du 18/12)
 - **RH › Affichage obligatoire** : nouvelle fiche « Pointeuse : information des salariés » (signature, photo au hasard si activée, position seulement au pointage, 31 jours, droits CNIL ; sources CNIL ; CSE à consulter).
 - **Générer un document** (fiche salarié) : « Modèle à vérifier avant signature ».
+- **Textes repris d'autres logiciels réécrits** (comparaison avec les captures de référence) : fiche salarié (onglets « Heures et disponibilités », « Absences et congés », « Accès à ALTAIR » ; « Responsable de N personnes » ; documents « Aucun document pour l'instant », « Chercher un document ») ; planning (« Mêmes horaires sur d'autres jours », « Notes du jour », « Chercher un salarié », aussi à l'émargement).
 - `docs/juridique/` : registre des traitements d'AJM (RGPD art. 30) et procédure en cas de fuite de données (art. 33-34).
 - Aucune migration. `LEGAL_VERSION` inchangé ici (passé au 18/12 par la v0.585).
 
