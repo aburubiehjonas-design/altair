@@ -83,12 +83,15 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await shot(g.page, "69-reseaux-sociaux-programmer");
       // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
       await g.page.goto(BASE + "/reseaux-sociaux/reglages");
-      await g.page.waitForURL(/\/instagram\/connexion/);
+      // v0.568 : connexions et réglages des réseaux dans Réglages › Connexions ; statistiques réunies.
+      await g.page.waitForURL(/\/administration\/connexions/);
       await g.page.locator('[data-meta-state="awaiting"]').waitFor();
-      await g.page.locator('input[name="autoMenu"]').check();
-      await g.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      const auto = g.page.locator("form").filter({ has: g.page.locator('input[name="autoMenu"]') });
+      await auto.locator('input[name="autoMenu"]').check();
+      await auto.getByRole("button", { name: "Enregistrer", exact: true }).click();
       await g.page.getByText("Réglages enregistrés.").waitFor();
       await g.page.goto(BASE + "/facebook/statistiques");
+      await g.page.waitForURL(/\/reseaux-sociaux\/statistiques/);
       await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
       await g.ctx.close();
     },
