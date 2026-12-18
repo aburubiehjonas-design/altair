@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.572.0",
+    date: "2026-12-18",
+    title: "Onglets plus rapides",
+    highlights: [
+      { text: "Les onglets s'ouvrent presque instantanément : plus d'écran « Chargement… » entre deux pages." },
+      { text: "Une fine barre en haut de l'écran montre qu'une page plus longue est en train de s'ouvrir." },
+      { text: "Planning et Commander s'affichent plus vite, même en plein service.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.567.0",
     date: "2026-12-18",
     title: "Derniers points de l'audit",

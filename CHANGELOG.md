@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.572.0] — 18/12/2026 — Onglets de l'application plus rapides
+
+### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)
+- **Changement d'onglet** : l'écran « Chargement… » (logo et barre, `loading.tsx` de l'application et de l'Admin ALTAIR) est retiré. React garde un écran d'attente affiché au moins 300 ms : une page prête en 30 ms s'ouvrait donc en 330 ms. L'ancienne page reste maintenant en place jusqu'à ce que la nouvelle soit prête, et une fine barre bleue en haut de l'écran montre que le clic est pris en compte (seulement si l'ouverture dépasse 120 ms). Mesuré en local, connecté : 0,32-0,44 s par clic → 0,04-0,12 s pour la plupart des onglets.
+- **Moins de travail pour le serveur** : sans écran d'attente, chaque page affichée ne déclenche plus 10 à 20 préchargements des liens du menu (chacun recalculait l'en-tête et le menu du compte).
+- **Planning** : les 12 lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre) ; les signatures de la semaine sont lues en 2 requêtes au lieu de 2 par salarié.
+- **Ajouter, déplacer, supprimer un shift** : le planning n'est plus recalculé deux fois (l'action renvoie déjà la page à jour ; le rafraîchissement ajouté ensuite par le navigateur est retiré).
+- **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
+- **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
+- Aucune migration. K-587.
+
 ## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points
 
 ### Corrigé (points gardés pour plus tard dans K-583, lancés à la demande de Jonas)
