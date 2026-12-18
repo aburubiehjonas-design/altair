@@ -10,6 +10,7 @@ import {
   deleteTransport,
   employeeHierarchy,
   getAvailability,
+  getMyAvailability,
   listCoverages,
   listTransport,
   managerCandidates,
@@ -17,6 +18,7 @@ import {
   periodOf,
   rectifyContract,
   saveAvailability,
+  saveMyAvailability,
   setManager,
 } from "@/lib/services/team/employee-file";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -132,6 +134,26 @@ describe("Fiche salarié : temps de travail et disponibilités", () => {
     expect(days[0]).toMatchObject({ status: "indisponible", note: "Cours le lundi" });
     expect(days[5]).toMatchObject({ status: "partiel", fromTime: "18:00", toTime: "23:59" });
     await expect(saveAvailability(as("staff"), waiter, [])).rejects.toThrow(PermissionDeniedError);
+  });
+  // Audit 60 métiers A-15 (v0.559) : le salarié déclare lui-même ses disponibilités depuis « Mon espace ».
+  it("le salarié relié à sa fiche déclare ses propres disponibilités", async () => {
+    const me = as("staff");
+    expect(await getMyAvailability(me)).toBeNull();
+    await expect(saveMyAvailability(me, [])).rejects.toThrow(EmployeeFileError);
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, waiter));
+    try {
+      await saveMyAvailability(me, [{ weekday: 3, status: "indisponible", note: "Fac" }]);
+      const mine = await getMyAvailability(me);
+      expect(mine?.[2]).toMatchObject({ status: "indisponible", note: "Fac", set: true });
+      expect((await getAvailability(A.ctx, waiter))[0]).toMatchObject({ status: "disponible", set: false });
+      const [log] = await db
+        .select()
+        .from(schema.auditLog)
+        .where(and(eq(schema.auditLog.action, "employee.availability_self"), eq(schema.auditLog.entityId, waiter)));
+      expect(log).toBeTruthy();
+    } finally {
+      await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, waiter));
+    }
   });
 });
 

@@ -818,6 +818,23 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         )
     : [];
   const weekShifts = [...prevShifts, ...shiftRows, ...elsewhere];
+  // A-15 (v0.559) : disponibilités déclarées, rappelées quand un shift tombe dessus.
+  const AV = schema.employeeAvailabilities;
+  const availabilityRows = rowIds.length
+    ? await dbx
+        .select({
+          employeeId: AV.employeeId,
+          weekday: AV.weekday,
+          status: AV.status,
+          fromTime: AV.fromTime,
+          toTime: AV.toTime,
+          note: AV.note,
+        })
+        .from(AV)
+        .where(
+          and(eq(AV.organizationId, ctx.organizationId), inArray(AV.employeeId, rowIds), ne(AV.status, "disponible")),
+        )
+    : [];
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     alerts.push(
@@ -825,6 +842,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
+        availability: availabilityRows.filter((a) => a.employeeId === r.employee.id),
       }),
     );
     for (const s of r.shifts)

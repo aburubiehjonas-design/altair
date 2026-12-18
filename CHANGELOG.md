@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.559.0] — 18/12/2026 — Audit 60 métiers : le salarié déclare ses disponibilités
+
+### Ajouté (audit « 60 métiers et 25 concurrents », A-15 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-15** : dans « Mon espace » (onglet Moi), « Mes disponibilités » : le salarié dit lui-même, jour par jour, s'il est disponible, disponible sur un créneau ou indisponible. Son responsable les voit sur la fiche (mêmes données qu'avant).
+- Planning : un rappel orange s'affiche quand un shift tombe sur un jour déclaré indisponible ou déborde du créneau. Jamais bloquant (règle du porteur : il planifie librement).
+- Aucune migration (table `employee_availabilities` existante). K-578.
+
 ## [0.558.0] — 18/12/2026 — Audit 60 métiers : pièces d'identité et de santé chiffrées
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », A-06 ; Jonas, 18/12 : « Lance tout les lots… »)

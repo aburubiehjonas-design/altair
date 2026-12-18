@@ -14,7 +14,7 @@ import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet"
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 
@@ -295,6 +295,53 @@ export async function saveAvailability(
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
+  await writeAvailability(ctx, e, days, "employee.availability", dbx);
+}
+
+/** Audit 60 métiers A-15 (v0.559) : le salarié lit ses propres disponibilités depuis « Mon espace ». */
+export async function getMyAvailability(ctx: AccessContext, dbx: DB = defaultDb): Promise<AvailabilityDay[] | null> {
+  assertPermission(ctx, "self.view");
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return null;
+  const rows = await dbx
+    .select()
+    .from(schema.employeeAvailabilities)
+    .where(
+      and(
+        eq(schema.employeeAvailabilities.organizationId, ctx.organizationId),
+        eq(schema.employeeAvailabilities.employeeId, me.id),
+      ),
+    );
+  return WEEKDAY_LABELS.map((_, i) => {
+    const r = rows.find((x) => x.weekday === i + 1);
+    return r
+      ? {
+          weekday: i + 1,
+          status: r.status as AvailabilityDay["status"],
+          fromTime: r.fromTime,
+          toTime: r.toTime,
+          note: r.note,
+          set: true,
+        }
+      : { weekday: i + 1, status: "disponible", fromTime: null, toTime: null, note: null, set: false };
+  });
+}
+
+/** A-15 (v0.559) : le salarié déclare lui-même ses disponibilités ; son responsable les voit sur la fiche et au planning. */
+export async function saveMyAvailability(ctx: AccessContext, days: z.input<typeof dayInput>[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const me = await myEmployee(ctx, dbx);
+  if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
+  await writeAvailability(ctx, me, days, "employee.availability_self", dbx);
+}
+
+async function writeAvailability(
+  ctx: AccessContext,
+  e: { id: string; establishmentId: string },
+  days: z.input<typeof dayInput>[],
+  action: string,
+  dbx: DB,
+) {
   const parsed = z.array(dayInput).max(7).safeParse(days);
   if (!parsed.success) throw new EmployeeFileError(parsed.error.issues[0]?.message ?? "Disponibilités invalides.");
   const A = schema.employeeAvailabilities;
@@ -318,7 +365,7 @@ export async function saveAvailability(
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action: "employee.availability",
+      action,
       entityType: "employee",
       entityId: e.id,
       establishmentId: e.establishmentId,

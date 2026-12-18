@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-578 | Faible | Audit 60 métiers A-15 v0.559 : disponibilités par jour de la semaine seulement (pas de date précise ni d'alternance une semaine sur deux) ; pas de notification au responsable quand le salarié les change (le journal garde chaque modification). | Une date précise passe par une demande d'absence. |
 | K-577 | Faible | Audit 60 métiers A-06 v0.558 : chiffrement avec ALTAIR_ENCRYPTION_KEY (perdre la clé = perdre ces pièces : elle est dans la sauvegarde du serveur) ; la rotation de clé (`scripts/rotate-encryption-key.ts`) ne rechiffre pas encore ces fichiers ; une pièce rangée « autre » n'est pas chiffrée. | Ranger les pièces dans « Identité » ou « Santé ». |
 | K-576 | Faible | Audit 60 métiers A-08 v0.557 : le choix du prénom n'est pas obligatoire (sans choix, « Tablette HACCP ») ; tout le monde peut toucher n'importe quel prénom (pas de code, règle du porteur) ; un compte technique par personne et par tablette. | Rappeler à l'équipe de toucher son prénom ; le journal garde chaque choix. |
 | K-575 | Faible | Audit 60 métiers lot 8 v0.556 : fonctions du code PIN de pointeuse encore présentes côté serveur (A-35, sans écran) ; prix des concurrents à revérifier chaque mois (A-42). | Lots suivants. |

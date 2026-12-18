@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, LayoutGrid, PenLine } from "lucide-react";
+import { CalendarCheck, ChevronRight, LayoutGrid, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
@@ -70,6 +70,20 @@ export default async function MyProfilePage() {
             <PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Ma signature et mon paraphe
           </span>
           <span className="block text-xs text-muted">Pour le planning et tous vos documents</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
+      {/* A-15 (v0.559) : disponibilités déclarées par le salarié. */}
+      <Link
+        href="/mon-planning/disponibilites"
+        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        data-mes-disponibilites-link
+      >
+        <span className="flex-1 text-sm">
+          <span className="block font-semibold text-fg">
+            <CalendarCheck aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Mes disponibilités
+          </span>
+          <span className="block text-xs text-muted">Les jours et heures où vous pouvez travailler</span>
         </span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
       </Link>

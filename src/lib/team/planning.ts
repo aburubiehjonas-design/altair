@@ -288,6 +288,33 @@ export function checkEmployeeWeek(
           rule: "temps_partiel",
         });
     }
+  // Audit 60 métiers A-15 (v0.559) : disponibilités déclarées (par le salarié ou sa fiche), simple rappel, jamais bloquant.
+  for (const av of opts.availability ?? []) {
+    const d = days[av.weekday - 1];
+    if (!d || av.status === "disponible") continue;
+    const day = inWeek.filter((x) => x.s.date === d);
+    if (!day.length) continue;
+    if (av.status === "indisponible")
+      out.push({
+        employeeId,
+        date: d,
+        level: "warning",
+        message: `Shift le ${shortDate(d)} : jour déclaré indisponible${av.note ? ` (${av.note})` : ""}`,
+      });
+    else if (av.fromTime && av.toTime) {
+      const a = toMinutes(av.fromTime);
+      let b = toMinutes(av.toTime);
+      if (b <= a) b += 1440;
+      const base = (Date.parse(`${d}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000;
+      if (day.some((x) => x.start - base < a || x.end - base > b))
+        out.push({
+          employeeId,
+          date: d,
+          level: "warning",
+          message: `Shift le ${shortDate(d)} hors du créneau déclaré (${av.fromTime}–${av.toTime})`,
+        });
+    }
+  }
   for (const a of absences.filter(
     (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
   )) {
@@ -325,6 +352,14 @@ export interface WeekCheckOptions {
   previousWeeksMinutes?: number[] | null;
   /** Contrat à temps partiel (moins de 35 h par semaine) : contrôle des coupures (A-13). */
   partTime?: boolean;
+  /** Disponibilités déclarées, lundi = 1 (A-15) : rappel quand un shift tombe sur un jour indisponible ou hors créneau. */
+  availability?: {
+    weekday: number;
+    status: string;
+    fromTime: string | null;
+    toTime: string | null;
+    note?: string | null;
+  }[];
 }
 interface MinorRules {
   label: string;

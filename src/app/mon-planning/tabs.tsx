@@ -16,7 +16,12 @@ const TABS = [
     match: ["/mon-planning/absences", "/mon-planning/acompte"],
   },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },
-  { href: "/mon-planning/moi", label: "Moi", icon: UserRound, match: ["/mon-planning/moi", "/mon-planning/signature"] },
+  {
+    href: "/mon-planning/moi",
+    label: "Moi",
+    icon: UserRound,
+    match: ["/mon-planning/moi", "/mon-planning/signature", "/mon-planning/disponibilites"],
+  },
 ] as const;
 
 function isActive(path: string, t: (typeof TABS)[number]) {

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.559.0",
+    date: "2026-12-18",
+    title: "Vos salariés déclarent leurs disponibilités",
+    highlights: [
+      {
+        text: "Dans Mon espace, onglet Moi : « Mes disponibilités », jour par jour.",
+        href: "/mon-planning/disponibilites",
+      },
+      { text: "Au planning, un rappel s'affiche si un shift tombe sur un jour indisponible." },
+    ],
+  },
+  {
     version: "0.558.0",
     date: "2026-12-18",
     title: "Pièces des salariés chiffrées",

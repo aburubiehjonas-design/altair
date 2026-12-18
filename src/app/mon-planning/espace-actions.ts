@@ -7,6 +7,7 @@ import { SpaceError, cancelAbsenceRequest, requestAbsence, updateMyContact } fro
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
 import { TeamError } from "@/lib/services/team/team";
+import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
@@ -24,7 +25,12 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
           .slice(0, 3)
           .join(" · "),
       };
-    if (e instanceof SpaceError || e instanceof TeamError || e instanceof PermissionDeniedError)
+    if (
+      e instanceof SpaceError ||
+      e instanceof TeamError ||
+      e instanceof EmployeeFileError ||
+      e instanceof PermissionDeniedError
+    )
       return { status: "error", message: e.message };
     console.error("[mon espace]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
@@ -78,5 +84,22 @@ export async function completeMyFileAction(_p: FormState, f: FormData): Promise<
       completeMyFile(s.ctx, Object.fromEntries(SELF_FILL_FIELDS.filter((k) => f.has(k)).map((k) => [k, str(f, k)]))),
     "Merci : votre fiche est complétée, votre responsable va la vérifier.",
     "/mon-planning/moi",
+  );
+}
+
+/** A-15 (v0.559) : « Mes disponibilités », déclarées par le salarié lui-même. */
+export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  const days = [1, 2, 3, 4, 5, 6, 7].map((w) => ({
+    weekday: w,
+    status: str(f, `s${w}`) as "disponible",
+    fromTime: str(f, `from${w}`),
+    toTime: str(f, `to${w}`),
+    note: str(f, `note${w}`),
+  }));
+  return run(
+    () => saveMyAvailability(s.ctx, days),
+    "Disponibilités enregistrées : votre responsable les voit au planning.",
+    "/mon-planning/disponibilites",
   );
 }
