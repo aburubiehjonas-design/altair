@@ -5,6 +5,13 @@
 ### Amélioré (test de charge 20 restaurants × 20 salariés, base d'un an ; Jonas, carte « Les 4 lots, un par un »)
 - Sauvegarde (`deploy/backup.sh`) : `pg_dump -Fc --compress=zstd:3` au lieu de gzip 6. Mesuré sur une base de 3,9 Go : 40 s au lieu de 4 min 26 d'un cœur plein, 0,8 Go au lieu de 2,4 Go (gzip recompressait pour rien les photos JPEG, pendant le service quand une mise en ligne tombe en journée). Repli automatique sur gzip 1 si le pg_dump du conteneur ne connaît pas zstd. Restauration inchangée (pg_restore du même conteneur). Copie hors serveur non modifiée.
 - Photos d'étiquettes (traçabilité) : 1,5 Mo au plus côté serveur au lieu de 5 Mo (`MAX_PHOTO_BYTES`, `haccp-trace.ts`) ; l'application les réduit déjà à 1 200 px (130 à 450 Ko). Une photo non réduite pesait 10 fois plus pendant ses 6 mois de conservation. Test dans `tests/integration/haccp-trace.test.ts`. ADR-324. Sans migration.
+## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
+
+### Ajouté (liste de Jonas du 18/12, lot B)
+- **Résultats de chaque newsletter** : destinataires mesurés, ouvertures, clics, réservations prises après un clic dans l'e-mail (fenêtre de 30 jours), en plus des réservations des destinataires et des désabonnements ; résumé dans la liste des campagnes.
+- **Accord séparé pour la mesure** (recommandation CNIL sur les pixels de suivi, délibération 2026-042 du 12/03/2026) : `customers.consent_email_tracking` (+ date), case facultative non cochée sur la réservation en ligne et sur la fiche client, seulement avec l'accord e-mail. Sans cet accord : e-mail sans pixel ni lien suivi. Avec : pixel d'ouverture (`/api/campagne/ouverture/[jeton]`) et liens suivis (`/api/campagne/lien/[jeton]/[n]`, renvoi vers le n-ième lien du message d'origine, jamais une adresse de la requête), mention en pied d'e-mail.
+- **Retrait aussi simple que l'accord** : la page de désabonnement propose « Garder les e-mails, sans mesure » ; un désabonnement retire aussi la mesure ; plus rien n'est noté après un retrait, même pour d'anciens e-mails. Page Confidentialité complétée. Export clients : colonne « Mesure des ouvertures ».
+- Migration 0255_mesure_newsletter. K-589, ADR-322.
 
 ## [0.569.0] — 18/12/2026 — Marketing, avis et réglages simplifiés
 

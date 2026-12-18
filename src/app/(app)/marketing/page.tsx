@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Megaphone, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { RESULT_DAYS, segmentLabel, suggestCampaigns } from "@/lib/marketing/rules";
+import { RESULT_DAYS, rate, segmentLabel, suggestCampaigns } from "@/lib/marketing/rules";
 import { listCampaigns, segmentCounts } from "@/lib/services/marketing/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -121,7 +121,8 @@ export default async function MarketingPage({
           }
         >
           Les clients donnent leur accord en cochant la case en réservant en ligne, ou vous le notez sur leur fiche
-          (Clients). Sans accord, aucun e-mail promotionnel ne part.
+          (Clients). Sans accord, aucun e-mail promotionnel ne part. Ouvertures et clics ne sont mesurés que chez les
+          clients qui l&apos;ont aussi accepté.
         </EmptyState>
       ) : (
         <Card className="overflow-hidden !p-0">
@@ -142,7 +143,9 @@ export default async function MarketingPage({
                       {c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}
                     </span>
                     {c.results && (
-                      <span className="block text-xs">
+                      <span className="block text-xs" data-campaign-stats>
+                        {c.results.measured > 0 &&
+                          `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
                         {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
                         {pluriel(c.results.unsubscribed, "désabonnement")}
                       </span>

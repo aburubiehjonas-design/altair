@@ -387,6 +387,8 @@ export interface OutgoingMail {
   text: string;
   signatureRequestId?: string | null;
   /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null;
+  /** Campagnes, client d'accord pour la mesure : adresse https du pixel d'ouverture (version HTML seulement). */
+  trackingPixel?: string | null;
   /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?:
     string | null;
 }
@@ -428,6 +430,7 @@ export async function enqueueMailId(
       signatureRequestId: mail.signatureRequestId ?? null,
       attachmentId: mail.attachmentId ?? null,
       listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null,
+      trackingPixel: mail.trackingPixel?.startsWith("https://") ? mail.trackingPixel : null,
       via: active.via ?? null,
     })
     .returning({ id: schema.emailOutbox.id });
@@ -603,6 +606,7 @@ export async function deliverOutbox(
             subject: m.subject,
             sender: viaPlat ? (org?.name ?? BRAND_NAME) : sender.senderName,
             platform: viaPlat || isPlatformOrg,
+            pixel: m.trackingPixel,
           }),
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
           attachments:

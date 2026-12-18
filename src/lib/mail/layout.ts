@@ -85,6 +85,8 @@ export interface LayoutOptions {
   platform: boolean;
   /** Adresse du site (par défaut APP_URL, sinon https://altair.paris). */
   site?: string;
+  /** Pixel d'ouverture (campagne, client d'accord pour la mesure) : image 1×1 invisible en fin d'e-mail. */
+  pixel?: string | null;
 }
 
 /** E-mail HTML complet (tableaux et styles en ligne, lisibles par Gmail, Outlook et Apple Mail). */
@@ -108,6 +110,6 @@ export function brandedHtml(text: string, o: LayoutOptions): string {
 Envoyé avec <a href="${esc(site)}" style="color:${NAVY};font-weight:600;text-decoration:none">${BRAND_NAME}</a> · ${BRAND_TAGLINE}<br>
 <a href="${esc(site)}" style="color:${MUTED}">${esc(host)}</a> · ${BRAND_COPYRIGHT}
 </td></tr>
-</table></td></tr></table>
+</table></td></tr></table>${o.pixel?.startsWith("https://") ? `<img src="${esc(o.pixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ""}
 </body></html>`;
 }

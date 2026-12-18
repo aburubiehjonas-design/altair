@@ -26,6 +26,21 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.570.0",
+    date: "2026-12-18",
+    title: "Newsletter : ouvertures, clics et réservations",
+    highlights: [
+      {
+        text: "Chaque newsletter montre combien de clients l'ont ouverte, ont cliqué et ont réservé après un clic.",
+        href: "/marketing",
+      },
+      {
+        text: "Aux normes CNIL : la mesure ne se fait que chez les clients qui l'acceptent par une case à part, et s'arrête en un clic.",
+        href: "/clients",
+      },
+    ],
+  },
+  {
     version: "0.569.0",
     date: "2026-12-18",
     title: "Marketing et Réglages simplifiés",
