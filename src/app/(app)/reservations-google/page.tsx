@@ -17,7 +17,7 @@ import { EstablishmentPicker } from "../haccp/ui";
 import { ServiceForm } from "../reservations/horaires/service-form";
 import { confirmAction, googleButtonAction, openPageAction, servicesAction } from "./actions";
 
-export const metadata: Metadata = { title: "Réservations Google" };
+export const metadata: Metadata = { title: "Réservations" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const dayTitle = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
@@ -44,7 +44,10 @@ export default async function ReservationsGooglePage({
         Demandez à la direction le droit de voir les réservations.
       </EmptyState>
     );
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  /** Audit Marketing MK-30 : la liste montre toutes les réservations, un filtre garde celles venues de Google. */
+  const onlyGoogle = sp.v === "google";
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
@@ -61,13 +64,21 @@ export default async function ReservationsGooglePage({
   ]);
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
+  const days = onlyGoogle
+    ? upcoming.days
+        .map((d) => {
+          const rows = d.rows.filter((r) => r.source === "google");
+          return { ...d, rows, covers: rows.reduce((a, r) => a + r.covers, 0) };
+        })
+        .filter((d) => d.rows.length)
+    : upcoming.days;
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
       <PageHeader
-        eyebrow="Marketing · Réservations Google"
-        title="Réservations Google"
-        description="Le bouton « Réserver » de votre fiche Google mène à votre page ALTAIR. Réservations et clients arrivent ici tout seuls, sans commission."
+        eyebrow="Marketing · Réservations"
+        title="Réservations"
+        description="Toutes vos réservations à venir : Google, votre site, le téléphone. Le bouton « Réserver » de votre fiche Google mène à votre page ALTAIR, sans commission."
         actions={
           <EstablishmentPicker action="/reservations-google" establishments={scope.establishments} selected={est.id} />
         }
@@ -306,13 +317,34 @@ export default async function ReservationsGooglePage({
         </div>
 
         <div className="min-w-0 space-y-4">
-          <H2>Réservations à venir</H2>
-          {!upcoming.days.length ? (
-            <EmptyState title="Aucune réservation à venir">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <H2>Réservations à venir</H2>
+            <nav className="mb-2 flex gap-1.5 text-xs" aria-label="Filtrer les réservations" data-source-filter>
+              {[
+                { v: null, label: "Toutes" },
+                { v: "google", label: "Venues de Google" },
+              ].map((o) => {
+                const on = (o.v === "google") === onlyGoogle;
+                const q = new URLSearchParams({ e: est.id, ...(o.v ? { v: o.v } : {}) });
+                return (
+                  <Link
+                    key={o.label}
+                    href={`/reservations-google?${q}`}
+                    aria-current={on ? "page" : undefined}
+                    className={`${small} ${on ? "border-accent bg-accent/10 text-accent" : ""}`}
+                  >
+                    {o.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          {!days.length ? (
+            <EmptyState title={onlyGoogle ? "Aucune réservation venue de Google" : "Aucune réservation à venir"}>
               Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
             </EmptyState>
           ) : (
-            upcoming.days.map((d) => (
+            days.map((d) => (
               <Card key={d.day} className="!p-0" data-day={d.day}>
                 <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
                   <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
@@ -323,7 +355,9 @@ export default async function ReservationsGooglePage({
                 <ul className="divide-y divide-border">
                   {d.rows.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
-                      <span className="num w-12 shrink-0 font-semibold">{r.time.replace(":", " h ")}</span>
+                      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">
+                        {r.time.replace(":", " h ")}
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{r.name}</span> · {r.covers} pers.
                         {r.phone ? <span className="text-muted"> · {r.phone}</span> : null}

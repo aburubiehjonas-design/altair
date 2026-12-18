@@ -272,7 +272,7 @@ const NAV_GROUPS: Partial<
 > = {
   marketing: [
     { label: "Google", icon: "Star", hrefs: ["/reputation", "/referencement"], absorb: true },
-    { label: "Clients et newsletter", icon: "Contact", hrefs: ["/clients", "/marketing"] },
+    { label: "Clients", icon: "Contact", hrefs: ["/clients", "/marketing"] },
     {
       label: "Réseaux sociaux",
       icon: "Share2",

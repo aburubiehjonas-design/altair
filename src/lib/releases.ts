@@ -28,6 +28,25 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.582.0",
+    date: "2026-12-18",
+    title: "Marketing : plus rien qui mène nulle part",
+    highlights: [
+      {
+        text: "Instagram et Facebook : le bloc « Automatique » est retiré. Vous publiez depuis « Programmer », où vous choisissez les réseaux et les hashtags (gardés pour la prochaine fois).",
+        href: "/instagram/programmer",
+      },
+      {
+        text: "Les chiffres de la page Avis disent d'où ils viennent : cliquez pour voir la source et la période.",
+        href: "/reputation",
+      },
+      {
+        text: "Réservations : toutes vos réservations à venir, avec un filtre « Venues de Google ». Le menu dit « Réservations » et « Clients », sans mots coupés.",
+        href: "/reservations-google",
+      },
+    ],
+  },
+  {
     version: "0.581.0",
     date: "2026-12-18",
     title: "Fiches clients plus sûres",

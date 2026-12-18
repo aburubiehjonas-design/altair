@@ -9,7 +9,6 @@ export const frDay = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
     new Date(`${iso}T12:00:00Z`),
   );
-export const fr1 = (v: string | null) => (v === null ? "Donnée manquante" : v.replace(".", ","));
 
 const at = (d: Date | null) =>
   d

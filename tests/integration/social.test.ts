@@ -19,7 +19,6 @@ import {
   postsNeedingImage,
   readPostImage,
   readPublicPostImage,
-  renderPendingImages,
   refreshSocialStats,
   retryPost,
   runSocialPublisher,
@@ -405,7 +404,7 @@ describe("réseaux sociaux : génération automatique", () => {
     });
   });
 
-  it("menu du jour, événement, fermeture exceptionnelle et bel avis : à valider, une seule fois chacun", async () => {
+  it("menu du jour, événement, fermeture et bel avis ne sont plus préparés seuls, même cochés en base (v0.582)", async () => {
     const menu = await saveVisual(A.ctx, {
       establishmentId: est,
       template: "menu_du_jour",
@@ -484,102 +483,13 @@ describe("réseaux sociaux : génération automatique", () => {
       .set({ createdAt: new Date(NOW.getTime() - 3_600_000) })
       .where(eq(schema.reviews.organizationId, A.org.id));
 
-    const n = await generateAutoPosts(NOW);
-    expect(n).toBe(5); // menu, événement complet, fermeture à J+2 (pas celle à J+20), deux avis 5 ★ assez longs
+    // Bloc « Automatique » retiré (Jonas, 18/12) : seules les photos de « Publier seul » partent encore seules.
     expect(await generateAutoPosts(NOW)).toBe(0);
-    const auto = (await listPosts(A.ctx, [est], TODAY, addDaysIso(TODAY, 3))).filter((p) => p.source !== "manuel");
-    expect(auto.every((p) => p.status === "a_valider")).toBe(true);
-    const bySource: Record<string, typeof auto> = {};
-    for (const p of auto) (bySource[p.source] ??= []).push(p);
-    expect(bySource.menu_du_jour).toHaveLength(1);
-    expect(bySource.menu_du_jour![0]).toMatchObject({
-      visualId: menu,
-      time: "11:00",
-      day: TODAY,
-      imageFormat: "portrait",
-    });
-    expect(bySource.menu_du_jour![0]!.caption).toMatch(/Blanquette/);
-    expect(bySource.menu_du_jour![0]!.caption).toMatch(/#bistrot #paris/);
-    expect(bySource.evenement![0]).toMatchObject({ visualId: event, time: "18:00" });
-    // Au plus 2 publications par jour (réglage par défaut) : les suivantes glissent au lendemain, le menu du jour jamais.
-    const perDay = new Map<string, number>();
-    for (const p of auto) perDay.set(p.day, (perDay.get(p.day) ?? 0) + 1);
-    expect(Math.max(...perDay.values())).toBeLessThanOrEqual(2);
-    expect([TODAY, addDaysIso(TODAY, 1)]).toContain(bySource.evenement![0]!.day);
-    expect(bySource.fermeture![0]!.day < addDaysIso(TODAY, 2)).toBe(true); // annonce toujours avant la fermeture
-    expect(bySource.fermeture).toHaveLength(1);
-    expect(bySource.fermeture![0]!.caption).toMatch(/Fermeture exceptionnelle/);
-    expect(bySource.fermeture![0]!.caption).toMatch(/Inventaire annuel/);
-    const reviews = bySource.avis!;
-    expect(new Set(reviews.map((r) => r.day)).size).toBe(2); // au plus un avis par jour
-    expect(reviews.map((r) => r.caption).join()).toMatch(/Marie D\./);
-    expect(reviews.map((r) => r.caption).join()).not.toMatch(/Dupont/);
-    expect(await pendingApprovalCount(A.ctx, [est])).toBe(5);
-    const bell = await db
-      .select()
-      .from(schema.notifications)
-      .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "social_a_valider")));
-    expect(bell).toHaveLength(1);
-    expect(bell[0]).toMatchObject({
-      userId: A.userId,
-      title: "5 publications Instagram / Facebook à valider",
-      href: "/instagram",
-    });
-
-    // Visuels créés pour la fermeture et les avis : dessinés ensuite par le serveur (passe du planificateur).
-    expect((await postsNeedingImage(A.ctx, [est])).length).toBeGreaterThanOrEqual(5);
-    expect(await renderPendingImages()).toBeGreaterThanOrEqual(5);
-    expect(await postsNeedingImage(A.ctx, [est])).toEqual([]);
-    const closure = await readPostImage(A.ctx, bySource.fermeture![0]!.id);
-    expect(pngSize(new Uint8Array(closure.data))).toEqual({ w: 1080, h: 1080 });
-    const menuImg = await readPostImage(A.ctx, bySource.menu_du_jour![0]!.id);
-    expect(pngSize(new Uint8Array(menuImg.data))).toEqual({ w: 1080, h: 1350 });
-    await approvePost(A.ctx, bySource.menu_du_jour![0]!.id);
-    expect(await getPost(A.ctx, bySource.menu_du_jour![0]!.id)).toMatchObject({ status: "planifie" });
-    const audit = await db
-      .select()
-      .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.post_auto")));
-    expect(audit).toHaveLength(5);
-  });
-
-  it("sans validation : planifiée directement ; organisation de démonstration ignorée", async () => {
-    await saveSocialSettings(A.ctx, est, {
-      networks: ["facebook"],
-      requireApproval: false,
-      autoMenu: false,
-      menuTime: "11:00",
-      autoEvents: true,
-      eventTime: "18:00",
-      closureDaysBefore: 3,
-      autoReviews: false,
-      reviewMinRating: 5,
-      reviewTime: "17:30",
-    });
-    await saveVisual(A.ctx, {
-      establishmentId: est,
-      template: "evenement",
-      format: "facebook",
-      content: { title: "Beaujolais nouveau", when: "Jeudi soir" },
-    });
-    await db
-      .update(schema.studioVisuals)
-      .set({ updatedAt: new Date(NOW.getTime() - 60_000) })
-      .where(eq(schema.studioVisuals.title, "Beaujolais nouveau"));
-    expect(await generateAutoPosts(NOW)).toBe(1);
-    const p = (await listPosts(A.ctx, [est], TODAY, addDaysIso(TODAY, 5))).find(
-      (x) => x.visualTitle === "Beaujolais nouveau",
-    )!;
-    expect(p).toMatchObject({ status: "planifie", networks: ["facebook"] });
-    await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, A.org.id));
-    await saveVisual(A.ctx, {
-      establishmentId: est,
-      template: "evenement",
-      format: "carre",
-      content: { title: "Démo", when: "Demain" },
-    });
-    expect(await generateAutoPosts(NOW)).toBe(0);
-    await db.update(schema.organizations).set({ isDemo: false }).where(eq(schema.organizations.id, A.org.id));
+    const auto = (await listPosts(A.ctx, [est], TODAY, addDaysIso(TODAY, 30))).filter((p) => p.source !== "manuel");
+    expect(auto).toEqual([]);
+    expect(await pendingApprovalCount(A.ctx, [est])).toBe(0);
+    expect(menu).toBeTruthy();
+    expect(event).toBeTruthy();
   });
 });
 
