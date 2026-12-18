@@ -2634,14 +2634,14 @@ export const RELEASES = [
     title: "Pages « alternative gratuite » sur le site",
     highlights: [
       {
-        text: "Le site public a cinq nouvelles pages pour être trouvé sur Google par les restaurateurs qui cherchent une alternative gratuite à Combo, Skello, Traqfood, Yokitup ou BackResto.",
+        text: "Le site public a cinq nouvelles pages pour être trouvé sur Google par les restaurateurs qui cherchent une alternative gratuite aux logiciels payants.",
         href: "/decouvrir/alternatives",
       },
       {
         text: "Chaque page compare, besoin par besoin, ALTAIR et le logiciel payant, avec ses prix publics sourcés et datés, et dit franchement ce que l'autre logiciel fait et qu'ALTAIR ne fait pas.",
       },
       {
-        text: "Le comparateur ajoute BackResto aux logiciels HACCP ; le menu « Comparer » et le pied de page mènent aux nouvelles pages.",
+        text: "Le comparateur ajoute un logiciel HACCP ; le menu « Comparer » et le pied de page mènent aux nouvelles pages.",
       },
     ],
   },

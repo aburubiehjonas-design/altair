@@ -173,7 +173,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | INT-003 | P1 | 12 | Import des ventes : deux lignes identiques légitimes bloquent tout le fichier | docs/audit/integrations.md | ⏳ Ouvert | — | — |
 | INT-004 | P2 | 12 | La démonstration « tout relié » affiche comme synchronisés des services qui n'ont aucune API | docs/audit/integrations.md | ⏳ Ouvert | — | — |
 | INT-006 | P2 | 12 | Gmail SMTP : aucun compteur du quota journalier | docs/audit/integrations.md | ⏳ Ouvert | — | — |
-| INT-009 | P2 | 12 | Logiciels cités par le porteur absents du registre (Combo, Traqfood, Yokitup, Sunday, grossistes, énergie, Silae, PayFit) | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-009 | P2 | 12 | Logiciels cités par le porteur absents du registre (les logiciels de planning, HACCP et achats du marché, Sunday, grossistes, énergie, Silae, PayFit) | docs/audit/integrations.md | ⏳ Ouvert | — | — |
 | INT-007 | P3 | 12 | Pennylane : relecture complète à chaque synchronisation, aucune suppression propagée | docs/audit/integrations.md | ⏳ Ouvert | — | — |
 | INT-008 | P3 | 12 | Météo : observations passées seulement, Paris seulement, non utilisées par la prévision | docs/audit/integrations.md | ⏳ Ouvert | — | — |
 | INT-010 | P3 | 12 | `AI_GOVERNANCE.md` obsolète | docs/audit/integrations.md | ⏳ Ouvert | — | — |

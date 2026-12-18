@@ -18,13 +18,10 @@ Je souhaite que tu poursuives le développement de mon logiciel ALTAIR en conser
 ALTAIR doit devenir la référence des logiciels de gestion pour les restaurants, brasseries, cafés, bars, fast-foods, hôtels, franchises et groupes de restauration en France.
 L'objectif est de centraliser et progressivement remplacer les fonctionnalités proposées par :
 
-* Combo
-* Skello
-* Traqfood
-* YukiTop
-* Choco
-* Yokitup
-* FoodClip
+* les logiciels de planning et de pointeuse
+* les applications HACCP
+* les logiciels d'achats, de commandes et de stocks
+* les outils de photo et vidéo
 * Zenchef
 * TheFork Manager
 * OpenTable
@@ -425,7 +422,7 @@ Créer un calendrier éditorial intelligent pour :
 Fréquences personnalisables : tous les jours, tous les deux jours, tous les trois jours, plusieurs fois par semaine, chaque semaine, chaque mois ou horaires personnalisés.
 L'IA doit sélectionner une photo, améliorer son rendu, générer une description, proposer des hashtags, intégrer des mots-clés locaux et adapter le contenu à chaque réseau.
 Éviter les publications répétitives.
-Studio photo et vidéo IA — Alternative à FoodClip
+Studio photo et vidéo IA
 Permettre au restaurateur de prendre une photo avec son téléphone et de l'importer directement dans ALTAIR.
 L'IA doit pouvoir :
 
@@ -1618,13 +1615,10 @@ Je souhaite que tu poursuives le développement de mon logiciel ALTAIR en conser
 ALTAIR doit devenir la référence absolue des logiciels de gestion pour les restaurants, brasseries, cafés, bars, hôtels et groupes de restauration en France.
 L'objectif est de centraliser et progressivement remplacer les fonctionnalités proposées par :
 
-* Combo
-* Skello
-* Traqfood
-* YukiTop
-* Choco
-* FoodClip
-* Yokitup
+* les logiciels de planning et de pointeuse
+* les applications HACCP
+* les logiciels d'achats, de commandes et de stocks
+* les outils de photo et vidéo
 * Zenchef
 * TheFork Manager
 * OpenTable
@@ -2048,7 +2042,7 @@ Fréquences personnalisables :
 
 L'IA doit pouvoir sélectionner une photo, améliorer son rendu, générer une description, proposer des hashtags, intégrer des mots-clés locaux et adapter la publication à chaque plateforme.
 Prévoir des règles empêchant la publication répétée du même contenu.
-Studio photo et vidéo IA — Alternative à FoodClip
+Studio photo et vidéo IA
 Créer un véritable studio de création intégré.
 Le restaurateur doit pouvoir prendre une photo avec son téléphone et l'importer directement dans ALTAIR.
 L'IA doit pouvoir :

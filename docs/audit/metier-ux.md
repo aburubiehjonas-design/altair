@@ -21,7 +21,7 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 | `scenario.cjs`, `scenario2.cjs` | Journée simulée : relevé de température non conforme, saisie hors ligne, serveur injoignable, double saisie simultanée, accident grave, panne bloquante ; contrôle en base (notifications, actions correctives) | `scenario.log` + requêtes SQL (détail §3) |
 | `tests/e2e/a11y.mjs` (du dépôt, sans modification) | axe-core WCAG 2.1 A/AA, 21 pages, propriétaire, ordinateur | **0 violation critique/sérieuse** (`a11y.log`) |
 | `a11y-mobile.cjs` | axe + cibles tactiles < 32 px + débordement, 19 écrans terrain, salarié et chef, 390×844 tactile | 3 violations « serious » (`a11y-mobile.log`) |
-| Recherches web | Skello, Combo, Traqfood, Inpulse, Yokitup, MAPAL, Zenchef (pages officielles ou fiches éditeurs lues) | §6 |
+| Recherches web | logiciels de planning, HACCP et achats du marché, Zenchef (pages officielles ou fiches éditeurs lues) | §6 |
 
 ### Non couvert (honnête)
 - Pas de groupe de 15 restaurants : la démo n'a que 2 établissements et 5 salariés ; je n'ai pas généré 15 sites (pas de script prévu pour cela) → le passage à l'échelle 15 sites est **SUPPOSÉ** à partir du code et de la largeur des tableaux.
@@ -108,7 +108,7 @@ Dossier de travail : `(dossier de travail de l'audit)/metier-ux/` (scripts, jour
 
 ### MET-006 — Pas de parcours « absence imprévue → remplacement »
 - Gravité : 🟡 P2 · Directeur, manager, RH
-- Description : `setAbsence` remplace le shift (`src/lib/services/team/planning.ts:111-112`) mais aucune fonction ne propose de remplaçant (disponibles, même équipe, heures restantes avant 48 h, repos de 11 h). LU (grep « remplaç » : aucune occurrence fonctionnelle). Les shifts « à pourvoir » existent (`resolveShift`). Skello met en avant cette suggestion ([skello.io/activite/restauration](https://www.skello.io/activite/restauration)).
+- Description : `setAbsence` remplace le shift (`src/lib/services/team/planning.ts:111-112`) mais aucune fonction ne propose de remplaçant (disponibles, même équipe, heures restantes avant 48 h, repos de 11 h). LU (grep « remplaç » : aucune occurrence fonctionnelle). Les shifts « à pourvoir » existent (`resolveShift`). Un logiciel de planning du marché met en avant cette suggestion.
 - Solution : bouton « Trouver un remplaçant » sur le shift libéré, réutilisant `checkEmployeeWeek`, puis message à la personne. Complexité M.
 
 ### MET-007 — Modifications concurrentes du planning : dernier qui enregistre gagne, sans avertissement
@@ -227,14 +227,14 @@ Rôles réels testés et correspondance (TESTÉ `roles.json`).
 
 ## 6. Concurrence (fonctionnel)
 
-Sources lues : [Skello restauration](https://www.skello.io/activite/restauration) · [Combo restauration traditionnelle](https://combohr.com/fr/secteur/restauration-traditionnelle) · [Traqfood features](https://www.traqfood.com/en/features/features) · [Inpulse](https://www.inpulse.ai/en) · [Yokitup (La Fabrique du Net)](https://www.lafabriquedunet.fr/logiciel/yokitup) · [MAPAL operations](https://mapal-os.com/en/solutions/restaurant-operations-software) · [Zenchef guest profiles](https://www.zenchef.com/solution/guest-profiles-restaurant). Non lus en détail (résultats de recherche seulement, donc SUPPOSÉ) : SafetyCulture (l'URL testée redirige vers mitti.com), Lightspeed, Notion/Monday.
+Sources lues : pages officielles des logiciels de planning, d'HACCP et de stocks du marché (liens retirés du dépôt le 18/12/2026).
 
 | Concurrent | Ce qu'il a et qu'ALTAIR n'a pas (ou moins bien) | Avantage ALTAIR |
 |---|---|---|
-| Skello / Combo (RH-planning) | Suggestion de remplaçant (Skello), application salarié mature, export paie vers logiciels de paie, DPAE (Combo), photo aléatoire au pointage (Combo), multi-sites salarié | Planning + coût + CA + HACCP + paie dans un même outil ; alertes HCR comparables |
-| Traqfood (HACCP) | Alertes SMS/e-mail sur T° hors plage des sondes, impression étiquettes sur imprimante connectée | Plus large (réceptions liées aux commandes, rappels RappelConso, nuisibles, dossier scellé), mais **pas d'alerte immédiate sur relevé manuel** (MET-004) |
-| Inpulse / Yokitup (stocks-achats) | Prévision IA des ventes et commandes, 60+ intégrations caisse, EDI fournisseurs, appli mobile hors ligne, labo/cuisine centrale | Lien direct avec Pennylane, HACCP réception, coût de revient ; prévision simple (CA moyen même jour, K-299) |
-| MAPAL | E-learning / formation, enquêtes d'engagement, playbooks multi-sites | Gestion financière et HACCP intégrées |
+| Logiciels de planning (RH-planning) | Suggestion de remplaçant (un logiciel de planning), application salarié mature, export paie vers logiciels de paie, DPAE (un logiciel de planning), photo aléatoire au pointage (un logiciel de planning), multi-sites salarié | Planning + coût + CA + HACCP + paie dans un même outil ; alertes HCR comparables |
+| l'application HACCP (HACCP) | Alertes SMS/e-mail sur T° hors plage des sondes, impression étiquettes sur imprimante connectée | Plus large (réceptions liées aux commandes, rappels RappelConso, nuisibles, dossier scellé), mais **pas d'alerte immédiate sur relevé manuel** (MET-004) |
+| logiciel de stocks / le logiciel de stocks (stocks-achats) | Prévision IA des ventes et commandes, 60+ intégrations caisse, EDI fournisseurs, appli mobile hors ligne, labo/cuisine centrale | Lien direct avec Pennylane, HACCP réception, coût de revient ; prévision simple (CA moyen même jour, K-299) |
+| logiciel de gestion | E-learning / formation, enquêtes d'engagement, playbooks multi-sites | Gestion financière et HACCP intégrées |
 | Zenchef | CRM, SMS de rappel, paiement/empreinte anti no-show, avis authentifiés | Réservations + plan de salle + clients + devis + réputation internes |
 | SafetyCulture / Notion / Monday (SUPPOSÉ) | Check-lists et audits libres, hors ligne natif | Spécifique HCR, données chiffrées |
 
