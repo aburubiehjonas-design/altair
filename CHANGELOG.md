@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.605.0] — 18/12/2026 — Conditions d'utilisation : AJM seule, les membres responsables de leurs contenus
+
+### Modifié (Jonas, 18/12 : « rien mettre sur moi », « plateforme d'entraide », « me protéger »)
+- **CGU** : ALTAIR présenté comme plateforme d'entraide gratuite fournie telle quelle ; contrat avec AJM seule (dirigeants et équipe non parties) ; réservé aux professionnels ; statut d'hébergeur (LCEN art. 6) pour les fichiers et contenus des membres, retrait sur signalement ; garantie du client contre les réclamations de tiers ; services tiers hors responsabilité ; aucun engagement de disponibilité ; arrêt du service possible à tout moment ; responsabilité plafonnée à 100 € par client, sauf faute lourde ou intentionnelle et cas interdits par la loi.
+- **Mentions légales** : « Le logo, les textes et le logiciel ALTAIR appartiennent à l'éditeur » (le nom n'est plus revendiqué : marques ALTAIR antérieures pour des logiciels, recherche TMview du 18/12).
+- Aucune migration. `LEGAL_VERSION` inchangé ici (passé au 18/12 par la v0.585).
+
 ## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison
 
 ### Corrigé (Jonas, 18/12 : page « Profil » Instagram vide)

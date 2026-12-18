@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.605.0",
+    date: "2026-12-18",
+    title: "Conditions d'utilisation plus claires",
+    highlights: [
+      {
+        text: "Les conditions d'utilisation précisent qu'ALTAIR est un outil d'entraide gratuit et que chaque restaurant reste responsable de ce qu'il dépose et envoie.",
+        href: "/cgu",
+      },
+    ],
+  },
+  {
     version: "0.575.0",
     date: "2026-12-18",
     title: "Instagram retrouvé tout seul",
