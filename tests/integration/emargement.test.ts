@@ -11,7 +11,6 @@ import {
   punch,
   punchSignature,
   setPhotoMode,
-  setPin,
 } from "@/lib/services/team/clock";
 import {
   EmargementError,
@@ -87,13 +86,6 @@ beforeAll(async () => {
       contract,
     })
   ).id;
-  for (const [id, pin] of [
-    [ana, "4827"],
-    [bob, "5931"],
-    [cyd, "6142"],
-    [dan, "7350"],
-  ] as const)
-    await setPin(A.ctx, id, pin);
   await createShift(A.ctx, {
     establishmentId: est,
     employeeId: ana,
@@ -135,14 +127,9 @@ afterAll(async () => {
 describe("Émargement", () => {
   it("borne : shifts du jour, retards, salarié sans shift, sans donnée sensible", async () => {
     const kitchen = as("cuisine");
-    await punch(
-      kitchen,
-      { establishmentId: est, employeeId: ana, kind: "in", pin: "4827" },
-      t("11:12"),
-      undefined,
-      JPEG,
-      { signature: PNG },
-    );
+    await punch(kitchen, { establishmentId: est, employeeId: ana, kind: "in" }, t("11:12"), undefined, JPEG, {
+      signature: PNG,
+    });
     const b = await kioskBoard(kitchen, est, t("12:30"));
     expect(b.day).toBe(DAY);
     const card = (id: string) => b.cards.find((c) => c.employeeId === id)!;
@@ -242,18 +229,22 @@ describe("Émargement", () => {
   });
 
   it("départ : repas déclaré, heures réelles proposées avec la pause prévue", async () => {
-    await punch(
-      as("cuisine"),
-      { establishmentId: est, employeeId: ana, kind: "out", pin: "4827" },
-      t("22:03"),
-      undefined,
-      null,
-      { mealTaken: true },
-    );
-    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in", pin: "6142" }, t("10:02"));
-    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out", pin: "6142" }, t("15:01"));
-    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in", pin: "6142" }, t("18:20"));
-    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out", pin: "6142" }, t("23:00"));
+    await punch(as("cuisine"), { establishmentId: est, employeeId: ana, kind: "out" }, t("22:03"), undefined, null, {
+      mealTaken: true,
+      signature: PNG,
+    });
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in" }, t("10:02"), undefined, null, {
+      signature: PNG,
+    });
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out" }, t("15:01"), undefined, null, {
+      signature: PNG,
+    });
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in" }, t("18:20"), undefined, null, {
+      signature: PNG,
+    });
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out" }, t("23:00"), undefined, null, {
+      signature: PNG,
+    });
     const b = await emargementDay(A.ctx, est, DAY, t("23:30"));
     const row = (id: string) => b.rows.filter((r) => r.employee.id === id);
     const [a] = row(ana);

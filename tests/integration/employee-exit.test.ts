@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract, createEmployee, endContract, setEmployeeArchived } from "@/lib/services/team/team";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
-import { punch, setPin } from "@/lib/services/team/clock";
+import { punch } from "@/lib/services/team/clock";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
@@ -82,12 +82,15 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
 });
+/** Code PIN d'avant v0.598 (ALTAIR n'en crée plus, RHP-11) : la sortie le supprime toujours s'il en reste un. */
+const legacyPin = (employeeId: string) =>
+  db.insert(schema.clockPins).values({ organizationId: A.org.id, employeeId, pinHash: "ancien", updatedBy: A.userId });
 
 describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("fin de contrat passée : fiche sortie, appartenance supprimée, invitation annulée, sessions fermées, PIN supprimé, audit", async () => {
     const e = await employee({ email: true });
     await grantEmployeeAccess(A.ctx, e.id);
-    await setPin(A.ctx, e.id, "4827");
+    await legacyPin(e.id);
     const userId = await userOf(e.id);
     await db.insert(schema.sessions).values({
       id: `sess-exit-${e.id}`,
@@ -120,16 +123,13 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
       JSON.stringify(audit!.after).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, ""),
     ).not.toContain("4827");
     // La borne refuse ce salarié, et aucun nouveau code ne peut lui être donné.
-    await expect(punch(A.ctx, { establishmentId: est, employeeId: e.id, pin: "4827", kind: "in" })).rejects.toThrow(
-      /ne pointe pas/,
-    );
-    await expect(setPin(A.ctx, e.id, "4827")).rejects.toThrow(/sorti des effectifs/);
+    await expect(punch(A.ctx, { establishmentId: est, employeeId: e.id, kind: "in" })).rejects.toThrow(/ne pointe pas/);
   });
 
   it("fin de contrat à venir : rien n'est retiré tant que la date n'est pas passée", async () => {
     const e = await employee({ email: true });
     await grantEmployeeAccess(A.ctx, e.id);
-    await setPin(A.ctx, e.id, "5931");
+    await legacyPin(e.id);
     const r = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
     expect(r.exited).toBeNull();
     expect(await membership(await userOf(e.id))).toBeDefined();
@@ -139,7 +139,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("planificateur : le lendemain de la fin, la fiche sort et l'accès et le PIN sont retirés (audit sans auteur), une seule fois", async () => {
     const e = await employee({ email: true });
     await grantEmployeeAccess(A.ctx, e.id);
-    await setPin(A.ctx, e.id, "6042");
+    await legacyPin(e.id);
     await endContract(A.ctx, e.contractId, { endDate: "2099-12-31", endReason: "demission" });
     const userId = await userOf(e.id);
     await runEmployeeExits("2099-12-31"); // dernier jour du contrat : encore dans les effectifs
@@ -228,7 +228,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("sortie manuelle (archivage) : même retrait ; la réintégration ne rend ni l'accès ni le code", async () => {
     const e = await employee({ email: true });
     await grantEmployeeAccess(A.ctx, e.id);
-    await setPin(A.ctx, e.id, "7153");
+    await legacyPin(e.id);
     const userId = await userOf(e.id);
     await expect(setEmployeeArchived(A.ctx, e.id, true)).rejects.toThrow(/encore en cours/);
     // Contrat terminé à une date passée mais archivage déjà fait : la fin de contrat sort la fiche, l'archivage manuel est idempotent.
@@ -244,7 +244,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("un responsable salarié perd aussi l'accès ; le propriétaire et un administrateur (hors propriétaire) le gardent, audit à l'appui", async () => {
     const director = await employee();
     const dirUser = await linkMember(director.id, "director");
-    await setPin(A.ctx, director.id, "8264");
+    await legacyPin(director.id);
     // Un responsable (sans members.manage) ne retire pas l'accès d'un directeur ; le code PIN est quand même supprimé.
     const r0 = await endContract(as("manager"), director.contractId, { endDate: "2026-09-30", endReason: "demission" });
     expect(r0.exited).toEqual({ membership: "kept_role", pinRemoved: true });
@@ -257,7 +257,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
     const admin = await employee();
     const adminUser = await linkMember(admin.id, "admin");
-    await setPin(A.ctx, admin.id, "9375");
+    await legacyPin(admin.id);
     const r2 = await endContract(as("director"), admin.contractId, { endDate: "2026-09-30", endReason: "demission" });
     expect(r2.exited).toEqual({ membership: "kept_admin", pinRemoved: true });
     expect((await membership(adminUser))?.role).toBe("admin");
@@ -298,7 +298,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
   it("planificateur : à l'échéance, l'accès est retiré quel que soit l'auteur de la fin (administrateur saisi par un directeur, directeur sur sa propre fin)", async () => {
     const admin = await employee();
     const adminUser = await linkMember(admin.id, "admin");
-    await setPin(A.ctx, admin.id, "1486");
+    await legacyPin(admin.id);
     n++;
     const dirUser = await createUser({
       email: `dir${n}@test.local`,

@@ -511,7 +511,7 @@ export function ShiftKiosk({
               type="button"
               disabled={!letters.has(l)}
               onClick={() => jump(l)}
-              className="w-6 text-xs font-semibold leading-none text-fg disabled:text-muted/50"
+              className="flex min-h-[1.75rem] w-11 items-center justify-center text-sm font-semibold leading-none text-fg disabled:text-muted/50"
             >
               {l}
             </button>

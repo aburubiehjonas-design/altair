@@ -5,7 +5,6 @@ import {
   compareWithPlan,
   fmtMinutes,
   parisHHMM,
-  pinProblem,
   plannedMinutes,
   serviceDay,
   stateAfter,
@@ -21,15 +20,6 @@ describe("Pointeuse : règles", () => {
     expect(serviceDay(at("2026-11-29T05:00:00+01:00"))).toBe("2026-11-29");
     expect(serviceDay(at("2026-03-01T00:10:00+01:00"))).toBe("2026-02-28");
     expect(parisHHMM(at("2026-07-14T08:05:00Z"))).toBe("10:05"); // heure d'été
-  });
-
-  it("codes PIN : 4 à 6 chiffres, pas de code trivial", () => {
-    expect(pinProblem("12")).toMatch(/4 à 6/);
-    expect(pinProblem("12a4")).toMatch(/4 à 6/);
-    expect(pinProblem("1234")).toMatch(/simple/);
-    expect(pinProblem("0000")).toMatch(/simple/);
-    expect(pinProblem("4827")).toBeNull();
-    expect(pinProblem("582913")).toBeNull();
   });
 
   it("enchaînement des pointages", () => {
@@ -98,5 +88,21 @@ describe("Pointeuse : règles", () => {
     expect(compareWithPlan([night], s, at("2026-11-29T02:00:00+01:00"), "2026-11-28")).toEqual([
       "Départ 20 min avant la fin prévue",
     ]);
+  });
+});
+
+describe("changement d'heure à la saisie manuelle (RHP-23)", () => {
+  it("nuit d'octobre : 02:30 existe deux fois ; nuit de mars : 02:30 n'existe pas ; sinon une seule", async () => {
+    const { parisCandidates, hasRepeatedHour } = await import("@/lib/team/clock");
+    // 2026 : heure d'hiver le dimanche 25 octobre, heure d'été le dimanche 29 mars.
+    expect(parisCandidates("2026-10-24", "02:30").map((d) => d.toISOString())).toEqual([
+      "2026-10-25T00:30:00.000Z",
+      "2026-10-25T01:30:00.000Z",
+    ]);
+    expect(parisCandidates("2026-03-28", "02:30")).toEqual([]);
+    expect(parisCandidates("2026-11-23", "02:30")).toHaveLength(1);
+    expect(parisCandidates("2026-11-23", "11:00")[0]!.toISOString()).toBe("2026-11-23T10:00:00.000Z");
+    expect(hasRepeatedHour("2026-10-24")).toBe(true);
+    expect(hasRepeatedHour("2026-10-25")).toBe(false);
   });
 });
