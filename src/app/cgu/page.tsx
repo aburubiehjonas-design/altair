@@ -73,6 +73,14 @@ export default function CguPage() {
             vérifie avant de les signer, de les afficher ou de les envoyer.
           </li>
           <li>
+            ALTAIR ne donne aucun conseil juridique, comptable, social, fiscal ou sanitaire. Les calculs automatiques et
+            suggestions (y compris par intelligence artificielle) sont indicatifs et peuvent contenir des erreurs.
+          </li>
+          <li>
+            Les informations venant d&apos;autres membres ou de sources publiques (prix, fournisseurs, fiches, photos,
+            textes de loi résumés) sont fournies à titre indicatif, sans garantie d&apos;exactitude ni de mise à jour.
+          </li>
+          <li>
             Les envois faits depuis ALTAIR (commandes aux fournisseurs, déclarations, publications…) sont faits au nom
             et sous la responsabilité du client.
           </li>
@@ -102,7 +110,18 @@ export default function CguPage() {
             exemple de la pointeuse).
           </li>
           <li>Ne pas tenter d&apos;accéder aux données d&apos;un autre restaurant ni de perturber le service.</li>
-          <li>Garder ses propres copies des documents importants, grâce aux exports d&apos;ALTAIR.</li>
+          <li>
+            Garder ses propres copies des documents importants, grâce aux exports d&apos;ALTAIR : l&apos;éditeur ne
+            répond pas de la perte de données.
+          </li>
+          <li>
+            Protéger ses appareils (téléphones, tablettes, ordinateurs), ses mots de passe et ses liens d&apos;accès ;
+            l&apos;éditeur ne répond pas d&apos;un accès fait avec ces moyens.
+          </li>
+          <li>
+            Vérifier les informations avant de s&apos;en servir, et respecter seul ses obligations envers ses salariés,
+            clients, fournisseurs et administrations.
+          </li>
           <li>
             Garantir l&apos;éditeur contre toute réclamation d&apos;un tiers (salarié, client, fournisseur,
             administration) liée aux contenus du client ou à son usage d&apos;ALTAIR.
@@ -112,9 +131,9 @@ export default function CguPage() {
       <section>
         <h2>9. Services d&apos;autres sociétés</h2>
         <p>
-          Les liaisons avec d&apos;autres services (Pennylane, Google, Meta, Apple, URSSAF…) ne marchent qu&apos;avec
-          les accès du client et dépendent de ces sociétés. L&apos;éditeur ne répond pas de leurs pannes, de leurs
-          changements ni des données qu&apos;elles fournissent.
+          Les liaisons avec d&apos;autres services (Pennylane, Google, Meta, Apple, URSSAF…) et les applications
+          téléchargées sur les stores ne marchent qu&apos;avec les accès du client et dépendent de ces sociétés.
+          L&apos;éditeur ne répond pas de leurs pannes, de leurs changements ni des données qu&apos;elles fournissent.
         </p>
       </section>
       <section>
@@ -157,7 +176,24 @@ export default function CguPage() {
         </p>
       </section>
       <section>
-        <h2>13. Responsabilité</h2>
+        <h2>13. Propriété</h2>
+        <p>
+          L&apos;éditeur accorde au client un droit d&apos;utiliser ALTAIR, gratuit, personnel et révocable, pour ses
+          établissements. Le logiciel, ses textes et son logo ne peuvent être copiés, revendus ni modifiés. Le client
+          reste propriétaire de ses contenus et autorise l&apos;éditeur à les héberger et à les afficher dans ALTAIR,
+          seulement pour faire fonctionner le service.
+        </p>
+      </section>
+      <section>
+        <h2>14. Indépendance</h2>
+        <p>
+          L&apos;utilisation d&apos;ALTAIR ne crée aucune association, mandat, partenariat ni lien de travail entre
+          l&apos;éditeur et le client ou ses salariés. L&apos;éditeur n&apos;est jamais employeur, commerçant ni vendeur
+          des produits ou services des membres.
+        </p>
+      </section>
+      <section>
+        <h2>15. Responsabilité</h2>
         <ul>
           <li>
             Le service étant gratuit, l&apos;éditeur n&apos;est responsable que des dommages directs causés par sa faute
@@ -166,7 +202,12 @@ export default function CguPage() {
           <li>
             Il ne répond pas des pertes indirectes (chiffre d&apos;affaires, image, données), ni des décisions prises
             par le client à partir des chiffres, alertes ou documents d&apos;ALTAIR, ni des contenus déposés par les
-            utilisateurs, ni des pannes d&apos;autres services ou d&apos;Internet.
+            utilisateurs, ni des pannes d&apos;autres services ou d&apos;Internet, ni des attaques informatiques malgré
+            les mesures de sécurité prises, ni des cas de force majeure.
+          </li>
+          <li>
+            Toute réclamation doit être adressée d&apos;abord par écrit à l&apos;éditeur, et toute action en justice
+            engagée dans un délai d&apos;un an après le fait qui la cause.
           </li>
           <li>
             Ces limites ne s&apos;appliquent pas en cas de faute lourde ou intentionnelle, ni lorsque la loi les
@@ -175,11 +216,12 @@ export default function CguPage() {
         </ul>
       </section>
       <section>
-        <h2>14. Modifications et droit applicable</h2>
+        <h2>16. Modifications et droit applicable</h2>
         <p>
           Une modification importante de ces conditions est annoncée dans ALTAIR au moins 30 jours avant. Le droit
           français s&apos;applique. En cas de litige, les parties cherchent d&apos;abord un accord amiable ; à défaut,
-          les tribunaux du ressort du siège de l&apos;éditeur sont compétents.
+          les tribunaux du ressort du siège de l&apos;éditeur sont compétents. Si une clause est jugée non valable, les
+          autres restent applicables. Ne pas faire valoir une clause un jour ne vaut pas renonciation à celle-ci.
         </p>
       </section>
     </LegalPage>
