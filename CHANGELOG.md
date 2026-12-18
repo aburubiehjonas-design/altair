@@ -5,6 +5,27 @@
 ### Amélioré (test de charge 20 restaurants × 20 salariés, base d'un an ; Jonas, carte « Les 4 lots, un par un »)
 - Sauvegarde (`deploy/backup.sh`) : `pg_dump -Fc --compress=zstd:3` au lieu de gzip 6. Mesuré sur une base de 3,9 Go : 40 s au lieu de 4 min 26 d'un cœur plein, 0,8 Go au lieu de 2,4 Go (gzip recompressait pour rien les photos JPEG, pendant le service quand une mise en ligne tombe en journée). Repli automatique sur gzip 1 si le pg_dump du conteneur ne connaît pas zstd. Restauration inchangée (pg_restore du même conteneur). Copie hors serveur non modifiée.
 - Photos d'étiquettes (traçabilité) : 1,5 Mo au plus côté serveur au lieu de 5 Mo (`MAX_PHOTO_BYTES`, `haccp-trace.ts`) ; l'application les réduit déjà à 1 200 px (130 à 450 Ko). Une photo non réduite pesait 10 fois plus pendant ses 6 mois de conservation. Test dans `tests/integration/haccp-trace.test.ts`. ADR-324. Sans migration.
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
+## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
+
+### Ajouté (liste de Jonas du 18/12, lot C)
+- **Cartes de fidélité faites par ALTAIR** (`loyalty_cards`) : une carte par client et par établissement, tampons = visites du programme existant (récompense toutes les N). Inscription libre par le QR du restaurant (`/fidelite/[code]`, fiche client retrouvée par e-mail ou téléphone, sinon créée ; accord e-mail facultatif ; 5 inscriptions par connexion en 10 min ; champ piège) ; carte du client `/carte/[numéro]` avec tampons, récompense à prendre et QR.
+- **Tamponner en scannant** : le personnel connecté (droit clientèle) qui ouvre la carte voit « Ajouter un tampon » et « Remettre la récompense » ; aussi par numéro dans Clients › Fidélité, et « Créer sa carte » sur la fiche client. Pas deux tampons en moins de 2 h ; pas de tampon si la visite du jour est déjà comptée par une réservation honorée.
+- **Statistiques** (Clients › Fidélité) : cartes (dont ce mois-ci), actives sur 90 jours, revenues au moins 2 fois, tampons et récompenses du mois, cartes ajoutées à un Wallet.
+- **Apple Wallet et Google Wallet** : `.pkpass` signé (PKCS #7, `node-forge`) et lien « Ajouter à Google Wallet » (JWT RS256), carte Google mise à jour à chaque tampon. Boutons affichés seulement quand les identifiants du porteur sont dans les secrets GitHub (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`, écrits dans `.env` au déploiement).
+- Migration 0256_cartes_fidelite. K-590, ADR-323.
+
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 
 ### Ajouté (liste de Jonas du 18/12, lot B)

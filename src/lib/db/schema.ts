@@ -5960,11 +5960,14 @@ export const loyaltyPrograms = pgTable("loyalty_programs", {
   rewardLabel: text("reward_label").notNull(),
   /** Visites comptées à partir de ce jour (inclus). */
   startsOn: date("starts_on", { mode: "string" }).notNull(),
+  /** Lien public d'inscription à la carte de fidélité (QR affiché au restaurant, v0.571) ; null tant qu'il n'est pas créé. */
+  signupCode: text("signup_code"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  uniqueIndex("loyalty_programs_signup_uq").on(t.signupCode),
   index("loyalty_programs_org_idx").on(t.organizationId),
   check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
 ]);
@@ -5988,6 +5991,31 @@ export const loyaltyEvents = pgTable("loyalty_events", {
   index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
   check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
   check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visites du programme, QR à montrer au personnel,
+ * ajout dans Apple Wallet ou Google Wallet. `code` est le numéro de la carte (QR, adresse publique de la carte) : il ne
+ * montre que le prénom, l'établissement et les tampons.
+ */
+export const loyaltyCards = pgTable("loyalty_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  code: text("code").notNull(),
+  /** inscription (QR du restaurant) ou equipe (créée depuis la fiche client). */
+  source: text("source").notNull(),
+  lastStampAt: timestamp("last_stamp_at", { withTimezone: true }),
+  appleWalletAt: timestamp("apple_wallet_at", { withTimezone: true }),
+  googleWalletAt: timestamp("google_wallet_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("loyalty_cards_code_uq").on(t.code),
+  uniqueIndex("loyalty_cards_customer_uq").on(t.establishmentId, t.customerId),
+  index("loyalty_cards_customer_idx").on(t.customerId),
+  index("loyalty_cards_org_idx").on(t.organizationId, t.establishmentId),
+  check("loyalty_cards_source_ck", sql`${t.source} IN ('inscription', 'equipe')`),
 ]);
 
 /**

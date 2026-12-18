@@ -502,6 +502,7 @@ describe("export RGPD d'un client", () => {
     expect(Object.keys(z).sort()).toEqual([
       "LISEZMOI.txt",
       "campagnes.csv",
+      "carte_fidelite.csv",
       "demandes_commerciales.csv",
       "demandes_rgpd.csv",
       "devis.csv",

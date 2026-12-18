@@ -1,6 +1,7 @@
 "use server";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
 import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
+import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -163,4 +165,41 @@ export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<F
   }
   revalidatePath("/clients", "layout");
   return { status: "success", message: "Ajustement enregistré." };
+}
+
+/** Cartes de fidélité (v0.571) : QR d'inscription affiché au restaurant. */
+export async function signupLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  try {
+    await ensureSignupCode(s.ctx, str(f, "establishmentId"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/clients/fidelite");
+  return { status: "success", message: "QR d'inscription prêt." };
+}
+
+/** Ouvre une carte par son numéro (tampon, récompense). */
+export async function openCardAction(_p: FormState, f: FormData): Promise<FormState> {
+  await requirePage("customers.manage");
+  const code = str(f, "code")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (!isCode(code)) return { status: "error", message: "Numéro de carte incomplet." };
+  redirect(`/carte/${code}`);
+}
+
+/** Carte créée depuis la fiche client. */
+export async function createCardAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  let code: string;
+  try {
+    code = await createCardForCustomer(s.ctx, {
+      customerId: str(f, "customerId"),
+      establishmentId: str(f, "establishmentId"),
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  redirect(`/carte/${code}`);
 }

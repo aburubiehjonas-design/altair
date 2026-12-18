@@ -1,0 +1,102 @@
+/**
+ * Carte Google Wallet (v0.571) : lien « Ajouter à Google Wallet » = JWT signé (RS256) par le compte de service de
+ * l'émetteur, qui contient la classe (le programme de l'établissement) et l'objet (la carte du client). Mise à jour des
+ * tampons : API REST walletobjects (PATCH de l'objet). Documentation : developers.google.com/wallet/retail/loyalty-cards
+ * (vérifiée le 18/12/2026).
+ */
+import { createSign } from "node:crypto";
+import type { GoogleWalletConfig } from "./config";
+import { stampsLabel, type WalletCard } from "./card";
+
+const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
+
+export function signJwt(payload: object, cfg: Pick<GoogleWalletConfig, "privateKey">): string {
+  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const body = b64url(JSON.stringify(payload));
+  const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(cfg.privateKey);
+  return `${head}.${body}.${b64url(sig)}`;
+}
+
+/** Identifiants Google : « émetteur.suffixe », suffixe en lettres, chiffres, « . », « _ » ou « - ». */
+export const classId = (cfg: Pick<GoogleWalletConfig, "issuerId">, establishmentId: string) =>
+  `${cfg.issuerId}.altair_${establishmentId.replace(/-/g, "")}`;
+export const objectId = (cfg: Pick<GoogleWalletConfig, "issuerId">, cardId: string) =>
+  `${cfg.issuerId}.carte_${cardId.replace(/-/g, "")}`;
+
+export function loyaltyClass(card: WalletCard, cfg: Pick<GoogleWalletConfig, "issuerId">, logoUrl: string) {
+  return {
+    id: classId(cfg, card.establishmentId),
+    issuerName: card.establishment.slice(0, 20),
+    programName: `Fidélité ${card.establishment}`.slice(0, 40),
+    programLogo: { sourceUri: { uri: logoUrl } },
+    hexBackgroundColor: "#0c3974",
+    reviewStatus: "UNDER_REVIEW",
+    countryCode: "FR",
+  };
+}
+
+export function loyaltyObject(card: WalletCard, cfg: Pick<GoogleWalletConfig, "issuerId">) {
+  return {
+    id: objectId(cfg, card.id),
+    classId: classId(cfg, card.establishmentId),
+    state: "ACTIVE",
+    accountId: card.code,
+    accountName: card.firstName ?? card.code,
+    loyaltyPoints: { label: "Tampons", balance: { string: stampsLabel(card) } },
+    secondaryLoyaltyPoints: { label: "Récompenses", balance: { int: card.available } },
+    textModulesData: [{ id: "recompense", header: "Récompense", body: card.rewardLabel }],
+    barcode: { type: "QR_CODE", value: card.url, alternateText: card.code },
+  };
+}
+
+/** Lien « Ajouter à Google Wallet ». */
+export function saveUrl(card: WalletCard, cfg: GoogleWalletConfig, origin: string, logoUrl: string): string {
+  const jwt = signJwt(
+    {
+      iss: cfg.clientEmail,
+      aud: "google",
+      typ: "savetowallet",
+      origins: [origin],
+      payload: { loyaltyClasses: [loyaltyClass(card, cfg, logoUrl)], loyaltyObjects: [loyaltyObject(card, cfg)] },
+    },
+    cfg,
+  );
+  return `https://pay.google.com/gp/v/save/${jwt}`;
+}
+
+/** Jeton d'accès OAuth du compte de service (portée wallet_object.issuer). */
+async function accessToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = signJwt(
+    {
+      iss: cfg.clientEmail,
+      scope: "https://www.googleapis.com/auth/wallet_object.issuer",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600,
+    },
+    cfg,
+  );
+  const r = await fetchFn("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  if (!r.ok) throw new Error(`Google Wallet : jeton refusé (${r.status}).`);
+  return ((await r.json()) as { access_token: string }).access_token;
+}
+
+/** Met à jour les tampons d'une carte déjà ajoutée à Google Wallet. */
+export async function updateObject(card: WalletCard, cfg: GoogleWalletConfig, fetchFn: typeof fetch = fetch) {
+  const token = await accessToken(cfg, fetchFn);
+  const o = loyaltyObject(card, cfg);
+  const r = await fetchFn(
+    `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyObject/${encodeURIComponent(o.id)}`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ loyaltyPoints: o.loyaltyPoints, secondaryLoyaltyPoints: o.secondaryLoyaltyPoints }),
+    },
+  );
+  if (!r.ok && r.status !== 404) throw new Error(`Google Wallet : mise à jour refusée (${r.status}).`);
+}
