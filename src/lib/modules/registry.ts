@@ -124,6 +124,18 @@ export const MODULES: readonly ModuleDef[] = [
       "Un seul écran : chiffre d'affaires, bénéfice avant impôt, marge brute, masse salariale, coût d'achat (food et liquide) et pertes, en euros et en part du CA, comparés aux deux années précédentes, puis par heure, jour, semaine ou mois. Calculé tout seul depuis la caisse, Pennylane, les commandes, les inventaires et les pertes ; estimation de gestion, jamais un résultat comptable.",
   },
   {
+    slug: "charges-fixes",
+    label: "Charges fixes",
+    group: "Finance",
+    icon: "Receipt",
+    phase: 2,
+    status: "developed",
+    href: "/finance/charges-fixes",
+    specSection: 10,
+    summary:
+      "Bail, charges locatives, électricité, gaz, eau, assurance… lus tout seuls dans les factures Pennylane (rangées par poste), avec une saisie en quatre champs en secours (jamais en double avec Pennylane). Le mois en trois chiffres (CA de caisse, charges, résultat estimé) et le CA jour par jour. Estimation de gestion, jamais un résultat comptable.",
+  },
+  {
     slug: "benefice",
     label: "Bénéfice",
     group: "Finance",

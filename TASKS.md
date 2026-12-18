@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).
 - [x] Audit complet lot 7 (finitions, v0.550) : SITE-07 (12 caractères), IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 08.
 - [x] Audit complet lot 6 (exploitation, v0.549) : OPS-01, 02, 04 à 09, 12 ; APP-06 à 12 (OPS-03 : copie R2 prête, secrets à poser par Jonas ; OPS-10, OPS-11 : prochain passage sur le serveur).
 - [x] Audit complet lot 5 (Marketing et site, v0.548) : MKT-01, 03, 13, 17 à 22 ; SITE-01 à 06, 08 à 14, 16 (SITE-07 et SITE-15 : choix du porteur).

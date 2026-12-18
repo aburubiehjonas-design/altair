@@ -17,6 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.568.0",
+    date: "2026-12-18",
+    title: "Charges fixes et résultat du mois",
+    highlights: [
+      {
+        text: "Finance › Charges fixes : bail, électricité, gaz, eau, assurance… lus tout seuls dans Pennylane, poste par poste.",
+        href: "/finance/charges-fixes",
+      },
+      {
+        text: "Ce qui manque s'ajoute en quatre champs (quoi, montant, fréquence, depuis quand) et se répète tout seul.",
+      },
+      { text: "Chaque mois en trois chiffres : CA de la caisse, charges, résultat, avec le CA jour par jour." },
+    ],
+  },
+  {
     version: "0.567.0",
     date: "2026-12-18",
     title: "Derniers points de l'audit",

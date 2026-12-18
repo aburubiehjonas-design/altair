@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.568.0] — 18/12/2026 — Finance : charges fixes et résultat du mois
+
+### Ajouté (Jonas, 18/12 : « mettre mon bail, charges, électricité, eau, gaz… pour avoir les charges fixes et le résultat chaque mois, au plus simple »)
+- **Finance › Charges fixes** (`/finance/charges-fixes`) : le mois en trois chiffres (CA HT de caisse, charges, résultat estimé), le CA jour par jour, puis les charges fixes poste par poste (loyer et charges locatives, énergie, assurance, télécoms et logiciels, honoraires, banque, entretien, impôts et taxes, autres).
+- Pennylane d'abord : les factures rangées par poste (Loyers, Énergie, Eau…, rangement automatique existant) apparaissent seules avec leur fournisseur, badge « Pennylane ». Lien « Relier Pennylane » si rien n'est relié.
+- Saisie de secours en quatre champs : quoi (bail, charges locatives, électricité, gaz, eau, assurance…), montant HT, fréquence (mois, trimestre, an), à partir du ; précision facultative. Elle devient une charge récurrente du bon poste avec son taux de TVA habituel, remplacée par Pennylane sur les jours couverts (jamais en double). Retrait tracé dans l'audit.
+- Service `fixedChargesOfMonth` (lecture seule, `finance.view`, établissements vérifiés), fonctions pures `src/lib/finance/fixed-charges.ts`.
+- Aucune migration. K-587.
+
 ## [0.567.0] — 18/12/2026 — Audit ChatGPT : les derniers points
 
 ### Corrigé (points gardés pour plus tard dans K-583, lancés à la demande de Jonas)
