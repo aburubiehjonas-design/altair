@@ -33,6 +33,19 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.572.1",
+    date: "2026-12-18",
+    title: "Pennylane : vos vraies données, chiffres justes",
+    highlights: [
+      { text: "Trésorerie : les factures à payer sont bien retirées du solde prévu." },
+      {
+        text: "Sans caisse, le chiffre d'affaires saisi par votre comptable dans Pennylane remplit Mon argent et les charges fixes.",
+        href: "/finance/mon-argent",
+      },
+      { text: "Pennylane est relu tout seul chaque jour, sans rien cocher.", href: "/banque/pennylane" },
+    ],
+  },
+  {
     version: "0.572.0",
     date: "2026-12-18",
     title: "Sauvegarde hors serveur sur Backblaze",

@@ -6,7 +6,17 @@
 - **Plus de commande « envoyée » qui n'est jamais partie (AC-01)** : après le panier, chaque bon dit ce qui s'est vraiment passé : « E-mail en route », « À transmettre » (fournisseur sans e-mail, boîte d'envoi absente ou à sa limite), « À valider », « Restée en brouillon ». Un bon à transmettre montre la raison, le bouton « Appeler » (téléphone de la fiche fournisseur) et le bon de commande à télécharger. Le message du haut compte séparément les bons partis par e-mail et ceux à transmettre soi-même.
 - **État réel de l'e-mail (AC-02)** : `purchase_orders.email_outbox_ids` garde les e-mails mis en file ; la commande lit la file d'envoi (`src/lib/purchasing/order-mail-state.ts`) : « E-mail en cours d'envoi » (avec l'erreur et le prochain essai), « E-mail parti » (heure et adresse), « E-mail non parti » (tous les essais échoués), « À transmettre ». Badge dans la liste des commandes et sur la fiche, encadré avec « Appeler » et « E-mail depuis ma messagerie », et une ligne « Transmettre à … » dans « À faire maintenant » de l'accueil Achats tant que le fournisseur n'a pas confirmé (14 derniers jours). La boîte ALTAIR de secours au bout de sa limite est dite « limite d'envoi atteinte », plus « pas d'adresse » ni « adresse invalide » (`mailLimitReached`).
 - **Panier qui s'arrête au milieu (AC-03, ACH-15)** : un bon refusé à l'envoi (budget, franco, panne) reste en brouillon avec son message ; les bons des autres fournisseurs partent quand même, sans renvoyer deux fois le premier.
-- Migration 0257_achats_etat_email_commande (colonne seule). K-591.
+- Migration 0258_achats_etat_email_commande (colonne seule). K-591.
+## [0.572.1] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
+
+### Corrigé (premier essai avec de vraies données Pennylane, 18/12/2026 ; accord permanent)
+- **Reste à payer à l'envers** : Pennylane donne le reste à payer d'une facture fournisseur en négatif. ALTAIR le prenait tel quel, la trésorerie ajoutait donc les factures à payer au lieu de les retirer (solde prévu bien au-dessus du solde en banque). Le reste prend maintenant le signe du montant (un avoir reste négatif) ; corrigé à la prochaine lecture.
+- **Trésorerie** : « Fournisseurs à payer sous 30 j » et « Clients à encaisser sous 30 j » (la page Pennylane montre tout le reste à payer, sans limite de date : les deux montants ne comptent pas la même chose).
+- **Page Pennylane** : « factures absentes d'ALTAIR » retiré (Pennylane est la source des factures, ce n'est pas un écart) ; la carte « Écarts avec ALTAIR » ne s'affiche que s'il y a un vrai désaccord.
+- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0257). La dernière lecture ne reste plus figée au jour du jeton.
+
+### Ajouté
+- **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Établissement par établissement : dans la vue « Tous », celui qui n'a pas de caisse ajoute son CA du comptable à la caisse des autres (audit Finance du 18/12) ; une vente de caisse sur la période reprend la main pour son établissement. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`, `tests/integration/books-revenue.test.ts`. Limites : K-597.
 
 ## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
