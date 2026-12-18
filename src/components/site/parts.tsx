@@ -22,7 +22,6 @@ export function Browser({ shot, eager = false, className = "" }: { shot: Shot; e
         height={1000}
         loading={eager ? "eager" : "lazy"}
         decoding="async"
-        fetchPriority={eager ? "high" : undefined}
       />
     </figure>
   );

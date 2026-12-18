@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.566.0",
+    date: "2026-12-18",
+    title: "Site vitrine plus rapide",
+    highlights: [
+      { text: "L'accueil du site s'affiche tout de suite : l'introduction animée avec le logo est retirée." },
+      { text: "Sur téléphone, les effets d'arrière-plan sont allégés : la page s'affiche et défile sans à-coups." },
+    ],
+  },
+  {
     version: "0.565.0",
     date: "2026-12-18",
     title: "DPAE prête à brancher",
