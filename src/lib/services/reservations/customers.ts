@@ -101,6 +101,8 @@ export const consentSchema = z
     email: z.boolean(),
     sms: z.boolean(),
     whatsapp: z.boolean().optional(),
+    /** Mesure des ouvertures et clics (accord séparé, CNIL) : seulement avec l'accord e-mail. */
+    tracking: z.boolean().optional(),
     source: z
       .string()
       .optional()
@@ -435,7 +437,14 @@ export async function setConsent(
   const whatsapp = d.whatsapp ?? before.consentWhatsapp;
   if ((d.sms || (whatsapp && !before.consentWhatsapp)) && !before.phone)
     throw new CustomerError("Ajoutez d'abord le téléphone du client.");
-  if (d.email === before.consentEmail && d.sms === before.consentSms && whatsapp === before.consentWhatsapp)
+  const tracking = d.email && (d.tracking ?? before.consentEmailTracking);
+  const trackingChanged = tracking !== before.consentEmailTracking;
+  if (
+    d.email === before.consentEmail &&
+    d.sms === before.consentSms &&
+    whatsapp === before.consentWhatsapp &&
+    !trackingChanged
+  )
     return before;
   const any = d.email || d.sms || whatsapp;
   return dbx.transaction(async (tx) => {
@@ -445,6 +454,8 @@ export async function setConsent(
         consentEmail: d.email,
         consentSms: d.sms,
         consentWhatsapp: whatsapp,
+        consentEmailTracking: tracking,
+        ...(trackingChanged ? { consentTrackingAt: now } : {}),
         consentAt: now,
         consentSource: any ? d.source : "retrait",
         updatedAt: now,
@@ -457,8 +468,13 @@ export async function setConsent(
       action: "customer.consent",
       entityType: "customer",
       entityId: id,
-      before: { email: before.consentEmail, sms: before.consentSms, whatsapp: before.consentWhatsapp },
-      after: { email: d.email, sms: d.sms, whatsapp, source: any ? d.source : "retrait" },
+      before: {
+        email: before.consentEmail,
+        sms: before.consentSms,
+        whatsapp: before.consentWhatsapp,
+        tracking: before.consentEmailTracking,
+      },
+      after: { email: d.email, sms: d.sms, whatsapp, tracking, source: any ? d.source : "retrait" },
     });
     return row!;
   });
@@ -490,6 +506,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
         consentEmail: false,
         consentSms: false,
         consentWhatsapp: false,
+        consentEmailTracking: false,
         consentAt: now,
         consentSource: "effacement",
         anonymizedAt: now,
@@ -658,6 +675,8 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
         consentEmail: consent.consentEmail && !!(keep.email ?? drop.email),
         consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
         consentWhatsapp: consent.consentWhatsapp && !!(keep.phone ?? drop.phone),
+        consentEmailTracking: consent.consentEmail && consent.consentEmailTracking && !!(keep.email ?? drop.email),
+        consentTrackingAt: consent.consentTrackingAt,
         consentAt: consent.consentAt,
         consentSource: consent.consentSource,
         updatedAt: now,

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, segmentLabel, smsParts } from "@/lib/marketing/rules";
+import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, rate, segmentLabel, smsParts } from "@/lib/marketing/rules";
 import { FigureCard } from "@/components/finance/figure";
 import { CampaignError, campaignReturn, getCampaign } from "@/lib/services/marketing/marketing";
 import { activeMailConfig } from "@/lib/services/core/mail";
@@ -101,8 +101,51 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
         <div className="min-w-0 space-y-6">
           {ret && <FigureCard figure={ret} />}
           {c.results && (
+            <Card className="min-w-0 space-y-2 text-sm" data-tracking-results>
+              <h2 className="text-body font-semibold text-fg">Ouvertures et clics</h2>
+              {c.results.measured === 0 ? (
+                <p className="text-muted" data-no-tracking>
+                  Donnée manquante : aucun destinataire n&apos;avait accepté la mesure des ouvertures et des clics.
+                </p>
+              ) : (
+                <>
+                  <dl className="space-y-1">
+                    <div className="flex justify-between">
+                      <dt>Destinataires mesurés</dt>
+                      <dd className="num">
+                        {c.results.measured} sur {c.recipientsCount}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Ont ouvert</dt>
+                      <dd className="num" data-opened>
+                        {c.results.opened} ({rate(c.results.opened, c.results.measured)} %)
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Ont cliqué un lien</dt>
+                      <dd className="num" data-clicked>
+                        {c.results.clicked} ({rate(c.results.clicked, c.results.measured)} %)
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Ont réservé après un clic</dt>
+                      <dd className="num" data-booked-after-click>
+                        {c.results.bookedAfterClick}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-xs text-muted">
+                    Seulement chez les clients qui ont accepté la mesure. Les ouvertures sont approximatives : certaines
+                    messageries ouvrent les images toutes seules, d&apos;autres les bloquent.
+                  </p>
+                </>
+              )}
+            </Card>
+          )}
+          {c.results && (
             <Card className="min-w-0 space-y-2 text-sm">
-              <h2 className="text-body font-semibold text-fg">Résultats</h2>
+              <h2 className="text-body font-semibold text-fg">Réservations</h2>
               <dl className="space-y-1">
                 <div className="flex justify-between">
                   <dt>Destinataires</dt>

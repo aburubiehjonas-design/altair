@@ -23,12 +23,14 @@ import {
   adjustLoyaltyAction,
   anonymizeAction,
   consentAction,
+  createCardAction,
   mergeCustomerAction,
   redeemRewardAction,
   updateCustomerAction,
 } from "../actions";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
 import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
+import { formatCode } from "@/lib/services/marketing/loyalty-cards";
 import { CustomerFields } from "../customer-fields";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
@@ -289,6 +291,24 @@ export default async function CustomerPage({
               <p className="mb-3 text-sm" data-loyalty-summary>
                 {loyaltySummary(l.state, l.program.visitsPerReward)}
               </p>
+              {l.card ? (
+                <Link
+                  href={`/carte/${l.card}`}
+                  className="mb-3 inline-block text-sm text-accent hover:underline"
+                  data-customer-card
+                >
+                  Voir sa carte de fidélité ({formatCode(l.card)})
+                </Link>
+              ) : (
+                canManage && (
+                  <ActionForm
+                    action={createCardAction}
+                    hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }}
+                    submit="Créer sa carte de fidélité"
+                    buttonClass={`${btn} mb-3 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                  />
+                )
+              )}
               {canManage && l.program.active && l.state.available > 0 && (
                 <ActionForm
                   action={redeemRewardAction}
@@ -369,7 +389,8 @@ export default async function CustomerPage({
             </p>
             <p className="mb-3 text-sm">
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> ·
-              WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b>
+              WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b> · Mesure des ouvertures :{" "}
+              <b data-consent-tracking>{c.consentEmailTracking ? "acceptée" : "non"}</b>
               {c.consentAt && (
                 <span className="block text-xs text-muted">
                   Mis à jour le {fmtDateTime(c.consentAt)}
@@ -395,6 +416,16 @@ export default async function CustomerPage({
                     className="h-5 w-5"
                   />
                   Accepte les e-mails (offres, événements)
+                </label>
+                <label className="flex items-center gap-2 pl-7 text-sm">
+                  <input
+                    type="checkbox"
+                    name="consentEmailTracking"
+                    value="1"
+                    defaultChecked={c.consentEmailTracking}
+                    className="h-5 w-5"
+                  />
+                  Accepte qu&apos;on mesure l&apos;ouverture et les clics
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input

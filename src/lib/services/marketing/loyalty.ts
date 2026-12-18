@@ -161,6 +161,23 @@ async function counts(organizationId: string, program: Program, today: string, c
   return m;
 }
 
+/** Compteurs et état d'un seul client (carte de fidélité, v0.571). */
+export async function customerCounts(
+  organizationId: string,
+  program: Program,
+  customerId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  const x = (await counts(organizationId, program, today, [customerId], dbx)).get(customerId) ?? {
+    visits: 0,
+    adjustments: 0,
+    consumed: 0,
+    rewards: 0,
+  };
+  return { ...x, state: loyaltyState(x, program.visitsPerReward) };
+}
+
 /**
  * Récompenses disponibles par client pour un établissement (programme actif), utilisé par les segments de campagne.
  * Sans programme actif : carte vide.
@@ -301,9 +318,21 @@ export async function customerLoyalty(ctx: AccessContext, customerId: string, to
       )
       .orderBy(desc(le.createdAt))
       .limit(20);
+    const [card] = await dbx
+      .select({ code: schema.loyaltyCards.code })
+      .from(schema.loyaltyCards)
+      .where(
+        and(
+          eq(schema.loyaltyCards.organizationId, ctx.organizationId),
+          eq(schema.loyaltyCards.establishmentId, p.establishmentId),
+          eq(schema.loyaltyCards.customerId, customerId),
+        ),
+      );
     out.push({
       program: p,
       establishment,
+      /** Numéro de la carte de fidélité du client (v0.571), null s'il n'en a pas. */
+      card: card?.code ?? null,
       visits: x.visits,
       adjustments: x.adjustments,
       rewards: x.rewards,
