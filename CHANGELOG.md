@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.580.0] — 18/12/2026 — Administration ALTAIR : plus rien de personnel des restaurants
+
+### Changé (audit du compte administrateur du 18/12, lot 1 « Confidentialité », choix de Jonas)
+- **Base de données › aperçu des lignes en liste blanche (AA-01)** : la base ne renvoie plus que les nombres, dates, oui/non, identifiants, valeurs codées (statut, type, unité, source…) et le nom des choses (fournisseur, produit, établissement). Tout autre texte ou JSON (avis et nom du client, corps d'e-mail, e-mails ALTAIR Mail, résumé d'entretien, libellé bancaire, note de planning, conversation…) n'apparaît que « [texte] » ou « — » : la valeur ne quitte jamais la base. `previewShowsValue` (`src/lib/platform/db-catalog.ts`).
+- **« Qui a fait quoi » sans nom (AA-06)** : la page et le bas de chaque fiche de table indiquent le rôle de l'auteur dans son compte (Propriétaire, Gérant…, « Équipe ALTAIR »), jamais le nom d'un salarié.
+- **Console invisible des autres comptes (AA-11)** : le titre d'onglet des pages `/plateforme` (`platformMetadata`) n'est donné qu'au super-administrateur ; un autre compte lit « Page introuvable », comme le contenu. Le code de réponse reste 200 comme partout sur le site (S-14, rendu en flux de Next.js).
+- Pas de migration.
+
 ## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
 
 ### Ajouté (liste de Jonas du 18/12, lot C)

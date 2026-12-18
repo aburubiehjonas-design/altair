@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -8,8 +7,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { createGroupAction } from "./actions";
 import { PlatformTabs } from "../tabs";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Groupes d'établissements" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Groupes d'établissements");
 export const dynamic = "force-dynamic";
 
 /**

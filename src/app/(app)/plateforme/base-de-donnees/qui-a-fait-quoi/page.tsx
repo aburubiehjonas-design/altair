@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -7,8 +6,9 @@ import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableCl
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Qui a fait quoi" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Qui a fait quoi");
 export const dynamic = "force-dynamic";
 
 /** Journal « qui a fait quoi » de toutes les organisations (lot 4 Base de données, v0.491). Valeurs personnelles déjà masquées dans le journal. */
@@ -28,7 +28,7 @@ export default async function DatabaseActivityPage({
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <Card data-db-activity>
         <CardTitle
-          hint="Journal enchaîné : chaque ligne contient l'empreinte de la précédente, contrôlé chaque nuit. Les champs modifiés sont listés, jamais leurs valeurs personnelles."
+          hint="Journal enchaîné : chaque ligne contient l'empreinte de la précédente, contrôlé chaque nuit. Les champs modifiés sont listés, jamais leurs valeurs ; l’auteur est indiqué par son rôle, jamais par son nom."
           action={
             d.chains.total ? (
               d.chains.failed ? (
@@ -69,7 +69,7 @@ export default async function DatabaseActivityPage({
             <thead>
               <tr>
                 <th scope="col">Quand</th>
-                <th scope="col">Qui</th>
+                <th scope="col">Rôle</th>
                 <th scope="col">Client</th>
                 <th scope="col">Action</th>
                 <th scope="col">Fiche</th>
