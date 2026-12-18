@@ -78,11 +78,14 @@ elif [ -n "$META_ID$META_SECRET" ]; then
 fi
 unset META_ID META_SECRET
 # Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
-# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ».
+# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ». Backblaze B2 : région lue dans l'adresse.
 if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \
   && [[ "$OFF_KEY" =~ ^[A-Za-z0-9]{16,128}$ ]] && [[ "$OFF_SECRET" =~ ^[A-Za-z0-9/+=_-]{16,128}$ ]]; then
   if [[ "$OFF_END" == *.r2.cloudflarestorage.com ]]; then set_var BACKUP_REMOTE_TYPE Cloudflare; set_var BACKUP_REMOTE_REGION auto
-  else set_var BACKUP_REMOTE_TYPE Other; fi
+  elif [[ "$OFF_END" =~ ^https://s3\.([a-z0-9-]+)\.backblazeb2\.com$ ]]; then
+    # Backblaze B2 (Jonas 18/12/2026, sans moyen de paiement) : la signature S3 doit porter la région de l'adresse.
+    set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION "${BASH_REMATCH[1]}"
+  else set_var BACKUP_REMOTE_TYPE Other; set_var BACKUP_REMOTE_REGION ""; fi
   set_var BACKUP_REMOTE_ENDPOINT "$OFF_END"; set_var BACKUP_REMOTE_BUCKET "$OFF_BUCKET"
   set_var BACKUP_REMOTE_ACCESS_KEY "$OFF_KEY"; set_var BACKUP_REMOTE_SECRET_KEY "$OFF_SECRET"
   echo "Copie hors serveur : réglages à jour dans .env"

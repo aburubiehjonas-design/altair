@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.573.0",
+    date: "2026-12-18",
+    title: "Sauvegarde hors serveur sur Backblaze",
+    highlights: [
+      { text: "La copie de sauvegarde de chaque nuit peut partir sur Backblaze B2, gratuit et sans carte bancaire." },
+    ],
+  },
+  {
     version: "0.569.0",
     date: "2026-12-18",
     title: "Marketing et Réglages simplifiés",
