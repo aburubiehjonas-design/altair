@@ -13,6 +13,7 @@
 - **MK-23 — Fidélité** : texte juste (tampons par la carte et réservations honorées) ; sur-titre « Marketing · Clients » sur les pages Clients.
 - **MK-24 — Connexion Google** : « Ce qu'ALTAIR lit et écrit » en mots simples, détails techniques repliés.
 - **MK-29 — Démonstration** : le bandeau ne dit plus que tous les comptes sont reliés.
+- **CI** : le parcours e2e ne franchit plus minuit à Paris (données de démo datées du jour de Paris, vérifiées après minuit : 07 et 09 rouges le 18/12 à 23 h 58, déploiement de la v0.581 sauté). De 23 h 20 à minuit, la CI attend minuit passé avant de créer les données.
 - Pas de migration. K-613, ADR-326.
 
 ## [0.581.0] — 18/12/2026 — Audit Marketing, lot 1 : fiches clients sûres
