@@ -383,7 +383,8 @@ export function LossForm({
   defaults,
 }: {
   establishments: { id: string; name: string }[];
-  items: { id: string; name: string; unit: string }[];
+  /** Unités proposées (AC-16) : unité de stock, contenance (cl, g…) et colis. */
+  items: { id: string; name: string; unit: string; units?: { value: string; label: string }[] }[];
   reasons: readonly Opt[];
   defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
 }) {
@@ -395,7 +396,7 @@ export function LossForm({
     setQty("");
   }
   const item = items.find((i) => i.id === itemId);
-  const units = item ? (COMPATIBLE[item.unit] ?? [item.unit]) : [];
+  const units = item ? (item.units ?? (COMPATIBLE[item.unit] ?? [item.unit]).map((u) => ({ value: u, label: u }))) : [];
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -443,7 +444,9 @@ export function LossForm({
           </Label>
           <Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>
             {units.map((u) => (
-              <option key={u}>{u}</option>
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
             ))}
           </Select>
         </div>

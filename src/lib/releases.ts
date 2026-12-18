@@ -17,6 +17,26 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.589.0",
+    date: "2026-12-19",
+    title: "Achats : stock juste, même sans réseau",
+    highlights: [
+      {
+        text: "Un inventaire compté dans une cave ou une chambre froide sans Internet reste sur le téléphone et part tout seul au retour du réseau.",
+        href: "/stocks/inventaires",
+      },
+      {
+        text: "Une perte se déclare en cl d'une bouteille ou au colis, jamais dans un mois clos.",
+        href: "/stocks/pertes",
+      },
+      { text: "La rotation du stock compte vos réceptions de commande, même sans facture.", href: "/stocks/ecarts" },
+    ],
+    fixes: [
+      "Franco en bouteilles : un fût ne compte plus pour une bouteille.",
+      "Bière et vin sans alcool proposés à 5,5 % de TVA.",
+    ],
+  },
+  {
     version: "0.588.0",
     date: "2026-12-19",
     title: "Achats : plus d'impasse ni de message trompeur",

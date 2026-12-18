@@ -9,9 +9,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, isPriceRise, priceRiseStatus } from "@/lib/finance";
 import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { writeAudit } from "@/lib/services/core/audit";
-import { lastPrices } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
@@ -54,7 +54,7 @@ async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
 
 /** Seuil de hausse de l'organisation (FIN-PURCH-004) : la mercuriale est une donnée de niveau organisation. */
 export async function priceListThreshold(ctx: AccessContext, dbx: DB = defaultDb) {
-  return (await purchaseControlFor(ctx, [], dbx)).org.riseThresholdPct;
+  return (await purchaseControlForUnchecked(ctx, [], dbx)).org.riseThresholdPct;
 }
 
 /** Rapproche chaque ligne d'un produit (référence fournisseur, puis désignation) et calcule la variation (seuil de l'organisation). */
@@ -102,7 +102,7 @@ export async function previewPriceList(
     if (!cur.some((x) => x.id === it.id)) byRef.set(k, [...cur, it]);
   }
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPrices(
+  const prices = await lastPricesUnchecked(
     ctx,
     est,
     null,
@@ -223,7 +223,10 @@ export async function applyPriceList(
   );
   if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.");
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPrices(ctx, est, null, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true });
+  const prices = await lastPricesUnchecked(ctx, est, null, ids, dbx, {
+    preferNewerCatalog: true,
+    excludeTransfers: true,
+  });
   const threshold = await priceListThreshold(ctx, dbx);
   let up = 0,
     strong = 0;

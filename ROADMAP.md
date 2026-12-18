@@ -1,5 +1,6 @@
 # Feuille de route
 
+**18/12/2026 (v0.589)** : Achats, audit lot 3 sur 3 : inventaire qui tient sans réseau, rotation avec les réceptions, pertes en cl ou au colis, franco en bouteilles, test au vrai volume. Audit Achats terminé.
 **18/12/2026 (v0.588)** : Achats, audit lot 2 sur 3 : plus d'impasse ni de message trompeur (autre établissement, dates de commande, avoirs sans Gmail, « Fiches techniques », liens et textes).
 **18/12/2026 (v0.587)** : Achats, audit lot 1 sur 3 : chaque commande dit si l'e-mail est vraiment parti ou s'il faut la transmettre soi-même (téléphone et bon à télécharger), et un bon refusé n'arrête plus le panier.
 

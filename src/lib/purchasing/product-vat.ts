@@ -44,6 +44,8 @@ export const vatLabel = (rate: string | null | undefined) =>
 /** Audit 60 métiers A-33 (v0.556) : « rosé » = vin, sauf sirop, poivre, eau, pétales… de rose. */
 const ALCOHOL =
   /\b(vins?|bieres?|champagnes?|cremants?|proseccos?|spiritueux|whiske?y|rhums?|vodkas?|gins?|liqueurs?|cidres?|aperitifs?|portos?|pastis|cognacs?|armagnacs?|calvados|tequilas?|mezcals?|digestifs?|alcools?|kir|martini|vermouths?|ricard|get 27|baileys|limoncello|grappa|sakes?|(?<!(?:sirop|poivre|eau|confit|creme|gelee|petales?|baies|the|infusion|pamplemousse|ail|oignon)s? (?:de |d')?)ros[eé]s?|provence|tavel|bandol|bordeaux|bourgogne|chablis|sancerre|muscadet|beaujolais|ruinart)\b/;
+/** Boissons sans alcool qui portent un nom d'alcool (bière sans alcool, vin désalcoolisé, 0,0 %). */
+const NO_ALCOHOL = /\b(sans alcool|desalcoolisee?s?|0[,.]0 ?%|0[,.]0\b|alcohol free|alcool free)/;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
@@ -52,7 +54,12 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
  */
 export function suggestProductVat(category: string, name: string, family?: string | null): string {
   if (category === "food") return "0.0550";
-  if (category === "beverage") return ALCOHOL.test(norm(`${family ?? ""} ${name}`)) ? "0.2000" : "0.0550";
+  if (category === "beverage") {
+    const t = norm(`${family ?? ""} ${name}`);
+    // AC-18 (audit Achats du 18/12/2026) : « bière sans alcool », « vin désalcoolisé », « 0,0 % » ne sont pas des alcools.
+    if (NO_ALCOHOL.test(t)) return "0.0550";
+    return ALCOHOL.test(t) ? "0.2000" : "0.0550";
+  }
   return "0.2000";
 }
 

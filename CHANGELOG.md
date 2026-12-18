@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.589.0] — 19/12/2026 — Achats : stock juste et terrain sans réseau
+
+### Corrigé (audit Achats du 18/12, lot 3 sur 3 : AC-08, AC-09, AC-16 à AC-21)
+- **Inventaire sans réseau (AC-08)** : un envoi du comptage qui échoue alors que le téléphone se croit en ligne (Wi-Fi sans Internet, cave, chambre froide) garde le comptage sur l'appareil au lieu de la page d'erreur, puis le renvoie tout seul (nouvel essai toutes les 30 s et au retour du réseau). La page d'un inventaire ouverte une fois se rouvre sans réseau (service worker, comme Mon planning ; copie effacée à la connexion).
+- **Rotation et consommation (AC-09)** : les réceptions de commande sans facture reliée comptent dans les achats entre deux inventaires, au prix livré (une facture issue d'une réception n'est pas comptée deux fois). La rotation du stock d'un restaurant n'est plus « non calculable » faute de facture.
+- **Pertes (AC-16)** : refusées dans un mois clos (déclaration et annulation) ; déclarables en cl, ml ou L d'une bouteille, en g d'une barquette, ou au colis (« carton de 6 »), ramenées exactement à l'unité de stock (`src/lib/purchasing/loss-units.ts`).
+- **Franco en bouteilles (AC-17, règle validée)** : une bouteille fait 1,5 L au plus ; un fût, un BIB ou un jerrican ne compte pas ; les colis sont déjà convertis en bouteilles.
+- **TVA proposée (AC-18)** : bière et vin sans alcool, désalcoolisés ou « 0,0 % » à 5,5 %.
+- **Lectures sans contrôle de droits (AC-19)** : `lastPrices`, `stockLots`, `purchasedQuantities` et `purchaseControlFor` renommées `…Unchecked`, comme la règle du projet.
+- **Volume (AC-20, AC-21)** : test d'intégration à 30 fournisseurs et 600 produits fictifs (deux offres chacun) : Commander et l'inventaire doivent tenir sous 3 s et les données de Commander sous 1 Mo, sinon la CI échoue. Commander garde tout le catalogue d'un coup (recherche instantanée), voir K-593.
+- Sans migration. K-593.
+
 ## [0.588.0] — 19/12/2026 — Achats : plus d'impasse ni de message trompeur
 
 ### Corrigé (audit Achats du 18/12, lot 2 sur 3 : AC-04 à AC-07, AC-10 à AC-15)

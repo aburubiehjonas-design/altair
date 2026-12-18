@@ -6,7 +6,7 @@ import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/pur
 import {
   createInventory,
   getRecipe,
-  lastPrices,
+  lastPricesUnchecked,
   saveInventoryCounts,
   saveRecipe,
   validateInventory,
@@ -327,9 +327,9 @@ describe("Unité jamais figée et prix catalogue datés", () => {
       .set({ catalogPriceDate: "2026-01-05", createdAt: new Date("2026-01-05T09:00:00Z") })
       .where(eq(schema.purchaseItems.id, huile));
     await updateProduct(A.ctx, huile, { name: "Huile catalogue", unit: "L", category: "food", catalogPriceHt: "12" });
-    expect((await lastPrices(A.ctx, [e], null, [huile])).get(huile)?.price).toBe("12.000000");
-    expect((await lastPrices(A.ctx, [e], "2026-02-28", [huile])).get(huile)?.price).toBe("10.000000");
-    expect(await lastPrices(A.ctx, [e], "2025-12-31", [huile])).toEqual(new Map()); // avant la création du produit : inconnu
+    expect((await lastPricesUnchecked(A.ctx, [e], null, [huile])).get(huile)?.price).toBe("12.000000");
+    expect((await lastPricesUnchecked(A.ctx, [e], "2026-02-28", [huile])).get(huile)?.price).toBe("10.000000");
+    expect(await lastPricesUnchecked(A.ctx, [e], "2025-12-31", [huile])).toEqual(new Map()); // avant la création du produit : inconnu
     const inv = (await createInventory(A.ctx, { establishmentId: e, countDate: "2026-02-28" })).id;
     await saveInventoryCounts(A.ctx, inv, [{ itemId: huile, quantity: "3" }]);
     expect((await validateInventory(A.ctx, inv)).toFixed()).toBe("30.00");
@@ -362,10 +362,10 @@ describe("Unité jamais figée et prix catalogue datés", () => {
         createdBy: A.ctx.userId,
       },
     ]);
-    const p = (await lastPrices(A.ctx, [e], "2026-03-01", [vinaigre])).get(vinaigre);
+    const p = (await lastPricesUnchecked(A.ctx, [e], "2026-03-01", [vinaigre])).get(vinaigre);
     expect([p?.price, p?.date, p?.source]).toEqual(["3.000000", "2026-02-01", "catalogue"]);
-    expect(await lastPrices(A.ctx, [e], "2026-01-15", [vinaigre])).toEqual(new Map()); // ancien prix d'un import : non repris
-    expect(await lastPrices(B.ctx, [e], "2026-03-01", [vinaigre])).toEqual(new Map());
+    expect(await lastPricesUnchecked(A.ctx, [e], "2026-01-15", [vinaigre])).toEqual(new Map()); // ancien prix d'un import : non repris
+    expect(await lastPricesUnchecked(B.ctx, [e], "2026-03-01", [vinaigre])).toEqual(new Map());
 
     // Mercuriale à effet futur (14 au 15 décembre) saisie le 20 novembre, puis prix changé à la main (15) le 29 novembre :
     // l'ancien prix du changement manuel (14) n'a jamais été en vigueur le 1er novembre, il n'est donc pas repris.
@@ -402,8 +402,8 @@ describe("Unité jamais figée et prix catalogue datés", () => {
       .update(schema.purchaseItems)
       .set({ catalogPriceHt: "15", catalogPriceDate: "2026-11-29" })
       .where(eq(schema.purchaseItems.id, sel));
-    expect(await lastPrices(A.ctx, [e], "2026-11-01", [sel])).toEqual(new Map()); // pas 14
-    expect((await lastPrices(A.ctx, [e], "2026-11-29", [sel])).get(sel)?.price).toBe("15.000000");
+    expect(await lastPricesUnchecked(A.ctx, [e], "2026-11-01", [sel])).toEqual(new Map()); // pas 14
+    expect((await lastPricesUnchecked(A.ctx, [e], "2026-11-29", [sel])).get(sel)?.price).toBe("15.000000");
   });
 });
 

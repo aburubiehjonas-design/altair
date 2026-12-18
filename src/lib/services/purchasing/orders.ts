@@ -33,7 +33,7 @@ import { insertReceptionLotsUnchecked, receptionExpirySchema } from "@/lib/servi
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { stockLevels } from "@/lib/services/purchasing/products";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
 import { teamMailConfig, enqueueMailId, mailQuotaLeft, mailLimitReached } from "@/lib/services/core/mail";
@@ -1619,7 +1619,7 @@ type Order = typeof schema.purchaseOrders.$inferSelect;
 
 /** Contrôle commandé / reçu / facturé d'une commande reçue. Ne vérifie aucun droit : l'appelant a chargé la commande dans son périmètre. */
 export async function receptionControlUnchecked(ctx: AccessContext, o: Order, dbx: DB = defaultDb) {
-  const control = (await purchaseControlFor(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!;
+  const control = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!;
   const lines = await dbx
     .select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
     .from(schema.purchaseOrderLines)
