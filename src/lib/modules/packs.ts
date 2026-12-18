@@ -116,6 +116,7 @@ export const PACKS: readonly PackDef[] = [
     modules: [
       "finance",
       "mon-argent",
+      "charges-fixes",
       "benefice",
       "factures-pennylane",
       "a-payer",

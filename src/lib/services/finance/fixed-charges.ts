@@ -1,0 +1,74 @@
+/**
+ * Charges fixes du mois (v0.568) : résultat estimé du mois (CA de caisse, charges, résultat) et, poste par poste, d'où
+ * viennent les charges fixes : factures Pennylane rangées automatiquement (bail, énergie, eau…) ou saisie de secours.
+ * Lecture seule ; la saisie passe par `createExpense` (charges récurrentes). Rien n'est jamais écrit dans Pennylane.
+ */
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { listExpenses } from "@/lib/services/finance/expenses";
+import { pennylaneChargeLines } from "@/lib/pennylane/categories";
+import {
+  EXPENSE_CATEGORIES,
+  FIXED_CATEGORIES,
+  Money,
+  isFixedCategory,
+  type ExpenseCategory,
+  type Period,
+} from "@/lib/finance";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
+
+export interface FixedChargeRow {
+  category: ExpenseCategory;
+  label: string;
+  /** Montant HT compté dans le résultat du mois (prorata), null si aucune charge de ce poste. */
+  amountHt: string | null;
+  /** Factures Pennylane du poste qui touchent le mois (part mensuelle). */
+  pennylane: { id: string; label: string; supplier: string | null; amountHt: string }[];
+}
+
+export async function fixedChargesOfMonth(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  const result = operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
+  const ests = new Set(establishmentIds);
+  const penny = pennylaneChargeLines({
+    invoices: inputs.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
+    mapping: inputs.pennylane.mapping,
+    altairPurchases: inputs.pennylane.altairDocs.filter((d) => ests.has(d.establishmentId)),
+    spreads: inputs.pennylane.spreads,
+    decisions: inputs.pennylane.decisions,
+  });
+  const pennyLines = penny.lines.filter(
+    (l) => isFixedCategory(l.category) && l.periodStart <= period.to && l.periodEnd >= period.from,
+  );
+  const byCat = new Map(result.chargesByCategory.map((c) => [c.category, c.amountHt] as const));
+  const rows: FixedChargeRow[] = FIXED_CATEGORIES.map((category) => ({
+    category,
+    label: EXPENSE_CATEGORIES.find((c) => c.code === category)!.label,
+    amountHt: byCat.get(category) ?? null,
+    pennylane: pennyLines
+      .filter((l) => l.category === category)
+      .map((l) => ({ id: l.id, label: l.label, supplier: l.supplier, amountHt: l.amountHt })),
+  }));
+  const fixed = rows.filter((r) => r.amountHt !== null);
+  const fixedTotalHt = fixed.length ? Money.sum(fixed.map((r) => Money.of(r.amountHt!))).toFixed() : null;
+  const manual = hasPermission(ctx, "expenses.view")
+    ? (await listExpenses(ctx, establishmentIds, period, dbx)).filter((e) => isFixedCategory(e.category))
+    : [];
+  return {
+    result,
+    rows,
+    fixedTotalHt,
+    manual,
+    pennylaneCategories: [...new Set(pennyLines.map((l) => l.category))],
+    pennylaneConnected: hasPermission(ctx, "bank.view") ? await pennylaneAnswers(ctx, dbx) : null,
+  };
+}

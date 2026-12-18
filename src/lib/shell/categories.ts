@@ -54,6 +54,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
     icon: "LineChart",
     modules: [
       "mon-argent",
+      "charges-fixes",
       "benefice",
       "factures-pennylane",
       "a-payer",
