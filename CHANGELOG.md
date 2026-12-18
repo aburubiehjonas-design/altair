@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.604.0] — 18/12/2026 — Mes notifications : enregistrement visible
+
+### Corrigé (retour de Jonas)
+- **Réglages › Mon compte › Mes notifications** : il n'y avait pas de bouton d'enregistrement, et rien ne montrait que le choix était gardé. Chaque case est toujours enregistrée tout de suite, mais affiche maintenant « Enregistrement… » puis « Enregistré ». Une phrase sous le titre l'explique.
+
 ## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
 ### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
