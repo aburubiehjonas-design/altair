@@ -66,5 +66,3 @@ describe("site public : référencement", () => {
     expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).not.toMatch(/alternates:\s*\{\s*canonical/);
   });
 });
-
-const urlsOf = () => sitemap().map((e) => e.url);
