@@ -168,7 +168,7 @@ describe("Pennylane en lecture seule", () => {
       "/bank_accounts",
       "/supplier_invoices/2/invoice_lines",
       "/supplier_invoices/2/categories",
-      // v0.579 : chiffre d'affaires du comptable (balance), arrêté à la première erreur du faux Pennylane.
+      // v0.572.1 : chiffre d'affaires du comptable (balance), arrêté à la première erreur du faux Pennylane.
       "/trial_balance",
     ]);
     expect(

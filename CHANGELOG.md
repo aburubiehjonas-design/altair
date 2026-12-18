@@ -1,15 +1,36 @@
 # Journal des modifications
 
-## [0.579.0] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
+## [0.572.1] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
 
 ### Corrigé (premier essai avec de vraies données Pennylane, 18/12/2026 ; accord permanent)
 - **Reste à payer à l'envers** : Pennylane donne le reste à payer d'une facture fournisseur en négatif. ALTAIR le prenait tel quel, la trésorerie ajoutait donc les factures à payer au lieu de les retirer (solde prévu bien au-dessus du solde en banque). Le reste prend maintenant le signe du montant (un avoir reste négatif) ; corrigé à la prochaine lecture.
 - **Trésorerie** : « Fournisseurs à payer sous 30 j » et « Clients à encaisser sous 30 j » (la page Pennylane montre tout le reste à payer, sans limite de date : les deux montants ne comptent pas la même chose).
 - **Page Pennylane** : « factures absentes d'ALTAIR » retiré (Pennylane est la source des factures, ce n'est pas un écart) ; la carte « Écarts avec ALTAIR » ne s'affiche que s'il y a un vrai désaccord.
-- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0258). La dernière lecture ne reste plus figée au jour du jeton.
+- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0257). La dernière lecture ne reste plus figée au jour du jeton.
 
 ### Ajouté
 - **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Établissement par établissement : dans la vue « Tous », celui qui n'a pas de caisse ajoute son CA du comptable à la caisse des autres (audit Finance du 18/12) ; une vente de caisse sur la période reprend la main pour son établissement. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`, `tests/integration/books-revenue.test.ts`. Limites : K-597.
+
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
+## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
+
+### Ajouté (liste de Jonas du 18/12, lot C)
+- **Cartes de fidélité faites par ALTAIR** (`loyalty_cards`) : une carte par client et par établissement, tampons = visites du programme existant (récompense toutes les N). Inscription libre par le QR du restaurant (`/fidelite/[code]`, fiche client retrouvée par e-mail ou téléphone, sinon créée ; accord e-mail facultatif ; 5 inscriptions par connexion en 10 min ; champ piège) ; carte du client `/carte/[numéro]` avec tampons, récompense à prendre et QR.
+- **Tamponner en scannant** : le personnel connecté (droit clientèle) qui ouvre la carte voit « Ajouter un tampon » et « Remettre la récompense » ; aussi par numéro dans Clients › Fidélité, et « Créer sa carte » sur la fiche client. Pas deux tampons en moins de 2 h ; pas de tampon si la visite du jour est déjà comptée par une réservation honorée.
+- **Statistiques** (Clients › Fidélité) : cartes (dont ce mois-ci), actives sur 90 jours, revenues au moins 2 fois, tampons et récompenses du mois, cartes ajoutées à un Wallet.
+- **Apple Wallet et Google Wallet** : `.pkpass` signé (PKCS #7, `node-forge`) et lien « Ajouter à Google Wallet » (JWT RS256), carte Google mise à jour à chaque tampon. Boutons affichés seulement quand les identifiants du porteur sont dans les secrets GitHub (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`, écrits dans `.env` au déploiement).
+- Migration 0256_cartes_fidelite. K-590, ADR-323.
 
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 

@@ -95,7 +95,7 @@ describe("centre des connexions", () => {
     expect(Object.keys(h[0]!.errors as object)).toEqual(["transaction", "bank_account"]);
     const d = await connectorDetail(A.ctx, "pennylane");
     const c1 = d!.connections.find((c) => c.establishmentId === est1)!;
-    // v0.579 : relecture automatique activée d'office avec le jeton (prochaine lecture programmée).
+    // v0.572.1 : relecture automatique activée d'office avec le jeton (prochaine lecture programmée).
     expect(c1).toMatchObject({ health: "healthy", autoSync: true });
     expect(c1.nextSyncAt).toBeTruthy();
     expect(d!.held).toEqual([{ label: "Factures fournisseurs", count: 1, establishmentName: "Rive gauche" }]);

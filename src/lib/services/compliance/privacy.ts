@@ -355,6 +355,7 @@ export const CUSTOMER_EXPORT_TABLES: Record<
   campaign_recipients: { included: true, file: "campagnes.csv (sans les jetons de désabonnement)" },
   whatsapp_sends: { included: true, file: "whatsapp.csv (messages WhatsApp envoyés au client, v0.447)" },
   loyalty_events: { included: true, file: "fidelite.csv" },
+  loyalty_cards: { included: true, file: "carte_fidelite.csv (carte, dernier tampon, ajout aux Wallet, v0.571)" },
   privacy_requests: { included: true, file: "demandes_rgpd.csv" },
 };
 
@@ -1391,6 +1392,28 @@ export async function exportCustomerData(
         x.visits,
         x.label,
         iso(x.createdAt),
+      ]),
+    ),
+  );
+
+  const LC = schema.loyaltyCards;
+  const cards = await dbx
+    .select()
+    .from(LC)
+    .where(and(eq(LC.organizationId, org), eq(LC.customerId, c.id)))
+    .orderBy(asc(LC.createdAt));
+  entries.push(
+    csvEntry(
+      "carte_fidelite.csv",
+      ["Établissement", "Carte", "Créée par", "Créée le", "Dernier tampon", "Apple Wallet", "Google Wallet"],
+      cards.map((x) => [
+        estName.get(x.establishmentId) ?? "",
+        x.code,
+        x.source === "inscription" ? "Le client (QR)" : "L'équipe",
+        iso(x.createdAt),
+        iso(x.lastStampAt),
+        iso(x.appleWalletAt),
+        iso(x.googleWalletAt),
       ]),
     ),
   );
