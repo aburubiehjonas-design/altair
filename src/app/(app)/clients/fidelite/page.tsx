@@ -14,6 +14,7 @@ import { openCardAction, redeemRewardAction, saveLoyaltyProgramAction, signupLin
 import { cardKpis, signupUrl } from "@/lib/services/marketing/loyalty-cards";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { pluriel } from "@/lib/format/pluriel";
+import { QrScanner } from "@/components/scan/qr-scanner";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -36,7 +37,7 @@ export default async function LoyaltyPage({
   if (!est)
     return (
       <>
-        <PageHeader eyebrow="ALTAIR Clientèle" title="Programme de fidélité" />
+        <PageHeader eyebrow="Marketing · Clients" title="Programme de fidélité" />
         <EmptyState title="Aucun établissement accessible">Le programme se règle par établissement.</EmptyState>
       </>
     );
@@ -49,9 +50,9 @@ export default async function LoyaltyPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Clientèle"
+        eyebrow="Marketing · Clients"
         title="Programme de fidélité"
-        description={`${est.name} · une récompense toutes les N visites. Les visites viennent des réservations honorées (client arrivé ou servi) ; rien n'est envoyé au client.`}
+        description={`${est.name} · une récompense toutes les N visites, comptées par un tampon sur la carte du client (QR ou Wallet) et par ses réservations honorées.`}
       />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
@@ -233,9 +234,12 @@ export default async function LoyaltyPage({
                   className="mt-4 space-y-2 border-t border-border pt-3"
                   buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
                 >
-                  <Label htmlFor="l-card">Tamponner : numéro de la carte</Label>
+                  <Label htmlFor="l-card">Tamponner une carte</Label>
+                  <QrScanner kind="carte" inputId="l-card" label="Scanner une carte" />
                   <Input id="l-card" name="code" required autoComplete="off" placeholder="K7QD-M2XP-9A" />
-                  <p className="text-xs text-muted">Ou scannez le QR de la carte avec votre téléphone.</p>
+                  <p className="text-xs text-muted">
+                    Scannez le QR de la carte du client avec ce téléphone ou cette tablette, ou tapez son numéro.
+                  </p>
                 </ActionForm>
               )}
               <p className="mt-3 text-xs text-muted" data-wallets>

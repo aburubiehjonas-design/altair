@@ -66,6 +66,12 @@ describe("traçabilité des étiquettes", () => {
         new TextEncoder().encode("%PDF-1.4 x"),
       ),
     ).rejects.toThrow(/image/);
+    // Photo non réduite par l'application (2 Mo) : refusée, 1,5 Mo au plus (test de charge 20 restaurants).
+    const big = new Uint8Array(2 * 1024 * 1024);
+    big.set(jpeg);
+    await expect(
+      recordTrace(cook, { establishmentId: est, productLabel: "Beurre", usage: "reception" }, big),
+    ).rejects.toThrow(/1,5 Mo/);
     await recordTrace(
       cook,
       { establishmentId: est, productLabel: "Beurre doux", brand: "Laiterie", usage: "reception", lotNumber: "B-99" },

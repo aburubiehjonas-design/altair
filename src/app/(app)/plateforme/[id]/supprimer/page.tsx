@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -9,8 +8,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { deleteClientAction } from "../../actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Supprimer un client · Administration ALTAIR" };
+export const generateMetadata = platformMetadata("Supprimer un client · Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
 /** Suppression définitive d'un client : nom retapé, tout est effacé (le journal d'audit reste). */

@@ -33,10 +33,7 @@ export default function CguPage() {
       </section>
       <section>
         <h2>3. Prix</h2>
-        <p>
-          ALTAIR est gratuit et ne sera jamais payant : aucun abonnement, aucune option payante, aucune carte bancaire
-          demandée. Les modules ouverts aux membres et toutes les mises à jour sont inclus.
-        </p>
+        <p>ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée.</p>
       </section>
       <section>
         <h2>4. Compte</h2>

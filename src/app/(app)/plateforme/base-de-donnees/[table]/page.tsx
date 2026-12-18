@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -10,8 +9,9 @@ import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Table" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Table");
 export const dynamic = "force-dynamic";
 
 const ON_DELETE: Record<string, string> = {
@@ -174,7 +174,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
         </div>
 
         <Card>
-          <CardTitle hint="Les 20 lignes les plus récentes. Données personnelles « •••• », secrets jamais lus : la base ne renvoie que « rempli ou vide » pour ces colonnes. Textes coupés à 80 caractères.">
+          <CardTitle hint="Les 20 lignes les plus récentes. Seuls les nombres, dates, codes et noms de choses sont lus ; textes libres « [texte] », données personnelles « •••• », secrets « [secret] » : pour eux, la base ne renvoie que « rempli ou vide ».">
             Aperçu des lignes
           </CardTitle>
           {t.preview.length ? (
@@ -219,7 +219,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                 <thead>
                   <tr>
                     <th scope="col">Quand</th>
-                    <th scope="col">Qui</th>
+                    <th scope="col">Rôle</th>
                     <th scope="col">Client</th>
                     <th scope="col">Action</th>
                     <th scope="col">Canal</th>

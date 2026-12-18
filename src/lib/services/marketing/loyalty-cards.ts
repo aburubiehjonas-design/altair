@@ -5,7 +5,7 @@
  * en scannant le QR de la carte avec son téléphone connecté. Aucun montant : des tampons et un libellé de récompense.
  */
 import { randomInt } from "node:crypto";
-import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -173,7 +173,16 @@ export async function publicSignup(
               lastName: d.lastName,
               email: d.email,
               phone: d.phone,
-              ...(consent ? { consentEmail: true, consentAt: now, consentSource: "site" as const } : {}),
+              ...(consent
+                ? {
+                    consentEmail: true,
+                    consentAt: now,
+                    consentSource: "site" as const,
+                    // Preuve par canal (audit Marketing MK-16, v0.581).
+                    consentEmailAt: now,
+                    consentEmailSource: "site" as const,
+                  }
+                : {}),
             })
             .returning()
         )[0]!;
@@ -372,8 +381,8 @@ export async function stampCard(
   dbx: DB = defaultDb,
 ) {
   const r = await staffCard(ctx, code, dbx);
-  if (r.card.lastStampAt && now.getTime() - r.card.lastStampAt.getTime() < STAMP_GAP_MINUTES * 60_000)
-    throw new LoyaltyError("Déjà tamponnée il y a moins de 2 heures.");
+  const tooSoon = () => new LoyaltyError("Déjà tamponnée il y a moins de 2 heures.");
+  if (r.card.lastStampAt && now.getTime() - r.card.lastStampAt.getTime() < STAMP_GAP_MINUTES * 60_000) throw tooSoon();
   const res = schema.reservations;
   const [visit] = await dbx
     .select({ id: res.id })
@@ -389,13 +398,27 @@ export async function stampCard(
     )
     .limit(1);
   if (visit) throw new LoyaltyError("Visite déjà comptée aujourd'hui par sa réservation.");
-  const state = await adjustLoyalty(
-    ctx,
-    { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
-    today,
-    dbx,
-  );
-  await dbx.update(schema.loyaltyCards).set({ lastStampAt: now }).where(eq(schema.loyaltyCards.id, r.card.id));
+  // Deux scans au même instant : un seul « prend » la carte (mise à jour conditionnelle), l'autre est refusé (MK-26).
+  const lc = schema.loyaltyCards;
+  const state = await dbx.transaction(async (tx) => {
+    const claimed = await tx
+      .update(lc)
+      .set({ lastStampAt: now })
+      .where(
+        and(
+          eq(lc.id, r.card.id),
+          or(isNull(lc.lastStampAt), lt(lc.lastStampAt, new Date(now.getTime() - STAMP_GAP_MINUTES * 60_000))),
+        ),
+      )
+      .returning({ id: lc.id });
+    if (!claimed.length) throw tooSoon();
+    return adjustLoyalty(
+      ctx,
+      { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
+      today,
+      tx as unknown as DB,
+    );
+  });
   const card = toPublic(r, state);
   await refreshGoogle(card);
   return card;

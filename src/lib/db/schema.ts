@@ -8,6 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { WorkPermit } from "../team/work-permits";
+import type { ExpressCountLine } from "../purchasing/express-count";
 import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, RETENTION_RULE_KEYS, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
@@ -1441,6 +1442,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   rejectedAt: timestamp("rejected_at", { withTimezone: true }),
   rejectedBy: uuid("rejected_by").references((): AnyPgColumn => users.id),
   rejectReason: text("reject_reason"),
+  /** Lot 3 de l'audit Achats (A-19) : notification « livraison attendue aujourd'hui » puis « livraison en retard », une fois chacune. */
+  deliveryDueAlertAt: timestamp("delivery_due_alert_at", { withTimezone: true }),
+  deliveryLateAlertAt: timestamp("delivery_late_alert_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
@@ -1454,6 +1458,27 @@ export const purchaseOrders = pgTable("purchase_orders", {
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
   check("purchase_orders_time_ck", sql`${t.receivedTime} IS NULL OR ${t.receivedTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+/**
+ * Inventaire express de la semaine (lot 3 de l'audit Achats, A-21) : les 20 produits qui pèsent le plus, comptés en quelques
+ * minutes et comparés au stock attendu. Ce n'est PAS un inventaire validé : il ne change ni le stock, ni la valorisation, ni le
+ * coût matière (un inventaire partiel fausserait le stock des autres produits). Lignes figées au moment de l'enregistrement.
+ */
+export const expressCounts = pgTable("express_counts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  countDate: date("count_date").notNull(),
+  lines: jsonb("lines").notNull().$type<ExpressCountLine[]>(),
+  /** Somme des écarts valorisés (négatif = il manque de la marchandise), HT ; null si aucun écart n'est chiffrable. */
+  gapValue: money("gap_value"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("express_counts_est_idx").on(t.establishmentId, t.countDate),
+  index("express_counts_org_idx").on(t.organizationId),
+  index("express_counts_created_by_idx").on(t.createdBy),
 ]);
 
 /** Budget d'achat de la semaine par poste et par établissement (v0.401), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
@@ -3617,6 +3642,16 @@ export const customers = pgTable("customers", {
   consentTrackingAt: timestamp("consent_tracking_at", { withTimezone: true }),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  /**
+   * Preuve de l'accord canal par canal (RGPD art. 7.1, audit Marketing MK-16) : date et origine du dernier changement de
+   * chaque accord. `consentAt` / `consentSource` restent le dernier changement, tous canaux confondus.
+   */
+  consentEmailAt: timestamp("consent_email_at", { withTimezone: true }),
+  consentEmailSource: text("consent_email_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentSmsAt: timestamp("consent_sms_at", { withTimezone: true }),
+  consentSmsSource: text("consent_sms_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentWhatsappAt: timestamp("consent_whatsapp_at", { withTimezone: true }),
+  consentWhatsappSource: text("consent_whatsapp_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
   anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -3626,6 +3661,9 @@ export const customers = pgTable("customers", {
   index("customers_phone_idx").on(t.organizationId, t.phone),
   index("customers_email_idx").on(t.organizationId, t.email),
   check("customers_consent_source_ck", sql`${t.consentSource} IS NULL OR ${t.consentSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_email_source_ck", sql`${t.consentEmailSource} IS NULL OR ${t.consentEmailSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_sms_source_ck", sql`${t.consentSmsSource} IS NULL OR ${t.consentSmsSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_whatsapp_source_ck", sql`${t.consentWhatsappSource} IS NULL OR ${t.consentWhatsappSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
 ]);
 
 /**

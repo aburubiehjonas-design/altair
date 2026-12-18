@@ -295,6 +295,8 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     const box = g.page.getByLabel("Bulletins de paie et documents : E-mail");
     assert.equal(await box.isChecked(), false);
     await box.check();
+    // v0.604 (retour de Jonas : « pas de bouton sauvegarder ») : l'enregistrement immédiat se voit.
+    await g.page.locator("[data-pref-saved]").first().waitFor();
     await g.page.waitForLoadState("networkidle");
     await g.page.locator('button:has-text("M\'envoyer un essai")').click();
     await g.page.getByText(/Essai envoyé : cloche/).waitFor();

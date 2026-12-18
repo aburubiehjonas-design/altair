@@ -268,10 +268,10 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
-  it("SV-04 : les CGU tiennent la promesse « jamais payant »", () => {
+  it("SV-04 : les CGU disent gratuit, sans option payante annoncée", () => {
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
     expect(cgu).not.toMatch(/option payante appara/);
-    expect(cgu).toContain("ne sera jamais payant");
+    expect(cgu).toContain("ALTAIR est gratuit : aucun abonnement, aucune option payante");
   });
   it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
     const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");
