@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.578.0",
+    date: "2026-12-18",
+    title: "DPAE : chaque société relie son espace urssaf.fr",
+    highlights: [
+      {
+        text: "Dans la fiche de l'établissement, onglet Employeur : saisissez une fois les identifiants de votre espace urssaf.fr, puis « Envoyer la DPAE » part en un clic depuis la fiche du salarié.",
+        href: "/equipe/employeur",
+      },
+      {
+        text: "Le mot de passe est gardé chiffré et n'est jamais réaffiché. Les envois commencent en essai : passez en « Réel » quand l'essai est concluant.",
+      },
+    ],
+  },
+  {
     version: "0.570.0",
     date: "2026-12-18",
     title: "Newsletter : ouvertures, clics et réservations",

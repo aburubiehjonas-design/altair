@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.578.0] — 18/12/2026 — DPAE : chaque société relie son propre espace urssaf.fr
+
+### Ajouté (choix de Jonas du 18/12 : « ALTAIR apporte le bouton, chaque société déclare elle-même », option « Mot de passe gardé chiffré »)
+- **Envoi des DPAE à l'URSSAF** dans Administration › établissement › Employeur (et Équipe › Mentions employeur) : SIRET, nom, prénom et mot de passe de l'abonné urssaf.fr de la société. Mot de passe chiffré (secret-box) dans `integration_connections` (fournisseur `urssaf_dpae`, par établissement employeur), jamais réaffiché ni journalisé ; champ vide = mot de passe gardé ; bouton « Effacer ces identifiants ».
+- **Essai par défaut** (indicateur 1 : l'URSSAF contrôle sans enregistrer) ; la société passe elle-même en « Réel » (indicateur 120).
+- « Envoyer la DPAE » et la lecture des accusés (planificateur) utilisent les identifiants de la société du salarié ; repli sur ceux du serveur (DPAE_URSSAF_*, v0.565) si la société n'a rien saisi. Service `src/lib/services/team/dpae-login.ts` (team.manage, établissement vérifié, audit `dpae.login.save` / `dpae.login.delete` sans secret).
+- Aucune migration. K-590.
+
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 
 ### Ajouté (liste de Jonas du 18/12, lot B)
