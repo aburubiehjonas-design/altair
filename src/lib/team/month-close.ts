@@ -13,9 +13,11 @@ export const VARIABLE_FIELDS = [
   { key: "heures", label: "Heures travaillées" },
   { key: "comp10", label: "Complém. +10 %" },
   { key: "comp25", label: "Complém. +25 %" },
-  { key: "sup10", label: "Sup. +10 %" },
-  { key: "sup20", label: "Sup. +20 %" },
-  { key: "sup50", label: "Sup. +50 %" },
+  // RHP-01 (v0.596) : heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel.
+  { key: "contratMaj", label: "Majorées du contrat (déjà dans le salaire)" },
+  { key: "sup10", label: "Sup. au-delà du contrat +10 %" },
+  { key: "sup20", label: "Sup. au-delà du contrat +20 %" },
+  { key: "sup50", label: "Sup. au-delà du contrat +50 %" },
   // RH-02 (v0.542) : réglage « heures sup converties en repos » : ces heures ne sont pas dans les colonnes Sup. payées.
   { key: "repos", label: "Sup. converties en repos" },
   { key: "repas", label: "Repas" },

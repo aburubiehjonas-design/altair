@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decimalHours, mondaysOfMonth, splitWeek, splitWeekAcross } from "@/lib/team/payroll";
+import { decimalHours, mondaysOfMonth, splitBeyondContract, splitWeek, splitWeekAcross } from "@/lib/team/payroll";
 
 const h = (n: number) => n * 60;
 
@@ -79,5 +79,35 @@ describe("paie : tranches HCR", () => {
     expect(mondaysOfMonth("2026-02")).toEqual(["2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23"]);
     expect(decimalHours(450)).toBe("7,50");
     expect(decimalHours(20)).toBe("0,33");
+  });
+});
+
+describe("paie : heures du contrat à part (audit RH 18/12, RHP-01)", () => {
+  const H = 60;
+  it("un 39 h qui fait 39 h : rien au-delà du contrat", () => {
+    expect(splitWeek(39 * H, 39 * H).ot10).toBe(4 * H);
+    expect(splitBeyondContract(39 * H, 39 * H)).toMatchObject({ ot10: 0, ot20: 0, ot50: 0 });
+  });
+  it("un 39 h qui fait 45 h : 4 h à +20 %, 2 h à +50 % au-delà du contrat", () => {
+    expect(splitBeyondContract(45 * H, 39 * H)).toMatchObject({ ot10: 0, ot20: 4 * H, ot50: 2 * H });
+  });
+  it("un 42 h qui fait 44 h : 1 h à +20 %, 1 h à +50 %", () => {
+    expect(splitBeyondContract(44 * H, 42 * H)).toMatchObject({ ot10: 0, ot20: H, ot50: H });
+  });
+  it("un 35 h et un extra : tout ce qui dépasse 35 h", () => {
+    expect(splitBeyondContract(40 * H, 35 * H)).toEqual(splitWeek(40 * H, 35 * H));
+    expect(splitBeyondContract(40 * H, null)).toEqual(splitWeek(40 * H, null));
+  });
+  it("temps partiel : les complémentaires restent au-delà du contrat", () => {
+    expect(splitBeyondContract(28 * H, 24 * H)).toEqual(splitWeek(28 * H, 24 * H));
+  });
+  it("semaine sur deux établissements : même découpage", () => {
+    const days = [
+      { date: "2026-11-02", establishmentId: "a", minutes: 20 * H },
+      { date: "2026-11-03", establishmentId: "b", minutes: 21 * H },
+    ];
+    const beyond = splitWeekAcross(days, 39 * H, splitBeyondContract);
+    expect(beyond.get("a")).toMatchObject({ ot10: 0, ot20: 0, ot50: 0 });
+    expect(beyond.get("b")).toMatchObject({ ot10: 0, ot20: 2 * H, ot50: 0 });
   });
 });

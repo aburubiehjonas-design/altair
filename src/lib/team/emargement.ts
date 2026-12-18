@@ -96,8 +96,11 @@ export function kioskStatus(input: {
   const open = ranges.filter((r) => r.end > after && r.start > after - LATE_TOLERANCE_MINUTES);
   const next = open.find((r) => r.end > nowMin);
   if (!next) return last ? "termine" : "absent";
-  if (nowMin <= next.start + LATE_TOLERANCE_MINUTES) return "a_venir";
-  return "en_retard";
+  if (nowMin > next.start + LATE_TOLERANCE_MINUTES) return "en_retard";
+  // Audit RH du 18/12 (RHP-03, v0.596) : un shift plus tôt dans la journée, fini et jamais pointé (coupure : service du
+  // matin manqué), n'est pas effacé par le shift du soir encore à venir : « Pas venu », comme dans l'Émargement.
+  if (open.some((r) => r.end <= nowMin)) return "absent";
+  return "a_venir";
 }
 
 /** Heures réelles proposées pour un shift d'après ses périodes pointées (null si rien de pointé ou période en cours). */

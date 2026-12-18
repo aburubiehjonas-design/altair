@@ -101,14 +101,24 @@ export default async function PayrollPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="space-y-4">
+          <Alert tone="info" title="Pour envoyer à la comptable : RH › Fin de mois">
+            Cette page détaille le calcul. L&apos;envoi se fait en un seul endroit, avec les contrôles et le fichier
+            Excel :{" "}
+            <Link href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`} className="font-medium underline">
+              ouvrir la Fin de mois
+            </Link>
+            . « Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le
+            salaire mensuel.
+          </Alert>
           <p className="text-sm text-muted">
             {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines
             dont le lundi tombe dans le mois). Absences : mois civil.
           </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">
-              Chaque salarié est payé sur la base de son contrat : les heures sup affichées sont celles prévues au
-              contrat (39 h : de la 36e à la 39e heure). L&apos;écart de chaque semaine va au compteur, dans{" "}
+              Chaque salarié est payé sur la base de son contrat : seules les heures majorées prévues au contrat (39 h :
+              de la 36e à la 39e heure) sont comptées, dans la colonne « Majorées du contrat ». L&apos;écart de chaque
+              semaine va au compteur, dans{" "}
               <Link href={`/planning/bande-heures?e=${est.id}`} className="underline">
                 Bande d&apos;heures
               </Link>
@@ -189,9 +199,15 @@ export default async function PayrollPage({
                       <th className="!text-right">Travaillées</th>
                       <th className="!text-right">Complém. +10 %</th>
                       <th className="!text-right">Complém. +25 %</th>
-                      <th className="!text-right">+10 %</th>
-                      <th className="!text-right">+20 %</th>
-                      <th className="!text-right">+50 %</th>
+                      <th
+                        className="!text-right"
+                        title="Heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà dans le salaire mensuel"
+                      >
+                        Majorées du contrat
+                      </th>
+                      <th className="!text-right">Sup. +10 %</th>
+                      <th className="!text-right">Sup. +20 %</th>
+                      <th className="!text-right">Sup. +50 %</th>
                       <th className="!text-right">Repas</th>
                       <th>Absences</th>
                       <th>Sources</th>
@@ -231,10 +247,13 @@ export default async function PayrollPage({
                         </td>
                         <td className="num text-right">{hh(r.split.comp10)}</td>
                         <td className="num text-right">{hh(r.split.comp25)}</td>
-                        <td className="num text-right">{hh(r.split.ot10)}</td>
-                        <td className="num text-right">{hh(r.split.ot20)}</td>
+                        <td className="num text-right text-muted">
+                          {hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50)}
+                        </td>
+                        <td className="num text-right">{hh(r.split.ot10 - r.contractOt.ot10)}</td>
+                        <td className="num text-right">{hh(r.split.ot20 - r.contractOt.ot20)}</td>
                         <td className="num text-right">
-                          {hh(r.split.ot50)}
+                          {hh(r.split.ot50 - r.contractOt.ot50)}
                           {r.restMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
                               + {hh(r.restMin)} converties en repos, soit {hh(r.restCreditMin)} de repos à créditer

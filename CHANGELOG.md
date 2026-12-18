@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.596.0] — 18/12/2026 — RH : paie sans ambiguïté (audit RH du 18/12, lot 1)
+
+### Corrigé (audit RH & Planning v0.571, choix de Jonas « Les 3 lots, un par un »)
+- **RHP-01 Heures du contrat à part** : les colonnes « Sup. +10/+20/+50 % » de la Fin de mois (Excel), de la Préparation de la paie et du CSV ne contiennent plus que les heures au-delà de la durée du contrat. Les heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel, vont dans « Majorées du contrat (déjà dans le salaire) » (dernière colonne du CSV pour ne pas décaler un import). Avant : un 39 h qui faisait 39 h envoyait 16 h ou 20 h « Sup. +10 % » par mois. `splitBeyondContract` (`src/lib/team/payroll.ts`), `PayrollRow.contractOt`.
+- **RHP-03 Borne** : un shift passé sans aucun pointage (service du matin manqué un jour de coupure) donne « Pas venu » au lieu de « À venir », compté dans l'onglet « Pas pointé » (ex-« En retard ») et dans la liste « n'a pas enregistré son arrivée », comme l'Émargement.
+- **RHP-06 Un seul endroit pour envoyer** : Pointeuse › « Détail de la paie » (ex-« Paie du mois ») renvoie à RH › Fin de mois pour l'envoi ; le menu « ⋯ » du planning propose « Envoyer à la comptable (Fin de mois) » ; l'export du planning s'appelle « Planning du mois (tableau) ».
+- **RHP-13 à 16** : planning au téléphone, le prénom reste lisible ; ligne salarié « Prévu · Fait · écart · Cumul » au lieu de barres ; recherche « Chercher un salarié » ; sous-onglet « Vérifier et envoyer » (plus « Fin de mois » deux fois) ; colonnes vides masquées à l'écran dans les variables du mois.
+- Aucune migration. K-610.
+
 ## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
 ### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
