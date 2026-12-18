@@ -1,0 +1,123 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCustomer } from "@/lib/services/reservations/customers";
+import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
+import {
+  cardKpis,
+  createCardForCustomer,
+  ensureSignupCode,
+  publicCard,
+  publicSignup,
+  redeemCard,
+  signupInfo,
+  stampCard,
+} from "@/lib/services/marketing/loyalty-cards";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const TODAY = "2026-12-18";
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Fidélité");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Fidèle SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Fidèle" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("cartes de fidélité (v0.571)", () => {
+  it("inscription par le QR, tampons, récompense, statistiques", async () => {
+    await expect(ensureSignupCode(A.ctx, est)).rejects.toThrow(/programme/);
+    await saveProgram(A.ctx, {
+      establishmentId: est,
+      active: true,
+      visitsPerReward: 2,
+      rewardLabel: "Café offert",
+      startsOn: "2026-12-01",
+    });
+    const code = await ensureSignupCode(A.ctx, est);
+    expect(await ensureSignupCode(A.ctx, est)).toBe(code);
+    expect(await signupInfo(code)).toEqual({
+      establishment: "Le Fidèle",
+      rewardLabel: "Café offert",
+      visitsPerReward: 2,
+    });
+    expect(await signupInfo("INCONNU2")).toBeNull();
+
+    await expect(publicSignup(code, { firstName: "Léa", lastName: "Test" }, { ip: null })).rejects.toThrow(
+      /e-mail ou votre téléphone/,
+    );
+    await expect(
+      publicSignup(code, { firstName: "R", lastName: "Bot", email: "bot@example.com", website: "x" }, { ip: null }),
+    ).rejects.toThrow(/refusée/);
+    const card = await publicSignup(
+      code,
+      { firstName: "Léa", lastName: "Test", email: "Lea.Carte@example.com", consentEmail: true },
+      { ip: "203.0.113.9" },
+    );
+    // Même client qui se réinscrit : même carte, pas de doublon.
+    expect(
+      await publicSignup(code, { firstName: "Léa", lastName: "Test", email: "lea.carte@example.com" }, { ip: null }),
+    ).toBe(card);
+    const customers = await db
+      .select()
+      .from(schema.customers)
+      .where(eq(schema.customers.organizationId, A.ctx.organizationId));
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ consentEmail: true, email: "lea.carte@example.com" });
+
+    expect(await publicCard(card, TODAY)).toMatchObject({ establishment: "Le Fidèle", progress: 0, available: 0 });
+    const t0 = new Date("2026-12-18T12:00:00Z");
+    expect(await stampCard(A.ctx, card, TODAY, t0)).toMatchObject({ progress: 1, available: 0 });
+    await expect(stampCard(A.ctx, card, TODAY, new Date(t0.getTime() + 30 * 60_000))).rejects.toThrow(/2 heures/);
+    expect(await stampCard(A.ctx, card, TODAY, new Date(t0.getTime() + 3 * 3_600_000))).toMatchObject({
+      progress: 0,
+      available: 1,
+    });
+    // Un autre restaurant ne peut pas tamponner cette carte.
+    await expect(stampCard(B.ctx, card, TODAY)).rejects.toThrow(/inconnue/);
+    expect(await redeemCard(A.ctx, card, TODAY)).toMatchObject({ available: 0, progress: 0 });
+    await expect(redeemCard(A.ctx, card, TODAY)).rejects.toThrow(/Pas encore/);
+
+    const p = (
+      await db.select().from(schema.loyaltyPrograms).where(eq(schema.loyaltyPrograms.establishmentId, est))
+    )[0]!;
+    expect(await cardKpis(A.ctx, p, TODAY)).toMatchObject({
+      cards: 1,
+      newThisMonth: 1,
+      active90: 1,
+      stampsThisMonth: 2,
+      rewardsThisMonth: 1,
+      returning: 1,
+      inWallet: 0,
+    });
+  });
+
+  it("carte créée depuis la fiche client, visible sur la fiche ; visite déjà comptée par la réservation", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Martin", firstName: "Paul", phone: "0612345678" });
+    const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
+    expect(await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est })).toBe(card);
+    expect((await customerLoyalty(A.ctx, c.id, TODAY))[0]!.card).toBe(card);
+    await db.insert(schema.reservations).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      customerId: c.id,
+      day: TODAY,
+      time: "12:30",
+      startsAt: new Date(`${TODAY}T11:30:00Z`),
+      endsAt: new Date(`${TODAY}T13:00:00Z`),
+      covers: 2,
+      status: "arrivee",
+      name: "Martin",
+      createdBy: A.ctx.userId,
+    });
+    await expect(stampCard(A.ctx, card, TODAY)).rejects.toThrow(/réservation/);
+    expect(await publicCard(card, TODAY)).toMatchObject({ progress: 1, firstName: "Paul" });
+  });
+});

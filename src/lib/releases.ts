@@ -17,6 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.571.0",
+    date: "2026-12-18",
+    title: "Cartes de fidélité",
+    highlights: [
+      {
+        text: "Vos clients s'inscrivent en scannant un QR au comptoir et gardent leur carte de fidélité sur leur téléphone.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Un tampon en scannant leur carte, la récompense au bout de N tampons, et les chiffres du programme.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
     version: "0.570.0",
     date: "2026-12-18",
     title: "Newsletter : ouvertures, clics et réservations",

@@ -3,9 +3,9 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
+- [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).
 - [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).
 - [x] Marketing lot B : newsletter (ouvertures, clics, réservations après un clic, accord séparé de mesure CNIL, retrait en un clic) (v0.570).
-- [ ] Marketing lot C : cartes de fidélité maison avec indicateurs, Apple Wallet et Google Wallet (coût à valider par Jonas).
 - [x] Audit complet lot 7 (finitions, v0.550) : SITE-07 (12 caractères), IA-01, IA-02, A11Y-01, 02, 04, TXT-03, 04, 06, 08.
 - [x] Audit complet lot 6 (exploitation, v0.549) : OPS-01, 02, 04 à 09, 12 ; APP-06 à 12 (OPS-03 : copie R2 prête, secrets à poser par Jonas ; OPS-10, OPS-11 : prochain passage sur le serveur).
 - [x] Audit complet lot 5 (Marketing et site, v0.548) : MKT-01, 03, 13, 17 à 22 ; SITE-01 à 06, 08 à 14, 16 (SITE-07 et SITE-15 : choix du porteur).
