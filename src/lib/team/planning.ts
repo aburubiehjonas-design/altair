@@ -274,6 +274,23 @@ export function checkEmployeeWeek(
         ...(minor ? {} : { rule: "repos_quotidien" as const }),
       });
   }
+  // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
+  // L3132-2), mesuré sur les horaires et pas seulement en jours sans shift. La semaine est supposée se répéter (l'écart
+  // entre le dernier shift et le premier de la semaine suivante est pris sur cette semaine), pour ne rien inventer.
+  if (inWeek.length && !minor) {
+    const iv = inWeek.map((x) => [x.start, x.end] as const);
+    const gaps = iv.slice(1).map(([a], i) => a - iv[i]![1]);
+    gaps.push(iv[0]![0] + 7 * 1440 - Math.max(...iv.map(([, b]) => b)));
+    const longest = Math.max(...gaps);
+    if (longest < 35 * 60)
+      out.push({
+        employeeId,
+        date: null,
+        level: "warning",
+        message: `Plus long repos de la semaine : ${fmtHours(Math.max(0, longest))} d'affilée ; 35 h minimum (24 h + 11 h, C. trav. L3132-2)`,
+        rule: "repos_hebdo",
+      });
+  }
   if (inWeek.length) {
     const worked = new Set(inWeek.map((x) => x.s.date));
     if (7 - worked.size < 2)

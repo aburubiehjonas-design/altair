@@ -102,6 +102,12 @@ export default async function HourBankPage({
                   ? "Salariés payés sur leur contrat ; les écarts vont au compteur."
                   : "Les heures au-delà du contrat restent des heures sup (HCR)."}
               </p>
+              {/* Audit ChatGPT PEO-20 (v0.565) : condition légale rappelée à l'endroit où l'on active. */}
+              <p className="mt-1 text-xs text-muted" data-hour-bank-legal>
+                À activer seulement si un accord d&apos;entreprise ou de branche prévoit l&apos;aménagement du temps de
+                travail sur l&apos;année (C. trav. L3121-44) : sa période et ses seuils s&apos;appliquent, à transmettre
+                au comptable avec l&apos;export. La date d&apos;activation est notée au journal.
+              </p>
             </div>
           </form>
           <Card>

@@ -3,7 +3,13 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError, cancelAbsenceRequest, requestAbsence, updateMyContact } from "@/lib/services/team/employee-space";
+import {
+  SpaceError,
+  cancelAbsenceRequest,
+  requestAbsence,
+  requestProfileCorrection,
+  updateMyContact,
+} from "@/lib/services/team/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
 import { TeamError } from "@/lib/services/team/team";
@@ -72,6 +78,16 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
         ),
       ),
     "Coordonnées enregistrées.",
+    "/mon-planning/moi",
+  );
+}
+
+/** Audit ChatGPT PEO-14 : demande de correction d'une information de la fiche, envoyée aux responsables. */
+export async function requestCorrectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  return run(
+    () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
+    "Demande envoyée à votre responsable.",
     "/mon-planning/moi",
   );
 }

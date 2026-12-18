@@ -132,6 +132,27 @@ describe("Heures réelles et budget", () => {
     expect(await validateDay(A.ctx, est, MON, { mealsPerShift: 1 })).toBe(1);
     const p = await weekPerformance(A.ctx, est, MON);
     expect(p.days[0]!.realMinutes).toBe(300 + 270);
+    // Audit ChatGPT PEO-02 : un salarié qui a pointé ne se valide pas « tel que prévu ».
+    const TUE = "2026-11-24";
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      date: TUE,
+      startTime: "11:00",
+      endTime: "15:00",
+    });
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: emp,
+      kind: "in",
+      at: new Date(`${TUE}T11:20:00+01:00`),
+      day: TUE,
+      source: "manuel",
+      status: "ok",
+      createdBy: A.ctx.userId,
+    });
+    expect(await validateDay(A.ctx, est, TUE)).toBe(0);
     await setWeekBudget(A.ctx, est, "2026-11-25", { salesForecastHt: "5 000", hoursBudget: "40" });
     const q = await weekPerformance(A.ctx, est, MON);
     expect(q.forecast.salesHt!.toFixed(2)).toBe("5000.00");

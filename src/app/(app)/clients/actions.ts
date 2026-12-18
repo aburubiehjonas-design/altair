@@ -42,6 +42,7 @@ const input = (f: FormData): CustomerInput => ({
   vip: str(f, "vip") === "1",
   tags: f.has("tags") ? str(f, "tags") : undefined,
   allergies: str(f, "allergies"),
+  allergyConsent: str(f, "allergyConsent") === "1",
   preferences: str(f, "preferences"),
   notes: str(f, "notes"),
 });

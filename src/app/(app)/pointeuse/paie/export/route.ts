@@ -47,6 +47,8 @@ export async function GET(req: Request) {
     "Heures seulement planifiées dans les autres établissements (non comptées dans le seuil)",
     // v0.542 (RH-02) : heures sup converties en repos (réglage des congés), absentes des colonnes Sup. payées.
     "Heures sup converties en repos (non payées)",
+    // v0.565 (audit ChatGPT PEO-09) : repos équivalent majoré, à créditer au compteur du salarié.
+    "Repos équivalent à créditer (heures majorées)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -72,6 +74,7 @@ export async function GET(req: Request) {
       r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewhereMin),
       r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
       decimalHours(r.restMin),
+      decimalHours(r.restCreditMin),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

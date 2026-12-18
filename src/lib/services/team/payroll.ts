@@ -40,6 +40,8 @@ export type PayrollRow = {
   split: WeekSplit;
   /** Heures sup converties en repos (réglage des congés) : hors des colonnes payées (RH-02). */
   restMin: number;
+  /** Repos équivalent majoré de ces heures (PEO-09). */
+  restCreditMin: number;
   /** Minutes faites les mêmes semaines dans d'autres établissements de la même société (comptées pour les majorations, FIN-012). */
   elsewhereMin: number;
   /** Heures planifiées mais ni validées ni pointées dans un autre établissement de la même société : non comptées dans le seuil, signalées. */
@@ -230,6 +232,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         days: { validated: 0, clock: 0, planned: 0 },
         split: EMPTY_SPLIT,
         restMin: 0,
+        restCreditMin: 0,
         elsewhereMin: 0,
         elsewherePendingMin: 0,
         elsewhereHidden: false,
@@ -293,7 +296,13 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
         // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
         if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
-          row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
+          // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de
+          // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement actuel).
+          const elsewhere = parts
+            .filter((x) => x.establishmentId !== establishmentId)
+            .reduce((t, x) => t + x.minutes, 0);
+          const here = week > elsewhere || (week === elsewhere && p.establishmentId === establishmentId);
+          if (here) row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
         } else {
           const ws =
             splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT;
@@ -302,6 +311,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             const r = splitWithRest(ws, contractMin);
             row.split = addSplits(row.split, r.paid);
             row.restMin += r.restMin;
+            row.restCreditMin += r.restCreditMin;
           } else row.split = addSplits(row.split, ws);
         }
       }

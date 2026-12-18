@@ -49,6 +49,8 @@ export interface HomeTodo {
   byModule: Record<TodoModule, number>;
   today: string;
   moment: DayMoment;
+  /** Établissements parcourus par l'accueil et total du compte (au-delà de 6, l'accueil le dit). */
+  sites: { read: number; total: number };
 }
 
 export async function homeTodo(
@@ -57,9 +59,8 @@ export async function homeTodo(
   now: Date = new Date(),
 ): Promise<HomeTodo> {
   const today = todayParis(now);
-  const ests = (await listEstablishments(ctx))
-    .slice(0, MAX_ESTABLISHMENTS)
-    .map((r) => ({ id: r.e.id, name: r.e.name }));
+  const allEsts = await listEstablishments(ctx);
+  const ests = allEsts.slice(0, MAX_ESTABLISHMENTS).map((r) => ({ id: r.e.id, name: r.e.name }));
   const multi = ests.length > 1;
   const where = (name: string) => (multi ? name : null);
   const ids = ests.map((e) => e.id);
@@ -301,5 +302,5 @@ export async function homeTodo(
   const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
   const byModule: Record<TodoModule, number> = { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 };
   for (const t of tasks) byModule[t.module] += 1;
-  return { tasks, byModule, today, moment };
+  return { tasks, byModule, today, moment, sites: { read: ests.length, total: allEsts.length } };
 }

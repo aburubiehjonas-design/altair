@@ -233,6 +233,17 @@ type MetaConfig = {
 };
 /** Connexion en attente du choix de la page (la personne administre plusieurs pages) : pages proposées, sans jeton. */
 type MetaChoices = { choices: { id: string; name: string; igUsername: string | null }[] };
+/**
+ * Choix en attente gardé à part de la connexion en service (audit ChatGPT SEC-12) : la page déjà reliée continue de
+ * publier jusqu'au choix, réservé à la personne qui a ouvert la fenêtre Facebook et valable une heure.
+ */
+type MetaPending = MetaChoices & { enc: string; by: string; exp: number };
+const META_PENDING_MS = 60 * 60_000;
+function metaPending(cfg: unknown, userId: string, now: Date): MetaPending | null {
+  const p = (cfg as { pending?: MetaPending } | null)?.pending;
+  if (!p || typeof p.enc !== "string" || !Array.isArray(p.choices)) return null;
+  return p.by === userId && p.exp > now.getTime() ? p : null;
+}
 
 async function metaRow(organizationId: string, establishmentId: string, dbx: DB) {
   const [c] = await dbx
@@ -249,12 +260,22 @@ async function metaRow(organizationId: string, establishmentId: string, dbx: DB)
 }
 
 /** État affichable de la connexion Meta (jamais le jeton). « awaiting » : aucun accès Meta enregistré. */
-export async function getMetaStatus(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function getMetaStatus(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await metaRow(ctx.organizationId, establishmentId, dbx);
   const cfg = (c?.publicConfig ?? null) as (Partial<MetaConfig> & Partial<MetaChoices>) | null;
-  const choices = c?.status === "pending_verification" && Array.isArray(cfg?.choices) ? cfg.choices : [];
+  const pending = metaPending(cfg, ctx.userId, now);
+  const choices = pending
+    ? pending.choices
+    : c?.status === "pending_verification" && Array.isArray(cfg?.choices)
+      ? cfg.choices
+      : [];
   const state = choices.length
     ? ("choose" as const)
     : !c?.secretEnc
@@ -455,29 +476,37 @@ export async function finishMetaConnect(
     await storeMetaPage(ctx, e.id, only, dbx, now);
     return { back, linked: only.igUsername ? `${only.name} et @${only.igUsername}` : only.name };
   }
-  // Plusieurs pages : choix à faire dans ALTAIR.
-  const choices: MetaChoices = {
+  // Plusieurs pages : choix à faire dans ALTAIR, gardé à part ; la connexion en service n'est pas touchée.
+  const pending: MetaPending = {
     choices: pages.slice(0, 25).map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
+    enc: seal(JSON.stringify(pages.slice(0, 25))),
+    by: ctx.userId,
+    exp: now.getTime() + META_PENDING_MS,
   };
   await dbx.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: IC.id, status: IC.status })
+      .select({ id: IC.id, publicConfig: IC.publicConfig })
       .from(IC)
       .where(
         and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, META_PROVIDER), eq(IC.establishmentId, e.id)),
       )
       .for("update");
-    const values = {
-      status: "pending_verification" as const,
-      secretEnc: seal(JSON.stringify(pages.slice(0, 25))),
-      publicConfig: choices,
-      lastError: null,
-    };
-    if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
-    else
+    if (row) {
+      const cfg = { ...((row.publicConfig as Record<string, unknown> | null) ?? {}) };
+      delete cfg.choices;
       await tx
-        .insert(IC)
-        .values({ organizationId: ctx.organizationId, establishmentId: e.id, provider: META_PROVIDER, ...values });
+        .update(IC)
+        .set({ publicConfig: { ...cfg, pending } })
+        .where(eq(IC.id, row.id));
+    } else
+      await tx.insert(IC).values({
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        provider: META_PROVIDER,
+        status: "pending_verification" as const,
+        publicConfig: { pending },
+        lastError: null,
+      });
   });
   return { back, linked: null };
 }
@@ -493,11 +522,15 @@ export async function chooseMetaPage(
   assertPermission(ctx, "connect.manage");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const c = await metaRow(ctx.organizationId, e.id, dbx);
-  if (!c?.secretEnc || c.status !== "pending_verification")
-    throw new SocialError("Aucun choix de page en attente : relancez « Relier Facebook et Instagram ».");
+  const pending = metaPending(c?.publicConfig, ctx.userId, now);
+  const legacy = !pending && c?.secretEnc && c.status === "pending_verification" ? c.secretEnc : null;
+  if (!pending && !legacy)
+    throw new SocialError(
+      "Aucun choix de page en attente (ou choix expiré) : relancez « Relier Facebook et Instagram ».",
+    );
   let pages: MetaPage[];
   try {
-    pages = JSON.parse(open(c.secretEnc)) as MetaPage[];
+    pages = JSON.parse(open(pending ? pending.enc : legacy!)) as MetaPage[];
   } catch {
     throw new SocialError("Choix expiré : relancez « Relier Facebook et Instagram ».");
   }

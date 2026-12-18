@@ -28,6 +28,14 @@ export const STATS_KEEP_DAYS = 400;
 
 const rows = async <T>(dbx: DB, q: ReturnType<typeof sql>) => (await dbx.execute(q)).rows as T[];
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+/** Expressions attendues (migration 0121, altair_enable_tenant_rls), comparées sans espaces ni parenthèses extérieures. */
+const norm = (v: string | null | undefined) =>
+  (v ?? "")
+    .replace(/\s+/g, "")
+    .replace(/^\((.*)\)$/, "$1")
+    .replace(/;$/, "");
+const TENANT_EXPR = "organization_id=altair_current_org()";
+const CURRENT_ORG_SRC = norm("SELECT nullif(current_setting('app.org_id', true), '')::uuid");
 
 /** Problèmes de cloisonnement, lus dans le catalogue PostgreSQL (aucune donnée lue). */
 export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> {
@@ -68,8 +76,9 @@ export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> 
           .split(",");
     if (!iso) out.push(`${t.t} : politique tenant_isolation absente`);
     else if (
-      !/altair_current_org\(\)/.test(iso.qual ?? "") ||
-      !/altair_current_org\(\)/.test(iso.wcheck ?? "") ||
+      // Audit ChatGPT SEC-10 (v0.566) : expression exacte, pas seulement « cite la fonction ».
+      norm(iso.qual) !== TENANT_EXPR ||
+      norm(iso.wcheck) !== TENANT_EXPR ||
       roles.join(",") !== "altair_tenant" ||
       iso.cmd !== "ALL" ||
       iso.permissive !== "PERMISSIVE"
@@ -84,11 +93,13 @@ export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> 
   );
   if (!role) out.push("rôle altair_tenant absent");
   else if (role.super || role.bypass) out.push("rôle altair_tenant autorisé à contourner le cloisonnement");
-  const [fn] = await rows<{ n: number }>(
+  const fns = await rows<{ src: string; secdef: boolean }>(
     dbx,
-    sql`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'altair_current_org' AND pronamespace = 'public'::regnamespace`,
+    sql`SELECT prosrc AS src, prosecdef AS secdef FROM pg_proc WHERE proname = 'altair_current_org' AND pronamespace = 'public'::regnamespace`,
   );
-  if (!fn?.n) out.push("fonction altair_current_org absente");
+  if (!fns.length) out.push("fonction altair_current_org absente");
+  else if (fns.length > 1 || norm(fns[0]!.src) !== CURRENT_ORG_SRC || fns[0]!.secdef)
+    out.push("fonction altair_current_org modifiée");
   return out;
 }
 
@@ -117,8 +128,9 @@ export async function runDbGuard(
   return withoutTenant(async () => {
     const G = schema.dbGuardRuns;
     if (!opts.force) {
-      const [last] = await dbx.select({ at: G.checkedAt }).from(G).orderBy(desc(G.checkedAt)).limit(1);
-      if (last && now.getTime() - last.at.getTime() < 20 * 3_600_000) return null;
+      // SEC-10 : après un contrôle en échec, chaque passe recontrôle (l'alerte reste tant que rien n'est réparé).
+      const [last] = await dbx.select({ at: G.checkedAt, ok: G.ok }).from(G).orderBy(desc(G.checkedAt)).limit(1);
+      if (last && last.ok && now.getTime() - last.at.getTime() < 20 * 3_600_000) return null;
     }
     const t0 = Date.now();
     const problems = await isolationProblems(dbx);

@@ -223,6 +223,9 @@ describe("heures sup converties en repos : hors des colonnes payées (v0.542, RH
     const r = splitWithRest(split, 39 * 60);
     expect(r.paid).toMatchObject({ ot10: 240, ot20: 0, ot50: 0 });
     expect(r.restMin).toBe(360);
+    // Audit ChatGPT PEO-09 : repos équivalent majoré, identique au compteur Congés.
+    expect(r.restCreditMin).toBe(240 * 1.2 + 120 * 1.5);
+    expect(r.restCreditMin).toBe(overtimeRestMinutes(45 * 60, 39 * 60).creditMin);
   });
   it("contrat 35 h : toutes les heures sup en repos ; temps partiel : complémentaires payées", () => {
     expect(splitWithRest(splitWeek(40 * 60, 35 * 60), 35 * 60)).toMatchObject({ restMin: 300, paid: { ot10: 0 } });

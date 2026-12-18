@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { CalendarCheck, ChevronRight, LayoutGrid, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { myProfile } from "@/lib/services/team/employee-space";
+import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label } from "@/components/ui/primitives";
+import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { PasswordForm } from "@/app/(app)/profil/forms";
-import { updateMyContactAction } from "../espace-actions";
+import { requestCorrectionAction, updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/account/onboarding";
 import { CompleteMyFile } from "./complete-file";
 import { formatPhone } from "@/lib/contact";
@@ -124,9 +124,33 @@ export default async function MyProfilePage() {
             <Row label="IBAN">{p.iban}</Row>
             <Row label="Matricule">{String(e.registryNumber)}</Row>
           </dl>
-          <p className="mt-2 text-xs text-muted">
-            Une erreur ? Signalez-la à votre responsable, qui corrige votre fiche.
-          </p>
+          <details className="mt-3" data-correction>
+            <summary className="cursor-pointer text-sm font-semibold text-accent">Demander une correction</summary>
+            <ActionForm action={requestCorrectionAction} submit="Envoyer à mon responsable" className="mt-3 space-y-3">
+              <div>
+                <Label htmlFor="cor-field" required>
+                  Information à corriger
+                </Label>
+                <Select id="cor-field" name="field" required defaultValue="">
+                  <option value="" disabled>
+                    Choisir…
+                  </option>
+                  {CORRECTION_FIELDS.map((x) => (
+                    <option key={x.code} value={x.code}>
+                      {x.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="cor-msg">Précision (facultatif)</Label>
+                <Input id="cor-msg" name="message" maxLength={300} placeholder="Ex. mon nom de naissance s'écrit…" />
+                <p className="mt-1 text-xs text-muted">
+                  N&apos;écrivez ni IBAN ni numéro complet ici : votre responsable vous recontacte et corrige la fiche.
+                </p>
+              </div>
+            </ActionForm>
+          </details>
         </section>
 
         <section className={card}>

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.564.0",
+    date: "2026-12-18",
+    title: "Deuxième vague de corrections",
+    highlights: [
+      { text: "Planning : « Valider tel que prévu » ne touche plus les journées déjà pointées." },
+      { text: "Paie : repos hebdomadaire de 35 h contrôlé et repos à créditer dans l'export." },
+      { text: "RGPD : délai légal d'un mois affiché pour chaque demande.", href: "/conformite/rgpd" },
+      { text: "Mon planning : demandez une correction de votre fiche depuis « Moi »." },
+    ],
+  },
+  {
     version: "0.563.0",
     date: "2026-12-18",
     title: "Corrections issues d'un second audit",

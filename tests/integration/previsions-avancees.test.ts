@@ -269,8 +269,18 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
   it("ajout en brouillon, audité ; une seconde fois : rien à ajouter", async () => {
     const p = await autoPlanningProposal(A.ctx, est, MONDAY);
     const keep = p.shifts.slice(0, 2).map((s) => s.key);
-    const r = await applyAutoPlanning(A.ctx, est, MONDAY, keep);
+    // Audit ChatGPT PEO-16 : deux validations simultanées, une seule crée les shifts, l'autre voit la proposition périmée.
+    const both = await Promise.allSettled([
+      applyAutoPlanning(A.ctx, est, MONDAY, keep),
+      applyAutoPlanning(A.ctx, est, MONDAY, keep),
+    ]);
+    const done = both.filter((x) => x.status === "fulfilled");
+    expect(done).toHaveLength(1);
+    const r = (done[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof applyAutoPlanning>>>).value;
     expect(r.created).toBe(2);
+    expect((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(
+      AutoPlanningError,
+    );
     const all = await applyAutoPlanning(A.ctx, est, MONDAY, "all");
     expect(all.created).toBe(p.shifts.length - 2);
     const week = await db

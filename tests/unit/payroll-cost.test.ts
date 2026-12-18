@@ -139,6 +139,22 @@ describe("FIN-PAYROLL-001 : heures retenues par jour", () => {
       method: "planning",
     });
   });
+  it("journée en coupure en partie validée (audit ChatGPT PEO-10) : réel validé + prévu du reste, signalée", () => {
+    const lunch = shift({ validatedAt: new Date(), actualStart: "10:00", actualEnd: "14:30", actualBreakMinutes: 0 });
+    const dinner = shift({ startTime: "18:00", endTime: "22:00", breakMinutes: 0 });
+    const h = chooseDayMinutes([lunch, dinner], [], { plannedFallback: "any" });
+    expect(h).toMatchObject({ minutes: 270 + 240, method: "planning", partial: true });
+    // Avec des pointages de toute la journée : ils passent avant le mélange.
+    expect(
+      chooseDayMinutes(
+        [lunch, dinner],
+        [ev("in", "10:00"), ev("out", "14:00"), ev("in", "18:00"), ev("out", "22:30")],
+        {
+          plannedFallback: "any",
+        },
+      ),
+    ).toMatchObject({ minutes: 240 + 270, method: "clock", partial: true });
+  });
   it("pointages « à valider » ignorés et comptés ; non venu validé = 0", () => {
     const h = chooseDayMinutes([shift()], [ev("in", "10:00", "a_valider"), ev("out", "17:00", "a_valider")], {
       plannedFallback: "published",

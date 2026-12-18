@@ -29,6 +29,7 @@ import {
   requestAbsence,
   revokeEmployeeAccess,
   sniffMime,
+  requestProfileCorrection,
   updateMyContact,
   uploadEmployeeFile,
   uploadEmployeeFileDetailed,
@@ -279,6 +280,18 @@ describe("Profil, fichiers, attestation", () => {
     expect(logs).toHaveLength(1);
     expect(await myProfile(B.ctx)).toBeNull();
     expect((await myProfile(A.ctx))!.employee.firstName).toBe("Patron");
+    // Audit ChatGPT PEO-14 : demande de correction, journal sans le message.
+    expect(await requestProfileCorrection(cookCtx, { field: "iban", message: "Nouvel IBAN, je vous l'apporte" })).toBe(
+      "IBAN",
+    );
+    const cor = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "employee.correction_request"));
+    expect(cor).toHaveLength(1);
+    expect(JSON.stringify(cor[0]!.after)).not.toContain("apporte");
+    await expect(requestProfileCorrection(cookCtx, { field: "salaire" })).rejects.toThrow();
+    expect(await requestProfileCorrection(B.ctx, { field: "nom" }).catch((e) => e)).toBeInstanceOf(Error);
   });
 
   it("fichiers : format contrôlé, visibles par le salarié concerné uniquement", async () => {

@@ -203,7 +203,11 @@ export async function validateDayAction(_p: ActionState, f: FormData): Promise<A
       mealsPerShift: Number(str(f, "meals") || 0),
     });
     revalidatePath("/planning");
-    return { status: "success", message: `${pluriel(n, "shift validé")} tels que prévus.`, fieldErrors: {} };
+    return {
+      status: "success",
+      message: `${pluriel(n, "shift validé")} tels que prévus. Les salariés qui ont pointé se valident depuis l'émargement, avec leurs heures pointées.`,
+      fieldErrors: {},
+    };
   } catch (e) {
     return toError(e);
   }

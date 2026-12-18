@@ -61,13 +61,21 @@ const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
  * la durée du contrat (au moins 35 h) sortent des colonnes payées et vont dans `restMin`. Les heures prévues au contrat
  * (39 h → 36e à 39e heure majorées) et les heures complémentaires d'un temps partiel restent payées.
  */
-export function splitWithRest(split: WeekSplit, contractMin: number | null): { paid: WeekSplit; restMin: number } {
+export function splitWithRest(
+  split: WeekSplit,
+  contractMin: number | null,
+): { paid: WeekSplit; restMin: number; restCreditMin: number } {
   const t = Math.max(35 * 60, contractMin ?? 0);
   const keep10 = Math.min(split.ot10, Math.max(0, t - 35 * 60));
   const keep20 = Math.min(split.ot20, Math.max(0, t - 39 * 60));
   const keep50 = Math.min(split.ot50, Math.max(0, t - 43 * 60));
-  const restMin = split.ot10 - keep10 + (split.ot20 - keep20) + (split.ot50 - keep50);
-  return { paid: { ...split, ot10: keep10, ot20: keep20, ot50: keep50 }, restMin };
+  const r10 = split.ot10 - keep10,
+    r20 = split.ot20 - keep20,
+    r50 = split.ot50 - keep50;
+  const restMin = r10 + r20 + r50;
+  // Audit ChatGPT PEO-09 (v0.565) : repos équivalent majoré (+10 %, +20 %, +50 %), même calcul que le compteur Congés.
+  const restCreditMin = Math.round((r10 * 110 + r20 * 120 + r50 * 150) / 100);
+  return { paid: { ...split, ot10: keep10, ot20: keep20, ot50: keep50 }, restMin, restCreditMin };
 }
 
 export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 };

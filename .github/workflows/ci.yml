@@ -229,9 +229,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # Audit ChatGPT SEC-11 (v0.566) : le serveur tire les images par leur empreinte (digest) publiée par ce build, jamais
+    # par une étiquette modifiable ; deploy.sh n'accepte que ghcr.io/…@sha256:… ou :<commit>.
     outputs:
-      app: ${{ steps.names.outputs.app }}
-      tools: ${{ steps.names.outputs.tools }}
+      app: ${{ steps.names.outputs.repo }}@${{ steps.app_build.outputs.digest }}
+      tools: ${{ steps.names.outputs.repo }}-tools@${{ steps.tools_build.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: names
@@ -246,7 +248,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: app_build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: app
@@ -254,7 +257,8 @@ jobs:
           tags: ${{ steps.names.outputs.app }},${{ steps.names.outputs.repo }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: tools_build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: tools

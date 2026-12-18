@@ -57,8 +57,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés et absences",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié.",
-    kinds: ["absence_demande", "absence_reponse", "fiche_completee"],
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié ou correction demandée.",
+    kinds: ["absence_demande", "absence_reponse", "fiche_completee", "fiche_correction"],
     modules: ["rh", "planning"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },

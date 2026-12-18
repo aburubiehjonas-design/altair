@@ -6,12 +6,14 @@ import { listPrivacyRequests, privacySubjects, privacyTemplate } from "@/lib/ser
 import { listEstablishments } from "@/lib/services/account/structure";
 import {
   NO_DELAY_NOTE,
+  PRIVACY_OPEN_STATUSES,
   REQUEST_CHANNELS,
   REQUEST_STATUSES,
   REQUEST_TYPES,
   SUBJECT_KINDS,
   TEMPLATES,
   TEMPLATE_BANNER,
+  privacyLegalDeadline,
   requestChannelLabel,
   requestStatusLabel,
   requestTypeLabel,
@@ -116,7 +118,8 @@ export default async function PrivacyPage({
                   <th>Personne</th>
                   <th>Canal</th>
                   <th>Statut</th>
-                  <th>Date visée (saisie)</th>
+                  <th>Date visée</th>
+                  <th>Délai légal</th>
                   <th>Traitée par</th>
                   <th>Traitée le</th>
                 </tr>
@@ -210,6 +213,15 @@ export default async function PrivacyPage({
                       <Badge tone={TONE[r.status] ?? "neutral"}>{requestStatusLabel(r.status)}</Badge>
                     </td>
                     <td>{fr(r.targetOn)}</td>
+                    <td data-legal-deadline>
+                      {fr(privacyLegalDeadline(r.receivedOn))}
+                      {PRIVACY_OPEN_STATUSES.includes(r.status) && privacyLegalDeadline(r.receivedOn) < today && (
+                        <>
+                          {" "}
+                          <Badge tone="danger">Dépassé</Badge>
+                        </>
+                      )}
+                    </td>
                     <td>{r.handledByName ?? "—"}</td>
                     <td>{fr(r.respondedOn)}</td>
                   </tr>
@@ -317,7 +329,9 @@ export default async function PrivacyPage({
                 <Label htmlFor="pr-target">Date visée (facultatif)</Label>
                 <Input id="pr-target" name="targetOn" type="date" />
                 <p className="mt-1 text-xs text-muted">
-                  Date que vous vous fixez. Le délai de réponse applicable est à confirmer avec un professionnel.
+                  Vide : un mois après la réception, le délai légal (RGPD art. 12.3). Prolongeable de deux mois si la
+                  demande est complexe ou si elles sont nombreuses, à condition de prévenir la personne dans le premier
+                  mois, en lui disant pourquoi.
                 </p>
               </div>
             </div>

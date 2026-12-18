@@ -100,9 +100,15 @@ export default async function HaccpPersonnelPage({
                 <>
                   <p
                     className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug"
-                    data-obligation="remplie"
+                    data-obligation={st.proven > 0 ? "remplie" : "declaree"}
                   >
-                    Formation hygiène <Badge tone="success">Obligation remplie</Badge>
+                    Formation hygiène{" "}
+                    {/* Audit ChatGPT OPS-05 : « remplie » seulement avec une attestation jointe, sinon « déclarée ». */}
+                    {st.proven > 0 ? (
+                      <Badge tone="success">Obligation remplie</Badge>
+                    ) : (
+                      <Badge tone="warning">Déclarée, attestation à joindre</Badge>
+                    )}
                   </p>
                   <p className="text-sm text-muted">
                     1 personne formée suffit. {pluriel(st.trained, "formée")} sur {st.staff}.
