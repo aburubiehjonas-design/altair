@@ -2,8 +2,6 @@ import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";
-import { CATEGORIES, PRICES_CHECKED_LABEL, UNIT_LABEL, lowestRef } from "@/lib/site/competitors";
-import { computeSavings, formatEuros } from "@/lib/site/savings";
 import { SiteIcon } from "./icons";
 import { delay } from "./parts";
 
@@ -41,96 +39,6 @@ export function EcosystemOrbit() {
             {c.name} · bientôt
           </span>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** « Pourquoi continuer à payer autant de logiciels ? » : les abonnements s'empilent à gauche, ALTAIR reste à 0 € à droite. */
-export function StackCompare() {
-  const employees = 10;
-  const rows = CATEGORIES.map((c) => ({ c, ref: lowestRef(c) }));
-  const result = computeSavings({
-    restaurants: 1,
-    employees,
-    lines: rows.map(({ c, ref }) => ({ category: c.id, cents: ref.cents, unit: ref.unit })),
-  });
-  return (
-    <div className="grid items-stretch gap-6 lg:grid-cols-[1.15fr_1fr]">
-      <div className="rounded-4xl border border-border bg-surface-2/60 p-5 sm:p-8">
-        <p className="font-display text-lg font-bold">Des abonnements séparés</p>
-        <p className="mt-1 text-sm text-muted">
-          Prix le plus bas publié par l&apos;éditeur pour chaque besoin, pour un établissement de {employees} salariés.
-        </p>
-        <ul className="mt-6 space-y-2.5">
-          {rows.map(({ c, ref }, i) => (
-            <li key={c.id} className="st-bill" data-reveal="left" style={delay(i * 110)}>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{c.label}</p>
-                <p className="truncate text-xs text-muted">
-                  {ref.vendor} {ref.offer} · {formatEuros(ref.cents)} {UNIT_LABEL[ref.unit]}
-                </p>
-              </div>
-              <p className="num shrink-0 font-display text-lg font-bold">
-                {formatEuros(result.lines[i]?.monthlyCents ?? 0)}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <div
-          className="mt-6 flex items-end justify-between border-t border-border-strong pt-5"
-          data-reveal
-          style={delay(700)}
-        >
-          <div>
-            <p className="text-sm text-muted">Total par mois</p>
-            <p className="num font-display text-4xl font-extrabold tracking-[-0.04em] text-danger">
-              {formatEuros(result.monthlyCents)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-sm text-muted">Par an</p>
-            <p className="num font-display text-2xl font-bold tracking-[-0.03em]">{formatEuros(result.yearlyCents)}</p>
-          </div>
-        </div>
-        <p className="mt-4 text-xs leading-relaxed text-muted">
-          Prix publics relevés le {PRICES_CHECKED_LABEL}, hors options, matériel et remises ; chaque logiciel fait aussi
-          des choses qu&apos;ALTAIR ne fait pas.{" "}
-          <Link href="/decouvrir/comparateur" className="font-medium text-accent underline-offset-2 hover:underline">
-            Sources et détail
-          </Link>
-        </p>
-      </div>
-      <div
-        className="ink st-night st-spot flex flex-col justify-between rounded-4xl p-7 shadow-float sm:p-10"
-        data-reveal="right"
-      >
-        <div aria-hidden className="st-aurora" />
-        <div aria-hidden className="st-stars" />
-        <div className="flex items-center gap-3">
-          <AltairMark className="h-11 w-11" title="" />
-          <p className="font-display text-xl font-semibold">ALTAIR</p>
-        </div>
-        <div className="py-10">
-          <p className="font-display text-[clamp(6rem,16vw,11rem)] font-extrabold leading-[0.85] tracking-[-0.06em]">
-            <span className="st-grad">0&nbsp;€</span>
-          </p>
-          <p className="mt-4 font-display text-2xl font-semibold">Par mois. Par an. Pour toujours.</p>
-        </div>
-        <ul className="space-y-2 text-sm text-white/75">
-          {MODULES.slice(0, 4).map((m) => (
-            <li key={m.slug} className="flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: "#fff" }} />
-              {m.name}
-            </li>
-          ))}
-          <li className="pt-3">
-            <Link href="/decouvrir/calculateur" className="st-btn st-btn-white st-btn-sm">
-              Calculer mes économies
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </li>
-        </ul>
       </div>
     </div>
   );

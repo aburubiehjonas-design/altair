@@ -2,9 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APPS, COMING_SOON, FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
-import { CATEGORIES, PRICES_CHECKED, lowestRef, pricedRefs } from "@/lib/site/competitors";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
-import { computeSavings, formatEuros, lineMonthly } from "@/lib/site/savings";
+import { formatEuros } from "@/lib/site/format";
 import { PACKS } from "@/lib/modules/packs";
 
 const walk = (dir: string): string[] =>
@@ -16,38 +15,7 @@ const SITE_FILES = [...walk("src/app/decouvrir"), ...walk("src/components/site")
 const SITE_TEXT = SITE_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
 
 // Site public (v0.310) : règles posées par le porteur le 10/12/2026.
-describe("site public : calculateur d'économies", () => {
-  it("additionne des centimes entiers, selon la base de facturation", () => {
-    expect(lineMonthly({ category: "planning", cents: 6800, unit: "site" }, 3, 40)).toBe(20400);
-    expect(lineMonthly({ category: "pointeuse", cents: 200, unit: "employee" }, 3, 40)).toBe(8000);
-    expect(lineMonthly({ category: "avis", cents: 1200, unit: "account" }, 3, 40)).toBe(1200);
-    const r = computeSavings({
-      restaurants: 1,
-      employees: 10,
-      lines: [
-        { category: "haccp", cents: 1999, unit: "site" },
-        { category: "pointeuse", cents: 200, unit: "employee" },
-      ],
-    });
-    expect(r.monthlyCents).toBe(3999);
-    expect(r.yearlyCents).toBe(47988);
-    expect(r.fiveYearsCents).toBe(239940);
-    expect(r.tenYearsCents).toBe(479880);
-    expect(r.altairCents).toBe(0);
-    expect(Number.isInteger(r.tenYearsCents)).toBe(true);
-  });
-  it("ne compte jamais deux fois le même besoin et borne les saisies", () => {
-    const r = computeSavings({
-      restaurants: -4,
-      employees: Number.NaN,
-      lines: [
-        { category: "haccp", cents: 1999, unit: "site" },
-        { category: "haccp", cents: 5500, unit: "site" },
-      ],
-    });
-    expect(r.lines).toHaveLength(1);
-    expect(r.monthlyCents).toBe(1999);
-  });
+describe("site public : montants", () => {
   it("écrit les montants à la française sans flottant", () => {
     expect(formatEuros(1999)).toBe("19,99\u00a0€");
     expect(formatEuros(249588)).toBe("2\u202f495,88\u00a0€");
@@ -55,26 +23,16 @@ describe("site public : calculateur d'économies", () => {
   });
 });
 
-describe("site public : prix des logiciels du marché", () => {
-  it("chaque prix a une source, des conditions et une date de relevé ; « sur devis » n'est jamais chiffré", () => {
-    expect(PRICES_CHECKED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    for (const c of CATEGORIES) {
-      expect(pricedRefs(c).length).toBeGreaterThan(0);
-      expect(c.covered.length).toBeGreaterThan(20);
-      expect(c.notCovered.length).toBeGreaterThan(10);
-      expect(moduleBySlug(c.moduleSlug)).toBeDefined();
-      for (const r of c.refs) {
-        expect(r.source).toMatch(/^https:\/\//);
-        expect(r.conditions.length).toBeGreaterThan(5);
-        if (r.cents !== null) {
-          expect(Number.isInteger(r.cents)).toBe(true);
-          expect(r.cents).toBeGreaterThan(0);
-        }
-      }
-      // Audit ChatGPT WEB-09 : référence par défaut = prix publié par l'éditeur, quand il y en a un.
-      const own = pricedRefs(c).filter((r) => !r.secondary);
-      expect(lowestRef(c).cents).toBe(Math.min(...(own.length ? own : pricedRefs(c)).map((r) => r.cents)));
-    }
+// Demande du porteur (18/12/2026) : jamais le nom d'un logiciel concurrent sur le site public.
+describe("site public : aucun nom de concurrent", () => {
+  it("ni comparateur, ni calculateur, ni page « alternative à », ni nom d'éditeur concurrent", () => {
+    for (const d of ["comparateur", "calculateur", "alternatives"])
+      expect(existsSync(join("src/app/decouvrir", d)), d).toBe(false);
+    const text =
+      SITE_TEXT + readFileSync("src/lib/site/catalog.ts", "utf8") + readFileSync("src/lib/site/guides.ts", "utf8");
+    expect(text).not.toMatch(
+      /\b(Combo|Skello|Traqfood|Yokitup|BackResto|Snapshift|Agendrix|Planday|Epack|Octopus|Inpulse|Melba|Malou|Lightspeed|Zelty|Popvalet|Kelio|artichaut)\b/i,
+    );
   });
 });
 
@@ -97,9 +55,7 @@ describe("site public : contenu", () => {
         ? "src/app/decouvrir/modules/[slug]"
         : p.includes("/solutions/")
           ? "src/app/decouvrir/solutions/[slug]"
-          : p.includes("/alternatives/")
-            ? "src/app/decouvrir/alternatives/[slug]"
-            : join("src/app", p);
+          : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });

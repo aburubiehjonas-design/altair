@@ -13,7 +13,7 @@ type MenuId = "ecosysteme" | "solutions" | "comparer";
 const MENUS: { id: MenuId; label: string }[] = [
   { id: "ecosysteme", label: "Écosystème" },
   { id: "solutions", label: "Solutions" },
-  { id: "comparer", label: "Comparer" },
+  { id: "comparer", label: "Essayer" },
 ];
 
 /**
@@ -205,9 +205,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
             {open === "solutions" && (
               <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
             )}
-            {open === "comparer" && (
-              <MenuCards items={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />
-            )}
+            {open === "comparer" && <MenuCards items={[PAGES.demonstration]} />}
           </div>
         </div>
       )}
@@ -224,10 +222,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
               ]}
             />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup
-              title="Comparer"
-              links={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]}
-            />
+            <DrawerGroup title="Essayer" links={[PAGES.demonstration]} />
             <DrawerGroup title="En savoir plus" links={[PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">

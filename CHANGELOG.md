@@ -1,10 +1,13 @@
 # Journal des modifications
 
-## [0.605.0] — 18/12/2026 — Conditions d'utilisation : AJM seule, les membres responsables de leurs contenus
+## [0.605.0] — 18/12/2026 — Conditions d'utilisation renforcées, aucun nom de concurrent sur le site
 
 ### Modifié (Jonas, 18/12 : « rien mettre sur moi », « plateforme d'entraide », « me protéger »)
 - **CGU** : ALTAIR présenté comme plateforme d'entraide gratuite fournie telle quelle ; contrat avec AJM seule (dirigeants et équipe non parties) ; réservé aux professionnels ; statut d'hébergeur (LCEN art. 6) pour les fichiers et contenus des membres, retrait sur signalement ; garantie du client contre les réclamations de tiers ; services tiers hors responsabilité ; aucun engagement de disponibilité ; arrêt du service possible à tout moment ; aucun conseil juridique, comptable, social ou sanitaire, calculs et IA indicatifs ; sécurité des appareils et copies des données à la charge du client ; licence d’utilisation gratuite et révocable ; aucun lien de travail, mandat ni partenariat ; responsabilité plafonnée à 100 € par client (attaques informatiques et force majeure exclues), réclamation écrite puis action sous un an, sauf faute lourde ou intentionnelle et cas interdits par la loi ; clauses indépendantes.
 - **Mentions légales** : « Le logo, les textes et le logiciel ALTAIR appartiennent à l'éditeur » (le nom n'est plus revendiqué : marques ALTAIR antérieures pour des logiciels, recherche TMview du 18/12).
+
+### Retiré (Jonas, 18/12 : « jamais leurs noms aux sociétés »)
+- Site public : pages « Alternative gratuite à … » (5 pages), comparateur de prix, calculateur d'économies, bloc « Pourquoi continuer à payer autant de logiciels ? » de l'accueil et bloc « logiciels comparables » des pages modules. Fichiers `competitors.ts`, `alternatives.ts`, `savings.ts` supprimés (`formatEuros` déplacé dans `src/lib/site/format.ts`). Anciennes adresses redirigées (301) vers `/decouvrir`. Menu « Comparer » renommé « Essayer ». Un test interdit les noms d'éditeurs concurrents dans le site public.
 - Aucune migration. `LEGAL_VERSION` inchangé ici (passé au 18/12 par la v0.585).
 
 ## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison

@@ -25,6 +25,7 @@ export const RELEASES = [
         text: "Les conditions d'utilisation précisent qu'ALTAIR est un outil d'entraide gratuit et que chaque restaurant reste responsable de ce qu'il dépose et envoie.",
         href: "/cgu",
       },
+      { text: "Le site public ne cite plus aucun autre logiciel : il présente seulement ALTAIR." },
     ],
   },
   {

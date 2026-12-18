@@ -6,7 +6,6 @@
  * figurent dans `COMING_SOON` avec la mention « Bientôt » (décision du 10/12/2026) et ne sont jamais comptés dans une
  * économie. Aucun témoignage, aucune statistique d'usage, aucun nom de client.
  */
-import type { CategoryId } from "./competitors";
 import { storesSentence } from "@/lib/site/stores";
 
 export type ModuleSlug = "haccp" | "rh-planning" | "achats" | "marketing" | "multi-etablissements";
@@ -35,7 +34,6 @@ export interface SiteModule {
   /** Situations de terrain (v0.320). Chaque phrase décrit une fonction vérifiée dans l'application. */
   moments?: { title: string; text: string }[];
   benefits: string[];
-  replaces: CategoryId[];
   apps?: string[];
 }
 
@@ -147,7 +145,6 @@ export const MODULES: SiteModule[] = [
       "Une tablette qui s'ouvre directement sur l'HACCP",
       "Un historique complet, consultable à tout moment",
     ],
-    replaces: ["haccp"],
     apps: ["HACCP"],
   },
   {
@@ -228,7 +225,6 @@ export const MODULES: SiteModule[] = [
       "Des heures pointées, pas déclarées",
       "Un export propre pour la paie",
     ],
-    replaces: ["planning", "pointeuse"],
     apps: ["Planning", "Pointeuse", "Mon planning"],
   },
   {
@@ -303,7 +299,6 @@ export const MODULES: SiteModule[] = [
       "Des litiges fournisseurs documentés",
       "Un coût matière fondé sur vos vrais prix",
     ],
-    replaces: ["achats"],
     apps: ["Achats"],
   },
   {
@@ -354,7 +349,6 @@ export const MODULES: SiteModule[] = [
       { who: "Chaque lundi", text: "Le manager répond aux avis de la semaine depuis un seul écran." },
     ],
     benefits: ["Aucun avis oublié", "Une fiche Google à jour", "Des fichiers jamais perdus"],
-    replaces: ["avis"],
   },
   {
     slug: "multi-etablissements",
@@ -427,7 +421,6 @@ export const MODULES: SiteModule[] = [
       "Des droits ajustés à chaque fonction",
       "Une trace de chaque modification",
     ],
-    replaces: [],
   },
 ];
 
@@ -712,10 +705,6 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "Puis-je gérer plusieurs restaurants ?",
     a: "Oui. Un même compte réunit plusieurs sociétés et établissements, avec des rôles par module et par établissement. La vue financière consolidée d'un groupe fait partie des modules « Bientôt ».",
-  },
-  {
-    q: "Les prix des autres logiciels affichés ici sont-ils exacts ?",
-    a: "Ce sont des prix publics, relevés à la date indiquée, avec leur source. Un éditeur qui ne publie pas ses prix est écrit « sur devis » et n'est compté dans aucun calcul. Vous pouvez aussi saisir vos propres montants dans le calculateur.",
   },
   {
     q: "Qui est derrière ALTAIR ?",
