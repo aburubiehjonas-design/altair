@@ -24,7 +24,9 @@ export const RELEASES = [
       {
         text: "Dans les applis, une fiche de paie, un PDF ou un export s'ouvre dans le navigateur du téléphone, prêt à être enregistré ou partagé.",
       },
-      { text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique." },
+      {
+        text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique.",
+      },
     ],
     fixes: [
       "POINTEUSE : plus de cloche ni de menu qui menaient à une page refusée pour un salarié « planning seul ».",
