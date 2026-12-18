@@ -3,15 +3,15 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
 import { LoyaltyError } from "@/lib/services/marketing/loyalty";
-import { publicSignup } from "@/lib/services/marketing/loyalty-cards";
+import { EXISTING_CUSTOMER_MESSAGE, publicSignup } from "@/lib/services/marketing/loyalty-cards";
 
-export type SignupState = { message: string | null };
+export type SignupState = { message: string | null; done?: boolean };
 
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
   const s = (k: string) => String(f.get(k) ?? "");
-  let card: string;
+  let card: string | null;
   try {
-    card = await publicSignup(
+    ({ card } = await publicSignup(
       s("code"),
       {
         firstName: s("firstName"),
@@ -22,12 +22,13 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
         website: s("website"),
       },
       await requestMeta(),
-    );
+    ));
   } catch (e) {
     if (e instanceof ZodError) return { message: [...new Set(e.issues.map((i) => i.message))].join(" · ") };
     if (e instanceof LoyaltyError) return { message: e.message };
     console.error("[carte de fidélité]", e);
     return { message: "Erreur technique : réessayez dans un instant." };
   }
+  if (!card) return { message: EXISTING_CUSTOMER_MESSAGE, done: true };
   redirect(`/carte/${card}?nouvelle=1`);
 }

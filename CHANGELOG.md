@@ -8,6 +8,11 @@
 - **Console invisible des autres comptes (AA-11)** : le titre d'onglet des pages `/plateforme` (`platformMetadata`) n'est donné qu'au super-administrateur ; un autre compte lit « Page introuvable », comme le contenu. Le code de réponse reste 200 comme partout sur le site (S-14, rendu en flux de Next.js).
 - Pas de migration.
 
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
 ## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
 
 ### Ajouté (liste de Jonas du 18/12, lot C)
