@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.564.0] — 18/12/2026 — Audit ChatGPT : la deuxième vague de corrections
+
+### Corrigé (points restés ouverts après la v0.563)
+- **RGPD (JUR-11)** : délai légal d'un mois calculé pour chaque demande (art. 12.3), colonne « Délai légal » et badge « Dépassé ». **JUR-09** : allergies d'un client enregistrées seulement avec son accord explicite (case à cocher, tracée).
+- **Planning et paie (PEO-02, PEO-09, PEO-10, PEO-16, PEO-20, PEO-21, JUR-04)** : « Valider tel que prévu » n'écrase plus les journées déjà pointées ; journée en partie validée marquée comme telle ; repos hebdomadaire de 35 h d'affilée contrôlé ; colonne « Repos équivalent à créditer » dans l'export de paie ; banque d'heures répartie entre établissements sans double compte ; note légale sur la bande d'heures ; planning automatique appliqué sous verrou (deux clics simultanés ne doublent rien).
+- **Salariés (PEO-14)** : Mon planning › Moi : « Demander une correction » de sa fiche, transmise aux responsables.
+- **HACCP (OPS-05)** : une formation hygiène déclarée sans attestation est signalée « attestation à joindre ».
+- **Achats (OPS-14, OPS-21)** : un avis de paiement fournisseur ne s'appuie que sur un virement dont le libellé cite le numéro de facture ; import d'un paquet fournisseurs : fournisseur reconnu d'abord par son SIRET.
+- **Assistant (IA-02, IA-03)** : budget réservé avant chaque question (plus de dépassement par questions simultanées) ; le stock donné est marqué « théorique ».
+- **Sécurité (SEC-08, SEC-10, SEC-11, SEC-12, SEC-14)** : un téléphone passé à une autre société quitte l'ancienne ; garde base de données plus stricte (politique modifiée, fonction changée, contrôle refait après un échec) ; images déployées par leur empreinte exacte ; un nouveau choix de page Facebook ne coupe plus la page en service (choix réservé à la personne, valable une heure) ; sauvegardes signées (HMAC) et vérifiées avant déchiffrement.
+- **Site (WEB-04, WEB-09)** : comparateur et calculatrice : prix de référence du concurrent principal, HT/TTC précisé.
+- **Accueil (TECH-02)** : au-delà de 6 établissements, « 6 établissements sur N lus ici ».
+- Aucune migration. K-583.
+
 ## [0.563.0] — 18/12/2026 — Audit ChatGPT (82 constats) : les vrais corrigés
 
 ### Corrigé (second audit externe de la v0.545, 82 constats vérifiés un par un sur la v0.562)

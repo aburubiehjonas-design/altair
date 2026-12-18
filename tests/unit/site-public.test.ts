@@ -71,7 +71,9 @@ describe("site public : prix des logiciels du marché", () => {
           expect(r.cents).toBeGreaterThan(0);
         }
       }
-      expect(lowestRef(c).cents).toBe(Math.min(...pricedRefs(c).map((r) => r.cents)));
+      // Audit ChatGPT WEB-09 : référence par défaut = prix publié par l'éditeur, quand il y en a un.
+      const own = pricedRefs(c).filter((r) => !r.secondary);
+      expect(lowestRef(c).cents).toBe(Math.min(...(own.length ? own : pricedRefs(c)).map((r) => r.cents)));
     }
   });
 });

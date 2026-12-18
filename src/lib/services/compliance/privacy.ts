@@ -1,7 +1,7 @@
 /**
  * Données personnelles (RGPD) — lot 12, v0.87 (ADR-097).
  * - Registre des demandes (accès, rectification, effacement, opposition) : dates saisies, statut, qui a traité. ALTAIR ne calcule
- *   aucun délai légal de réponse (K-132) : la « date visée » est celle que le restaurateur se fixe, facultative.
+ *   Délai légal d'un mois (art. 12.3) affiché à côté (JUR-11, v0.564) ; sans date visée saisie, il devient la date visée.
  * - Export individuel (ZIP de JSON/CSV et des fichiers) d'un salarié ou d'un client, limité à SES données dans l'organisation ;
  *   les données de tiers sont exclues (contenu avant/après du journal d'audit).
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
@@ -22,6 +22,7 @@ import {
   REQUEST_TYPES,
   SUBJECT_KINDS,
   TEMPLATES,
+  privacyLegalDeadline,
   requestStatusLabel,
   requestTypeLabel,
   type TemplateFacts,
@@ -195,7 +196,7 @@ export async function createPrivacyRequest(
         requestType: v.requestType,
         channel: v.channel,
         receivedOn: v.receivedOn,
-        targetOn: v.targetOn,
+        targetOn: v.targetOn ?? privacyLegalDeadline(v.receivedOn),
         createdBy: ctx.userId,
       })
       .returning({ id: P.id });

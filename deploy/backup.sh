@@ -48,13 +48,17 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
     local key; key=$(openssl rand -hex 32)
     printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey backup-public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$WORK/$2.key.enc"
     openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass "pass:$key" -in "$1" -out "$WORK/$2.enc"
+    # Audit ChatGPT SEC-14 (v0.566) : chiffré puis authentifié (HMAC-SHA256 avec une clé tirée de la même clé secrète,
+    # connue seulement de qui a la clé privée) ; vérifié AVANT tout déchiffrement par backup-decrypt.sh.
+    openssl dgst -sha256 -hmac "altair-mac:$key" -r "$WORK/$2.enc" | awk '{print $1}' > "$WORK/$2.mac"
     unset key
   }
   encrypt "$FILE" "base.dump"
   encrypt .env "env"
-  sha256sum "$FILE" | awk '{print $1"  base.dump"}' > "$WORK/SHA256SUMS"
+  { sha256sum "$FILE" | awk '{print $1"  base.dump"}'; sha256sum .env | awk '{print $1"  env"}'; } > "$WORK/SHA256SUMS"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$WORK/CREATED_AT"
   ARCHIVE="altair-$STAMP-$LABEL.tar"
-  tar -C "$WORK" -cf "backups/$ARCHIVE" base.dump.enc base.dump.key.enc env.enc env.key.enc SHA256SUMS
+  tar -C "$WORK" -cf "backups/$ARCHIVE" base.dump.enc base.dump.key.enc base.dump.mac env.enc env.key.enc env.mac SHA256SUMS CREATED_AT
   chmod 600 "backups/$ARCHIVE"
   BUCKET=$(env_get BACKUP_REMOTE_BUCKET)
   [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._/-]{1,200}$ ]] || fail "BACKUP_REMOTE_BUCKET invalide"

@@ -150,3 +150,17 @@ describe("disponibilités déclarées", () => {
     expect(run([s("2026-12-14", "11:00", "15:00")], {})).toHaveLength(0);
   });
 });
+
+describe("repos hebdomadaire continu (audit ChatGPT JUR-04)", () => {
+  const W = weekDates(MON);
+  const continuous = (shifts: ReturnType<typeof sh>[]) =>
+    msgs(checkEmployeeWeek("e", "Salle", MON, shifts, [])).filter((m) => m.startsWith("Plus long repos"));
+  it("deux jours libres séparés ne donnent pas 35 h d'affilée", () => {
+    const shifts = [0, 2, 4, 5, 6].map((i) => sh(W[i]!, i === 0 ? "10:00" : "08:00", "23:00", 30));
+    expect(continuous(shifts)).toHaveLength(1);
+  });
+  it("du samedi soir au lundi matin : 35 h, pas d'alerte", () => {
+    const shifts = [0, 1, 2, 3, 4, 5].map((i) => sh(W[i]!, "10:00", "23:00", 60));
+    expect(continuous(shifts)).toHaveLength(0);
+  });
+});

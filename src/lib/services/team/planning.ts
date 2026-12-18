@@ -1405,7 +1405,10 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
   });
 }
 
-/** Valide « tel que prévu » tous les shifts affectés et non validés d'une journée passée. */
+/**
+ * Valide « tel que prévu » les shifts affectés et non validés d'une journée passée, sauf ceux des salariés qui ont pointé
+ * ce jour-là (ils passent par l'émargement, avec leurs heures pointées).
+ */
 export async function validateDay(
   ctx: AccessContext,
   establishmentId: string,
@@ -1439,6 +1442,10 @@ export async function validateDay(
           eq(schema.shifts.date, d),
           sql`${schema.shifts.employeeId} is not null`,
           sql`${schema.shifts.validatedAt} is null`,
+          // Audit ChatGPT PEO-02 (v0.565) : un salarié qui a pointé ce jour-là se valide depuis l'émargement, avec ses
+          // heures pointées (écart et motif), jamais « tel que prévu ».
+          sql`not exists (select 1 from ${schema.clockEvents} ce where ce.organization_id = ${schema.shifts.organizationId}
+            and ce.employee_id = ${schema.shifts.employeeId} and ce.day = ${schema.shifts.date})`,
         ),
       )
       .returning({ id: schema.shifts.id });

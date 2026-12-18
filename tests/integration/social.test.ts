@@ -713,12 +713,22 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       back: "/instagram/connexion",
       linked: null,
     });
-    const st = await getMetaStatus(A.ctx, est);
+    const st = await getMetaStatus(A.ctx, est, undefined, NOW);
     expect(st.state).toBe("choose");
     expect(st.choices.map((c) => c.name)).toEqual(["Brasserie", "Bistrot"]);
-    await expect(chooseMetaPage(A.ctx, est, "999")).rejects.toThrow();
-    await chooseMetaPage(A.ctx, est, "222");
-    expect(await getMetaStatus(A.ctx, est)).toMatchObject({ state: "connected", pageName: "Bistrot" });
+    // SEC-12 : la page déjà reliée reste en service pendant le choix.
+    const kept = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.establishmentId, est));
+    expect(kept.find((r) => r.provider === "meta")?.status).toBe("connected");
+    // Choix réservé à la personne qui a ouvert la fenêtre, et valable une heure.
+    await expect(chooseMetaPage(A.ctx, est, "222", undefined, new Date(NOW.getTime() + 61 * 60_000))).rejects.toThrow(
+      /expiré/,
+    );
+    await expect(chooseMetaPage(A.ctx, est, "999", undefined, NOW)).rejects.toThrow();
+    await chooseMetaPage(A.ctx, est, "222", undefined, NOW);
+    expect(await getMetaStatus(A.ctx, est, undefined, NOW)).toMatchObject({ state: "connected", pageName: "Bistrot" });
     // Retour à la page de test (transport fictif) pour la suite.
     const again = await beginMetaConnect(A.ctx, est, null, undefined, NOW);
     await finishMetaConnect(

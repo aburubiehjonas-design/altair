@@ -221,8 +221,23 @@ const lab = (list: readonly { code: string; label: string }[]) => (c: string) =>
   list.find((x) => x.code === c)?.label ?? c;
 export const requestTypeLabel = lab(REQUEST_TYPES);
 export const requestStatusLabel = lab(REQUEST_STATUSES);
+
+/**
+ * Délai légal de réponse (RGPD art. 12.3) : un mois à compter de la réception, prolongeable de deux mois (complexité ou
+ * nombre de demandes) si la personne est prévenue dans le premier mois. Audit ChatGPT JUR-11 (v0.564).
+ * Même jour du mois suivant ; s'il n'existe pas (31 janvier), dernier jour du mois suivant.
+ */
+export function privacyLegalDeadline(receivedOn: string, months = 1): string {
+  const [y, m, d] = receivedOn.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const t = m - 1 + months;
+  const ty = y + Math.floor(t / 12),
+    tm = (t % 12) + 1;
+  const last = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  return `${ty}-${String(tm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+export const PRIVACY_OPEN_STATUSES: readonly string[] = ["recue", "en_cours"];
 export const requestChannelLabel = lab(REQUEST_CHANNELS);
 export const subjectKindLabel = lab(SUBJECT_KINDS);
 /** Texte neutre affiché à la place de tout compte à rebours (aucun délai légal n'est calculé, K-132). */
 export const NO_DELAY_NOTE =
-  "Le délai de réponse applicable est à confirmer avec un professionnel : ALTAIR ne le calcule pas. La « date visée » est celle que vous vous fixez.";
+  "Délai légal de réponse : un mois après la réception (RGPD, article 12.3), prolongeable de deux mois pour une demande complexe ou des demandes nombreuses, en prévenant la personne dans le premier mois. ALTAIR le calcule et signale les demandes en retard.";

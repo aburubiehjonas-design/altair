@@ -3,6 +3,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import * as schema from "@/lib/db/schema";
 import {
   NO_DELAY_NOTE,
+  privacyLegalDeadline,
   TEMPLATES,
   TEMPLATE_BANNER,
   TREATMENTS,
@@ -38,9 +39,15 @@ describe("modèles RGPD (v0.87)", () => {
       processingRegisterTemplate(facts),
       privacyNoticeTemplate(facts, "client"),
       privacyNoticeTemplate(facts, "salarie"),
-      NO_DELAY_NOTE,
     ])
       expect(text).not.toMatch(re);
+  });
+  it("délai légal RGPD (art. 12.3, audit ChatGPT JUR-11) : un mois, fin de mois prise en compte", () => {
+    expect(NO_DELAY_NOTE).toContain("article 12.3");
+    expect(privacyLegalDeadline("2026-12-18")).toBe("2027-01-18");
+    expect(privacyLegalDeadline("2027-01-31")).toBe("2027-02-28");
+    expect(privacyLegalDeadline("2028-01-31")).toBe("2028-02-29");
+    expect(privacyLegalDeadline("2027-01-31", 3)).toBe("2027-04-30");
   });
   it("base légale et durée de conservation laissées à compléter", () => {
     const reg = processingRegisterTemplate(facts);

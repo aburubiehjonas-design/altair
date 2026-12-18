@@ -117,6 +117,8 @@ export type PersonnelStatus = {
   /** Formations sans attestation (photo ou PDF) : à ajouter avant un contrôle. */
   withoutProof: number;
   signed: number;
+  /** Formés dont l'attestation est jointe (audit ChatGPT OPS-05, v0.564). */
+  proven: number;
   toSign: { employeeId: string; name: string; resign: boolean }[];
   /** Feu de l'établissement : rouge s'il n'y a aucune personne formée, orange s'il reste quelque chose à faire. */
   tone: "success" | "warning" | "danger";
@@ -152,6 +154,7 @@ export function personnelStatus(
     missingTraining: rows.length === 0 || missingTraining,
     renewals,
     withoutProof,
+    proven: trainedRows.length - withoutProof,
     signed: rows.length - toSign.length,
     toSign,
     tone,

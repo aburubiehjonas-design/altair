@@ -60,7 +60,7 @@ export function StackCompare() {
       <div className="rounded-4xl border border-border bg-surface-2/60 p-5 sm:p-8">
         <p className="font-display text-lg font-bold">Des abonnements séparés</p>
         <p className="mt-1 text-sm text-muted">
-          Prix public le plus bas relevé pour chaque besoin, pour un établissement de {employees} salariés.
+          Prix le plus bas publié par l&apos;éditeur pour chaque besoin, pour un établissement de {employees} salariés.
         </p>
         <ul className="mt-6 space-y-2.5">
           {rows.map(({ c, ref }, i) => (

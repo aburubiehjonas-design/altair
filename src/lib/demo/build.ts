@@ -496,6 +496,7 @@ export async function populateDemoOrganization(
     phone: "0600000091",
     vip: true,
     allergies: "Fruits à coque",
+    allergyConsent: true,
     preferences: "Table près de la fenêtre",
   });
   await setConsent(ctx, lefevre.reservation.customerId!, { email: false, sms: true, source: "oral" });

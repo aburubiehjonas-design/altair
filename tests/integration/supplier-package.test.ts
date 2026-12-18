@@ -251,4 +251,21 @@ describe("Exporter ses fournisseurs vers un autre établissement", () => {
       }),
     ).rejects.toThrow();
   });
+
+  it("reconnaît un fournisseur renommé par son SIRET : aucun doublon", async () => {
+    const D = await makeTenant("ParSiret");
+    const pkg = readSupplierPackage((await exportSupplierPackage(A.ctx)).bytes);
+    const cave = pkg.data.suppliers.find((s) => s.name === "Cave Exemple")!;
+    cave.siret = "12345678901234";
+    await createSupplier(D.ctx, { name: "Cave Exemple SARL (nom local)", siret: "12345678901234" });
+    const p = await previewSupplierPackage(D.ctx, pkg, []);
+    expect(p.suppliers.find((s) => s.key === cave.key)!.existingId).not.toBeNull();
+    const r = await importSupplierPackage(D.ctx, pkg, {
+      withMercuriale: false,
+      establishmentId: null,
+      customerRefs: {},
+      fileName: "x.zip",
+    });
+    expect(r.suppliersCreated).toBe(1);
+  });
 });

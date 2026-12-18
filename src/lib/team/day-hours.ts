@@ -39,6 +39,11 @@ export interface DayHours {
   pendingClock: number;
   /** Minutes planifiées non comptées parce que la semaine n'est pas publiée. */
   draftMinutes: number;
+  /**
+   * Journée en partie validée (un service validé, l'autre non) : le total n'est pas « rapproché » ; à finir de valider
+   * (audit ChatGPT PEO-10, v0.565).
+   */
+  partial: boolean;
 }
 
 export function chooseDayMinutes(
@@ -48,17 +53,25 @@ export function chooseDayMinutes(
 ): DayHours {
   const planned = shifts.reduce((t, s) => t + plannedMinutes(s), 0);
   const pendingClock = events.filter((e) => e.status === "a_valider").length;
-  const out: DayHours = { minutes: 0, method: null, plannedMin: planned, pendingClock, draftMinutes: 0 };
-  if (shifts.length && shifts.every((s) => s.validatedAt)) {
+  const validated = shifts.filter((s) => s.validatedAt);
+  const partial = validated.length > 0 && validated.length < shifts.length;
+  const out: DayHours = { minutes: 0, method: null, plannedMin: planned, pendingClock, draftMinutes: 0, partial };
+  if (shifts.length && validated.length === shifts.length) {
     out.minutes = shifts.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
     out.method = "validated";
     return out;
   }
+  // Les pointages couvrent toute la journée (tous les services) : ils passent avant un mélange validé + prévu.
   const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
   const clocked = ok.length ? workedMinutes(buildSessions(ok).sessions) : null;
   if (clocked !== null && clocked > 0) return { ...out, minutes: clocked, method: "clock" };
   if (planned > 0) {
-    if (opts.plannedFallback === "any" || opts.published) return { ...out, minutes: planned, method: "planning" };
+    if (opts.plannedFallback === "any" || opts.published) {
+      // Sans pointage : les services déjà validés gardent leurs heures réelles, les autres leurs heures prévues.
+      const rest = shifts.filter((s) => !s.validatedAt).reduce((t, s) => t + plannedMinutes(s), 0);
+      const real = validated.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
+      return { ...out, minutes: real + rest, method: "planning" };
+    }
     out.draftMinutes = planned;
   }
   return out;

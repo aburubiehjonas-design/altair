@@ -17,7 +17,7 @@ import {
   type PermissionSubject,
 } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { EXPENSE_CATEGORIES, Money, toDecimal, type D } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, Money, toDecimal } from "@/lib/finance";
 import { AI_MODEL, AiProviderError, checkKey, complete, costUsd, type AiParam, type AiTool } from "@/lib/ai/provider";
 import { periodLabel } from "@/lib/reports/period";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
@@ -45,6 +45,13 @@ export const AI_PROVIDER = "anthropic";
 /** Questions par personne et par jour (garde-fou contre une boucle ou un usage abusif). */
 export const DAILY_QUESTIONS = 60;
 const MAX_STEPS = 6;
+/**
+ * Audit ChatGPT IA-02 (v0.566) : budget réservé par question AVANT les appels (0,50 $ au plus, ou ce qui reste du
+ * plafond), pour que deux questions simultanées ne dépassent pas le plafond ; chaque appel suivant s'arrête au-delà.
+ * Un seul processus serveur : la réserve en mémoire suffit (même choix que les lectures Pennylane).
+ */
+const QUESTION_RESERVE_USD = "0.50";
+const IN_FLIGHT = new Map<string, D>();
 const HISTORY = 12;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -443,7 +450,7 @@ export async function runTool(
       case "stocks": {
         if (sel === "all" || !isUuid(sel)) return err("Indiquez un établissement précis.");
         if (input.filtre !== "bas" && input.filtre !== "tous") return err("Filtre invalide : « bas » ou « tous ».");
-        const rows = await stockLevels(ctx, sel, { asOf: today }, dbx);
+        const rows = await stockLevels(ctx, sel, { asOf: today, theoretical: true }, dbx);
         const low = (r: StockRow) => r.status === "rupture" || r.status === "sous_minimum";
         const shown = input.filtre === "bas" ? rows.filter(low) : rows;
         const valued = rows.filter((r) => r.value !== null);
@@ -472,9 +479,17 @@ export async function runTool(
             valeur_ht: r.value ? r.value.toFixed() : MISSING,
             dernier_inventaire: r.baseline?.date ?? null,
             dernier_mouvement: r.lastMovement,
+            // Audit ChatGPT IA-03 (v0.564) : le stock théorique (ventes × fiches déduites) à côté, comme sur la page Stocks.
+            base_du_stock: r.levelSource === "theorique" ? "théorique (ventes déduites)" : "compté (achats − pertes)",
+            stock_theorique:
+              r.theoretical && r.theoretical.quantity !== null && r.theoretical.consumed !== null
+                ? r.theoretical.covered
+                  ? qty(r.theoretical.quantity)
+                  : "Incomplet : des ventes n'ont pas de fiche technique"
+                : MISSING,
           })),
           avertissement:
-            "Stock estimé, pas constaté : dernier inventaire validé + achats et réceptions − pertes saisies. Les ventes ne sont pas encore déduites (K-025) : entre deux inventaires, le stock réel est en général plus bas. Seul un inventaire donne une quantité réelle.",
+            "Stock estimé, pas constaté. « stock_estime » suit le réglage du restaurant (compté : dernier inventaire + achats − pertes ; ou théorique). « stock_theorique » déduit en plus les ventes × fiches techniques depuis le dernier inventaire, quand les ventes sont importées et reliées aux fiches. Seul un inventaire donne une quantité réelle.",
         });
       }
       case "planning_semaine": {
@@ -823,9 +838,13 @@ export async function ask(
       "Assistant non activé : la direction doit ajouter une clé Anthropic dans les réglages de l'assistant.",
     );
   const cap = toDecimal(((c.publicConfig ?? {}) as Partial<AiConfig>).monthlyCapUsd ?? "20");
-  if (toDecimal(await monthSpend(ctx.organizationId, now, dbx)).gte(cap))
+  const inFlight = IN_FLIGHT.get(ctx.organizationId) ?? toDecimal("0");
+  const left = cap.sub(toDecimal(await monthSpend(ctx.organizationId, now, dbx))).sub(inFlight);
+  if (left.lte(0))
     throw new AssistantError(
-      `Plafond mensuel atteint (${cap.toFixed(2)} $) : la direction peut le relever dans les réglages.`,
+      inFlight.gt(0)
+        ? "Plafond mensuel presque atteint : une autre question est en cours, réessayez dans un instant."
+        : `Plafond mensuel atteint (${cap.toFixed(2)} $) : la direction peut le relever dans les réglages.`,
     );
   const m = schema.aiMessages,
     cv = schema.aiConversations;
@@ -867,12 +886,18 @@ export async function ask(
     { role: "user", content: question },
   ];
   const used: { name: string; input: unknown }[] = [];
+  const reserve = D.min(toDecimal(QUESTION_RESERVE_USD), left);
+  IN_FLIGHT.set(ctx.organizationId, inFlight.add(reserve));
   let cost = toDecimal("0"),
     inTok = 0,
     outTok = 0,
     answer = "";
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
+      if (step > 0 && cost.gte(reserve)) {
+        answer = "Réponse arrêtée : le budget de cette question est atteint. Posez une question plus précise.";
+        break;
+      }
       const r = await complete(open(c.secretEnc), { system, tools, messages });
       cost = cost.add(costUsd(r.usage));
       inTok += r.usage.input_tokens;
@@ -914,6 +939,10 @@ export async function ask(
         .update(schema.integrationConnections)
         .set({ status: "error", lastError: e.message })
         .where(eq(schema.integrationConnections.id, c.id));
+  } finally {
+    const rest = (IN_FLIGHT.get(ctx.organizationId) ?? reserve).sub(reserve);
+    if (rest.gt(0)) IN_FLIGHT.set(ctx.organizationId, rest);
+    else IN_FLIGHT.delete(ctx.organizationId);
   }
   await dbx.insert(m).values({
     organizationId: ctx.organizationId,

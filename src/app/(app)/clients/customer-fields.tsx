@@ -101,6 +101,14 @@ export function CustomerFields({ c, knownTags = [] }: { c?: C; knownTags?: strin
           placeholder="Ex. arachide, sans gluten"
           className={area}
         />
+        {/* Audit ChatGPT JUR-09 : donnée de santé, accord explicite à chaque ajout ou changement. */}
+        <label className="mt-2 flex items-start gap-2 text-xs text-muted">
+          <input type="checkbox" name="allergyConsent" value="1" className="mt-0.5 h-4 w-4" />
+          <span>
+            Le client accepte que ses allergies soient notées sur sa fiche (donnée de santé : accord explicite, demandé
+            à chaque ajout ou changement). Il peut demander à tout moment qu&apos;elles soient effacées.
+          </span>
+        </label>
       </div>
       <div className="sm:col-span-2">
         <Label htmlFor="c-pref">Préférences</Label>

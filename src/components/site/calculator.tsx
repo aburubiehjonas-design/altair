@@ -111,6 +111,8 @@ export function SavingsCalculator() {
                           {refs.map((r) => (
                             <option key={r.id} value={r.id}>
                               {r.vendor} {r.offer} · {formatEuros(r.cents)} {UNIT_LABEL[r.unit]}
+                              {r.tax === "HT" ? " HT" : ", taxes non précisées"}
+                              {r.secondary ? " (relevé par un comparateur, non confirmé par l'éditeur)" : ""}
                             </option>
                           ))}
                           <option value={CUSTOM}>Mon propre montant</option>
@@ -206,8 +208,10 @@ export function SavingsCalculator() {
         </div>
         <p className="mt-5 text-xs leading-relaxed text-white/50">
           Estimation à partir de prix publics relevés le {PRICES_CHECKED_LABEL} ou de vos propres montants, hors
-          options, hors matériel et hors remises. ALTAIR couvre les fonctions décrites pour chaque module, pas la
-          totalité de chaque logiciel cité.
+          options, hors matériel et hors remises. Somme indicative : elle additionne des prix HT et des prix dont les
+          taxes ne sont pas précisées, et certaines offres demandent un forfait ou un engagement (conditions sous chaque
+          prix) ; si un seul logiciel couvre plusieurs besoins, gardez son prix une fois avec « Mon propre montant ».
+          ALTAIR couvre les fonctions décrites pour chaque module, pas la totalité de chaque logiciel cité.
         </p>
       </div>
     </div>
