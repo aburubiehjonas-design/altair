@@ -26,7 +26,9 @@ export const RELEASES = [
         href: "/instagram/profil",
       },
     ],
-    fixes: ["La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide."],
+    fixes: [
+      "La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide.",
+    ],
   },
   {
     version: "0.569.0",

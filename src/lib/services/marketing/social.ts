@@ -665,7 +665,14 @@ async function activeConnection(
       .set({
         lastSyncAt: new Date(),
         ...(found?.igUserId
-          ? { publicConfig: { ...cfg, pageName: found.pageName, igUserId: found.igUserId, igUsername: found.igUsername } }
+          ? {
+              publicConfig: {
+                ...cfg,
+                pageName: found.pageName,
+                igUserId: found.igUserId,
+                igUsername: found.igUsername,
+              },
+            }
           : {}),
       })
       .where(eq(IC.id, c.id));
