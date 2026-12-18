@@ -270,6 +270,28 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     docsUrl: "https://developers.facebook.com/docs/instagram-platform/content-publishing",
   },
   {
+    provider: "wallet",
+    family: "autres",
+    accessRequired: true,
+    name: "Apple Wallet et Google Wallet (cartes de fidélité)",
+    category: "Communication",
+    priority: 3,
+    phase: 8,
+    officialApi:
+      "Apple Wallet : fichier .pkpass (pass.json storeCard, images, manifest.json SHA-1, signature PKCS #7 détachée avec le certificat Pass Type ID et le certificat intermédiaire Apple WWDR). Google Wallet : lien https://pay.google.com/gp/v/save/{JWT} (typ savetowallet, loyaltyClasses et loyaltyObjects, signé RS256 par le compte de service de l'émetteur) ; mise à jour par PATCH walletobjects/v1/loyaltyObject/{id} (portée wallet_object.issuer).",
+    verification: "documented_unverified",
+    verificationNote:
+      "v0.571 : cartes de fidélité ALTAIR ajoutables aux Wallet. Coût vérifié le 18/12/2026 : 0 € de plus (compte Apple Developer d'AJM déjà payé ; compte émetteur Google Wallet gratuit, publication après accord de Google). Identifiants à créer par le porteur (Pass Type ID + certificat ; émetteur + compte de service), rangés dans les secrets GitHub. Aucun appel réel : à dater à la première carte. Les cartes Apple ne se mettent pas encore à jour toutes seules (service web + APNs à faire, K-590).",
+    source:
+      "developer.apple.com/wallet/get-started et documentation Wallet Passes ; developers.google.com/wallet/retail/loyalty-cards (getting-started/issuer-onboarding, use-cases/jwt), relus le 18/12/2026.",
+    checkedOn: "2026-12-18",
+    auth: "Certificat Apple Pass Type ID (.p12) ; compte de service Google Cloud autorisé sur l'émetteur Google Wallet",
+    dataScope: "Prénom du client, établissement, tampons, récompense, numéro et QR de la carte. Aucune autre donnée.",
+    fallback: "Carte sur la page web du client (QR à montrer), ajoutable à l'écran d'accueil",
+    fallbackHref: "/clients/fidelite",
+    docsUrl: "https://developers.google.com/wallet/retail/loyalty-cards/use-cases/jwt",
+  },
+  {
     provider: "notifications_apps",
     family: "autres",
     accessRequired: true,

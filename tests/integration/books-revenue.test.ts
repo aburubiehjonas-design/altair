@@ -1,5 +1,5 @@
 /**
- * Chiffre d'affaires du comptable (v0.579, audit Finance du 18/12) : dans une vue de plusieurs établissements, celui qui
+ * Chiffre d'affaires du comptable (v0.572.1, audit Finance du 18/12) : dans une vue de plusieurs établissements, celui qui
  * n'a aucune vente de caisse prend le CA des comptes 70 lu dans Pennylane, et s'ajoute à la caisse des autres.
  * Données fictives uniquement.
  */
