@@ -11,6 +11,19 @@
 - **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
 - **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
 - Aucune migration. K-591, ADR-324.
+
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
 ## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
 
 ### Ajouté (liste de Jonas du 18/12, lot C)

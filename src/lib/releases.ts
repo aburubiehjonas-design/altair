@@ -27,6 +27,25 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.572.0",
+    date: "2026-12-18",
+    title: "Sauvegarde hors serveur sur Backblaze",
+    highlights: [
+      { text: "La copie de sauvegarde de chaque nuit peut partir sur Backblaze B2, gratuit et sans carte bancaire." },
+    ],
+  },
+  {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
     version: "0.571.0",
     date: "2026-12-18",
     title: "Cartes de fidélité",
