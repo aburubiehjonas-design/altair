@@ -11,6 +11,7 @@
 - **MK-12 — Mes fichiers** : miniature WebP (480 px) créée au dépôt, ou au premier affichage pour les fichiers déjà déposés ; la liste ne charge plus les fichiers d'origine (jusqu'à 25 Mo chacun).
 - **MK-15 — WhatsApp** : les identifiants Meta de l'ancien envoi payant (retiré en v0.477) et l'historique des envois sont effacés de la base.
 - MK-28 (cibles tactiles de Référencement) : déjà couvert par la règle 44 px au doigt (UX-12) ; la mesure de l'audit était faite à la souris.
+- Démonstration : les services Midi et Soir de la brasserie ont une capacité (60 couverts), désormais obligatoire pour ouvrir la réservation en ligne.
 - Migration 0260_audit_marketing_lot3. K-614.
 
 ## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
