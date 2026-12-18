@@ -15,7 +15,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (puis 2 lignes vides) (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
-GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""
+GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""; DPAE_SIRET=""; DPAE_NOM=""; DPAE_PRENOM=""; DPAE_MDP=""; DPAE_MODE=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -34,6 +34,12 @@ if [ ! -t 0 ]; then
   OFF_BUCKET=$(printf '%s\n' "$STDIN_DATA" | sed -n 14p)
   OFF_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 15p)
   OFF_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 16p)
+  # DPAE par l'API de l'URSSAF (facultative) : SIRET, puis nom, prénom et mot de passe en base64, puis le mode.
+  DPAE_SIRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 17p)
+  DPAE_NOM=$(printf '%s\n' "$STDIN_DATA" | sed -n 18p)
+  DPAE_PRENOM=$(printf '%s\n' "$STDIN_DATA" | sed -n 19p)
+  DPAE_MDP=$(printf '%s\n' "$STDIN_DATA" | sed -n 20p)
+  DPAE_MODE=$(printf '%s\n' "$STDIN_DATA" | sed -n 21p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -97,6 +103,17 @@ if b64_ok "$APNS_P8" 100 2000 && [[ "$APNS_KID" =~ ^[A-Z0-9]{10}$ ]] && [[ "$APN
   set_var ALTAIR_APNS_KEY_P8 "$APNS_P8"; set_var ALTAIR_APNS_KEY_ID "$APNS_KID"; set_var ALTAIR_APNS_TEAM_ID "$APNS_TEAM"; echo "Notifications iPhone (APNs) : clé à jour dans .env"
 elif [ -n "$APNS_P8$APNS_KID" ]; then echo "Notifications iPhone : clé ignorée (forme inattendue)" >&2; fi
 unset FCM_SA APNS_P8 APNS_KID APNS_TEAM
+# DPAE par l'API de l'URSSAF : valeurs gardées en base64 dans .env (accents, espaces et signes du mot de passe sans risque).
+# Mode « essai » tant que le secret DPAE_URSSAF_MODE ne vaut pas « reel ».
+if [[ "$DPAE_SIRET" =~ ^[0-9]{14}$ ]] && b64_ok "$DPAE_NOM" 2 400 && b64_ok "$DPAE_PRENOM" 2 400 && b64_ok "$DPAE_MDP" 4 400; then
+  set_var DPAE_URSSAF_SIRET "$DPAE_SIRET"; set_var DPAE_URSSAF_NOM_B64 "$DPAE_NOM"; set_var DPAE_URSSAF_PRENOM_B64 "$DPAE_PRENOM"
+  set_var DPAE_URSSAF_MOTDEPASSE_B64 "$DPAE_MDP"
+  if [ "$DPAE_MODE" = "reel" ]; then set_var DPAE_URSSAF_TEST non; echo "DPAE URSSAF : identifiants à jour dans .env (envoi réel)"
+  else set_var DPAE_URSSAF_TEST oui; echo "DPAE URSSAF : identifiants à jour dans .env (essai)"; fi
+elif [ -n "$DPAE_SIRET$DPAE_NOM$DPAE_PRENOM$DPAE_MDP" ]; then
+  echo "DPAE URSSAF : identifiants ignorés (forme inattendue)" >&2
+fi
+unset DPAE_SIRET DPAE_NOM DPAE_PRENOM DPAE_MDP DPAE_MODE
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
 # Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans

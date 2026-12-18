@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.565.0",
+    date: "2026-12-18",
+    title: "DPAE prête à brancher",
+    highlights: [
+      {
+        text: "DPAE : les identifiants URSSAF se posent par les secrets GitHub ; essai par défaut avant les vraies DPAE.",
+      },
+    ],
+  },
+  {
     version: "0.564.0",
     date: "2026-12-18",
     title: "Deuxième vague de corrections",

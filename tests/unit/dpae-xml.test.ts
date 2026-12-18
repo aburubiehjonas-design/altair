@@ -160,6 +160,16 @@ describe("Connecteur API DPAE", () => {
 
   it("sans identifiants : préparation ; avec : envoi par l'API, essai seulement si DPAE_URSSAF_TEST=oui", () => {
     expect(dpaeTransportStatus({}).mode).toBe("preparation");
+    // Valeurs posées par le déploiement depuis les secrets GitHub : en base64 (accents et signes sans risque).
+    const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64");
+    expect(
+      dpaeCredentials({
+        DPAE_URSSAF_SIRET: "12345678901234",
+        DPAE_URSSAF_NOM_B64: b64("Aburubieh"),
+        DPAE_URSSAF_PRENOM_B64: b64("Jérôme"),
+        DPAE_URSSAF_MOTDEPASSE_B64: b64("a|b&c\\d=é"),
+      }),
+    ).toEqual({ siret: "12345678901234", nom: "Aburubieh", prenom: "Jérôme", motdepasse: "a|b&c\\d=é" });
     expect(dpaeCredentials({ ...env, DPAE_URSSAF_SIRET: "123" })).toBeNull();
     expect(dpaeTransportStatus(env)).toMatchObject({ mode: "api", test: false });
     expect(dpaeTransportStatus({ ...env, DPAE_URSSAF_TEST: "oui" })).toMatchObject({ mode: "api", test: true });
