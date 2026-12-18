@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.572.3] — 18/12/2026 — Correctif : groupes du Club « à valider »
+
+### Corrigé (signalé par Jonas le 18/12)
+- **Marketing › Groupes** : une fiche validée (« OK ») sur le site du Club restait comptée « à valider sous 48 h » dans ALTAIR. L'indicateur n'était pas suivi d'une lecture à l'autre : sans autre changement, la nouvelle lecture ne le mettait pas à jour. Il suit maintenant toujours la dernière lecture (sans ligne d'historique). Les fiches déjà en base se corrigent à la lecture suivante (15 minutes).
+- Aucune migration.
+
 ## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
 ### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.572.3",
+    date: "2026-12-18",
+    title: "Groupes du Club : compteur « à valider » juste",
+    highlights: [
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
     version: "0.572.0",
     date: "2026-12-18",
     title: "Sauvegarde hors serveur sur Backblaze",
