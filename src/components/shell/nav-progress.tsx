@@ -3,7 +3,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 /**
- * Fine barre en haut de l'écran pendant le changement d'onglet (v0.572, « ouvrir les onglets plus vite »).
+ * Fine barre en haut de l'écran pendant le changement d'onglet (v0.573, « ouvrir les onglets plus vite »).
  * Remplace l'écran « Chargement… » (loading.tsx) : React garde un écran d'attente affiché au moins 300 ms, si bien
  * qu'une page prête en 30 ms s'ouvrait en 330 ms. Désormais l'ancienne page reste en place jusqu'à ce que la nouvelle
  * soit prête, et cette barre montre que le clic a été pris en compte (seulement si l'ouverture dépasse 120 ms).
