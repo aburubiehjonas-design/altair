@@ -150,6 +150,10 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
       /groupe/,
     );
 
+    // Audit ChatGPT PEO-22 : même compte, pas de date à venir (le rattachement change tout de suite).
+    await expect(transferEmployee(gctx, emp.id, { targetEstablishmentId: x2, date: "2999-01-01" })).rejects.toThrow(
+      /tout de suite/,
+    );
     const same = await transferEmployee(gctx, emp.id, { targetEstablishmentId: x2, date: "2026-11-01" });
     expect(same.mode).toBe("meme_compte");
     expect(

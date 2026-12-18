@@ -33,7 +33,8 @@ export function OfflinePlanning() {
 /** Page de connexion : efface la copie de Mon planning gardée sur l'appareil (déconnexion, session expirée). */
 export function ClearOfflineCopy() {
   useEffect(() => {
-    if ("caches" in window) caches.delete("altair-mon-planning-v1").catch(() => {});
+    if ("caches" in window)
+      for (const k of ["altair-mon-planning-v1", "altair-mon-planning-v2"]) caches.delete(k).catch(() => {});
   }, []);
   return null;
 }

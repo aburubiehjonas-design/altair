@@ -70,5 +70,26 @@ describe("Pennylane dans ALTAIR, lot 6 : temps réel", () => {
     });
     expect(paths).toContain("/supplier_invoices");
     expect((await cfg()).changesSince).toBe("2026-12-17T10:03:12.000Z");
+    // Audit ChatGPT OPS-11 : le résultat de la lecture reste enregistré (seul le repère est écrit après elle).
+    expect((await cfg()).lastSync).toBeTruthy();
+  });
+
+  it("repère expiré (422) : lecture complète avant le nouveau repère", async () => {
+    let expired = true;
+    const f422: Fetcher = async (url, init) => {
+      if (expired && new URL(url).pathname.endsWith("/changelogs/supplier_invoices")) {
+        expired = false;
+        return res(422, { error: "start_date too old" });
+      }
+      return fake(url, init);
+    };
+    paths.length = 0;
+    expect(await runPennylaneChanges(new Date("2026-12-17T11:00:00Z"), db, f422)).toEqual({
+      connections: 1,
+      synced: 1,
+    });
+    expect(paths).toContain("/supplier_invoices");
+    expect((await cfg()).changesSince).toBe("2026-12-17T11:00:00.000Z");
+    expect((await cfg()).lastSync).toBeTruthy();
   });
 });

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.563.0",
+    date: "2026-12-18",
+    title: "Corrections issues d'un second audit",
+    highlights: [
+      { text: "Réception : contrôle visuel (emballages, étiquettes) noté au registre HACCP avec les températures." },
+      { text: "Commandes : un envoi groupé interrompu se relance sans renvoyer les bons déjà partis." },
+      { text: "Pointeuse : les pointages gardés hors réseau partent par lots, sans en perdre." },
+      { text: "Planning : durées maximales HCR par métier et pause signalée dès 6 h atteintes." },
+    ],
+  },
+  {
     version: "0.562.0",
     date: "2026-12-18",
     title: "Mise en place calculée",

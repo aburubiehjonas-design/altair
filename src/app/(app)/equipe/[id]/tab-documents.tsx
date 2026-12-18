@@ -313,7 +313,8 @@ export async function DocumentsTab({
         </div>
         {fileList.hiddenCount > 0 && (
           <p className="mt-3 text-xs text-muted">
-            {pluriel(fileList.hiddenCount, "document")} de santé réservé(s) aux rôles qui voient les données sensibles.
+            {pluriel(fileList.hiddenCount, "document")} confidentiel(s), réservé(s) aux rôles qui voient les données
+            sensibles.
           </p>
         )}
         {canManage && !mail && (

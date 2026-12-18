@@ -127,7 +127,13 @@ export function SavingsCalculator() {
                               placeholder="0"
                               value={ch.customEuros}
                               onChange={(e) =>
-                                set(c.id, { customEuros: e.target.value.replace(/\D/g, "").slice(0, 6) })
+                                // Audit ChatGPT WEB-03 : « 19,90 » collé garde 19 € (les centimes sont ignorés), jamais 1 990 €.
+                                set(c.id, {
+                                  customEuros: e.target.value
+                                    .replace(/[.,].*$/, "")
+                                    .replace(/\D/g, "")
+                                    .slice(0, 6),
+                                })
                               }
                               className="num h-10 w-full rounded-btn border border-border bg-field pl-3 pr-16 text-right text-sm sm:w-36"
                             />

@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(__dirname, "../..");
 const layout = () => readFileSync(path.join(root, "src/app/layout.tsx"), "utf8");
 
-describe("Zoom (UX-14) : rendu au site, bloqué sur tablettes appairées et applications des stores", () => {
-  it("la fenêtre n'est bloquée que pour une tablette appairée ou une application des stores", () => {
+describe("Zoom (UX-14, WEB-06) : rendu au site et aux applications des stores, bloqué sur tablettes appairées", () => {
+  it("la fenêtre n'est bloquée que pour une tablette appairée (audit ChatGPT WEB-06 : zoom rendu aux applications)", () => {
     const l = layout();
     expect(l).not.toMatch(/export const viewport/);
-    expect(l).toMatch(/AltairApp/);
+    expect(l).not.toMatch(/AltairApp\\\//);
     expect(l).toMatch(/altair_tablet/);
     expect(l).toMatch(/\? \{ \.\.\.base, maximumScale: 1, userScalable: false \} : base/);
   });

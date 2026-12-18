@@ -4,7 +4,7 @@
  * transactions}, `start_date` = dernier changement vu, 4 semaines gardées) et relit Pennylane dès qu'une pièce a changé.
  * Seulement pour les connexions dont la lecture automatique est activée. Tâche planifiée du serveur, sans personne derrière.
  */
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
 import { PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
@@ -59,7 +59,11 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         const r = await readChanges(open(c.secretEnc!), since, fetcher);
         next = r.last;
         if (r.changed) {
-          await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
+          const res = await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
+          // Audit ChatGPT OPS-11 (v0.563) : le repère n'avance qu'après une lecture réussie (une liste en erreur, ou une
+          // lecture déjà en cours, laisse le repère en place : les changements seront relus au prochain passage).
+          const parts = Object.values(res);
+          if (!parts.length || parts.some((p) => p?.error)) continue;
           synced++;
         }
       }
@@ -69,10 +73,23 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         console.error("[pennylane] changements", c.id, e instanceof PennylaneError ? e.message : e);
         continue;
       }
+      // Repère expiré : une lecture complète rattrape tout avant de poser le nouveau repère (audit ChatGPT OPS-11).
+      try {
+        const res = await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
+        const parts = Object.values(res);
+        if (!parts.length || parts.some((p) => p?.error)) continue;
+        synced++;
+      } catch (err) {
+        console.error("[pennylane] rattrapage", c.id, err instanceof PennylaneError ? err.message : err);
+        continue;
+      }
     }
+    // Seul le repère est écrit, dans la configuration relue en base (la lecture vient d'y enregistrer son résultat).
     await dbx
       .update(IC)
-      .set({ publicConfig: { ...cfg, changesSince: next } })
+      .set({
+        publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || jsonb_build_object('changesSince', ${next}::text)`,
+      })
       .where(and(eq(IC.id, c.id), eq(IC.organizationId, c.organizationId)));
   }
   return { connections: conns.length, synced };

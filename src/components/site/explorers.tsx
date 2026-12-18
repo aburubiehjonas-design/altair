@@ -29,10 +29,31 @@ export function ModuleExplorer() {
         {MODULES.map((mod, k) => (
           <button
             key={mod.slug}
+            id={`explorer-tab-${mod.slug}`}
             type="button"
             role="tab"
             aria-selected={k === i}
             aria-controls="explorer-panel"
+            // Audit ChatGPT WEB-05 : un seul onglet dans l'ordre de tabulation, flèches / Début / Fin pour changer.
+            tabIndex={k === i ? 0 : -1}
+            onKeyDown={(e) => {
+              const n = MODULES.length;
+              const to =
+                e.key === "ArrowRight"
+                  ? (k + 1) % n
+                  : e.key === "ArrowLeft"
+                    ? (k - 1 + n) % n
+                    : e.key === "Home"
+                      ? 0
+                      : e.key === "End"
+                        ? n - 1
+                        : null;
+              if (to === null) return;
+              e.preventDefault();
+              setI(to);
+              setAuto(false);
+              document.getElementById(`explorer-tab-${MODULES[to]!.slug}`)?.focus();
+            }}
             onClick={() => {
               setI(k);
               setAuto(false);
@@ -45,7 +66,12 @@ export function ModuleExplorer() {
           </button>
         ))}
       </div>
-      <div id="explorer-panel" role="tabpanel" className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.55fr]">
+      <div
+        id="explorer-panel"
+        role="tabpanel"
+        aria-labelledby={`explorer-tab-${m.slug}`}
+        className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.55fr]"
+      >
         <div key={m.slug} className="st-tab-in">
           <p className="font-display text-sm font-semibold uppercase tracking-[0.14em]" style={{ color: m.color }}>
             {m.name}

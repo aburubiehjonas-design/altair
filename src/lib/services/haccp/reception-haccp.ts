@@ -16,8 +16,12 @@ export type ReceptionTemperature = {
   dlc?: string | null;
   lotNumber?: string | null;
 };
+/** Audit ChatGPT OPS-01 (v0.563) : ALTAIR n'écrit plus une action que personne n'a déclarée ; il dit ce qui reste à faire. */
 export const TEMPERATURE_ACTION =
-  "Température au-dessus du seuil à la livraison : produit signalé au fournisseur et mis à part avant décision.";
+  "Température au-dessus du seuil à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
+
+export const VISUAL_ACTION =
+  "Emballage ou étiquette non conforme à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
 
 export async function recordReceptionTemperatures(
   ctx: AccessContext,
@@ -25,7 +29,10 @@ export async function recordReceptionTemperatures(
   temps: ReceptionTemperature[],
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Contrôle visuel déclaré à la réception : « ok », « ko », ou null (non vérifié). */
+  opts: { visual?: "ok" | "ko" | null } = {},
 ) {
+  const visual = opts.visual ?? null;
   if (!temps.length || !hasPermission(ctx, "haccp.record")) return null;
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,
@@ -50,8 +57,9 @@ export async function recordReceptionTemperatures(
       temperature: t.temperature,
       dlc: t.dlc || null,
       lotNumber: t.lotNumber || null,
-      packagingOk: true,
-      labelOk: true,
+      // Non vérifié : enregistré « sans problème constaté », et le commentaire dit que rien n'a été regardé.
+      packagingOk: visual !== "ko",
+      labelOk: visual !== "ko",
     }));
   if (!rows.length) return null;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
@@ -65,9 +73,11 @@ export async function recordReceptionTemperatures(
       supplierId: o.supplierId,
       purchaseOrderId: o.id,
       deliveryNote: o.deliveryNoteNumber,
-      decision: conform ? "accepte" : "accepte_reserve",
-      correctiveAction: conform ? null : TEMPERATURE_ACTION,
-      comment: "Relevé pendant la réception de la commande.",
+      decision: conform && visual !== "ko" ? "accepte" : "accepte_reserve",
+      correctiveAction: conform ? (visual === "ko" ? VISUAL_ACTION : null) : TEMPERATURE_ACTION,
+      comment: `Relevé pendant la réception de la commande. Emballages et étiquettes : ${
+        visual === "ok" ? "vérifiés, intacts et lisibles" : visual === "ko" ? "problème constaté" : "non vérifiés"
+      }.`,
       lines: rows,
     },
     now,

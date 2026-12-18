@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 export function SiteMotion() {
   const pathname = usePathname();
   useEffect(() => {
+    document.documentElement.classList.add("site-motion");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const reveals = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
     if (reduce || !("IntersectionObserver" in window)) {

@@ -177,6 +177,8 @@ export function CatalogShop({
     dirty: false,
     fromServer: false,
     timer: 0 as unknown as ReturnType<typeof setTimeout>,
+    /** Produits du dernier panier connu du serveur (audit ChatGPT OPS-09) : sert à reconnaître un retrait local. */
+    base: new Set<string>(),
   });
   const [offline, setOffline] = useState(false);
   const [sharedBy, setSharedBy] = useState<string | null>(null);
@@ -189,6 +191,7 @@ export function CatalogShop({
       sync.current.version = c.version;
       sync.current.dirty = false;
       sync.current.fromServer = true;
+      sync.current.base = new Set(c.lines.map((l) => l.itemId));
       setCart(valid(c.lines));
       setSharedBy(c.updatedBy);
     },
@@ -207,11 +210,14 @@ export function CatalogShop({
       if (r.saved) {
         sync.current.version = r.cart.version;
         sync.current.dirty = false;
+        sync.current.base = new Set(lines.map((l) => l.itemId));
         return;
       }
       // Un autre appareil a changé le panier : on garde ses lignes et les nôtres (les nôtres gagnent sur un même produit).
+      // Un produit que nous avons retiré depuis la dernière synchronisation ne revient pas (OPS-09).
       const mine = new Map(lines.map((l) => [l.itemId, l]));
-      const merged = [...r.cart.lines.filter((l) => !mine.has(l.itemId)), ...lines];
+      const removed = new Set([...sync.current.base].filter((itemId) => !mine.has(itemId)));
+      const merged = [...r.cart.lines.filter((l) => !mine.has(l.itemId) && !removed.has(l.itemId)), ...lines];
       sync.current.version = r.cart.version;
       sync.current.fromServer = true;
       setCart(valid(merged));
@@ -225,6 +231,7 @@ export function CatalogShop({
       if (again?.saved) {
         sync.current.version = again.cart.version;
         sync.current.dirty = false;
+        sync.current.base = new Set(merged.map((l) => l.itemId));
       } else setOffline(true);
     },
     [establishmentId, valid],

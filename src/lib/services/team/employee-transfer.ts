@@ -22,6 +22,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { TeamError, endContract } from "@/lib/services/team/team";
+import { todayParis } from "@/lib/web/scope";
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
@@ -125,6 +126,12 @@ async function transferEmployeeUnscoped(
     );
 
   if (target.sameAccount) {
+    // Le rattachement change tout de suite (Planning, Équipe et Pointeuse lisent l'établissement courant) : une date à
+    // venir n'est pas acceptée, la mutation se fait le jour du changement (audit ChatGPT PEO-22, v0.563).
+    if (date > todayParis())
+      throw new TeamError(
+        "Entre deux établissements du même compte, la mutation prend effet tout de suite : faites-la le jour du changement.",
+      );
     const [{ n }] = (await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.shifts)
