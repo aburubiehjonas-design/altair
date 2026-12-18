@@ -15,14 +15,14 @@ const TEMPLATE_MIME = "application/x-altair-template";
 const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
 
 function useDrop() {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<DndResult | null>(null);
   const run = (p: Promise<DndResult>) =>
     start(async () => {
       const r = await p;
       setMsg(r);
-      if (r.ok) router.refresh();
+      // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
+      // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
       window.setTimeout(() => setMsg(null), r.ok ? 1500 : 5000);
     });
   return { pending, msg, run };

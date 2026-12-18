@@ -45,7 +45,8 @@
         "/groupes",
         "/clients",
         "/whatsapp",
-        "/connect/google_account"
+        "/connect/google_account",
+        "/carte"
       ],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
