@@ -28,6 +28,21 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.573.2",
+    date: "2026-12-18",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
+    highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
     version: "0.573.1",
     date: "2026-12-18",
     title: "Notifications enregistrées sous vos yeux",
