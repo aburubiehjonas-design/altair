@@ -17,6 +17,7 @@ import {
   setPhoneSettings,
   setPhotoMode,
   setQrEnabled,
+  kioskPhotoNeeded,
 } from "@/lib/services/team/clock";
 import { headers } from "next/headers";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
@@ -127,6 +128,20 @@ export async function kioskPunchAction(input: {
     return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
   } catch (e) {
     return { ok: false, message: errorMessage(e, "borne") };
+  }
+}
+
+/** A-28 (v0.560) : la borne demande au serveur si ce pointage est photographié (tirage côté serveur). */
+export async function kioskPhotoNeededAction(input: {
+  establishmentId: string;
+  employeeId: string;
+  kind: ClockKind;
+}): Promise<boolean | null> {
+  const s = await requirePage("clock.kiosk");
+  try {
+    return await kioskPhotoNeeded(s.ctx, input);
+  } catch {
+    return null;
   }
 }
 

@@ -17,6 +17,61 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.562.0",
+    date: "2026-12-18",
+    title: "Mise en place calculée",
+    highlights: [
+      {
+        text: "Fiches techniques › Mise en place : couverts prévus → préparations et produits à sortir.",
+        href: "/menus/mise-en-place",
+      },
+    ],
+  },
+  {
+    version: "0.561.0",
+    date: "2026-12-18",
+    title: "Allergènes : chaque restaurant montre ses plats",
+    highlights: [
+      {
+        text: "Matrice des allergènes : choisissez les plats servis par chaque restaurant pour sa page QR.",
+        href: "/menus/allergenes",
+      },
+      { text: "Une correction d'allergène s'affiche aussitôt sur la page des clients." },
+    ],
+  },
+  {
+    version: "0.560.0",
+    date: "2026-12-18",
+    title: "Pointeuse : photo tirée au sort par ALTAIR",
+    highlights: [
+      { text: "En mode « Au hasard », c'est ALTAIR qui décide quand la borne prend la photo, plus la tablette." },
+    ],
+  },
+  {
+    version: "0.559.0",
+    date: "2026-12-18",
+    title: "Vos salariés déclarent leurs disponibilités",
+    highlights: [
+      {
+        text: "Dans Mon espace, onglet Moi : « Mes disponibilités », jour par jour.",
+        href: "/mon-planning/disponibilites",
+      },
+      { text: "Au planning, un rappel s'affiche si un shift tombe sur un jour indisponible." },
+    ],
+  },
+  {
+    version: "0.558.0",
+    date: "2026-12-18",
+    title: "Pièces des salariés chiffrées",
+    highlights: [{ text: "Pièces d'identité et documents de santé de vos salariés sont chiffrés." }],
+  },
+  {
+    version: "0.557.0",
+    date: "2026-12-18",
+    title: "HACCP : chaque relevé a un nom",
+    highlights: [{ text: "Sur la tablette HACCP, touchez votre prénom : vos relevés portent votre nom, sans code." }],
+  },
+  {
     version: "0.556.0",
     date: "2026-12-18",
     title: "Petites corrections",

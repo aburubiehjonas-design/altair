@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
@@ -505,7 +506,7 @@ export async function uploadEmployeeFileDetailed(
         fileName,
         mime,
         size: input.bytes.length,
-        data: Buffer.from(input.bytes),
+        data: sealFileData(input.category, input.bytes),
         sha256,
         duplicateOfId: d?.id ?? null,
         visibleToEmployee: input.visibleToEmployee ?? true,
@@ -635,7 +636,7 @@ export async function uploadMyFile(
         fileName,
         mime,
         size: input.bytes.length,
-        data: Buffer.from(input.bytes),
+        data: sealFileData(cat.code, input.bytes),
         sha256,
         visibleToEmployee: true,
         uploadedBy: ctx.userId,
@@ -718,7 +719,7 @@ export async function readEmployeeFile(
         });
     });
   }
-  return { fileName: f.f.fileName, mime: f.f.mime, data: f.f.data };
+  return { fileName: f.f.fileName, mime: f.f.mime, data: openFileData(f.f.data) };
 }
 
 /** Suppression physique (garde-fous : team.manage, organisation, établissement, team.sensitive pour la santé, audit). Pas d'historique de versions (K-134). */

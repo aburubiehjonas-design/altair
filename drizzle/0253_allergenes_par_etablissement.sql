@@ -1,0 +1,1 @@
+ALTER TABLE "allergen_pages" ADD COLUMN "hidden_recipe_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

@@ -17,7 +17,7 @@ import { assertPermission, hasPermission, type AccessContext, type Permission } 
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { countRecent, recordFailure } from "@/lib/services/core/auth";
+import { countRecent, hashPassword, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
 
@@ -413,6 +413,32 @@ export async function loadTabletSession(
       operator: null,
     };
 
+  // Audit 60 métiers A-08 (v0.557) : sur une tablette HACCP, la personne choisie dans « Qui enregistre ? » signe les relevés
+  // pendant HACCP_PERSON_MINUTES (prolongé à chaque page) : un compte technique à son nom, propre à l'appareil.
+  if (
+    mode === "haccp" &&
+    operatorToken &&
+    d.operatorEmployeeId &&
+    d.operatorTokenHash === sha(operatorToken) &&
+    d.operatorUntil &&
+    d.operatorUntil > now
+  ) {
+    const person = await haccpPersonUser(d, d.operatorEmployeeId, dbx);
+    if (person) {
+      let until = d.operatorUntil;
+      if (until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
+        until = new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000);
+        await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
+      }
+      return {
+        device,
+        ctx: { ...base, userId: person.userId, permissions: new Set(TABLET_PERMISSIONS.haccp) },
+        user: { id: person.userId, displayName: person.label, email: "" },
+        operator: { employeeId: d.operatorEmployeeId, name: person.name, until },
+      };
+    }
+  }
+
   // Tablette ou téléphone HACCP (v0.196) ou Achats (v0.202) : ouvert directement sur son module, sans code ni salarié.
   // L'appareil agit avec son propre compte technique (désactivé pour la connexion), réduit à ce module.
   const label = `${TABLET_MODE_LABEL[mode]} · ${d.name}`;
@@ -431,6 +457,142 @@ export async function loadTabletSession(
       until: new Date(now.getTime() + OPERATOR_MINUTES * 60_000),
     },
   };
+}
+
+/** Durée pendant laquelle la personne choisie sur la tablette HACCP signe les relevés, prolongée à chaque page (A-08). */
+export const HACCP_PERSON_MINUTES = 30;
+const shortName = (first: string, last: string) => `${first.trim()} ${last.trim().charAt(0).toUpperCase()}.`.trim();
+
+/**
+ * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
+ * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement.
+ */
+async function haccpPersonUser(
+  d: { id: string; name: string; organizationId: string; establishmentId: string },
+  employeeId: string,
+  dbx: DB,
+): Promise<{ userId: string; label: string; name: string } | null> {
+  const [e] = await dbx
+    .select({ first: schema.employees.firstName, last: schema.employees.lastName })
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.id, employeeId),
+        eq(schema.employees.organizationId, d.organizationId),
+        eq(schema.employees.establishmentId, d.establishmentId),
+        isNull(schema.employees.archivedAt),
+      ),
+    );
+  if (!e) return null;
+  const name = shortName(e.first, e.last);
+  const label = `${name} · ${TABLET_MODE_LABEL.haccp} ${d.name}`;
+  const email = `personne-${d.id}-${employeeId}@tablettes.altair.invalid`;
+  return withoutTenant(async () => {
+    const [u] = await dbx
+      .select({ id: schema.users.id, displayName: schema.users.displayName })
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    if (u) {
+      if (u.displayName !== label)
+        await dbx.update(schema.users).set({ displayName: label }).where(eq(schema.users.id, u.id));
+      return { userId: u.id, label, name };
+    }
+    const [created] = await dbx
+      .insert(schema.users)
+      .values({
+        email,
+        displayName: label,
+        passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
+        disabledAt: new Date(),
+        createdByOrganizationId: d.organizationId,
+      })
+      .returning({ id: schema.users.id });
+    await writeAudit(dbx, {
+      organizationId: d.organizationId,
+      userId: null,
+      action: "tablet.person_user_create",
+      entityType: "tablet_device",
+      entityId: d.id,
+      after: { serviceUserId: created!.id, employeeId, displayName: label },
+      source: "systeme",
+    });
+    return { userId: created!.id, label, name };
+  });
+}
+
+/** Salariés proposés dans « Qui enregistre ? » : ceux de l'établissement, prévus aujourd'hui en premier (A-08). */
+export async function haccpPeople(t: TabletSession, today: string, dbx: DB = defaultDb) {
+  if (t.device.mode !== "haccp") return [];
+  const [emps, planned] = await Promise.all([
+    dbx
+      .select({ id: schema.employees.id, first: schema.employees.firstName, last: schema.employees.lastName })
+      .from(schema.employees)
+      .where(
+        and(
+          eq(schema.employees.organizationId, t.device.organizationId),
+          eq(schema.employees.establishmentId, t.device.establishmentId),
+          isNull(schema.employees.archivedAt),
+        ),
+      )
+      .orderBy(asc(schema.employees.firstName))
+      .limit(60),
+    dbx
+      .select({ e: schema.shifts.employeeId })
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, t.device.organizationId),
+          eq(schema.shifts.establishmentId, t.device.establishmentId),
+          eq(schema.shifts.date, today),
+        ),
+      ),
+  ]);
+  const today_ = new Set(planned.map((p) => p.e));
+  return emps
+    .map((e) => ({ id: e.id, name: shortName(e.first, e.last), today: today_.has(e.id) }))
+    .sort((a, b) => Number(b.today) - Number(a.today));
+}
+
+/**
+ * « Qui enregistre ? » (A-08) : la personne qui touche la tablette HACCP se choisit d'un appui, sans code (règle du porteur :
+ * la tablette s'ouvre directement). Rend le jeton à garder dans le témoin de la tablette ; null = plus personne.
+ */
+export async function chooseHaccpPerson(
+  t: TabletSession,
+  employeeId: string | null,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  if (t.device.mode !== "haccp") throw new TabletError("Réservé aux tablettes HACCP.");
+  if (!employeeId) {
+    await dbx
+      .update(schema.tabletDevices)
+      .set({ operatorEmployeeId: null, operatorTokenHash: null, operatorUntil: null })
+      .where(eq(schema.tabletDevices.id, t.device.id));
+    return null;
+  }
+  if (!isUuid(employeeId)) throw new TabletError("Salarié inconnu.");
+  const person = await haccpPersonUser(t.device, employeeId, dbx);
+  if (!person) throw new TabletError("Salarié inconnu dans cet établissement.");
+  const token = randomBytes(24).toString("base64url");
+  await dbx
+    .update(schema.tabletDevices)
+    .set({
+      operatorEmployeeId: employeeId,
+      operatorTokenHash: sha(token),
+      operatorUntil: new Date(now.getTime() + HACCP_PERSON_MINUTES * 60_000),
+    })
+    .where(eq(schema.tabletDevices.id, t.device.id));
+  await writeAudit(dbx, {
+    organizationId: t.device.organizationId,
+    userId: person.userId,
+    action: "tablet.person_choose",
+    entityType: "tablet_device",
+    entityId: t.device.id,
+    after: { employeeId },
+    source: "tablette",
+  });
+  return token;
 }
 
 /**

@@ -108,3 +108,33 @@ describe("temps partiel : coupures", () => {
     ).toMatch(/2 coupures/);
   });
 });
+
+// Audit 60 métiers A-15 (v0.559) : disponibilités déclarées, simple rappel orange.
+describe("disponibilités déclarées", () => {
+  const MON = "2026-12-14";
+  const s = (date: string, start: string, end: string) => ({
+    id: date + start,
+    employeeId: "d",
+    team: "Salle",
+    date,
+    startTime: start,
+    endTime: end,
+    breakMinutes: 0,
+  });
+  const run = (sh: ReturnType<typeof s>[], availability: Parameters<typeof checkEmployeeWeek>[5]) =>
+    checkEmployeeWeek("d", "Salle", MON, sh, [], availability).filter((x) =>
+      /indisponible|créneau déclaré/.test(x.message),
+    );
+  it("signale un shift sur un jour indisponible ou hors créneau, jamais en rouge", () => {
+    const av = [
+      { weekday: 1, status: "indisponible", fromTime: null, toTime: null, note: "Cours" },
+      { weekday: 2, status: "partiel", fromTime: "18:00", toTime: "23:00" },
+    ];
+    const out = run([s("2026-12-14", "11:00", "15:00"), s("2026-12-15", "17:00", "22:00")], { availability: av });
+    expect(out.map((x) => x.date)).toEqual(["2026-12-14", "2026-12-15"]);
+    expect(out.every((x) => x.level === "warning")).toBe(true);
+    expect(out[0]!.message).toMatch(/Cours/);
+    expect(run([s("2026-12-15", "18:30", "23:00")], { availability: av })).toHaveLength(0);
+    expect(run([s("2026-12-14", "11:00", "15:00")], {})).toHaveLength(0);
+  });
+});

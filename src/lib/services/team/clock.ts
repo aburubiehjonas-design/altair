@@ -4,7 +4,7 @@
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -486,10 +486,15 @@ export async function punch(
     throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
   // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve. La photo dépend du réglage de l'établissement
   // (v0.412, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
+  // A-28 (v0.560) : en mode « hasard », le serveur refait le tirage ; une photo tirée mais absente (caméra en panne,
+  // tablette modifiée) n'empêche pas de pointer mais reste écrite dans le journal du pointage.
+  let photoMissing = false;
   if (v.pin === undefined) {
     if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
-    if (!shot && (await readPhotoMode(ctx.organizationId, v.establishmentId, dbx)) === "toujours")
-      throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
+    const mode = await readPhotoMode(ctx.organizationId, v.establishmentId, dbx);
+    if (!shot && mode === "toujours") throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
+    if (!shot && mode === "hasard")
+      photoMissing = await photoDrawn(ctx.organizationId, v.establishmentId, e.id, v.kind, dbx);
   } else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
   const r = await record(
     ctx,
@@ -503,6 +508,15 @@ export async function punch(
     null,
     v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null,
   );
+  if (photoMissing)
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "clock.photo_missing",
+      entityType: "clock_event",
+      entityId: r.id,
+      after: { employeeId: e.id, kind: v.kind, reason: "photo tirée au sort mais absente" },
+    });
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
   if (shot) {
     await dbx
@@ -634,6 +648,51 @@ export const PHOTO_MODE_LABEL: Record<PhotoMode, string> = {
 };
 const asPhotoMode = (v: string | null | undefined): PhotoMode =>
   (PHOTO_MODES as readonly string[]).includes(v ?? "") ? (v as PhotoMode) : "hasard";
+
+/** Part des pointages photographiés en mode « hasard » (environ 1 sur 5). */
+export const PHOTO_RANDOM_SHARE = 0.2;
+
+/**
+ * Audit 60 métiers A-28 (v0.560) : tirage au sort de la photo fait par le SERVEUR, pas par la tablette. Le tirage est
+ * figé jusqu'au prochain pointage du salarié (clé : salarié, type de pointage, dernier pointage) : redemander ne change
+ * pas le résultat, et une tablette modifiée ne peut pas l'éviter sans que cela se voie dans le journal.
+ */
+async function photoDrawn(
+  organizationId: string,
+  establishmentId: string,
+  employeeId: string,
+  kind: ClockKind,
+  dbx: DB,
+): Promise<boolean> {
+  const settings = await qrSettings(organizationId, establishmentId, dbx);
+  const mode = asPhotoMode(settings?.photoMode);
+  if (mode !== "hasard") return mode === "toujours";
+  const [last] = await dbx
+    .select({ id: schema.clockEvents.id })
+    .from(schema.clockEvents)
+    .where(and(eq(schema.clockEvents.organizationId, organizationId), eq(schema.clockEvents.employeeId, employeeId)))
+    .orderBy(desc(schema.clockEvents.at))
+    .limit(1);
+  const key = settings?.secret ?? process.env.ALTAIR_ENCRYPTION_KEY ?? "altair-photo";
+  const h = createHmac("sha256", key)
+    .update(`altair-photo:${employeeId}:${kind}:${last?.id ?? "-"}`)
+    .digest();
+  return h.readUInt32BE(0) / 2 ** 32 < PHOTO_RANDOM_SHARE;
+}
+
+/** La borne demande au serveur si ce pointage doit être photographié (A-28). */
+export async function kioskPhotoNeeded(
+  ctx: AccessContext,
+  input: { establishmentId: string; employeeId: string; kind: ClockKind },
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  assertPermission(ctx, "clock.kiosk");
+  const v = punchSchema.omit({ pin: true }).parse(input);
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const e = await loadEmployee(ctx, v.employeeId, dbx);
+  if (e.establishmentId !== v.establishmentId) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
+  return photoDrawn(ctx.organizationId, v.establishmentId, e.id, v.kind, dbx);
+}
 
 export async function readPhotoMode(
   organizationId: string,

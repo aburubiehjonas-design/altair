@@ -6,7 +6,7 @@
  * en interne il est nommé ; sur la page publique, le plat n'est jamais présenté comme convenant (« demandez au personnel »).
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
@@ -178,21 +178,76 @@ export async function setAllergenPage(
 }
 
 /**
+ * Audit 60 métiers A-20 (v0.561) : choisit les plats que l'établissement sert. Les fiches de la société restent
+ * communes ; on retient seulement celles à MASQUER, pour qu'un nouveau plat apparaisse par défaut (jamais oublié).
+ */
+export async function setAllergenPageDishes(
+  ctx: AccessContext,
+  establishmentId: string,
+  shownRecipeIds: string[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "recipes.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { dishes } = await allergenDishesUnchecked(ctx.organizationId, dbx);
+  const shown = new Set(shownRecipeIds);
+  const hidden = dishes.filter((d) => !shown.has(d.id)).map((d) => d.id);
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx
+      .select()
+      .from(P)
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
+    if (!cur) throw new AllergenPageError("Activez d'abord la page publique de cet établissement.");
+    const [after] = await tx
+      .update(P)
+      .set({ hiddenRecipeIds: hidden, updatedAt: new Date() })
+      .where(eq(P.id, cur.id))
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "allergen_page.plats",
+      entityType: "allergen_page",
+      entityId: cur.id,
+      before: { hidden: cur.hiddenRecipeIds },
+      after: { hidden },
+    });
+    return after!;
+  });
+}
+
+export class AllergenPageError extends Error {}
+
+/**
  * HACCP-10 : la page publique (QR en salle, sans connexion) ne recalcule plus toutes les fiches à chaque scan. Résultat
  * gardé 60 s par société (court : une correction d'allergène apparaît vite), 200 sociétés au plus en mémoire.
  */
 export const PUBLIC_ALLERGENS_TTL_MS = 60_000;
 const publicCache = new Map<
   string,
-  { at: number; value: Promise<Awaited<ReturnType<typeof allergenDishesUnchecked>>> }
+  { at: number; stamp: string; value: Promise<Awaited<ReturnType<typeof allergenDishesUnchecked>>> }
 >();
-function publicDishesCached(organizationId: string, dbx: DB, now = Date.now()) {
+/**
+ * Audit 60 métiers A-20 (v0.561) : le cache est aussi vidé dès qu'une fiche technique ou un produit change (dernière
+ * date de modification relue à chaque scan, une requête légère) : une correction d'allergène s'affiche aussitôt.
+ */
+async function lastAllergenChange(organizationId: string, dbx: DB): Promise<string> {
+  const r = await dbx.execute(sql`
+    SELECT concat_ws('|',
+      (SELECT max(updated_at)::text FROM recipes WHERE organization_id = ${organizationId}),
+      (SELECT max(updated_at)::text FROM purchase_items WHERE organization_id = ${organizationId}),
+      (SELECT count(*)::text || ':' || coalesce(max(created_at)::text, '') FROM recipe_lines WHERE organization_id = ${organizationId})
+    ) AS at`);
+  return String((r.rows[0] as { at: unknown } | undefined)?.at ?? "");
+}
+async function publicDishesCached(organizationId: string, dbx: DB, now = Date.now()) {
+  const stamp = await lastAllergenChange(organizationId, dbx);
   const hit = publicCache.get(organizationId);
-  if (hit && now - hit.at < PUBLIC_ALLERGENS_TTL_MS) return hit.value;
+  if (hit && hit.stamp === stamp && now - hit.at < PUBLIC_ALLERGENS_TTL_MS) return hit.value;
   const value = allergenDishesUnchecked(organizationId, dbx);
   value.catch(() => publicCache.delete(organizationId));
   publicCache.delete(organizationId);
-  publicCache.set(organizationId, { at: now, value });
+  publicCache.set(organizationId, { at: now, stamp, value });
   while (publicCache.size > 200) publicCache.delete(publicCache.keys().next().value!);
   return value;
 }
@@ -211,11 +266,14 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
     .where(and(eq(P.token, token), eq(P.enabled, true)));
   if (!row) return null;
   const { dishes, updatedAt } = await publicDishesCached(row.page.organizationId, dbx);
+  const hidden = new Set(row.page.hiddenRecipeIds ?? []);
   return {
     establishmentName: row.name,
     city: row.city,
     updatedAt,
-    dishes: dishes.map(({ undeclared, ...d }) => ({ ...d, unverified: undeclared.length > 0 })),
+    dishes: dishes
+      .filter((d) => !hidden.has(d.id))
+      .map(({ undeclared, ...d }) => ({ ...d, unverified: undeclared.length > 0 })),
   };
 }
 

@@ -1,5 +1,43 @@
 # Journal des modifications
 
+## [0.562.0] — 18/12/2026 — Audit 60 métiers : la mise en place calculée
+
+### Ajouté (audit « 60 métiers et 25 concurrents », A-45, fonction 9 des concurrents)
+- **A-45** : Fiches techniques › « Mise en place » : le chef saisit les couverts prévus par plat ; ALTAIR calcule les préparations de base à faire et les produits à sortir (sous-recettes déroulées quand leur rendement est connu, pertes de préparation comprises). Liste imprimable et cochable sur tablette.
+- Aucune migration, aucune écriture (calcul à la demande). K-581.
+
+## [0.561.0] — 18/12/2026 — Audit 60 métiers : allergènes, chaque restaurant ses plats
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-20)
+- **A-20** : Menus › Matrice des allergènes : « Plats servis à <établissement> » : décochez les plats qu'un restaurant ne sert pas, ils disparaissent de sa page publique (QR en salle). Un nouveau plat apparaît par défaut, pour ne jamais être oublié.
+- La page publique se met à jour dès qu'une fiche technique ou un produit change (plus d'attente de 60 secondes).
+- Migration 0253_allergenes_par_etablissement (colonne `hidden_recipe_ids`). K-580.
+
+## [0.560.0] — 18/12/2026 — Audit 60 métiers : la photo de pointage tirée au sort par le serveur
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-28)
+- **A-28** : en mode « Au hasard », c'est le serveur qui tire au sort la photo (environ 1 pointage sur 5), plus la tablette. Le tirage est figé jusqu'au pointage suivant : redemander ne change rien. Une photo tirée mais absente (caméra en panne, tablette modifiée) n'empêche pas de pointer mais s'écrit dans le journal (« clock.photo_missing »). Hors ligne, la tablette tire elle-même comme avant.
+- Aucune migration. K-579.
+
+## [0.559.0] — 18/12/2026 — Audit 60 métiers : le salarié déclare ses disponibilités
+
+### Ajouté (audit « 60 métiers et 25 concurrents », A-15 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-15** : dans « Mon espace » (onglet Moi), « Mes disponibilités » : le salarié dit lui-même, jour par jour, s'il est disponible, disponible sur un créneau ou indisponible. Son responsable les voit sur la fiche (mêmes données qu'avant).
+- Planning : un rappel orange s'affiche quand un shift tombe sur un jour déclaré indisponible ou déborde du créneau. Jamais bloquant (règle du porteur : il planifie librement).
+- Aucune migration (table `employee_availabilities` existante). K-578.
+
+## [0.558.0] — 18/12/2026 — Audit 60 métiers : pièces d'identité et de santé chiffrées
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-06 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-06** : pièces d'identité, titres de séjour et documents de santé des salariés sont chiffrés dans la base (AES-256-GCM, clé du serveur), comme le NIR et l'IBAN ; ils se relisent en clair au téléchargement, dans le dossier du contrôleur et dans « Mes données ». Les pièces d'avant sont chiffrées par paquets de 50 à chaque passage du planificateur.
+- Aucune migration. K-577.
+
+## [0.557.0] — 18/12/2026 — Audit 60 métiers : le nom de la personne sur la tablette HACCP
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-08 ; Jonas, 18/12 : « Lance tout les lots… valide ce qui est recommandé »)
+- **A-08** : sur la tablette HACCP, un bandeau « Qui enregistre ? » montre les prénoms de l'établissement (prévus aujourd'hui en premier). Un appui suffit, sans code : les relevés, nettoyages, réceptions et refroidissements sont signés « Prénom N. · Tablette HACCP <appareil> » pendant 30 minutes, prolongées à chaque page. Sans choix, la tablette signe comme avant. La tablette s'ouvre toujours directement (règle du porteur).
+- Aucune migration (colonnes de la personne déjà présentes sur l'appareil). K-576.
+
 ## [0.556.0] — 18/12/2026 — Audit 60 métiers, lot 8 : finitions
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 8 ; Jonas, 18/12 : « Lance tout les lots… »)

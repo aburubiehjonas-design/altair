@@ -37,6 +37,7 @@ import {
 } from "@/lib/services/purchasing/stock-transfer-moves";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "@/lib/services/core/audit";
+import { productionList } from "@/lib/recipes/production";
 import { assertRecipeCategory } from "@/lib/services/purchasing/recipe-categories";
 import { closeConsumedLotsUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -1571,4 +1572,44 @@ export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb)
       allergens: allergensOf(g.recipe.id),
     }))
     .sort((a, b) => (order.get(a.course) ?? 99) - (order.get(b.course) ?? 99) || a.name.localeCompare(b.name, "fr"));
+}
+
+/**
+ * Mise en place (audit 60 métiers A-45, v0.562) : plats vendus de la carte et calcul des préparations et produits pour
+ * les couverts prévus saisis par le chef. Lecture seule, aucune écriture.
+ */
+export async function productionPlan(
+  ctx: AccessContext,
+  plan: { recipeId: string; servings: number }[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "recipes.view");
+  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const dishes = graph
+    .filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation")
+    .map((g) => ({ id: g.recipe.id, name: g.recipe.name, course: g.recipe.course, portions: g.recipe.portions }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
+  const items = itemIds.length
+    ? await dbx
+        .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
+        .from(schema.purchaseItems)
+        .where(
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+        )
+    : [];
+  const sold = new Set(dishes.map((d) => d.id));
+  const result = productionList(
+    graph.map((g) => ({
+      id: g.recipe.id,
+      name: g.recipe.name,
+      portions: g.recipe.portions,
+      yieldQuantity: g.recipe.yieldQuantity,
+      yieldUnit: g.recipe.yieldUnit,
+    })),
+    graph.flatMap((g) => g.lines),
+    items,
+    plan.filter((p) => sold.has(p.recipeId)).slice(0, 300),
+  );
+  return { dishes, result };
 }

@@ -39,12 +39,23 @@ type Day = {
   toTime: string | null;
   note: string | null;
 };
-export function AvailabilityForm({ employeeId, days }: { employeeId: string; days: Day[] }) {
+export function AvailabilityForm({
+  employeeId,
+  days,
+  action = saveAvailabilityAction,
+  note = "Indicatif pour la personne qui fait le planning : ALTAIR ne bloque pas un shift posé sur un jour indisponible.",
+}: {
+  employeeId?: string;
+  days: Day[];
+  /** A-15 (v0.559) : même formulaire dans « Mon espace », enregistré par le salarié lui-même. */
+  action?: typeof saveAvailabilityAction;
+  note?: string;
+}) {
   const [st, setSt] = useState<Record<number, string>>(Object.fromEntries(days.map((d) => [d.weekday, d.status])));
   return (
     <ActionForm
-      action={saveAvailabilityAction}
-      hidden={{ employeeId }}
+      action={action}
+      hidden={employeeId ? { employeeId } : undefined}
       submit="Enregistrer les disponibilités"
       buttonClass={primary}
       className="space-y-4"
@@ -96,9 +107,7 @@ export function AvailabilityForm({ employeeId, days }: { employeeId: string; day
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted">
-        Indicatif pour la personne qui fait le planning : ALTAIR ne bloque pas un shift posé sur un jour indisponible.
-      </p>
+      <p className="text-xs text-muted">{note}</p>
     </ActionForm>
   );
 }
