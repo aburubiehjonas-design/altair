@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.558.0",
+    date: "2026-12-18",
+    title: "Pièces des salariés chiffrées",
+    highlights: [{ text: "Pièces d'identité et documents de santé de vos salariés sont chiffrés." }],
+  },
+  {
     version: "0.557.0",
     date: "2026-12-18",
     title: "HACCP : chaque relevé a un nom",

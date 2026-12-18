@@ -7,6 +7,7 @@
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
+import { openFileData } from "@/lib/team/file-crypt";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -1151,6 +1152,7 @@ export async function exportEmployeeData(
             .from(F)
             .where(and(eq(F.id, b.id), mine(F)))
         )[0]?.data;
+      if (b.kind === "file" && data) data = openFileData(data);
       else {
         const [g] = await dbx
           .select({ doc: G.documentPdf, signed: G.signedPdf })

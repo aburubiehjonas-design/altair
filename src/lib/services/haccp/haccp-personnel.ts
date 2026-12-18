@@ -6,6 +6,7 @@
  * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
  * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
  */
+import { openFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -340,7 +341,7 @@ export async function hygieneProofFile(ctx: AccessContext, trainingId: string, d
     .where(and(eq(T.id, trainingId), eq(T.organizationId, ctx.organizationId), eq(T.category, "hygiene")));
   if (!r) return null;
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  return { mime: r.mime, data: r.data, fileName: r.fileName };
+  return { mime: r.mime, data: openFileData(r.data), fileName: r.fileName };
 }
 
 /** Signature tracée (PNG) de la dernière signature des règles d'un salarié, pour la montrer au contrôleur. */

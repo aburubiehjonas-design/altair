@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "file-encryption.ts":
+    "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
@@ -41,6 +43,8 @@ const NO_PERMISSION: Record<string, string> = {
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
+  "file-encryption.ts":
+    "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",
   "db-guard.ts":
     "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",

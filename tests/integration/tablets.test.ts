@@ -332,7 +332,7 @@ describe("Tablettes de l'établissement", () => {
     expect(withTom.operator).toMatchObject({ employeeId: tom, name: "Tom F." });
     expect(withTom.user.displayName).toBe("Tom F. · Tablette HACCP Cuisine A-08");
     expect(withTom.ctx.userId).not.toBe(t.ctx.userId);
-    expect([...withTom.ctx.permissions].sort()).toEqual(["haccp.record", "haccp.view"]);
+    expect([...(withTom.ctx.permissions ?? [])].sort()).toEqual(["haccp.record", "haccp.view"]);
     // Même compte à chaque choix ; prolongé à l'usage, expiré sans usage.
     const again = (await loadTabletSession(token, op, at(20)))!;
     expect(again.ctx.userId).toBe(withTom.ctx.userId);

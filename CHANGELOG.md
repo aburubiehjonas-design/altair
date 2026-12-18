@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.558.0] — 18/12/2026 — Audit 60 métiers : pièces d'identité et de santé chiffrées
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-06 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-06** : pièces d'identité, titres de séjour et documents de santé des salariés sont chiffrés dans la base (AES-256-GCM, clé du serveur), comme le NIR et l'IBAN ; ils se relisent en clair au téléchargement, dans le dossier du contrôleur et dans « Mes données ». Les pièces d'avant sont chiffrées par paquets de 50 à chaque passage du planificateur.
+- Aucune migration. K-577.
+
 ## [0.557.0] — 18/12/2026 — Audit 60 métiers : le nom de la personne sur la tablette HACCP
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », A-08 ; Jonas, 18/12 : « Lance tout les lots… valide ce qui est recommandé »)
