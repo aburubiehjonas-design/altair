@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
+import { AllergenPageError, setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
 import type { FormState } from "@/components/ui/action-form";
 
 export async function setAllergenPageAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -26,4 +26,23 @@ export async function setAllergenPageAction(_p: FormState, f: FormData): Promise
           ? "Nouvelle adresse créée : réimprimez le QR, l'ancien ne marche plus."
           : "Page publique activée.",
   };
+}
+
+/** A-20 (v0.561) : plats servis par cet établissement (les autres sont masqués de sa page publique). */
+export async function setAllergenPageDishesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("recipes.manage");
+  try {
+    await setAllergenPageDishes(
+      s.ctx,
+      String(f.get("establishmentId") ?? ""),
+      f.getAll("plat").map((v) => String(v)),
+    );
+  } catch (e) {
+    if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)
+      return { status: "error", message: e.message };
+    console.error("[allergènes]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  }
+  revalidatePath("/menus/allergenes");
+  return { status: "success", message: "Plats de la page enregistrés." };
 }

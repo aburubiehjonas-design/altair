@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.561.0",
+    date: "2026-12-18",
+    title: "Allergènes : chaque restaurant montre ses plats",
+    highlights: [
+      {
+        text: "Matrice des allergènes : choisissez les plats servis par chaque restaurant pour sa page QR.",
+        href: "/menus/allergenes",
+      },
+      { text: "Une correction d'allergène s'affiche aussitôt sur la page des clients." },
+    ],
+  },
+  {
     version: "0.560.0",
     date: "2026-12-18",
     title: "Pointeuse : photo tirée au sort par ALTAIR",

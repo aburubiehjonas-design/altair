@@ -2847,6 +2847,8 @@ export const allergenPages = pgTable("allergen_pages", {
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   token: text("token").notNull(),
   enabled: boolean("enabled").notNull().default(true),
+  /** Audit 60 métiers A-20 (v0.561) : plats de la société que CET établissement ne sert pas (masqués de sa page publique). */
+  hiddenRecipeIds: uuid("hidden_recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),

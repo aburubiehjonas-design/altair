@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.561.0] — 18/12/2026 — Audit 60 métiers : allergènes, chaque restaurant ses plats
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-20)
+- **A-20** : Menus › Matrice des allergènes : « Plats servis à <établissement> » : décochez les plats qu'un restaurant ne sert pas, ils disparaissent de sa page publique (QR en salle). Un nouveau plat apparaît par défaut, pour ne jamais être oublié.
+- La page publique se met à jour dès qu'une fiche technique ou un produit change (plus d'attente de 60 secondes).
+- Migration 0253_allergenes_par_etablissement (colonne `hidden_recipe_ids`). K-580.
+
 ## [0.560.0] — 18/12/2026 — Audit 60 métiers : la photo de pointage tirée au sort par le serveur
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », A-28)

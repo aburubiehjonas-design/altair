@@ -10,6 +10,7 @@ import {
   clearPublicAllergensCache,
   publicAllergenMenu as publicAllergenMenuCached,
   setAllergenPage,
+  setAllergenPageDishes,
 } from "@/lib/services/haccp/allergen-matrix";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -192,12 +193,45 @@ describe("matrice des allergènes", () => {
 });
 
 describe("HACCP-10 : page publique gardée 60 s", () => {
-  it("deux scans rapprochés ne recalculent pas les fiches ; le cache vidé relit la donnée", async () => {
+  it("deux scans rapprochés donnent la même carte ; une correction s'affiche aussitôt (A-20)", async () => {
     const p = await setAllergenPage(A.ctx, est, "activer");
     const first = await publicAllergenMenu(p!.token);
+    const again = await publicAllergenMenuCached(p!.token);
+    expect(again?.dishes).toEqual(first?.dishes);
+    expect(first?.dishes.find((d) => d.name === "Tarte salée")).toMatchObject({ unverified: true });
     await updateProduct(A.ctx, selId, { name: "Sel fin", unit: "kg", category: "food", allergensVerified: true });
     const second = await publicAllergenMenuCached(p!.token);
-    expect(second?.dishes).toEqual(first?.dishes);
+    expect(second?.dishes.find((d) => d.name === "Tarte salée")).toMatchObject({ unverified: false });
     expect(second?.establishmentName).toBe(first?.establishmentName);
+  });
+});
+
+// Audit 60 métiers A-20 (v0.561) : chaque établissement ne montre que les plats qu'il sert.
+describe("A-20 : plats de la page par établissement", () => {
+  it("un plat décoché disparaît de la page de cet établissement seulement", async () => {
+    const p = await setAllergenPage(A.ctx, est, "activer");
+    const all = (await allergenMatrix(A.ctx)).dishes;
+    const tarte = all.find((d) => d.name === "Tarte salée")!;
+    const est2 = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "All Deux SAS" })).id,
+        name: "Bistrot 2",
+      })
+    ).id;
+    await expect(setAllergenPageDishes(A.ctx, est2, [tarte.id])).rejects.toThrow(/Activez/);
+    await expect(setAllergenPageDishes({ ...A.ctx, role: "staff" }, est, [])).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(setAllergenPageDishes(B.ctx, est, [])).rejects.toThrow();
+    await setAllergenPageDishes(A.ctx, est, [tarte.id]);
+    expect((await publicAllergenMenuCached(p!.token))?.dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
+    const pB = await setAllergenPage(A.ctx, est2, "activer");
+    expect((await publicAllergenMenuCached(pB!.token))?.dishes).toHaveLength(all.length);
+    await setAllergenPageDishes(
+      A.ctx,
+      est,
+      all.map((d) => d.id),
+    );
+    expect((await publicAllergenMenuCached(p!.token))?.dishes).toHaveLength(all.length);
   });
 });
