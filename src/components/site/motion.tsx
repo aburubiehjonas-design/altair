@@ -12,12 +12,22 @@ import { usePathname } from "next/navigation";
 export function SiteMotion() {
   const pathname = usePathname();
   useEffect(() => {
-    document.documentElement.classList.add("site-motion");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const reveals = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
     if (reduce || !("IntersectionObserver" in window)) {
       reveals.forEach((el) => el.classList.add("is-in"));
+      document.documentElement.classList.add("site-js");
       return;
+    }
+    // v0.566 : la page s'affiche entière dès la réception du HTML, sans attendre ce script (sur téléphone, plusieurs
+    // secondes). Au démarrage, ce qui est déjà dans l'écran reste tel quel ; seul ce qui est plus bas sera « apparu ».
+    if (!document.documentElement.classList.contains("site-js")) {
+      const vh = window.innerHeight;
+      for (const el of reveals) {
+        const r = el.getBoundingClientRect();
+        if (r.top < vh && r.bottom > 0) el.classList.add("is-in");
+      }
+      document.documentElement.classList.add("site-js");
     }
     const io = new IntersectionObserver(
       (entries) => {
