@@ -47,6 +47,8 @@ import {
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
+import { StoreAppUpdate } from "@/components/shell/store-app-update";
+import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
@@ -407,6 +409,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <ScrollRegions />
               <NavProgress />
             </Suspense>
+            {storeApp && <StoreAppUpdate />}
+            {storeApp && <PullToRefresh />}
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}

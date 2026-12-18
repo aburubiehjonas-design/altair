@@ -1,5 +1,6 @@
 # Feuille de route
 
+**18/12/2026 (v0.592)** : Audit des applis lot 3 sur 3 : nouvelle version des 5 applis (position pour pointer, version et mise à jour, retour en glissant, zoom, tirer pour actualiser), essais sur émulateur pour les 5.
 **18/12/2026 (v0.591)** : Audit des applis lot 2 sur 3 : 30 jours connecté dans les applis, notifications dans PLANNING, service manqué signalé à la borne, déconnexion de la borne en appui maintenu.
 **18/12/2026 (v0.590)** : Audit des applis lot 1 sur 3 : fichiers, PDF et fiches de paie ouverts dans le navigateur du téléphone depuis les applis, HACCP en lecture seule sans impasse, textes des fiches store justes.
 **18/12/2026 (v0.589)** : Achats, audit lot 3 sur 3 : inventaire qui tient sans réseau, rotation avec les réceptions, pertes en cl ou au colis, franco en bouteilles, test au vrai volume. Audit Achats terminé.

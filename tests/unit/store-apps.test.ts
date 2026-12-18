@@ -6,6 +6,9 @@ import {
   storeAppFromUserAgent,
   storeAppPairingMode,
   storeAppRedirect,
+  storeAppVersion,
+  storeAppOutdated,
+  olderVersion,
 } from "@/lib/pwa/store-apps";
 import { codeFromQr } from "@/app/tablette/qr-code";
 import { pairingModeMismatch } from "@/lib/services/account/tablets";
@@ -143,5 +146,33 @@ describe("Applications des stores (v0.333)", () => {
     expect(codeFromQr("https://altair.paris/tablette")).toBeNull();
     expect(codeFromQr("K0PM-4QXT")).toBeNull();
     expect(codeFromQr("bonjour")).toBeNull();
+  });
+});
+
+describe("Version des applications des stores (AP-07, v0.592)", () => {
+  const ua = (v?: string) => `Mozilla/5.0 (iPhone) AltairApp/haccp${v ? ` AltairAppVersion/${v}` : ""}`;
+  it("lit la version dans l'empreinte, sans casser la lecture du code", () => {
+    expect(storeAppVersion(ua("0.592.0"))).toBe("0.592.0");
+    expect(storeAppVersion(ua())).toBeNull();
+    expect(storeAppFromUserAgent(ua("0.592.0"))?.code).toBe("haccp");
+  });
+  it("compare les versions chiffre par chiffre", () => {
+    expect(olderVersion("0.99.0", "0.592.0")).toBe(true);
+    expect(olderVersion("0.592.0", "0.592.0")).toBe(false);
+    expect(olderVersion("1.0.0", "0.592.3")).toBe(false);
+  });
+  it("mise à jour demandée seulement avec une version minimale réglée, jamais dans un navigateur", () => {
+    expect(storeAppOutdated(ua(), null)).toBe(false);
+    expect(storeAppOutdated(ua(), "0.592.0")).toBe(true);
+    expect(storeAppOutdated(ua("0.591.0"), "0.592.0")).toBe(true);
+    expect(storeAppOutdated(ua("0.592.0"), "0.592.0")).toBe(false);
+    expect(storeAppOutdated("Mozilla/5.0 Safari", "0.592.0")).toBe(false);
+  });
+  it("droit de position seulement pour les applis qui pointent au téléphone", () => {
+    expect(
+      STORE_APPS.filter((a) => a.location)
+        .map((a) => a.code)
+        .sort(),
+    ).toEqual(["planning", "pointeuse"]);
   });
 });
