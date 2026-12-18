@@ -824,6 +824,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
       ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
+        partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
       }),
     );
     for (const s of r.shifts)

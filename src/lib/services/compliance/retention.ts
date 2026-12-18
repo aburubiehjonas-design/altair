@@ -73,6 +73,9 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
       return sql`SELECT id FROM file_downloads WHERE organization_id = ${org} AND created_at < ${c}`;
     case "emails":
       return sql`SELECT id FROM email_outbox WHERE organization_id = ${org} AND status <> 'en_attente' AND created_at < ${c}`;
+    case "photos_haccp":
+      return sql`SELECT control_id AS id FROM reception_control_photos WHERE organization_id = ${org} AND created_at < ${c}
+      UNION ALL SELECT record_id AS id FROM cleaning_record_photos WHERE organization_id = ${org} AND created_at < ${c}`;
   }
 }
 
@@ -153,6 +156,17 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       await tx.execute(
         sql`DELETE FROM email_outbox WHERE organization_id = ${org} AND status <> 'en_attente' AND id IN (${list})`,
       );
+      return;
+    case "photos_haccp":
+      // Photos en ajout seul (déclencheurs) : levée seulement dans cette transaction, comme pour les pointages.
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', ${org}, true)`);
+      await tx.execute(
+        sql`DELETE FROM reception_control_photos WHERE organization_id = ${org} AND control_id IN (${list})`,
+      );
+      await tx.execute(
+        sql`DELETE FROM cleaning_record_photos WHERE organization_id = ${org} AND record_id IN (${list})`,
+      );
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
       return;
   }
 }

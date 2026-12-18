@@ -6,6 +6,8 @@ import { hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  // Audit 60 métiers A-10 (v0.553) : la tablette partagée de cuisine ne montre jamais les pièces des salariés.
+  if (s.tablet) return new Response("Accès refusé", { status: 403 });
   try {
     const f = await hygieneProofFile(s.ctx, (await params).id);
     if (!f) return new Response("Attestation introuvable", { status: 404 });

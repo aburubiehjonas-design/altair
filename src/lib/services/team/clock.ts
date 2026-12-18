@@ -654,10 +654,22 @@ export async function getPhotoMode(
 }
 
 /** Change le réglage de photo de la borne d'un établissement (responsable). */
-export async function setPhotoMode(ctx: AccessContext, establishmentId: string, mode: string, dbx: DB = defaultDb) {
+export async function setPhotoMode(
+  ctx: AccessContext,
+  establishmentId: string,
+  mode: string,
+  dbx: DB = defaultDb,
+  reason: string | null = null,
+) {
   assertPermission(ctx, "clock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!(PHOTO_MODES as readonly string[]).includes(mode)) throw new ClockError("Réglage de photo inconnu.");
+  // Audit 60 métiers A-14 (v0.554) : photo systématique jugée excessive par la CNIL sauf motif (fraude constatée) : motif écrit, gardé au journal.
+  const why = reason?.trim().slice(0, 300) ?? "";
+  if (mode === "toujours" && why.length < 10)
+    throw new ClockError(
+      "« À chaque pointage » : écrivez le motif (par exemple une fraude constatée), 10 caractères au moins.",
+    );
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
     const before = await readPhotoMode(ctx.organizationId, establishmentId, tx as unknown as DB);
@@ -682,7 +694,7 @@ export async function setPhotoMode(ctx: AccessContext, establishmentId: string, 
       entityType: "establishment",
       entityId: establishmentId,
       before: { photoMode: before },
-      after: { photoMode: mode },
+      after: { photoMode: mode, ...(mode === "toujours" ? { reason: why } : {}) },
     });
   });
 }

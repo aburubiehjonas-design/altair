@@ -1,5 +1,37 @@
 # Journal des modifications
 
+## [0.555.0] — 18/12/2026 — Audit 60 métiers, lot 5 : Finance
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 5 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-21** : « Déposer une facture » accepte une facture à deux taux de TVA (« Facture à deux taux de TVA » : part TTC au second taux) ; Pennylane reçoit une ligne par taux, HT et TVA au centime.
+- Reste pour le porteur : A-09 (essai réel de chaque écriture avec l'expert-comptable). Reste à faire : A-22 (écran « Facturation électronique : êtes-vous prêt ? »), A-26 (CA de la balance Pennylane en secours).
+- Aucune migration. K-574.
+
+## [0.554.0] — 18/12/2026 — Audit 60 métiers, lot 4 : RH légal
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 4 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-13** : planning d'un salarié à temps partiel (contrat de moins de 35 h) : alerte si la journée a plus d'une coupure ou une coupure de plus de 2 h (C. trav. L3123-30, à défaut d'accord), avec la bulle « ? ». Alerte seulement, jamais de blocage.
+- **A-14** : « Photo à chaque pointage » demande un motif écrit (10 caractères au moins), gardé au journal ; « Au hasard » reste le réglage par défaut.
+- Non repris : A-12 (entretiens professionnels masqués par choix du porteur), A-31 (les 2 jours de repos HCR, déjà contrôlés, couvrent les 35 h), A-32 (payer le SMIC plein à un mineur reste permis).
+- Aucune migration. K-573.
+
+## [0.553.0] — 18/12/2026 — Audit 60 métiers, lot 3 : HACCP prêt pour l'inspecteur
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 3 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-10** : la tablette HACCP partagée ne peut plus ouvrir les attestations de formation ni les signatures des salariés, même par leur adresse directe (refus 403) ; la liste « formé / signé » reste visible.
+- **A-17** : boutons de la page Sondes à 44 px de haut et texte lisible, comme le reste du HACCP.
+- **A-38** : nouvelle durée de conservation « Photos HACCP (réception, nettoyage) » : 3 ans, préavis de 30 jours comme les autres ; le relevé reste. Migration 0251.
+- **A-07** : déjà couvert depuis la v0.546 (HACCP-05 : poisson et viande hachée d'une commande demandent leur propre température, 2 °C).
+- Migration 0251. K-572.
+
+## [0.552.0] — 18/12/2026 — Audit 60 métiers, lot 2 : arrivée de 20 restaurants
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 2 ; Jonas, 18/12 : « Lance tout les lots… tu met direct tout en ligne »)
+- **A-03** (partiel) : un restaurant inscrit depuis moins de 7 jours peut envoyer 20 e-mails par heure et 60 par jour par la boîte ALTAIR (au lieu de 5 et 10) : une équipe de 20 reçoit ses invitations le premier jour. La limite de 450 par jour pour toute la plateforme (Gmail) reste : un service d'envoi depuis altair.paris demande un compte que seul le porteur peut ouvrir.
+- **A-23** : l'inscription ne montre plus que les champs obligatoires ; les informations facultatives de la société, le code APE et la convention collective sont repliées (toujours remplies par le SIRET).
+- **A-27** : la page Assistance explique pourquoi les stores affichent l'éditeur « KLENCIO » (compte développeur d'AJM).
+- Aucune migration. K-571.
+
 ## [0.551.0] — 18/12/2026 — Audit 60 métiers, lot 1 : exploitation
 
 ### Corrigé (audit « 60 métiers et 25 concurrents » du 17/12/2026, lot 1 ; Jonas, 18/12 : « commence »)

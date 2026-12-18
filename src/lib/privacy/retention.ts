@@ -171,6 +171,17 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
       "Copie de l'e-mail (destinataire, objet, texte) effacée. Les e-mails pas encore partis ne sont jamais touchés.",
     source: "Minimisation (RGPD article 5), à confirmer",
   },
+  {
+    // Audit 60 métiers A-38 (v0.553) : photos de réception et de nettoyage gardées 3 ans, comme les autres preuves du plan de maîtrise sanitaire.
+    key: "photos_haccp",
+    label: "Photos HACCP (réception, nettoyage)",
+    where: "HACCP › Contrôle à réception, Nettoyage",
+    start: "Prise de la photo",
+    months: 36,
+    action: "effacer",
+    effect: "Photo effacée. Le relevé (date, température, personne, résultat) reste.",
+    source: "Plan de maîtrise sanitaire (règlement CE 852/2004) : durée usuelle de 3 ans, à confirmer",
+  },
 ];
 
 /** Préavis : un responsable est prévenu au moins 30 jours avant tout effacement ; rien ne part avant. */

@@ -193,7 +193,8 @@ describe("Émargement", () => {
     // « À chaque pointage » : la photo redevient obligatoire.
     await expect(setPhotoMode(kitchen, est, "toujours")).rejects.toThrow(PermissionDeniedError);
     await expect(setPhotoMode(A.ctx, est, "parfois")).rejects.toThrow(ClockError);
-    await setPhotoMode(A.ctx, est, "toujours");
+    await expect(setPhotoMode(A.ctx, est, "toujours")).rejects.toThrow(/motif/);
+    await setPhotoMode(A.ctx, est, "toujours", undefined, "Fraude constatée le 10/12");
     await expect(
       punch(kitchen, { establishmentId: est, employeeId: eve, kind: "out" }, later, undefined, null, {
         signature: PNG,
@@ -209,7 +210,7 @@ describe("Émargement", () => {
     await expect(
       punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG }),
     ).rejects.toThrow();
-    await expect(setPhotoMode(B.ctx, est, "toujours")).rejects.toThrow();
+    await expect(setPhotoMode(B.ctx, est, "toujours", undefined, "Fraude constatée le 10/12")).rejects.toThrow();
     const [audit] = await db
       .select()
       .from(schema.auditLog)

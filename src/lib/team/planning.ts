@@ -274,6 +274,20 @@ export function checkEmployeeWeek(
         rule: "repos_hebdo",
       });
   }
+  // Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, au plus une coupure par jour et de 2 h au plus (L3123-30).
+  if (opts.partTime)
+    for (const d of days) {
+      const day = inWeek.filter((x) => x.s.date === d);
+      const gaps = day.slice(1).map((x, i) => x.start - day[i]!.end);
+      if (gaps.length > 1 || gaps.some((g) => g > 120))
+        out.push({
+          employeeId,
+          date: d,
+          level: "warning",
+          message: `Temps partiel le ${shortDate(d)} : ${gaps.length > 1 ? `${gaps.length} coupures` : `coupure de ${fmtHours(Math.max(...gaps))}`} ; une seule coupure de 2 h au plus`,
+          rule: "temps_partiel",
+        });
+    }
   for (const a of absences.filter(
     (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
   )) {
@@ -309,6 +323,8 @@ export interface WeekCheckOptions {
   birthDate?: string | null;
   /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */
   previousWeeksMinutes?: number[] | null;
+  /** Contrat à temps partiel (moins de 35 h par semaine) : contrôle des coupures (A-13). */
+  partTime?: boolean;
 }
 interface MinorRules {
   label: string;

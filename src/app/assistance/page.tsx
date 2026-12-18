@@ -63,6 +63,11 @@ export default function AssistancePage() {
           ))}
         </ul>
         <p>Toutes sont gratuites, sans achat intégré ni publicité. Elles fonctionnent sur iPhone, iPad et Android.</p>
+        {/* Audit 60 métiers A-27 (v0.552) : nom du compte développeur affiché par les stores. */}
+        <p data-store-publisher>
+          Sur l&apos;App Store et Google Play, l&apos;éditeur affiché est « KLENCIO » et le vendeur AJM : c&apos;est le
+          compte développeur de la société AJM, qui édite ALTAIR. Ce sont bien les applications officielles.
+        </p>
       </section>
       <section>
         <h2>Questions fréquentes</h2>

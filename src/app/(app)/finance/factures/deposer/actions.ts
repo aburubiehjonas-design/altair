@@ -57,6 +57,9 @@ export async function depositAction(f: FormData): Promise<void> {
       deadline: String(f.get("deadline") ?? ""),
       amountTtc: String(f.get("amount") ?? ""),
       vatRate: String(f.get("vat") ?? ""),
+      second: String(f.get("amount2") ?? "").trim()
+        ? { amountTtc: String(f.get("amount2")), vatRate: String(f.get("vat2") ?? "") }
+        : null,
     });
     if (withTx && /^[0-9a-f-]{36}$/i.test(id)) await matchInvoiceToTransaction(s.ctx, tx, id);
   } catch (e) {

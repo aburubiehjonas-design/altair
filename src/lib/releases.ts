@@ -17,6 +17,40 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.555.0",
+    date: "2026-12-18",
+    title: "Factures à deux taux de TVA",
+    highlights: [{ text: "Déposez dans Pennylane une facture à deux taux : une ligne par taux, au centime." }],
+  },
+  {
+    version: "0.554.0",
+    date: "2026-12-18",
+    title: "Planning : temps partiel surveillé",
+    highlights: [
+      { text: "Temps partiel : alerte si la journée a deux coupures ou une coupure de plus de 2 h." },
+      { text: "Photo à chaque pointage : un motif écrit est demandé." },
+    ],
+  },
+  {
+    version: "0.553.0",
+    date: "2026-12-18",
+    title: "HACCP : tablette plus discrète",
+    highlights: [
+      { text: "La tablette de cuisine ne montre plus les attestations ni les signatures des salariés." },
+      { text: "Boutons plus grands sur la page Sondes." },
+      { text: "Les photos de réception et de nettoyage sont gardées 3 ans, puis effacées." },
+    ],
+  },
+  {
+    version: "0.552.0",
+    date: "2026-12-18",
+    title: "Inscription plus courte",
+    highlights: [
+      { text: "L'inscription ne montre que l'essentiel : le reste se remplit avec le SIRET." },
+      { text: "Un nouveau restaurant peut inviter toute son équipe dès le premier jour." },
+    ],
+  },
+  {
     version: "0.551.0",
     date: "2026-12-18",
     title: "Sécurité : moins de détails publics",

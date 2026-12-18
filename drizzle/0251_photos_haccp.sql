@@ -1,0 +1,4 @@
+ALTER TABLE "retention_holds" DROP CONSTRAINT "retention_holds_rule_key_ck";--> statement-breakpoint
+ALTER TABLE "retention_states" DROP CONSTRAINT "retention_states_rule_key_ck";--> statement-breakpoint
+ALTER TABLE "retention_holds" ADD CONSTRAINT "retention_holds_rule_key_ck" CHECK ("retention_holds"."rule_key" IN ('salarie_identite', 'salarie_banque', 'pointages', 'signatures', 'candidats', 'clients', 'prospects', 'devis_acceptes', 'devis_autres', 'reservations', 'liste_attente', 'marketing', 'telechargements', 'emails', 'photos_haccp'));--> statement-breakpoint
+ALTER TABLE "retention_states" ADD CONSTRAINT "retention_states_rule_key_ck" CHECK ("retention_states"."rule_key" IN ('salarie_identite', 'salarie_banque', 'pointages', 'signatures', 'candidats', 'clients', 'prospects', 'devis_acceptes', 'devis_autres', 'reservations', 'liste_attente', 'marketing', 'telechargements', 'emails', 'photos_haccp'));

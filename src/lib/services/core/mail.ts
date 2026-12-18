@@ -169,10 +169,11 @@ export const PLATFORM_FALLBACK_FOOTER = "E-mail envoyé par ALTAIR pour le compt
  * Restaurant inscrit depuis moins de PLATFORM_FALLBACK_NEW_DAYS jours (audit sécurité S-03, v0.533) : l'inscription est ouverte sans
  * vérification de l'adresse, un compte créé pour envoyer de l'hameçonnage au nom d'ALTAIR n'a donc qu'un petit quota. Au-delà,
  * le quota normal s'applique ; un restaurant pressé relie sa propre boîte Gmail (aucune limite d'ALTAIR).
+ * Audit 60 métiers A-03 (v0.552) : 20 par heure et 60 par jour (au lieu de 5 et 10) pour inviter une équipe de 20 le premier jour.
  */
 export const PLATFORM_FALLBACK_NEW_DAYS = 7;
-export const PLATFORM_FALLBACK_NEW_PER_HOUR = 5;
-export const PLATFORM_FALLBACK_NEW_PER_DAY = 10;
+export const PLATFORM_FALLBACK_NEW_PER_HOUR = 20;
+export const PLATFORM_FALLBACK_NEW_PER_DAY = 60;
 
 /** Quota de la boîte ALTAIR en secours selon l'ancienneté du restaurant. Règle pure. */
 export function fallbackLimits(orgCreatedAt: Date | null, now = new Date()): { hour: number; day: number } {

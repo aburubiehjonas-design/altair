@@ -45,6 +45,7 @@ const Auto = () => (
  * depuis l'annuaire public (société, dirigeant, restaurant, adresse, APE, convention collective). Tout reste modifiable.
  * L'annuaire ne publie ni e-mail ni téléphone : l'e-mail de la société reprend l'e-mail de connexion, le téléphone est à taper.
  * Les modules ne se choisissent plus ici : écran de choix à la première connexion.
+ * Audit 60 métiers A-23 (v0.552) : seuls les champs obligatoires restent visibles ; le reste est replié (« facultatif »).
  */
 export function SignupForm({ stamp }: { stamp: string }) {
   const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, { done: false, error: null });
@@ -192,25 +193,32 @@ export function SignupForm({ stamp }: { stamp: string }) {
             autoComplete: "organization",
             placeholder: "Ex. SAS Les Tilleuls",
           })}
-          {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
-          {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
-          {field("registeredAddress", "Siège social", 200)}
-          {field("representativeName", "Dirigeant", 120)}
-          {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
-          {field(
-            "contactEmail",
-            "E-mail de la société",
-            200,
-            { type: "email", autoComplete: "off" },
-            "Reprend votre e-mail de connexion : modifiable.",
-          )}
-          {field(
-            "contactPhone",
-            "Téléphone de la société",
-            25,
-            { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
-            "L'annuaire public ne donne pas le téléphone.",
-          )}
+          <details className="rounded-lg border border-border px-3 py-2 sm:col-span-2" data-signup-more>
+            <summary className="cursor-pointer text-sm font-medium text-muted">
+              Autres informations de la société (facultatif, souvent remplies par le SIRET)
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
+              {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
+              {field("registeredAddress", "Siège social", 200)}
+              {field("representativeName", "Dirigeant", 120)}
+              {field("representativeTitle", "Qualité", 80, { placeholder: "Ex. Président" })}
+              {field(
+                "contactEmail",
+                "E-mail de la société",
+                200,
+                { type: "email", autoComplete: "off" },
+                "Reprend votre e-mail de connexion : modifiable.",
+              )}
+              {field(
+                "contactPhone",
+                "Téléphone de la société",
+                25,
+                { type: "tel", autoComplete: "tel", placeholder: "01 23 45 67 89" },
+                "L'annuaire public ne donne pas le téléphone.",
+              )}
+            </div>
+          </details>
         </div>
         <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
@@ -226,16 +234,21 @@ export function SignupForm({ stamp }: { stamp: string }) {
           {field("postalCode", "Code postal", 5, { inputMode: "numeric", autoComplete: "postal-code" })}
           {field("city", "Ville", 80, { required: true, autoComplete: "address-level2" })}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {field("apeCode", "Code APE", 6, { placeholder: "Ex. 56.10A" })}
-          {field(
-            "idcc",
-            "Convention collective (IDCC)",
-            4,
-            { inputMode: "numeric", placeholder: "Ex. 1979 (HCR)" },
-            "À confirmer avec votre expert-comptable.",
-          )}
-        </div>
+        <details className="rounded-lg border border-border px-3 py-2" data-signup-more>
+          <summary className="cursor-pointer text-sm font-medium text-muted">
+            Code APE et convention collective (facultatif)
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {field("apeCode", "Code APE", 6, { placeholder: "Ex. 56.10A" })}
+            {field(
+              "idcc",
+              "Convention collective (IDCC)",
+              4,
+              { inputMode: "numeric", placeholder: "Ex. 1979 (HCR)" },
+              "À confirmer avec votre expert-comptable.",
+            )}
+          </div>
+        </details>
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-you>

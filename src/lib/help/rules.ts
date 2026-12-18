@@ -31,6 +31,10 @@ export const RULE_HELP = {
     text: "Au moins 35 h de repos d'affilée par semaine (24 h + 11 h) ; la convention HCR prévoit 2 jours.",
     source: SP("F2327", "repos hebdomadaire"),
   },
+  temps_partiel: {
+    text: "Temps partiel, sans accord : une seule coupure par jour, de 2 h au plus (Code du travail, L3123-30).",
+    source: SP("F32428", "temps partiel"),
+  },
   pause: {
     text: "Dès 6 h de travail d'affilée, une pause d'au moins 20 minutes (Code du travail, L3121-16).",
     source: SP("F18205", "temps de pause"),

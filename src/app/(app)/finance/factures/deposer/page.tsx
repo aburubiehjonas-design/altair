@@ -156,6 +156,25 @@ export default async function DepositPage({
                   ))}
                 </select>
               </div>
+              <details className="sm:col-span-2" data-second-rate>
+                <summary className="cursor-pointer text-sm font-medium text-muted">Facture à deux taux de TVA</summary>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="d-amount2">Dont TTC au second taux (€)</Label>
+                    <Input id="d-amount2" name="amount2" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" />
+                  </div>
+                  <div>
+                    <Label htmlFor="d-vat2">Second taux</Label>
+                    <select id="d-vat2" name="vat2" defaultValue="0.2" className={field}>
+                      {VAT.map((x) => (
+                        <option key={x.v} value={x.v}>
+                          {x.l}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </details>
               <div>
                 <Label htmlFor="d-date">Date</Label>
                 <Input id="d-date" name="date" type="date" defaultValue={prefillDate} required />

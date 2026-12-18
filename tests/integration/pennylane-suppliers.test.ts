@@ -157,6 +157,34 @@ describe("Pennylane dans ALTAIR, lot 2 : fournisseurs", () => {
     });
     const [r] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, id));
     expect([r!.externalId, r!.thirdParty, r!.amount, r!.dueDate]).toEqual(["9101", "Marée", "105.5000", "2027-01-09"]);
+    // Audit 60 métiers A-21 : facture à deux taux, une ligne par taux, total HT = somme des lignes.
+    calls.length = 0;
+    await importInvoiceToPennylane(
+      A.ctx,
+      est,
+      {
+        file: { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 1, 2]), name: "facture.pdf", type: "application/pdf" },
+        supplierId: "12",
+        supplierName: "Marée",
+        number: "M-56",
+        date: "2026-12-10",
+        deadline: "2027-01-09",
+        amountTtc: "225,50",
+        vatRate: "0.055",
+        second: { amountTtc: "120", vatRate: "0.2" },
+      },
+      db,
+      fake,
+    );
+    expect(calls[1]!.body).toMatchObject({
+      currency_amount_before_tax: "200.00",
+      currency_tax: "25.50",
+      currency_amount: "225.50",
+      invoice_lines: [
+        { currency_amount: "105.50", currency_tax: "5.50", vat_rate: "FR_55" },
+        { currency_amount: "120.00", currency_tax: "20.00", vat_rate: "FR_200" },
+      ],
+    });
     await expect(
       importInvoiceToPennylane(
         A.ctx,
