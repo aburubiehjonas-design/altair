@@ -9,7 +9,7 @@
 - **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0258). La dernière lecture ne reste plus figée au jour du jeton.
 
 ### Ajouté
-- **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Une vente de caisse sur la période reprend la main. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`. Limites : K-597.
+- **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Établissement par établissement : dans la vue « Tous », celui qui n'a pas de caisse ajoute son CA du comptable à la caisse des autres (audit Finance du 18/12) ; une vente de caisse sur la période reprend la main pour son établissement. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`, `tests/integration/books-revenue.test.ts`. Limites : K-597.
 
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 

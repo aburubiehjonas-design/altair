@@ -59,4 +59,39 @@ describe("chiffre d'affaires du comptable", () => {
     expect(r.salesDaysCovered).toBe(30);
     expect(r.dailyRevenueHt.every((d) => Money.of(d.amountHt).isZero())).toBe(true);
   });
+  it("vue de plusieurs établissements : le CA du comptable s'ajoute à la caisse des autres", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      sales: [
+        {
+          id: "v1",
+          businessDate: "2026-11-05",
+          amountHt: "1000.00",
+          amountTtc: "1100.00",
+          covers: 10,
+          status: "real_unvalidated",
+          batchId: "lot-caisse",
+        },
+        {
+          id: "compta:e2:2026-11",
+          businessDate: "2026-11-01",
+          amountHt: "30000.00",
+          amountTtc: "30000.00",
+          covers: null,
+          status: "real_unvalidated",
+          batchId: "compta",
+          fromBooks: true,
+        },
+      ],
+      expenses: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: "2026-12-18T00:00:00Z",
+    });
+    expect(Money.of(r.revenueHt.value!).equals(Money.of("31000"))).toBe(true);
+    expect(r.revenueTtc.value).toBeNull();
+    expect(r.revenueHt.sources).toHaveLength(2);
+    expect(r.dailyRevenueHt.find((d) => d.date === "2026-11-01")!.amountHt).toMatch(/^0/);
+    expect(r.salesDaysCovered).toBe(1);
+  });
 });

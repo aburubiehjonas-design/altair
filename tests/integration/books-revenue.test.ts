@@ -1,0 +1,64 @@
+/**
+ * Chiffre d'affaires du comptable (v0.579, audit Finance du 18/12) : dans une vue de plusieurs établissements, celui qui
+ * n'a aucune vente de caisse prend le CA des comptes 70 lu dans Pennylane, et s'ajoute à la caisse des autres.
+ * Données fictives uniquement.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/lib/db/pool";
+import { Money } from "@/lib/finance";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile } from "@/lib/services/finance/sales";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let withTill: string, withoutTill: string;
+const NOV = { from: "2026-11-01", to: "2026-11-30" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Comptes70");
+  const co = await createCompany(A.ctx, { legalName: "Comptes Exemple SAS" });
+  withTill = (await createEstablishment(A.ctx, { companyId: co.id, name: "Avec caisse" })).id;
+  withoutTill = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans caisse" })).id;
+  const csv = [
+    "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement",
+    "2026-11-05;T1;Cuisine;1100,00;10;;20;CB",
+  ].join("\n");
+  expect(
+    (
+      await importSalesFile(A.ctx, {
+        establishmentId: withTill,
+        fileName: "nov.csv",
+        content: csv,
+        today: "2026-12-18",
+      })
+    ).ok,
+  ).toBe(true);
+  await db.insert(schema.integrationConnections).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: withoutTill,
+    provider: "pennylane",
+    status: "connected",
+    secretEnc: "jeton-fictif-chiffre",
+    publicConfig: { companyId: "pl-fictif", booksRevenue: { "2026-11": "30000.00", "2026-10": null } },
+  });
+});
+afterAll(() => pool.end());
+
+describe("CA du comptable sans caisse", () => {
+  it("seul : le CA des comptes 70 remplit le chiffre d'affaires", async () => {
+    const r = await getOperatingResult(A.ctx, [withoutTill], NOV);
+    expect(Money.of(r.revenueHt.value!).equals(Money.of("30000"))).toBe(true);
+    expect(r.revenueHt.sources[0]).toContain("comptes 70");
+  });
+  it("vue « Tous » : il s'ajoute à la caisse de l'autre établissement", async () => {
+    const r = await getOperatingResult(A.ctx, [withTill, withoutTill], NOV);
+    expect(Money.of(r.revenueHt.value!).equals(Money.of("31000"))).toBe(true);
+    expect(r.revenueTtc.value).toBeNull();
+  });
+  it("un établissement avec caisse garde sa caisse seule", async () => {
+    const r = await getOperatingResult(A.ctx, [withTill], NOV);
+    expect(Money.of(r.revenueHt.value!).equals(Money.of("1000"))).toBe(true);
+  });
+});

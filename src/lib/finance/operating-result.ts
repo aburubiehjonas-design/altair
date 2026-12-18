@@ -38,6 +38,9 @@ export const EXPENSE_CATEGORY_CODES = EXPENSE_CATEGORIES.map((c) => c.code) as u
 /** Catégories dont l'absence rend le résultat peu fiable. */
 export const ESSENTIAL_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage", "payroll", "rent", "energy"];
 
+/** Lot des ventes reconstituées depuis le chiffre d'affaires du comptable (aucune pièce d'import). */
+export const BOOKS_BATCH = "compta";
+
 export interface SaleInput {
   id: string;
   businessDate: string;
@@ -187,11 +190,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
   // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers, au prorata) ; ni TTC, ni détail par jour.
   const fromBooks = s.length > 0 && s.every((x) => x.fromBooks);
+  // Vue de plusieurs établissements : certains sans caisse (CA du comptable), d'autres avec (audit Finance du 18/12).
+  const anyBooks = s.some((x) => x.fromBooks);
   const batchIds = [...new Set(s.map((x) => x.batchId))];
 
   const daily = new Map<string, Money>();
-  if (!fromBooks)
-    for (const x of s) daily.set(x.businessDate, (daily.get(x.businessDate) ?? Money.zero()).add(Money.of(x.amountHt)));
+  for (const x of s)
+    if (!x.fromBooks) daily.set(x.businessDate, (daily.get(x.businessDate) ?? Money.zero()).add(Money.of(x.amountHt)));
   const dailyRevenueHt = eachDay(period).map((date) => ({
     date,
     amountHt: (daily.get(date) ?? Money.zero()).toFixed(),
@@ -253,9 +258,11 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     warnings.push(
       `Catégories essentielles sans charge saisie : ${missingCategories.join(", ")}. Le résultat est surestimé.`,
     );
-  if (fromBooks)
+  if (anyBooks)
     warnings.push(
-      "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours.",
+      fromBooks
+        ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours."
+        : "Établissement(s) sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), au prorata des jours.",
     );
   warnings.push("Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.");
 
@@ -275,7 +282,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   };
   const salesSources = fromBooks
     ? ["Pennylane › balance du comptable (comptes 70)"]
-    : ["Ventes importées (CSV) — module ALTAIR Ventes"];
+    : anyBooks
+      ? ["Ventes importées (CSV) — module ALTAIR Ventes", "Pennylane › balance du comptable (comptes 70)"]
+      : ["Ventes importées (CSV) — module ALTAIR Ventes"];
   const cogsDetail = input.cogs ?? [];
   const usesStock = usedExpenses.some((e) => e.source === "consumption");
   // Transferts entre établissements : charges de repli (« stock_transfer ») ou inclus dans les segments de consommation.
@@ -303,7 +312,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       ? ["Registre des immobilisations — dotations estimées en ligne droite (FIN-008)"]
       : []),
   ];
-  const evidenceSales = fromBooks ? [] : batchIds.map((b) => `import:${b}`);
+  const evidenceSales = batchIds.filter((b) => b !== BOOKS_BATCH).map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
     if (
@@ -498,10 +507,10 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       ...base,
       key: "revenue_ttc",
       label: "Chiffre d'affaires TTC",
-      value: s.length && !fromBooks ? revenueTtc.toFixed() : null,
+      value: s.length && !anyBooks ? revenueTtc.toFixed() : null,
       unit: "EUR",
-      status: fromBooks ? "missing" : salesStatus,
-      reliability: s.length && !fromBooks ? "high" : "none",
+      status: anyBooks ? "missing" : salesStatus,
+      reliability: s.length && !anyBooks ? "high" : "none",
       formula: "Σ montant TTC des ventes de la période",
       sources: salesSources,
       validation: "not_validated",

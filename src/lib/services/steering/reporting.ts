@@ -29,6 +29,7 @@ import {
   type InventorySnapshot,
   type Period,
   type SaleInput,
+  BOOKS_BATCH,
   type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
@@ -265,7 +266,7 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
 
 /**
  * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable (mois touchés, au prorata des jours)
- * tient lieu de ventes : une entrée par mois, marquée « fromBooks ». Rien si une seule vente de caisse existe.
+ * tient lieu de ventes : une entrée par mois, marquée « fromBooks », pour chaque établissement donné (ceux sans caisse).
  */
 function booksSales(
   books: readonly { establishmentId: string; month: string; amountHt: string }[],
@@ -287,7 +288,7 @@ function booksSales(
       amountTtc: ht,
       covers: null,
       status: "real_unvalidated",
-      batchId: "compta",
+      batchId: BOOKS_BATCH,
       fromBooks: true,
     });
   }
@@ -538,8 +539,12 @@ export function operatingResultFromInputs(
     extraWarnings.push(
       `${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`,
     );
-  const inWindow = sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to);
-  const fromBooks = inWindow.length ? [] : booksSales(inp.books ?? [], ests, period);
+  // Par établissement (audit Finance 18/12) : celui qui n'a aucune vente de caisse sur la période prend le CA du comptable,
+  // même si un autre établissement de la vue en a.
+  const withSales = new Set(
+    sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to).map((x) => x.establishmentId),
+  );
+  const fromBooks = booksSales(inp.books ?? [], new Set([...ests].filter((e) => !withSales.has(e))), period);
   return computeOperatingResult({
     period,
     sales: [
