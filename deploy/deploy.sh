@@ -134,7 +134,11 @@ if [[ "$AW_PASS" =~ ^pass\.[A-Za-z0-9.-]{3,100}$ ]] && [[ "$AW_TEAM" =~ ^[A-Z0-9
 elif [ -n "$AW_PASS$AW_P12$AW_WWDR" ]; then echo "Apple Wallet : identifiants ignorés (forme inattendue)" >&2; fi
 if [[ "$GW_ISSUER" =~ ^[0-9]{10,25}$ ]] && b64_ok "$GW_SA" 500 12000; then
   set_var GOOGLE_WALLET_ISSUER_ID "$GW_ISSUER"; set_var GOOGLE_WALLET_SERVICE_ACCOUNT "$GW_SA"; echo "Google Wallet : émetteur à jour dans .env"
-elif [ -n "$GW_ISSUER$GW_SA" ]; then echo "Google Wallet : identifiants ignorés (forme inattendue)" >&2; fi
+elif [ -n "$GW_ISSUER$GW_SA" ]; then
+  # Dire lequel des deux secrets cloche (jamais sa valeur) : ID d'émetteur = chiffres seuls ; compte de service = JSON entier.
+  if ! [[ "$GW_ISSUER" =~ ^[0-9]{10,25}$ ]]; then echo "Google Wallet : identifiants ignorés (GOOGLE_WALLET_ISSUER_ID : chiffres seuls attendus, ${#GW_ISSUER} caractères reçus)" >&2
+  else echo "Google Wallet : identifiants ignorés (GOOGLE_WALLET_SERVICE_ACCOUNT vide ou illisible, ${#GW_SA} caractères reçus)" >&2; fi
+fi
 unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
