@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Finance lot 3 « Accès et simplicité » (v0.601) : FI-03 droit Comptabilité, FI-10 deux résultats en tête, FI-11 jeton en lecture seule, FI-12 relecture légère.
 - [x] Audit Finance lot 2 « Écrire sans risque » (v0.600) : FI-02, FI-07, FI-08, FI-14, FI-15, FI-16, FI-18 ; FI-04 essai réel avec Jonas à faire.
 - [x] Audit Finance lot 1 « Chiffres vrais » (v0.599) : FI-06, FI-09, FI-13, FI-17 (FI-05 dans la v0.579). Lots 2 (v0.600) et 3 (v0.601) à suivre.
 - [x] Pennylane avec les vraies données (v0.579) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.

@@ -70,12 +70,13 @@ describe("vérification de Pennylane, règles (Finance lot 0)", () => {
 });
 
 describe("guide du jeton en français", () => {
-  it("couvre chaque droit lu par ALTAIR, écriture sur les factures fournisseurs", async () => {
+  it("couvre chaque droit lu par ALTAIR ; lecture seule par défaut, écriture en option (FI-11)", async () => {
     const { TOKEN_GUIDE_FR, TOKEN_SCOPES, SCOPE_LABELS_FR, scopeHintFr } = await import("@/lib/pennylane/diagnostic");
     const all = [...TOKEN_GUIDE_FR.checkboxes, ...TOKEN_GUIDE_FR.readOnly, ...TOKEN_GUIDE_FR.readWrite] as string[];
     expect(TOKEN_SCOPES.every((x) => all.includes(SCOPE_LABELS_FR[x]!))).toBe(true);
     expect(TOKEN_GUIDE_FR.readWrite).toContain("Factures fournisseurs");
-    expect(scopeHintFr("customer_invoices:readonly")).toBe("« Factures client » (Lecture et écriture)");
-    expect(scopeHintFr("suppliers:readonly")).toBe("« Fournisseurs » (Lecture et écriture)");
+    expect(scopeHintFr("customer_invoices:readonly")).toBe("« Factures client » (Lecture seule)");
+    expect(scopeHintFr("suppliers:readonly")).toBe("« Fournisseurs » (Lecture seule)");
+    expect(scopeHintFr("supplier_invoices:all")).toBe("« Factures fournisseurs » (Lecture et écriture)");
   });
 });

@@ -261,7 +261,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
 ## Audit Finance du 18/12 (v0.599 à v0.601)
-Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Lot 2 « Écrire sans risque » (v0.600) : confirmation avant chaque écriture, Ranger respecte la ventilation, anti double clic. Suite : lot 3 « Accès et simplicité » (v0.601).
+Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Lot 2 « Écrire sans risque » (v0.600) : confirmation avant chaque écriture, Ranger respecte la ventilation, anti double clic. Lot 3 « Accès et simplicité » (v0.601) : droit Comptabilité, deux résultats en tête, jeton en lecture seule par défaut, relecture de la seule liste changée. Reste : essai réel des écritures avec Jonas (FI-04), mesure à 20 restaurants (FI-19).
 
 ## Marketing, avis et réglages simplifiés (v0.569)
 Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). Suite : lot C (cartes de fidélité et Wallet).

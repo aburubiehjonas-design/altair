@@ -39,6 +39,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const PERMISSIONS = [
   "dashboard.view",
   "finance.view",
+  /** Comptabilité officielle lue dans Pennylane : écritures, journaux, Chiffres du comptable (audit Finance FI-03, v0.601). */
+  "accounting.view",
   "sales.view",
   "sales.import",
   "expenses.view",
@@ -223,6 +225,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "recipes.manage",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",
@@ -319,6 +322,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "recipes.view",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",
@@ -353,6 +357,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "self.view",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",

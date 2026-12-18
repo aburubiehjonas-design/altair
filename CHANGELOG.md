@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.601.0] — 18/12/2026 — Finance : accès justes, écrans plus simples (audit Finance lot 3)
+
+### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)
+- **FI-03 · Droit « Comptabilité »** (`accounting.view`) : écritures, journaux et Chiffres du comptable ne sont plus lus avec le simple « voir la Finance ». Propriétaire, administrateur, direction, comptable et contrôleur de gestion l'ont ; Responsable et Lecture seule non (modifiable membre par membre ; rôle par module Finance en modification). Les exports FEC et grand livre suivent le lot 1 de l'audit sécurité.
+- **FI-10 · Deux résultats en tête** : sous Mon argent, seulement Mon argent (estimation) et Chiffres du comptable (officiel), plus « Détail » qui ouvre Bénéfice, Résultat, Masse salariale et Commissions. Une phrase sur Mon argent explique l'écart entre les deux.
+- **FI-11 · Jeton en lecture seule par défaut** : le guide du jeton Pennylane met tout en « Lecture seule » ; l'écriture (payée, rapprocher, déposer, relier) devient une option expliquée.
+- **FI-12 · Relecture légère** : un changement Pennylane ne relit plus que la liste concernée (factures fournisseurs, factures client ou opérations et soldes), les autres gardent leur dernier résultat.
+- Tests : `tests/unit/finance-acces-simplicite.test.ts`, `tests/integration/pennylane-changes.test.ts`, `tests/unit/pennylane-diagnostic.test.ts`. Pas de migration. Limites : K-612.
+
 ## [0.600.0] — 18/12/2026 — Finance : écrire dans Pennylane sans risque (audit Finance lot 2)
 
 ### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)

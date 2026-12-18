@@ -16,7 +16,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
 
 async function tokenFor(ctx: AccessContext, establishmentId: string, dbx: DB) {
-  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "accounting.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;

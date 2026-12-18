@@ -605,6 +605,8 @@ export async function runPennylaneSync(
   fetcher?: Fetcher,
   now: Date = new Date(),
   fileFetcher?: FileFetcher,
+  /** Audit Finance FI-12 (v0.601) : ne relire que ces listes (journaux de changements) ; absent = tout relire. */
+  only?: readonly PennylaneKind[],
 ) {
   if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
@@ -618,7 +620,7 @@ export async function runPennylaneSync(
   }
   RUNNING_SYNCS.add(c.id);
   try {
-    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher);
+    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher, only);
   } finally {
     RUNNING_SYNCS.delete(c.id);
   }
@@ -634,6 +636,7 @@ async function runPennylaneSyncLocked(
   fetcher: Fetcher | undefined,
   now: Date,
   fileFetcher: FileFetcher | undefined,
+  only?: readonly PennylaneKind[],
 ) {
   if (!c.secretEnc || !c.establishmentId)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
@@ -646,6 +649,7 @@ async function runPennylaneSyncLocked(
   // F-18 : après une lecture complète réussie, seules les pièces des 400 derniers jours sont relues.
   const since = cfg0.fullSyncAt ? addDays(parisDay(now), -CATEGORY_SYNC_DAYS) : null;
   for (const k of PENNYLANE_KINDS) {
+    if (only && !only.includes(k.kind)) continue;
     try {
       const { items, truncated } = await pennylaneList(
         token,
@@ -739,7 +743,10 @@ async function runPennylaneSyncLocked(
     booksRevenueError = books.error;
     if (n > BOOKS_RECENT_MONTHS && !books.error) booksWideAt = parisDay(now);
   }
-  const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
+  // Lecture partielle (FI-12) : les listes non relues gardent leur dernier résultat.
+  const kept: Partial<Record<PennylaneKind, KindSync>> =
+    only && !fatal ? { ...(cfg0.lastSync ?? {}), ...result } : result;
+  const parts = PENNYLANE_KINDS.map((k) => kept[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);
   const okAny = outcome !== "error";
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
@@ -755,7 +762,7 @@ async function runPennylaneSyncLocked(
       .set({
         publicConfig: {
           ...((fresh?.cfg ?? c.publicConfig) as PennylaneConfig),
-          lastSync: result,
+          lastSync: kept,
           ...(lineSync ? { lastLineSync: lineSync } : {}),
           ...(categorySync ? { lastCategorySync: categorySync } : {}),
           ...(fileSync ? { lastFileSync: fileSync } : {}),
@@ -766,6 +773,7 @@ async function runPennylaneSyncLocked(
           ...(outcome !== "error" &&
           // FIN-04 : une liste tronquée (plus de 5 000 pièces, les plus anciennes) ne bloque plus la lecture partielle :
           // sans cela, chaque lecture relisait les 50 pages pour toujours.
+          !only &&
           PENNYLANE_KINDS.every((k) => result[k.kind] && !result[k.kind]!.error)
             ? { fullSyncAt: cfg0.fullSyncAt ?? parisDay(finished) }
             : {}),

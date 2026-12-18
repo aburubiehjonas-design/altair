@@ -203,12 +203,25 @@ export default async function PennylanePage({
                 </li>
                 <li>
                   Colonne « Lecture seule » :
-                  <Chips items={TOKEN_GUIDE_FR.readOnly} />
-                </li>
-                <li>
-                  Colonne « Lecture et écriture » :
-                  <Chips items={TOKEN_GUIDE_FR.readWrite} />
-                  ALTAIR n&apos;écrit que sur votre clic : factures fournisseurs, et commandes reliées aux factures.
+                  <Chips
+                    items={[...TOKEN_GUIDE_FR.readOnly, ...TOKEN_GUIDE_FR.readWrite].sort((a, b) =>
+                      a.localeCompare(b, "fr"),
+                    )}
+                  />
+                  <details className="mt-2" data-token-write>
+                    <summary className="cursor-pointer text-xs font-semibold text-accent">
+                      En option : agir dans Pennylane depuis ALTAIR
+                    </summary>
+                    <p className="mt-1.5 text-xs">
+                      Pour marquer payée, rapprocher, déposer une facture ou relier une commande depuis ALTAIR, mettez
+                      plutôt en « Lecture et écriture » :
+                    </p>
+                    <Chips items={TOKEN_GUIDE_FR.readWrite} />
+                    <p className="text-xs">
+                      ALTAIR n&apos;écrit que sur votre clic, après confirmation. Sans cette option, tout est lu, rien
+                      n&apos;est écrit.
+                    </p>
+                  </details>
                 </li>
                 <li>
                   <strong className="text-fg">API AFNOR Flow</strong>, « Lecture seule » :

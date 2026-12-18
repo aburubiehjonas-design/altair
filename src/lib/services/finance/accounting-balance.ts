@@ -63,7 +63,7 @@ export async function accountingView(
   opts: { fetcher?: Fetcher; now?: number } = {},
   dbx: DB = defaultDb,
 ): Promise<AccountingView> {
-  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "accounting.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const previousPeriod: Period = { from: addMonthsClamped(period.from, -12), to: addMonthsClamped(period.to, -12) };
   const previousPeriod2: Period = { from: addMonthsClamped(period.from, -24), to: addMonthsClamped(period.to, -24) };
