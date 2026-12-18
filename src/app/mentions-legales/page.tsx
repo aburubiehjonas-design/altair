@@ -25,6 +25,9 @@ export default function MentionsLegalesPage() {
             Immatriculation : <Value v={e.registration} what="SIREN ou numéro RCS" />
           </li>
           <li>
+            TVA intracommunautaire : <Value v={e.vatNumber} what="numéro de TVA" />
+          </li>
+          <li>
             Siège : <Value v={e.address} what="adresse du siège" />
           </li>
           <li>

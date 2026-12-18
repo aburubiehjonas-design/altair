@@ -309,3 +309,13 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     }
   });
 });
+
+describe("site public : mentions légales complètes (audit SV-09)", () => {
+  it("numéro de TVA d'AJM cohérent avec son SIREN, contact non personnel", async () => {
+    const { EDITOR } = await import("@/lib/site/legal");
+    const siren = Number(EDITOR.registration!.replace(/\D/g, "").slice(0, 9));
+    expect(EDITOR.vatNumber).toBe(`FR${String((12 + 3 * (siren % 97)) % 97).padStart(2, "0")}${siren}`);
+    expect(EDITOR.email).not.toMatch(/gmail/);
+    expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
+  });
+});

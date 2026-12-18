@@ -12,6 +12,8 @@
 - **SV-21** : page 404 titrée « Page introuvable » et non indexée.
 - **SV-22** : image de partage JPEG 1200 × 630 par module (`-og.jpg`), lue par tous les réseaux.
 - **SV-23** : liens du pied de page plus faciles à toucher (36 px).
+- **SV-09 · Mentions légales** : numéro de TVA intracommunautaire d'AJM (FR56980376040, clé vérifiée par un test) et e-mail de contact contact@klencio.com au lieu du Gmail (donnés par Jonas le 18/12).
+- **SV-03** : texte de la fiche store MARKETING à jour (`mobile/store/marketing.md`) ; Jonas le colle dans Play Console et App Store Connect.
 - Sans changement, documenté : SV-19 (en-têtes doublés par Nginx, côté serveur), SV-20 (plan des pages restaurants vide mais valide).
 
 ## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
