@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.573.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
 
 ### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
 - **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
