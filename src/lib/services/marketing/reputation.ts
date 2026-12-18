@@ -504,7 +504,8 @@ export async function listReviews(
 ) {
   assertPermission(ctx, "reviews.view");
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
-  if (!ests.length) return { rows: [], stats: reviewStats([], today), themes: themeStats([]) };
+  const isDemo = await orgIsDemo(ctx.organizationId, dbx);
+  if (!ests.length) return { rows: [], stats: reviewStats([], today), themes: themeStats([]), isDemo };
   const all = await dbx
     .select({ r: V, est: schema.establishments.name })
     .from(V)
@@ -533,7 +534,7 @@ export async function listReviews(
     )
     .slice(0, 300);
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  return { rows, stats, themes: themeStats(all.map(({ r }) => r).filter((r) => r.reviewedOn > yearAgo)) };
+  return { rows, stats, themes: themeStats(all.map(({ r }) => r).filter((r) => r.reviewedOn > yearAgo)), isDemo };
 }
 
 export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

@@ -446,7 +446,7 @@ export default async function Dashboard({
             ? `${social.toApprove} à valider`
             : social.next
               ? `Prochaine : ${frDay(social.next.day)} à ${social.next.time}${social.next.title ? ` · ${social.next.title}` : ""}`
-              : "Programmez un visuel du Studio ou activez la préparation automatique."}
+              : "Programmez une photo ou activez la préparation automatique."}
         </p>
       </Link>
     ),

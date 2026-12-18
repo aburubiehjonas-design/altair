@@ -117,7 +117,7 @@ export default async function CustomerPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Clientèle"
+        eyebrow="Marketing · Clients"
         title={name}
         description={
           <span className="flex flex-wrap items-center gap-2">

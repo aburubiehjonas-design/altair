@@ -64,6 +64,8 @@ export function reviewStats(reviews: ReviewLite[], today: string) {
     average90: avg(recent),
     averagePrevious90: avg(before),
     count90: recent.length,
+    /** Date du plus ancien avis : début de la période des chiffres « tous les avis » (MK-19). */
+    firstReviewedOn: reviews.reduce<string | null>((m, r) => (m === null || r.reviewedOn < m ? r.reviewedOn : m), null),
     bySource,
   };
 }

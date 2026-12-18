@@ -1,5 +1,7 @@
 # Feuille de route
 
+**18/12/2026 (v0.582)** : Audit Marketing, lot 2 sur 4 : rien de mort à l'écran (Studio retiré des options, beaux avis anonymisés, chiffres Avis traçables, menu et textes).
+
 **18/12/2026 (v0.581)** : Audit Marketing, lot 1 sur 4 : fiches clients sûres (réservation en ligne, preuve des accords par canal, double tampon, habitués de la carte gardés).
 **18/12/2026 (v0.577)** : Achats lot 3 sur 3 : livraisons du jour et en retard, écarts et commandes à valider sur le téléphone, inventaire express des 20 produits les plus chers. Audit Achats terminé.
 **18/12/2026 (v0.576)** : vitesse lot 3 sur 4 : sauvegarde de la base en 40 s au lieu de 4 min, trois fois plus légère ; photos d'étiquettes plafonnées.

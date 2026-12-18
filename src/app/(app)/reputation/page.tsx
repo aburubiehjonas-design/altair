@@ -17,8 +17,10 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
+import { GoogleReplyBadge, Stars, frDay } from "./ui";
 import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
+import { FigureCard } from "@/components/finance/figure";
+import { reviewFigures } from "@/lib/reputation/figures";
 
 export const metadata: Metadata = { title: "Avis" };
 /**
@@ -48,7 +50,7 @@ export default async function ReputationPage({
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
   const perPage =
     PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
-  const [{ rows: all, stats, themes }, monthly, cmp] = await Promise.all([
+  const [{ rows: all, stats, themes, isDemo }, monthly, cmp] = await Promise.all([
     listReviews(s.ctx, { selection: scope.selection, filter, theme }, today),
     reputationMonthly(s.ctx, { selection: scope.selection }, today),
     scope.selection === "all" && scope.establishments.length > 1
@@ -72,52 +74,25 @@ export default async function ReputationPage({
     stats.average90 && stats.averagePrevious90
       ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", ""))
       : null;
+  const figs = reviewFigures(stats, today, isDemo);
   const link = (f: string, t?: string, p: number | "tout" = 1, n: number = perPage) =>
     `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(n !== DEFAULT_PER_PAGE ? { n: String(n) } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
       <PageHeader eyebrow="Marketing · Google" title="Avis" />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card>
-          <p className="text-xs font-medium text-muted">Note moyenne</p>
-          <p
-            className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg"
-            data-figure="reviews.average"
-          >
-            {stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}
-          </p>
-          <p className="mt-1.5 text-xs text-muted">{stats.count} avis enregistré(s)</p>
-        </Card>
-        <Card>
-          <p className="text-xs font-medium text-muted">90 derniers jours</p>
-          <p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg">
-            {stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}
-          </p>
-          <p
-            className={`mt-1.5 text-xs ${trend === null ? "text-muted" : trend >= 0 ? "text-success" : "text-danger"}`}
-          >
-            {trend === null
-              ? `${stats.count90} avis`
-              : `${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs font-medium text-muted">Taux de réponse</p>
-          <p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg">
-            {stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}
-          </p>
-          <p className="mt-1.5 text-xs text-muted">{stats.unanswered} avis sans réponse</p>
-        </Card>
-        <Card>
-          <p className="text-xs font-medium text-muted">Avis négatifs en attente</p>
-          <p
-            className={`num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] ${stats.lateNegative ? "text-danger" : "text-fg"}`}
-          >
-            {stats.lateNegative}
-          </p>
-          <p className="mt-1.5 text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p>
-        </Card>
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
+        <FigureCard figure={figs.average} compact />
+        <div className="flex flex-col gap-1.5">
+          <FigureCard figure={figs.average90} compact />
+          {trend !== null && (
+            <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
+              {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+            </p>
+          )}
+        </div>
+        <FigureCard figure={figs.responseRate} compact />
+        <FigureCard figure={figs.lateNegative} compact />
       </div>
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-[1fr_380px]">
