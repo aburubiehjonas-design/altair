@@ -23,7 +23,11 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
-  const { client: c, blocker, eraseOn } = await clientDeletionPreview(s.user.id, id).catch((e) => {
+  const {
+    client: c,
+    blocker,
+    eraseOn,
+  } = await clientDeletionPreview(s.user.id, id).catch((e) => {
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
