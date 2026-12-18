@@ -22545,6 +22545,21 @@
           "method": "btree",
           "with": {}
         },
+        "loyalty_cards_customer_idx": {
+          "name": "loyalty_cards_customer_idx",
+          "columns": [
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "loyalty_cards_customer_uq": {
           "name": "loyalty_cards_customer_uq",
           "columns": [

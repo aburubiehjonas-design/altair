@@ -6013,6 +6013,7 @@ export const loyaltyCards = pgTable("loyalty_cards", {
 }, (t) => [
   uniqueIndex("loyalty_cards_code_uq").on(t.code),
   uniqueIndex("loyalty_cards_customer_uq").on(t.establishmentId, t.customerId),
+  index("loyalty_cards_customer_idx").on(t.customerId),
   index("loyalty_cards_org_idx").on(t.organizationId, t.establishmentId),
   check("loyalty_cards_source_ck", sql`${t.source} IN ('inscription', 'equipe')`),
 ]);
