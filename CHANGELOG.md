@@ -10,6 +10,8 @@
 - **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
 - **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
 - **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
+- Aucune migration. K-591, ADR-324.
+
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 
 ### Ajouté (liste de Jonas du 18/12, lot B)
