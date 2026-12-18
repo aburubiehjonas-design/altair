@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.573.1] — 18/12/2026 — Mes notifications : enregistrement visible
+
+### Corrigé (retour de Jonas)
+- **Réglages › Mon compte › Mes notifications** : il n'y avait pas de bouton d'enregistrement, et rien ne montrait que le choix était gardé. Chaque case est toujours enregistrée tout de suite, mais affiche maintenant « Enregistrement… » puis « Enregistré ». Une phrase sous le titre l'explique.
+- **Google Wallet** : un espace ou un retour à la ligne copiés avec `GOOGLE_WALLET_ISSUER_ID` décalaient la lecture du compte de service, et le serveur ignorait Google Wallet. L'ID (et le Pass Type ID Apple) est maintenant nettoyé avant l'envoi, et le journal de déploiement dit lequel des deux secrets ne va pas.
+
 ## [0.573.0] — 18/12/2026 — Onglets de l'application plus rapides
 
 ### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)

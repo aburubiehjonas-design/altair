@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.573.1",
+    date: "2026-12-18",
+    title: "Notifications enregistrées sous vos yeux",
+    highlights: [
+      {
+        text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
     version: "0.573.0",
     date: "2026-12-18",
     title: "Onglets plus rapides",
