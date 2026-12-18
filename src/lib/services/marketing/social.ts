@@ -639,15 +639,56 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
   });
 }
 
+/** Délai entre deux recherches du compte Instagram quand la page n'en avait pas encore. */
+const IG_RECHECK_MS = 5 * 60_000;
+
 async function activeConnection(
   organizationId: string,
   establishmentId: string,
   dbx: DB,
+  fetcher?: MetaFetcher,
 ): Promise<MetaConnection | null> {
   const c = await metaRow(organizationId, establishmentId, dbx);
   if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
   const cfg = c.publicConfig as MetaConfig;
-  return { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  const conn: MetaConnection = { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  // Instagram rattaché à la page APRÈS la liaison : on le retrouve seul, sans « Relier de nouveau ».
+  if (!conn.igUserId && (!c.lastSyncAt || Date.now() - c.lastSyncAt.getTime() > IG_RECHECK_MS)) {
+    let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
+    try {
+      found = await verifyPage(conn.token, conn.pageId, fetcher);
+    } catch {
+      found = null; // Meta indisponible : on réessaiera au prochain passage.
+    }
+    await dbx
+      .update(IC)
+      .set({
+        lastSyncAt: new Date(),
+        ...(found?.igUserId
+          ? {
+              publicConfig: {
+                ...cfg,
+                pageName: found.pageName,
+                igUserId: found.igUserId,
+                igUsername: found.igUsername,
+              },
+            }
+          : {}),
+      })
+      .where(eq(IC.id, c.id));
+    if (found?.igUserId) {
+      conn.igUserId = found.igUserId;
+      await writeAudit(dbx, {
+        organizationId,
+        userId: null,
+        action: "social.meta_instagram_found",
+        entityType: "integration",
+        entityId: establishmentId,
+        after: { igUsername: found.igUsername },
+      });
+    }
+  }
+  return conn;
 }
 
 /** Connexion vérifiée de l'établissement, sinon une erreur lisible (pages Profil et Ma page). */
@@ -671,8 +712,12 @@ export async function getInstagramProfile(
 ) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
-  if (!conn?.igUserId) return null;
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!conn) return null;
+  if (!conn.igUserId)
+    throw new SocialError(
+      "Aucun compte Instagram professionnel n'est rattaché à votre page Facebook. Rattachez-le dans Facebook (page › Paramètres › Comptes liés › Instagram) : ALTAIR le retrouvera seul en quelques minutes.",
+    );
   try {
     return await instagramProfile(conn, fetcher);
   } catch (err) {

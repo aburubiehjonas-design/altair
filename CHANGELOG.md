@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison
+
+### Corrigé (Jonas, 18/12 : page « Profil » Instagram vide)
+- Quand le compte Instagram professionnel est rattaché à la page Facebook **après** la liaison Meta, ALTAIR le retrouve seul (nouvelle recherche au plus toutes les 5 minutes, à l'affichage du Profil ou à la publication), sans « Relier de nouveau ». Audit `social.meta_instagram_found`.
+- La page Instagram › Profil n'est plus blanche quand aucun compte Instagram n'est rattaché : elle explique où le rattacher dans Facebook.
+
 ## [0.574.0] — 18/12/2026 — Finance : importer un relevé depuis la Trésorerie
 
 ### Ajouté (Jonas, 15/12 et 18/12 : « si j'ai pas accès Pennylane avoir l'option importer les relevés bancaires »)
