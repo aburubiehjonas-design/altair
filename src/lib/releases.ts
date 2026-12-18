@@ -105,7 +105,6 @@ export const RELEASES = [
     ],
   },
   {
-
     version: "0.573.0",
     date: "2026-12-18",
     title: "Onglets plus rapides",
