@@ -1,4 +1,3 @@
-import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import {
@@ -36,12 +35,7 @@ export default async function SiteHome() {
   const haccp = MODULES[0]!;
   return (
     <>
-      {/* Introduction : le logo, une onde, puis le site. */}
-      <div className="st-intro" aria-hidden>
-        <span className="st-intro-ring" />
-        <Img src="/brand/altair-mark.svg" alt="" width={120} height={111} className="h-28 w-28" />
-      </div>
-
+      {/* L'introduction animée (voile marine + logo, 1,7 s) a été retirée en v0.563 : elle masquait l'accueil à chaque visite. */}
       {/* 1. Accroche */}
       <section className="ink st-night pb-10 pt-28 sm:pt-32">
         <div aria-hidden className="st-aurora" />

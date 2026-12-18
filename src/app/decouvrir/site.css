@@ -105,7 +105,8 @@ a.st-store:hover { transform: translateY(-2px); }
 .st-flow { stroke-dasharray: 5 9; }
 .st-node { transform-box: fill-box; transform-origin: center; }
 
-/* Apparition au défilement : seulement si le script a démarré (classe `site-js` sur <html>) */
+/* Apparition au défilement : seulement une fois le script démarré (classe `site-js` posée par SiteMotion, v0.563) ;
+   ce qui est déjà à l'écran à ce moment reste affiché, rien de visible n'attend le script. */
 .site-js [data-reveal] { opacity: 0; transform: translateY(28px); }
 .site-js [data-reveal="scale"] { transform: scale(0.94); }
 .site-js [data-reveal="left"] { transform: translateX(-36px); }
@@ -119,16 +120,9 @@ a.st-store:hover { transform: translateY(-2px); }
 @keyframes st-dash { to { stroke-dashoffset: -140; } }
 @keyframes st-pulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.5); opacity: 0; } }
 @keyframes st-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
-@keyframes st-intro { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-@keyframes st-intro-mark { 0% { opacity: 0; transform: scale(0.6); filter: blur(12px); } 45% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 1; transform: scale(1.06); } }
-@keyframes st-intro-ring { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes st-marquee { to { transform: translateX(-50%); } }
 @keyframes st-menu { from { opacity: 0; transform: translateY(-8px) scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes st-tab { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
-
-/* Introduction : voile marine, logo et onde. Purement CSS, ne bloque ni le contenu ni la lecture. */
-.st-intro { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(80% 70% at 50% 40%, #12336b, var(--st-deep)); pointer-events: none; opacity: 0; visibility: hidden; }
-.st-intro-ring { position: absolute; width: 160px; height: 160px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.5); opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .st-aurora { animation: st-aurora 22s ease-in-out infinite; }
@@ -137,9 +131,6 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-flow { animation: st-dash 3.2s linear infinite; }
   .st-pulse { animation: st-pulse 2.6s ease-out infinite; }
   .st-bob { animation: st-bob 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-  .st-intro { animation: st-intro 1700ms ease forwards; }
-  .st-intro img { animation: st-intro-mark 1500ms var(--st-ease) both; }
-  .st-intro-ring { animation: st-intro-ring 1400ms var(--st-ease) 250ms both; }
   .st-marquee { animation: st-marquee 46s linear infinite; }
   .st-menu-in { animation: st-menu 220ms var(--st-ease) both; }
   .st-tab-in { animation: st-tab 520ms var(--st-ease) both; }
@@ -151,4 +142,14 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-stage-inner, .st-float-a, .st-float-b { transform: none !important; }
   .st-strike::after { transform: scaleX(1); }
   .st-tilt:hover, .st-btn:hover { transform: none; }
+}
+
+/* Téléphones et tablettes (v0.563) : les effets les plus coûteux pour leur processeur graphique (grand flou animé,
+   verre dépoli, reflets qui défilent dans le texte) sont figés ou allégés. Le dessin reste le même, la page s'affiche
+   et défile sans à-coups. */
+@media (max-width: 1023px), (hover: none) {
+  .st-aurora { animation: none !important; filter: blur(40px); inset: -10%; }
+  .st-stars, .st-grad, .st-marquee { animation: none !important; }
+  .st-glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(255 255 255 / 0.12); }
+  .st-stage-inner { transition: none; }
 }

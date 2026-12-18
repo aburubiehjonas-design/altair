@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { SiteMotion } from "@/components/site/motion";
@@ -53,12 +52,9 @@ export const metadata: Metadata = {
 };
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const signupOpen = await siteSignupOpen();
   return (
     <div className="site min-h-dvh overflow-x-clip bg-canvas text-fg">
-      {/* Signale que le script tourne : les apparitions au défilement ne masquent rien sans lui. */}
-      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('site-js')" }} />
       <JsonLd data={siteGraph()} />
       <a
         href="#contenu"
