@@ -83,7 +83,10 @@ export const MAX_TRACE_PHOTOS = 30;
 /** Vérifie chaque photo (5 Mo, JPEG/PNG/WebP) et renvoie son type. */
 function checkPhotos(photos: Uint8Array[]) {
   return photos.map((p) => {
-    if (p.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde (1,5 Mo au maximum) : reprenez-la depuis l'application ALTAIR, qui la réduit toute seule.");
+    if (p.length > MAX_PHOTO_BYTES)
+      throw new HaccpError(
+        "Photo trop lourde (1,5 Mo au maximum) : reprenez-la depuis l'application ALTAIR, qui la réduit toute seule.",
+      );
     const mime = sniffMime(p);
     if (!mime || !mime.startsWith("image/")) throw new HaccpError("La photo doit être une image JPEG, PNG ou WebP.");
     return { data: p, mime };

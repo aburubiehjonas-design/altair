@@ -21,8 +21,13 @@ export const RELEASES = [
     date: "2026-12-18",
     title: "Sauvegardes plus rapides et plus légères",
     highlights: [
-      { text: "La sauvegarde de la base prend 40 secondes au lieu de 4 minutes et pèse trois fois moins : le site reste fluide pendant une mise à jour, même avec un an d'historique et 20 restaurants." },
-      { text: "Photos d'étiquettes en traçabilité : 1,5 Mo au plus. L'application les réduit toute seule, rien ne change pour vous.", href: "/haccp/tracabilite" },
+      {
+        text: "La sauvegarde de la base prend 40 secondes au lieu de 4 minutes et pèse trois fois moins : le site reste fluide pendant une mise à jour, même avec un an d'historique et 20 restaurants.",
+      },
+      {
+        text: "Photos d'étiquettes en traçabilité : 1,5 Mo au plus. L'application les réduit toute seule, rien ne change pour vous.",
+        href: "/haccp/tracabilite",
+      },
     ],
   },
   {
