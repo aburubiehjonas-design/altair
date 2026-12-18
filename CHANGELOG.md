@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.564.0] — 18/12/2026 — Site vitrine : affichage plus rapide sur téléphone et ordinateur
+## [0.565.0] — 18/12/2026 — Site vitrine : affichage plus rapide sur téléphone et ordinateur
 
 ### Corrigé (Jonas, 18/12 : « le site vitrine prend du temps à s'afficher sur mobile et sur le web »)
 - Accueil : l'introduction animée (voile marine + logo, 1,7 s) est retirée. Elle recouvrait la page à chaque visite, même quand tout était déjà chargé.
@@ -8,7 +8,7 @@
 - Téléphones et tablettes (écran < 1024 px ou sans survol) : grand flou d'arrière-plan figé et réduit, verre dépoli remplacé par un fond simple, reflets du texte et étoiles figés. Même dessin, environ 3 fois moins de travail du processeur pendant la visite.
 - La capture d'écran du haut de l'accueil n'est plus chargée en priorité haute (elle passait avant la feuille de style sur un téléphone, où elle est sous l'écran).
 - Mesures (Lighthouse, téléphone simulé en 4G lente, processeur ×4, 3 passages) : indice de vitesse 3,3-3,4 s → 2,4-2,6 s ; plus rien ne cache la page après son premier affichage (avant : +1,2 s de voile). Ordinateur : la page était déjà prête en ~0,2 s, l'introduction ajoutait 1,7 s.
-- Aucune migration. K-583.
+- Aucune migration. K-584.
 
 ## [0.562.0] — 18/12/2026 — Audit 60 métiers : la mise en place calculée
 

@@ -105,7 +105,7 @@ a.st-store:hover { transform: translateY(-2px); }
 .st-flow { stroke-dasharray: 5 9; }
 .st-node { transform-box: fill-box; transform-origin: center; }
 
-/* Apparition au défilement : seulement une fois le script démarré (classe `site-js` posée par SiteMotion, v0.564) ;
+/* Apparition au défilement : seulement une fois le script démarré (classe `site-js` posée par SiteMotion, v0.565) ;
    ce qui est déjà à l'écran à ce moment reste affiché, rien de visible n'attend le script. */
 .site-js [data-reveal] { opacity: 0; transform: translateY(28px); }
 .site-js [data-reveal="scale"] { transform: scale(0.94); }
@@ -144,7 +144,7 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-tilt:hover, .st-btn:hover { transform: none; }
 }
 
-/* Téléphones et tablettes (v0.564) : les effets les plus coûteux pour leur processeur graphique (grand flou animé,
+/* Téléphones et tablettes (v0.565) : les effets les plus coûteux pour leur processeur graphique (grand flou animé,
    verre dépoli, reflets qui défilent dans le texte) sont figés ou allégés. Le dessin reste le même, la page s'affiche
    et défile sans à-coups. */
 @media (max-width: 1023px), (hover: none) {
