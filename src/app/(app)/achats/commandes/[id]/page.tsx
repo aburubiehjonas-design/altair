@@ -251,7 +251,12 @@ export default async function OrderPage({
                     : "L'e-mail n'a pas pu être préparé."}
             </Alert>
           </div>
-        ) : null)}
+        ) : (
+          // Envoi sans e-mail demandé : validée ; l'encadré « À transmettre » dessous dit quoi faire.
+          <div className="mb-4">
+            <Alert tone="success" title={`Commande ${o.number} validée.`} />
+          </div>
+        ))}
       {mailState &&
         (status === "sent" || status === "confirmed") &&
         !(ok === "envoyee" && mailState.kind === "parti") && (
