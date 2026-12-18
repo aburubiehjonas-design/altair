@@ -49,17 +49,34 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Lot3");
   B = await makeTenant("Voisin3");
-  const chefId = await createUser({ email: "chef-lot3@test.local", displayName: "Chef Lot", password: "MotDePasseTest-123" });
+  const chefId = await createUser({
+    email: "chef-lot3@test.local",
+    displayName: "Chef Lot",
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId: chefId, organizationId: A.org.id, role: "chef" });
   chef = { userId: chefId, organizationId: A.org.id, role: "chef", establishmentIds: null };
   const co = await createCompany(A.ctx, { legalName: "Lot3 SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Lot3 Paris" })).id;
   sup = (await createSupplier(A.ctx, { name: "Crèmerie Test", email: "cde@cremerie.example" })).id;
   beurre = (
-    await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food", defaultSupplierId: sup, catalogPriceHt: "10" })
+    await createProduct(A.ctx, {
+      name: "Beurre",
+      unit: "kg",
+      category: "food",
+      defaultSupplierId: sup,
+      catalogPriceHt: "10",
+    })
   ).id;
   vin = (
-    await createProduct(A.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", family: "Boissons", defaultSupplierId: sup, catalogPriceHt: "8" })
+    await createProduct(A.ctx, {
+      name: "Vin rouge",
+      unit: "bouteille",
+      category: "beverage",
+      family: "Boissons",
+      defaultSupplierId: sup,
+      catalogPriceHt: "8",
+    })
   ).id;
 });
 afterAll(async () => {
@@ -98,7 +115,10 @@ describe("Commandes à valider", () => {
   it("le chef dépasse le budget : la direction est prévenue, puis le chef apprend la décision", async () => {
     await saveBudgets(A.ctx, est, { bar: "10" });
     const o = await createOrder(chef, { establishmentId: est, supplierId: sup, expectedDate: "2026-12-28" });
-    await saveOrderDraft(chef, o.id, { expectedDate: "2026-12-28", lines: [{ itemId: vin, amount: "12", unitPriceHt: "8" }] });
+    await saveOrderDraft(chef, o.id, {
+      expectedDate: "2026-12-28",
+      lines: [{ itemId: vin, amount: "12", unitPriceHt: "8" }],
+    });
     expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
     expect(await kinds(A.userId)).toContain("commande_a_valider");
     expect(await kinds(chef.userId)).not.toContain("commande_a_valider");
@@ -131,15 +151,15 @@ describe("Inventaire express de la semaine", () => {
   it("enregistre les écarts sans toucher au stock, une fois par semaine visible", async () => {
     const sheet = await expressCountSheet(A.ctx, est, undefined, NOW);
     const first = sheet.items[0]!;
-    await expect(saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "" }], undefined, NOW)).rejects.toBeInstanceOf(
-      ExpressCountError,
-    );
+    await expect(
+      saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "" }], undefined, NOW),
+    ).rejects.toBeInstanceOf(ExpressCountError);
     await expect(
       saveExpressCount(A.ctx, est, [{ itemId: "00000000-0000-4000-8000-000000000000", quantity: "1" }], undefined, NOW),
     ).rejects.toBeInstanceOf(ExpressCountError);
-    await expect(saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "abc" }], undefined, NOW)).rejects.toThrow(
-      /quantité invalide/,
-    );
+    await expect(
+      saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "abc" }], undefined, NOW),
+    ).rejects.toThrow(/quantité invalide/);
     const invBefore = await db.select().from(schema.inventories);
     const row = await saveExpressCount(A.ctx, est, [{ itemId: first.itemId, quantity: "1,5" }], undefined, NOW);
     expect(row.lines[0]).toMatchObject({ itemId: first.itemId, counted: "1.5" });

@@ -50,7 +50,10 @@ export function expressWeight(c: ExpressCandidate): D | null {
 }
 
 /** Les produits à compter cette semaine : les plus lourds d'abord, puis par nom (ordre stable). */
-export function pickExpressItems(candidates: readonly ExpressCandidate[], size = EXPRESS_COUNT_SIZE): ExpressCandidate[] {
+export function pickExpressItems(
+  candidates: readonly ExpressCandidate[],
+  size = EXPRESS_COUNT_SIZE,
+): ExpressCandidate[] {
   return candidates
     .map((c) => ({ c, w: expressWeight(c) }))
     .filter((x): x is { c: ExpressCandidate; w: D } => x.w !== null)

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Finance › Charges fixes : bail, charges, électricité, gaz, eau depuis Pennylane, saisie en quatre champs en secours, résultat du mois et CA par jour (v0.568).
 - [x] Marketing lot B : newsletter (ouvertures, clics, réservations après un clic, accord séparé de mesure CNIL, retrait en un clic) (v0.570).

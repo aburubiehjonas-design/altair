@@ -15,7 +15,12 @@ export const metadata: Metadata = { title: "Inventaire express" };
 
 const qty = (v: string) => new D(v).toDecimalPlaces(2).toString().replace(".", ",");
 const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
 const euros = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
 function GapTable({ lines }: { lines: ExpressCountLine[] }) {
@@ -35,7 +40,9 @@ function GapTable({ lines }: { lines: ExpressCountLine[] }) {
               <span className="block truncate font-medium text-fg">{l.name}</span>
               <span className="block text-xs text-muted">
                 Compté {qty(l.counted)} {l.unit}
-                {l.expected !== null ? ` · attendu ${qty(l.expected)} ${l.unit}` : " · stock attendu : Donnée manquante"}
+                {l.expected !== null
+                  ? ` · attendu ${qty(l.expected)} ${l.unit}`
+                  : " · stock attendu : Donnée manquante"}
               </span>
             </span>
             <span className={`shrink-0 text-right font-semibold tabular-nums ${tone}`}>
@@ -65,9 +72,9 @@ export default async function ExpressCountPage({
     <>
       <ModuleHeader title="Inventaire express" back="/stocks/inventaires" />
       <p className="mb-4 text-sm text-muted">
-        {est.name} · les {EXPRESS_COUNT_SIZE} produits qui pèsent le plus dans votre stock, une fois par semaine, en 5 minutes.
-        Le comptage montre les écarts avec le stock attendu ; il ne remplace pas l&apos;inventaire complet et ne change pas
-        le stock.
+        {est.name} · les {EXPRESS_COUNT_SIZE} produits qui pèsent le plus dans votre stock, une fois par semaine, en 5
+        minutes. Le comptage montre les écarts avec le stock attendu ; il ne remplace pas l&apos;inventaire complet et
+        ne change pas le stock.
       </p>
 
       {done && (
@@ -76,8 +83,8 @@ export default async function ExpressCountPage({
             Fait {longDay(done.countDate)} · écart {euros(done.gapValue)}
           </CardTitle>
           <p className="text-sm text-muted">
-            En rouge, ce qui manque par rapport au stock attendu (perte, casse, oubli de saisie) ; en vert, ce qui est en plus
-            (livraison non saisie, erreur de comptage).
+            En rouge, ce qui manque par rapport au stock attendu (perte, casse, oubli de saisie) ; en vert, ce qui est
+            en plus (livraison non saisie, erreur de comptage).
           </p>
           <GapTable lines={done.lines} />
         </Card>

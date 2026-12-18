@@ -17,6 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.577.0",
+    date: "2026-12-18",
+    title: "Achats : livraisons sur le téléphone et inventaire express",
+    highlights: [
+      {
+        text: "Le téléphone prévient le matin des livraisons attendues dans la journée, puis le lendemain si une livraison n'est pas arrivée (une seule fois par commande).",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Écart lu sur un bon de livraison, commande à valider, commande validée ou refusée : notification sur le téléphone, réglable dans « Achats ».",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Inventaire express de la semaine : les 20 produits qui pèsent le plus, comptés en 5 minutes, avec les écarts en euros. Il ne change pas le stock.",
+        href: "/stocks/inventaires/express",
+      },
+      {
+        text: "Mes notifications : chaque téléphone affiche si le dernier envoi a été refusé, pour savoir s'il reçoit vraiment.",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
     version: "0.570.0",
     date: "2026-12-18",
     title: "Newsletter : ouvertures, clics et réservations",

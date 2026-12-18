@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.577.0] — 18/12/2026 — Achats : notifications de livraison et inventaire express (lot 3 de l'audit Achats)
+
+### Ajouté (audit Achats A-19 et A-21, carte de Jonas du 18/12 « Oui, lancer le lot 3 »)
+- **Sujet de notifications « Achats »** (cloche et téléphone activés d'office, e-mail au choix) : `livraison_du_jour`, `livraison_en_retard`, `ecart_fournisseur` (rangé jusqu'ici dans « Tests et messages »), `commande_a_valider`, `commande_validee`, `commande_refusee`.
+- **Livraisons** (`src/lib/services/purchasing/delivery-alerts.ts`, étape « livraisons achats » du planificateur) : à partir de 7 h (Paris), une notification par établissement pour les commandes envoyées ou confirmées attendues aujourd'hui, puis le lendemain (jusqu'à 3 jours) pour celles pas reçues ; une seule fois par commande (`purchase_orders.delivery_due_alert_at`, `delivery_late_alert_at`, réservées avant l'envoi). Jamais pour une démonstration. Aucun rappel de commande (Jonas, 15/12).
+- **Validations** : demande de validation → personnes qui peuvent valider dans l'établissement ; validation ou refus (avec le motif) → la personne qui a passé la commande.
+- **Inventaire express de la semaine** (`/stocks/inventaires/express`, A-21) : les 20 produits les plus lourds (valeur du stock attendu, sinon valeur achetée), comptés puis comparés au stock attendu, écarts en quantité et en euros (« Donnée manquante » si non chiffrable). Table `express_counts`, lignes figées, audit `express_count.create`. Pas un inventaire validé : stock, valorisation et coût matière inchangés. Ligne « Inventaire express de la semaine » dans « À faire maintenant » de l'accueil Achats tant qu'il n'est pas fait (après une première commande), bouton sur la page Inventaires.
+- **Mes notifications** : chaque appareil indique un refus d'envoi plus récent que le dernier envoi réussi, ou une clé Firebase / Apple absente du serveur.
+- Vérifié : les notifications HACCP en retard (H-13) et oubli de pointage (R-19) passent déjà par le téléphone (sujets « Hygiène » et « Planning »).
+- Migration 0256_achats_livraisons_inventaire_express (numéro final fixé à la fusion). K-590.
+
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 
 ### Ajouté (liste de Jonas du 18/12, lot B)
