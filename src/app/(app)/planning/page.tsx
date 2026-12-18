@@ -169,22 +169,42 @@ export default async function PlanningPage({
         : monday;
   // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
-  const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([
-    weekPerformance(s.ctx, est.id, monday),
+  // v0.572 : toutes les lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre).
+  const perfP = weekPerformance(s.ctx, est.id, monday);
+  const clockedP = clockedTimesForWeek(s.ctx, est.id, monday);
+  const [
+    perf,
+    templates,
+    clocked,
+    balances,
+    strip,
+    favoriteAbsences,
+    hourBank,
+    sigs,
+    realStrip,
+    weather,
+    groups,
+    leave,
+  ] = await Promise.all([
+    perfP,
     listShiftTemplates(s.ctx, est.id),
-    clockedTimesForWeek(s.ctx, est.id, monday),
+    clockedP,
     cumulativeBalances(s.ctx, est.id, monday),
     planningCostStrip(s.ctx, est.id, monday),
     planningFavoriteAbsences(s.ctx, est.id),
-  ]);
-  const [hourBank, sigs, realStrip, weather] = await Promise.all([
     hourBankEnabled(s.ctx, est.id),
     weekSignatures(s.ctx, est.id, monday),
-    planningRealStrip(s.ctx, est.id, monday, { today, clocked }),
+    clockedP.then((c) => planningRealStrip(s.ctx, est.id, monday, { today, clocked: c })),
     weatherForEstablishment(s.ctx, est.id, monday, addDays(monday, 6)),
+    /** Couverts de groupe (Club des restaurants) sous chaque jour : demandé explicitement par le porteur le 15/12/2026. */
+    groupCoversForPlanning(s.ctx, est.id, monday, addDays(monday, 6)),
+    perfP.then((p) =>
+      leaveBalancesFor(
+        s.ctx,
+        p.week.rows.map((r) => r.employee.id),
+      ),
+    ),
   ]);
-  /** Couverts de groupe (Club des restaurants) sous chaque jour : demandé explicitement par le porteur le 15/12/2026. */
-  const groups = await groupCoversForPlanning(s.ctx, est.id, monday, addDays(monday, 6));
   const Groups = ({ date, className }: { date: string; className?: string }) => (
     <DayGroupsBadge
       covers={groups.byDay.get(date)}
@@ -217,10 +237,6 @@ export default async function PlanningPage({
     .filter(([, v]) => v.status === "envoye" || v.status === "a_resigner")
     .map(([id]) => id);
   const w = perf.week;
-  const leave = await leaveBalancesFor(
-    s.ctx,
-    w.rows.map((r) => r.employee.id),
-  );
   const canManage = hasPermission(s.ctx, "team.manage");
   // Filtre d'équipe (salle, cuisine…) : même vue, une équipe ou toutes.
   const teamFilter = typeof sp.equipe === "string" && w.teams.includes(sp.equipe) ? sp.equipe : null;
