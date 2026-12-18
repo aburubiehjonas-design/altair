@@ -8,7 +8,7 @@ import { cardCodeFromQr } from "@/lib/loyalty/card-qr";
  * Lecture du QR code d'appairage avec l'appareil photo (v0.343) : dans les applications des stores, l'appareil photo du
  * téléphone ouvrirait le lien dans le navigateur et non dans l'application ; le QR code se lit donc ici. Le code lu remplit
  * le champ du formulaire et l'envoie. Sans caméra (refus, ordinateur), le code se tape à la main.
- * v0.572.3 (audit Marketing MK-09, avancé à la demande de Jonas) : aussi pour la carte de fidélité d'un client (`kind="carte"`), lue au comptoir dans ALTAIR
+ * v0.573.2 (audit Marketing MK-09, avancé à la demande de Jonas) : aussi pour la carte de fidélité d'un client (`kind="carte"`), lue au comptoir dans ALTAIR
  * ou dans l'application MARKETING, où le personnel est connecté.
  */
 export function QrScanner({

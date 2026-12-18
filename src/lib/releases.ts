@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.572.3",
+    version: "0.573.2",
     date: "2026-12-18",
     title: "Scanner une carte de fidélité, groupes du Club justes",
     highlights: [
