@@ -11,6 +11,8 @@ import { Money, formatEUR } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { orderMailStates } from "@/lib/services/purchasing/order-mail";
+import { ORDER_MAIL_LABELS, ORDER_MAIL_TONES, needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 
@@ -76,6 +78,11 @@ export default async function OrdersPage({
   ]);
   const truncated = !showAll && all.length > RECENT_ORDERS;
   const listed = truncated ? all.slice(0, RECENT_ORDERS) : all;
+  // Commandes qui ne sont pas parties chez le fournisseur (AC-01, AC-02) : « À transmettre » ou « E-mail non parti ».
+  const mails = await orderMailStates(
+    s.ctx,
+    listed.map((r) => r.order),
+  );
   const orders = q
     ? listed.filter((o) =>
         `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q),
@@ -185,6 +192,8 @@ export default async function OrdersPage({
               <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
                 {list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount }) => {
                   const st = o.status as OrderStatus;
+                  const mail = mails.get(o.id) ?? null;
+                  const transmit = st === "sent" && needsTransmission(mail) ? mail : null;
                   return (
                     <li key={o.id} className="border-b border-border last:border-0">
                       <Link
@@ -204,11 +213,14 @@ export default async function OrdersPage({
                             ]
                               .filter(Boolean)
                               .join(" · ")}
-                            {o.emailedTo && (
-                              <Mail
-                                className="ml-1 inline h-3 w-3"
-                                aria-label={`envoyée par e-mail à ${o.emailedTo}`}
-                              />
+                            {transmit && (
+                              <span className="font-semibold text-warning sm:hidden" data-order-transmit>
+                                {" "}
+                                · {ORDER_MAIL_LABELS[transmit.kind]}
+                              </span>
+                            )}
+                            {mail?.kind === "parti" && (
+                              <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${mail.to}`} />
                             )}
                           </p>
                         </div>
@@ -232,18 +244,22 @@ export default async function OrdersPage({
                         <div className="hidden sm:block">
                           <Badge
                             tone={
-                              late || (st === "draft" && o.approvalRequestedAt)
-                                ? late
-                                  ? "danger"
-                                  : "warning"
-                                : tone[st]
+                              transmit
+                                ? ORDER_MAIL_TONES[transmit.kind]
+                                : late || (st === "draft" && o.approvalRequestedAt)
+                                  ? late
+                                    ? "danger"
+                                    : "warning"
+                                  : tone[st]
                             }
                           >
-                            {late
-                              ? "En retard"
-                              : st === "draft" && o.approvalRequestedAt
-                                ? "À valider"
-                                : STATUS_LABEL[st]}
+                            {transmit
+                              ? ORDER_MAIL_LABELS[transmit.kind]
+                              : late
+                                ? "En retard"
+                                : st === "draft" && o.approvalRequestedAt
+                                  ? "À valider"
+                                  : STATUS_LABEL[st]}
                           </Badge>
                           {st === "received" && !invoiceId && (
                             <p className="mt-0.5 text-xs text-warning">facture à saisir</p>

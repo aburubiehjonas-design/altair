@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, comparisonBase, normalizeStockPrice } from "@/lib/finance";
+import { D, FinancialInputError, comparisonBase, normalizeStockPrice } from "@/lib/finance";
 import { dayAdd, deliveryFor, earliestDelivery, isDeliverable, normalizeDays } from "@/lib/purchasing/order-day";
 const frDay = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
@@ -91,6 +91,8 @@ export interface CatalogSupplier {
   id: string;
   name: string;
   email: string | null;
+  /** Téléphone de la fiche, pour transmettre soi-même une commande qui n'est pas partie par e-mail (AC-01, v0.587). */
+  phone: string | null;
   minOrderHt: string | null;
   cutoff: string | null;
   cutoffPassed: boolean;
@@ -245,6 +247,7 @@ export async function orderingCatalog(
       id: s.id,
       name: s.name,
       email: orderMailboxes(s).join(", ") || null,
+      phone: s.phone?.trim() || null,
       minOrderHt: s.minOrderHt,
       franco: francoOf(s),
       cutoff: s.orderCutoff,
@@ -399,6 +402,10 @@ export interface CartResult {
   expectedDate: string;
   totalHt: string;
   mail: OrderEmailResult | null;
+  /** Téléphone du fournisseur (bouton « Appeler » quand l'e-mail n'est pas parti). */
+  supplierPhone?: string | null;
+  /** Envoi refusé pour ce bon (AC-03) : il reste en brouillon, les autres bons du panier sont partis. */
+  error?: string;
   /** Dépasse le budget de la semaine du poste : en attente de validation, pas encore partie chez le fournisseur (v0.401). */
   pendingApproval?: string;
 }
@@ -493,15 +500,27 @@ export async function submitCart(
     let number: string | null = null,
       mail: OrderEmailResult | null = null,
       pendingApproval: string | undefined;
+    let error: string | undefined;
     if (data.send) {
       // Budget du poste (v0.401) : les bons sont envoyés un par un, chacun compte dans l'engagé du suivant.
-      const r = await sendOrRequestApproval(ctx, c.id, dbx);
-      if (r.sent) number = r.number;
-      else pendingApproval = r.reason;
-      if (r.sent && data.email)
+      // Un bon refusé (AC-03, audit Achats 18/12/2026) reste en brouillon sans arrêter les suivants : la personne voit ce qui
+      // est parti et ne renvoie pas le panier entier (le premier fournisseur recevrait la commande deux fois).
+      try {
+        const r = await sendOrRequestApproval(ctx, c.id, dbx);
+        if (r.sent) number = r.number;
+        else pendingApproval = r.reason;
+      } catch (e) {
+        if (!(e instanceof OrderError) && !(e instanceof FinancialInputError)) console.error("[panier] envoi", e);
+        error =
+          e instanceof OrderError || e instanceof FinancialInputError
+            ? e.message
+            : "Erreur technique : ce bon est resté en brouillon.";
+      }
+      // E-mail du bon : une panne de préparation n'est pas une « adresse invalide » (AC-02) ; la commande est à transmettre.
+      if (number && data.email)
         mail = await emailOrderToSupplier(ctx, c.id, orgName, dbx).catch((e) => {
           console.error("[panier] e-mail", e);
-          return { emailed: false as const, reason: "adresse_invalide" as const };
+          return { emailed: false as const, reason: "erreur" as const };
         });
     }
     const [o] = await dbx
@@ -516,7 +535,9 @@ export async function submitCart(
       expectedDate: c.expectedDate,
       totalHt: o?.totalHt ?? "0",
       mail,
+      supplierPhone: sups.get(c.supplierId)!.phone,
       ...(pendingApproval ? { pendingApproval } : {}),
+      ...(error ? { error } : {}),
     });
   }
   return results;

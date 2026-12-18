@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.587.0",
+    date: "2026-12-18",
+    title: "Achats : chaque commande arrive vraiment au fournisseur",
+    highlights: [
+      {
+        text: "Après le panier, chaque commande dit si l'e-mail est parti ou s'il faut la transmettre vous-même, avec le téléphone du fournisseur et le bon à télécharger.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Une commande dont l'e-mail n'est pas parti apparaît dans « À faire maintenant » jusqu'à ce que le fournisseur confirme.",
+        href: "/achats/accueil",
+      },
+      { text: "Si une commande du panier est refusée, les autres partent quand même." },
+    ],
+  },
+  {
     version: "0.572.0",
     date: "2026-12-18",
     title: "Sauvegarde hors serveur sur Backblaze",

@@ -1786,6 +1786,13 @@
       "when": 1797597740536,
       "tag": "0256_cartes_fidelite",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1797608209958,
+      "tag": "0257_achats_etat_email_commande",
+      "breakpoints": true
     }
   ]
 }
