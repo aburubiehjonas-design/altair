@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.557.0] — 18/12/2026 — Audit 60 métiers : le nom de la personne sur la tablette HACCP
+
+### Corrigé (audit « 60 métiers et 25 concurrents », A-08 ; Jonas, 18/12 : « Lance tout les lots… valide ce qui est recommandé »)
+- **A-08** : sur la tablette HACCP, un bandeau « Qui enregistre ? » montre les prénoms de l'établissement (prévus aujourd'hui en premier). Un appui suffit, sans code : les relevés, nettoyages, réceptions et refroidissements sont signés « Prénom N. · Tablette HACCP <appareil> » pendant 30 minutes, prolongées à chaque page. Sans choix, la tablette signe comme avant. La tablette s'ouvre toujours directement (règle du porteur).
+- Aucune migration (colonnes de la personne déjà présentes sur l'appareil). K-576.
+
 ## [0.556.0] — 18/12/2026 — Audit 60 métiers, lot 8 : finitions
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 8 ; Jonas, 18/12 : « Lance tout les lots… »)

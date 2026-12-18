@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.557.0",
+    date: "2026-12-18",
+    title: "HACCP : chaque relevé a un nom",
+    highlights: [{ text: "Sur la tablette HACCP, touchez votre prénom : vos relevés portent votre nom, sans code." }],
+  },
+  {
     version: "0.556.0",
     date: "2026-12-18",
     title: "Petites corrections",

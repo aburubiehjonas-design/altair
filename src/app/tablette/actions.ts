@@ -5,6 +5,8 @@ import {
   requestMeta,
   clearSessionCookie,
   clearTabletOperatorCookie,
+  currentTablet,
+  TABLET_OPERATOR_COOKIE,
   readSessionToken,
   setTabletCookie,
   tabletCookieName,
@@ -17,6 +19,7 @@ import {
   TABLET_HOME,
   TABLET_MODES,
   TabletError,
+  chooseHaccpPerson,
   pairTablet,
   unpairOwnDevice,
   type TabletMode,
@@ -77,4 +80,27 @@ export async function unpairDeviceAction(form: FormData) {
     await clearTabletOperatorCookie();
   }
   redirect("/tablette?deconnecte=1");
+}
+
+/** « Qui enregistre ? » sur la tablette HACCP (audit 60 métiers A-08) : un appui sur un prénom, sans code. */
+export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
+  const t = await currentTablet();
+  if (!t || t.device.mode !== "haccp") return;
+  const id = String(f.get("employeeId") ?? "");
+  const token = await chooseHaccpPerson(t, id || null).catch((e) => {
+    if (e instanceof TabletError) return null;
+    throw e;
+  });
+  const c = await cookies();
+  if (token)
+    c.set(TABLET_OPERATOR_COOKIE, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 12 * 3600,
+    });
+  else await clearTabletOperatorCookie();
+  const back = String(f.get("back") ?? "/haccp");
+  redirect(back.startsWith("/haccp") ? back : "/haccp");
 }

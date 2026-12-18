@@ -26,6 +26,9 @@ import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
+import { HaccpWhoBar } from "../tablette/haccp-who-bar";
+import { haccpPeople } from "@/lib/services/account/tablets";
+import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
@@ -86,6 +89,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             }
           />
         </header>
+        {s.tablet.device.mode === "haccp" && (
+          <HaccpWhoBar
+            people={await haccpPeople(s.tablet, todayParis())}
+            current={s.tablet.operator?.employeeId ?? null}
+            back={await requestPath()}
+          />
+        )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
             <KeepScroll />

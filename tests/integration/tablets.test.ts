@@ -9,6 +9,8 @@ import {
   createTablet,
   listTablets,
   loadTabletSession,
+  chooseHaccpPerson,
+  haccpPeople,
   normalizePairingCode,
   pairTablet,
   PAIRING_MAX_FAILURES,
@@ -316,5 +318,45 @@ describe("Tablettes de l'établissement", () => {
       for (const p of ["/tablettes", "/haccp/appareils", "/achats/appareils", "/pointeuse/appareils"])
         expect(tabletAllowedPath(m, true, p)).toBe(false);
     }
+  });
+
+  // Audit 60 métiers A-08 (v0.557) : « Qui enregistre ? » sur la tablette HACCP, sans code.
+  it("tablette HACCP : la personne choisie signe les relevés, 30 minutes prolongées, jamais une autre organisation", async () => {
+    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine A-08" }, T0);
+    const { token } = await pairTablet(code, at(1));
+    const t = (await loadTabletSession(token, null, at(2)))!;
+    expect(t.user.displayName).toMatch(/^Tablette HACCP/);
+    expect((await haccpPeople(t, "2026-11-24")).map((p) => p.name)).toEqual(["Léa E.", "Tom F."]);
+    const op = (await chooseHaccpPerson(t, tom, at(3)))!;
+    const withTom = (await loadTabletSession(token, op, at(4)))!;
+    expect(withTom.operator).toMatchObject({ employeeId: tom, name: "Tom F." });
+    expect(withTom.user.displayName).toBe("Tom F. · Tablette HACCP Cuisine A-08");
+    expect(withTom.ctx.userId).not.toBe(t.ctx.userId);
+    expect([...withTom.ctx.permissions].sort()).toEqual(["haccp.record", "haccp.view"]);
+    // Même compte à chaque choix ; prolongé à l'usage, expiré sans usage.
+    const again = (await loadTabletSession(token, op, at(20)))!;
+    expect(again.ctx.userId).toBe(withTom.ctx.userId);
+    expect((await loadTabletSession(token, op, at(20 + 31)))!.operator?.employeeId).toBeNull();
+    // Mauvais jeton : la tablette reste anonyme ; salarié d'un autre établissement : refusé.
+    expect((await loadTabletSession(token, "faux", at(21)))!.operator?.employeeId).toBeNull();
+    const lyon = (
+      await createEmployee(A.ctx, {
+        establishmentId: other,
+        team: "Salle",
+        firstName: "Zoé",
+        birthName: "Ailleurs",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Commis",
+          weeklyHours: "35",
+          hourlyRateGross: "12",
+        },
+      })
+    ).id;
+    await expect(chooseHaccpPerson(t, lyon, at(22))).rejects.toThrow(TabletError);
+    // « Personne » : plus de nom.
+    await chooseHaccpPerson(t, null, at(23));
+    expect((await loadTabletSession(token, op, at(24)))!.operator?.employeeId).toBeNull();
   });
 });
