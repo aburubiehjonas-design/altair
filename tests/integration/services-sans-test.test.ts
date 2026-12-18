@@ -252,7 +252,9 @@ describe("accueil « À faire » (home-todo)", () => {
       byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 },
       today: "2026-12-16",
       moment: expect.objectContaining({ code: "matin" }),
+      sites: { read: expect.any(Number), total: expect.any(Number) },
     });
+    expect(empty.sites.read).toBe(Math.min(6, empty.sites.total));
     const all = await homeTodo(A.ctx, ["haccp", "rh", "achats", "marketing"], now);
     expect(all.today).toBe("2026-12-16");
     expect(all.tasks.every((t) => ["haccp", "rh", "achats", "marketing"].includes(t.module))).toBe(true);

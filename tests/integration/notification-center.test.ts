@@ -30,6 +30,7 @@ import { sentPushLog } from "@/lib/notify/push";
 import { sentNativeLog } from "@/lib/notify/native-push";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { withTenant } from "@/lib/db/tenant";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
@@ -253,6 +254,16 @@ describe("centre de notifications", () => {
       { kind: "fcm", token: fcm },
     ]);
     expect(sentNativeLog[0]!.payload).toMatchObject({ title: "Relevé en retard", href: "/haccp", tag: "hygiene" });
+    // Téléphone passé à une autre société (SEC-08) : l'ancienne ligne est retirée, isolation active comprise.
+    await withTenant(B.ctx.organizationId, () =>
+      saveNativePushSubscription(B.ctx, { platform: "android", token: fcm, app: "planning" }),
+    );
+    expect((await getPreferences(staff)).devices).toHaveLength(1);
+    const moved = await db
+      .select({ o: schema.pushSubscriptions.organizationId })
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.endpoint, `fcm:${fcm}`));
+    expect(moved).toEqual([{ o: B.ctx.organizationId }]);
     // Téléphone partagé : le jeton passe au gérant qui se connecte ensuite.
     const shared = await saveNativePushSubscription(A.ctx, { platform: "android", token: fcm, app: "planning" });
     expect((await getPreferences(staff)).devices).toHaveLength(1);

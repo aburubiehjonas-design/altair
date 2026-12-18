@@ -2,8 +2,11 @@
  * Mon planning sans réseau (audit RH R-16, v0.436) : seules les pages de l'application salarié (/mon-planning) sont gardées
  * sur le téléphone, réseau d'abord, copie gardée en secours ; aucune autre page d'ALTAIR n'est mise en cache. La copie est
  * effacée à la page de connexion (déconnexion ou session expirée). */
-const MY_CACHE = "altair-mon-planning-v1";
+// v2 (audit ChatGPT SEC-01, v0.563) : seule la page du planning est gardée, jamais Moi, Documents, Absences, Acompte ou
+// Signature (données personnelles) ; la copie v1, qui pouvait les contenir, est effacée à l'activation.
+const MY_CACHE = "altair-mon-planning-v2";
 const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/");
+const keptOffline = (u) => u.pathname === "/mon-planning";
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
@@ -57,12 +60,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/login") { event.waitUntil(caches.delete(MY_CACHE)); return; }
   // Pages de Mon planning : réseau d'abord, copie gardée ; hors connexion, la dernière copie.
-  if (req.mode === "navigate" && inMyApp(url)) {
+  if (req.mode === "navigate" && keptOffline(url)) {
     event.respondWith((async () => {
       try {
         const res = await fetch(req);
         const landed = new URL(res.url || req.url);
-        if (res.ok && !res.redirected && inMyApp(landed)) { const c = await caches.open(MY_CACHE); await c.put(req, res.clone()); }
+        if (res.ok && !res.redirected && keptOffline(landed)) { const c = await caches.open(MY_CACHE); await c.put(req, res.clone()); }
         else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
         return res;
       } catch {

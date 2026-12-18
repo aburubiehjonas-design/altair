@@ -17,12 +17,44 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.565.0",
+    version: "0.566.0",
     date: "2026-12-18",
     title: "Site vitrine plus rapide",
     highlights: [
       { text: "L'accueil du site s'affiche tout de suite : l'introduction animée avec le logo est retirée." },
       { text: "Sur téléphone, les effets d'arrière-plan sont allégés : la page s'affiche et défile sans à-coups." },
+    ],
+  },
+  {
+    version: "0.565.0",
+    date: "2026-12-18",
+    title: "DPAE prête à brancher",
+    highlights: [
+      {
+        text: "DPAE : les identifiants URSSAF se posent par les secrets GitHub ; essai par défaut avant les vraies DPAE.",
+      },
+    ],
+  },
+  {
+    version: "0.564.0",
+    date: "2026-12-18",
+    title: "Deuxième vague de corrections",
+    highlights: [
+      { text: "Planning : « Valider tel que prévu » ne touche plus les journées déjà pointées." },
+      { text: "Paie : repos hebdomadaire de 35 h contrôlé et repos à créditer dans l'export." },
+      { text: "RGPD : délai légal d'un mois affiché pour chaque demande.", href: "/conformite/rgpd" },
+      { text: "Mon planning : demandez une correction de votre fiche depuis « Moi »." },
+    ],
+  },
+  {
+    version: "0.563.0",
+    date: "2026-12-18",
+    title: "Corrections issues d'un second audit",
+    highlights: [
+      { text: "Réception : contrôle visuel (emballages, étiquettes) noté au registre HACCP avec les températures." },
+      { text: "Commandes : un envoi groupé interrompu se relance sans renvoyer les bons déjà partis." },
+      { text: "Pointeuse : les pointages gardés hors réseau partent par lots, sans en perdre." },
+      { text: "Planning : durées maximales HCR par métier et pause signalée dès 6 h atteintes." },
     ],
   },
   {

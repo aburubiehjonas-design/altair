@@ -7,6 +7,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   CLOCK_KINDS,
@@ -580,6 +581,26 @@ export async function clockEventSignature(ctx: AccessContext, eventId: string, d
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
 
 export const PHOTO_KEEP_DAYS = 31;
+
+/**
+ * Audit ChatGPT PEO-04 (v0.563) : photos et signatures de pointage effacées après 31 jours par le planificateur, quelle que
+ * soit la voie du pointage (borne, QR, téléphone, hors ligne). Avant, la purge n'avait lieu qu'au pointage suivant à la borne.
+ * Toutes organisations : traitement technique, sans session.
+ */
+export async function purgeExpiredPunchProofs(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
+  return withoutTenant(async () => {
+    const p = await dbx
+      .delete(schema.clockEventPhotos)
+      .where(lte(schema.clockEventPhotos.createdAt, cutoff))
+      .returning({ id: schema.clockEventPhotos.eventId });
+    const g = await dbx
+      .delete(schema.clockEventSignatures)
+      .where(lte(schema.clockEventSignatures.createdAt, cutoff))
+      .returning({ id: schema.clockEventSignatures.eventId });
+    return p.length + g.length;
+  });
+}
 export const MAX_PUNCH_PHOTO = 300 * 1024;
 
 /** Photo prise par la borne : JPEG ou WebP reconnu par sa signature, 300 Ko au plus. null si absente. */

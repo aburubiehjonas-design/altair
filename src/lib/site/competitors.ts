@@ -355,5 +355,11 @@ export const NOT_REPLACED: { label: string; examples: string; status: "bientot" 
 
 export const categoryById = (id: string) => CATEGORIES.find((c) => c.id === id);
 export const pricedRefs = (c: Category) => c.refs.filter((r): r is PriceRef & { cents: number } => r.cents !== null);
-/** Prix public le plus bas de la catégorie (référence prudente du calculateur). */
-export const lowestRef = (c: Category) => pricedRefs(c).reduce((a, b) => (b.cents < a.cents ? b : a));
+/**
+ * Prix public le plus bas de la catégorie (référence prudente du calculateur), parmi les prix publiés par l'éditeur
+ * lui-même ; un relevé de comparateur tiers ne sert de référence que s'il n'y en a aucun (audit ChatGPT WEB-09, v0.564).
+ */
+export const lowestRef = (c: Category) => {
+  const own = pricedRefs(c).filter((r) => !r.secondary);
+  return (own.length ? own : pricedRefs(c)).reduce((a, b) => (b.cents < a.cents ? b : a));
+};

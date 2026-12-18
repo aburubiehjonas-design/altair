@@ -35,7 +35,7 @@ export default async function SiteHome() {
   const haccp = MODULES[0]!;
   return (
     <>
-      {/* L'introduction animée (voile marine + logo, 1,7 s) a été retirée en v0.565 : elle masquait l'accueil à chaque visite. */}
+      {/* L'introduction animée (voile marine + logo, 1,7 s) a été retirée en v0.566 : elle masquait l'accueil à chaque visite. */}
       {/* 1. Accroche */}
       <section className="ink st-night pb-10 pt-28 sm:pt-32">
         <div aria-hidden className="st-aurora" />

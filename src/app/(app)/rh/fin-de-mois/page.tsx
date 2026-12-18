@@ -63,9 +63,18 @@ export default async function RhMonthClosePage({
   const q = `e=${est.id}&mois=${month}`;
   // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
   const canValidate = canSend && hasPermission(s.ctx, "team.manage");
-  const matching = canValidate ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).catch(() => []) : [];
+  // Audit ChatGPT PEO-15 (v0.563) : un contrôle en échec n'est plus pris pour « aucune journée à valider ».
+  const matchingRes = canValidate
+    ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).then(
+        (r) => ({ ok: true as const, r }),
+        () => ({ ok: false as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> }),
+      )
+    : { ok: true as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> };
+  const matching = matchingRes.r;
+  const matchingFailed = !matchingRes.ok;
   // Audit RH R-20 : plus aucun point rouge ou orange ni journée à valider → « Le mois est prêt », un seul bouton.
-  const ready = v.rows.length > 0 && !v.checks.some((c) => c.severity !== "bleu") && matching.length === 0;
+  const ready =
+    v.rows.length > 0 && !v.checks.some((c) => c.severity !== "bleu") && matching.length === 0 && !matchingFailed;
   const toSend = !last || v.changes.length > 0;
   return (
     <RhShell
@@ -150,6 +159,16 @@ export default async function RhMonthClosePage({
         <h2 id="fm-checks" className="mb-2 text-body font-semibold">
           1. À vérifier
         </h2>
+        {matchingFailed && (
+          <p
+            className="mb-2 rounded-xl bg-wait-soft-2 px-4 py-3 text-sm font-medium text-wait-ink"
+            role="alert"
+            data-matching-error
+          >
+            Les journées pointées comme prévu n&apos;ont pas pu être relues : rechargez la page avant de valider le
+            mois.
+          </p>
+        )}
         {matching.length > 0 && (
           <div
             className="mb-2 flex flex-wrap items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok-ink"

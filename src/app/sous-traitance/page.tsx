@@ -61,15 +61,18 @@ export default function SousTraitancePage() {
           <li>
             Sous-traitants ultérieurs autorisés : {HOST.name} (hébergement, France) et Google (envoi des e-mails). Tout
             ajout ou remplacement est annoncé dans ALTAIR 30 jours avant ; le restaurant peut s&apos;y opposer en
-            fermant son compte.
+            fermant son compte. L&apos;assistant d&apos;IA n&apos;est utilisé que si le restaurant l&apos;active avec sa
+            propre clé : les questions et les données nécessaires à la réponse (planning compris, sans motif
+            d&apos;absence) partent alors chez le fournisseur choisi, sous le contrat que le restaurant a passé avec
+            lui.
           </li>
           <li>
             Aider le restaurant à répondre aux demandes des personnes (accès, correction, suppression…) : la plupart se
             font directement dans ALTAIR.
           </li>
           <li>
-            Prévenir le restaurant d&apos;une violation de données dans les 48 heures après l&apos;avoir constatée, avec
-            les informations utiles.
+            Prévenir le restaurant d&apos;une violation de données dans les meilleurs délais après en avoir pris
+            connaissance, et au plus tard dans les 48 heures, avec les informations utiles (RGPD, art. 33.2).
           </li>
           <li>Aider le restaurant pour une analyse d&apos;impact ou une consultation de la CNIL, si besoin.</li>
           <li>

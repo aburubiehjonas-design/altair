@@ -43,10 +43,15 @@ export interface DpaeCredentials {
 
 /** Identifiants de l'abonné urssaf.fr lus dans l'environnement du serveur, ou null s'ils sont incomplets. */
 export function dpaeCredentials(env: Record<string, string | undefined> = process.env): DpaeCredentials | null {
+  // Valeur en clair (.env.local) ou en base64 (_B64, posée par le déploiement depuis les secrets GitHub).
+  const read = (k: string) => {
+    const b = env[`${k}_B64`]?.trim();
+    return b ? Buffer.from(b, "base64").toString("utf8") : (env[k] ?? "");
+  };
   const siret = env.DPAE_URSSAF_SIRET?.replace(/\s/g, "") ?? "";
-  const nom = env.DPAE_URSSAF_NOM?.trim() ?? "";
-  const prenom = env.DPAE_URSSAF_PRENOM?.trim() ?? "";
-  const motdepasse = env.DPAE_URSSAF_MOTDEPASSE ?? "";
+  const nom = read("DPAE_URSSAF_NOM").trim();
+  const prenom = read("DPAE_URSSAF_PRENOM").trim();
+  const motdepasse = read("DPAE_URSSAF_MOTDEPASSE");
   if (!/^\d{14}$/.test(siret) || !nom || !prenom || !motdepasse) return null;
   return { siret, nom, prenom, motdepasse };
 }

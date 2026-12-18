@@ -847,6 +847,63 @@ export async function requestAbsence(
   });
 }
 
+/** Champs d'identité dont le salarié peut demander la correction (audit ChatGPT PEO-14, v0.564). */
+export const CORRECTION_FIELDS = [
+  { code: "nom", label: "Nom ou prénom" },
+  { code: "civilite", label: "Civilité" },
+  { code: "naissance", label: "Date ou lieu de naissance" },
+  { code: "nationalite", label: "Nationalité" },
+  { code: "securite_sociale", label: "Numéro de sécurité sociale" },
+  { code: "iban", label: "IBAN" },
+  { code: "contrat", label: "Contrat (poste, durée, dates)" },
+] as const;
+const correctionSchema = z.object({
+  field: z.enum(CORRECTION_FIELDS.map((f) => f.code) as [string, ...string[]], {
+    message: "Choisissez l'information à corriger.",
+  }),
+  message: z
+    .string()
+    .trim()
+    .max(300, "300 caractères au plus.")
+    .optional()
+    .transform((v) => v || null),
+});
+
+/**
+ * Le salarié demande la correction d'une information de sa fiche qu'il ne peut pas modifier lui-même. Les responsables
+ * (droit équipe, même établissement) sont prévenus dans ALTAIR ; rien n'est changé avant leur correction. Le journal garde
+ * le champ concerné, jamais le message (qui peut contenir une donnée personnelle).
+ */
+export async function requestProfileCorrection(
+  ctx: AccessContext,
+  input: z.input<typeof correctionSchema>,
+  dbx: DB = defaultDb,
+) {
+  const me = await requireMe(ctx, dbx);
+  const v = correctionSchema.parse(input);
+  const label = CORRECTION_FIELDS.find((f) => f.code === v.field)!.label;
+  await dbx.transaction(async (tx) => {
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.correction_request",
+      entityType: "employee",
+      entityId: me.id,
+      after: { field: v.field },
+    });
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, {
+      category: "absences",
+      kind: "fiche_correction",
+      title: `${me.firstName} ${me.lastName} demande une correction : ${label}`,
+      body: v.message ?? "Contactez le salarié pour connaître la bonne information.",
+      href: `/equipe/${me.id}`,
+      email: false,
+    });
+  });
+  return label;
+}
+
 export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];

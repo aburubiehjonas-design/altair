@@ -244,12 +244,26 @@ export interface PackagePreview {
   establishments: { id: string; name: string }[];
 }
 
+/**
+ * Fournisseurs déjà présents : reconnus d'abord par leur SIRET (identifiant stable),
+ * puis par leur nom exact sans tenir compte de la casse.
+ */
 async function existingSuppliers(ctx: AccessContext, dbx: DB) {
   const rows = await dbx
-    .select({ id: T().id, name: T().name, deletedAt: T().deletedAt })
+    .select({ id: T().id, name: T().name, siret: T().siret, deletedAt: T().deletedAt })
     .from(T())
     .where(eq(T().organizationId, ctx.organizationId));
-  return new Map(rows.filter((r) => !r.deletedAt).map((r) => [nameKey(r.name), r.id]));
+  const live = rows.filter((r) => !r.deletedAt);
+  const byName = new Map(live.map((r) => [nameKey(r.name), r.id]));
+  const bySiret = new Map(live.filter((r) => r.siret).map((r) => [r.siret as string, r.id]));
+  const siretKey = (v?: string | null) => (v ? v.replace(/\s+/g, "") : "");
+  return {
+    get: (s: { name: string; siret?: string | null }) => bySiret.get(siretKey(s.siret)) ?? byName.get(nameKey(s.name)),
+    set: (s: { name: string; siret?: string | null }, id: string) => {
+      byName.set(nameKey(s.name), id);
+      if (siretKey(s.siret)) bySiret.set(siretKey(s.siret), id);
+    },
+  };
 }
 
 /** Ce que l'import fera, sans rien écrire. */
@@ -267,7 +281,7 @@ export async function previewSupplierPackage(
     key: s.key,
     name: s.name,
     family: s.family,
-    existingId: known.get(nameKey(s.name)) ?? null,
+    existingId: known.get(s) ?? null,
     logo: !!(s.logo && pkg.images.has(s.logo)),
     offers: count.get(s.key) ?? 0,
     deliveryDays: s.deliveryDays,
@@ -455,7 +469,7 @@ export async function importSupplierPackage(
   const L = schema.supplierLogos;
 
   for (const s of chosen) {
-    const existing = known.get(nameKey(s.name));
+    const existing = known.get(s);
     let id: string;
     if (existing) {
       id = existing;
@@ -471,7 +485,7 @@ export async function importSupplierPackage(
             .update(T())
             .set({ paymentNoticeEnabled: s.paymentNoticeEnabled })
             .where(and(eq(T().id, id), eq(T().organizationId, ctx.organizationId)));
-        known.set(nameKey(s.name), id);
+        known.set(s, id);
         out.suppliersCreated++;
       } catch (e) {
         console.error("[import paquet fournisseurs]", s.name, e);

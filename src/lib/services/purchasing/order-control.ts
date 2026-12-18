@@ -125,7 +125,13 @@ export function controlStatus(
   const invoiceOk = r.invoice.status === "ok";
   return {
     status:
-      invoiceOk && r.orderStatus === "received" && r.bl.status !== "a_verifier" && r.invoice.status !== "a_verifier"
+      // Audit ChatGPT OPS-17 (v0.563) : « Conforme » exige aussi un bon de livraison lu et comparé.
+      invoiceOk &&
+      r.orderStatus === "received" &&
+      r.bl.state === "lu" &&
+      r.bl.status !== null &&
+      r.bl.status !== "a_verifier" &&
+      r.invoice.status !== "a_verifier"
         ? "conforme"
         : "a_completer",
     missing,

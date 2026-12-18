@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
 import {
   buildNoticeMail,
+  labelCitesNumber,
   matchBankPayments,
   matchSupplier,
   normalizeName,
@@ -40,5 +41,16 @@ describe("Avis de paiement : fonctions pures", () => {
     expect(m.subject).toBe("Paiement de votre facture : Le Resto");
     expect(m.text).toContain("• Facture, réglée le 15/12/2026");
     expect(m.text).not.toContain("0,00");
+  });
+});
+
+describe("preuve par le numéro de facture (audit ChatGPT OPS-14)", () => {
+  it("le libellé doit citer le numéro, chiffres seuls ou numéro entier", () => {
+    expect(labelCitesNumber("VIR SEPA BOUCHERIE MARTIN FACT 77", "BM-77")).toBe(true);
+    expect(labelCitesNumber("VIR SEPA MARTIN BM77", "BM-77")).toBe(true);
+    expect(labelCitesNumber("VIR SEPA MARTIN FACT 0077", "BM-0077")).toBe(true);
+    expect(labelCitesNumber("VIR SEPA BOUCHERIE MARTIN", "BM-77")).toBe(false);
+    expect(labelCitesNumber("VIR SEPA MARTIN 1770", "BM-77")).toBe(false);
+    expect(labelCitesNumber("VIR SEPA MARTIN 77", null)).toBe(false);
   });
 });

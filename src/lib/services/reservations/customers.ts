@@ -84,9 +84,16 @@ export const customerSchema = z.object({
       }
     }),
   allergies: optText(500),
+  /**
+   * Allergies = donnée de santé (RGPD art. 9) : notées seulement avec l'accord explicite du client, coché par le
+   * responsable à chaque ajout ou changement (audit ChatGPT JUR-09, v0.564). Journalisé, jamais stocké sur la fiche.
+   */
+  allergyConsent: z.boolean().optional(),
   preferences: optText(500),
   notes: optText(1000),
 });
+export const ALLERGY_CONSENT_ERROR =
+  "Allergies : cochez « Le client accepte que ses allergies soient notées » (donnée de santé, accord explicite).";
 export type CustomerInput = z.input<typeof customerSchema>;
 
 export const consentSchema = z
@@ -350,7 +357,8 @@ async function duplicateOf(
 
 export async function createCustomer(ctx: AccessContext, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const d = customerSchema.parse(input);
+  const { allergyConsent, ...d } = customerSchema.parse(input);
+  if (d.allergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, null);
   if (dup)
@@ -368,7 +376,7 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
       action: "customer.create",
       entityType: "customer",
       entityId: row!.id,
-      after: { id: row!.id },
+      after: { id: row!.id, ...(d.allergies ? { allergyConsent: true } : {}) },
     });
     return row!;
   });
@@ -376,9 +384,11 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
 
 export async function updateCustomer(ctx: AccessContext, id: string, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const d = customerSchema.parse(input);
+  const { allergyConsent, ...d } = customerSchema.parse(input);
   const before = await loadCustomer(ctx, id, dbx);
   if (before.anonymizedAt) throw new CustomerError("Fiche anonymisée : elle ne peut plus être modifiée.");
+  const newAllergies = !!d.allergies && d.allergies !== before.allergies;
+  if (newAllergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, id);
   if (dup)
@@ -403,7 +413,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
       action: "customer.update",
       entityType: "customer",
       entityId: id,
-      after: { fields: changed },
+      after: { fields: changed, ...(newAllergies ? { allergyConsent: true } : {}) },
     });
     return row!;
   });

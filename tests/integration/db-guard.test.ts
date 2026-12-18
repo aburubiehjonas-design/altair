@@ -42,6 +42,16 @@ describe("garde de la base", () => {
     expect(await isolationProblems()).toEqual([]);
   });
 
+  it("audit ChatGPT SEC-10 : expression de la politique et définition de la fonction comparées exactement", async () => {
+    try {
+      await q(`ALTER POLICY tenant_isolation ON suppliers USING (organization_id = altair_current_org() OR true)`);
+      expect(await isolationProblems()).toContain("suppliers : politique tenant_isolation modifiée");
+    } finally {
+      await q(`ALTER POLICY tenant_isolation ON suppliers USING (organization_id = altair_current_org())`);
+    }
+    expect(await isolationProblems()).toEqual([]);
+  });
+
   it("contrôle de nuit : pas avant 4 h, une fois par jour, mesures enregistrées, alerte si le cloisonnement est abîmé", async () => {
     const day1 = new Date("2026-12-10T04:30:00Z");
     expect(await runDbGuard(day1, { hour: 3 })).toBeNull();
@@ -59,11 +69,14 @@ describe("garde de la base", () => {
       const check = await dbGuardCheck(db, new Date("2026-12-11T05:00:00Z"));
       expect(check.status).toBe("panne");
       expect(check.detail).toContain("suppliers");
+      // SEC-10 : après un échec, la passe suivante (même dans les 20 h) recontrôle au lieu de sauter.
+      await expect(runDbGuard(new Date("2026-12-11T05:30:00Z"), { hour: 5 })).rejects.toThrow(/cloisonnement/);
     } finally {
       await q(`ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY`);
     }
+    expect((await runDbGuard(new Date("2026-12-11T06:00:00Z"), { hour: 6 }))!.problems).toEqual([]);
     const o = await dbGuardOverview(admin.userId);
-    expect(o.runs.length).toBe(2);
+    expect(o.runs.length).toBe(4);
     expect(o.statsDay).toBe("2026-12-11");
   });
 

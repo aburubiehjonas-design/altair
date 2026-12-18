@@ -194,6 +194,7 @@ describe("fiches clients", () => {
       email: "anne@example.test",
       vip: true,
       allergies: "Arachide",
+      allergyConsent: true,
       preferences: "Table au calme",
       birthday: "1980-04-12",
     });
@@ -242,11 +243,13 @@ describe("fiches clients", () => {
       firstName: "Anne",
       phone: "0677777771",
       allergies: "Arachide",
+      allergyConsent: true,
     });
     const b = await createCustomer(A.ctx, {
       lastName: "GERARD",
       email: "anne.gerard@example.com",
       allergies: "Lactose",
+      allergyConsent: true,
       vip: true,
     });
     await createReservation(A.ctx, {

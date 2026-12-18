@@ -38,6 +38,7 @@ import { activeSmsProvider } from "@/lib/notify/sms";
 import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
 import { isNativeEndpoint, nativeEndpoint, parseNativeEndpoint, sendNativePush } from "@/lib/notify/native-push";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
+import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, teamMailConfig, enqueueMailId, type MailConfig } from "@/lib/services/core/mail";
@@ -631,6 +632,25 @@ export async function saveNativePushSubscription(
   const endpoint = nativeEndpoint(v.platform, v.token, app.bundleId);
   if (!endpoint) throw new NotificationError("Jeton de notification refusé.");
   const label = v.label || `${app.storeName} sur ${v.platform === "ios" ? "iPhone/iPad" : "Android"}`;
+  // Téléphone passé d'une société à une autre (audit ChatGPT SEC-08) : l'isolation empêche de réécrire la ligne de
+  // l'ancienne société ; ce traitement de plateforme, limité à CE jeton, la retire d'abord (trace dans l'ancienne société).
+  await withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const gone = await tx
+        .delete(S)
+        .where(and(eq(S.endpoint, endpoint), sql`${S.organizationId} <> ${ctx.organizationId}`))
+        .returning({ id: S.id, organizationId: S.organizationId, userId: S.userId });
+      for (const g of gone)
+        await writeAudit(tx, {
+          organizationId: g.organizationId,
+          userId: g.userId,
+          action: "notification.device_remove",
+          entityType: "push_subscription",
+          entityId: g.id,
+          after: { reason: "appareil relié à une autre société" },
+        });
+    }),
+  );
   return dbx.transaction(async (tx) => {
     const [prev] = await tx
       .select({ userId: S.userId, organizationId: S.organizationId })

@@ -687,6 +687,9 @@ export default async function EmployeePage({
                         À partir du
                       </Label>
                       <Input id="tr-date" name="date" type="date" required defaultValue={today} />
+                      <p className="mt-1 text-xs text-muted">
+                        Même compte : la mutation prend effet tout de suite (pas de date à venir).
+                      </p>
                     </div>
                   </ActionForm>
                 </div>

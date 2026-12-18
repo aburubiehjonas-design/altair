@@ -61,7 +61,11 @@ describe("contrôles légaux du planning", () => {
       "Shift de 6h30 le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",
     );
     expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:30", 20)], [])).toEqual([]);
-    expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:00")], [])).toEqual([]);
+    // Audit ChatGPT PEO-06 : 6 h atteintes sans pause = signalé ; 5 h 59 non.
+    expect(msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:00")], []))).toContain(
+      "Shift de 6h le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)",
+    );
+    expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "15:59")], [])).toEqual([]);
   });
 
   it("travailleur de nuit, 1er mai, moyenne sur 12 semaines", () => {
@@ -80,6 +84,14 @@ describe("contrôles légaux du planning", () => {
     expect(msgs(heavy).some((m) => m.includes("en moyenne sur 12 semaines : 46 h maximum"))).toBe(true);
     const ok = checkEmployeeWeek("e", "Salle", MON, week, [], { previousWeeksMinutes: Array(11).fill(40 * 60) });
     expect(msgs(ok).some((m) => m.includes("12 semaines"))).toBe(false);
+    // Audit ChatGPT JUR-14 : travailleur de nuit, 44 h en moyenne (45 h ici : signalé, sous les 46 h générales).
+    const nightWeek = weekDates(MON)
+      .slice(0, 5)
+      .map((d) => sh(d, "18:00", "03:00", 0)); // 45h, 5 nuits de 5 h
+    const nightHeavy = checkEmployeeWeek("e", "Salle", MON, nightWeek, [], {
+      previousWeeksMinutes: Array(11).fill(45 * 60),
+    });
+    expect(msgs(nightHeavy).some((m) => m.includes("44 h maximum pour un travailleur de nuit"))).toBe(true);
   });
 });
 
@@ -136,5 +148,19 @@ describe("disponibilités déclarées", () => {
     expect(out[0]!.message).toMatch(/Cours/);
     expect(run([s("2026-12-15", "18:30", "23:00")], { availability: av })).toHaveLength(0);
     expect(run([s("2026-12-14", "11:00", "15:00")], {})).toHaveLength(0);
+  });
+});
+
+describe("repos hebdomadaire continu (audit ChatGPT JUR-04)", () => {
+  const W = weekDates(MON);
+  const continuous = (shifts: ReturnType<typeof sh>[]) =>
+    msgs(checkEmployeeWeek("e", "Salle", MON, shifts, [])).filter((m) => m.startsWith("Plus long repos"));
+  it("deux jours libres séparés ne donnent pas 35 h d'affilée", () => {
+    const shifts = [0, 2, 4, 5, 6].map((i) => sh(W[i]!, i === 0 ? "10:00" : "08:00", "23:00", 30));
+    expect(continuous(shifts)).toHaveLength(1);
+  });
+  it("du samedi soir au lundi matin : 35 h, pas d'alerte", () => {
+    const shifts = [0, 1, 2, 3, 4, 5].map((i) => sh(W[i]!, "10:00", "23:00", 60));
+    expect(continuous(shifts)).toHaveLength(0);
   });
 });

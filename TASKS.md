@@ -276,9 +276,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (18/12/2026, v0.565 « Site vitrine plus rapide »)
+## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.
-- [ ] Option : feuille de style dédiée au site public (K-584).
+- [ ] Option : feuille de style dédiée au site public (K-585).
 
 ## Terminé (16/12/2026, v0.499 « Applications : plus d'écran blanc après la connexion »)
 - [x] Proxy : redirection absolue (500 « Invalid URL » depuis v0.471), page /assistance, fiches des stores sans lien d'inscription.

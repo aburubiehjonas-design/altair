@@ -143,6 +143,19 @@ export function matchBankPayments(
   return out;
 }
 
+/**
+ * Le libellé du virement cite-t-il le numéro de la facture ? Comparaison sur la partie chiffrée du numéro (3 chiffres au
+ * moins, ou le numéro entier s'il en a moins), présente comme un mot dans le libellé : « FACT 77 » pour « BM-77 ».
+ */
+export function labelCitesNumber(label: string, number: string | null): boolean {
+  if (!number) return false;
+  const digits = (number.match(/\d+/g) ?? []).sort((a, b) => b.length - a.length)[0];
+  if (!digits) return false;
+  const words = label.toUpperCase().split(/[^A-Z0-9]+/);
+  const num = number.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return words.includes(digits) || words.includes(String(Number(digits))) || words.some((w) => w === num);
+}
+
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : null);
 
 export interface NoticeLine {
@@ -407,7 +420,13 @@ async function findPaid(
       date: i.date,
       amount: Money.of(i.amount!),
     });
-    const bankForOpen = matchBankPayments(open.map(asOpen), debits);
+    // Audit ChatGPT OPS-14 (v0.564) : une facture que Pennylane dit encore impayée n'est prévenue sur un virement retrouvé
+    // que si le libellé porte aussi son numéro (preuve positive) ; sinon on attend que Pennylane la rapproche.
+    const bankForOpen = new Map(
+      [...matchBankPayments(open.map(asOpen), debits)].filter(([id, d]) =>
+        labelCitesNumber(d.label, open.find((i) => i.id === id)?.number ?? null),
+      ),
+    );
     const bankForPaid = matchBankPayments(
       paid.map(asOpen),
       debits.filter((d) => ![...bankForOpen.values()].some((x) => x.id === d.id)),

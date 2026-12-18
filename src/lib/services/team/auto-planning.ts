@@ -238,23 +238,26 @@ export async function applyAutoPlanning(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  const p = await autoPlanningProposal(ctx, establishmentId, anyDate, dbx);
-  const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
-  if (!chosen.length)
-    throw new AutoPlanningError(
-      keys === "all"
-        ? "Aucun shift à ajouter : le planning couvre déjà le besoin."
-        : "Proposition périmée : rechargez la page.",
-    );
-  const days = chosen.map((s) => s.date).sort();
-  await assertPeriodOpen(
-    dbx,
-    ctx.organizationId,
-    establishmentId,
-    { from: days[0]!, to: days[days.length - 1]! },
-    (m) => new AutoPlanningError(m),
-  );
+  // Audit ChatGPT PEO-16 (v0.564) : un seul ajout à la fois par établissement ; la proposition est recalculée à l'intérieur
+  // du verrou, donc un second clic simultané voit les shifts du premier et ne crée ni doublon ni chevauchement.
   return dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`auto-planning:${establishmentId}`}))`);
+    const p = await autoPlanningProposal(ctx, establishmentId, anyDate, tx as unknown as DB);
+    const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
+    if (!chosen.length)
+      throw new AutoPlanningError(
+        keys === "all"
+          ? "Aucun shift à ajouter : le planning couvre déjà le besoin."
+          : "Proposition périmée : rechargez la page.",
+      );
+    const days = chosen.map((s) => s.date).sort();
+    await assertPeriodOpen(
+      tx as unknown as DB,
+      ctx.organizationId,
+      establishmentId,
+      { from: days[0]!, to: days[days.length - 1]! },
+      (m) => new AutoPlanningError(m),
+    );
     let n = 0;
     for (const s of chosen) {
       const [row] = await tx

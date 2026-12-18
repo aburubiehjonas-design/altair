@@ -168,7 +168,18 @@ export const ABSENCE_PARTS = [
 
 export const HCR_WEEKLY_MAX_MIN = 48 * 60;
 export const HCR_DAILY_REST_MIN = 11 * 60;
-export const dailyMaxMinutes = (team: string) => (/cuisine|kitchen|plonge/i.test(team) ? 11 * 60 : 11 * 60 + 30);
+/**
+ * Durée maximale par jour (convention collective HCR) : cuisiniers 11 h, veilleurs de nuit 12 h,
+ * administratif hors site 10 h, autres personnels 11 h 30. Audit ChatGPT JUR-13 (v0.563) : catégories détaillées.
+ */
+export const dailyMaxMinutes = (team: string) =>
+  /veill/i.test(team)
+    ? 12 * 60
+    : /administrati|bureau|si[eè]ge|comptab/i.test(team)
+      ? 10 * 60
+      : /cuisine|kitchen|plonge/i.test(team)
+        ? 11 * 60
+        : 11 * 60 + 30;
 
 export interface PlannedShift {
   id: string;
@@ -261,6 +272,23 @@ export function checkEmployeeWeek(
         level: "danger",
         message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${minor ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
         ...(minor ? {} : { rule: "repos_quotidien" as const }),
+      });
+  }
+  // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
+  // L3132-2), mesuré sur les horaires et pas seulement en jours sans shift. La semaine est supposée se répéter (l'écart
+  // entre le dernier shift et le premier de la semaine suivante est pris sur cette semaine), pour ne rien inventer.
+  if (inWeek.length && !minor) {
+    const iv = inWeek.map((x) => [x.start, x.end] as const);
+    const gaps = iv.slice(1).map(([a], i) => a - iv[i]![1]);
+    gaps.push(iv[0]![0] + 7 * 1440 - Math.max(...iv.map(([, b]) => b)));
+    const longest = Math.max(...gaps);
+    if (longest < 35 * 60)
+      out.push({
+        employeeId,
+        date: null,
+        level: "warning",
+        message: `Plus long repos de la semaine : ${fmtHours(Math.max(0, longest))} d'affilée ; 35 h minimum (24 h + 11 h, C. trav. L3132-2)`,
+        rule: "repos_hebdo",
       });
   }
   if (inWeek.length) {
@@ -388,7 +416,7 @@ const MINOR_UNDER_16: MinorRules = {
   nightEnd: 6 * 60,
   ref: "C. trav. L3162-1",
 };
-/** Pause : 20 min dès 6 h de travail (L3121-16) ; 30 min dès 4 h 30 pour un mineur (L3162-3). */
+/** Pause : 20 min dès que 6 h sont atteintes (L3121-16, audit ChatGPT PEO-06) ; 30 min au-delà de 4 h 30 pour un mineur (L3162-3). */
 export const PAUSE_AFTER_MIN = 6 * 60,
   PAUSE_MIN = 20,
   MINOR_PAUSE_AFTER_MIN = 4 * 60 + 30,
@@ -397,7 +425,8 @@ export const PAUSE_AFTER_MIN = 6 * 60,
 export const HCR_NIGHT_START = 22 * 60,
   HCR_NIGHT_END = 7 * 60;
 /** Moyenne HCR sur 12 semaines consécutives. */
-export const HCR_12_WEEKS_AVG_MIN = 46 * 60;
+export const HCR_12_WEEKS_AVG_MIN = 46 * 60,
+  HCR_NIGHT_12_WEEKS_AVG_MIN = 44 * 60;
 
 /** Âge révolu à une date (dates ISO). */
 export function ageOn(birthDate: string, iso: string): number {
@@ -452,7 +481,7 @@ function legalChecks(
             : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(minor.nightStart)} à ${fmtHours(minor.nightEnd)} (C. trav. L3163-2)`,
         );
       }
-    } else if (length > PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {
+    } else if (length >= PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {
       add(
         s.date,
         "warning",
@@ -479,8 +508,16 @@ function legalChecks(
     );
   if (previous && previous.length >= 11 && total > 0) {
     const avg = Math.round((previous.slice(-11).reduce((n, m) => n + m, 0) + total) / 12);
-    if (avg > HCR_12_WEEKS_AVG_MIN)
-      add(null, "danger", `${fmtHours(avg)} en moyenne sur 12 semaines : 46 h maximum (HCR avenant 19 art. 4)`);
+    // Travailleur de nuit repéré cette semaine : 44 h en moyenne (HCR art. 12), sinon 46 h (audit ChatGPT JUR-14, v0.563).
+    const night = !minor && nightShifts >= 2;
+    if (avg > (night ? HCR_NIGHT_12_WEEKS_AVG_MIN : HCR_12_WEEKS_AVG_MIN))
+      add(
+        null,
+        "danger",
+        night
+          ? `${fmtHours(avg)} en moyenne sur 12 semaines : 44 h maximum pour un travailleur de nuit (HCR art. 12)`
+          : `${fmtHours(avg)} en moyenne sur 12 semaines : 46 h maximum (HCR avenant 19 art. 4)`,
+      );
   }
   return out;
 }

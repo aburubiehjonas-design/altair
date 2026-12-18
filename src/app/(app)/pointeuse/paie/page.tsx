@@ -237,7 +237,7 @@ export default async function PayrollPage({
                           {hh(r.split.ot50)}
                           {r.restMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
-                              + {hh(r.restMin)} converties en repos
+                              + {hh(r.restMin)} converties en repos, soit {hh(r.restCreditMin)} de repos à créditer
                             </span>
                           )}
                         </td>

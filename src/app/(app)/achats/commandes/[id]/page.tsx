@@ -51,11 +51,11 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; mail?: string }>;
+  searchParams: Promise<{ ok?: string; mail?: string; haccp?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const { ok, mail: mailResult } = await searchParams;
+  const { ok, mail: mailResult, haccp: haccpResult } = await searchParams;
   const data = await getOrder(s.ctx, id);
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
@@ -247,6 +247,14 @@ export default async function OrderPage({
           Envoyée par e-mail à {o.emailedTo} le{" "}
           {o.emailedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.
         </p>
+      )}
+      {haccpResult === "erreur" && (
+        <div className="mb-4">
+          <Alert tone="warning" title="Températures non versées au registre HACCP">
+            La réception est enregistrée, mais le contrôle HACCP n&apos;a pas pu l&apos;être. Saisissez-le dans HACCP ›
+            Réceptions pour garder la traçabilité.
+          </Alert>
+        </div>
       )}
       {ok === "recue" && status === "received" && o.receivedHt && (
         <div className="mb-4">

@@ -1,14 +1,48 @@
 # Journal des modifications
 
-## [0.565.0] — 18/12/2026 — Site vitrine : affichage plus rapide sur téléphone et ordinateur
+## [0.566.0] — 18/12/2026 — Site vitrine : affichage plus rapide sur téléphone et ordinateur
 
 ### Corrigé (Jonas, 18/12 : « le site vitrine prend du temps à s'afficher sur mobile et sur le web »)
 - Accueil : l'introduction animée (voile marine + logo, 1,7 s) est retirée. Elle recouvrait la page à chaque visite, même quand tout était déjà chargé.
-- Les blocs qui « apparaissent » au défilement ne sont plus masqués en attendant le script : la page s'affiche entière dès la réception du HTML ; seul ce qui est plus bas que l'écran apparaît en glissant (classe `site-js` posée par `SiteMotion`, plus par un script en ligne).
+- Les blocs qui « apparaissent » au défilement ne sont plus masqués en attendant le script : la page s'affiche entière dès la réception du HTML ; seul ce qui est plus bas que l'écran apparaît en glissant (classe `site-js` posée par `SiteMotion`, plus par un script en ligne ; le filet de 4 s de WEB-08 devient inutile et part avec lui).
 - Téléphones et tablettes (écran < 1024 px ou sans survol) : grand flou d'arrière-plan figé et réduit, verre dépoli remplacé par un fond simple, reflets du texte et étoiles figés. Même dessin, environ 3 fois moins de travail du processeur pendant la visite.
 - La capture d'écran du haut de l'accueil n'est plus chargée en priorité haute (elle passait avant la feuille de style sur un téléphone, où elle est sous l'écran).
 - Mesures (Lighthouse, téléphone simulé en 4G lente, processeur ×4, 3 passages) : indice de vitesse 3,3-3,4 s → 2,4-2,6 s ; plus rien ne cache la page après son premier affichage (avant : +1,2 s de voile). Ordinateur : la page était déjà prête en ~0,2 s, l'introduction ajoutait 1,7 s.
+- Aucune migration. K-585.
+
+## [0.565.0] — 18/12/2026 — DPAE : identifiants URSSAF par les secrets GitHub
+
+### Corrigé
+- **DPAE** : les identifiants de l'abonné urssaf.fr n'arrivaient pas jusqu'à l'application (absents du fichier de lancement), le bouton « Envoyer la DPAE » ne pouvait donc jamais s'activer. Ils passent maintenant par 4 secrets GitHub (DPAE_URSSAF_SIRET, _NOM, _PRENOM, _MOTDEPASSE), gardés en base64 sur le serveur ; mode essai par défaut, envoi réel seulement si le secret DPAE_URSSAF_MODE vaut « reel ».
 - Aucune migration. K-584.
+
+## [0.564.0] — 18/12/2026 — Audit ChatGPT : la deuxième vague de corrections
+
+### Corrigé (points restés ouverts après la v0.563)
+- **RGPD (JUR-11)** : délai légal d'un mois calculé pour chaque demande (art. 12.3), colonne « Délai légal » et badge « Dépassé ». **JUR-09** : allergies d'un client enregistrées seulement avec son accord explicite (case à cocher, tracée).
+- **Planning et paie (PEO-02, PEO-09, PEO-10, PEO-16, PEO-20, PEO-21, JUR-04)** : « Valider tel que prévu » n'écrase plus les journées déjà pointées ; journée en partie validée marquée comme telle ; repos hebdomadaire de 35 h d'affilée contrôlé ; colonne « Repos équivalent à créditer » dans l'export de paie ; banque d'heures répartie entre établissements sans double compte ; note légale sur la bande d'heures ; planning automatique appliqué sous verrou (deux clics simultanés ne doublent rien).
+- **Salariés (PEO-14)** : Mon planning › Moi : « Demander une correction » de sa fiche, transmise aux responsables.
+- **HACCP (OPS-05)** : une formation hygiène déclarée sans attestation est signalée « attestation à joindre ».
+- **Achats (OPS-14, OPS-21)** : un avis de paiement fournisseur ne s'appuie que sur un virement dont le libellé cite le numéro de facture ; import d'un paquet fournisseurs : fournisseur reconnu d'abord par son SIRET.
+- **Assistant (IA-02, IA-03)** : budget réservé avant chaque question (plus de dépassement par questions simultanées) ; le stock donné est marqué « théorique ».
+- **Sécurité (SEC-08, SEC-10, SEC-11, SEC-12, SEC-14)** : un téléphone passé à une autre société quitte l'ancienne ; garde base de données plus stricte (politique modifiée, fonction changée, contrôle refait après un échec) ; images déployées par leur empreinte exacte ; un nouveau choix de page Facebook ne coupe plus la page en service (choix réservé à la personne, valable une heure) ; sauvegardes signées (HMAC) et vérifiées avant déchiffrement.
+- **Site (WEB-04, WEB-09)** : comparateur et calculatrice : prix de référence du concurrent principal, HT/TTC précisé.
+- **Accueil (TECH-02)** : au-delà de 6 établissements, « 6 établissements sur N lus ici ».
+- Aucune migration. K-583.
+
+## [0.563.0] — 18/12/2026 — Audit ChatGPT (82 constats) : les vrais corrigés
+
+### Corrigé (second audit externe de la v0.545, 82 constats vérifiés un par un sur la v0.562)
+- **Achats › Réception (OPS-01, OPS-02, OPS-19)** : contrôle visuel (emballages, étiquettes : conforme / non conforme / non vérifié) versé au registre HACCP avec les températures, à l'heure réelle de la réception ; un problème d'écriture HACCP est signalé au lieu d'être ignoré ; action corrective « à compléter selon le PMS ».
+- **OPS-08** : un produit à DDM (date de durabilité minimale) n'est plus refusé comme « périmé » ; **OPS-12** : une réception dans une période de stock clôturée est refusée ; **OPS-17** : « conforme » exige un bon de livraison lu et vérifié ; **OPS-15** : un envoi groupé interrompu se relance sans renvoyer les bons déjà partis ; **OPS-09** : un article retiré du panier sur un appareil ne revient plus par la synchronisation.
+- **Pointeuse (PEO-01)** : file hors réseau envoyée par lots de 200, rien n'est retiré avant l'accusé du serveur, refus affichés ; **PEO-04** : photos et signatures de pointage effacées chaque nuit après 31 jours (comme annoncé).
+- **Planning (JUR-13, JUR-14, PEO-06)** : durées maximales HCR par métier (cuisinier 11 h, veilleur de nuit 12 h, administratif hors site 10 h, autres 11 h 30) ; travailleur de nuit contrôlé à 44 h en moyenne sur 12 semaines ; pause de 20 min signalée dès 6 h atteintes. **PEO-22** : mutation entre deux établissements du même compte uniquement le jour même (elle prend effet tout de suite). **PEO-15** : fin de mois, un contrôle en échec n'affiche plus « Le mois est prêt ».
+- **Sécurité (SEC-01, SEC-02, SEC-06, SEC-13)** : Mon planning hors ligne ne garde plus que la page du planning (plus Moi, Documents, Absences) et l'ancienne copie est effacée ; une session d'assistance reste liée à la société ouverte ; texte des documents confidentiels corrigé ; téléchargement des pièces Pennylane arrêté à la taille maximale.
+- **Pennylane (OPS-11)** : la lecture en temps réel n'écrase plus le résultat de la synchronisation, n'avance son repère qu'après une lecture réussie et rattrape tout quand le repère a expiré.
+- **HACCP (OPS-04, OPS-06)** : une liste qui exige une photo n'est plus mise en file hors réseau (elle aurait été refusée) ; un PMS validé avec des manques s'affiche « Validé, N points à compléter ».
+- **Site (WEB-01, WEB-03, WEB-05, WEB-06, WEB-08)** : Finance listée parmi les modules ouverts ; montant « 19,90 » collé lu 19 € ; onglets de l'explorateur au clavier (flèches) ; zoom rendu dans les applications des stores ; filet si le code de la page ne démarre pas.
+- **Juridique (JUR-10, JUR-12, IA-01)** : confidentialité (écritures Pennylane demandées par le restaurant), contrat de sous-traitance (violation signalée dans les meilleurs délais, au plus tard 48 h ; assistant d'IA avec la clé du restaurant).
+- Aucune migration. K-582.
 
 ## [0.562.0] — 18/12/2026 — Audit 60 métiers : la mise en place calculée
 

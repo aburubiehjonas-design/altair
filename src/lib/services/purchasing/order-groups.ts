@@ -275,10 +275,25 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
         .groupBy(OL.orderId)
     : [];
   const filled = drafts.filter((c) => counts.some((x) => x.orderId === c.id && x.n > 0));
-  if (!filled.length) throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
+  // Audit ChatGPT OPS-15 (v0.563) : après un envoi interrompu, une relance reprend les bons restants et termine le groupe,
+  // même si tous les bons sont déjà partis (avant : « Ajoutez des produits », groupe bloqué en brouillon).
+  const alreadySent = children.filter((c) => c.status !== "draft" && c.status !== "cancelled");
+  if (!filled.length && !alreadySent.length)
+    throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
   for (const c of drafts.filter((d) => !filled.includes(d))) await deleteDraftOrder(ctx, c.id, dbx);
-  await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, id));
-  for (const c of filled) await sendOrder(ctx, c.id, dbx, { fromGroup: true });
+  // Frais répartis une seule fois, avant le premier envoi (ne pas changer ceux des bons déjà partis).
+  if (!alreadySent.length) await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, id));
+  for (let i = 0; i < filled.length; i++) {
+    try {
+      await sendOrder(ctx, filled[i]!.id, dbx, { fromGroup: true });
+    } catch (e) {
+      const done = alreadySent.length + i;
+      if (!done) throw e;
+      throw new OrderError(
+        `${done} bon(s) déjà envoyé(s), ${filled.length - i} restant(s) : ${e instanceof Error ? e.message : "erreur"}. Relancez l'envoi pour terminer.`,
+      );
+    }
+  }
   const year = today.slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     try {

@@ -116,7 +116,10 @@ export function classifyInvoice(
       .join(" + ");
     return { state: "ecart", gapHt: gap, reason: why.charAt(0).toUpperCase() + why.slice(1), order, duplicateOf: null };
   }
-  if (row.status === "conforme") return { state: "conforme", gapHt: null, reason: null, order, duplicateOf: null };
+  // La facture elle-même est conforme dès qu'elle concorde avec la commande reçue ; le bon de livraison manquant rend le
+  // dossier de commande « À compléter » (audit ChatGPT OPS-17), pas la facture.
+  if (row.status === "conforme" || (row.orderStatus === "received" && row.invoice.status === "ok"))
+    return { state: "conforme", gapHt: null, reason: null, order, duplicateOf: null };
   const reason =
     row.orderStatus !== "received"
       ? "Réception à valider"

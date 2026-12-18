@@ -99,6 +99,12 @@ export function PacksHome({
                 : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
             </p>
           )}
+          {todo.sites.total > todo.sites.read && (
+            <p className="mt-0.5 text-meta text-muted" data-home-todo-sites>
+              {todo.sites.read} établissements sur {todo.sites.total} lus ici. Les pages des modules montrent tous les
+              établissements.
+            </p>
+          )}
           {todo.tasks.length > 1 && (
             <p className="mt-0.5 text-meta text-muted" data-home-moment={todo.moment.code}>
               {todo.moment.label}

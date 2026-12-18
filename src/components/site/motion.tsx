@@ -19,7 +19,7 @@ export function SiteMotion() {
       document.documentElement.classList.add("site-js");
       return;
     }
-    // v0.565 : la page s'affiche entière dès la réception du HTML, sans attendre ce script (sur téléphone, plusieurs
+    // v0.566 : la page s'affiche entière dès la réception du HTML, sans attendre ce script (sur téléphone, plusieurs
     // secondes). Au démarrage, ce qui est déjà dans l'écran reste tel quel ; seul ce qui est plus bas sera « apparu ».
     if (!document.documentElement.classList.contains("site-js")) {
       const vh = window.innerHeight;

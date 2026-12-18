@@ -28,6 +28,8 @@ export interface TimesheetDay {
   minutes: number;
   method: HoursMethod | null;
   pendingClock: number;
+  /** Journée en partie validée (PEO-10). */
+  partial: boolean;
 }
 
 const MONTHS = [
@@ -91,6 +93,7 @@ export function timesheetDays(
       minutes: h.minutes,
       method: h.method,
       pendingClock: h.pendingClock,
+      partial: h.partial,
     };
   });
 }
@@ -139,7 +142,7 @@ export function timesheetBlocks(
       d.clocked || (d.pendingClock ? "à valider" : "-"),
       d.absence || "",
       d.minutes || d.method === "validated" ? hm(d.minutes) : "-",
-      d.method ? METHOD_LABEL[d.method] : "",
+      d.method ? `${METHOD_LABEL[d.method]}${d.partial ? " (en partie validé)" : ""}` : "",
     ]);
   return [
     { kind: "heading", text: `HEURES DU MOIS DE ${monthLabel(month).toUpperCase()}` },

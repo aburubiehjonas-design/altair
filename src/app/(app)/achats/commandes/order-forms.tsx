@@ -693,6 +693,15 @@ export function ReceptionForm({
           );
         })}
       </ul>
+      {/* Audit ChatGPT OPS-01 (v0.563) : le contrôle visuel est déclaré, jamais supposé conforme par le logiciel. */}
+      <div className="max-w-sm" data-reception-visual>
+        <Label htmlFor="r-visual">Emballages et étiquettes</Label>
+        <Select id="r-visual" name="rpk" defaultValue="">
+          <option value="">Non vérifiés</option>
+          <option value="ok">Vérifiés : intacts et lisibles</option>
+          <option value="ko">Problème constaté (emballage ou étiquette)</option>
+        </Select>
+      </div>
       {openLine &&
         (() => {
           const l = openLine,

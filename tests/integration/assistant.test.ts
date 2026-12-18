@@ -323,7 +323,7 @@ describe("assistant : outils stocks, planning et achats (lecture seule)", () => 
       sous_minimum: true,
       statut: "sous le minimum",
     });
-    expect(bas.avertissement).toMatch(/K-025/);
+    expect(bas.avertissement).toMatch(/stock_theorique/);
     const tous = await data("stocks", { etablissement: est, filtre: "tous" });
     expect(tous.produits.map((p: { produit: string }) => p.produit)).toEqual(["Lait entier", "Œufs"]);
     expect(tous.produits[1]).toMatchObject({

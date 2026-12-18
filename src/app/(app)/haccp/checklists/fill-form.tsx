@@ -38,6 +38,14 @@ export function ChecklistFillForm({
   const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
+    // Audit ChatGPT OPS-04 (v0.563) : une photo de preuve obligatoire ne peut pas attendre le réseau (les photos ne sont
+    // pas gardées sur l'appareil) ; la liste n'est pas mise en file, pour ne pas être refusée plus tard.
+    if (photoItems.length) {
+      setOfflineMsg(
+        "Pas de réseau : cette liste demande une photo de preuve, elle ne peut pas être gardée. Remplissez-la au retour du réseau.",
+      );
+      return;
+    }
     const a = checklistFromForm(
       new FormData(e.currentTarget),
       establishmentId,

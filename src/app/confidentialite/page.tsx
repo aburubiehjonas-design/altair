@@ -77,7 +77,8 @@ export default function PrivacyPage() {
             le restaurant relie.
           </li>
           <li>
-            <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture seule),
+            <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
+            écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
             Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant
             ajoute sa propre clé.
           </li>
