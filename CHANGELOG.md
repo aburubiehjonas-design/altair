@@ -8,6 +8,7 @@
 - **Planning** : les 12 lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre) ; les signatures de la semaine sont lues en 2 requêtes au lieu de 2 par salarié.
 - **Ajouter, déplacer, supprimer un shift** : le planning n'est plus recalculé deux fois (l'action renvoie déjà la page à jour ; le rafraîchissement ajouté ensuite par le navigateur est retiré).
 - **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
+- **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
 - **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
 - Aucune migration. K-587.
 
