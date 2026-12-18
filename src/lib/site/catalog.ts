@@ -435,7 +435,6 @@ export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slu
 
 /** Modules existants mais pas encore ouverts aux membres : toujours présentés avec « Bientôt ». */
 export const COMING_SOON: { name: string; text: string }[] = [
-  { name: "Finance", text: "Résultat, bénéfice du jour, budget et prévisions, reliés à votre comptabilité." },
   { name: "Pilotage", text: "Tableau de bord, alertes et rapports, avec la vue consolidée d'un groupe." },
   { name: "Réservations", text: "Agenda et plan de salle (la réservation en ligne est déjà dans Marketing)." },
   { name: "Service du jour", text: "Le déroulé du service, sans papier." },
@@ -680,7 +679,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques) et Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques) Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",

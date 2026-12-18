@@ -153,8 +153,23 @@ export function defaultFileFetcher(): FileFetcher {
     if (!r || !r.ok) return null;
     const len = Number(r.headers.get("content-length") ?? "0");
     if (len > INVOICE_FILE_MAX_BYTES) return null;
-    const buf = new Uint8Array(await r.arrayBuffer());
-    return buf.length > INVOICE_FILE_MAX_BYTES ? null : buf;
+    // Audit ChatGPT SEC-13 (v0.563) : lecture par morceaux, arrêtée dès que la limite est dépassée (pas de fichier
+    // entier en mémoire quand l'en-tête de taille ment ou manque).
+    if (!r.body) return new Uint8Array(0);
+    const reader = r.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > INVOICE_FILE_MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    return new Uint8Array(Buffer.concat(chunks));
   };
 }
 

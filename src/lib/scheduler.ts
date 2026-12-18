@@ -31,6 +31,7 @@ import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles } from "@/lib/services/team/file-encryption";
+import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
@@ -355,6 +356,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await sealLegacyEmployeeFiles();
         if (n) info(`chiffrement des pièces : ${n} pièce(s) d'identité ou de santé chiffrée(s)`);
+      },
+    },
+    // Photos et signatures de pointage : 31 jours, quelle que soit la voie du pointage (audit ChatGPT PEO-04, v0.563).
+    {
+      name: "preuves de pointage",
+      run: async () => {
+        const n = await purgeExpiredPunchProofs();
+        if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
       },
     },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.

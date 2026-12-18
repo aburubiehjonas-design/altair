@@ -29,6 +29,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { insertReceptionLotsUnchecked, receptionExpirySchema } from "@/lib/services/haccp/stock-expiry";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
@@ -675,13 +676,23 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   const order = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
   const data = receptionSchema.parse(input);
   if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
+  // Audit ChatGPT OPS-12 (v0.563) : une réception antidatée dans un mois clos ne recalcule plus la consommation figée.
+  await assertStockPeriodOpen(
+    dbx,
+    ctx.organizationId,
+    order.establishmentId,
+    data.receivedDate,
+    (m) => new OrderError(m),
+  );
   const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
   const given = new Map(data.lines.map((l) => [l.lineId, l]));
   if (lines.some((l) => !given.has(l.id)) || data.lines.length !== lines.length)
     throw new OrderError("Renseignez chaque ligne de la commande.");
   for (const l of data.lines) {
     const d = l.expiry?.expiresOn;
-    if (d && d < data.receivedDate && new D(l.receivedQuantity).gt(0))
+    // Audit ChatGPT OPS-08 (v0.563) : seule une DLC passée bloque. Une DDM passée n'est pas un danger en soi : la
+    // réception passe et la date reste notée sur le lot (le PMS ou le fournisseur peut exiger plus strict).
+    if (d && d < data.receivedDate && l.expiry?.kind !== "ddm" && new D(l.receivedQuantity).gt(0))
       throw new OrderError(
         `Date limite du ${d.split("-").reverse().join("/")} déjà passée à la réception : refusez le produit (quantité 0) ou corrigez la date.`,
       );

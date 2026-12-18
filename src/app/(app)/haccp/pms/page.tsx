@@ -123,8 +123,16 @@ export default async function PmsPage({
               <p className="text-sm">
                 {plan.validation ? (
                   plan.validation.upToDate ? (
+                    // Audit ChatGPT OPS-06 (v0.563) : un plan validé avec des manques ne s'affiche pas comme complet.
                     <>
-                      <Badge tone="success">Validé</Badge> {plan.validation.by}, {dt(plan.validation.at)}
+                      {plan.todo.length > 0 ? (
+                        <Badge tone="warning">
+                          Validé, {plan.todo.length} point{plan.todo.length > 1 ? "s" : ""} à compléter
+                        </Badge>
+                      ) : (
+                        <Badge tone="success">Validé</Badge>
+                      )}{" "}
+                      {plan.validation.by}, {dt(plan.validation.at)}
                     </>
                   ) : (
                     <>

@@ -54,20 +54,23 @@ function readQueue(): Queued[] {
     return [];
   }
 }
-function writeQueue(q: Queued[]) {
+/** true si la file est bien gardée sur la tablette (audit ChatGPT PEO-01 : jamais « gardé » quand le stockage échoue). */
+function writeQueue(q: Queued[]): boolean {
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+    return true;
   } catch {
     // Mémoire de la tablette pleine : le pointage passe avant les signatures (jamais de pointage perdu).
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q.map(({ signature: _s, ...rest }) => rest)));
-      return;
+      return true;
     } catch {
-      /* stockage indisponible */
+      return false;
     }
-    /* stockage indisponible */
   }
 }
+const sameQueued = (a: Queued, b: Queued) =>
+  a.establishmentId === b.establishmentId && a.employeeId === b.employeeId && a.kind === b.kind && a.at === b.at;
 
 /**
  * Borne « shifts du jour » (v0.176) : à gauche l'heure, qui n'est pas encore arrivé et l'état de la connexion ;
@@ -99,6 +102,7 @@ export function ShiftKiosk({
   const [onlineState, setOnline] = useState<boolean | null>(null);
   const online = onlineState ?? onlineAtStart;
   const [queuedState, setQueued] = useState<number | null>(null);
+  const [rejected, setRejected] = useState<string | null>(null);
   const queued = queuedState ?? queuedAtStart;
   const [syncing, setSyncing] = useState(false);
   const canFull = useClientValue(() => !!document.fullscreenEnabled, false);
@@ -125,10 +129,17 @@ export function ShiftKiosk({
       return;
     }
     try {
-      await kioskOfflineAction(q);
-      writeQueue(readQueue().filter((x) => x.establishmentId !== establishmentId));
-      setQueued(0);
+      // PEO-01 (v0.563) : par paquets de 200, et seuls les pointages envoyés quittent la tablette.
+      const batch = q.slice(0, 200);
+      const r = await kioskOfflineAction(batch);
+      const left = readQueue().filter((x) => !batch.some((b) => sameQueued(b, x)));
+      writeQueue(left);
+      setQueued(left.filter((x) => x.establishmentId === establishmentId).length);
       setOnline(true);
+      if (r.rejected.length)
+        setRejected(
+          `${pluriel(r.rejected.length, "pointage")} hors ligne refusé(s) par ALTAIR (${r.rejected[0]}) : le responsable le saisit à la main.`,
+        );
       void refresh();
     } catch {
       setOnline(false);
@@ -180,9 +191,16 @@ export function ShiftKiosk({
       ...readQueue(),
       { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString(), signature },
     ];
-    writeQueue(q);
+    const kept = writeQueue(q);
     setQueued(q.filter((x) => x.establishmentId === establishmentId).length);
     setOnline(false);
+    if (!kept) {
+      done({
+        tone: "error",
+        text: `${card.name} : pas de réseau et la tablette n'a pas pu garder le pointage. Prévenez votre responsable, qui le saisira.`,
+      });
+      return;
+    }
     const t = fmtTime(new Date());
     setBoard((b) => ({
       ...b,
@@ -396,9 +414,11 @@ export function ShiftKiosk({
             <span className="min-w-0 text-sm">
               <span className="block font-semibold">{online ? "Vous êtes en ligne" : "Hors ligne"}</span>
               <span className="block text-xs text-muted">
-                {queued
-                  ? `${pluriel(queued, "pointage")} en attente d'envoi`
-                  : `Dernière synchronisation ${syncAgo < 1 ? "à l'instant" : `il y a ${syncAgo} minute${syncAgo > 1 ? "s" : ""}`}`}
+                {rejected
+                  ? rejected
+                  : queued
+                    ? `${pluriel(queued, "pointage")} en attente d'envoi`
+                    : `Dernière synchronisation ${syncAgo < 1 ? "à l'instant" : `il y a ${syncAgo} minute${syncAgo > 1 ? "s" : ""}`}`}
               </span>
             </span>
           </div>

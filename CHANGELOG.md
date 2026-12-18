@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.563.0] — 18/12/2026 — Audit ChatGPT (82 constats) : les vrais corrigés
+
+### Corrigé (second audit externe de la v0.545, 82 constats vérifiés un par un sur la v0.562)
+- **Achats › Réception (OPS-01, OPS-02, OPS-19)** : contrôle visuel (emballages, étiquettes : conforme / non conforme / non vérifié) versé au registre HACCP avec les températures, à l'heure réelle de la réception ; un problème d'écriture HACCP est signalé au lieu d'être ignoré ; action corrective « à compléter selon le PMS ».
+- **OPS-08** : un produit à DDM (date de durabilité minimale) n'est plus refusé comme « périmé » ; **OPS-12** : une réception dans une période de stock clôturée est refusée ; **OPS-17** : « conforme » exige un bon de livraison lu et vérifié ; **OPS-15** : un envoi groupé interrompu se relance sans renvoyer les bons déjà partis ; **OPS-09** : un article retiré du panier sur un appareil ne revient plus par la synchronisation.
+- **Pointeuse (PEO-01)** : file hors réseau envoyée par lots de 200, rien n'est retiré avant l'accusé du serveur, refus affichés ; **PEO-04** : photos et signatures de pointage effacées chaque nuit après 31 jours (comme annoncé).
+- **Planning (JUR-13, JUR-14, PEO-06)** : durées maximales HCR par métier (cuisinier 11 h, veilleur de nuit 12 h, administratif hors site 10 h, autres 11 h 30) ; travailleur de nuit contrôlé à 44 h en moyenne sur 12 semaines ; pause de 20 min signalée dès 6 h atteintes. **PEO-22** : mutation entre deux établissements du même compte uniquement le jour même (elle prend effet tout de suite). **PEO-15** : fin de mois, un contrôle en échec n'affiche plus « Le mois est prêt ».
+- **Sécurité (SEC-01, SEC-02, SEC-06, SEC-13)** : Mon planning hors ligne ne garde plus que la page du planning (plus Moi, Documents, Absences) et l'ancienne copie est effacée ; une session d'assistance reste liée à la société ouverte ; texte des documents confidentiels corrigé ; téléchargement des pièces Pennylane arrêté à la taille maximale.
+- **Pennylane (OPS-11)** : la lecture en temps réel n'écrase plus le résultat de la synchronisation, n'avance son repère qu'après une lecture réussie et rattrape tout quand le repère a expiré.
+- **HACCP (OPS-04, OPS-06)** : une liste qui exige une photo n'est plus mise en file hors réseau (elle aurait été refusée) ; un PMS validé avec des manques s'affiche « Validé, N points à compléter ».
+- **Site (WEB-01, WEB-03, WEB-05, WEB-06, WEB-08)** : Finance listée parmi les modules ouverts ; montant « 19,90 » collé lu 19 € ; onglets de l'explorateur au clavier (flèches) ; zoom rendu dans les applications des stores ; filet si le code de la page ne démarre pas.
+- **Juridique (JUR-10, JUR-12, IA-01)** : confidentialité (écritures Pennylane demandées par le restaurant), contrat de sous-traitance (violation signalée dans les meilleurs délais, au plus tard 48 h ; assistant d'IA avec la clé du restaurant).
+- Aucune migration. K-582.
+
 ## [0.562.0] — 18/12/2026 — Audit 60 métiers : la mise en place calculée
 
 ### Ajouté (audit « 60 métiers et 25 concurrents », A-45, fonction 9 des concurrents)

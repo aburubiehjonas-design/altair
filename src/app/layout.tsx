@@ -40,8 +40,9 @@ export const metadata: Metadata = {
  * (HACCP, pointeuse, commande) et dans les applications des stores, où le geste gêne le travail au doigt.
  */
 async function zoomLocked(): Promise<boolean> {
-  const [h, c] = await Promise.all([headers(), cookies()]);
-  if (/\bAltairApp\//.test(h.get("user-agent") ?? "")) return true;
+  // Audit ChatGPT WEB-06 (v0.563) : le zoom est rendu dans les applications des stores (téléphone personnel, WCAG 1.4.4).
+  // Il reste bloqué sur une tablette appairée partagée (cuisine, borne), contre les pincements involontaires.
+  const c = await cookies();
   // Témoin d'appairage d'un module (altair_tablet_haccp, _achats, _pointeuse…) ou ancien témoin unique.
   return c.getAll().some(({ name }) => /^(__Host-)?altair_tablet(_|$)/.test(name));
 }

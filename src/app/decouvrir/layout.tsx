@@ -57,8 +57,15 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const signupOpen = await siteSignupOpen();
   return (
     <div className="site min-h-dvh overflow-x-clip bg-canvas text-fg">
-      {/* Signale que le script tourne : les apparitions au défilement ne masquent rien sans lui. */}
-      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('site-js')" }} />
+      {/* Signale que le script tourne : les apparitions au défilement ne masquent rien sans lui. Filet (audit ChatGPT
+          WEB-08, v0.563) : si le code de la page n'a pas démarré après 4 s, tout est affiché. */}
+      <script
+        nonce={nonce}
+        dangerouslySetInnerHTML={{
+          __html:
+            "document.documentElement.classList.add('site-js');setTimeout(function(){if(!document.documentElement.classList.contains('site-motion'))document.querySelectorAll('[data-reveal]').forEach(function(e){e.classList.add('is-in')})},4000)",
+        }}
+      />
       <JsonLd data={siteGraph()} />
       <a
         href="#contenu"

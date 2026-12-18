@@ -20,7 +20,7 @@ export const RULE_HELP = {
     source: HCR,
   },
   jour_max: {
-    text: "En HCR, 11 h de travail par jour au plus pour un cuisinier, 11 h 30 pour les autres.",
+    text: "En HCR, par jour au plus : cuisinier 11 h, veilleur de nuit 12 h, administratif hors site 10 h, autres 11 h 30.",
     source: HCR,
   },
   repos_quotidien: {

@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
 import { recordReceptionTemperatures } from "@/lib/services/haccp/reception-haccp";
+import { parisInstant } from "@/lib/reservations/rules";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import {
@@ -186,8 +187,18 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
         ]
       : [];
   });
-  await recordReceptionTemperatures(s.ctx, id, temps).catch((e) => {
+  // Audit ChatGPT OPS-01, OPS-02, OPS-19 (v0.563) : contrôle visuel déclaré, heure réelle de la livraison, et une erreur
+  // d'écriture au registre HACCP est montrée à l'écran (la réception, elle, reste enregistrée).
+  const visual = str(f, "rpk");
+  const receivedAt = /^\d{4}-\d{2}-\d{2}$/.test(input.receivedDate)
+    ? parisInstant(input.receivedDate, /^\d{2}:\d{2}$/.test(input.receivedTime ?? "") ? input.receivedTime! : "12:00")
+    : new Date();
+  let haccpFailed = false;
+  await recordReceptionTemperatures(s.ctx, id, temps, receivedAt, undefined, {
+    visual: visual === "ok" || visual === "ko" ? visual : null,
+  }).catch((e) => {
     console.error("[réception] températures HACCP", e);
+    haccpFailed = true;
     return null;
   });
   const credit = await autoCreditFromReception(s.ctx, id).catch((e) => {
@@ -195,7 +206,11 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
     return null;
   });
   revalidatePath("/", "layout");
-  redirect(credit ? `/achats/avoirs/${credit.id}?ok=auto` : `/achats/commandes/${id}?ok=recue`);
+  redirect(
+    credit
+      ? `/achats/avoirs/${credit.id}?ok=auto${haccpFailed ? "&haccp=erreur" : ""}`
+      : `/achats/commandes/${id}?ok=recue${haccpFailed ? "&haccp=erreur" : ""}`,
+  );
 }
 
 /** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */
