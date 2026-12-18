@@ -2,8 +2,9 @@
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
-import { getSession } from "@/lib/services/core/auth";
+import { getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
 import {
+  cancelClientDeletion,
   deleteClient,
   renameClient,
   setEstablishmentStyle,
@@ -22,6 +23,7 @@ import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catal
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import type { FormState } from "@/components/ui/action-form";
+import { adminCodeError } from "./admin-code";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
 async function admin() {
@@ -39,6 +41,8 @@ function fail(e: unknown): FormState {
 
 export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   const open = f.get("open") === "1";
   try {
     await setSignupOpen(a.userId, open, a.meta);
@@ -56,6 +60,8 @@ export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<F
 
 export async function suspendOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   try {
     await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
   } catch (e) {
@@ -78,6 +84,8 @@ export async function reactivateOrganizationAction(_p: FormState, f: FormData): 
 
 export async function setPlatformMailAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   const id = String(f.get("organizationId") ?? "").trim();
   try {
     await setPlatformMailOrganization(a.userId, id || null, a.meta);
@@ -115,13 +123,17 @@ export async function startAssistanceAction(_p: FormState, f: FormData): Promise
   } catch (e) {
     return fail(e);
   }
-  await setAdminReturnCookie(own, mine.session.expiresAt);
+  // Session de l'administrateur gardée pendant l'assistance (AA-07 : 1 h sans activité sinon), dans la limite des 8 h.
+  const kept = await keepAdminSessionUntil(own, started.expiresAt);
+  await setAdminReturnCookie(own, kept ?? mine.session.expiresAt);
   await setSessionCookie(started.token, started.expiresAt);
   redirect("/");
 }
 
 export async function deleteClientAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   try {
     await deleteClient(
       a.userId,
@@ -131,8 +143,23 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme");
-  redirect("/plateforme?supprime=1");
+  revalidatePath("/plateforme", "layout");
+  redirect(`/plateforme/${String(f.get("organizationId") ?? "")}?suppression=1`);
+}
+
+/** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé, le client reste suspendu. */
+export async function cancelClientDeletionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  return {
+    status: "success",
+    message: "Suppression annulée : rien n'a été effacé. Le client reste suspendu (« Réactiver » pour le rouvrir).",
+  };
 }
 
 export async function renameClientAction(_p: FormState, f: FormData): Promise<FormState> {

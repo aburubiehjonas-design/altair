@@ -15,6 +15,8 @@ import {
 } from "../actions";
 import { PlatformTabs, dateTimeFr, iconButton } from "../../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
+import { AdminCodeField } from "../../admin-code-field";
+import { GroupRequestField } from "../group-request-field";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Groupe d'établissements");
 export const dynamic = "force-dynamic";
@@ -117,6 +119,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                   </fieldset>
                 ))}
               </div>
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                <GroupRequestField id="grp-demande" required={false} />
+                <AdminCodeField id="grp-code" />
+              </div>
             </ActionForm>
           )}
         </Card>
@@ -179,6 +185,12 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                   </Label>
                   <Input id="gm-email" name="email" type="email" required maxLength={200} />
                 </div>
+                <GroupRequestField id="gm-demande" />
+                <AdminCodeField id="gm-code" />
+                <p className="text-xs text-muted">
+                  Le propriétaire de chaque compte client touché reçoit un e-mail : qui a reçu l&apos;accès, à quels
+                  établissements, à la demande de qui.
+                </p>
               </ActionForm>
             )}
           </Card>

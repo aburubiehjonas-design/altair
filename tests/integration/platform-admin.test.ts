@@ -10,6 +10,7 @@ import {
   reactivateOrganization,
 } from "@/lib/services/platform/platform";
 import {
+  cancelClientDeletion,
   clientDeletionPreview,
   deleteClient,
   endAssistance,
@@ -19,6 +20,7 @@ import {
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
+import { runAccountClosures } from "@/lib/services/account/account-closure";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -184,9 +186,18 @@ describe("suppression définitive d'un client", () => {
     expect(auditBefore).toBeGreaterThan(0);
     const assist = await startAssistance(A.userId, C.org.id, META);
 
+    // AA-03 (v0.602) : la suppression est programmée à J+30, le client suspendu et ses sessions fermées tout de suite.
     const r = await deleteClient(A.userId, { organizationId: C.org.id, confirmName: " Brasserie " }, META);
-    expect(r.rows).toBeGreaterThan(100);
-    expect(r.accountsAnonymized).toBe(1);
+    expect(r.alreadyPlanned).toBe(false);
+    expect(Math.round((r.eraseOn.getTime() - Date.now()) / 86_400_000)).toBe(30);
+    expect(await getSession(assist.token)).toBeNull();
+    const [planned] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, C.org.id));
+    expect(planned?.suspendedAt).not.toBeNull();
+    expect(planned?.deletedAt).toBeNull();
+    expect((await getPlatformClient(A.userId, C.org.id)).eraseOn).not.toBeNull();
+    expect((await runAccountClosures(new Date())).closed).toBe(0);
+    // Le 31e jour, le planificateur efface tout.
+    expect((await runAccountClosures(new Date(Date.now() + 31 * 86_400_000))).closed).toBeGreaterThanOrEqual(1);
 
     // Plus aucune ligne de l'organisation, hors journal d'audit et la ligne de l'organisation elle-même.
     const tables = (
@@ -211,11 +222,10 @@ describe("suppression définitive d'un client", () => {
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, C.org.id));
     expect(org?.deletedAt).not.toBeNull();
     const auditAfter = await auditCount(C.org.id);
-    expect(auditAfter).toBe(auditBefore + 2); // + début d'assistance + suppression
+    expect(auditAfter).toBe(auditBefore + 3); // + début d'assistance + suppression programmée + effacement
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, C.userId));
     expect(u).toMatchObject({ displayName: "Compte supprimé", email: `supprime-${C.userId}@altair.invalid` });
     expect(u?.disabledAt).not.toBeNull();
-    expect(await getSession(assist.token)).toBeNull();
     // Disparu de la console ; plus de fiche ni d'action possible.
     expect((await listPlatformOrganizations(A.userId)).map((o) => o.id)).not.toContain(C.org.id);
     await expect(getPlatformClient(A.userId, C.org.id)).rejects.toThrow(/introuvable/);
@@ -227,12 +237,42 @@ describe("suppression définitive d'un client", () => {
   it("un membre qui a une autre société garde son compte", async () => {
     const D = await makeTenant("Cave");
     await db.insert(schema.memberships).values({ userId: R.userId, organizationId: D.org.id, role: "manager" });
-    const r = await deleteClient(A.userId, { organizationId: D.org.id, confirmName: "Cave" }, META);
-    expect(r.accountsAnonymized).toBe(1);
+    await deleteClient(A.userId, { organizationId: D.org.id, confirmName: "Cave" }, META);
+    await runAccountClosures(new Date(Date.now() + 31 * 86_400_000));
+    const [gone] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, D.org.id));
+    expect(gone?.deletedAt).not.toBeNull();
     const [u] = await db
       .select({ name: schema.users.displayName, disabledAt: schema.users.disabledAt })
       .from(schema.users)
       .where(eq(schema.users.id, R.userId));
     expect(u).toEqual({ name: "Bistrot", disabledAt: null });
+  });
+
+  it("AA-03 : suppression annulable pendant 30 jours, réactivation refusée tant qu'elle est prévue", async () => {
+    const E = await makeTenant("Annulable");
+    await deleteClient(A.userId, { organizationId: E.org.id, confirmName: "Annulable" }, META);
+    await expect(
+      deleteClient(A.userId, { organizationId: E.org.id, confirmName: "Annulable" }, META),
+    ).resolves.toMatchObject({ alreadyPlanned: true });
+    await expect(reactivateOrganization(A.userId, E.org.id, META)).rejects.toThrow(/annulez-la d'abord/);
+    expect(await cancelClientDeletion(A.userId, E.org.id, META)).toEqual({ cancelled: true });
+    await runAccountClosures(new Date(Date.now() + 31 * 86_400_000));
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, E.org.id));
+    expect(org?.deletedAt).toBeNull();
+    expect(org?.suspendedAt).not.toBeNull();
+    await reactivateOrganization(A.userId, E.org.id, META);
+    const actions = (
+      await db
+        .select({ a: schema.auditLog.action })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.organizationId, E.org.id))
+    ).map((x) => x.a);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        "platform.client_delete_planned",
+        "platform.client_delete_cancel",
+        "platform.organization_reactivate",
+      ]),
+    );
   });
 });

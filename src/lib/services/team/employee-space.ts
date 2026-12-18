@@ -26,6 +26,7 @@ import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
 import { setAbsence } from "@/lib/services/team/planning";
@@ -1239,6 +1240,7 @@ export async function grantEmployeeAccess(
       passwordSet?: boolean;
     }
 > {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   // Mot de passe choisi par le responsable (v0.235) : le salarié se connecte tout de suite, sans lien d'invitation.
@@ -1457,6 +1459,7 @@ export async function setEmployeePassword(
   password: string,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const policy = validatePasswordPolicy(password);
   if (policy) throw new SpaceError(policy);
@@ -1510,6 +1513,7 @@ export async function setEmployeeAccessParts(
   access: EmployeeAccessKind | readonly string[],
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   const want = accessForParts(parts);
@@ -1576,6 +1580,7 @@ export async function grantEmployeeAccessBulk(
   access: readonly string[],
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   assertCanGive(ctx, accessForParts(parts).permissions);

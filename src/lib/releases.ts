@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.602.0",
+    date: "2026-12-18",
+    title: "Gestes sensibles de l'équipe ALTAIR mieux protégés",
+    highlights: [
+      {
+        text: "Si l'équipe ALTAIR donne un accès à un gérant de groupe dans votre compte, vous recevez un e-mail qui dit qui, où et à la demande de qui.",
+      },
+      {
+        text: "Pendant une assistance, l'équipe ALTAIR ne peut plus inviter quelqu'un, changer un rôle, télécharger tout le compte ni demander sa fermeture : c'est à vous de le faire.",
+      },
+      {
+        text: "Dans votre journal, ce que l'équipe ALTAIR fait pendant une assistance est écrit « Équipe ALTAIR (pour …) ».",
+      },
+    ],
+  },
+  {
     version: "0.580.0",
     date: "2026-12-18",
     title: "Administration ALTAIR plus discrète",

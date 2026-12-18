@@ -133,6 +133,15 @@ export type AuditRow = {
   chainSeq: number | null;
 };
 
+/**
+ * Auteur affiché d'une ligne du journal (écran et export). Pendant une assistance, l'écriture est faite avec le compte du
+ * restaurant : on l'attribue à l'équipe ALTAIR, « pour » ce compte (audit admin AA-08, v0.602), sans changer la ligne (chaîne).
+ */
+export function auditAuthor(r: { who: string | null; userId: string | null; source: string | null }): string {
+  const who = r.who ?? (r.userId ? "Compte supprimé" : "Système");
+  return r.source === "assistance" ? `Équipe ALTAIR (pour ${who})` : who;
+}
+
 function select(dbx: DB) {
   const A = schema.auditLog;
   return dbx
@@ -352,7 +361,7 @@ export async function exportAuditLogCsv(
     kept.map((r) => [
       fmt(r.createdAt),
       r.chainSeq,
-      r.who ?? (r.userId ? "Compte supprimé" : "Système"),
+      auditAuthor(r),
       r.module,
       r.summary,
       r.action,

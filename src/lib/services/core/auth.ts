@@ -241,13 +241,22 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
     .orderBy(schema.memberships.createdAt)
     .limit(1);
   const token = randomBytes(32).toString("base64url");
-  const ttlHours = Number(process.env.SESSION_TTL_HOURS ?? 12);
-  const expiresAt = new Date(Date.now() + ttlHours * 3_600_000);
+  const [who] = await dbx
+    .select({ platformAdmin: schema.users.platformAdmin })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .limit(1);
+  const now = Date.now();
+  // Administrateur ALTAIR (audit admin AA-07, v0.602) : la session s'arrête après 1 h sans activité et 8 h au plus. Le cookie
+  // vit 8 h, la base décide (expiration glissante relue par getSession).
+  const admin = !!who?.platformAdmin;
+  const ttlHours = admin ? ADMIN_SESSION_MAX_HOURS : Number(process.env.SESSION_TTL_HOURS ?? 12);
+  const expiresAt = new Date(now + ttlHours * 3_600_000);
   await dbx.insert(schema.sessions).values({
     id: hashToken(token),
     userId,
     organizationId: firstMembership?.organizationId ?? null,
-    expiresAt,
+    expiresAt: admin ? adminSessionExpiry(new Date(now), new Date(now)) : expiresAt,
     ip: meta.ip,
     userAgent: meta.userAgent?.slice(0, 300) ?? null,
   });
@@ -415,7 +424,43 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
     .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
     .limit(1);
   if (!row || row.user.disabledAt) return null;
+  // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
+  // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
+  if (row.user.platformAdmin && !row.session.impersonatorUserId) {
+    const next = adminSessionExpiry(row.session.createdAt, new Date());
+    if (next.getTime() - row.session.expiresAt.getTime() > 5 * 60_000) {
+      await dbx.update(schema.sessions).set({ expiresAt: next }).where(eq(schema.sessions.id, row.session.id));
+      row.session.expiresAt = next;
+    }
+  }
   return row;
+}
+
+/** Administrateur ALTAIR (audit admin AA-07, v0.602) : 1 h sans activité, 8 h au plus après la connexion. */
+export const ADMIN_SESSION_IDLE_MINUTES = 60;
+export const ADMIN_SESSION_MAX_HOURS = 8;
+export function adminSessionExpiry(createdAt: Date, now: Date): Date {
+  return new Date(
+    Math.min(
+      createdAt.getTime() + ADMIN_SESSION_MAX_HOURS * 3_600_000,
+      now.getTime() + ADMIN_SESSION_IDLE_MINUTES * 60_000,
+    ),
+  );
+}
+
+/**
+ * Pendant une assistance (2 h au plus), la session de l'administrateur n'est pas utilisée : elle est gardée jusqu'à la fin
+ * prévue de l'assistance (toujours dans la limite des 8 h), pour que « Quitter » le ramène à l'administration.
+ */
+export async function keepAdminSessionUntil(token: string, until: Date, dbx: DB = defaultDb): Promise<Date | null> {
+  const [row] = await dbx
+    .update(schema.sessions)
+    .set({
+      expiresAt: sql`least(${schema.sessions.createdAt} + make_interval(hours => ${ADMIN_SESSION_MAX_HOURS}), ${until.toISOString()}::timestamptz)`,
+    })
+    .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
+    .returning({ expiresAt: schema.sessions.expiresAt });
+  return row?.expiresAt ?? null;
 }
 
 export async function logout(token: string, dbx: DB = defaultDb): Promise<void> {

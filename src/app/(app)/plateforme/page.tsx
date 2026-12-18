@@ -9,7 +9,7 @@ import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
 import { founderSummary } from "@/lib/platform/founder-summary";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
 import { PlatformTabs, dateFr, dateTimeFr, iconButton } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -28,11 +28,7 @@ const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "ne
  * Espace administrateur ALTAIR : en tête, l'accueil du fondateur (chiffres sur ALTAIR seulement, AD-16), puis tous les
  * clients (informations de compte seulement), accès à leur fiche et connexion d'assistance. Réservé aux administrateurs de la plateforme (relu en base à chaque affichage), « introuvable » sinon.
  */
-export default async function PlatformPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; supprime?: string }>;
-}) {
+export default async function PlatformPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
@@ -99,11 +95,6 @@ export default async function PlatformPage({
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="clients" />
-      {sp.supprime === "1" && (
-        <div className="mb-4">
-          <Alert tone="success" title="Client supprimé." />
-        </div>
-      )}
       <section aria-label="ALTAIR en chiffres" className="mb-6 space-y-3" data-founder-summary>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((x) => {

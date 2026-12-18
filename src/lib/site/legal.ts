@@ -5,8 +5,8 @@
  */
 
 /** Version des textes juridiques : enregistrée dans le journal d'audit à chaque inscription. */
-export const LEGAL_VERSION = "2026-12-13";
-export const LEGAL_VERSION_LABEL = "13/12/2026";
+export const LEGAL_VERSION = "2026-12-18";
+export const LEGAL_VERSION_LABEL = "18/12/2026";
 
 export type LegalEditor = {
   name: string;
