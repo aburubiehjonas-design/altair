@@ -54,7 +54,7 @@ Couverts par un index unique qui commence par les mêmes colonnes (64 Ko en tout
 | `companies_org_idx` | `companies_org_id_uq` (v0.624) |
 | `purchase_order_lines_order_idx` | `purchase_order_lines_item_uq` |
 
-SQL prêt, **non appliqué** (à mettre dans une migration avec la ligne `-- deux-temps:` et à retirer de `schema.ts`) :
+**Supprimés en v0.629.2** (migration 0271, accord de Jonas du 19/12) :
 
 ```sql
 DROP INDEX IF EXISTS "purchase_items_org_idx";
@@ -66,7 +66,7 @@ DROP INDEX IF EXISTS "purchase_order_lines_order_idx";
 
 ### Table obsolète `supplier_order_reminders` (ARC-15)
 
-0 référence dans le code depuis le retrait des relances (AC-13, K-592). Avant suppression : sauvegarde, export des lignes de production (`COPY supplier_order_reminders TO …`), puis migration `DROP TABLE` en deux temps (retrait de `schema.ts` dans une version, DROP dans la suivante) et test de reconstruction.
+**Supprimée en v0.629.2** (migration 0271, accord de Jonas du 19/12) si elle était vide en production ; sinon la migration la laisse en place et l'écrit au journal. Plus aucune version ne la lisait depuis le retrait des relances (v0.588) ; la sauvegarde faite avant chaque mise en ligne en garde une copie.
 
 ## 6. Lignes en JSON (ARC-19)
 

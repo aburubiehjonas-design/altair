@@ -9,6 +9,13 @@
 - Page du groupe : tant que la fiche n'est pas reçue, la page le dit (au lieu d'un simple « Donnée manquante »).
 - Aucune migration. Chaque établissement garde son propre compte du Club (rappel de Jonas). Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
 
+## [0.629.2] — 19/12/2026 — Architecture : suppressions validées (ARC-15, ARC-28)
+
+### Retiré (accord de Jonas du 19/12, carte « Oui, supprimer »)
+- Migration 0271 : `supplier_order_reminders` supprimée seulement si vide (sinon conservée, message au journal) ; plus lue depuis v0.588.
+- 5 index en double : `companies_org_idx`, `purchase_items_org_idx`, `recipes_org_idx`, `suppliers_org_idx` (retirés seulement si l'index unique `*_org_id_uq` de 0270 existe) et `purchase_order_lines_order_idx` (couvert par `purchase_order_lines_item_uq`).
+- `schema.ts`, `docs/regles/REGLES_DONNEES.md` et `docs/donnees/` à jour. Sauvegarde avant mise en ligne = copie.
+
 ## [0.629.1] — 19/12/2026 — Ma fiche Google : une partie à la fois
 
 ### Corrigé (demande de Jonas du 19/12)
