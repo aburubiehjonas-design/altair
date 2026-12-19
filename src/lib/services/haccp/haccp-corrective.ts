@@ -388,7 +388,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         dedupKey: `date_limite:${l.id}`,
         title: `${l.item}${l.lot ? ` (lot ${l.lot})` : ""} : DLC du ${l.exp.split("-").reverse().join("/")} dépassée`,
         detail:
-          "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Stocks › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
+          "Retirer et jeter le produit s'il est encore en stock (déclarer la perte « péremption »), puis clore le lot dans Inventaire › Dates limites. S'il est déjà écoulé, clore le lot « écoulé ».",
         detectedAt: now,
       })
     )

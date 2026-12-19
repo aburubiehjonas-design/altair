@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
-import { getWhatsapp } from "@/lib/services/marketing/whatsapp";
+import { getWhatsapp, whatsappContacts } from "@/lib/services/marketing/whatsapp";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -30,6 +30,8 @@ export default async function WhatsappPage({
   const manage = hasPermission(s.ctx, "marketing.manage");
   const origin = publicOrigin(await headers());
   const wa = await getWhatsapp(s.ctx, est.id);
+  const canList = hasPermission(s.ctx, "customers.view");
+  const contacts = canList ? await whatsappContacts(s.ctx, est.id) : [];
   const online = hasPermission(s.ctx, "reservations.view") ? await getOnlineSettings(s.ctx, est.id) : null;
   const bookingUrl = online?.enabled && online.token ? `${origin}/reserver/${online.token}` : null;
   return (
@@ -53,6 +55,53 @@ export default async function WhatsappPage({
             contacts depuis l&apos;application WhatsApp Business (gratuite). Une liste de diffusion n&apos;atteint que
             les clients qui ont enregistré votre numéro.
           </p>
+        </Card>
+
+        <H2>Clients d&apos;accord</H2>
+        <Card data-wa-contacts>
+          {!canList ? (
+            <p className="text-sm text-muted">Demandez le droit de voir les clients pour afficher leurs numéros.</p>
+          ) : !contacts.length ? (
+            <p className="text-sm text-muted">
+              Aucun client d&apos;accord pour l&apos;instant : la case se coche en réservant sur votre page.
+            </p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm">
+                Importez ces contacts dans le téléphone du restaurant : votre liste de diffusion WhatsApp Business les
+                atteindra.
+              </p>
+              <a
+                href={`/whatsapp/contacts?e=${est.id}`}
+                className="inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9"
+                download
+                data-wa-vcf
+              >
+                Télécharger les {contacts.length} contact(s)
+              </a>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm text-accent">Voir la liste</summary>
+                <ul className="mt-2 divide-y divide-border text-sm">
+                  {contacts.map((c) => (
+                    <li key={c.number} className="flex justify-between gap-3 py-1.5">
+                      <span className="min-w-0 truncate">{[c.firstName, c.lastName].filter(Boolean).join(" ")}</span>
+                      <a
+                        href={`https://wa.me/${c.number}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="num text-accent"
+                      >
+                        +{c.number}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <p className="mt-3 text-xs text-muted">
+                Un client qui ne veut plus de vos nouvelles se retire de sa fiche (Clients) : il sort de cette liste.
+              </p>
+            </>
+          )}
         </Card>
 
         <H2>Bouton « Écrire sur WhatsApp »</H2>

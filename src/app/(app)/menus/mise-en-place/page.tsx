@@ -30,7 +30,7 @@ export default async function ProductionPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Mise en place"
         description="Saisissez les couverts prévus par plat : ALTAIR calcule les préparations à faire et les produits à sortir, depuis vos fiches techniques. Imprimez la liste et cochez au fur et à mesure."
         actions={asked ? <PrintButton label="Imprimer la liste" /> : undefined}

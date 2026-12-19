@@ -56,6 +56,7 @@ export default async function NewOrderPage({
               establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
               supplierId: wanted,
               expectedDate: addDays(todayParis(), Math.max(lead, 1)),
+              today: todayParis(),
             }}
           />
         )}

@@ -30,7 +30,7 @@ import {
   type GraphRecipe,
   type RecipeVersionInput,
 } from "@/lib/finance";
-import { getValuationMethod, stockLots } from "@/lib/services/purchasing/valuation";
+import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import {
   lastTransferPricesUnchecked,
   transferValuesByCategoryUnchecked,
@@ -66,8 +66,9 @@ export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | 
  * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
  * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
  * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
+ * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
  */
-export async function lastPrices(
+export async function lastPricesUnchecked(
   ctx: AccessContext,
   establishmentIds: string[],
   asOf: string | null,
@@ -525,7 +526,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
     { inventory: true },
   );
   if (!data.lines.length) throw new StockError("Aucune quantité saisie.");
-  const prices = await lastPrices(
+  const prices = await lastPricesUnchecked(
     ctx,
     [data.inv.establishmentId],
     data.inv.countDate,
@@ -535,7 +536,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
   if (missing.length)
     throw new StockError(
-      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Saisissez la facture correspondante ou retirez ces articles.`,
+      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Leur prix vient de la première commande réceptionnée (ou de la fiche du produit) : videz leur quantité pour valider cet inventaire aujourd'hui, ils seront comptés au prochain.`, // AC-07 : la saisie de facture est réservée à l'administration
     );
   const method = await getValuationMethod(ctx, dbx);
   // Stock de départ du CUMP / FIFO : inventaire validé précédent du même établissement.
@@ -565,7 +566,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const lots =
     method === "dernier_prix"
       ? new Map()
-      : await stockLots(
+      : await stockLotsUnchecked(
           ctx,
           data.inv.establishmentId,
           prev?.countDate ?? null,
@@ -705,6 +706,33 @@ export async function consumptionBetween(
     get(p.category).purchases = get(p.category).purchases.add(
       p.kind === "credit_note" ? Money.of(p.lineHt).negate() : Money.of(p.lineHt),
     );
+  // AC-09 (audit Achats du 18/12/2026) : un restaurant ne saisit pas de factures ; ses achats sont ses réceptions de
+  // commande. Une réception sans facture reliée compte au prix livré (une facture issue d'une réception est déjà comptée).
+  const O = schema.purchaseOrders,
+    OL = schema.purchaseOrderLines;
+  const received = await dbx
+    .select({
+      category: schema.purchaseItems.category,
+      quantity: OL.receivedQuantity,
+      price: sql<string>`coalesce(${OL.receivedUnitPriceHt}, ${OL.unitPriceHt})`,
+    })
+    .from(OL)
+    .innerJoin(O, eq(O.id, OL.orderId))
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, OL.itemId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(O.establishmentId, a.inv.establishmentId),
+        eq(O.status, "received"),
+        gt(O.receivedDate, a.inv.countDate),
+        lte(O.receivedDate, b.inv.countDate),
+        sql`${OL.receivedQuantity} > 0`,
+        sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL)`,
+      ),
+    );
+  for (const r of received)
+    if (r.quantity && r.price)
+      get(r.category).purchases = get(r.category).purchases.add(Money.of(new D(r.quantity).times(r.price)));
   // Transferts entre établissements (FIN-STOCK-008) datés dans ]début ; fin] : entrée +valeur, sortie −valeur, par catégorie du produit.
   const transfers = await transferValuesByCategoryUnchecked(
     ctx,
@@ -1322,7 +1350,7 @@ export async function recipeCostItemsUnchecked(ctx: AccessContext, dbx: DB = def
     .from(schema.purchaseItems)
     .where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
   const prices = items.length
-    ? await lastPrices(
+    ? await lastPricesUnchecked(
         ctx,
         await accessibleEstablishmentIds(ctx, dbx),
         null,
@@ -1348,7 +1376,9 @@ export async function recipeCostItemsAtUnchecked(
 ) {
   const ids = [...current.keys()];
   const prices = ids.length
-    ? await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), asOf, ids, dbx, { excludeTransfers: true })
+    ? await lastPricesUnchecked(ctx, await accessibleEstablishmentIds(ctx, dbx), asOf, ids, dbx, {
+        excludeTransfers: true,
+      })
     : new Map();
   const fallback = new Set<string>();
   const items = new Map(
@@ -1375,7 +1405,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         )
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx, {
+  const prices = await lastPricesUnchecked(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx, {
     preferNewerCatalog: true,
     excludeTransfers: true,
   });
@@ -1480,7 +1510,7 @@ export const FOOD_COST_ALERT_PCT = new D(32);
 export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.view");
   const items = await listItems(ctx, dbx);
-  const prices = await lastPrices(
+  const prices = await lastPricesUnchecked(
     ctx,
     await accessibleEstablishmentIds(ctx, dbx),
     null,

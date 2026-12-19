@@ -1,0 +1,26 @@
+"use server";
+import { redirect } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { ExpressCountError, saveExpressCount } from "@/lib/services/purchasing/express-count";
+
+export type ExpressState = { status: "idle" | "success" | "error"; message: string | null };
+
+/** Inventaire express (lot 3 de l'audit Achats, A-21) : enregistre le comptage puis affiche les écarts. */
+export async function saveExpressCountAction(_p: ExpressState, f: FormData): Promise<ExpressState> {
+  const s = await requirePage("stock.manage");
+  const est = String(f.get("establishmentId") ?? "");
+  const counts = [...f.entries()]
+    .filter(([k]) => k.startsWith("q:"))
+    .map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
+  try {
+    await saveExpressCount(s.ctx, est, counts);
+  } catch (e) {
+    if (e instanceof ExpressCountError) return { status: "error", message: e.message };
+    if (e instanceof PermissionDeniedError)
+      return { status: "error", message: "Vous n'avez pas le droit de compter le stock de ce restaurant." };
+    console.error("[inventaire express]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+  redirect(`/stocks/inventaires/express?e=${encodeURIComponent(est)}&fait=1`);
+}

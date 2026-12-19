@@ -19,8 +19,8 @@ describe("Une seule navigation", () => {
     const cat = categoriesFor([], marketing).find((c) => c.code === "marketing")!;
     expect(cat.entries.map((e) => e.label)).toEqual([
       "Mes fichiers",
-      "Réservations Google",
-      "Clients et newsletter",
+      "Réservations",
+      "Clients",
       "Google",
       "Réseaux sociaux",
     ]);

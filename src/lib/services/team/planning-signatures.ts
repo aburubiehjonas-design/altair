@@ -466,6 +466,67 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
 }
 
 /** État d'un salarié pour une période : sa signature, sinon (semaine) celles des mois qui la couvrent, sinon l'envoi. */
+type SigRow = { period: string; start: string; end: string | null; hash: string; signedAt: Date };
+type ReqRow = { sentAt: Date };
+
+/**
+ * Signatures et demandes d'envoi de plusieurs salariés pour une période, en 2 lectures (v0.572) : avant, 2 lectures par
+ * salarié l'une après l'autre (40 pour 20 salariés) à chaque ouverture du planning.
+ */
+async function signatureRows(
+  ctx: AccessContext,
+  employeeIds: readonly string[],
+  period: SignPeriod,
+  start: string,
+  end: string,
+  dbx: DB,
+): Promise<{ sigs: Map<string, SigRow[]>; reqs: Map<string, ReqRow[]> }> {
+  const P = schema.planningSignatures,
+    R = schema.planningSignatureRequests;
+  const sigs = new Map<string, SigRow[]>(),
+    reqs = new Map<string, ReqRow[]>();
+  if (!employeeIds.length) return { sigs, reqs };
+  const months = period === "semaine" ? [...new Set([start.slice(0, 7), end.slice(0, 7)])].map((m) => `${m}-01`) : [];
+  const [sigRows, reqRows] = await Promise.all([
+    dbx
+      .select({
+        employeeId: P.employeeId,
+        period: P.period,
+        start: P.weekStart,
+        end: P.periodEnd,
+        hash: P.contentHash,
+        signedAt: P.signedAt,
+      })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          inArray(P.employeeId, [...employeeIds]),
+          or(
+            and(eq(P.period, period), eq(P.weekStart, start)),
+            ...(months.length ? [and(eq(P.period, "mois"), inArray(P.weekStart, months))] : []),
+          ),
+        ),
+      ),
+    dbx
+      .select({ employeeId: R.employeeId, sentAt: R.sentAt })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          inArray(R.employeeId, [...employeeIds]),
+          or(
+            and(eq(R.period, period), eq(R.periodStart, start)),
+            ...(months.length ? [and(eq(R.period, "mois"), inArray(R.periodStart, months))] : []),
+          ),
+        ),
+      ),
+  ]);
+  for (const { employeeId, ...r } of sigRows) sigs.set(employeeId, [...(sigs.get(employeeId) ?? []), r]);
+  for (const { employeeId, ...r } of reqRows) reqs.set(employeeId, [...(reqs.get(employeeId) ?? []), r]);
+  return { sigs, reqs };
+}
+
 async function stateFor(
   ctx: AccessContext,
   employeeId: string,
@@ -474,36 +535,12 @@ async function stateFor(
   end: string,
   dbx: DB,
   contentOf: ContentOf = (id, a, b) => periodContent(dbx, ctx.organizationId, id, a, b),
+  rows?: { sigs: Map<string, SigRow[]>; reqs: Map<string, ReqRow[]> },
 ): Promise<SignatureState> {
-  const P = schema.planningSignatures,
-    R = schema.planningSignatureRequests;
   const months = period === "semaine" ? [...new Set([start.slice(0, 7), end.slice(0, 7)])].map((m) => `${m}-01`) : [];
-  const sigs = await dbx
-    .select({ period: P.period, start: P.weekStart, end: P.periodEnd, hash: P.contentHash, signedAt: P.signedAt })
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        eq(P.employeeId, employeeId),
-        or(
-          and(eq(P.period, period), eq(P.weekStart, start)),
-          ...(months.length ? [and(eq(P.period, "mois"), inArray(P.weekStart, months))] : []),
-        ),
-      ),
-    );
-  const reqs = await dbx
-    .select({ sentAt: R.sentAt })
-    .from(R)
-    .where(
-      and(
-        eq(R.organizationId, ctx.organizationId),
-        eq(R.employeeId, employeeId),
-        or(
-          and(eq(R.period, period), eq(R.periodStart, start)),
-          ...(months.length ? [and(eq(R.period, "mois"), inArray(R.periodStart, months))] : []),
-        ),
-      ),
-    );
+  const pre = rows ?? (await signatureRows(ctx, [employeeId], period, start, end, dbx));
+  const sigs = pre.sigs.get(employeeId) ?? [];
+  const reqs = pre.reqs.get(employeeId) ?? [];
   const fresh = async (s: { start: string; end: string | null; hash: string }) =>
     (await contentOf(employeeId, s.start, s.end ?? addDays(s.start, 6))).hash === s.hash;
   const own = sigs.find((s) => s.period === period && s.start === start);
@@ -548,7 +585,15 @@ export async function weekSignatures(
     from,
     to,
   );
-  for (const e of people) out.set(e.id, await stateFor(ctx, e.id, "semaine", start, end, dbx, contentOf));
+  const rows = await signatureRows(
+    ctx,
+    people.map((e) => e.id),
+    "semaine",
+    start,
+    end,
+    dbx,
+  );
+  for (const e of people) out.set(e.id, await stateFor(ctx, e.id, "semaine", start, end, dbx, contentOf, rows));
   return out;
 }
 
@@ -691,6 +736,14 @@ export async function signatureCandidates(
     range.from,
     range.to,
   );
+  const rows = await signatureRows(
+    ctx,
+    people.map((e) => e.id),
+    period,
+    start,
+    end,
+    dbx,
+  );
   for (const e of people) {
     const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
     candidates.push({
@@ -699,7 +752,7 @@ export async function signatureCandidates(
       email: e.email ?? null,
       canSign: !reason,
       reason,
-      state: await stateFor(ctx, e.id, period, start, end, dbx, contentOf),
+      state: await stateFor(ctx, e.id, period, start, end, dbx, contentOf, rows),
     });
   }
   return { period, start, end, label: periodLabel(period, start, end), candidates };

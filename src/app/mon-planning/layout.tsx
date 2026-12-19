@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
@@ -65,6 +66,9 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <div className="ml-auto">{logout}</div>
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
+          <Suspense fallback={null}>
+            <NavProgress />
+          </Suspense>
           <OfflinePlanning />
           <StoreAppFiles />
           {children}

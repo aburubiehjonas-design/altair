@@ -117,6 +117,23 @@ export const CATEGORIES: readonly Category[] = [
     modules: ["achats"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
+  // Lot 3 de l'audit Achats (A-19, 18/12/2026) : ce qui arrive ou n'arrive pas, jamais un rappel de commande (Jonas, 15/12/2026).
+  {
+    code: "achats",
+    label: "Achats : livraisons, écarts et commandes à valider",
+    description:
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande à valider (dépassement du budget), commande validée ou refusée.",
+    kinds: [
+      "livraison_du_jour",
+      "livraison_en_retard",
+      "ecart_fournisseur",
+      "commande_a_valider",
+      "commande_validee",
+      "commande_refusee",
+    ],
+    modules: ["achats"],
+    channels: { in_app: on, email: off, push: on, sms: off },
+  },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   {
     code: "resume_achats",

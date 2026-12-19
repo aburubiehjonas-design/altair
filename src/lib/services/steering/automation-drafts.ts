@@ -281,7 +281,7 @@ async function purchaseOrderCandidates(
     return {
       establishmentId: est,
       kind: "purchase_order" as const,
-      href: `/stocks?e=${est}`,
+      href: `/achats/commandes?e=${est}`, // AC-12 : /stocks réservé à l'administration
       keys: g.lines.map((l) => l.occurrenceKey),
       build: (kept: Set<string>): Built => {
         const lines = g.lines.filter((l) => kept.has(l.occurrenceKey));

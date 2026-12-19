@@ -25,6 +25,9 @@ export const FEATURES = [
   "Fiches techniques et coût par portion",
   "Avis Google et réseaux sociaux",
   "Suivi des avis clients",
+  "Newsletter et cartes de fidélité Apple Wallet et Google Wallet",
+  "Bénéfice avant et après impôt avec Pennylane",
+  "Factures fournisseurs rapprochées des commandes",
   "Plusieurs sociétés et établissements",
 ];
 

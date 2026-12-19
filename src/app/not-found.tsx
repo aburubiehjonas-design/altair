@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { buttonClass } from "@/components/ui/primitives";
+/** Titre propre et non indexé pour toute adresse inconnue (audit du site vitrine SV-21). */
+export const metadata: Metadata = { title: { absolute: "Page introuvable · ALTAIR" }, robots: { index: false } };
+
 export default function NotFound() {
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 text-center">

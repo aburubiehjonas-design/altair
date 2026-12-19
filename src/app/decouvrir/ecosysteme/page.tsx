@@ -10,7 +10,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = {
   title: "L'écosystème ALTAIR : tous les modules",
   description:
-    "HACCP, RH & Planning, Achats, Marketing, multi-établissements : tous les modules d'ALTAIR ouverts aux membres, leurs fonctions, et ceux qui arrivent bientôt.",
+    "HACCP, RH & Planning, Achats, Marketing, Finance, multi-établissements : tous les modules ouverts aux membres d'ALTAIR, et ceux qui arrivent bientôt.",
   alternates: { canonical: "/decouvrir/ecosysteme" },
 };
 
@@ -85,7 +85,7 @@ export default async function EcosystemPage() {
       <section className="border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead eyebrow="Comment ils se parlent" title="Un module en appelle un autre." />
-          <ol className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
+          <ol className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-2">
             {[
               [
                 "Achats → HACCP",
@@ -94,6 +94,10 @@ export default async function EcosystemPage() {
               [
                 "Planning → Pointeuse",
                 "Les shifts publiés deviennent les heures attendues de la borne. L'émargement montre les écarts sans rien recopier.",
+              ],
+              [
+                "Achats → Finance",
+                "La facture Pennylane est rapprochée de la commande et de la livraison : un écart de prix ou de quantité ressort tout seul.",
               ],
               [
                 "Administration → tout",

@@ -32,6 +32,7 @@ import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
@@ -103,6 +104,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepScroll />
             <ScrollRegions />
             <KeepAwake />
+            <NavProgress />
           </Suspense>
           <StoreAppFiles />
           {children}
@@ -343,8 +345,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           >
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
             <span>
-              ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives
-              isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.
+              ENVIRONNEMENT DE DÉMONSTRATION — données fictives isolées de vos vraies données ; certains comptes y sont
+              affichés comme reliés, d&apos;autres non. Rien n&apos;est envoyé à l&apos;extérieur.
             </span>
           </div>
         )}
@@ -403,6 +405,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Suspense fallback={null}>
               <KeepScroll />
               <ScrollRegions />
+              <NavProgress />
             </Suspense>
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}

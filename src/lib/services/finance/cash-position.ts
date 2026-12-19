@@ -707,7 +707,7 @@ export async function cashPosition(
     ),
     payables: fig(
       "cash.payables",
-      "Fournisseurs à payer",
+      `Fournisseurs à payer sous ${horizon} j`,
       synced("supplier_invoice") || altairUnpaid.length ? Money.of(sum(payables)).negate().toFixed() : null,
       "real_unvalidated",
       "Reste à payer TTC des factures fournisseurs non payées dont l'échéance tombe dans la période (en retard comprises)",
@@ -720,7 +720,7 @@ export async function cashPosition(
     ),
     receivables: fig(
       "cash.receivables",
-      "Clients à encaisser",
+      `Clients à encaisser sous ${horizon} j`,
       synced("customer_invoice") ? sum(receivables) : null,
       "real_unvalidated",
       "Reste à encaisser TTC des factures clients non payées dont l'échéance tombe dans la période (en retard comprises)",

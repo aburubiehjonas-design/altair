@@ -5,8 +5,11 @@
 // v2 (audit ChatGPT SEC-01, v0.563) : seule la page du planning est gardée, jamais Moi, Documents, Absences, Acompte ou
 // Signature (données personnelles) ; la copie v1, qui pouvait les contenir, est effacée à l'activation.
 const MY_CACHE = "altair-mon-planning-v2";
-const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/");
-const keptOffline = (u) => u.pathname === "/mon-planning";
+// Inventaire en cours sans réseau (audit Achats du 18/12/2026, AC-08, v0.589) : la page d'un inventaire (quantités et
+// produits, aucune donnée personnelle) est gardée comme Mon planning, pour se recharger dans une cave ou une chambre froide.
+const INVENTORY = /^\/stocks\/inventaires\/[0-9a-f-]{36}$/;
+const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname);
+const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname);
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
@@ -70,8 +73,11 @@ self.addEventListener("fetch", (event) => {
         return res;
       } catch {
         const c = await caches.open(MY_CACHE);
-        return (await c.match(req, { ignoreSearch: false })) || (await c.match("/mon-planning")) || new Response(
-          "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.</p></body>",
+        const inv = INVENTORY.test(url.pathname);
+        return (await c.match(req, { ignoreSearch: false })) || (!inv && (await c.match("/mon-planning"))) || new Response(
+          inv
+            ? "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cet inventaire avec du réseau : il restera ouvrable ensuite, même sans connexion.</p></body>"
+            : "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.</p></body>",
           { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
     })());

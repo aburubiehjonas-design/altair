@@ -1,7 +1,7 @@
 /**
  * Prix des articles tirés des factures fournisseurs Pennylane (sans saisie) : chaque ligne lue dans Pennylane est reliée
  * à un article (correspondance confirmée, référence, ou libellé très ressemblant), son prix ramené à l'unité de stock,
- * et ce prix devient le dernier prix connu de l'article (`lastPrices`, source « pennylane ») : le coût des fiches
+ * et ce prix devient le dernier prix connu de l'article (`lastPricesUnchecked`, source « pennylane ») : le coût des fiches
  * techniques suit chaque nouvelle facture. Recalculé à chaque synchronisation Pennylane ; une ligne douteuse reste
  * « à confirmer » (une seule fois : la correspondance est retenue pour les factures suivantes).
  * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
