@@ -34,9 +34,12 @@ export default async function SalesPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title="Import des ventes"
-        description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. En attendant un accès API vérifié, les ventes sont importées par fichier."
+        description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. Caisse reliée : les ventes arrivent toutes seules ; sinon, importez un fichier."
         actions={
           <span className="flex flex-wrap gap-2">
+            <a href="/ventes/caisse" className={buttonClass("primary", "sm")}>
+              Caisse Cashpad
+            </a>
             <a href="/ventes/analyse" className={buttonClass("secondary", "sm")}>
               Ventes détaillées
             </a>
@@ -272,9 +275,11 @@ export default async function SalesPage({
                       {b.fileName}
                     </td>
                     <td className="text-xs">
-                      {b.source === "csv_altair_v2"
-                        ? `v2${b.paymentCount ? ` · ${pluriel(b.paymentCount, "paiement")}` : ""}`
-                        : "v1"}
+                      {b.source === "cashpad"
+                        ? "Caisse Cashpad"
+                        : b.source === "csv_altair_v2"
+                          ? `v2${b.paymentCount ? ` · ${pluriel(b.paymentCount, "paiement")}` : ""}`
+                          : "v1"}
                     </td>
                     <td className="num whitespace-nowrap">
                       {day(b.periodFrom)} → {day(b.periodTo)}

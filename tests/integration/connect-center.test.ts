@@ -71,11 +71,14 @@ describe("centre des connexions", () => {
     const o = await connectOverview(A.ctx);
     expect(o.summary).toMatchObject({ connected: 0, healthy: 0, attention: 0, autoSync: 0 });
     expect(o.items.every((i) => i.health === "not_configured")).toBe(true);
+    // Cashpad (v0.635.2) : codé, accès à demander à Cashpad, jamais « en bonne santé » sans appel réel.
     expect(o.items.find((i) => i.def.provider === "cashpad")).toMatchObject({
-      availability: "unavailable",
-      actionable: false,
-      syncable: false,
+      availability: "access_required",
+      actionable: true,
+      syncable: true,
+      health: "not_configured",
     });
+    expect(o.items.find((i) => i.def.provider === "thefork")).toMatchObject({ actionable: false, syncable: false });
     const d = await connectorDetail(A.ctx, "pennylane");
     expect(d!.connections.map((c) => [c.establishmentName, c.health])).toEqual([
       ["Rive droite", "not_configured"],
@@ -216,7 +219,8 @@ describe("centre des connexions", () => {
     ).toBe(1);
     const d = await connectorDetail(A.ctx, "pennylane");
     expect(d!.connections.find((x) => x.establishmentId === est1)!.health).toBe("disabled");
-    await expect(disconnectConnector(A.ctx, "cashpad", null)).rejects.toThrow(/rien à déconnecter/);
+    await expect(disconnectConnector(A.ctx, "thefork", null)).rejects.toThrow(/rien à déconnecter/);
+    await expect(disconnectConnector(A.ctx, "cashpad", null)).rejects.toThrow(/Choisissez l'établissement/);
     await expect(disconnectConnector(A.ctx, "pennylane", null)).rejects.toThrow(ConnectError);
     const audit = await db
       .select()
