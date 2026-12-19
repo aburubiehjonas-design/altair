@@ -119,7 +119,6 @@ export function withUtm(url: string, placement: LinkPlacement): string {
 }
 
 export const isBookingTarget = (v: unknown): v is BookingTarget => BOOKING_TARGETS.some((t) => t.code === v);
-export const isBookingPlacement = (v: unknown): v is BookingPlacement => BOOKING_PLACEMENTS.some((p) => p.code === v);
 export const targetLabel = (t: string) => BOOKING_TARGETS.find((x) => x.code === t)?.label ?? t;
 /** Origine enregistrée sur une réservation prise par la page ALTAIR depuis cet emplacement. */
 export const placementSource = (p: BookingPlacement) => BOOKING_PLACEMENTS.find((x) => x.code === p)!.source;

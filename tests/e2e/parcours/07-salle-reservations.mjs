@@ -282,7 +282,11 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       assert.match(insta, /\/reserver\/[\w-]+\/bouton\/instagram$/);
       const r = await fetch(BASE + new URL(insta).pathname, { redirect: "manual" });
       assert.equal(r.status, 302);
-      assert.equal(r.headers.get("location"), "https://www.thefork.fr/restaurant/demo-r1");
+      // v0.636 : le lien vers la plateforme porte les UTM (origine Instagram), pour ses propres statistiques.
+      assert.equal(
+        r.headers.get("location"),
+        "https://www.thefork.fr/restaurant/demo-r1?utm_source=instagram&utm_medium=social&utm_campaign=reserver",
+      );
       await shot(page, "33c-bouton-reserver");
       const m = await browser.newContext({ locale: "fr-FR" });
       const mp = await m.newPage();
