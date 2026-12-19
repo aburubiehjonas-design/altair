@@ -97,7 +97,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                   Avis
                 </Link>
                 , les réponses se préparent selon vos{" "}
-                <Link href="/administration/modules/reponses-avis" className="text-accent underline">
+                <Link href="/reputation/reponses" className="text-accent underline">
                   réponses aux avis
                 </Link>{" "}
                 et se copient sur Google.
@@ -307,7 +307,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
             </ul>
             <p className="mt-4 text-xs text-muted">
               Réponses automatiques : dans{" "}
-              <Link href="/administration/modules/reponses-avis" className="text-accent underline">
+              <Link href="/reputation/reponses" className="text-accent underline">
                 Réponses aux avis
               </Link>
               .
