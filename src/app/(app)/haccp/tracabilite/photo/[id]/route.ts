@@ -1,14 +1,19 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readTracePhoto } from "@/lib/services/haccp/haccp-trace";
+import { readTracePhoto, readTracePhotoThumb } from "@/lib/services/haccp/haccp-trace";
 
-/** Photo d'étiquette : servie seulement aux personnes qui ont accès à l'établissement. */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+/**
+ * Photo d'étiquette : servie seulement aux personnes qui ont accès à l'établissement. `?taille=miniature` : miniature de
+ * 320 px pour les listes (PERF-11) ; la photo entière s'ouvre au clic.
+ */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  const thumb = new URL(req.url).searchParams.get("taille") === "miniature";
   try {
-    const { data, mime } = await readTracePhoto(s.ctx, (await params).id);
+    const id = (await params).id;
+    const { data, mime } = thumb ? await readTracePhotoThumb(s.ctx, id) : await readTracePhoto(s.ctx, id);
     return new Response(new Uint8Array(data), {
       headers: {
         "Content-Type": mime,

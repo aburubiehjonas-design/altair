@@ -60,7 +60,7 @@ export function WeekTable({ v }: { v: PlanningView }) {
               <tr className="border-b border-border/60 align-top" data-notes-row>
                 <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-xs text-muted">Notes du jour</td>
                 {w.days.map((d) => (
-                  <td key={d} className={cn("border-l border-border/60 px-1 py-1", w.notes[d] && "bg-wait-soft")}>
+                  <td key={d} className={cn("pl-cell py-1", w.notes[d] && "bg-wait-soft")}>
                     {canManage ? (
                       <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} />
                     ) : (

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
 /**
@@ -77,7 +78,17 @@ export function subPageActive(path: string, i: SubPage) {
 /** Composant serveur → client : inscrit des sous-pages sans rien afficher (onglets RH). */
 export function RegisterSubPages({ label, items, depth = 0 }: { label: string; items: SubPage[]; depth?: number }) {
   useRegisterSubPages(label, items, depth);
-  return null;
+  return <NavHereMarker items={items} />;
+}
+
+/**
+ * Audit performance PERF-19 (v0.642) : repère, dès le rendu serveur, qu'une liste de sous-pages contient la page ouverte.
+ * Le fil d'Ariane, rendu avant que les sous-pages ne s'inscrivent (après hydratation), se masque alors en CSS
+ * (`main:has([data-subnav-here])`) au lieu de s'afficher puis disparaître (décalage de 35 px, CLS 0,117).
+ */
+export function NavHereMarker({ items }: { items: readonly SubPage[] }) {
+  const path = usePathname();
+  return items.some((i) => i.href.split("?")[0] === path) ? <span hidden data-subnav-here /> : null;
 }
 
 const subRow = (active: boolean) =>

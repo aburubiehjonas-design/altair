@@ -529,10 +529,8 @@ export function GridCell({
                 ? `Ajouter un shift pour ${cell.employeeName} le ${cell.dateLabel}`
                 : `Ajouter un shift à pourvoir en ${cell.team} le ${cell.dateLabel}`
             }
-            className="mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg focus:opacity-100 group-hover/row:opacity-60 [td:hover_&]:opacity-100"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
+            className="pl-add"
+          />
         )}
       </div>
     </td>
@@ -1305,9 +1303,9 @@ export function ShiftCard({
         }}
         className={cn(
           className,
-          "group/shift relative",
-          draggable && "cursor-grab active:cursor-grabbing",
-          g.canManage && "hover:ring-1 hover:ring-accent/60",
+          "relative",
+          draggable && "pl-drag",
+          g.canManage && "pl-hover",
           edge.preview && "ring-2 ring-accent",
           edge.pending && "opacity-60",
         )}
@@ -1320,19 +1318,15 @@ export function ShiftCard({
               data-shift-edge="start"
               title="Glisser pour changer le début"
               {...edge.handle("start")}
-              className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none rounded-l-md opacity-0 transition-opacity group-hover/shift:opacity-100 hover:bg-fg/20 [@media(pointer:coarse)]:opacity-100"
-            >
-              <span className="absolute inset-y-1.5 left-0.5 w-0.5 rounded bg-fg/40" />
-            </span>
+              className="pl-edge pl-edge-s"
+            />
             <span
               aria-hidden
               data-shift-edge="end"
               title="Glisser pour changer la fin"
               {...edge.handle("end")}
-              className="absolute inset-y-0 right-0 w-2 cursor-ew-resize touch-none rounded-r-md opacity-0 transition-opacity group-hover/shift:opacity-100 hover:bg-fg/20 [@media(pointer:coarse)]:opacity-100"
-            >
-              <span className="absolute inset-y-1.5 right-0.5 w-0.5 rounded bg-fg/40" />
-            </span>
+              className="pl-edge pl-edge-e"
+            />
           </>
         )}
         {edge.preview && (

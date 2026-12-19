@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.642)** : performance, lot 3 sur 4 : écrans lourds allégés (planning, journal, photos de traçabilité, comparaison des établissements, pointeuse sans saut d'affichage).
+
 **19/12/2026 (v0.641)** : performance, lot 2 sur 4 : mises en ligne sans coupure (relais qui retient les pages pendant le redémarrage), export complet et feuilles de présence sans gonfler la mémoire.
 
 **19/12/2026 (v0.640)** : performance, lot 1 sur 4 : historique sans lenteur (rush ×2 sur 3 ans : clics > 2 s 54 % → 14 %, Bénéfice et Pré-bilan 2 fois plus rapides).

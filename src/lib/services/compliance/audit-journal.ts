@@ -456,3 +456,44 @@ export async function rowHistory(
     href: `/administration/journal?${new URLSearchParams({ objet: entityType, ligne: entityId }).toString()}`,
   };
 }
+
+/** Détail technique d'une ligne du journal : code, objet, avant / après, adresse IP. */
+export type AuditEntryDetail = {
+  action: string;
+  entityType: string;
+  entityLabel: string;
+  entityId: string | null;
+  chainSeq: number | null;
+  before: unknown;
+  after: unknown;
+  ip: string | null;
+  userAgent: string | null;
+};
+
+/**
+ * Audit performance PERF-22 (v0.642) : le détail technique est lu à l'ouverture d'une ligne au lieu d'être envoyé deux
+ * fois (cartes et tableau) avec les 50 lignes de la page. Mêmes droits et même cloisonnement que la liste.
+ */
+export async function auditEntryDetail(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+): Promise<AuditEntryDetail | null> {
+  assertPermission(ctx, "audit.view");
+  if (!UUID.test(id)) return null;
+  const [r] = await select(dbx)
+    .where(and(...conditions(ctx, {}), eq(schema.auditLog.id, id)))
+    .limit(1);
+  if (!r) return null;
+  return {
+    action: r.action,
+    entityType: r.entityType,
+    entityLabel: entityLabel(r.entityType),
+    entityId: r.entityId,
+    chainSeq: r.chainSeq,
+    before: r.before,
+    after: r.after,
+    ip: r.ip,
+    userAgent: r.userAgent,
+  };
+}

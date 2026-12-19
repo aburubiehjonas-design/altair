@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit performance du 19/12, lot 3 (v0.642) : écrans lourds (PERF-07, 11, 12, 19, 22 ; restes K-674).
+- [x] Audit performance du 19/12, lot 2 (v0.641) : mémoire et mises en ligne (PERF-04, 05, 13, 23, 24 ; restes K-647).
 - [x] Audit performance du 19/12, lot 2 (v0.641) : mémoire et mises en ligne (PERF-04, 05, 13, 23, 24 ; restes K-673).
 - [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-646). Lots 2 à 4 (v0.641 à 0.643) à suivre.
 - [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-672). Lots 2 à 4 (v0.641 à 0.643) à suivre.

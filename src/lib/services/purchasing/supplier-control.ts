@@ -865,6 +865,26 @@ export async function supplierGaps(
         sql`(EXISTS (SELECT 1 FROM delivery_note_scans s WHERE s.order_id = ${O.id} AND s.status = 'lu') OR EXISTS (SELECT 1 FROM pennylane_records p WHERE p.establishment_id = ${O.establishmentId} AND p.kind = 'supplier_invoice' AND (p.lines IS NOT NULL OR p.file_lines IS NOT NULL)))`,
       ),
     );
+  // Audit performance PERF-07 (v0.642) : bons de livraison, lignes attendues et factures lus une fois pour toutes les
+  // commandes (8 requêtes par commande auparavant : 771 requêtes pour le comparatif d'un restaurant).
+  const toCheck = orders.map((r) => r.order);
+  const [scans, invoices] = await Promise.all([
+    prefetchLatestScans(
+      ctx,
+      toCheck.map((o) => o.id),
+      dbx,
+    ),
+    prefetchPennylaneInvoices(
+      ctx,
+      toCheck.filter((o) => o.status === "received" && !o.supplierGapsAckAt),
+      dbx,
+    ),
+  ]);
+  const expected = await prefetchExpected(
+    ctx,
+    toCheck.filter((o) => scans.get(o.id)?.status === "lu"),
+    dbx,
+  );
   const out: SupplierGap[] = [];
   for (const r of orders) {
     const o = r.order;
@@ -875,7 +895,7 @@ export async function supplierGaps(
       establishmentName: r.establishmentName,
       supplierName: r.supplierName,
     };
-    const bl = await deliveryNoteControlUnchecked(ctx, o, dbx);
+    const bl = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected });
     if (bl.match && bl.match.status === "ecart" && (!o.supplierGapsAckAt || bl.scan!.createdAt > o.supplierGapsAckAt))
       out.push({
         ...base,
@@ -886,7 +906,7 @@ export async function supplierGaps(
         impactHt: bl.match.impactHt,
       });
     if (o.status === "received" && !o.supplierGapsAckAt) {
-      const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx);
+      const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, invoices);
       if (pl.match && pl.match.status === "ecart")
         out.push({
           ...base,

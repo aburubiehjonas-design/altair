@@ -5,6 +5,7 @@
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -318,11 +319,17 @@ export async function listTraces(
 }
 
 /** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */
-export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Photo visible (par son identifiant, ou la première d'une étiquette) après contrôle d'accès ; `data` seulement si demandé. */
+async function tracePhotoRow(ctx: AccessContext, id: string, withData: boolean, dbx: DB) {
   assertPermission(ctx, "haccp.view");
   if (!isUuid(id)) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const P = schema.traceLabelPhotos;
-  const cols = { traceLabelId: P.traceLabelId, data: P.data, mime: P.mime };
+  const cols = {
+    id: P.id,
+    traceLabelId: P.traceLabelId,
+    mime: P.mime,
+    data: withData ? P.data : sql<Buffer | null>`NULL::bytea`,
+  };
   let [r] = await dbx
     .select(cols)
     .from(P)
@@ -336,7 +343,35 @@ export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = d
       .limit(1);
   if (!r) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   await loadTrace(ctx, r.traceLabelId, dbx);
-  return { data: r.data, mime: r.mime };
+  return r;
+}
+
+export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const r = await tracePhotoRow(ctx, id, true, dbx);
+  return { data: r.data!, mime: r.mime };
+}
+
+/** Largeur des miniatures de la liste Traçabilité (audit performance PERF-11). */
+export const TRACE_THUMB_WIDTH = 320;
+const traceThumbs = thumbnailCache(600);
+
+/**
+ * Audit performance PERF-11 (v0.642) : miniature WebP de 320 px pour les listes (8,9 Mo de photos en taille réelle
+ * auparavant). Mêmes droits que la photo ; gardée en mémoire (600 au plus, ~15 Ko chacune). Image illisible : photo entière.
+ */
+export async function readTracePhotoThumb(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const meta = await tracePhotoRow(ctx, id, false, dbx);
+  const hit = traceThumbs.get(meta.id);
+  if (hit) return { data: hit, mime: "image/webp" };
+  const [full] = await dbx
+    .select({ data: schema.traceLabelPhotos.data })
+    .from(schema.traceLabelPhotos)
+    .where(eq(schema.traceLabelPhotos.id, meta.id));
+  if (!full) throw new HaccpError("Photo introuvable.");
+  const t = await makeThumbnail(full.data, meta.mime, TRACE_THUMB_WIDTH);
+  if (!t) return { data: full.data, mime: meta.mime };
+  traceThumbs.set(meta.id, t);
+  return { data: t, mime: "image/webp" };
 }
 
 export async function cancelTrace(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {

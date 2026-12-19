@@ -110,7 +110,7 @@ export function TraceForm({
             {complete.photoIds.map((id, i) => (
               <a key={id} href={`/haccp/tracabilite/photo/${id}`} target="_blank" rel="noopener">
                 <Img
-                  src={`/haccp/tracabilite/photo/${id}`}
+                  src={`/haccp/tracabilite/photo/${id}?taille=miniature`}
                   alt={`Photo ${i + 1} de l'étiquette à compléter`}
                   className="h-28 w-28 rounded-xl border border-border object-cover"
                 />

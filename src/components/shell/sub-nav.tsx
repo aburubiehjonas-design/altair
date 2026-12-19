@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
+import { NavHereMarker, subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
 
 /**
  * Sous-pages d'un module. `match` : préfixes supplémentaires qui activent l'entrée ; `exclude` : préfixes qui ne l'activent jamais.
@@ -34,6 +34,7 @@ export function SubNav({
   const open = openAt === path;
   return (
     <div className="print:hidden" data-subnav>
+      {register && <NavHereMarker items={items} />}
       <div className={`relative mb-4 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`} data-subnav-picker>
         <button
           type="button"
