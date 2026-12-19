@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.626.0] — 19/12/2026 — Audit UX, lot 2 « Un seul téléphone »
+
+### Changé (audit UX et design du 19/12, lot 2 choisi par Jonas)
+- **Une seule barre en bas au téléphone et à la tablette (B1)** : dans l'application web, un compte qui a un accueil voit partout la même barre, Accueil puis ses modules (trois au plus ; celui de la page en cours est toujours présent) puis « Plus ». Avant, la barre changeait à chaque module (HACCP, RH, Achats, Finance, Marketing, Réglages : 7 barres différentes). Les pages d'un module se choisissent en haut (« Page ▾ »). Les applications des stores, les tablettes liées et les comptes de terrain (cuisine, salarié) gardent leur barre. `moduleBar` / `UnifiedTabBar` (`src/components/shell/tab-bar.tsx`).
+- **Planning du jour au téléphone : remplaçants proposés (B2)** : sous une absence et sous un shift « À pourvoir », « Libres : » propose jusqu'à trois salariés de la même équipe, sans shift ni absence ce jour-là, le moins chargé de la semaine d'abord ; un geste ouvre l'ajout de son shift. Rien n'est affecté sans le responsable. `replacementCandidates` (`src/lib/team/planning.ts`). La vue Jour par défaut au téléphone existait déjà (RH-005).
+- **Au doigt (B3)** : cloche des notifications et lignes des menus « ⋯ » à 44 px. La mesure de l'audit (31 % de cibles sous 44 px dans les applis Pointeuse et Planning) avait été faite avec un navigateur à souris : au doigt, les règles existantes (UX-12/13) agrandissent déjà champs, boutons et cases ; il restait ces deux cas.
+- **Tablette en pleine largeur (B4)** : relevés de température (deux colonnes d'équipements à partir de 768 px), plan de nettoyage, contrôle à réception et listes de contrôle n'utilisent plus une colonne de téléphone sur iPad.
+- Aucune migration. Tests : `tests/unit/audit-ux-lot2.test.ts`, parcours e2e 05 mis à jour (barre unique).
+
 ## [0.625.0] — 19/12/2026 — Audit UX, lot 1 « Plus d'impasse »
 
 ### Corrigé (audit UX et design du 19/12, lot 1 choisi par Jonas)

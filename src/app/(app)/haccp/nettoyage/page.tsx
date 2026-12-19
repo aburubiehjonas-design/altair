@@ -77,7 +77,7 @@ export default async function CleaningPage({
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-xl lg:max-w-5xl">
+          <div className="mx-auto w-full max-w-xl md:max-w-none lg:max-w-5xl">
             {canRecord ? (
               <CleaningForm
                 establishmentId={est.id}

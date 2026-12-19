@@ -200,6 +200,34 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
+/**
+ * Une seule barre au téléphone (audit UX du 19/12/2026, lot 2, B1) : dans l'application web, un compte qui a un accueil voit
+ * partout la même barre, Accueil puis ses modules (trois au plus, celui de la page en cours toujours présent) puis « Plus ».
+ * Les pages d'un module se choisissent en haut (« Page ▾ », SubNav). Les applications des stores, les tablettes liées et les
+ * comptes de terrain (cuisine, salarié) gardent leur barre, qui ne change déjà pas d'un écran à l'autre.
+ */
+const NOT_MODULES = new Set(["espace", "pilotage", "reglages"]);
+const MODULE_SHORT: Record<string, string> = { rh: "Planning", clients: "Salle", marketing: "Marketing" };
+export type ModuleBarTab = { href: string; label: string; iconName: string; code: string };
+export function moduleBar(path: string, categories: readonly NavCategory[], home: string): ModuleBarTab[] {
+  const mods = categories.filter((c) => !NOT_MODULES.has(c.code));
+  const cur = categoryOfPath(path, categories);
+  const shown = mods.slice(0, 3);
+  const extra = mods.find((c) => c.code === cur);
+  if (extra && !shown.includes(extra)) shown[shown.length - 1] = extra;
+  return [
+    { href: home, label: "Accueil", iconName: "LayoutDashboard", code: "accueil" },
+    ...shown.map((c) => ({ href: c.href, label: MODULE_SHORT[c.code] ?? c.label, iconName: c.icon, code: c.code })),
+  ];
+}
+/** Onglet allumé de la barre unique : le module de la page, sinon Accueil sur la page d'accueil et le pilotage. */
+export function moduleBarActive(path: string, categories: readonly NavCategory[], tabs: readonly ModuleBarTab[]) {
+  const cur = categoryOfPath(path, categories);
+  const hit = tabs.find((t) => t.code === cur);
+  if (hit) return hit.code;
+  return path === tabs[0]?.href || cur === "pilotage" ? "accueil" : null;
+}
+
 export function TabBar({
   tabs: baseTabs,
   purchasing = null,
@@ -208,6 +236,7 @@ export function TabBar({
   reglages = null,
   haccpRecord = null,
   categories = [],
+  home = null,
 }: {
   tabs: readonly string[];
   purchasing?: PurchasingTabsOptions | null;
@@ -216,8 +245,11 @@ export function TabBar({
   reglages?: ReglagesTabsOptions | null;
   haccpRecord?: boolean | null;
   categories?: readonly NavCategory[];
+  /** Accueil du compte : barre unique Accueil + modules (B1) ; null : barre de la fonction ou de l'application. */
+  home?: string | null;
 }) {
   const path = usePathname();
+  if (home !== null) return <UnifiedTabBar path={path} categories={categories} home={home} />;
   const moduleHrefs = purchasingTabs(path, purchasing);
   if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
   const cat = categoryOfPath(path, categories);
@@ -279,6 +311,45 @@ export function TabBar({
         );
       })}
       <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}>
+        <span className="grid h-7 w-12 place-items-center">
+          <Menu className="h-5 w-5" aria-hidden />
+        </span>
+        Plus
+      </label>
+    </nav>
+  );
+}
+
+function UnifiedTabBar({ path, categories, home }: { path: string; categories: readonly NavCategory[]; home: string }) {
+  const tabs = moduleBar(path, categories, home);
+  const active = moduleBarActive(path, categories, tabs);
+  const item =
+    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
+  return (
+    <nav
+      aria-label="Raccourcis"
+      data-unified-tabbar
+      className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden"
+    >
+      {tabs.map((t) => {
+        const on = t.code === active;
+        return (
+          <Link
+            key={t.code}
+            href={t.href}
+            aria-current={on ? "page" : undefined}
+            className={`${item} relative ${on ? "text-accent" : "text-muted"}`}
+          >
+            <span
+              className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${on ? "bg-accent-soft" : ""}`}
+            >
+              <NavIcon name={t.iconName} className="h-5 w-5" />
+            </span>
+            <span className="max-w-full truncate px-0.5">{t.label}</span>
+          </Link>
+        );
+      })}
+      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`} data-module-more>
         <span className="grid h-7 w-12 place-items-center">
           <Menu className="h-5 w-5" aria-hidden />
         </span>

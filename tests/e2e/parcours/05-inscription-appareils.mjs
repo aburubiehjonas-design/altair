@@ -111,8 +111,9 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       0,
       "encadré d'installation retiré (porteur, 05/12/2026)",
     );
-    // Onglets de la fonction Direction (lot 7) ; l'inventaire s'ouvre depuis le menu Stocks.
-    await tabs.getByRole("link", { name: "Résultat" }).waitFor();
+    // Barre unique (audit UX du 19/12/2026, B1) : Accueil puis les modules ; l'inventaire s'ouvre depuis le module Achats.
+    await tabs.getByRole("link", { name: "Accueil" }).waitFor();
+    await tabs.getByRole("link", { name: "HACCP" }).waitFor();
     assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);
     await p.goto(BASE + "/stocks/inventaires");
     await p.click('[data-modal-open="nouvel-inventaire"]');
@@ -287,7 +288,12 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.goto(BASE + "/achats/accueil");
       await p.locator("[data-purchasing-home]").waitFor();
       await p.getByRole("heading", { name: "Bonjour." }).waitFor();
-      await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commande" }).waitFor();
+      // iPad en portrait : barre unique (B1), Achats allumé.
+      await p
+        .getByRole("navigation", { name: "Raccourcis" })
+        .getByRole("link", { name: "Achats" })
+        .and(p.locator('[aria-current="page"]'))
+        .waitFor();
       await shot(p, "18b-achats-accueil-tablette");
       await p.goto(BASE + "/achats/catalogue");
       if (await p.locator("[data-catalog]").count()) {
@@ -384,25 +390,25 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.click("button[type=submit]");
       await p.waitForURL(BASE + "/");
       await p.goto(BASE + "/achats/catalogue");
-      const tabs = p.locator('nav[aria-label="Module Achats"]');
-      for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Fiches"])
-        await tabs.getByRole("link", { name }).waitFor();
-      await tabs.locator("[data-module-more]").getByText("Plus").waitFor(); // UX-02 : « Plus » ouvre le menu
+      // Une seule barre au téléphone (audit UX du 19/12/2026, B1) : Accueil + modules + « Plus », l'onglet Achats allumé ;
+      // les pages du module se choisissent en haut. La barre du module Achats reste dans l'application COMMANDE.
+      const tabs = p.getByRole("navigation", { name: "Raccourcis" });
+      await tabs.getByRole("link", { name: "Achats" }).and(p.locator('[aria-current="page"]')).waitFor();
+      await tabs.locator("[data-module-more]").getByText("Plus").waitFor();
+      assert.equal(await p.locator('nav[aria-label="Module Achats"]').count(), 0);
       await shot(p, "18i-commander-telephone");
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
-      await tabs.getByRole("link", { name: "Réception" }).click();
-      await p.waitForURL(/\/achats\/receptions/);
+      await p.goto(BASE + "/achats/receptions");
       await shot(p, "18j-receptions-telephone");
-      await tabs.getByRole("link", { name: "Inventaire" }).click();
-      await p.waitForURL(/\/stocks\/inventaires/);
+      await p.goto(BASE + "/stocks/inventaires");
       await p
         .locator("[data-status-tabs]")
         .getByRole("link", { name: /Terminés/ })
         .waitFor();
+      await tabs.getByRole("link", { name: "Achats" }).and(p.locator('[aria-current="page"]')).waitFor();
       await shot(p, "18k-inventaires-telephone");
-      await tabs.getByRole("link", { name: "Fiches" }).click();
-      await p.waitForURL(/\/menus/);
+      await p.goto(BASE + "/menus");
       await p.locator("[data-recipe-cards]").waitFor();
       await shot(p, "18l-recettes-telephone");
       await tabs.getByRole("link", { name: "Achats" }).click();

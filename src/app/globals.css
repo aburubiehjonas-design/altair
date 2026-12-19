@@ -424,6 +424,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid :is(button, a.inline-flex, [role=tab]):not([data-dense] *, [data-touch-halo]) { min-width: 44px; }
   .app-grid summary:not([data-dense] *) { display: flex; align-items: center; }
   .app-grid :is(input[type=checkbox], input[type=radio]) { width: 24px; height: 24px; }
+  /* Audit UX du 19/12/2026 (lot 2, B3) : lignes des menus « ⋯ » ouverts (planning…) à 44 px au doigt. */
+  .app-grid details[open] a.block { min-height: 44px; display: flex; align-items: center; }
 }
 /* Lien texte isolé au doigt (« ← Retour », « Ouvrir le planning ») : zone de toucher de 44 px par un rembourrage vertical
    qui ne change pas la mise en page (élément en ligne). Un lien dans une phrase (p, li, td, dd, label) n'est pas touché. */

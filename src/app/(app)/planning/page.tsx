@@ -45,6 +45,7 @@ import {
   shortDate,
   span,
   staffByHour,
+  replacementCandidates,
   templateHours,
   workedMinutes,
 } from "@/lib/team/planning";
@@ -1355,6 +1356,27 @@ export default async function PlanningPage({
     );
   }
 
+  /** B2 (audit UX 19/12) : qui peut remplacer ce jour-là, d'un geste vers l'ajout de son shift. */
+  function Replacements({ team }: { team: string }) {
+    const free = replacementCandidates(w.rows, allShifts, jour, team);
+    if (!free.length) return null;
+    return (
+      <span className="flex w-full flex-wrap items-center gap-1.5 text-meta text-muted" data-replacements>
+        Libres :
+        {free.map((f) => (
+          <Link
+            key={f.id}
+            href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=${f.id}&date=${jour}`}
+            scroll={false}
+            className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 font-semibold text-accent"
+          >
+            {f.name}
+          </Link>
+        ))}
+      </span>
+    );
+  }
+
   function PhoneDay() {
     const dayShifts = allShifts.filter((x) => x.date === jour);
     const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
@@ -1437,6 +1459,7 @@ export default async function PlanningPage({
                           ),
                         )}
                         {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
+                        {canManage && !mine.length && abs && <Replacements team={team} />}
                         {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
                         {canManage && (
                           <Link
@@ -1452,8 +1475,9 @@ export default async function PlanningPage({
                     );
                   })}
                   {open.map((x) => (
-                    <li key={x.id} className="flex items-center gap-2 px-3 py-2">
+                    <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                       <span className="flex-1 text-sm text-warning">À pourvoir</span>
+                      {canManage && <Replacements team={team} />}
                       {canManage ? (
                         <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>
                           {hm(x.startTime)}-{hm(x.endTime)}

@@ -214,7 +214,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {storeApp?.code !== "commande" && !planningOnly && (
         <Link
           href="/notifications"
-          className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg"
+          className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
           title="Notifications"
           aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}
         >
@@ -450,6 +450,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
           haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
           categories={storeApp ? [] : categories}
+          home={!storeApp && !limited ? "/" : null}
         />
       )}
     </div>

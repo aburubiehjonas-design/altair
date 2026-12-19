@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.626.0",
+    date: "2026-12-19",
+    title: "La même barre partout au téléphone",
+    highlights: [
+      { text: "Au téléphone, la barre du bas ne change plus d'un module à l'autre : Accueil, vos modules, Plus." },
+      {
+        text: "Planning du jour : sous une absence, ALTAIR propose les collègues libres pour la remplacer.",
+        href: "/planning",
+      },
+      { text: "Sur tablette, les relevés et le nettoyage utilisent toute la largeur de l'écran." },
+    ],
+  },
+  {
     version: "0.625.0",
     date: "2026-12-19",
     title: "Plus de page sans issue",
