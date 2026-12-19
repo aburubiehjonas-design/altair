@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.611.5",
+    date: "2026-12-19",
+    title: "Documents des salariés mieux protégés",
+    highlights: [
+      {
+        text: "Bulletins de paie, pièces d'identité, contrats et DPAE ne s'ouvrent plus que pour la direction, la RH et la comptable.",
+      },
+      { text: "La mention RQTH et le suivi médical renforcé sont masqués aux chefs, managers et contrôleurs." },
+      { text: "Un manager peut toujours ranger un contrat ou une DPAE dans le dossier, sans pouvoir le relire." },
+    ],
+  },
+  {
     version: "0.611.4",
     date: "2026-12-19",
     title: "Réponses aux avis plus sûres",
