@@ -190,6 +190,13 @@ export async function applyClubGroups(
           await tx.update(G).set(columns(before)).where(eq(G.id, ex.id));
         }
       }
+      // Première fiche reçue pour un groupe déjà connu sans fiche (fiche arrivée après le planning) : elle complète le
+      // groupe sans être présentée comme une modification du Club dans l'historique.
+      const firstSheet = sheets.get(read.externalRef);
+      if (ex && !ex.pdf && before && firstSheet) {
+        before = clubGroupSchema.parse({ ...before, ...firstSheet });
+        await tx.update(G).set(columns(before)).where(eq(G.id, ex.id));
+      }
       const g = withSheet(read, before, sheets.get(read.externalRef) ?? null);
       const plan = planGroup(before, g);
       if (plan.kind === "unchanged") {

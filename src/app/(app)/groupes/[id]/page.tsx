@@ -138,7 +138,10 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                 {g.menu}
               </p>
             ) : (
-              <p className="text-sm text-muted">Donnée manquante</p>
+              <p className="text-sm text-muted">
+                Donnée manquante
+                {!d.hasPdf && g.state !== "annulee" && " : la fiche PDF du Club n'est pas encore reçue."}
+              </p>
             )}
           </Card>
         </div>
@@ -187,6 +190,12 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
               {g.billing && (
                 <p className="mt-2 text-xs text-muted">
                   Facturation : <span className="lowercase first-letter:uppercase">{g.billing}</span>
+                </p>
+              )}
+              {!d.hasPdf && g.state !== "annulee" && (
+                <p className="mt-3 text-xs text-muted" data-group-no-pdf>
+                  Fiche PDF du Club pas encore reçue : menu, infos et TVA s&apos;afficheront dès qu&apos;elle arrive.
+                  ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes).
                 </p>
               )}
               {d.hasPdf && (

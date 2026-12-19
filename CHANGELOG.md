@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.629.1] — 19/12/2026 — Groupes du Club : fiche PDF reçue
+
+### Corrigé (signalé par Jonas le 19/12 sur un compte client : menu, infos, TVA et fiche PDF absents)
+- **Fiche PDF du Club jamais téléchargée** : ALTAIR la demandait avec l'en-tête « Accept: application/json » seul, alors que le site du Club la demande comme un fichier (en-tête d'axios « application/json, text/plain, */* », relu dans son code public le 19/12). La fiche est maintenant demandée comme un PDF ; le menu, la nationalité, les infos, le tarif par personne, la TVA 10/20 %, les divers, le mode de facturation et le lien « Voir la fiche PDF du Club » se remplissent à la lecture suivante (toutes les 15 minutes) pour les groupes déjà reçus.
+- Une fiche refusée ou illisible n'est plus ignorée en silence : son motif s'ajoute aux lignes écartées de la lecture. Une ligne où le Club indique « pas de PDF » n'est plus demandée. Fiche acceptée aussi si le Club l'envoie en base64.
+- La première fiche reçue pour un groupe déjà connu complète le groupe sans être notée « Modifié par le Club » dans l'historique.
+- Page du groupe : tant que la fiche n'est pas reçue, la page le dit (au lieu d'un simple « Donnée manquante »).
+- Aucune migration. Chaque établissement garde son propre compte du Club (rappel de Jonas). Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
+
 ## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
 
 ### Ajouté (audit UX et design du 19/12, lot 5 choisi par Jonas)
