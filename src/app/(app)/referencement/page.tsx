@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
+import { GoogleSections } from "./google-sections";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { DAYS, DAY_LABELS, GOOGLE_DESCRIPTION_MAX, SLOTS_PER_DAY } from "@/lib/google/fiche-edit";
 import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
 import { pluriel } from "@/lib/format/pluriel";
@@ -253,29 +253,32 @@ export default async function SeoPage({
                 </p>
               </div>
             )}
+            {manage && gf && <GoogleSections fiche={gf} establishmentId={est.id} />}
             {manage ? (
               <ActionForm
                 action={saveSeoAction}
-                hidden={{ establishmentId: est.id, ...(gf ? { google: "1" } : {}) }}
-                submit={gf ? "Enregistrer et mettre à jour Google" : "Enregistrer la fiche"}
+                hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
+                submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
               >
-                <div>
-                  <Label htmlFor="s-desc">Description</Label>
-                  <textarea
-                    id="s-desc"
-                    name="description"
-                    maxLength={gf ? Math.min(DESCRIPTION_MAX, GOOGLE_DESCRIPTION_MAX) : DESCRIPTION_MAX}
-                    defaultValue={gf ? gf.description : (p?.description ?? g.suggestions.description ?? "")}
-                    className={`${area} min-h-32`}
-                  />
-                  {!gf && g.suggestions.description && (
-                    <p className="mt-1 text-xs text-warning">
-                      Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant
-                      d&apos;enregistrer.
-                    </p>
-                  )}
-                </div>
+                {!gf && (
+                  <div>
+                    <Label htmlFor="s-desc">Description</Label>
+                    <textarea
+                      id="s-desc"
+                      name="description"
+                      maxLength={DESCRIPTION_MAX}
+                      defaultValue={p?.description ?? g.suggestions.description ?? ""}
+                      className={`${area} min-h-32`}
+                    />
+                    {g.suggestions.description && (
+                      <p className="mt-1 text-xs text-warning">
+                        Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant
+                        d&apos;enregistrer.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label>
@@ -297,24 +300,28 @@ export default async function SeoPage({
                       ))}
                     </Select>
                   </div>
-                  <div>
-                    <Label htmlFor="s-phone">Téléphone public</Label>
-                    <Input id="s-phone" name="phone" type="tel" defaultValue={gf ? gf.phone : formatPhone(p?.phone)} />
-                  </div>
+                  {!gf && (
+                    <div>
+                      <Label htmlFor="s-phone">Téléphone public</Label>
+                      <Input id="s-phone" name="phone" type="tel" defaultValue={formatPhone(p?.phone)} />
+                    </div>
+                  )}
                   <div>
                     <Label htmlFor="s-email">E-mail public</Label>
                     <Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} />
                   </div>
-                  <div>
-                    <Label htmlFor="s-web">Site internet</Label>
-                    <Input
-                      id="s-web"
-                      name="website"
-                      type="url"
-                      defaultValue={gf ? gf.website : (p?.website ?? "")}
-                      placeholder="https://"
-                    />
-                  </div>
+                  {!gf && (
+                    <div>
+                      <Label htmlFor="s-web">Site internet</Label>
+                      <Input
+                        id="s-web"
+                        name="website"
+                        type="url"
+                        defaultValue={p?.website ?? ""}
+                        placeholder="https://"
+                      />
+                    </div>
+                  )}
                   <div>
                     <Label htmlFor="s-menu">Lien de la carte</Label>
                     <Input
@@ -338,49 +345,6 @@ export default async function SeoPage({
                     </div>
                   ))}
                 </div>
-                {gf && (
-                  <fieldset className="rounded-xl border border-border p-3" data-google-hours>
-                    <legend className="px-1 text-sm font-medium">Horaires sur Google</legend>
-                    <p className="mb-2 text-xs text-muted">
-                      Deux plages par jour (midi et soir). Laissez vide un jour de fermeture. Une fermeture après minuit
-                      finit le lendemain.
-                    </p>
-                    <div className="space-y-2">
-                      {DAYS.map((d) => (
-                        <div key={d} className="grid grid-cols-[84px_1fr] items-center gap-2 text-sm" data-day={d}>
-                          <span>{DAY_LABELS[d]}</span>
-                          <div className="flex flex-wrap gap-2">
-                            {Array.from({ length: Math.max(SLOTS_PER_DAY, gf.hours[d].length) }, (_, n) => (
-                              <span key={n} className="inline-flex items-center gap-1">
-                                <Input
-                                  aria-label={`${DAY_LABELS[d]}, plage ${n + 1}, ouverture`}
-                                  name={`h_${d}_${n}_o`}
-                                  type="time"
-                                  defaultValue={gf.hours[d][n]?.open ?? ""}
-                                  className="w-28"
-                                />
-                                <span aria-hidden>–</span>
-                                <Input
-                                  aria-label={`${DAY_LABELS[d]}, plage ${n + 1}, fermeture`}
-                                  name={`h_${d}_${n}_c`}
-                                  type="time"
-                                  defaultValue={gf.hours[d][n]?.close ?? ""}
-                                  className="w-28"
-                                />
-                              </span>
-                            ))}
-                            {gf.hours[d].length === 0 && <span className="self-center text-xs text-muted">Fermé</span>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    {!gf.hasHours && (
-                      <p className="mt-2 text-xs text-warning">
-                        Aucun horaire sur votre fiche Google : ajoutez-les ici.
-                      </p>
-                    )}
-                  </fieldset>
-                )}
                 <div>
                   <Label htmlFor="s-kw">Mots-clés visés</Label>
                   <textarea

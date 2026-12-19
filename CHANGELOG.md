@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.624.1] — 19/12/2026 — Ma fiche Google : une partie à la fois
+
+### Corrigé (demande de Jonas du 19/12)
+- **Ma fiche Google partie par partie** (`/referencement`) : description, téléphone, site web et horaires ont chacun leur formulaire et leur bouton « Enregistrer … sur Google ». Seule la partie enregistrée part chez Google (masque de mise à jour limité à ce champ, `saveGoogleSectionAction`) ; une partie inchangée n'envoie rien. Avant, un seul bouton renvoyait description, téléphone, site et horaires ensemble.
+- Le formulaire ALTAIR (mots-clés, quartier, liens…) n'envoie plus rien à Google et ne réécrit plus description, téléphone ni site quand une fiche Google est reliée (`saveSeoProfile` avec champs gardés, `saveSeoProfileField`).
+- Test `tests/integration/fiche-google-parties.test.ts` (Google simulé : description seule, horaires puis téléphone séparés, formulaire ALTAIR sans envoi, lecteur refusé). Pas de migration. Non essayé sur la vraie fiche.
+
 ## [0.624.0] — 19/12/2026 — Architecture, lot 4 : données
 
 ### Corrigé (audit d'architecture du 19/12, lot 4, migration 0270)
