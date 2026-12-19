@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.584.0",
+    date: "2026-12-18",
+    title: "Fidélité complète",
+    highlights: [
+      {
+        text: "La carte de fidélité dans Apple Wallet se met à jour toute seule à chaque tampon.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "« Scanner une carte » : l'appareil photo de votre téléphone ou de votre tablette ouvre la carte du client, prête à tamponner.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "WhatsApp : la liste de vos clients d'accord et leurs contacts à importer, pour les joindre depuis WhatsApp Business.",
+        href: "/whatsapp",
+      },
+    ],
+  },
+  {
     version: "0.583.0",
     date: "2026-12-18",
     title: "Marketing plus rapide",

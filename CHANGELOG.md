@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.584.0] — 18/12/2026 — Audit Marketing, lot 4 : fidélité complète
+
+### Corrigé (audit Marketing du 18/12, lot 4)
+- **MK-08 — Apple Wallet à jour** : la carte Apple Wallet se met à jour toute seule à chaque tampon ou récompense. Service web Apple (`/api/wallet/apple/ws/v1/…` : inscription et désinscription du téléphone, cartes changées, carte à jour, journal) avec un jeton par carte, puis notification APNs (HTTP/2, certificat de la carte, contenu vide) ; les téléphones refusés par Apple sont oubliés. Une carte ajoutée avant la v0.584 se met à jour après un nouvel ajout depuis sa page.
+- **MK-09 — Scanner une carte** : bouton « Scanner une carte » dans Clients › Fidélité (appareil photo du téléphone ou de la tablette, dans ALTAIR ou l'application MARKETING) qui ouvre la carte du client, prête à tamponner ; `/carte` fait partie de l'application MARKETING.
+- **MK-14 — WhatsApp** : liste des clients d'accord (un par numéro) et fichier de contacts `.vcf` à importer dans le téléphone du restaurant, pour que la liste de diffusion WhatsApp Business les atteigne ; téléchargement journalisé, réservé aux personnes qui voient les clients.
+- Migration 0261_wallet_apple_mises_a_jour (`loyalty_wallet_registrations`, `loyalty_cards.pass_updated_at`, `apple_auth_token`). K-615, ADR-327.
+
 ## [0.583.0] — 18/12/2026 — Audit Marketing, lot 3 : rapide et léger
 
 ### Corrigé (audit Marketing du 18/12, lot 3)
