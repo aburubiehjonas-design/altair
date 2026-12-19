@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.610.2)** : mise en ligne plus rapide (~8 min au lieu de ~18-23) : tests non refaits sur main quand le code est identique à la branche déjà testée, images construites en parallèle ; mêmes contrôles de sécurité.
+
 **19/12/2026 (v0.609)** : Achats, plus de brouillon fantôme sur l'accueil (bons vides non comptés, « Finir la commande » dans À faire maintenant).
 
 **19/12/2026 (v0.607)** : sécurité lot 3 : newsletters seulement depuis la boîte du restaurant (test), clés rangées. Les 3 lots de l'audit sécurité du 18/12 sont faits.

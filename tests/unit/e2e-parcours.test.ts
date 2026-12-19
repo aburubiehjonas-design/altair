@@ -31,13 +31,31 @@ describe("parcours e2e par module", () => {
 
   it("relance ciblée : par nom ou préfixe, dépendances ajoutées, ordre conservé", () => {
     expect(selectModules(modules, undefined)).toEqual(modules);
-    expect(selectModules(modules, "06")).toEqual(["06-haccp"]);
-    expect(selectModules(modules, "haccp,01")).toEqual(["01-acces", "06-haccp"]);
+    expect(selectModules(modules, "06")).toEqual(["04-equipe-planning", "06-haccp"]);
+    expect(selectModules(modules, "haccp,01")).toEqual(["01-acces", "04-equipe-planning", "06-haccp"]);
     expect(selectModules(modules, "05-inscription-appareils")).toEqual([
       "03-achats-stocks",
       "05-inscription-appareils",
     ]);
     expect(selectModules(modules, "13")).toEqual(["04-equipe-planning", "13-service-rh-mobile"]);
     expect(selectModules(modules, "inconnu")).toEqual([]);
+  });
+
+  it("morceaux de la CI (E2E_SKIP) : chaque module dans un morceau, dépendances gardées ensemble", () => {
+    const parts = [
+      selectModules(modules, "01-acces,03-achats-stocks,05-inscription-appareils,12-studio-conformite"),
+      selectModules(modules, "01-acces,04-equipe-planning,06-haccp,13-service-rh-mobile"),
+      selectModules(
+        modules,
+        undefined,
+        "03-achats-stocks,05-inscription-appareils,12-studio-conformite,04-equipe-planning,06-haccp,13-service-rh-mobile",
+      ),
+    ];
+    expect(new Set(parts.flat())).toEqual(new Set(modules));
+    expect(parts[2]).not.toContain("03-achats-stocks");
+    expect(selectModules(modules, undefined, "04-equipe-planning,06,13")).not.toContain("04-equipe-planning");
+    // Un module gardé remet ce dont il a besoin, même retiré.
+    expect(selectModules(modules, undefined, "04-equipe-planning,13")).toContain("04-equipe-planning");
+    expect(selectModules(modules, "13", "04")).toEqual(["04-equipe-planning", "13-service-rh-mobile"]);
   });
 });
