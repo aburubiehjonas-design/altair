@@ -26,7 +26,6 @@ import {
   platformPurchasingRole,
   setCatalogItemHidden,
   setCatalogItemsFamily,
-  setCatalogManager,
   fillCatalogVat,
   updateCatalogItem,
 } from "@/lib/services/platform/platform-catalog";
@@ -129,19 +128,6 @@ export async function importCatalogAction(_p: FormState, f: FormData): Promise<F
     return fail(e);
   }
 }
-export async function setCatalogManagerAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await manager();
-  const on = f.get("on") === "1";
-  try {
-    await setCatalogManager(a.userId, String(f.get("email") ?? ""), on, a.meta);
-    return done(
-      on ? "Responsable des achats ajouté : il gère la base Achats, rien d'autre." : "Accès à la base Achats retiré.",
-    );
-  } catch (e) {
-    return fail(e);
-  }
-}
-
 /* ───────────── Fournisseurs et prix (v0.227) ───────────── */
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");

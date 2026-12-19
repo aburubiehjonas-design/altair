@@ -9,7 +9,6 @@ import {
   listCatalog,
   platformPurchasingRole,
   setCatalogItemHidden,
-  setCatalogManager,
   updateCatalogItem,
 } from "@/lib/services/platform/platform-catalog";
 import { formStamp, registerRestaurant } from "@/lib/services/account/signup";
@@ -67,20 +66,13 @@ describe("base Achats commune (v0.226)", () => {
     await expect(createCatalogItem(R1.userId, { name: "Tomate", unit: "kg" })).rejects.toBeInstanceOf(
       PlatformAccessError,
     );
-    await expect(setCatalogManager(R1.userId, "x@y.fr", true)).rejects.toBeInstanceOf(PlatformAccessError);
-    const email = (
-      await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, BUYER.userId))
-    )[0]!.e;
-    await setCatalogManager(ADMIN.userId, email, true);
-    expect(await platformPurchasingRole(BUYER.userId)).toBe("purchasing");
-    await expect(setCatalogManager(BUYER.userId, email, false)).rejects.toBeInstanceOf(PlatformAccessError);
-    await expect(setCatalogManager(ADMIN.userId, "personne@nulle.part", true)).rejects.toBeInstanceOf(
-      PlatformActionError,
-    );
+    // Responsable des achats de la plateforme retiré (v0.603, AA-09) : seul le super-administrateur gère la base.
+    expect(await platformPurchasingRole(BUYER.userId)).toBeNull();
+    expect(await platformPurchasingRole(ADMIN.userId)).toBe("admin");
   });
 
   it("un ajout arrive chez chaque abonné Achats ; une modification seulement chez ceux qui n'ont pas changé le produit", async () => {
-    const { item, restaurants } = await createCatalogItem(BUYER.userId, {
+    const { item, restaurants } = await createCatalogItem(ADMIN.userId, {
       name: "Tomate grappe",
       unit: "kg",
       family: "Fruits et légumes",

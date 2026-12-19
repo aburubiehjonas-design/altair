@@ -164,6 +164,14 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                     <p className="text-sm text-muted">
                       Plus personne ne pourra s&apos;y connecter. Rien n&apos;est supprimé.
                     </p>
+                    <label htmlFor="pf-suspend-reason" className="mb-1 block text-xs font-medium text-muted">
+                      Motif (facultatif, écrit au journal et dans l&apos;e-mail)
+                    </label>
+                    <Input id="pf-suspend-reason" name="reason" maxLength={300} className="h-9 w-full text-sm" />
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="notify" value="1" defaultChecked className="h-4 w-4" />
+                      Prévenir le propriétaire par e-mail
+                    </label>
                     <AdminCodeField id="pf-suspend-code" />
                   </ActionForm>
                 </div>
