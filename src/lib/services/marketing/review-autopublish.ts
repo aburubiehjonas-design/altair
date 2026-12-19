@@ -410,7 +410,16 @@ export async function scheduleAutoReplies(
     if (!ins) continue;
     if (blocked) {
       out.blocked++;
-      await alertBlocked(tx, ctx.organizationId, establishmentId, d.establishmentName, r.id, r.rating, d.blocked, d.hold);
+      await alertBlocked(
+        tx,
+        ctx.organizationId,
+        establishmentId,
+        d.establishmentName,
+        r.id,
+        r.rating,
+        d.blocked,
+        d.hold,
+      );
     } else out.scheduled++;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

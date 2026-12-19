@@ -44,7 +44,8 @@ export function citedRatings(text: string | null | undefined): number[] {
   if (!text) return [];
   const t = norm(text);
   const out = new Set<number>();
-  const re = /(?:^|[^a-z0-9])([1-5]|un|une|one|deux|two|trois|three|quatre|four|cinq|five)\s*(?:-\s*)?(?:etoiles?|stars?|★|\/\s*5)(?![a-z])/g;
+  const re =
+    /(?:^|[^a-z0-9])([1-5]|un|une|one|deux|two|trois|three|quatre|four|cinq|five)\s*(?:-\s*)?(?:etoiles?|stars?|★|\/\s*5)(?![a-z])/g;
   for (const m of t.matchAll(re)) {
     const v = /^\d$/.test(m[1]!) ? Number(m[1]) : NUM[m[1]!];
     if (v) out.add(v);
@@ -153,7 +154,9 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
 
 export function sensitiveTopics(reviewText: string | null | undefined): { code: string; label: string }[] {
   if (!reviewText) return [];
-  const t = ` ${norm(reviewText).replace(/[^a-z0-9'/ -]+/g, " ").replace(/\s+/g, " ")} `;
+  const t = ` ${norm(reviewText)
+    .replace(/[^a-z0-9'/ -]+/g, " ")
+    .replace(/\s+/g, " ")} `;
   return SENSITIVE_TOPICS.filter((s) => s.words.some((w) => t.includes(` ${w}`))).map(({ code, label }) => ({
     code,
     label,
@@ -218,10 +221,14 @@ export function checkAutoReply(
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
   if (wrongRatings.length)
-    hold.push(`la réponse parle de ${wrongRatings[0]} étoile${wrongRatings[0]! > 1 ? "s" : ""} sur un avis ${review.rating} ★`);
+    hold.push(
+      `la réponse parle de ${wrongRatings[0]} étoile${wrongRatings[0]! > 1 ? "s" : ""} sur un avis ${review.rating} ★`,
+    );
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
   if (language && language !== replyLanguage)
-    hold.push(`avis en ${language === "en" ? "anglais" : "français"}, réponse en ${replyLanguage === "en" ? "anglais" : "français"}`);
+    hold.push(
+      `avis en ${language === "en" ? "anglais" : "français"}, réponse en ${replyLanguage === "en" ? "anglais" : "français"}`,
+    );
   return { hold, markers, wrongRatings, topics, language };
 }
 
@@ -232,9 +239,7 @@ export function checkAutoReply(
 export function repairMarkers(text: string, firstName: string | null): string | null {
   if (!hasLeftoverMarker(text)) return null;
   const out = text
-    .replace(MARKER_RE, (m) =>
-      /pr[eé]nom|name|nom|client|first/i.test(m) && firstName ? firstName : "",
-    )
+    .replace(MARKER_RE, (m) => (/pr[eé]nom|name|nom|client|first/i.test(m) && firstName ? firstName : ""))
     .replace(/[ \t]+([,.])/g, "$1")
     .replace(/,(?=[,.])/g, "")
     .replace(/[ \t]{2,}/g, " ")

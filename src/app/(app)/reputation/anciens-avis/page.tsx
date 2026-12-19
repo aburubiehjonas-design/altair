@@ -84,9 +84,7 @@ export default async function OldReviewsPreviewPage({
             </ul>
           </Card>
           {p.examined > SHOWN && (
-            <p className="mt-3 text-sm text-muted">
-              {SHOWN} premiers affichés (les avis à relire d&apos;abord).
-            </p>
+            <p className="mt-3 text-sm text-muted">{SHOWN} premiers affichés (les avis à relire d&apos;abord).</p>
           )}
         </>
       )}

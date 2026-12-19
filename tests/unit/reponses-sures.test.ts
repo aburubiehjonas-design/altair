@@ -19,9 +19,9 @@ describe("réponses sûres", () => {
 
   it("refuse un modèle avec @[Prénom] ou une autre note que la sienne", () => {
     expect(() => checkTemplate("Bonjour @[Prénom], merci", 5)).toThrow(ReputationPolicyError);
-    expect(() =>
-      checkTemplate("Merci de nous attribuer 3 étoiles, une expérience digne de 5 étoiles.", 2),
-    ).toThrow(/3 étoiles/);
+    expect(() => checkTemplate("Merci de nous attribuer 3 étoiles, une expérience digne de 5 étoiles.", 2)).toThrow(
+      /3 étoiles/,
+    );
     expect(checkTemplate("Merci {prenom} pour ces 5 étoiles !", 5)).toContain("5 étoiles");
     expect(citedRatings("cinq étoiles, 4/5 et 3★")).toEqual([3, 4, 5]);
   });
@@ -32,11 +32,18 @@ describe("réponses sûres", () => {
     expect(c.language).toBe("en");
     expect(c.topics).toContain("facturation");
     expect(c.hold.length).toBeGreaterThanOrEqual(2);
-    expect(checkAutoReply({ rating: 5, text: "Excellent repas, service parfait et très bon accueil." }, "Merci !", "fr").hold).toEqual([]);
+    expect(
+      checkAutoReply({ rating: 5, text: "Excellent repas, service parfait et très bon accueil." }, "Merci !", "fr")
+        .hold,
+    ).toEqual([]);
     // Un avis positif qui parle d'allergie bien gérée n'est pas retenu.
-    expect(checkAutoReply({ rating: 5, text: "Très bon, mon allergie a été bien prise en compte." }, "Merci !", "fr").topics).toEqual([]);
+    expect(
+      checkAutoReply({ rating: 5, text: "Très bon, mon allergie a été bien prise en compte." }, "Merci !", "fr").topics,
+    ).toEqual([]);
     expect(sensitiveTopics("J'ai été malade toute la nuit, intoxication")).toHaveLength(1);
-    expect(reviewLanguage("(Translated by Google) Super (Original) The service was great and the food was amazing")).toBe("en");
+    expect(
+      reviewLanguage("(Translated by Google) Super (Original) The service was great and the food was amazing"),
+    ).toBe("en");
   });
 
   it("répare une réponse publiée avec @[Prénom]", () => {

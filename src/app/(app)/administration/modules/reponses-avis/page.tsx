@@ -208,8 +208,7 @@ export default async function ReplyRulesPage({
             ))}
           </ul>
           <p className="mt-3 text-sm">
-            Publiée toute seule :{" "}
-            {autoOn ? `${LEVEL_KEYS.filter(levelOn).join(", ")} ★` : "aucune note"}
+            Publiée toute seule : {autoOn ? `${LEVEL_KEYS.filter(levelOn).join(", ")} ★` : "aucune note"}
           </p>
         </Card>
       )}

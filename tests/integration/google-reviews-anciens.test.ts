@@ -297,7 +297,8 @@ describe("répondre à tous les anciens avis", () => {
     await syncGoogleReviews(A.ctx, est1, t, db, fake);
     const p = await oldReviewsPreview(A.ctx, est1);
     expect(p).toMatchObject({ total: 4, ready: 1, held: 3 });
-    const why = (ext: string) => p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
+    const why = (ext: string) =>
+      p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
     expect(why(en)).toMatch(/anglais/);
     expect(why(bill)).toMatch(/facturation/);
     expect(why(two)).toMatch(/1 ou 2 ★/);
@@ -307,10 +308,12 @@ describe("répondre à tous les anciens avis", () => {
   });
 
   it("v0.610.2 : modèle avec @[Prénom] ou une autre note refusé ; réponses publiées avec @[Prénom] corrigées sur Google", async () => {
-    await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "5": "Bonjour @[Prénom], merci !" })).rejects.toThrow(/@\[Prénom\]/);
-    await expect(
-      saveReplyTexts(A.ctx, est1, { ...TEXTS, "2": "Merci de nous attribuer 3 étoiles." }),
-    ).rejects.toThrow(/3 étoiles/);
+    await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "5": "Bonjour @[Prénom], merci !" })).rejects.toThrow(
+      /@\[Prénom\]/,
+    );
+    await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "2": "Merci de nous attribuer 3 étoiles." })).rejects.toThrow(
+      /3 étoiles/,
+    );
     // Réponse publiée avant la v0.610.2 avec le marqueur, lue sur Google.
     const bad = add(5, new Date("2026-06-01T10:00:00Z"), "Inès Roy", "Bonjour @[Prénom], merci pour votre visite !");
     store.find((r) => r.reviewId === bad)!.updateTime = "2026-12-12T10:50:00Z";
