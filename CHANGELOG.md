@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.610.3] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
+
+### Corrigé (audit RH approfondi du 19/12, RHA-P0-1, correctif urgent hors lots)
+- **Documents sensibles lisibles par chef, manager et contrôleur** : `FILE_SENSITIVITY` (`src/lib/team/file-rules.ts`) passe bulletin, identité, contrat, DPAE (préparée et accusé) et fin de contrat de « confidentiel » à « restreint » : lecture, liste et doublons réservés à `team.sensitive` (direction, RH, comptable). Le relevé d'heures reste confidentiel.
+- **Dépôt sans relecture** : un manager (`team.manage`) range toujours un contrat, une DPAE ou une pièce dans le dossier (`uploadEmployeeFileDetailed`), sans pouvoir la relire ; seule la catégorie santé reste refusée au dépôt.
+- **RQTH et suivi médical renforcé** : masqués (`false`) pour les rôles sans `team.sensitive` dans `getEmployee` et les listes (`hideHrSensitive`), non réécrits par leurs formulaires (`withoutHrSensitive`), cases et lignes cachées sur la fiche.
+- **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
+- Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
+- Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
 ## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
 
 ### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)

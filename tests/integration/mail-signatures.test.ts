@@ -304,7 +304,9 @@ describe("Signature électronique", () => {
     );
     const mine = await signatureDocument({ token }, META);
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
-    // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = confidentiel), comme par /fichiers/[id].
+    // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = restreint depuis v0.610.3), comme par /fichiers/[id].
+    // v0.610.3 : un manager (sans team.sensitive) n'ouvre pas le contrat signé.
+    await expect(signaturePdfForManager({ ...A.ctx, role: "manager" }, reqId)).rejects.toThrow();
     const pdf = await signaturePdfForManager(A.ctx, reqId, { ip: "203.0.113.4" });
     expect(Buffer.from(pdf.bytes).equals(openFileData(row!.signedPdf!))).toBe(true);
     const [dl] = await db
@@ -313,7 +315,7 @@ describe("Signature électronique", () => {
       .where(and(eq(schema.fileDownloads.source, "signature_request"), eq(schema.fileDownloads.entityId, reqId)));
     expect(dl).toMatchObject({
       userId: A.userId,
-      sensitivity: "confidentiel",
+      sensitivity: "restreint",
       sha256: row!.signedSha256,
       ip: "203.0.113.4",
     });

@@ -10,9 +10,9 @@ import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { fileSensitivity, signatureFileCategory } from "@/lib/team/file-rules";
+import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import {
@@ -441,7 +441,7 @@ export { signatureFileCategory };
 
 /**
  * PDF pour la direction : le document signé s'il existe, sinon le document envoyé. Mêmes octets que le fichier salarié
- * (catégorie « contrat » pour un contrat ou un avenant, « confidentiel ») : le téléchargement est inscrit dans file_downloads
+ * (catégorie « contrat » pour un contrat ou un avenant, « restreint » depuis v0.610.3) : le téléchargement est inscrit dans file_downloads
  * comme par /fichiers/[id], avant de rendre les octets.
  */
 export async function signaturePdfForManager(
@@ -452,6 +452,8 @@ export async function signaturePdfForManager(
 ) {
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
+  // Audit RH v0.610.3 : un contrat, un avenant ou un solde de tout compte (restreint) ne s'ouvre qu'avec team.sensitive.
+  if (!managerCanReadFile(ctx, signatureFileCategory(r.kind))) throw new PermissionDeniedError("team.sensitive");
   const signed = r.status === "signe" && r.signedPdf;
   const bytes = openFileData(signed ? r.signedPdf! : r.documentPdf);
   const fileName = signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName;

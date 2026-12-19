@@ -471,7 +471,8 @@ export async function rhInspectionDossier(
         )
         .orderBy(asc(F.createdAt))
     : [];
-  const files = fileRows.filter((f) => f.category !== "identite" || permitIds.includes(f.employeeId));
+  // Audit RH v0.610 (RHA-P0-1) : contrats, DPAE et pièces d'identité sont réservés aux rôles qui voient les données sensibles.
+  const files = sensitive ? fileRows.filter((f) => f.category !== "identite" || permitIds.includes(f.employeeId)) : [];
   if (files.reduce((a, f) => a + f.size, 0) > MAX_PACK_BYTES)
     throw new RhInspectionError("Dossier trop volumineux : choisissez une période plus courte.");
   const nameOf = new Map(c.rows.map((r) => [r.id, r.name]));
