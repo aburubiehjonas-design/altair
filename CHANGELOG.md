@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
+
+### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)
+- Tablette ou téléphone HACCP appairé : tant que personne n'est choisi, la page affiche « Qui êtes-vous ? » (`HaccpWhoGate`, src/app/tablette/haccp-who-bar.tsx) : un appui sur son prénom, sans code, personnes prévues au planning du jour d'abord. Les relevés sont ensuite signés à son nom (compte technique « Prénom N. · Tablette », A-08). Le bouton « Personne » devient « Changer ».
+- Garde serveur : `requirePage` refuse une action serveur d'enregistrement (droit autre que `.view`) sur une tablette HACCP sans prénom et renvoie à la page (`needsTabletPerson`, src/lib/auth/session.ts). Les envois hors ligne passent toujours (`{ horsLigne: true }`), pour ne jamais perdre un relevé fait sans réseau. Sans salarié dans l'établissement, rien n'est demandé.
+- e2e 05 : la tablette HACCP montre « Qui êtes-vous ? » avant l'accueil.
+- Aucune migration. Suivi : K-637 mis à jour, ADR-343.
+
 ## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
 
 ### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)

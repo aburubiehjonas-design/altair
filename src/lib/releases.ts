@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.618.2",
+    date: "2026-12-19",
+    title: "Tablette HACCP : chacun signe ses relevés",
+    highlights: [
+      {
+        text: "Sur la tablette HACCP, touchez votre prénom (sans code) : vos relevés sont signés à votre nom.",
+        href: "/haccp",
+      },
+      { text: "« Changer » en haut de l'écran pour passer la main à un collègue." },
+    ],
+  },
+  {
     version: "0.618.0",
     date: "2026-12-19",
     title: "Sécurité : assistance tracée",

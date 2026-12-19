@@ -26,7 +26,7 @@ import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
-import { HaccpWhoBar } from "../tablette/haccp-who-bar";
+import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
@@ -69,7 +69,11 @@ const initials = (name: string) =>
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
-  if (s.tablet)
+  if (s.tablet) {
+    const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
+    const back = await requestPath();
+    // HX-10 (v0.618.2) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
+    const needPerson = people.length > 0 && !s.tablet.operator?.employeeId;
     return (
       <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
         {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
@@ -94,12 +98,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             }
           />
         </header>
-        {s.tablet.device.mode === "haccp" && (
-          <HaccpWhoBar
-            people={await haccpPeople(s.tablet, todayParis())}
-            current={s.tablet.operator?.employeeId ?? null}
-            back={await requestPath()}
-          />
+        {people.length > 0 && !needPerson && (
+          <HaccpWhoBar people={people} current={s.tablet.operator?.employeeId ?? null} back={back} />
         )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
@@ -109,7 +109,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <NavProgress />
           </Suspense>
           <StoreAppFiles />
-          {children}
+          {needPerson ? <HaccpWhoGate people={people} back={back} /> : children}
         </main>
         {s.tablet.device.mode === "achats" ? (
           <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} />
@@ -118,6 +118,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
       </div>
     );
+  }
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
   const [notes, seen, drafts, me, layout] = await Promise.all([
