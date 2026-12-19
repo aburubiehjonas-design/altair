@@ -102,6 +102,28 @@ describe("compte du Club", () => {
     expect(s).toMatchObject({ created: 0, updated: 0, cancelled: 0, unchanged: 2 });
   });
 
+  it("un groupe sans fiche dit pourquoi : motif de la dernière lecture, heure de lecture", async () => {
+    const { CLUB_PDF_ABSENT } = await import("@/lib/integrations/club-groupes");
+    const absent: ClubReader = {
+      read: async () => ({ ...structuredClone(page), pdfMissing: { "EX-2": CLUB_PDF_ABSENT } }),
+    };
+    await syncClub(A.ctx, est, new Date("2026-12-15T10:21:00Z"), db, absent);
+    const G = schema.groupBookings;
+    const [r2] = await db.select({ id: G.id }).from(G).where(eq(G.externalRef, "EX-2"));
+    const d = await getGroupBooking(A.ctx, r2!.id);
+    expect(d.hasPdf).toBe(false);
+    expect(d.clubRead).toMatchObject({ reading: true, pdfReason: CLUB_PDF_ABSENT, lastError: null });
+    expect(d.clubRead!.lastSyncAt).toEqual(new Date("2026-12-15T10:21:00Z"));
+    const [r1] = await db.select({ id: G.id }).from(G).where(eq(G.externalRef, "EX-1"));
+    expect((await getGroupBooking(A.ctx, r1!.id)).clubRead).toBeNull();
+    // L'identifiant de connexion reste dans la configuration publique, à côté des motifs.
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.provider, "club_groupes"));
+    expect((c!.publicConfig as { connectedBy?: string }).connectedBy).toBe(A.ctx.userId);
+  });
+
   it("une fiche validée sur le site du Club n'est plus comptée « à valider », sans historique", async () => {
     expect((await listGroupBookings(A.ctx, est, "2026-12-15")).stats.toValidate).toBe(1);
     page.groups[0] = { ...g1, toValidate: false };
