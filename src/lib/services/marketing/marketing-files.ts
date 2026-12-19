@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { imageLooksWhole } from "@/lib/social/rules";
+import { makeThumbnail } from "@/lib/files/thumb";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { MAX_FILE_BYTES, frSize, isFileKind, titleFromFileName, type FileKind } from "@/lib/fichiers/rules";
@@ -78,17 +78,7 @@ export const THUMB_WIDTH = 480;
 
 /** Miniature WebP d'une image (480 px de large au plus) ; null pour un PDF ou une image illisible. */
 export async function makeThumb(data: Uint8Array, mime: string): Promise<Buffer | null> {
-  if (!mime.startsWith("image/") || !imageLooksWhole(data)) return null;
-  try {
-    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImage(Buffer.from(data));
-    const k = Math.min(1, THUMB_WIDTH / img.width);
-    const c = createCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return Buffer.from(await c.encode("webp", 75));
-  } catch {
-    return null;
-  }
+  return makeThumbnail(data, mime, THUMB_WIDTH);
 }
 
 /** Range un fichier déposé (PDF, JPEG, PNG ou WebP, 25 Mo au plus). Rend son identifiant. */

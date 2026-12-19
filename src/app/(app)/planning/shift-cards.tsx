@@ -71,10 +71,10 @@ export function shiftHelpers({
           title,
           meals: x.meals,
         }}
-        className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight", col.cls)}
+        className={cn("pl-card", col.cls)}
       >
-        <span className="flex items-center justify-between gap-1">
-          <span className="truncate font-semibold">
+        <span className="pl-card-head">
+          <span className="pl-card-name">
             {x.tag ?? "Shift"}
             {x.meals > 0 && !x.noShow && (
               <span
@@ -98,7 +98,7 @@ export function shiftHelpers({
               <ValidatedMark />
             ))}
         </span>
-        <span className="num block">
+        <span className="num pl-card-time">
           {hm(x.startTime)} - {hm(x.endTime)}
           {x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}
         </span>

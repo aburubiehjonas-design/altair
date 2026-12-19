@@ -60,7 +60,7 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                 hasAbsence: false,
               }}
               disabled={!canManage}
-              className={cn("border-l border-border/60 px-1", open.length ? "py-1" : "py-0")}
+              className={cn("pl-cell", open.length ? "py-1" : "py-0")}
             >
               {open.filter((x) => x.date === d).map(card)}
             </GridCell>
@@ -213,7 +213,7 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                     hasAbsence: abs.length > 0,
                   }}
                   disabled={!canManage || noContract}
-                  className={cn("border-l border-border/60 px-1 py-1", noContract && "bg-surface-2/40")}
+                  className={cn("pl-cell py-1", noContract && "bg-surface-2/40")}
                 >
                   {abs.map((a) => {
                     // Bande d'absence : les jours consécutifs du même type se lisent comme une seule bande (« Congé payé (5 jours) ») et se déplacent ensemble.

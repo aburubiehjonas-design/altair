@@ -250,23 +250,37 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
       isDemo,
     });
   const asOf = period.to < today ? period.to : today;
-  const [purchases, losses] = await Promise.all([
+  // Audit performance PERF-07 (v0.642) : écarts fournisseurs et avoirs lus une fois pour tous les établissements,
+  // résultats et écarts de stock de chaque établissement lus en parallèle (771 requêtes en série auparavant).
+  const [purchases, losses, allGaps, allCredits, perEst] = await Promise.all([
     purchasesByEstablishment(ctx, ids, period, isDemo, dbx),
     canStock ? lossesByEstablishment(ctx, ids, period, isDemo, dbx) : Promise.resolve(new Map<string, Figure>()),
+    supplierGaps(ctx, ids, asOf, dbx, COMPARISON_GAP_DAYS),
+    listCreditRequests(ctx, ids, { status: "ouvertes" }, dbx),
+    Promise.all(
+      ests.map(async (e) => {
+        const [op, gap] = await Promise.all([
+          canFinance ? getOperatingResult(ctx, [e.id], period, dbx) : null,
+          canStock ? lastStockGap(ctx, e.id, asOf, isDemo, dbx) : null,
+        ]);
+        return { op, gap };
+      }),
+    ),
   ]);
   const rows: ComparisonRow[] = [];
-  for (const e of ests) {
-    const op = canFinance ? await getOperatingResult(ctx, [e.id], period, dbx) : null;
+  for (const [i, e] of ests.entries()) {
+    const op = perEst[i]!.op;
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
     const foodCost = op
       ? { ...op.foodCostRatio, key: "compare.food_cost", label: "Ratio matière (coût nourriture)" }
       : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
-    const gap = canStock
-      ? await lastStockGap(ctx, e.id, asOf, isDemo, dbx)
-      : { figure: noRight("compare.stock_gap", "Écart de stock inexpliqué", "EUR", "Stocks"), period: null };
-    const sg = await supplierGaps(ctx, [e.id], asOf, dbx, COMPARISON_GAP_DAYS);
-    const credits = await listCreditRequests(ctx, [e.id], { status: "ouvertes" }, dbx);
+    const gap = perEst[i]!.gap ?? {
+      figure: noRight("compare.stock_gap", "Écart de stock inexpliqué", "EUR", "Stocks"),
+      period: null,
+    };
+    const sg = allGaps.filter((g) => g.establishmentId === e.id);
+    const credits = allCredits.filter((c) => c.req.establishmentId === e.id);
     const gapPeriod = { from: period.from, to: asOf };
     const figures: Record<ComparisonKpi, Figure> = {
       foodCost,

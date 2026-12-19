@@ -11,6 +11,7 @@ import {
   listProductTemperatures,
   listTraces,
   readTracePhoto,
+  readTracePhotoThumb,
   recordTrace,
   startProductTemperature,
   traceStats,
@@ -303,5 +304,26 @@ describe("dossier HACCP", () => {
     const d = await haccpDossier(A.ctx, est, period, new Date(), db, 3);
     expect(total(d.counts.find((c) => c.label === "Températures produit")!)).toBe(3);
     expect(total(d.counts.find((c) => c.label === "Refroidissements rapides")!)).toBe(3);
+  });
+});
+
+describe("miniatures de la liste (PERF-11, v0.642)", () => {
+  it("photo réelle : WebP de 320 px au plus ; image illisible : photo entière ; autre organisation : refus", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(1600, 1200);
+    const g = c.getContext("2d");
+    g.fillStyle = "#c33";
+    g.fillRect(0, 0, 1600, 1200);
+    const big = new Uint8Array(await c.encode("jpeg", 90));
+    const r = await recordTrace(cook, { establishmentId: est, productLabel: "Crème", usage: "reception" }, big);
+    const t = await readTracePhotoThumb(A.ctx, r.id);
+    expect(t.mime).toBe("image/webp");
+    expect(t.data.length).toBeLessThan(big.length);
+    const { loadImage } = await import("@napi-rs/canvas");
+    expect((await loadImage(Buffer.from(t.data))).width).toBe(320);
+    expect((await readTracePhotoThumb(A.ctx, r.id)).data).toBe(t.data);
+    const bad = await recordTrace(cook, { establishmentId: est, productLabel: "Lait", usage: "reception" }, jpeg);
+    expect((await readTracePhotoThumb(A.ctx, bad.id)).mime).toBe("image/jpeg");
+    await expect(readTracePhotoThumb(B.ctx, r.id)).rejects.toThrow();
   });
 });

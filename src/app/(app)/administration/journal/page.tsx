@@ -17,6 +17,7 @@ import {
 import { JOURNAL_MODULES, entityLabel } from "@/lib/compliance/journal-labels";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { TechDetail } from "./tech-detail";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Journal et données" };
@@ -24,15 +25,6 @@ export const metadata: Metadata = { title: "Journal et données" };
 const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 const label = "mb-1.5 block text-meta font-medium text-fg/90";
 const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique", assistance: "Assistance ALTAIR" };
-
-function Json({ v }: { v: unknown }) {
-  if (v === null || v === undefined) return <span className="text-muted">—</span>;
-  return (
-    <pre className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-xs leading-snug">
-      {JSON.stringify(v, null, 1)}
-    </pre>
-  );
-}
 
 const when = (d: Date) => SHORT.format(d);
 // Format créé une fois (PERF-13) : `toLocaleString` le recréait pour chacune des lignes affichées.
@@ -57,56 +49,6 @@ function What({ r }: { r: ReadableAuditRow }) {
         <span className="block text-meta text-muted">{r.summary.slice(r.summary.indexOf("Modifié :"))}</span>
       )}
     </>
-  );
-}
-
-/** Détail technique replié : code d'origine, identifiant, avant / après, adresse IP. Rien n'est caché, seulement rangé. */
-function TechDetail({ r }: { r: ReadableAuditRow }) {
-  return (
-    <details className="text-xs" data-audit-detail>
-      <summary className="cursor-pointer text-accent">Détail technique</summary>
-      <dl className="mt-2 grid gap-1 text-muted">
-        <div>
-          <dt className="inline font-semibold">Code : </dt>
-          <dd className="inline">
-            <code>{r.action}</code>
-          </dd>
-        </div>
-        <div>
-          <dt className="inline font-semibold">Objet : </dt>
-          <dd className="inline break-all">
-            {r.entityLabel}
-            {r.entityLabel !== r.entityType ? ` (${r.entityType})` : ""}
-            {r.entityId ? ` · ${r.entityId}` : ""}
-          </dd>
-        </div>
-        {r.chainSeq !== null && (
-          <div>
-            <dt className="inline font-semibold">N° dans la chaîne : </dt>
-            <dd className="inline">{r.chainSeq}</dd>
-          </div>
-        )}
-      </dl>
-      {(r.before !== null || r.after !== null) && (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <div>
-            <p className="mb-1 font-semibold">Avant</p>
-            <Json v={r.before} />
-          </div>
-          <div>
-            <p className="mb-1 font-semibold">Après</p>
-            <Json v={r.after} />
-          </div>
-        </div>
-      )}
-      {(r.ip || r.userAgent) && (
-        <p className="mt-2 break-all text-muted">
-          {r.ip ? `IP ${r.ip}` : ""}
-          {r.ip && r.userAgent ? " · " : ""}
-          {r.userAgent ?? ""}
-        </p>
-      )}
-    </details>
   );
 }
 
@@ -379,7 +321,7 @@ export default async function AuditJournalPage({
                   </p>
                   {r.reason && <p className="mt-1 text-meta">Motif : {r.reason}</p>}
                   <div className="mt-1">
-                    <TechDetail r={r} />
+                    <TechDetail id={r.id} />
                   </div>
                 </li>
               ))}
@@ -417,7 +359,7 @@ export default async function AuditJournalPage({
                       <td className="text-xs">{place(r) ?? "—"}</td>
                       <td className="max-w-56 text-xs">{r.reason ?? "—"}</td>
                       <td className="min-w-40">
-                        <TechDetail r={r} />
+                        <TechDetail id={r.id} />
                       </td>
                     </tr>
                   ))}

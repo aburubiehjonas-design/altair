@@ -184,7 +184,7 @@ export function TracePhotos({
           <li key={p} className="relative">
             <a href={`/haccp/tracabilite/photo/${p}`} target="_blank" rel="noopener">
               <Img
-                src={`/haccp/tracabilite/photo/${p}`}
+                src={`/haccp/tracabilite/photo/${p}?taille=miniature`}
                 alt={`${label} : photo ${i + 1}`}
                 loading="lazy"
                 className="h-16 w-16 rounded-btn border border-border object-cover"

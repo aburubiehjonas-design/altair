@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.642.0",
+    date: "2026-12-19",
+    title: "Écrans lourds plus légers",
+    highlights: [
+      {
+        text: "Le planning de la semaine et le journal s'ouvrent plus vite, surtout sur téléphone.",
+        href: "/planning",
+      },
+      { text: "Traçabilité : les photos d'étiquettes s'affichent en petit dans la liste, en grand au clic." },
+      { text: "La comparaison des établissements s'affiche sept fois plus vite." },
+    ],
+  },
+  {
     version: "0.641.0",
     date: "2026-12-19",
     title: "Mises en ligne sans coupure",

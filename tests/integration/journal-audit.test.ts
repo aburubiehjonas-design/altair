@@ -10,6 +10,7 @@ import {
   listAuditLog,
   parseAuditFilters,
   auditFilterOptions,
+  auditEntryDetail,
 } from "@/lib/services/compliance/audit-journal";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -226,5 +227,33 @@ describe("consultation du journal", () => {
       module: null,
       page: 1,
     });
+  });
+});
+
+describe("détail technique lu à l'ouverture (PERF-22, v0.642)", () => {
+  it("rend code, avant / après ; rien pour une autre organisation ni hors des établissements du membre", async () => {
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "test.detail",
+      entityType: "supplier",
+      establishmentId: est2,
+      before: { name: "Avant" },
+      after: { name: "Après" },
+    });
+    const [row] = await db
+      .select({ id: schema.auditLog.id })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "test.detail"));
+    const d = await auditEntryDetail(A.ctx, row!.id);
+    expect(d).toMatchObject({
+      action: "test.detail",
+      entityType: "supplier",
+      before: { name: "Avant" },
+      after: { name: "Après" },
+    });
+    expect(await auditEntryDetail(B.ctx, row!.id)).toBeNull();
+    expect(await auditEntryDetail({ ...A.ctx, establishmentIds: [est1] }, row!.id)).toBeNull();
+    expect(await auditEntryDetail(A.ctx, "pas-un-id")).toBeNull();
   });
 });

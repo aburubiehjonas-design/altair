@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.642.0] — 19/12/2026 — Écrans lourds (audit performance, lot 3)
+
+### Amélioré (audit performance v0.610 du 19/12, lot 3 sur 4, carte de Jonas « Les 4 lots, un par un »)
+Mesuré en local (base synthétique de 3 ans, version compilée comme en production) :
+- **PERF-07 Achats › Établissements** : écarts fournisseurs (bons de livraison, lignes attendues, factures) lus une fois pour toutes les commandes et tous les établissements ; résultats et écarts de stock de chaque établissement lus en parallèle. 1 265 requêtes → 43, 0,5 s → 0,07 s ; résultat identique vérifié sur 3 restaurants. Profite aussi à toutes les pages qui listent les écarts fournisseurs (`supplierGaps`).
+- **PERF-11 HACCP › Traçabilité** : la liste montre des miniatures WebP de 320 px (`?taille=miniature`, mêmes droits que la photo, gardées en mémoire) ; la photo entière s'ouvre au clic. 45 photos : 19 Mo → 650 Ko.
+- **PERF-12 Planning** : cartes de shift, poignées et bouton « + » des cases décrits par quelques classes courtes (`pl-*` dans globals.css) au lieu de longues listes répétées sur ~200 shifts et ~160 cases. Semaine de 20 salariés : 827 Ko → 602 Ko, aspect inchangé (vérifié par capture).
+- **PERF-19 Pointeuse (Émargement, Semaine, Borne)** : le fil d'Ariane ne s'affiche plus puis disparaît au chargement : la page signale dès le rendu serveur qu'elle figure dans ses propres sous-pages (`NavHereMarker`). Décalage d'affichage (CLS) 0,117 → 0,00-0,03 (ordinateur et téléphone, processeur ralenti ×4).
+- **PERF-22 Réglages › Journal** : le « Détail technique » (avant / après, adresse IP) est lu à l'ouverture (`/administration/journal/detail`, droit `audit.view`, même cloisonnement que la liste) au lieu d'être envoyé deux fois avec chacune des 50 lignes. 731 Ko → 346 Ko.
+- Aucune migration. Restes : K-674. Décision : ADR-358.
+
 ## [0.641.0] — 19/12/2026 — Mémoire et mises en ligne (audit performance, lot 2)
 
 ### Amélioré (audit performance v0.610 du 19/12, lot 2 sur 4, carte de Jonas « Les 4 lots, un par un »)
