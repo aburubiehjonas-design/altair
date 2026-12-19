@@ -18,7 +18,8 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
   const flush = useCallback(async () => {
     let raw: string | null = null;
     raw = readStored(storeKey);
-    if (!raw || !navigator.onLine) return;
+    // AC-08 : on essaie même si le navigateur se croit en ligne (Wi-Fi sans Internet) ; un échec garde le formulaire.
+    if (!raw || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     const f = new FormData();
     try {
       for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v);
@@ -38,7 +39,12 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi du formulaire gardé hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     window.addEventListener("online", flush);
-    return () => window.removeEventListener("online", flush);
+    // Réseau revenu sans événement « online » (Wi-Fi connecté sans Internet, cave, chambre froide) : nouvel essai régulier.
+    const t = window.setInterval(() => void flush(), RETRY_MS);
+    return () => {
+      window.removeEventListener("online", flush);
+      window.clearInterval(t);
+    };
   }, [flush, storeKey]);
   /** À appeler dans onSubmit : true si le formulaire a été gardé (pas de réseau), l'envoi normal est alors annulé. */
   const keepIfOffline = useCallback(
@@ -57,8 +63,39 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     },
     [storeKey],
   );
-  return { waiting, sent, keepIfOffline };
+  /**
+   * Action protégée (AC-08, audit Achats du 18/12/2026) : si l'envoi échoue faute de réseau alors que le navigateur se croit
+   * en ligne, le formulaire est gardé sur l'appareil au lieu d'afficher la page d'erreur. Les erreurs de Next (redirection,
+   * page introuvable) passent. À n'utiliser qu'avec une action qui renvoie un état (pas de redirection attendue).
+   */
+  const guard = useCallback(
+    <S extends Result>(action: (prev: S, f: FormData) => Promise<S>) =>
+      async (prev: S, f: FormData): Promise<S> => {
+        try {
+          return await action(prev, f);
+        } catch (e) {
+          if (e && typeof e === "object" && "digest" in e) throw e;
+          const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
+          try {
+            localStorage.setItem(storeKey, JSON.stringify(entries));
+          } catch {
+            throw e;
+          }
+          notifyStored();
+          return {
+            ...prev,
+            status: "error",
+            message: "Pas de réseau : comptage gardé sur cet appareil, il partira tout seul.",
+          } as S;
+        }
+      },
+    [storeKey],
+  );
+  return { waiting, sent, keepIfOffline, guard };
 }
+
+/** Nouvel essai d'un envoi gardé, même sans événement « online » du navigateur. */
+const RETRY_MS = 30_000;
 
 export function OfflineNotice({ waiting, sent, what }: { waiting: boolean; sent: Result | null; what: string }) {
   if (waiting)

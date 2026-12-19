@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import {
   createInventory,
-  lastPrices,
+  lastPricesUnchecked,
   recipeItemOptions,
   saveInventoryCounts,
   validateInventory,
@@ -134,12 +134,12 @@ describe("Transfert de Paris vers Lyon", () => {
   });
 
   it("prix de transfert : utilisable pour Lyon, exclu des prix fournisseurs", async () => {
-    const withT = await lastPrices(A.ctx, [L], "2026-11-29", [beurre]);
+    const withT = await lastPricesUnchecked(A.ctx, [L], "2026-11-29", [beurre]);
     expect(withT.get(beurre)).toMatchObject({ source: "transfert", price: "4.000000" });
     expect(withT.get(beurre)!.supplier).toMatch(/Transfert depuis Transfert Paris/);
-    expect((await lastPrices(A.ctx, [L], "2026-11-29", [beurre], db, { excludeTransfers: true })).has(beurre)).toBe(
-      false,
-    );
+    expect(
+      (await lastPricesUnchecked(A.ctx, [L], "2026-11-29", [beurre], db, { excludeTransfers: true })).has(beurre),
+    ).toBe(false);
   });
 
   it("valeurs signées : −20 € à Paris, +20 € à Lyon, total nul", async () => {

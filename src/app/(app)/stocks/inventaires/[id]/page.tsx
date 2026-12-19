@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getInventory, lastPrices, listItems } from "@/lib/services/purchasing/stock";
+import { getInventory, lastPricesUnchecked, listItems } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { lateOrders } from "@/lib/services/purchasing/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -42,7 +42,7 @@ export default async function InventoryPage({
     const items = await listItems(s.ctx);
     zones = zoneOptions(items.map((i) => i.storageZone));
     const [prices, levels] = await Promise.all([
-      lastPrices(
+      lastPricesUnchecked(
         s.ctx,
         [inv.establishmentId],
         inv.countDate,

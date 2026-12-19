@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Achats du 18/12, lot 3 (v0.589) : inventaire sans réseau, rotation avec les réceptions, pertes en cl et colis et mois clos, franco en bouteilles, TVA sans alcool, lectures « Unchecked », test de volume (AC-08, AC-09, AC-16 à AC-21). Audit Achats terminé.
 - [x] Audit Achats du 18/12, lot 2 (v0.588) : refus clair entre établissements, dates de commande contrôlées, avoirs par la boîte ALTAIR, premier inventaire, « Fiches techniques », liens et textes (AC-04 à AC-07, AC-10 à AC-15).
 - [x] Audit Achats du 18/12, lot 1 (v0.587) : état réel de l'e-mail de commande, « À transmettre » avec téléphone et bon, panier qui continue après un bon refusé (AC-01 à AC-03). Restent les lots 2 (v0.588) et 3 (v0.589).
 - [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. 
