@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.608.0] — 19/12/2026 — Réponses automatiques aux avis faciles à retrouver
+
+### Changé (demande de Jonas du 19/12 : « je n'ai plus la partie où je pouvais mettre mes réponses avis et mettre automatique »)
+- La page des réponses aux avis (une réponse par note + interrupteur « Automatique ») était seulement dans Réglages › Modules depuis la v0.569. Elle est de nouveau dans Marketing › Google : onglet « Réponses automatiques » du sous-menu et bouton sur la page Avis ; la page renvoie aux avis (« Voir les avis »).
+- Aucune migration.
+
 ## [0.606.0] — 19/12/2026 — Sécurité des données, lot 2 (serveur)
 
 ### Changé (audit sécurité du 18/12, lot 2 choisi par Jonas ; appliqué sur le serveur le 19/12 depuis son PC, carte « Oui, tout appliquer »)

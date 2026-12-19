@@ -96,3 +96,13 @@ describe("Réglages : connexions et réglages des modules au même endroit", () 
     expect(ref).not.toContain("Fiche à copier");
   });
 });
+
+describe("Réponses automatiques aux avis faciles à retrouver (v0.608)", () => {
+  it("onglet du sous-menu Google et bouton de la page Avis vers la page des réponses", () => {
+    const google = readFileSync("src/components/google/google-sub-nav.tsx", "utf8");
+    expect(google).toContain('{ href: "/administration/modules/reponses-avis", label: "Réponses automatiques" }');
+    const avis = readFileSync("src/app/(app)/reputation/page.tsx", "utf8");
+    expect(avis).toContain("data-reply-rules-link");
+    expect(existsSync("src/app/(app)/administration/modules/reponses-avis/page.tsx")).toBe(true);
+  });
+});
