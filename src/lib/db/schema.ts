@@ -5132,7 +5132,7 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
   clicks: integer("clicks").notNull().default(0),
 }, (t) => [
   primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
-  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
+  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site', 'facebook', 'actualites', 'newsletter')`),
   check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
 ]);
 

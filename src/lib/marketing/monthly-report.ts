@@ -4,6 +4,8 @@
  * classement Google : les vues sont celles que Google annonce pour la fiche.
  */
 import { monthLabel } from "@/lib/reputation/trend";
+import { sourceLabel } from "@/lib/reservations/rules";
+import { linkPlacementLabel } from "@/lib/reservations/channels";
 
 export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -43,6 +45,31 @@ export interface MonthlyReport {
   ficheMissing: boolean;
   social: { published: number; failed: number } | null;
   customers: { created: number; emailConsent: number } | null;
+  /** Réservations par origine et clics « Réserver » (v0.636, estimation) ; null sans le droit Réservations. */
+  bookings?: {
+    bySource: Record<string, number>;
+    total: number;
+    clicks: Record<string, number>;
+  } | null;
+}
+
+/** Lignes « D'où viennent les réservations » : origines non nulles, de la plus fréquente à la moins fréquente. */
+export function attributionLines(b: NonNullable<MonthlyReport["bookings"]>): string[] {
+  const src = Object.entries(b.bySource)
+    .filter(([, n]) => n > 0)
+    .sort((x, y) => y[1] - x[1])
+    .map(([k, n]) => `${sourceLabel(k)} ${n}`);
+  const clk = Object.entries(b.clicks)
+    .filter(([, n]) => n > 0)
+    .sort((x, y) => y[1] - x[1])
+    .map(([k, n]) => `${linkPlacementLabel(k)} ${n}`);
+  return [
+    `${plural(b.total, "réservation", "réservations")}${src.length ? ` : ${src.join(" · ")}` : ""}`,
+    clk.length
+      ? `Clics sur les liens « Réserver » : ${clk.join(" · ")}`
+      : "Aucun clic sur les liens « Réserver » suivis.",
+    "Estimation : origine du lien suivi ou saisie par l'équipe ; un client venu d'Instagram qui appelle compte en « téléphone ».",
+  ];
 }
 
 const MISSING = "Donnée manquante";
@@ -89,6 +116,7 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
         ...(r.social.failed ? [`${plural(r.social.failed, "publication en échec", "publications en échec")}`] : []),
       ],
     });
+  if (r.bookings) out.push({ title: "Réservations (estimation)", lines: attributionLines(r.bookings) });
   if (r.customers)
     out.push({
       title: "Clients",

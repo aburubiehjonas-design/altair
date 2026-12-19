@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.636.0",
+    date: "2026-12-19",
+    title: "Marketing : savoir d'où viennent vos clients",
+    highlights: [
+      {
+        text: "Nouveaux liens « Réserver » suivis pour Facebook, vos actualités Google et vos e-mails : clics et réservations comptés à part.",
+        href: "/reservations/horaires",
+      },
+      {
+        text: "Sur Aujourd'hui et dans le rapport du mois : d'où viennent vos réservations (estimation).",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "Les liens vers TheFork, OpenTable ou Zenchef portent maintenant leur origine (paramètres UTM)." },
+    ],
+  },
+  {
     version: "0.635.2",
     date: "2026-12-19",
     title: "Caisse Cashpad reliée à ALTAIR",

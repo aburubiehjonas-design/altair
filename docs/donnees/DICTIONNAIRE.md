@@ -6742,7 +6742,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 
 Index : `booking_button_clicks_establishment_id_day_placement_target_pk` (clé primaire) `btree (establishment_id, day, placement, target)` ; `booking_button_clicks_organization_id_fk_idx` `btree (organization_id)`.
 
-Contrôles : `booking_button_clicks_placement_ck` `CHECK ((placement = ANY (ARRAY['instagram'::text, 'google'::text, 'site'::text])))` ; `booking_button_clicks_target_ck` `CHECK ((target = ANY (ARRAY['altair'::text, 'thefork'::text, 'opentable'::text, 'zenchef'::text])))`.
+Contrôles : `booking_button_clicks_placement_ck` `CHECK ((placement = ANY (ARRAY['instagram'::text, 'google'::text, 'site'::text, 'facebook'::text, 'actualites'::text, 'newsletter'::text])))` ; `booking_button_clicks_target_ck` `CHECK ((target = ANY (ARRAY['altair'::text, 'thefork'::text, 'opentable'::text, 'zenchef'::text])))`.
 
 <a id="t-booking_channels"></a>
 

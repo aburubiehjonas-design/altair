@@ -1,0 +1,2 @@
+ALTER TABLE "booking_button_clicks" DROP CONSTRAINT "booking_button_clicks_placement_ck";--> statement-breakpoint
+ALTER TABLE "booking_button_clicks" ADD CONSTRAINT "booking_button_clicks_placement_ck" CHECK ("booking_button_clicks"."placement" IN ('instagram', 'google', 'site', 'facebook', 'actualites', 'newsletter'));

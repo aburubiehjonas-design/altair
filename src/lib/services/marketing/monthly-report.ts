@@ -22,6 +22,7 @@ import {
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { readingComplete } from "@/lib/reputation/trend";
+import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import {
   MONTH_RE,
   monthBounds,
@@ -143,9 +144,11 @@ export async function marketingMonthlyReport(
     customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0 };
   }
 
+  const att = await bookingAttribution(ctx, est.id, from, to, dbx);
   return {
     establishment: est.name,
     month,
+    bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
     reviews,
     fiche,
     ficheMissing: googleOk && !perf,
