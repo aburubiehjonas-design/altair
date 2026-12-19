@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.610.2] — 19/12/2026 — Mise en ligne plus rapide, même sécurité
+
+### Changé (demande de Jonas du 19/12 : « accélérer un maximum la finition des lots et la mise en ligne », « SÛR ET RAPIDE »)
+- **Tests non refaits sur main quand le code est identique** : nouveau job « déjà testé ? » (`scripts/ci-deja-teste.mjs`). Une fusion « squash » d'une branche à jour donne sur main le même arbre git que la tête de la branche, déjà passée par toute la CI. Si une exécution verte (pull_request ou lancement manuel) a exactement le même contenu, tests, contrôles, couverture et e2e ne sont pas refaits. Règle stricte : même arbre git ; pour une pull_request, l'ancien main doit en plus être un ancêtre de la branche (la fusion testée par GitHub avait alors ce contenu). Dans le doute ou en cas d'erreur d'API : tout est retesté. Vérifié sur les 4 dernières fusions (#600 à #603) : même arbre à chaque fois.
+- **Images construites en parallèle des tests** sur main ; `deploy` exige images + verify + e2e verts, ou « même code déjà testé ». Plus d'étiquette `latest` (le serveur tire par empreinte depuis SEC-11).
+- **Tests de chaque lot plus courts** (PR comprises) : Vitest en 5 morceaux au lieu de 4 ; parcours e2e en 3 morceaux parallèles, chacun sur sa base neuve (`E2E_ONLY` / nouveau `E2E_SKIP` dans `tests/e2e/smoke.mjs`), 03→05,12 et 04→06,13 gardés ensemble (dépendances cachées trouvées et déclarées dans `tests/e2e/lib.mjs`, attente d'une minute entre deux pointages du même salarié), le 3e morceau prend tout le reste (un nouveau module y tombe tout seul), accessibilité dans le 3e. Job `e2e` gardé comme synthèse (vert si les 3 morceaux le sont). Attendu : ~10 min → ~6-7 min par PR.
+- **`verify` = tout** : il attend aussi les parcours e2e. Un seul contrôle vert dit que tout est vert ; c'est celui que la protection de main exige, ce qui permet la fusion automatique dès que la CI est verte (sans attendre qu'un fil repasse).
+- Inchangés : file d'attente sur main (une mise en ligne à la fois), sauvegarde, migrations et contrôle du journal, vérification d'affichage avant bascule et retour à l'ancienne version si elle échoue.
+- Mesures (19/12) : sur main ~18-23 min par mise en ligne (5 min d'attente de la précédente + 10 min de tests + 6 min d'images + 2 min de déploiement) → ~8 min (images + déploiement). Test `tests/unit/ci-mise-en-ligne-rapide.test.ts`, ADR-337, K-636. Aucune migration.
 ## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
 
 ### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)

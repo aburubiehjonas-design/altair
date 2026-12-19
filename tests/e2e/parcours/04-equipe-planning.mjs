@@ -564,6 +564,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         .locator("[data-qr-done]")
         .getByText(/pointage « Arrivée » enregistré/)
         .waitFor();
+      // Le parcours 13 pointe de nouveau ce salarié : le serveur refuse deux pointages à moins d'une minute.
+      state.lastPunchAt = Date.now();
       await shot(m, "29b-salarie-pointage-qr");
       await m.goto(BASE + "/moi/pointer?b=00000000-0000-0000-0000-000000000000&t=faux");
       await m
