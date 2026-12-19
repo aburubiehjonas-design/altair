@@ -1,11 +1,18 @@
 # Journal des modifications
 
-## [0.634.2] — 19/12/2026 — Réglages Achats séparés par établissement
+## [0.634.6] — 19/12/2026 — Réglages Achats séparés par établissement
 
 ### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)
 - **Achats › Réglages** montre seulement l'établissement choisi (bouton « Restaurant » ou `?e=`). Le bloc « Organisation » devient « Tous les établissements » et n'apparaît qu'au gérant du groupe : accès à tous les établissements, au moins deux établissements, vue « tous » choisie. Un compte avec un seul restaurant ne le voit plus.
 - Origine affichée « tous les établissements » au lieu de « organisation » (Réglages, Prix, Hausses).
 - Côté serveur, inchangé : le niveau « tous les établissements » reste refusé à un compte limité à certains établissements (`savePurchaseControl`). Pas de migration.
+
+## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
+
+### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
+- **Réglages › Connexions** : une liste, une ligne par compte (icône, nom, usage en une ligne, état « Connecté », « À relier », « 1 sur 2 », « En erreur »). Google, Facebook et Instagram, Club des groupes s'ouvrent sur place (`<details>`) ; boîte Gmail d'envoi et Pennylane mènent à leur page de réglage. Textes de la partie Google raccourcis ; Facebook et Instagram : choix de l'établissement seul, sans période.
+- **Compte du Club des groupes** relié dans Connexions, établissement par établissement (`src/components/groups/club-connection-view.tsx`, mêmes actions et mêmes droits). La page **Groupes** n'a plus le formulaire : elle dit seulement si le compte est relié, avec un lien vers Connexions.
+- Aucune connexion existante touchée, pas de migration.
 
 ## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
 
