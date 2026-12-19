@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.637.0] — 19/12/2026 — Marketing : vidéos sur Instagram et Facebook (audit Marketing, lot 4)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 Meta et vidéo)
+- **Programmer une vidéo** : onglet « Vidéo » de Réseaux sociaux › Programmer. Envoi par morceaux de 4 Mo avec barre de progression (100 Mo au plus, MP4 ou MOV, 3 s à 15 min). ALTAIR vérifie le fichier (durée, structure) et remet l'index en tête du fichier comme le demande Instagram.
+- **Reel Instagram** (aussi montré dans le fil) et **vidéo Facebook** publiés à l'heure prévue par l'API Meta ; Instagram traite la vidéo avant publication : ALTAIR attend et réessaie sans compter d'échec.
+- La vidéo n'est servie publiquement que par un lien secret, seulement tant qu'une publication l'attend, puis effacée 2 jours après (envoi abandonné : 1 jour).
+
+### Pas fait (choix de Jonas du 19/12 : « Vidéo seule »)
+- Réponse aux commentaires Instagram et Facebook : demanderait deux autorisations Meta de plus (examen et nouvelle liaison).
+- L'examen d'application Meta (accès pour les autres restaurants) n'est toujours pas envoyé : il part seulement avec l'accord de Jonas.
+
+### Technique
+- Migration `0274_reels_video` (tables `social_videos`, `social_video_parts` ; `social_posts.video_id`, genre `reel`). `src/lib/social/mp4.ts`, `src/lib/services/marketing/social-video.ts`, route `/api/social/video/[jeton]` (lecture par plages).
+- Tests : `tests/unit/mp4.test.ts`, `tests/integration/social.test.ts`.
+
 ## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
 
 ### Ajouté (audit Marketing du 19/12, MKX-06 mesure)

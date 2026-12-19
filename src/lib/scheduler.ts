@@ -40,6 +40,7 @@ import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
+import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
@@ -456,6 +457,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
         const sp = await runSocialPublisher(now, publicAppUrl());
         const ss = await refreshSocialStats(now);
+        const sv = await purgeSocialVideos(now);
+        if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
         if (sg || sp.published || sp.failed || ss)
           info(
             `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,

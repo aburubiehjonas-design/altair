@@ -6537,6 +6537,47 @@ export const socialSettings = pgTable("social_settings", {
  * non devinable de l'image, que Meta lit au moment de la publication. Rien n'est publié tant que l'accès Meta
  * n'est pas accordé et vérifié : la publication reste « planifiée, en attente d'accès ».
  */
+/**
+ * Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées
+ * dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adresse publique
+ * /api/social/video/<jeton>. `status` : envoi (morceaux en cours), pret (vérifiée, index devant), efface.
+ */
+export const socialVideos = pgTable("social_videos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  parts: integer("parts").notNull(),
+  seconds: integer("seconds"),
+  status: text("status").notNull().default("envoi"),
+  publicToken: text("public_token").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  readyAt: timestamp("ready_at", { withTimezone: true }),
+  purgedAt: timestamp("purged_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("social_videos_token_uq").on(t.publicToken),
+  index("social_videos_org_idx").on(t.organizationId, t.establishmentId),
+  index("social_videos_establishment_idx").on(t.establishmentId),
+  index("social_videos_created_by_idx").on(t.createdBy),
+  check("social_videos_mime_ck", sql`${t.mime} IN ('video/mp4', 'video/quicktime')`),
+  check("social_videos_status_ck", sql`${t.status} IN ('envoi', 'pret', 'efface')`),
+  check("social_videos_size_ck", sql`${t.size} BETWEEN 1 AND 104857600 AND ${t.parts} BETWEEN 1 AND 30`),
+]);
+
+export const socialVideoParts = pgTable("social_video_parts", {
+  videoId: uuid("video_id").notNull().references(() => socialVideos.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  idx: integer("idx").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.videoId, t.idx] }),
+  index("social_video_parts_org_idx").on(t.organizationId),
+]);
+
 export const socialPosts = pgTable("social_posts", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -6548,6 +6589,8 @@ export const socialPosts = pgTable("social_posts", {
   kind: text("kind").notNull().default("post"),
   /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.449). */
   mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  /** Vidéo d'un reel Instagram / vidéo Facebook (v0.637). */
+  videoId: uuid("video_id").references(() => socialVideos.id, { onDelete: "restrict" }),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),
   networks: text("networks").array().notNull(),
@@ -6575,10 +6618,11 @@ export const socialPosts = pgTable("social_posts", {
 }, (t) => [
   index("social_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
   index("social_posts_due_idx").on(t.status, t.scheduledAt),
+  index("social_posts_video_idx").on(t.videoId),
   uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("social_posts_token_uq").on(t.publicToken),
   check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')`),
-  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2)`),
+  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story', 'reel') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2) AND ((${t.kind} = 'reel') = (${t.videoId} IS NOT NULL))`),
   check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
   check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),

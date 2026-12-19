@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.637.0",
+    date: "2026-12-19",
+    title: "Marketing : programmez vos vidéos",
+    highlights: [
+      {
+        text: "Programmez une vidéo : elle part en reel sur Instagram et en vidéo sur Facebook à l'heure choisie.",
+        href: "/reseaux-sociaux",
+      },
+      { text: "ALTAIR vérifie la vidéo avant l'envoi et l'efface de ses serveurs deux jours après la publication." },
+    ],
+  },
+  {
     version: "0.636.0",
     date: "2026-12-19",
     title: "Marketing : savoir d'où viennent vos clients",
