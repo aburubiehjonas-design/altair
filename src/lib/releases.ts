@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.618.1",
+    version: "0.618.3",
     date: "2026-12-19",
     title: "Commander : les vraies photos sur téléphone",
     highlights: [
@@ -27,6 +27,16 @@ export const RELEASES = [
       },
     ],
     fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+    version: "0.618.2",
+    date: "2026-12-19",
+    title: "Tablette HACCP : chacun signe ses relevés",
+    highlights: [
+      {
+        text: "Sur la tablette HACCP, touchez votre prénom (sans code) : vos relevés sont signés à votre nom.",
+        href: "/haccp",
+      },
+      { text: "« Changer » en haut de l'écran pour passer la main à un collègue." },
+    ],
   },
   {
     version: "0.618.0",
