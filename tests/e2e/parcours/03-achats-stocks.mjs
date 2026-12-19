@@ -300,7 +300,7 @@ export default async function parcours({ step, shot, owner, state }) {
   await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valorisation CUMP", async () => {
     const p = owner.page;
     // Seuil de hausse réglable (ADR-090) : 20 % pour l'organisation pendant ce parcours.
-    await p.goto(BASE + "/achats/reglages");
+    await p.goto(BASE + "/achats/reglages?e=all");
     await p.fill("#pc-riseThresholdPct", "20");
     await p.click("button:has-text('Enregistrer les seuils')");
     await p.getByText("Seuils d'achat enregistrés").first().waitFor();
@@ -352,7 +352,7 @@ export default async function parcours({ step, shot, owner, state }) {
       .waitFor();
     await shot(p, "20-alertes");
     // Retour au défaut du cahier des charges (champ vide = hériter).
-    await p.goto(BASE + "/achats/reglages");
+    await p.goto(BASE + "/achats/reglages?e=all");
     await p.fill("#pc-riseThresholdPct", "");
     await p.click("button:has-text('Enregistrer les seuils')");
     await p.getByText("Seuils d'achat enregistrés").first().waitFor();

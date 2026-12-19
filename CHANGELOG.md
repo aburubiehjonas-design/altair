@@ -8,6 +8,13 @@
 - Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
 - e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
 
+## [0.634.6] — 19/12/2026 — Réglages Achats séparés par établissement
+
+### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)
+- **Achats › Réglages** montre seulement l'établissement choisi (bouton « Restaurant » ou `?e=`). Le bloc « Organisation » devient « Tous les établissements » et n'apparaît qu'au gérant du groupe : accès à tous les établissements, au moins deux établissements, vue « tous » choisie. Un compte avec un seul restaurant ne le voit plus.
+- Origine affichée « tous les établissements » au lieu de « organisation » (Réglages, Prix, Hausses).
+- Côté serveur, inchangé : le niveau « tous les établissements » reste refusé à un compte limité à certains établissements (`savePurchaseControl`). Pas de migration.
+
 ## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
 
 ### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
