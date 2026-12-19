@@ -29,6 +29,11 @@ demarrer() { adb shell am force-stop "$PKG"; lancer; }
 adb logcat -c
 adb install -r "$APK" >/dev/null
 echo "✓ installée ($PKG)"
+# Pointage au téléphone (AP-03, v0.592) : POINTEUSE et PLANNING déclarent la position, les autres non.
+if [[ "$CODE" == "pointeuse" || "$CODE" == "planning" ]]; then
+  adb shell dumpsys package "$PKG" | grep -q "android.permission.ACCESS_FINE_LOCATION" \
+    && echo "✓ position déclarée" || { echo "✗ droit de position absent du manifeste"; exit 1; }
+fi
 
 demarrer
 attendre "mot de passe" 90 "ouverture-en-ligne"
