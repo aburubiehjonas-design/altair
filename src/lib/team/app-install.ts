@@ -26,7 +26,7 @@ export function appsForPart(part: AccessPart): InstallApp[] {
   return PART_APPS[part].map((code) => {
     if (code === "altair") return { name: "ALTAIR (espace salarié)", path: "/moi" };
     // Marketing n'a pas d'icône de module installable (v0.224) : son application des stores ouvre « Mes fichiers ».
-    if (code === "marketing") return { name: "ALTAIR Marketing", path: "/mes-fichiers" };
+    if (code === "marketing") return { name: "ALTAIR Marketing", path: "/marketing-aujourdhui" };
     const app = MODULE_APPS.find((a) => a.code === code)!;
     // Même nom que l'application des stores « ALTAIR - COMMANDE » (v0.334).
     return { name: code === "achats" ? "ALTAIR Commande" : app.name, path: app.startUrl };
