@@ -10,7 +10,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { paidAction } from "../actions";
 import { TOKEN_WARN_DAYS } from "@/lib/services/finance/pennylane";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";

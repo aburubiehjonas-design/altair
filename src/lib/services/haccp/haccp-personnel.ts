@@ -239,7 +239,7 @@ export async function setHygieneRenewal(
 ) {
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.");
+  if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
   if (validUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) throw new HaccpError("Date de rappel invalide.");
   const T = schema.employeeTrainings,
     E = schema.employees;
@@ -255,7 +255,7 @@ export async function setHygieneRenewal(
         eq(E.establishmentId, establishmentId),
       ),
     );
-  if (!t) throw new HaccpError("Formation introuvable.");
+  if (!t) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
   if (validUntil && t.doneOn && validUntil <= t.doneOn)
     throw new HaccpError("Le rappel doit tomber après la date de l'attestation.");
   await dbx.transaction(async (tx) => {

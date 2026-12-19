@@ -116,7 +116,7 @@ export async function cancelWaiterClosing(ctx: AccessContext, id: string, reason
   assertPermission(ctx, "cash.count");
   const why = reason.trim();
   if (why.length < 3) throw new CashError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new CashError("Saisie introuvable.");
+  if (!isUuid(id)) throw new CashError("Saisie introuvable.", { code: "introuvable" });
   const w = schema.waiterClosings;
   const [r] = await dbx
     .select({
@@ -128,7 +128,7 @@ export async function cancelWaiterClosing(ctx: AccessContext, id: string, reason
     })
     .from(w)
     .where(and(eq(w.id, id), eq(w.organizationId, ctx.organizationId)));
-  if (!r) throw new CashError("Saisie introuvable.");
+  if (!r) throw new CashError("Saisie introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new CashError("Cette saisie est déjà annulée.");
   await dbx.transaction(async (tx) => {

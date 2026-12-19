@@ -8,8 +8,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DEFAULT_RECIPE_CATEGORIES, RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class RecipeCategoryError extends Error {}
+export class RecipeCategoryError extends DomainError {}
 export type RecipeCategory = typeof schema.recipeCategories.$inferSelect;
 
 const C = schema.recipeCategories;
@@ -67,12 +68,12 @@ const categorySchema = z.object({
 });
 
 async function owned(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new RecipeCategoryError("Catégorie introuvable.");
+  if (!isUuid(id)) throw new RecipeCategoryError("Catégorie introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
-  if (!row) throw new RecipeCategoryError("Catégorie introuvable.");
+  if (!row) throw new RecipeCategoryError("Catégorie introuvable.", { code: "introuvable" });
   return row;
 }
 

@@ -11,7 +11,7 @@ import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel } from "@/lib/maintenan
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { fmtDateTime } from "../../../haccp/ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import {
   DecideQuoteForm,
   DetachInvoiceForm,

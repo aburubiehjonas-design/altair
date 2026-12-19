@@ -12,8 +12,9 @@ import { PermissionDeniedError, assertPermission, hasPermission, type AccessCont
 import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class MediaError extends Error {}
+export class MediaError extends DomainError {}
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 export const MEDIA_SOURCES = {
   upload: "Envoyée",
@@ -178,12 +179,12 @@ export async function listMedia(
 }
 
 async function loadMedia(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MediaError("Photo introuvable.");
+  if (!isUuid(id)) throw new MediaError("Photo introuvable.", { code: "introuvable" });
   const [m] = await dbx
     .select(listCols)
     .from(M)
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
-  if (!m) throw new MediaError("Photo introuvable.");
+  if (!m) throw new MediaError("Photo introuvable.", { code: "introuvable" });
   if (m.establishmentId) await requireEstablishment(ctx, m.establishmentId, dbx);
   return m;
 }
@@ -287,12 +288,12 @@ export async function recipePhotos(
 /** Pose (ou remplace) la photo du plat d'une fiche ; l'ancienne reste dans la médiathèque. */
 export async function setRecipePhoto(ctx: AccessContext, recipeId: string, bytes: Uint8Array, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
-  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.");
+  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ id: schema.recipes.id, name: schema.recipes.name, course: schema.recipes.course })
     .from(schema.recipes)
     .where(and(eq(schema.recipes.id, recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
-  if (!r) throw new MediaError("Fiche introuvable.");
+  if (!r) throw new MediaError("Fiche introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const res = await addMediaUnchecked(tx, ctx, {
       bytes,
@@ -321,7 +322,7 @@ export async function setRecipePhoto(ctx: AccessContext, recipeId: string, bytes
 /** Détache la photo du plat (elle reste dans la médiathèque). */
 export async function removeRecipePhoto(ctx: AccessContext, recipeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
-  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.");
+  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const rows = await tx
       .update(M)
@@ -342,12 +343,12 @@ export async function removeRecipePhoto(ctx: AccessContext, recipeId: string, db
 /** Pose (ou remplace) la photo d'un produit acheté ; l'ancienne reste dans la médiathèque. */
 export async function setItemPhoto(ctx: AccessContext, itemId: string, bytes: Uint8Array, dbx: DB = defaultDb) {
   if (!hasPermission(ctx, "stock.manage")) assertPermission(ctx, "purchases.manage");
-  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.");
+  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.", { code: "introuvable" });
   const [it] = await dbx
     .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!it) throw new MediaError("Produit introuvable.");
+  if (!it) throw new MediaError("Produit introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const res = await addMediaUnchecked(tx, ctx, { bytes, title: it.name, tags: ["produit"], source: "produit" });
     await tx
@@ -369,7 +370,7 @@ export async function setItemPhoto(ctx: AccessContext, itemId: string, bytes: Ui
 /** Retire la photo déposée : la photo trouvée automatiquement revient. */
 export async function removeItemPhoto(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
   if (!hasPermission(ctx, "stock.manage")) assertPermission(ctx, "purchases.manage");
-  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.");
+  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const rows = await tx
       .update(M)

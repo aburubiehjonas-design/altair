@@ -7,7 +7,7 @@ import { HaccpError, getReceptionControl, receptionChoices } from "@/lib/service
 import { RECEPTION_CATEGORIES, RECEPTION_GOODS, type ReceptionGoods } from "@/lib/haccp/rules";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { EstablishmentPicker } from "../../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ReceptionForm, type ReceptionInitial } from "../reception-form";
 
 export const metadata: Metadata = { title: "Nouvelle réception" };

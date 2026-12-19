@@ -4,6 +4,7 @@
  * Une photo ou un PDF scanné (sans texte) n'est pas lu : les montants se saisissent alors à la main.
  */
 import { parseFacturX, parseInvoiceText, type ReadDocument } from "./invoice-text";
+import { logged } from "@/lib/fallback";
 
 /** Sous la limite des envois de formulaires (5 Mo, next.config.ts). */
 export const DOCUMENT_MAX_BYTES = 4.5 * 1024 * 1024;
@@ -36,7 +37,7 @@ export async function readRepairDocument(bytes: Uint8Array, mime: string): Promi
     const { getDocumentProxy, extractText } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(bytes));
     try {
-      const attachments = (await pdf.getAttachments().catch(() => null)) as Record<
+      const attachments = (await pdf.getAttachments().catch(logged("document-reader", null))) as Record<
         string,
         { filename?: string; content?: Uint8Array }
       > | null;
@@ -56,7 +57,7 @@ export async function readRepairDocument(bytes: Uint8Array, mime: string): Promi
         text += "\n";
       }
       if (!/[a-z]{3}/i.test(text)) {
-        const merged = await extractText(pdf, { mergePages: true }).catch(() => null);
+        const merged = await extractText(pdf, { mergePages: true }).catch(logged("document-reader", null));
         text = merged ? String(merged.text) : text;
       }
       if (!/[a-z]{3}/i.test(text)) return null;

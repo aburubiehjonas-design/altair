@@ -21,8 +21,9 @@ import {
 } from "@/lib/purchasing/family-settings";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class FamilySettingsError extends Error {}
+export class FamilySettingsError extends DomainError {}
 const F = () => schema.purchaseFamilies;
 const I = () => schema.purchaseItems;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -93,12 +94,12 @@ export async function listProductFamilies(
 /** Image importée d'une catégorie, pour la route qui la sert. */
 export async function readFamilyImage(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   if (!canView(ctx)) throw new PermissionDeniedError("purchases.view");
-  if (!isUuid(id)) throw new FamilySettingsError("Image introuvable.");
+  if (!isUuid(id)) throw new FamilySettingsError("Image introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ image: F().image, mime: F().imageMime })
     .from(F())
     .where(and(eq(F().id, id), eq(F().organizationId, ctx.organizationId)));
-  if (!r?.image || !r.mime) throw new FamilySettingsError("Image introuvable.");
+  if (!r?.image || !r.mime) throw new FamilySettingsError("Image introuvable.", { code: "introuvable" });
   return { data: r.image, mime: r.mime };
 }
 

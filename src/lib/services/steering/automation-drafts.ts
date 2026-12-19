@@ -865,12 +865,12 @@ export async function pendingDraftsByKind(
 export const draftKindsFor = (ctx: AccessContext) => allowedKinds(ctx);
 
 async function loadDraft(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new AutomationError("Brouillon introuvable.");
+  if (!isUuid(id)) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!d) throw new AutomationError("Brouillon introuvable.");
+  if (!d) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   assertPermission(ctx, KIND_PERMISSION[d.kind as DraftKind]);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return d;
@@ -969,7 +969,7 @@ async function lockPending(tx: DB, ctx: AccessContext, id: string) {
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)))
     .for("update");
-  if (!row) throw new AutomationError("Brouillon introuvable.");
+  if (!row) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   if (row.status !== "pending") throw new AutomationError(CHANGED);
   return row;
 }
@@ -990,7 +990,7 @@ export async function validateDraft(
   const o = validateOverridesSchema.parse(overrides);
   const today = opts.today ?? parisToday();
   return dbx.transaction(async (rawTx) => {
-    const tx = rawTx as unknown as DB;
+    const tx = rawTx;
     const d = await lockPending(tx, ctx, id);
     let entityType: string,
       entityId: string,
@@ -1167,7 +1167,7 @@ export async function discardDraft(ctx: AccessContext, id: string, reason: strin
   const why = reason.trim();
   if (why.length < 3) throw new AutomationError("Indiquez en quelques mots pourquoi vous écartez ce brouillon.");
   return dbx.transaction(async (rawTx) => {
-    const tx = rawTx as unknown as DB;
+    const tx = rawTx;
     const d = await lockPending(tx, ctx, id);
     const [after] = await tx
       .update(T)

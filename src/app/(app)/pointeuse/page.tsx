@@ -18,7 +18,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { CancelForm } from "../haccp/cancel-form";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { applyPlanningAction, approveEventAction, cancelEventAction, manualEventAction } from "./actions";
 
 export const metadata: Metadata = { title: "Pointeuse" };

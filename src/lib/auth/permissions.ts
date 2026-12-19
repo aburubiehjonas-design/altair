@@ -3,6 +3,7 @@
  * Les permissions sont vérifiées côté serveur à chaque action ; l'interface
  * ne fait que masquer ce qui est interdit.
  */
+import { DomainError } from "@/lib/errors";
 export const ROLES = [
   "owner",
   "admin",
@@ -524,7 +525,7 @@ export function memberSubject(m: {
   };
 }
 
-export class PermissionDeniedError extends Error {
+export class PermissionDeniedError extends DomainError {
   constructor(public readonly permission: Permission | "establishment") {
     super(permission === "establishment" ? "Accès refusé à cet établissement." : `Permission requise : ${permission}`);
     this.name = "PermissionDeniedError";

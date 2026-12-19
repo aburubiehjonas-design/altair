@@ -22,8 +22,9 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
+import { DomainError } from "@/lib/errors";
 
-export class PreBilanError extends Error {}
+export class PreBilanError extends DomainError {}
 
 /** Rubriques du compte de résultat (numéros de comptes indicatifs du plan comptable général). */
 export const PREBILAN_SECTIONS: {

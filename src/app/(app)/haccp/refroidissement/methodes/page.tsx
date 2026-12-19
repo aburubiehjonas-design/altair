@@ -7,7 +7,7 @@ import { COOLING_METHODS, coolingMethodLabel, formatMinutes } from "@/lib/haccp/
 import { kgText, degText } from "@/lib/haccp/cooling-text";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { EstablishmentPicker } from "../../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ArchiveMethod, MethodForm } from "../cooling-forms";
 import { pluriel } from "@/lib/format/pluriel";
 

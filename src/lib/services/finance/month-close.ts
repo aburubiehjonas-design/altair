@@ -26,8 +26,9 @@ import { fmtAmount, fmtCents, monthDeductions, pendingAdvanceCount } from "@/lib
 import { transportLabel } from "@/lib/services/team/employee-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class MonthCloseError extends Error {}
+export class MonthCloseError extends DomainError {}
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
@@ -378,7 +379,7 @@ export async function closingSnapshot(
         eq(C.version, version),
       ),
     );
-  if (!row) throw new MonthCloseError("Version introuvable.");
+  if (!row) throw new MonthCloseError("Version introuvable.", { code: "introuvable" });
   return row;
 }
 

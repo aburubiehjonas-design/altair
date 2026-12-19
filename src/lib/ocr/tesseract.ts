@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { logged } from "@/lib/fallback";
 
 export class OcrError extends Error {}
 export type OcrMime = "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
@@ -57,7 +58,9 @@ export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<str
     await writeFile(src, bytes);
     if (mime !== "application/pdf") return await tesseract(src);
     // PDF produit par un logiciel : le texte est déjà dedans, mise en page conservée.
-    const text = await run("pdftotext", ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"]).catch(() => "");
+    const text = await run("pdftotext", ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"]).catch(
+      logged("tesseract", ""),
+    );
     if (/[a-z]{3}.*\d/i.test(text)) return text;
     // PDF scanné : pages en images (200 dpi), puis OCR.
     await run("pdftoppm", ["-r", "200", "-png", "-f", "1", "-l", String(OCR_MAX_PAGES), src, join(dir, "page")]);

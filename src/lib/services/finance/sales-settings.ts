@@ -12,8 +12,9 @@ import { PermissionDeniedError, assertPermission, type AccessContext } from "@/l
 import { addDays, isClock, normalizeLabelKey, periodsOverlap } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class SalesSettingsError extends Error {}
+export class SalesSettingsError extends DomainError {}
 
 export const SUGGESTED_FAMILIES = [
   "Cuisine",
@@ -94,7 +95,7 @@ export async function saveFamily(
         .select()
         .from(F)
         .where(and(eq(F.id, input.id), eq(F.organizationId, ctx.organizationId)));
-      if (!before) throw new SalesSettingsError("Famille introuvable.");
+      if (!before) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
       await tx
         .update(F)
         .set({ name, sortOrder, archivedAt: null })
@@ -147,7 +148,7 @@ export async function archiveFamily(ctx: AccessContext, id: string, now: Date = 
     .select()
     .from(F)
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
-  if (!f) throw new SalesSettingsError("Famille introuvable.");
+  if (!f) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx
       .update(F)
@@ -181,7 +182,7 @@ export async function setFamilyRule(
     .select()
     .from(F)
     .where(and(eq(F.id, input.familyId), eq(F.organizationId, ctx.organizationId), isNull(F.archivedAt)));
-  if (!fam) throw new SalesSettingsError("Famille introuvable ou archivée.");
+  if (!fam) throw new SalesSettingsError("Famille introuvable ou archivée.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
@@ -228,7 +229,7 @@ export async function deleteFamilyRule(ctx: AccessContext, id: string, dbx: DB =
     .select()
     .from(R)
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new SalesSettingsError("Correspondance introuvable.");
+  if (!r) throw new SalesSettingsError("Correspondance introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.delete(R).where(and(eq(R.id, r.id), eq(R.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
@@ -326,7 +327,7 @@ export async function saveServicePeriod(
         .where(
           and(eq(P.id, input.id), eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)),
         );
-      if (!before) throw new SalesSettingsError("Service introuvable.");
+      if (!before) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
       await tx
         .update(P)
         .set({ name, startTime: start, endTime: end })
@@ -379,7 +380,7 @@ export async function deleteServicePeriod(
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
-  if (!p) throw new SalesSettingsError("Service introuvable.");
+  if (!p) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.delete(P).where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
     await writeAudit(tx, {

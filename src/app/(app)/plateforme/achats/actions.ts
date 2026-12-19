@@ -31,6 +31,7 @@ import {
 } from "@/lib/services/platform/platform-catalog";
 import { setFamilyIcon } from "@/lib/services/platform/platform-family-icons";
 import type { FormState } from "@/components/ui/action-form";
+import { logged } from "@/lib/fallback";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
 async function manager() {
@@ -384,7 +385,7 @@ export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
     const start = Date.now();
     for (const w of words) {
       if (Date.now() - start > 15_000) break;
-      await findProductPhoto(w, fetch, Date.now(), productPhotoStore).catch(() => null);
+      await findProductPhoto(w, fetch, Date.now(), productPhotoStore).catch(logged("plateforme/achats", null));
     }
     const r = await cutoutPendingPhotos(removeBackground, 45_000);
     const st = await cutoutStats();

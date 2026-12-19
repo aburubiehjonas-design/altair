@@ -9,7 +9,8 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/co
 import { loadScope } from "../../scope-data";
 import { cancelOilAction } from "../actions";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { OilForm } from "./oil-form";
 
 export const metadata: Metadata = { title: "Huiles de friture" };

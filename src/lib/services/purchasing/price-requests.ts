@@ -33,8 +33,9 @@ import { stockLevels } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class PriceRequestError extends Error {}
+export class PriceRequestError extends DomainError {}
 
 const R = schema.priceRequests,
   L = schema.priceRequestLines,
@@ -180,12 +181,12 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
 /* ───────── Création, envoi, réponses ───────── */
 
 async function loadRequest(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new PriceRequestError("Demande de prix introuvable.");
+  if (!isUuid(id)) throw new PriceRequestError("Demande de prix introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(R)
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new PriceRequestError("Demande de prix introuvable.");
+  if (!r) throw new PriceRequestError("Demande de prix introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx as DB);
   return r;
 }
@@ -219,7 +220,7 @@ export async function createPriceRequest(
         isNull(schema.purchaseItems.archivedAt),
       ),
     );
-  if (items.length !== lines.length) throw new PriceRequestError("Produit introuvable.");
+  if (items.length !== lines.length) throw new PriceRequestError("Produit introuvable.", { code: "introuvable" });
   const sups = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
@@ -230,7 +231,8 @@ export async function createPriceRequest(
         isNull(schema.suppliers.archivedAt),
       ),
     );
-  if (sups.length !== supplierIds.length) throw new PriceRequestError("Fournisseur introuvable.");
+  if (sups.length !== supplierIds.length)
+    throw new PriceRequestError("Fournisseur introuvable.", { code: "introuvable" });
   const byId = new Map(items.map((i) => [i.id, i]));
   const year = today.slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -459,7 +461,7 @@ export async function addPriceRequestSupplier(ctx: AccessContext, id: string, su
           ),
         )
     : [];
-  if (!s) throw new PriceRequestError("Fournisseur introuvable.");
+  if (!s) throw new PriceRequestError("Fournisseur introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const ins = await tx
       .insert(RS)

@@ -9,7 +9,7 @@ import { FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/stock";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { frDay } from "../../devis/ui";
+import { frDay } from "@/lib/quotes/affichage";
 
 export const metadata: Metadata = { title: "Menus prédéfinis" };
 const TONE: Record<Availability, "success" | "info" | "neutral" | "warning"> = {

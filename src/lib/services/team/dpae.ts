@@ -37,27 +37,28 @@ import { recordDpae } from "@/lib/services/team/team";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class DpaeError extends Error {}
+export class DpaeError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const day = (iso: string) => iso.split("-").reverse().join("/");
 const frDateIso = day;
 
 async function loadContract(ctx: AccessContext, contractId: string, dbx: DB) {
-  if (!isUuid(contractId)) throw new DpaeError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new DpaeError("Contrat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.employeeContracts)
     .where(
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
-  if (!c) throw new DpaeError("Contrat introuvable.");
+  if (!c) throw new DpaeError("Contrat introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, c.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new DpaeError("Contrat introuvable.");
+  if (!e) throw new DpaeError("Contrat introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   if (c.amendsId) throw new DpaeError("La DPAE se rattache au contrat initial, pas à un avenant.");
   return { c, e };
@@ -411,7 +412,7 @@ export async function sendDpae(
     const [lock] = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${`dpae:${c.id}`})) AS ok`))
       .rows as { ok: boolean }[];
     if (!lock?.ok) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
-    const last = await lastSendOf(tx as unknown as DB, ctx.organizationId, c.id);
+    const last = await lastSendOf(tx, ctx.organizationId, c.id);
     if (last && !last.test && last.result === "en_attente")
       throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
     let r;

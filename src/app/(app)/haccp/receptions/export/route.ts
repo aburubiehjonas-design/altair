@@ -4,7 +4,7 @@ import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp/haccp";
 import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
-import { fmtDateTime } from "@/lib/haccp/format";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";

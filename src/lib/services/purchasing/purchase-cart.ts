@@ -70,7 +70,7 @@ export async function saveSharedCart(
       .for("update")
       .limit(1);
     if (cur && !data.force && cur.updatedAt.getTime() !== data.baseVersion)
-      return { saved: false, cart: await getSharedCart(ctx, data.establishmentId, tx as unknown as DB) };
+      return { saved: false, cart: await getSharedCart(ctx, data.establishmentId, tx) };
     const now = new Date(Math.max(Date.now(), (cur?.updatedAt.getTime() ?? 0) + 1));
     if (cur) await tx.update(C).set({ lines, updatedBy: ctx.userId, updatedAt: now }).where(eq(C.id, cur.id));
     else

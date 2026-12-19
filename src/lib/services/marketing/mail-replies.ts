@@ -14,8 +14,9 @@ import { activeMailConfig, deliverOutbox, enqueueMailId } from "@/lib/services/c
 import { canSee, mailManagers } from "@/lib/services/core/mailbox";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class MailReplyError extends Error {}
+export class MailReplyError extends DomainError {}
 const T = schema.mailReplyTemplates,
   R = schema.mailReplyDrafts,
   M = schema.mailMessages,
@@ -74,7 +75,7 @@ export async function createReplyTemplate(
 
 export async function createReplyTemplateFromPreset(ctx: AccessContext, code: string, dbx: DB = defaultDb) {
   const p = REPLY_PRESETS.find((x) => x.code === code);
-  if (!p) throw new MailReplyError("Modèle proposé introuvable.");
+  if (!p) throw new MailReplyError("Modèle proposé introuvable.", { code: "introuvable" });
   return createReplyTemplate(
     ctx,
     { name: p.name, category: p.category, keyword: p.keyword, subject: p.subject, body: p.body, active: true },
@@ -83,12 +84,12 @@ export async function createReplyTemplateFromPreset(ctx: AccessContext, code: st
 }
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MailReplyError("Modèle introuvable.");
+  if (!isUuid(id)) throw new MailReplyError("Modèle introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!t) throw new MailReplyError("Modèle introuvable.");
+  if (!t) throw new MailReplyError("Modèle introuvable.", { code: "introuvable" });
   return t;
 }
 
@@ -263,13 +264,13 @@ export async function listReplyDrafts(
 }
 
 async function loadDraft(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MailReplyError("Brouillon introuvable.");
+  if (!isUuid(id)) throw new MailReplyError("Brouillon introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select({ d: R, a: A })
     .from(R)
     .innerJoin(A, eq(A.id, R.accountId))
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!row || !canSee(ctx, row.a)) throw new MailReplyError("Brouillon introuvable.");
+  if (!row || !canSee(ctx, row.a)) throw new MailReplyError("Brouillon introuvable.", { code: "introuvable" });
   if (row.d.status !== "a_valider") throw new MailReplyError("Ce brouillon a déjà été envoyé ou écarté.");
   return row.d;
 }

@@ -18,7 +18,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { hashPassword, hashToken } from "@/lib/services/core/auth";
+import { hashToken, insertUser } from "@/lib/services/core/auth";
 import { INVITE_DAYS } from "@/lib/services/team/employee-space";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -69,9 +69,9 @@ function parse<T>(s: z.ZodType<T>, v: unknown): T {
 }
 
 async function loadGroup(dbx: DB, groupId: string) {
-  if (!isUuid(groupId)) throw new PlatformActionError("Groupe introuvable.");
+  if (!isUuid(groupId)) throw new PlatformActionError("Groupe introuvable.", { code: "introuvable" });
   const [g] = await dbx.select().from(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, groupId));
-  if (!g) throw new PlatformActionError("Groupe introuvable.");
+  if (!g) throw new PlatformActionError("Groupe introuvable.", { code: "introuvable" });
   return g;
 }
 
@@ -476,9 +476,9 @@ async function setGroupEstablishmentsUnscoped(
           )
       ).map((r) => r.id)
     : [];
-  if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.");
+  if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const before = (
       await tx
         .select({ id: schema.establishmentGroupEstablishments.establishmentId })
@@ -536,7 +536,7 @@ async function addGroupManagerUnscoped(
     .limit(1);
   if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     let [u] = await tx
       .select()
       .from(schema.users)
@@ -546,16 +546,7 @@ async function addGroupManagerUnscoped(
     if (u?.disabledAt) throw new PlatformActionError("Ce compte est désactivé.");
     if (u?.platformAdmin) throw new PlatformActionError("Le super-administrateur voit déjà tous les restaurants.");
     const created = !u;
-    if (!u)
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email: d.email,
-          displayName: d.name,
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: first.org,
-        })
-        .returning();
+    if (!u) u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: first.org });
     const user = u!;
     const [already] = await tx
       .select({ id: schema.establishmentGroupManagers.userId })
@@ -626,7 +617,7 @@ async function removeGroupManagerUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   const g = await loadGroup(dbx, groupId);
-  if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.");
+  if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const del = await tx
       .delete(schema.establishmentGroupManagers)
@@ -634,8 +625,8 @@ async function removeGroupManagerUnscoped(
         and(eq(schema.establishmentGroupManagers.groupId, g.id), eq(schema.establishmentGroupManagers.userId, userId)),
       )
       .returning();
-    if (!del.length) throw new PlatformActionError("Gérant introuvable.");
-    await syncManager(tx as unknown as DB, adminUserId, userId, meta);
+    if (!del.length) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
+    await syncManager(tx, adminUserId, userId, meta);
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -658,7 +649,7 @@ async function deleteGroupUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   const g = await loadGroup(dbx, groupId);
   await dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
     for (const u of users) await syncManager(t, adminUserId, u, meta);
@@ -698,7 +689,7 @@ async function setEstablishmentInGroupUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   const g = await loadGroup(dbx, groupId);
   const current = (
     await dbx

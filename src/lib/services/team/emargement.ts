@@ -37,12 +37,13 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
+import { DomainError } from "@/lib/errors";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 const nameOf = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim();
 
-export class EmargementError extends Error {}
+export class EmargementError extends DomainError {}
 
 /* ───────────── Borne : shifts du jour ───────────── */
 

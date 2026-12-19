@@ -458,11 +458,11 @@ export async function submitCart(
   }
   const today = todayParis(now);
   const created = await dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const out: { id: string; supplierId: string; expectedDate: string }[] = [];
     for (const [sid, lines] of groups) {
       const s = sups.get(sid);
-      if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
+      if (!s) throw new OrderError("Fournisseur introuvable ou archivé.", { code: "introuvable" });
       const opt = data.suppliers?.[sid];
       if (opt?.expectedDate && opt.expectedDate < today)
         throw new OrderError(`${s.name} : la date de livraison est passée.`);

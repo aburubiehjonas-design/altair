@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { cancelLabVisitAction, recordLabVisitAction, saveLabContractAction, setLabResultAction } from "./actions";
 import { LabDocs } from "./lab-docs";
 import { formatPhone } from "@/lib/contact";

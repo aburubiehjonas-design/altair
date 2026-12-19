@@ -30,8 +30,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { likePattern } from "@/lib/services/core/search";
 import { todayParis } from "@/lib/web/scope";
+import { DomainError } from "@/lib/errors";
 
-export class QuoteError extends Error {}
+export class QuoteError extends DomainError {}
 type Meta = { ip: string | null; userAgent: string | null };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -128,12 +129,12 @@ function totals(v: z.output<typeof quoteSchema>) {
 }
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new QuoteError("Devis introuvable.");
+  if (!isUuid(id)) throw new QuoteError("Devis introuvable.", { code: "introuvable" });
   const [q] = await dbx
     .select()
     .from(schema.quotes)
     .where(and(eq(schema.quotes.id, id), eq(schema.quotes.organizationId, ctx.organizationId)));
-  if (!q) throw new QuoteError("Devis introuvable.");
+  if (!q) throw new QuoteError("Devis introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, q.establishmentId, dbx);
   return q;
 }
@@ -144,7 +145,7 @@ async function checkCustomer(ctx: AccessContext, customerId: string | null, dbx:
     .select({ id: schema.customers.id })
     .from(schema.customers)
     .where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-  if (!c) throw new QuoteError("Client introuvable.");
+  if (!c) throw new QuoteError("Client introuvable.", { code: "introuvable" });
 }
 
 export async function createQuote(ctx: AccessContext, input: QuoteInput, today: string, dbx: DB = defaultDb) {
@@ -393,7 +394,7 @@ async function seller(organizationId: string, establishmentId: string, dbx: DB) 
     .where(
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)),
     );
-  if (!r) throw new QuoteError("Établissement introuvable.");
+  if (!r) throw new QuoteError("Établissement introuvable.", { code: "introuvable" });
   const address = [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const legal = [
     [r.c.legalName, r.c.legalForm].filter(Boolean).join(" "),

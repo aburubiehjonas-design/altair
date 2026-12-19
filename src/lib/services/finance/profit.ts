@@ -47,8 +47,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class ProfitError extends Error {}
+export class ProfitError extends DomainError {}
 
 /** Nombre maximal de tranches affichées (au-delà : choisir une maille plus large). */
 export const MAX_PROFIT_BUCKETS = 120;
@@ -123,7 +124,7 @@ export async function saveCorporateTaxSettings(
     .select({ id: c.id, tax: c.taxSettings })
     .from(c)
     .where(and(eq(c.id, data.companyId), eq(c.organizationId, ctx.organizationId)));
-  if (!before) throw new ProfitError("Société introuvable.");
+  if (!before) throw new ProfitError("Société introuvable.", { code: "introuvable" });
   // Périmètre : il faut au moins un établissement de la société dans son périmètre.
   const ests = await dbx
     .select({ id: schema.establishments.id })
@@ -174,13 +175,14 @@ export async function saveCorporateTaxSettings(
 /** Revient aux valeurs par défaut (audit `company.tax_settings.reset`). */
 export async function resetCorporateTaxSettings(ctx: AccessContext, companyId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
-  if (!z.string().uuid().safeParse(companyId).success) throw new ProfitError("Société introuvable.");
+  if (!z.string().uuid().safeParse(companyId).success)
+    throw new ProfitError("Société introuvable.", { code: "introuvable" });
   const c = schema.companies;
   const [before] = await dbx
     .select({ id: c.id, tax: c.taxSettings })
     .from(c)
     .where(and(eq(c.id, companyId), eq(c.organizationId, ctx.organizationId)));
-  if (!before) throw new ProfitError("Société introuvable.");
+  if (!before) throw new ProfitError("Société introuvable.", { code: "introuvable" });
   const ests = await dbx
     .select({ id: schema.establishments.id })
     .from(schema.establishments)

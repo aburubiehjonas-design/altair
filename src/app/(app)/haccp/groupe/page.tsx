@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { haccpGroupBoard, type GroupLevel } from "@/lib/services/haccp/haccp-group";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { fmtDateTime } from "../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "HACCP : vue de groupe" };
 

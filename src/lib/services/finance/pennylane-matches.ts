@@ -13,6 +13,7 @@ import { pennylaneChargeInputs } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
 /**
  * La pièce Pennylane entre-t-elle dans le coût des marchandises ? Ses catégories passent par les correspondances de
@@ -40,7 +41,7 @@ async function pieceIsGoods(ctx: AccessContext, recordId: string, dbx: DB): Prom
   });
 }
 
-export class PennylaneMatchError extends Error {}
+export class PennylaneMatchError extends DomainError {}
 
 export interface ToConfirmItem {
   recordId: string;
@@ -205,7 +206,7 @@ export async function decidePennylaneMatch(
     .from(R)
     .where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
   if (!rec || rec.kind !== "supplier_invoice" || !rec.establishmentId)
-    throw new PennylaneMatchError("Facture Pennylane introuvable.");
+    throw new PennylaneMatchError("Facture Pennylane introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, rec.establishmentId, dbx);
   // Pièce de marchandises : elle entre dans le coût entre deux inventaires, comme une facture ALTAIR (même garde).
   if (rec.date)
@@ -222,7 +223,9 @@ export async function decidePennylaneMatch(
     .from(P)
     .where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId)));
   if (!inv || inv.establishmentId !== rec.establishmentId)
-    throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.");
+    throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.", {
+      code: "introuvable",
+    });
   if (covered) {
     const found = await dbx
       .select({ id: P.id })
@@ -235,7 +238,9 @@ export async function decidePennylaneMatch(
         ),
       );
     if (found.length !== covered.length)
-      throw new PennylaneMatchError("Une livraison couverte est introuvable dans le même établissement.");
+      throw new PennylaneMatchError("Une livraison couverte est introuvable dans le même établissement.", {
+        code: "introuvable",
+      });
   }
   await dbx.transaction(async (tx) => {
     const [before] = await tx

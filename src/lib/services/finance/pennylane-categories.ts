@@ -20,8 +20,9 @@ import {
 } from "@/lib/pennylane/categories";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class PennylaneCategoryError extends Error {}
+export class PennylaneCategoryError extends DomainError {}
 
 export interface CategoryRow {
   key: string;
@@ -238,7 +239,7 @@ export async function setPennylaneCategoryTarget(
 ) {
   assertPermission(ctx, "budget.manage");
   const label = input.label.trim().slice(0, 200);
-  if (!label) throw new PennylaneCategoryError("Catégorie introuvable.");
+  if (!label) throw new PennylaneCategoryError("Catégorie introuvable.", { code: "introuvable" });
   if (input.target !== "auto" && input.target !== "none" && !isCategoryTarget(input.target))
     throw new PennylaneCategoryError("Poste ALTAIR inconnu.");
   if (isUncategorized(label) && input.target !== "auto")
@@ -285,7 +286,7 @@ export async function setPennylaneCategorySpread(
 ) {
   assertPermission(ctx, "budget.manage");
   const label = input.label.trim().slice(0, 200);
-  if (!label) throw new PennylaneCategoryError("Catégorie introuvable.");
+  if (!label) throw new PennylaneCategoryError("Catégorie introuvable.", { code: "introuvable" });
   if (!(SPREAD_MONTHS as readonly number[]).includes(input.months))
     throw new PennylaneCategoryError("Étalement invalide : 1, 3, 6 ou 12 mois.");
   const key = categoryKey(label);

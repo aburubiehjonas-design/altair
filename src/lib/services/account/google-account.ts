@@ -20,6 +20,7 @@ import { PermissionDeniedError, assertPermission, type AccessContext } from "@/l
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { releaseGoogleReviewData, type GoogleReviewRelease } from "@/lib/services/marketing/google-review-cleanup";
+import { logged } from "@/lib/fallback";
 
 export const GOOGLE_ACCOUNT_PROVIDER = "google_account";
 export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -190,7 +191,7 @@ export async function finishGoogleConnect(
       client_secret: cfg.clientSecret,
       code_verifier: flow.v,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("google-account", null));
   const tok = tokenRes?.ok ? ((await tokenRes.json()) as Record<string, unknown>) : null;
   const accessToken = typeof tok?.access_token === "string" ? tok.access_token : null;
   if (!accessToken)
@@ -332,7 +333,7 @@ export async function googleAccountAccessToken(
       client_id: cfg.clientId,
       client_secret: cfg.clientSecret,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("google-account", null));
   if (!res) throw new GoogleAccountError("Google injoignable depuis le serveur ALTAIR (réseau).", "retryable");
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
@@ -386,7 +387,7 @@ export async function disconnectGoogleAccount(
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ token }).toString(),
-        }).catch(() => null);
+        }).catch(logged("google-account", null));
     } catch {
       /* jeton illisible : effacé quand même */
     }

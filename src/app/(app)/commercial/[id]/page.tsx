@@ -23,7 +23,7 @@ import { todayParis } from "@/lib/web/scope";
 import { formatFigure } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
-import { STATUS_TONE, frDay } from "../../devis/ui";
+import { STATUS_TONE, frDay } from "@/lib/quotes/affichage";
 import { activityAction, attachQuoteAction, stageAction, updateLeadAction } from "../actions";
 import { chooseLeadMenuAction } from "../menus/actions";
 import { LeadFields, STAGE_TONE, area } from "../ui";

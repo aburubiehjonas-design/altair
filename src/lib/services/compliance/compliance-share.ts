@@ -24,6 +24,7 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { sosDossier, sosFile } from "@/lib/services/compliance/compliance-sos";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 const S = schema.inspectionShares;
 /** Durées proposées, en heures (choix ALTAIR). */
@@ -171,7 +172,7 @@ export async function revokeInspectionShare(
         ),
       )
       .returning({ id: S.id, inspectorCode: S.inspectorCode });
-    if (!row) throw new ComplianceError("Lien introuvable ou déjà révoqué.");
+    if (!row) throw new ComplianceError("Lien introuvable ou déjà révoqué.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -184,7 +185,7 @@ export async function revokeInspectionShare(
 }
 
 /** Erreur publique unique : le contrôleur ne sait pas si le lien a expiré, été révoqué ou n'a jamais existé. */
-export class ShareUnavailableError extends Error {
+export class ShareUnavailableError extends DomainError {
   constructor() {
     super("Ce lien n'est plus valable. Demandez un nouveau lien à l'établissement.");
     this.name = "ShareUnavailableError";

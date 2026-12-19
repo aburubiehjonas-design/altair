@@ -1,7 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
+import { DomainError } from "@/lib/errors";
 
-/** Une ressource absente ou hors de l'organisation : rien n'est modifié, aucune page d'erreur. */
-export const isMissingResource = (e: unknown) => e instanceof Error && /introuvable/i.test(e.message);
+/**
+ * Une ressource absente ou hors de l'organisation : rien n'est modifié, aucune page d'erreur.
+ * Reconnue par son code (ARC-10), jamais par le texte du message.
+ */
+export const isMissingResource = (e: unknown) => e instanceof DomainError && e.code === "introuvable";
 
 /**
  * Enveloppe d'une action de formulaire sans retour (bouton simple) : une ressource introuvable n'est pas une panne.
@@ -17,7 +21,7 @@ export async function quietAction(label: string, task: () => Promise<void>): Pro
       return;
     }
     // Écriture dans un mois clôturé (FIN-004) : refus attendu, rien n'est modifié, pas une panne.
-    if (e instanceof Error && e.name === "PeriodClosedError") {
+    if (e instanceof DomainError && e.code === "mois_clos") {
       console.warn(`[action:${label}] refusée : mois clôturé`);
       return;
     }

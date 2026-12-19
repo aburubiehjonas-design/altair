@@ -20,8 +20,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { DomainError } from "@/lib/errors";
 
-export class PlanningSignatureError extends Error {}
+export class PlanningSignatureError extends DomainError {}
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 export type SignPeriod = "semaine" | "mois";
 type Meta = { ip?: string | null; userAgent?: string | null };

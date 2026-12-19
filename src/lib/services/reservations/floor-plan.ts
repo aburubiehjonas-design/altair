@@ -23,8 +23,9 @@ import {
 } from "@/lib/floor/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class FloorError extends Error {}
+export class FloorError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const cm = z.coerce.number().int("Mesure en centimètres entiers");
 const roomSize = cm
@@ -95,12 +96,12 @@ export const layoutSchema = z.object({
 export type LayoutInput = z.input<typeof layoutSchema>;
 
 async function loadRoom(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new FloorError("Salle introuvable.");
+  if (!isUuid(id)) throw new FloorError("Salle introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.floorRooms)
     .where(and(eq(schema.floorRooms.id, id), eq(schema.floorRooms.organizationId, ctx.organizationId)));
-  if (!r) throw new FloorError("Salle introuvable.");
+  if (!r) throw new FloorError("Salle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
