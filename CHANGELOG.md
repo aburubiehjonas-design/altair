@@ -1,12 +1,19 @@
 # Journal des modifications
 
-## [0.634.1] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
+## [0.634.3] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
 
 ### Corrigé (demandes de Jonas du 19/12)
 - **Tout corriger en un appui** : « Tout corriger sur Google » met en file **toutes** les réponses publiées avec « @[Prénom] » (la lecture était limitée à 2 000, les suivantes apparaissaient petit à petit). Envoi en arrière-plan, 40 par minute, seulement de 8 h à 22 h (la suite reprend le lendemain à 8 h), à la suite des corrections déjà en file (`correctPublishedReplies`, `inPublishWindow`).
 - **Avancement visible** : à envoyer, en cours d'envoi (avec l'heure de fin prévue), à réécrire sur Google ; la carte disparaît quand tout est corrigé (`correctionProgress`).
 - **Menu Marketing gardé** : la page « Réponses aux avis » est de nouveau sous Marketing › Google (`/reputation/reponses`) ; l'ancienne adresse de Réglages y renvoie, le lien de Réglages › Modules aussi.
 - Test : `tests/integration/google-reviews-anciens.test.ts` (45 réponses : 40 à 21 h 59, 5 le lendemain à 8 h). Pas de migration. K-670.
+
+## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
+
+### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
+- **Réglages › Connexions** : une liste, une ligne par compte (icône, nom, usage en une ligne, état « Connecté », « À relier », « 1 sur 2 », « En erreur »). Google, Facebook et Instagram, Club des groupes s'ouvrent sur place (`<details>`) ; boîte Gmail d'envoi et Pennylane mènent à leur page de réglage. Textes de la partie Google raccourcis ; Facebook et Instagram : choix de l'établissement seul, sans période.
+- **Compte du Club des groupes** relié dans Connexions, établissement par établissement (`src/components/groups/club-connection-view.tsx`, mêmes actions et mêmes droits). La page **Groupes** n'a plus le formulaire : elle dit seulement si le compte est relié, avec un lien vers Connexions.
+- Aucune connexion existante touchée, pas de migration.
 
 ## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
 

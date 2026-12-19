@@ -6,7 +6,9 @@ import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const PATH = "/groupes";
+// Le compte du Club se relie dans Réglages › Connexions (v0.634.2) ; la liste des groupes reste dans Groupes.
+const PATHS = ["/groupes", "/administration/connexions"];
+const revalidate = () => PATHS.forEach((p) => revalidatePath(p));
 function fail(e: unknown): FormState {
   if (e instanceof GroupBookingError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
@@ -25,7 +27,7 @@ export async function connectClubAction(_p: FormState, f: FormData): Promise<For
   } catch (e) {
     return fail(e);
   }
-  revalidatePath(PATH);
+  revalidate();
   return { status: "success", message: `Compte relié. ${done(r)}` };
 }
 
@@ -37,7 +39,7 @@ export async function syncClubAction(_p: FormState, f: FormData): Promise<FormSt
   } catch (e) {
     return fail(e);
   }
-  revalidatePath(PATH);
+  revalidate();
   return { status: "success", message: done(r) };
 }
 
@@ -48,6 +50,6 @@ export async function disconnectClubAction(_p: FormState, f: FormData): Promise<
   } catch (e) {
     return fail(e);
   }
-  revalidatePath(PATH);
+  revalidate();
   return { status: "success", message: "Lecture arrêtée, identifiant effacé. Les groupes déjà reçus restent." };
 }

@@ -34,7 +34,7 @@ const EXAMPLE: Record<string, string> = {
 
 /**
  * Réponses aux avis (v0.329 ; dans Réglages › Modules de la v0.569 à la v0.634, de nouveau sous Marketing › Google depuis
- * la v0.634.1 pour garder le menu Marketing, demande de Jonas du 19/12, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
+ * la v0.634.3 pour garder le menu Marketing, demande de Jonas du 19/12, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
  * et une case « Publier toute seule » par note (3 à 5 ★, v0.611.4). Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
  * (réglages déjà enregistrés conservés).
  */
