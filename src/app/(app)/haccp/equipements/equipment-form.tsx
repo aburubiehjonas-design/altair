@@ -17,16 +17,20 @@ export type EquipmentInitial = {
   tempMin: string;
   tempMax: string;
   readingsPerDay: number;
+  foodCategory: string;
 };
+type Food = { code: string; label: string };
 
 /** Ajout ou modification d'un équipement : le type propose la plage réglementaire, modifiable. */
 export function EquipmentForm({
   establishmentId,
   kinds,
+  foods,
   initial,
 }: {
   establishmentId: string;
   kinds: readonly Kind[];
+  foods: readonly Food[];
   initial: EquipmentInitial;
 }) {
   const [s, a, p] = useActionState(saveEquipmentAction, idle);
@@ -99,7 +103,7 @@ export function EquipmentForm({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="eq-min">Minimum (°C)</Label>
+          <Label htmlFor="eq-min">Repère minimum (°C)</Label>
           <Input
             id="eq-min"
             name="tempMin"
@@ -110,7 +114,7 @@ export function EquipmentForm({
           />
         </div>
         <div>
-          <Label htmlFor="eq-max">Maximum (°C)</Label>
+          <Label htmlFor="eq-max">Repère maximum (°C)</Label>
           <Input
             id="eq-max"
             name="tempMax"
@@ -120,6 +124,31 @@ export function EquipmentForm({
             placeholder="aucun"
           />
         </div>
+      </div>
+      {initial.id && (min !== f(initial.tempMin) || max !== f(initial.tempMax)) && (
+        <div>
+          <Label htmlFor="eq-why" required>
+            Motif du changement de plage
+          </Label>
+          <Input
+            id="eq-why"
+            name="thresholdReason"
+            required
+            maxLength={300}
+            placeholder="Ex. frigo réservé aux viandes hachées"
+          />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="eq-food">Denrée la plus sensible stockée</Label>
+        <Select id="eq-food" name="foodCategory" defaultValue={initial.foodCategory}>
+          <option value="">Non précisée</option>
+          {foods.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.label}
+            </option>
+          ))}
+        </Select>
       </div>
       <div>
         <Label htmlFor="eq-rpd">Relevés attendus par jour</Label>

@@ -1,4 +1,5 @@
 "use client";
+import { heure } from "@/lib/haccp/now";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -170,7 +171,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                         </span>
                         <span className="block text-xs text-muted">
                           {t.frequency}
-                          {t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}
+                          {t.dueBy ? ` · avant ${heure(t.dueBy)}` : ""}
                           {t.method ? ` · ${t.method}` : ""}
                         </span>
                         {t.last && <span className="block text-xs text-muted">Dernier : {t.last}</span>}

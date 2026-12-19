@@ -7,7 +7,12 @@ import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { closeCorrectiveActionAction, reportCorrectiveActionAction } from "../auto-actions";
+import {
+  closeCorrectiveActionAction,
+  decideCorrectiveActionAction,
+  reportCorrectiveActionAction,
+} from "../auto-actions";
+import { IMMEDIATE_ACTIONS, immediateActionLabel } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
@@ -23,6 +28,7 @@ export default async function CorrectivePage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const status = sp.vue === "closes" ? "closes" : "ouvertes";
   const canRecord = hasPermission(s.ctx, "haccp.record");
+  const canManage = hasPermission(s.ctx, "haccp.manage");
   const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status }) : [];
   const tab = (v: string, label: string) => (
     <Link
@@ -38,7 +44,7 @@ export default async function CorrectivePage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Actions correctives"
-        description="ALTAIR ouvre ici, sans saisie, chaque écart qu'il détecte : sonde hors plage ou muette, relevés ou nettoyage de la veille non faits (les jours sans personne au planning ne comptent pas), produit à DLC dépassée encore en stock. L'équipe note l'action menée pour clore l'écart ; rien n'est jamais effacé."
+        description="Chaque écart arrive ici tout seul. L'équipe dit ce qui a été fait, un responsable valide. Rien n'est jamais effacé."
         actions={
           <EstablishmentPicker
             action="/haccp/actions-correctives"
@@ -63,7 +69,7 @@ export default async function CorrectivePage({
                   : "Tout est en ordre pour cet établissement."}
               </EmptyState>
             ) : (
-              rows.map(({ action: a, closedByName, createdByName }) => (
+              rows.map(({ action: a, closedByName, createdByName, proposedByName }) => (
                 <Card key={a.id}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -73,34 +79,109 @@ export default async function CorrectivePage({
                         {createdByName ? ` par ${createdByName}` : " automatiquement"}
                       </p>
                     </div>
-                    {a.closedAt ? <Badge tone="success">close</Badge> : <Badge tone="danger">à traiter</Badge>}
+                    {a.closedAt ? (
+                      <Badge tone="success">close</Badge>
+                    ) : a.proposedAt ? (
+                      <Badge tone="warning">à valider</Badge>
+                    ) : (
+                      <Badge tone="danger">à traiter</Badge>
+                    )}
                   </div>
                   {a.detail && <p className="mt-2 text-sm text-muted">{a.detail}</p>}
                   {a.closedAt ? (
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
                       <span className="font-medium">Action menée :</span> {a.actionTaken}
                       <span className="block text-xs text-muted">
+                        {a.proposedBy && proposedByName ? `Faite par ${proposedByName}, validée par ` : "Close par "}
                         {closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}
                       </span>
                     </p>
+                  ) : a.proposedAt ? (
+                    <div className="mt-3 space-y-3">
+                      <p className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
+                        {immediateActionLabel(a.immediateAction) && (
+                          <span className="font-medium">{immediateActionLabel(a.immediateAction)} : </span>
+                        )}
+                        {a.proposedAction}
+                        <span className="block text-xs text-muted">
+                          {proposedByName ?? "—"} · {fmtDateTime(new Date(a.proposedAt))}
+                        </span>
+                      </p>
+                      {canManage ? (
+                        <div className="flex flex-wrap items-start gap-3">
+                          <ActionForm
+                            action={decideCorrectiveActionAction}
+                            hidden={{ id: a.id, decision: "valider" }}
+                            submit="Valider et clore"
+                          />
+                          <details>
+                            <summary className="cursor-pointer py-2 text-sm text-muted">Refuser</summary>
+                            <ActionForm
+                              action={decideCorrectiveActionAction}
+                              hidden={{ id: a.id, decision: "refuser" }}
+                              submit="Refuser"
+                              className="mt-2"
+                            >
+                              <Input
+                                name="note"
+                                required
+                                minLength={5}
+                                maxLength={500}
+                                aria-label="Pourquoi"
+                                placeholder="Pourquoi ? (ex. produits à jeter)"
+                              />
+                            </ActionForm>
+                          </details>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted">En attente du responsable.</p>
+                      )}
+                    </div>
                   ) : (
                     canRecord && (
                       <ActionForm
                         action={closeCorrectiveActionAction}
                         hidden={{ id: a.id }}
-                        submit="Clore avec cette action"
-                        className="mt-3"
+                        submit={canManage ? "Clore l'écart" : "Envoyer au responsable"}
+                        className="mt-3 space-y-3"
                       >
-                        <Label htmlFor={`ca-${a.id}`} required>
-                          Action menée
-                        </Label>
-                        <Input
-                          id={`ca-${a.id}`}
-                          name="actionTaken"
-                          required
-                          maxLength={1000}
-                          placeholder="Ex. produits contrôlés à cœur et jetés, technicien appelé, porte réglée"
-                        />
+                        {a.refusalNote && (
+                          <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+                            Refusé : {a.refusalNote}
+                          </p>
+                        )}
+                        <fieldset>
+                          <legend className="mb-2 text-sm font-medium text-fg">Ce qui a été fait</legend>
+                          <div className="flex flex-wrap gap-2">
+                            {IMMEDIATE_ACTIONS.map((m, i) => (
+                              <label key={m.code} className="cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name="immediateAction"
+                                  value={m.code}
+                                  required={i === 0}
+                                  className="peer sr-only"
+                                />
+                                <span className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 text-sm text-fg peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                                  {m.label}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                        <div>
+                          <Label htmlFor={`ca-${a.id}`} required>
+                            En quelques mots
+                          </Label>
+                          <Input
+                            id={`ca-${a.id}`}
+                            name="actionTaken"
+                            required
+                            minLength={10}
+                            maxLength={1000}
+                            placeholder="Ex. 4 barquettes de crème jetées, porte réglée"
+                          />
+                        </div>
                       </ActionForm>
                     )
                   )}

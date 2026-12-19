@@ -99,7 +99,7 @@ export const GUIDES: Guide[] = [
         h2: "Ce que la réglementation vous demande",
         paragraphs: [
           "Tout restaurant doit appliquer des procédures fondées sur les principes HACCP (règlement (CE) n° 852/2004) et pouvoir le démontrer : c'est le plan de maîtrise sanitaire. Concrètement, il faut enregistrer les températures, contrôler les livraisons, suivre le nettoyage et assurer la traçabilité des produits.",
-          "Pour les plats cuisinés à l'avance, l'arrêté du 21 décembre 2009 fixe des repères bien connus des cuisines : un refroidissement rapide de +63 °C à moins de +10 °C en moins de deux heures, et une remise en température à +63 °C en moins d'une heure.",
+          "Pour les plats cuisinés à l'avance, deux repères bien connus des cuisines : un refroidissement rapide de +63 °C à moins de +10 °C en moins de deux heures, et une remise en température à +63 °C en moins d'une heure. L'arrêté du 21 décembre 2009 les impose en restauration collective ; en restauration commerciale, ce sont les repères du guide de bonnes pratiques, sauf autre délai validé par votre analyse des dangers.",
         ],
       },
       {

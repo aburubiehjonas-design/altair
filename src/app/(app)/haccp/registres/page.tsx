@@ -51,11 +51,7 @@ export default async function HaccpRegistersPage({
       : undefined;
   return (
     <>
-      <PageHeader
-        eyebrow="ALTAIR HACCP"
-        title="Tout le HACCP"
-        description="Registres, dossier de contrôle et réglages : trouvez une page en un coup d'œil."
-      />
+      <PageHeader eyebrow="ALTAIR HACCP" title="Tout le HACCP" description="Toutes les pages HACCP." />
       <Suspense fallback={<HaccpHub allowed={allowed} statuses={null} />}>
         <WithStatuses allowed={allowed} statuses={statuses} statusFor={statusFor} computedAt={computedAt} />
       </Suspense>

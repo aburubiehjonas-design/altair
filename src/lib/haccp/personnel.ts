@@ -7,15 +7,16 @@
  * Pensé pour le contrôleur (ce qu'il demande : l'attestation) et pour l'équipe qui utilise l'HACCP (des phrases courtes).
  */
 import { addMonths, daysBetween } from "@/lib/team/development";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
- * Sources : décret n° 2011-731 du 24 juin 2011 et arrêté du 5 octobre 2011 (cahier des charges, 14 heures) ;
- * dispenses : 3 ans d'expérience comme gestionnaire ou exploitant d'une entreprise du secteur alimentaire, ou diplôme ou
- * titre listé par l'arrêté du 25 novembre 2011. Fiches agriculture.gouv.fr « Restauration : quelles obligations en matière
+ * Sources (HX-13, audit v0.610) : Code rural et de la pêche maritime, art. L233-4 et D233-12 ; arrêté du 12 février 2024
+ * (cahier des charges de la formation, 14 heures), qui abroge l'arrêté de 2011 sur le même objet ; dispenses : 3 ans
+ * d'expérience comme gestionnaire ou exploitant d'une entreprise du secteur alimentaire, ou diplôme ou titre listé par arrêté. Fiches agriculture.gouv.fr « Restauration : quelles obligations en matière
  * de formation à l'hygiène des aliments ? » et service-public F32189. Vérifié le 13/12/2026, à faire valider.
  */
 export const HYGIENE_TRAINING_SOURCE =
-  "Code rural et de la pêche maritime, art. L233-4 (une personne formée par établissement) ; décret n° 2011-731 du 24/06/2011 et arrêté du 05/10/2011 (formation de 14 h) ; dispenses : arrêté du 25/11/2011 ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189. Vérifié le 13/12/2026, à faire valider.";
+  "Code rural et de la pêche maritime, art. L233-4 (une personne formée par établissement) et D233-12 ; arrêté du 12/02/2024 (formation de 14 h) ; dispenses : diplôme ou titre listé par arrêté, ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189, Légifrance. Vérifié le 19/12/2026, à faire valider.";
 export const HYGIENE_TRAINING_VALIDITY_NOTE =
   "Les textes ne fixent aucune durée de validité à cette formation (à faire valider). Le rappel de recyclage est votre choix : ALTAIR vous prévient à la date que vous fixez.";
 /** Au moins une personne formée par établissement (restauration commerciale). */
@@ -175,7 +176,34 @@ export function personnelHint(s: PersonnelStatus): string {
   if (s.staff === 0) return "Aucun salarié enregistré";
   if (s.missingTraining) return "Personne n'est formé à l'hygiène";
   if (s.renewals.some((r) => r.state === "rappel_depasse")) return "Recyclage à prévoir";
-  if (s.toSign.length) return `${s.toSign.length} signature(s) des règles à faire`;
-  if (s.withoutProof) return `${s.withoutProof} attestation(s) à photographier`;
-  return `${s.trained} formé(s), règles signées`;
+  if (s.toSign.length) return `${pluriel(s.toSign.length, "signature")} des règles à faire`;
+  if (s.withoutProof) return `${pluriel(s.withoutProof, "attestation")} à photographier`;
+  return `${pluriel(s.trained, "formé")}, règles signées`;
+}
+
+/* ── Accueil hygiène du nouvel arrivant (HX-33) ───────────────────────── */
+
+/**
+ * Le minimum à faire avec un nouveau salarié, le premier jour, en phrases courtes. La date de signature des règles sert
+ * de date d'accueil dans le tableau de l'équipe. La démonstration et la validation par le chef ne sont pas encore
+ * enregistrées (pas de champ en base) : elles restent un rappel.
+ */
+export type NewcomerStep = { title: string; text: string };
+export function newcomerSteps(obligationMet: boolean): NewcomerStep[] {
+  return [
+    {
+      title: "Signer les règles",
+      text: `Le salarié touche son nom, lit les ${HYGIENE_RULES.length} règles et signe : la date fait foi.`,
+    },
+    {
+      title: "Montrer les gestes",
+      text: "Lavage des mains, tenue, cheveux couverts : montrez-les-lui le premier jour.",
+    },
+    {
+      title: "Formation hygiène",
+      text: obligationMet
+        ? "Pas obligatoire pour ce salarié : une personne formée suffit dans l'établissement."
+        : "À prévoir : personne n'est formé ici (1 personne minimum).",
+    },
+  ];
 }

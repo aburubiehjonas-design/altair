@@ -65,7 +65,15 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
-    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")]
+    [
+      ...t
+        .replace(/[   ]/g, " ")
+        .replace(/[‘’]/g, "'")
+        .replace(/−/g, "-")
+        .replace(/≤/g, "<=")
+        .replace(/≥/g, ">=")
+        .replace(/→/g, "->"),
+    ]
       .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?"))
       .join("");
   const width = A4.w - M.left - M.right;

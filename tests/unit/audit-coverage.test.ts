@@ -12,6 +12,8 @@ const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",
   "weather.ts": "météo publique mise en cache, aucune personne",
+  "haccp-archive.ts":
+    "archive PDF écrite dans la transaction de suppression d'un établissement ou d'une société, journalisée par establishment-deletion et company-deletion",
   "product-recalls.ts":
     "fiches RappelConso publiques en cache ; les actions correctives ouvertes passent par haccp-corrective (journalisé)",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",

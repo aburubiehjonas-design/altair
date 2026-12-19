@@ -151,7 +151,8 @@ describe("accueil « À faire » : sources", () => {
       "2026-12-14",
       { homeHref: "/haccp" },
     );
-    expect(out).toHaveLength(2);
+    // UX-A3 (audit v0.610) : le relevé du soir apparaît aussi, en ambre (« cette semaine »), jamais en rouge avant l'heure.
+    expect(out).toHaveLength(3);
     expect(out[0]).toMatchObject({
       level: "urgent",
       title: "2 relevés de température en retard",
@@ -161,6 +162,27 @@ describe("accueil « À faire » : sources", () => {
     });
     expect(out[0]!.detail).toContain("prévu à 11:00");
     expect(out[1]).toMatchObject({ level: "semaine", title: "Nettoyage", href: "/haccp/Plonge", minutes: 5 });
+    expect(out[2]).toMatchObject({ level: "semaine", title: "Relevé de température", href: "/haccp/Soir" });
+    expect(out[2]!.detail).toContain("avant 19:00");
+  });
+
+  it("UX-A3 : 16 nettoyages dus avant 15 h, il est 9 h → l'accueil les montre (pas « Rien à faire »), en ambre", async () => {
+    const { fromHaccpNow } = await import("@/lib/home/todo");
+    const list = Array.from({ length: 16 }, (_, i) => ({
+      key: `n${i}`,
+      kind: "nettoyage" as const,
+      state: "plus_tard" as const,
+      title: `Poste ${i}`,
+      detail: null,
+      dueBy: "15:00",
+      href: "/haccp/nettoyage",
+      why: {} as NowTask["why"],
+    }));
+    const out = fromHaccpNow(list, "2026-12-19", { homeHref: "/haccp" });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ level: "semaine", title: "16 nettoyages", minutes: 80 });
+    expect(out[0]!.detail).toContain("avant 15:00");
+    expect(out.some((t) => t.level === "urgent")).toBe(false);
   });
 });
 

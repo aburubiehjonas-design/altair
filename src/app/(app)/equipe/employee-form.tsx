@@ -283,13 +283,18 @@ export function EmployeeForm({
         {field("accountHolder", "Titulaire du compte")}
       </Section>
       <Section title="Santé et urgence">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="disability" defaultChecked={employee?.disability} /> Travailleur handicapé (RQTH)
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="reinforcedMedical" defaultChecked={employee?.reinforcedMedical} /> Suivi médical
-          renforcé
-        </label>
+        {canSensitive && (
+          <>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="disability" defaultChecked={employee?.disability} /> Travailleur handicapé
+              (RQTH)
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="reinforcedMedical" defaultChecked={employee?.reinforcedMedical} /> Suivi
+              médical renforcé
+            </label>
+          </>
+        )}
         {canSensitive ? (
           <>
             {field("medicalVisitDate", "Dernière visite médicale", { type: "date" })}

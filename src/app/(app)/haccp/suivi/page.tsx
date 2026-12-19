@@ -63,7 +63,17 @@ export default async function HaccpDailyPage({
         title="Suivi par jour"
         description="Fait sur prévu, jour par jour. Les jours fermés suivent Heures et jours."
         actions={
-          <EstablishmentPicker action="/haccp/suivi" establishments={scope.establishments} selected={est?.id ?? ""} />
+          <>
+            {scope.establishments.length > 1 && (
+              <Link
+                href="/haccp/groupe"
+                className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2"
+              >
+                Vue de groupe
+              </Link>
+            )}
+            <EstablishmentPicker action="/haccp/suivi" establishments={scope.establishments} selected={est?.id ?? ""} />
+          </>
         }
       />
       {!est || !grid ? (

@@ -116,6 +116,12 @@ export const HACCP_REGISTER_GROUPS = [
         keywords: "calendrier jour oubli",
       },
       {
+        href: "/haccp/groupe",
+        label: "Vue de groupe",
+        hint: "Tous les établissements, du plus urgent au plus à jour.",
+        keywords: "groupe multisite sites établissements écarts directeur",
+      },
+      {
         href: "/haccp/historique",
         label: "Journal complet",
         hint: "Toutes les saisies HACCP, avec export.",

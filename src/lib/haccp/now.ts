@@ -119,7 +119,7 @@ export function buildNowList(i: NowInput): NowTask[] {
     out.push({
       key: `releve:${t}`,
       kind: "releve",
-      title: `Températures ${t.replace(":", " h ")}`,
+      title: `Températures ${heure(t)}`,
       detail: list.map((e) => e.name).join(", "),
       dueBy: t,
       state: taskState(t, i.nowHHMM),
@@ -188,10 +188,33 @@ export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMi
 }
 
 /** « 11 h 00 » → texte de l'heure limite affiché à l'équipe. */
+/** « 15:00 » → « 15 h 00 » avec espaces insécables : l'heure ne se coupe jamais en fin de ligne (HX-29). */
+export const heure = (hhmm: string) => hhmm.replace(":", "\u00a0h\u00a0");
+
 export function dueLabel(t: Pick<NowTask, "dueBy" | "state">, nowHHMM: string): string {
   if (!t.dueBy) return t.state === "maintenant" ? "Dès que possible" : "";
-  const h = t.dueBy.replace(":", " h ");
+  const h = heure(t.dueBy);
   if (t.state !== "en_retard") return `Avant ${h}`;
   const late = toMinutes(nowHHMM) - toMinutes(t.dueBy);
   return late < 60 ? `${h} · retard ${late} min` : `${h} · en retard`;
+}
+
+/**
+ * Bandeau du haut quand rien n'est en retard ni dû dans l'heure (HX-21, audit v0.610) : le vert « Tout est fait » est
+ * réservé à la journée terminée. Avec des tâches à faire plus tard, bandeau neutre « Rien d'urgent » et le nombre de
+ * tâches restantes (avant, un « Rien à faire maintenant » vert s'affichait au-dessus de tuiles « À faire »).
+ */
+export function calmBanner(tasks: readonly Pick<NowTask, "dueBy" | "state">[]): {
+  tone: "fait" | "neutre";
+  title: string;
+  hint: string | null;
+} {
+  if (!tasks.length) return { tone: "fait", title: "Tout est fait", hint: null };
+  const first = tasks[0]!;
+  const n = tasks.length;
+  return {
+    tone: "neutre",
+    title: "Rien d'urgent",
+    hint: `${n} tâche${n > 1 ? "s" : ""} à faire${first.dueBy ? ` · la première avant ${heure(first.dueBy)}` : ""}`,
+  };
 }

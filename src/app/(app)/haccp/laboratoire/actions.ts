@@ -64,7 +64,11 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
 export async function setLabResultAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.record");
   try {
-    await setLabResult(s.ctx, str(f, "id"), { result: str(f, "result"), resultNote: str(f, "resultNote") });
+    await setLabResult(s.ctx, str(f, "id"), {
+      result: str(f, "result"),
+      resultNote: str(f, "resultNote"),
+      correctionReason: str(f, "correctionReason"),
+    });
   } catch (e) {
     return toHygieneError(e);
   }

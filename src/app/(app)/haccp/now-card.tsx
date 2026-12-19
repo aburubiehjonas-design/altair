@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
-import { dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
+import { calmBanner, dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { markOpenTodayAction } from "./actions";
 import { NowCleaningButton } from "./offline-sync";
@@ -85,31 +85,34 @@ export function NowCard({
     );
   }
   const [first, ...rest] = now.tasks;
-  // H-23 : rien en retard ni à faire dans l'heure → grand écran vert, lisible de loin sur la tablette (« Tout est fait » en fin de journée),
-  // avec l'heure de la prochaine tâche. Les suivantes restent en dessous pour qui veut prendre de l'avance.
+  // H-23 / HX-21 (audit v0.610) : rien en retard ni à faire dans l'heure. Vert « Tout est fait » seulement quand plus rien
+  // n'est attendu aujourd'hui ; sinon bandeau neutre « Rien d'urgent » (un vert au-dessus de tuiles « À faire » se contredisait).
   if (!first || first.state === "plus_tard") {
+    const banner = calmBanner(now.tasks);
+    const done = banner.tone === "fait";
     return (
-      <section aria-label="À faire maintenant" data-now-card="rien" className="space-y-3">
+      <section aria-label="À faire maintenant" data-now-card={done ? "fait" : "rien"} className="space-y-3">
         <div
-          className="flex flex-col items-center gap-2 rounded-3xl border-2 border-green-700 bg-green-700/[0.07] px-6 py-8 text-center shadow-xs sm:py-10"
-          data-all-done
+          className={cn(
+            "flex flex-col items-center gap-2 rounded-3xl px-6 py-8 text-center shadow-xs sm:py-10",
+            done ? "border-2 border-green-700 bg-green-700/[0.07]" : "border border-border bg-surface",
+          )}
+          data-all-done={done ? "" : undefined}
+          data-calm={done ? undefined : ""}
         >
-          <CheckCircle2 className="h-14 w-14 text-green-700" aria-hidden />
-          {/* « Tout est fait » seulement quand plus rien n'est attendu aujourd'hui (sinon les tuiles du dessous le contrediraient). */}
-          <p className="text-2xl font-bold text-green-800 sm:text-3xl">
-            {first ? "Rien à faire maintenant" : "Tout est fait"}
-          </p>
-          {first ? (
-            <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg">
-              <AlarmClock className="h-5 w-5 text-muted" aria-hidden />
-              Prochaine : {first.title}
-              {first.dueBy ? ` à ${first.dueBy.replace(":", " h ")}` : ""}
-            </p>
+          {done ? (
+            <CheckCircle2 className="h-14 w-14 text-green-700" aria-hidden />
           ) : (
+            <AlarmClock className="h-12 w-12 text-muted" aria-hidden />
+          )}
+          <p className={cn("text-2xl font-bold sm:text-3xl", done ? "text-green-800" : "text-fg")}>{banner.title}</p>
+          {done ? (
             <p className="text-sm text-muted">
               {now.doneToday > 0 ? `${now.doneToday} enregistrement${now.doneToday > 1 ? "s" : ""} aujourd'hui. ` : ""}
               Plus rien à faire aujourd&apos;hui.
             </p>
+          ) : (
+            <p className="text-base font-semibold text-fg">{banner.hint}</p>
           )}
         </div>
         {first && (

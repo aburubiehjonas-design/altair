@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
-import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, readingSlots } from "@/lib/haccp/now";
+import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, heure, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
 import { buttonClass, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -241,7 +241,7 @@ export default async function HaccpHoursPage({
                     <span className="font-medium">{e.name}</span>
                     <span className="text-muted">
                       {readingSlots(settings.readingTimes, e.readingsPerDay)
-                        .map((t) => t.replace(":", " h "))
+                        .map((t) => heure(t))
                         .join(" · ")}
                     </span>
                   </li>

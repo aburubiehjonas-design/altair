@@ -10,7 +10,11 @@ import {
   setSensorArchived,
   simulateSensorReading,
 } from "@/lib/services/haccp/haccp-sensors";
-import { closeCorrectiveAction, reportCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import {
+  closeCorrectiveAction,
+  decideCorrectiveAction,
+  reportCorrectiveAction,
+} from "@/lib/services/haccp/haccp-corrective";
 import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
@@ -90,13 +94,35 @@ export async function simulateSensorAction(_p: FormState, f: FormData): Promise<
 
 export async function closeCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.record");
+  let closed = false;
   try {
-    await closeCorrectiveAction(s.ctx, str(f, "id"), str(f, "actionTaken"));
+    ({ closed } = await closeCorrectiveAction(s.ctx, str(f, "id"), {
+      immediateAction: str(f, "immediateAction") || null,
+      actionTaken: str(f, "actionTaken"),
+    }));
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  return { status: "success", message: "Action corrective close et tracée." };
+  return {
+    status: "success",
+    message: closed ? "Écart clos et tracé." : "Envoyé au responsable : il validera l'action.",
+  };
+}
+
+export async function decideCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.manage");
+  const decision = str(f, "decision") === "refuser" ? "refuser" : "valider";
+  try {
+    await decideCorrectiveAction(s.ctx, str(f, "id"), decision, str(f, "note"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return {
+    status: "success",
+    message: decision === "valider" ? "Écart validé et clos." : "Action refusée : l'écart reste à traiter.",
+  };
 }
 
 export async function reportCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {

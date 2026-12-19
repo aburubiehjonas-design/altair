@@ -9,6 +9,7 @@ import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
 
 export { findForbiddenWords } from "./words";
+import { leftoverMarkers, ratingMismatch } from "./reply-safety";
 import { insertTouch, personalTouch } from "./personal-touch";
 
 export const REVIEW_SOURCES = [
@@ -291,6 +292,18 @@ export function checkTemplate(t: string, n: number): string {
     throw new ReputationPolicyError(
       `Modèle ${n} ★ : accolade isolée (marqueurs possibles : ${TEMPLATE_PLACEHOLDERS.join(", ")}).`,
     );
+  // v0.611.4 (audit MKX-01/02) : « @[Prénom] », « [Nom] » ne sont pas des marqueurs ALTAIR (publiés tels quels avant),
+  // et une réponse ne cite jamais une autre note que la sienne.
+  const odd = leftoverMarkers(rest);
+  if (odd.length)
+    throw new ReputationPolicyError(
+      `Modèle ${n} ★ : « ${odd[0]} » ne sera pas remplacé. Écrivez {prenom} pour le prénom du client.`,
+    );
+  const wrong = ratingMismatch(t, n);
+  if (wrong.length)
+    throw new ReputationPolicyError(
+      `Modèle ${n} ★ : il parle de ${wrong[0]} étoile${wrong[0]! > 1 ? "s" : ""}. Chaque réponse ne cite que sa propre note.`,
+    );
   return t;
 }
 
@@ -393,7 +406,7 @@ const THEME_PHRASE_EN: Record<ReviewTheme, string> = {
 const joinEn = (xs: string[]) =>
   xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-const firstNameOf = (author: string | null) => {
+export const firstNameOf = (author: string | null) => {
   const first = author?.trim().split(/\s+/)[0];
   return first && !/anonyme|utilisateur|client|anonymous|guest|user/i.test(first) ? first : null;
 };

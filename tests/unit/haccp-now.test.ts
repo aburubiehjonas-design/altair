@@ -88,9 +88,9 @@ describe("À faire maintenant (v0.383)", () => {
   });
 
   it("libellé de l'heure limite", () => {
-    expect(dueLabel({ dueBy: "11:00", state: "maintenant" }, "10:30")).toBe("Avant 11 h 00");
-    expect(dueLabel({ dueBy: "11:00", state: "en_retard" }, "11:25")).toBe("11 h 00 · retard 25 min");
-    expect(dueLabel({ dueBy: "11:00", state: "en_retard" }, "13:00")).toBe("11 h 00 · en retard");
+    expect(dueLabel({ dueBy: "11:00", state: "maintenant" }, "10:30")).toBe("Avant 11\u00a0h\u00a000");
+    expect(dueLabel({ dueBy: "11:00", state: "en_retard" }, "11:25")).toBe("11\u00a0h\u00a000 · retard 25 min");
+    expect(dueLabel({ dueBy: "11:00", state: "en_retard" }, "13:00")).toBe("11\u00a0h\u00a000 · en retard");
     expect(dueLabel({ dueBy: null, state: "maintenant" }, "13:00")).toBe("Dès que possible");
   });
 });

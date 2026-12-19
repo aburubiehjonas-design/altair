@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { notifyStored, useStored } from "@/lib/react/use-stored";
 import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
+import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
   OFFLINE_KEY,
@@ -35,16 +36,6 @@ export type RoundRow = {
   lastConform: boolean | null;
   sensor?: RoundSensor | null;
 };
-
-export const CORRECTIVE_ACTIONS = [
-  "Porte mal fermée : refermée, contrôle refait 30 min après",
-  "Produits transférés dans un autre équipement",
-  "Thermostat réglé, contrôle refait 30 min après",
-  "Dégivrage en cours, contrôle refait après",
-  "Produits contrôlés : à cœur conformes, conservés",
-  "Produits jetés (température trop élevée trop longtemps)",
-  "Technicien appelé",
-];
 
 /** Valeur affichée seulement (aide à la saisie) : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
@@ -234,7 +225,11 @@ function useOfflineQueue(establishmentId: string) {
         if (r.ok) sent += b.entries.length;
         else setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.message}` });
       }
-      if (sent) setNotice({ tone: "success", text: `${pluriel(sent, "relevé saisi")} hors ligne envoyé(s).` });
+      if (sent)
+        setNotice({
+          tone: "success",
+          text: `${pluriel(sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
+        });
     } finally {
       busy.current = false;
       notifyStored();
@@ -398,7 +393,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
             setDigits(d);
           }}
           ariaLabel={`Température ${r.name}`}
-          placeholder="3,5"
+          defaultNeg={negative}
           invalid={out}
           buttonClassName="h-14 w-14 shrink-0 rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
           inputClassName="h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg"

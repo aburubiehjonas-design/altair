@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import {
+  CORRECTIVE_ACTIONS,
+  correctiveTextProblem,
+  IMMEDIATE_ACTIONS,
+  isImmediateAction,
+} from "@/lib/haccp/corrective-text";
+import { reminderStep } from "@/lib/services/haccp/haccp-corrective";
+
+describe("texte d'action corrective (HX-01)", () => {
+  it.each(["ok", "OK.", "vu.", "Vu", "rien", "fait", "RAS", "R.A.S", "  ", "", "ok fait", "c'est fait", "test"])(
+    "refuse « %s »",
+    (t) => expect(correctiveTextProblem(t)).not.toBeNull(),
+  );
+  it.each([...CORRECTIVE_ACTIONS, "Technicien appelé", "Produits jetés, frigo réglé à 2 °C"])("accepte « %s »", (t) =>
+    expect(correctiveTextProblem(t)).toBeNull(),
+  );
+  it("mesures immédiates connues seulement", () => {
+    expect(IMMEDIATE_ACTIONS.every((a) => isImmediateAction(a.code))).toBe(true);
+    expect(isImmediateAction("nimporte")).toBe(false);
+  });
+});
+
+describe("paliers de relance (HX-11)", () => {
+  const t0 = new Date("2026-12-19T08:00:00Z");
+  const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
+  it("rien avant 2 h, puis 2 h, 24 h, 72 h", () => {
+    expect(reminderStep(t0, at(1.9))).toBeNull();
+    expect(reminderStep(t0, at(2))?.key).toBe("2h");
+    expect(reminderStep(t0, at(23))?.key).toBe("2h");
+    expect(reminderStep(t0, at(25))?.key).toBe("24h");
+    expect(reminderStep(t0, at(80))?.key).toBe("72h");
+  });
+});

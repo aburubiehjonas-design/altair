@@ -130,7 +130,7 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
       .flatMap((s) => s.blocks)
       .filter((b) => b.kind === "verify")
       .map((b) => (b as { text: string }).text);
-    expect(verify.some((t) => t.includes("décret n° 2011-731"))).toBe(true);
+    expect(verify.some((t) => t.includes("arrêté du 12 février 2024"))).toBe(true);
     const texts = p.sections
       .flatMap((s) => s.blocks)
       .filter((b) => b.kind === "text")
