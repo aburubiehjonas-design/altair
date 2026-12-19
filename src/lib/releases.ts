@@ -36,6 +36,21 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.611.0",
+    date: "2026-12-19",
+    title: "HACCP : écarts validés par un responsable",
+    highlights: [
+      {
+        text: "Un écart se traite en un geste : choisissez ce qui a été fait, ajoutez quelques mots. Un responsable valide.",
+        href: "/haccp/actions-correctives",
+      },
+      { text: "« ok » ou « vu » ne suffisent plus : il faut dire ce qui a été fait." },
+      { text: "Une livraison ou une analyse du laboratoire non conforme ouvre un écart toute seule." },
+      { text: "Un écart oublié est rappelé à 2 h, 24 h et 72 h." },
+      { text: "Un résultat du laboratoire déjà rendu ne se corrige qu'avec un motif." },
+    ],
+  },
+  {
     version: "0.610.4",
     date: "2026-12-19",
     title: "Mises à jour encore plus rapides",

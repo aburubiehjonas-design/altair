@@ -1,0 +1,86 @@
+/**
+ * HX-01 (audit HACCP v0.610) : une action corrective dit ce qui a été fait. « ok », « vu. », « rien » ou « fait » ne
+ * prouvent rien devant un contrôleur : refusés partout où l'on écrit une action (relevé hors plage, réception, écart).
+ * Règle pure, sans base : testée dans corrective-text.test.ts.
+ */
+
+/** Actions proposées sous le champ d'un relevé hors plage (liste de saisie rapide). */
+export const CORRECTIVE_ACTIONS = [
+  "Porte mal fermée : refermée, contrôle refait 30 min après",
+  "Produits transférés dans un autre équipement",
+  "Thermostat réglé, contrôle refait 30 min après",
+  "Dégivrage en cours, contrôle refait après",
+  "Produits contrôlés : à cœur conformes, conservés",
+  "Produits jetés (température trop élevée trop longtemps)",
+  "Technicien appelé",
+];
+
+/** Mesures immédiates proposées en un geste (le salarié choisit, puis précise en quelques mots). */
+export const IMMEDIATE_ACTIONS = [
+  { code: "jetes", label: "Produits jetés" },
+  { code: "deplaces", label: "Produits mis dans un autre froid" },
+  { code: "isoles", label: "Produits isolés, ne pas servir" },
+  { code: "fournisseur", label: "Rendus au fournisseur" },
+  { code: "technicien", label: "Technicien appelé" },
+  { code: "regle", label: "Réglé ou réparé sur place" },
+  { code: "refait", label: "Refait (relevé, nettoyage)" },
+  { code: "verifie", label: "Vérifié : rien à jeter" },
+] as const;
+
+export type ImmediateAction = (typeof IMMEDIATE_ACTIONS)[number]["code"];
+
+export const immediateActionLabel = (code: string | null | undefined) =>
+  IMMEDIATE_ACTIONS.find((a) => a.code === code)?.label ?? null;
+
+export const isImmediateAction = (v: unknown): v is ImmediateAction =>
+  typeof v === "string" && IMMEDIATE_ACTIONS.some((a) => a.code === v);
+
+const JUNK = new Set([
+  "ok",
+  "okay",
+  "oui",
+  "non",
+  "vu",
+  "fait",
+  "rien",
+  "ras",
+  "r a s",
+  "nc",
+  "na",
+  "n a",
+  "test",
+  "x",
+  "rien a signaler",
+  "c est fait",
+  "cest fait",
+  "deja fait",
+  "ok fait",
+  "vu ok",
+  "voir",
+  "idem",
+  "pareil",
+  "bon",
+  "valide",
+  "termine",
+]);
+
+const normalize = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+export const CORRECTIVE_TEXT_HELP =
+  "Dites en quelques mots ce qui a été fait (ex. « produits jetés, frigo réglé à 2 °C », « technicien appelé »).";
+
+/** Renvoie le message d'erreur si le texte ne décrit pas une action, sinon null. */
+export function correctiveTextProblem(text: string | null | undefined): string | null {
+  const t = (text ?? "").trim();
+  const n = normalize(t);
+  const words = n.split(" ").filter((w) => /[a-z]/.test(w));
+  const letters = n.replace(/[^a-z]/g, "").length;
+  if (t.length < 10 || words.length < 2 || letters < 8 || JUNK.has(n)) return CORRECTIVE_TEXT_HELP;
+  return null;
+}
