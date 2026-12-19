@@ -40,7 +40,7 @@ describe("redirections internes (v0.467)", () => {
       ["haccp", "/haccp"],
       ["planning", "/planning"],
       ["pointeuse", "/pointeuse"],
-      ["marketing", "/mes-fichiers"],
+      ["marketing", "/marketing-aujourdhui"],
     ]) {
       const req = new NextRequest("https://altair.paris/", {
         headers: {
