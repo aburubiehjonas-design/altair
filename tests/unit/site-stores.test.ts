@@ -54,7 +54,7 @@ describe("site public : boutiques d'applications", () => {
   });
 });
 
-// Aide › Applications (v0.634.4) : un seul QR code par application, qui ouvre la boutique du téléphone.
+// Aide › Applications (v0.634.9) : un seul QR code par application, qui ouvre la boutique du téléphone.
 describe("lien /appli/<code> : boutique du téléphone", () => {
   it("iPhone et iPad → App Store, Android → Google Play, ordinateur → aucune", async () => {
     const { storeForUserAgent, storeUrlFor } = await import("@/lib/site/stores");

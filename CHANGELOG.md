@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.634.4] — 19/12/2026 — Aide › Applications refaite autour des boutiques
+## [0.634.9] — 19/12/2026 — Aide › Applications refaite autour des boutiques
 
 ### Changé (demande de Jonas du 19/12 : « refaire cet espace, vu que j'ai les applications sur Play Store et App Store, mieux présenter et plus simple »)
 - **`/aide/applications`** : n'explique plus l'installation par le navigateur en premier. Une carte par application des boutiques (PLANNING, POINTEUSE, HACCP, COMMANDE, MARKETING) : icône de la boutique, pour qui, à quoi elle sert, mode de connexion, boutons « App Store » / « Google Play » vers les vraies fiches (les 10 fiches ouvertes et vérifiées le 19/12/2026, éditeur KLENCIO) et, sur ordinateur, un QR code « Scanner avec le téléphone ».

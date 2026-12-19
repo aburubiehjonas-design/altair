@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.4",
+    version: "0.634.9",
     date: "2026-12-19",
     title: "Les applications ALTAIR, plus simples à installer",
     highlights: [
