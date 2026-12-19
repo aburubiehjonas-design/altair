@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.623.1] — 19/12/2026 — RH : dirigeant non salarié, pays proposés pendant la frappe
+## [0.623.2] — 19/12/2026 — RH : dirigeant non salarié, pays proposés pendant la frappe
 
 ### Ajouté (demandes de Jonas du 19/12)
 - **Dirigeant non salarié dans « Nouveau salarié »** : le type de contrat existait (pas de DPAE, de congés ni de contrôle du minimum) mais l'embauche rapide le cachait. Il y est proposé ; le poste devient un mandat (`DIRIGEANT_ROLES` : Gérant, Co-gérant, Président, Directeur général), heures et taux ne sont plus demandés, l'équipe est « Direction » (présent au planning). Même liste de mandats dans la fiche complète et les avenants (`PositionSelect`).

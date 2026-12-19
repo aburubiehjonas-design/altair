@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.623.1",
+    version: "0.623.2",
     date: "2026-12-19",
     title: "RH : dirigeant non salarié et pays proposés",
     highlights: [

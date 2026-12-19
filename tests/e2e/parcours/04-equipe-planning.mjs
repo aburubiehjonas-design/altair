@@ -22,7 +22,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // v0.271 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
     await p.fill("#e-birthPlace", "Ajaccio");
     await p.fill("#e-birthCountry", "France");
-    // v0.623.1 : nationalité avec propositions pendant la frappe (le pays tapé suffit, enregistré au féminin).
+    // v0.623.2 : nationalité avec propositions pendant la frappe (le pays tapé suffit, enregistré au féminin).
     await p.fill("#e-nationality", "France");
     await p.fill("#e-addressLine", "2 avenue Fictive");
     await p.fill("#e-postalCode", "75000");
