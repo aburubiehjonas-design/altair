@@ -623,30 +623,44 @@ export async function todayRound(
   const counts = await dbx
     .select({ id: r.equipmentId, n: sql<number>`count(*)::int` })
     .from(r)
-    .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), parisDayIs(r.readAt, today)))
-    .groupBy(r.equipmentId);
-  const last = await dbx
-    .selectDistinctOn([r.equipmentId], {
-      id: r.equipmentId,
-      temperature: r.temperature,
-      readAt: r.readAt,
-      conform: r.conform,
-      by: readingAuthor,
-    })
-    .from(r)
-    .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
-    .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
     .where(
       and(
+        eq(r.organizationId, ctx.organizationId),
         eq(r.establishmentId, establishmentId),
         isNull(r.cancelledAt),
-        inArray(
-          r.equipmentId,
-          eqs.map((e) => e.id),
-        ),
+        parisDayIs(r.readAt, today),
       ),
     )
-    .orderBy(r.equipmentId, desc(r.readAt));
+    .groupBy(r.equipmentId);
+  // Dernier relevé par équipement (PERF-09) : une lecture d'index par équipement (LIMIT 1) au lieu de trier tout
+  // l'historique des relevés ; même résultat que l'ancien DISTINCT ON.
+  const eqIds = eqs.map((e) => e.id);
+  const lastIds = (
+    await dbx.execute(sql`
+      SELECT l.id FROM unnest(ARRAY[${sql.join(
+        eqIds.map((id) => sql`${id}`),
+        sql`, `,
+      )}]::uuid[]) AS e(id)
+      CROSS JOIN LATERAL (
+        SELECT t.id FROM ${r} t
+        WHERE t.equipment_id = e.id AND t.establishment_id = ${establishmentId} AND t.cancelled_at IS NULL
+        ORDER BY t.read_at DESC LIMIT 1
+      ) l`)
+  ).rows.map((x) => String((x as { id: string }).id));
+  const last = !lastIds.length
+    ? []
+    : await dbx
+        .select({
+          id: r.equipmentId,
+          temperature: r.temperature,
+          readAt: r.readAt,
+          conform: r.conform,
+          by: readingAuthor,
+        })
+        .from(r)
+        .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
+        .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
+        .where(inArray(r.id, lastIds));
   const c = new Map(counts.map((x) => [x.id, Number(x.n)]));
   const l = new Map(last.map((x) => [x.id, x]));
   return eqs.map((e) => {

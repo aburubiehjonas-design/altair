@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-672). Lots 2 à 4 (v0.641 à 0.643) à suivre.
 - [x] Audit d'architecture du 19/12, lot 3 « découpage » (v0.621) : planning, fiche salarié, bon de commande et centre d'alertes découpés (ARC-03), fiches techniques dans `recipes.ts` et carte des modules (ARC-23). ARC-06, ARC-31, ARC-27, ARC-13 reportés (K-640).
 - [x] Audit d'architecture du 19/12, lot 6 « tâches de nuit à part » (v0.623) : conteneur worker prêt, interrupteur `./worker.sh on|off`, non activé en production (K-643).
 - [x] Audit d'architecture du 19/12, lot 4 « données » (v0.624, migration 0270) : 96 clés même restaurant (ARC-02), suppression d'un salarié bloquée (ARC-18), clôtures en 19,2 (ARC-17), CHECK d'états (ARC-16), stockage de fichiers prêt et éteint (ARC-01). Reste après accord de Jonas : index redondants (ARC-28), table `supplier_order_reminders` (ARC-15), lignes JSON (ARC-19), ligne de base des migrations (ARC-20), `establishment_id`.

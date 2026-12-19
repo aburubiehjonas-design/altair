@@ -20,6 +20,10 @@ services:
       - work_mem=${ALTAIR_PG_WORK_MEM:-8MB}
       - -c
       - maintenance_work_mem=128MB
+      # PERF-18 (audit performance 19/12/2026) : la compilation JIT ajoutait ~90 ms aux rapports annuels sans rien gagner
+      # sur des requêtes de cette taille.
+      - -c
+      - jit=off
       - -c
       - idle_in_transaction_session_timeout=120s
       - -c

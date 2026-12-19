@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -383,9 +384,28 @@ export async function listSalesTotals(
 ) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
+  // PERF-21 (audit performance 19/12/2026) : le Pré-bilan demandait 5 fois les mêmes totaux ; une seule lecture par
+  // affichage. Base par défaut seulement (jamais une transaction), comme payrollCostInputs.
+  if (dbx !== defaultDb) return salesTotalsUncached(ctx, establishmentIds, period, dbx);
+  return salesTotalsMemo(
+    ctx.organizationId,
+    ctx.userId,
+    [...establishmentIds].sort().join(","),
+    period.from,
+    period.to,
+    ctx,
+  );
+}
+
+const salesTotalsMemo = cache(
+  (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
+    salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+);
+
+async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const e = schema.salesEntries;
   const coversMissing = sql`(${e.covers} IS NULL)`;
-  return dbx
+  return await dbx
     .select({
       id: sql<string>`min(${e.id}::text)`,
       establishmentId: e.establishmentId,

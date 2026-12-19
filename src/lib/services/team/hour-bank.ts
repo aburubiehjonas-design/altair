@@ -228,25 +228,40 @@ async function computeHourBank(
   ]);
   const refMonday = mondayOf(asOf);
   const out: HourBankEmployee[] = [];
+  // PERF-10 (audit performance 19/12/2026) : shifts et pointages rangés par salarié puis par jour une seule fois, au lieu
+  // de refiltrer toute l'année pour chaque jour de chaque salarié (0,76 s avec 3 ans d'historique). Même calcul.
+  const by = <T>(rows: T[], key: (r: T) => string) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) {
+      const k = key(r);
+      const l = m.get(k);
+      if (l) l.push(r);
+      else m.set(k, [r]);
+    }
+    return m;
+  };
+  const shiftsBy = by(shifts, (s) => s.employeeId ?? ""),
+    absencesBy = by(absences, (a) => a.employeeId),
+    eventsBy = by(clockEvents, (x) => x.employeeId),
+    contractsBy = by(contracts, (c) => c.employeeId),
+    adjustmentsBy = by(adjustments, (a) => a.employeeId);
   for (const e of emps) {
-    const own = contracts.filter((c) => c.employeeId === e.id);
-    const mine = shifts.filter((s) => s.employeeId === e.id),
-      abs = absences.filter((a) => a.employeeId === e.id);
-    const myEvents = clockEvents.filter((x) => x.employeeId === e.id);
+    const own = contractsBy.get(e.id) ?? [];
+    const mine = shiftsBy.get(e.id) ?? [],
+      abs = absencesBy.get(e.id) ?? [];
+    const myEvents = eventsBy.get(e.id) ?? [];
+    const shiftsOn = by(mine, (s) => s.date),
+      eventsOn = by(myEvents, (x) => x.day);
     /** Minutes d'une journée : même règle que la paie et la masse salariale (`chooseDayMinutes`, RH-15). */
     const dayMinutes = (d: string) =>
-      chooseDayMinutes(
-        mine.filter((s) => s.date === d),
-        myEvents.filter((x) => x.day === d),
-        { plannedFallback: "any" },
-      ).minutes;
+      chooseDayMinutes(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" }).minutes;
     const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
       .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
     const contractMinutes = current?.weeklyHours ? Math.round(Number(current.weeklyHours) * 60) : null;
     // Corrections et reports (v0.295) : le report de l'année précédente ouvre le compteur au 1er janvier.
-    const adj = adjustments.filter((a) => a.employeeId === e.id);
+    const adj = adjustmentsBy.get(e.id) ?? [];
     const opening = adj
       .filter((a) => a.kind === "report" && a.year === Number(year) - 1)
       .reduce((n, a) => n + a.minutes, 0);

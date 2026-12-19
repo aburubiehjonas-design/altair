@@ -23,6 +23,8 @@ import { DomainError } from "@/lib/errors";
 export class StockError extends DomainError {}
 export const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 export const frDate = (iso: string) => iso.split("-").reverse().join("/");
+/** Fenêtre de la 1re lecture des derniers prix reçus (PERF-01) : au-delà, seuls les articles sans prix récent sont relus. */
+const RECENT_PRICE_DAYS = 120;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
@@ -97,36 +99,66 @@ export async function lastPricesUnchecked(
         supplierId: r.supplierId,
       });
   // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
-  const rec = await dbx
-    .selectDistinctOn([schema.purchaseOrderLines.itemId], {
-      itemId: schema.purchaseOrderLines.itemId,
-      price: schema.purchaseOrderLines.receivedUnitPriceHt,
-      date: schema.purchaseOrders.receivedDate,
-      supplier: schema.suppliers.name,
-      supplierId: schema.purchaseOrders.supplierId,
-      qty: schema.purchaseOrderLines.receivedQuantity,
-    })
-    .from(schema.purchaseOrderLines)
-    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        inArray(schema.purchaseOrders.establishmentId, establishmentIds),
-        eq(schema.purchaseOrders.status, "received"),
-        sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
-        // Comme la boucle d'avant : seule une ligne avec prix et date compte comme dernier prix.
-        sql`${schema.purchaseOrderLines.receivedUnitPriceHt} IS NOT NULL`,
-        sql`${schema.purchaseOrders.receivedDate} IS NOT NULL`,
-        asOf ? lte(schema.purchaseOrders.receivedDate, asOf) : undefined,
-        itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
-      ),
-    )
-    .orderBy(
-      schema.purchaseOrderLines.itemId,
-      desc(schema.purchaseOrders.receivedDate),
-      desc(schema.purchaseOrders.updatedAt),
-    );
+  // PERF-01 (audit performance 19/12/2026) : on lit d'abord les réceptions des RECENT_PRICE_DAYS derniers jours ; seuls les
+  // articles sans réception récente vont chercher plus loin. Résultat identique (la dernière réception d'un article trouvée
+  // dans la fenêtre est forcément la plus récente), sans relire trois ans de lignes à chaque clic.
+  const receptions = (extra: ReturnType<typeof and>[]) =>
+    dbx
+      .selectDistinctOn([schema.purchaseOrderLines.itemId], {
+        itemId: schema.purchaseOrderLines.itemId,
+        price: schema.purchaseOrderLines.receivedUnitPriceHt,
+        date: schema.purchaseOrders.receivedDate,
+        supplier: schema.suppliers.name,
+        supplierId: schema.purchaseOrders.supplierId,
+        qty: schema.purchaseOrderLines.receivedQuantity,
+      })
+      .from(schema.purchaseOrderLines)
+      .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+      .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+      .where(
+        and(
+          eq(schema.purchaseOrders.organizationId, ctx.organizationId),
+          inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+          eq(schema.purchaseOrders.status, "received"),
+          sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
+          // Comme la boucle d'avant : seule une ligne avec prix et date compte comme dernier prix.
+          sql`${schema.purchaseOrderLines.receivedUnitPriceHt} IS NOT NULL`,
+          sql`${schema.purchaseOrders.receivedDate} IS NOT NULL`,
+          asOf ? lte(schema.purchaseOrders.receivedDate, asOf) : undefined,
+          ...extra,
+        ),
+      )
+      .orderBy(
+        schema.purchaseOrderLines.itemId,
+        desc(schema.purchaseOrders.receivedDate),
+        desc(schema.purchaseOrders.updatedAt),
+      );
+  const since = addDays(asOf ?? parisToday(), -RECENT_PRICE_DAYS);
+  const recent = await receptions([
+    sql`${schema.purchaseOrders.receivedDate} >= ${since}::date`,
+    itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
+  ]);
+  const found = new Set(recent.map((r) => r.itemId));
+  // Articles encore sans prix récent : la liste demandée, ou tous les articles de l'organisation.
+  const older = itemIds
+    ? itemIds.filter((id) => !found.has(id))
+    : (
+        await dbx
+          .select({ id: schema.purchaseItems.id })
+          .from(schema.purchaseItems)
+          .where(eq(schema.purchaseItems.organizationId, ctx.organizationId))
+      )
+        .map((r) => r.id)
+        .filter((id) => !found.has(id));
+  const rec = older.length
+    ? [
+        ...recent,
+        ...(await receptions([
+          sql`${schema.purchaseOrders.receivedDate} < ${since}::date`,
+          inArray(schema.purchaseOrderLines.itemId, older),
+        ])),
+      ]
+    : recent;
   const seen = new Set<string>();
   for (const r of rec) {
     if (seen.has(r.itemId) || !r.price || !r.date) continue;
