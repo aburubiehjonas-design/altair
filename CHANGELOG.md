@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.611.3] — 19/12/2026 — Codage des lots plus rapide
+
+### Ajouté (demande de Jonas du 19/12 : « améliorer le temps du codage »)
+- **`pnpm prep`** (`scripts/prep-dev.sh`) : une commande idempotente au début d'un lot (PostgreSQL démarré, `max_locks_per_transaction` 1024, rôle et bases de test, `.env.local` de test s'il manque, avec clé de chiffrement aléatoire, dépendances). Refusée si `ALTAIR_ENV=production`. Mesuré : 5 s la première fois, 0,3 s ensuite (au lieu de 5 à 15 min de réglages à la main par fil).
+- **`pnpm test:touche`** : seulement les tests liés aux fichiers modifiés depuis `origin/main` (graphe d'imports de Vitest). Mesuré : un fichier de Marketing modifié → 2 fichiers de tests en 6,6 s au lieu de la suite complète (638 fichiers). Un fichier très partagé (pointage) relance encore ~285 fichiers : la CI reste la référence.
+- **`pnpm renumeroter <provisoire> <attribué>`** (`scripts/renumeroter.mjs`) : change le numéro de version partout (package.json, releases.ts, CHANGELOG, mentions dans ROADMAP/TASKS/KNOWN_ISSUES/DECISIONS/docs/suivi) quand la file attribue un autre numéro.
+- `vitest.config.mts` : `forceRerunTriggers` limité à la config des tests, pour qu'un changement de version dans package.json ne relance pas toute la suite.
+- `CLAUDE.md` : section « Finir un lot vite » (5 étapes). Aucune migration, rien ne change pour les utilisateurs.
+
 ## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
 
 ### Corrigé (audit HACCP du 19/12, lot 1 sur 5, choix de Jonas « Les 5 lots, un par un »)

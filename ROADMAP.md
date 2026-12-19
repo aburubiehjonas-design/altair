@@ -1,6 +1,7 @@
 # Feuille de route
 
 **19/12/2026 (v0.611)** : HACCP, audit lot 1 sur 5 : écarts validés par un responsable, « vu » refusé, livraison et labo non conformes ouvrent un écart, relances 2 h / 24 h / 72 h.
+**19/12/2026 (v0.611.3)** : codage des lots plus rapide (`pnpm prep`, `pnpm test:touche`, `pnpm renumeroter`).
 **19/12/2026 (v0.610.4)** : mise en ligne encore plus rapide (cache des images allégé, accessibilité testée à part).
 
 **19/12/2026 (v0.610.2)** : mise en ligne plus rapide (~8 min au lieu de ~18-23) : tests non refaits sur main quand le code est identique à la branche déjà testée, images construites en parallèle ; mêmes contrôles de sécurité.
