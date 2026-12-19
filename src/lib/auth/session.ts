@@ -291,7 +291,7 @@ const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH] as const;
 export const STALE_HOME = "/decouvrir";
 
 /**
- * HX-10 (v0.615.1, choix de Jonas du 19/12) : sur une tablette HACCP, un enregistrement (action serveur avec un droit
+ * HX-10 (v0.618.1, choix de Jonas du 19/12) : sur une tablette HACCP, un enregistrement (action serveur avec un droit
  * autre que « voir ») demande un prénom choisi. Sans prénom, retour à la page, qui affiche « Qui êtes-vous ? ».
  * Les envois hors ligne (`horsLigne`) passent toujours : un relevé fait sans réseau n'est jamais perdu.
  */

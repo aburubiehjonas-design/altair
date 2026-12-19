@@ -524,7 +524,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const m = await phone.newPage();
       await m.goto(BASE + "/tablette?code=" + code);
       await m.click('button:has-text("Appairer l\'appareil")');
-      // Aucun code : l'HACCP s'ouvre directement, puis le prénom est demandé d'un appui (HX-10, v0.615.1).
+      // Aucun code : l'HACCP s'ouvre directement, puis le prénom est demandé d'un appui (HX-10, v0.618.1).
       await m.waitForURL(/\/haccp$/);
       await m.locator("[data-haccp-gate]").waitFor();
       assert.equal(await m.locator("[data-tablet-home]").count(), 0, "tablette HACCP : pas d'accueil avant le prénom");
@@ -638,7 +638,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.goto(BASE + "/tablette?code=" + haccpCode);
       await m.click('button:has-text("Appairer l\'appareil")');
       await m.waitForURL(/\/haccp$/);
-      // HX-10 (v0.615.1) : prénom obligatoire, un appui.
+      // HX-10 (v0.618.1) : prénom obligatoire, un appui.
       await m.locator("[data-haccp-gate-person]").first().click();
       await m.locator("[data-tablet-home]").waitFor();
       assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");

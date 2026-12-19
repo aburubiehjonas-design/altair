@@ -61,7 +61,7 @@ export function HaccpWhoBar({
 }
 
 /**
- * HX-10 (v0.615.1, choix de Jonas du 19/12) : sur la tablette HACCP, le prénom est obligatoire. Tant que personne n'est
+ * HX-10 (v0.618.1, choix de Jonas du 19/12) : sur la tablette HACCP, le prénom est obligatoire. Tant que personne n'est
  * choisi, l'écran demande « Qui êtes-vous ? » à la place de la page : un appui sur son prénom, sans code. Les personnes
  * prévues aujourd'hui d'abord.
  */
