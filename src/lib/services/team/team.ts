@@ -1086,7 +1086,12 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
       | typeof schema.clockEvents
       | typeof schema.employeeFiles
       | typeof schema.signatureRequests
-      | typeof schema.privacyRequests,
+      | typeof schema.privacyRequests
+      | typeof schema.payrollBonuses
+      | typeof schema.payrollDeductions
+      | typeof schema.leaveAdjustments
+      | typeof schema.hourBankAdjustments
+      | typeof schema.planningSignatures,
   ) =>
     (
       await dbx
@@ -1094,12 +1099,49 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
         .from(t)
         .where(eq(t.employeeId, id))
     )[0]!.n;
-  const [contracts, clocks, files, signatures, privacy] = await Promise.all([
+  // ARC-18 (v0.622) : ces lignes partiraient en cascade avec la fiche ; elles comptent pour la paie ou le planning publié.
+  const S = schema.shifts;
+  const W = schema.planningWeeks;
+  const publishedShifts = async () =>
+    (
+      await dbx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(S)
+        .innerJoin(
+          W,
+          and(
+            eq(W.organizationId, S.organizationId),
+            eq(W.establishmentId, S.establishmentId),
+            sql`${S.date} >= ${W.weekStart} AND ${S.date} < ${W.weekStart} + 7`,
+            isNotNull(W.publishedAt),
+          ),
+        )
+        .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, id)))
+    )[0]!.n;
+  const [
+    contracts,
+    clocks,
+    files,
+    signatures,
+    privacy,
+    bonuses,
+    deductions,
+    leave,
+    hourBank,
+    planningSigned,
+    published,
+  ] = await Promise.all([
     count(schema.employeeContracts),
     count(schema.clockEvents),
     count(schema.employeeFiles),
     count(schema.signatureRequests),
     count(schema.privacyRequests),
+    count(schema.payrollBonuses),
+    count(schema.payrollDeductions),
+    count(schema.leaveAdjustments),
+    count(schema.hourBankAdjustments),
+    count(schema.planningSignatures),
+    publishedShifts(),
   ]);
   const out: string[] = [];
   if (contracts) out.push(`${contracts} contrat(s) (registre du personnel)`);
@@ -1107,11 +1149,15 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
   if (files) out.push(`${files} document(s)`);
   if (signatures) out.push(`${signatures} signature(s) électronique(s)`);
   if (privacy) out.push(`${privacy} demande(s) RGPD`);
+  if (published) out.push(`${published} shift(s) d'un planning publié`);
+  if (bonuses || deductions) out.push(`${bonuses + deductions} prime(s) ou retenue(s) de paie`);
+  if (leave || hourBank) out.push(`${leave + hourBank} ajustement(s) de compteur (congés, heures)`);
+  if (planningSigned) out.push(`${planningSigned} signature(s) de planning`);
   if (e.userId) out.push("un accès ALTAIR relié (retirez-le d'abord)");
   return out;
 }
 
-/** Supprime définitivement une fiche créée par erreur (shifts et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
+/** Supprime définitivement une fiche créée par erreur (shifts de brouillon et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
 export async function deleteEmployee(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const blockers = await employeeDeletionBlockers(ctx, id, dbx);

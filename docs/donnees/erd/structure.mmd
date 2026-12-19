@@ -228,6 +228,7 @@ erDiagram
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"
   companies ||--o{ establishments : "company_id"
+  companies ||--o{ establishments : "organization_id, company_id"
   companies ||--o{ intercompany_flows : "payee_company_id"
   companies ||--o{ intercompany_flows : "payer_company_id"
   email_outbox ||--o{ notification_deliveries : "email_outbox_id"

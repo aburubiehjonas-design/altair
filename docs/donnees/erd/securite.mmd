@@ -231,8 +231,11 @@ erDiagram
   }
   customers ||--o{ privacy_requests : "customer_id"
   employees ||--o{ clock_pins : "employee_id"
+  employees ||--o{ clock_pins : "organization_id, employee_id"
   employees ||--o{ privacy_requests : "employee_id"
+  employees ||--o{ privacy_requests : "organization_id, employee_id"
   employees ||--o{ tablet_devices : "operator_employee_id"
+  employees ||--o{ tablet_devices : "organization_id, operator_employee_id"
   establishments ||--o{ privacy_requests : "establishment_id"
   establishments ||--o{ tablet_devices : "establishment_id"
   organizations ||--o{ account_invites : "organization_id"

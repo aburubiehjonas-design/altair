@@ -20,11 +20,16 @@ const q = async <T>(text: string, values: unknown[] = []) => (await pool.query(t
 
 describe("règles de la base", () => {
   it("chaque clé étrangère a son index (pas de lecture complète de table pour suivre un lien)", async () => {
+    // Clé « même restaurant » (organization_id, col) de la v0.622 : l'index de col suffit (col désigne déjà une seule ligne
+    // parente) ; on compare donc les colonnes de la clé sans organization_id.
     const rows = await q<{ fk: string }>(`
-      SELECT c.conrelid::regclass::text || '.' || c.conname AS fk FROM pg_constraint c
-      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
-        AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid
-          AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] <@ c.conkey)`);
+      WITH k AS (
+        SELECT c.conrelid, c.conname, CASE WHEN c.conname LIKE '%\\_org\\_fk' THEN array_remove(c.conkey, (
+          SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'organization_id')) ELSE c.conkey END AS cols
+        FROM pg_constraint c WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace)
+      SELECT k.conrelid::regclass::text || '.' || k.conname AS fk FROM k
+      WHERE NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid
+          AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] @> k.cols AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] <@ k.cols)`);
     expect(rows.map((r) => r.fk)).toEqual([]);
   });
 
