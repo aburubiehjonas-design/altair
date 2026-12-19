@@ -32,6 +32,7 @@ import { LEGAL_VERSION } from "@/lib/site/legal";
 import {
   countRecent,
   hashPassword,
+  insertUser,
   hashToken,
   isThrottled,
   recordFailure,
@@ -503,16 +504,13 @@ export async function registerRestaurant(
         .insert(schema.establishments)
         .values({ organizationId, companyId: company!.id, ...establishmentFrom(v) })
         .returning();
-      const [user] = await tx
-        .insert(schema.users)
-        .values({
-          email: v.email,
-          displayName,
-          passwordHash,
-          emailVerificationPending: false,
-          createdByOrganizationId: organizationId,
-        })
-        .returning();
+      const user = await insertUser(tx, {
+        email: v.email,
+        displayName,
+        passwordHash,
+        emailVerificationPending: false,
+        createdByOrganizationId: organizationId,
+      });
       await tx
         .insert(schema.memberships)
         .values({ userId: user!.id, organizationId, role: "owner", allEstablishments: true });

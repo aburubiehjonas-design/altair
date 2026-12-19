@@ -28,7 +28,7 @@ import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
+import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
 import { setAbsence } from "@/lib/services/team/planning";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -1267,15 +1267,11 @@ export async function grantEmployeeAccess(
     if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     const created = !u;
     if (!u) {
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email,
-          displayName: `${e.firstName} ${e.lastName}`.trim(),
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: ctx.organizationId,
-        })
-        .returning();
+      u = await insertUser(tx, {
+        email,
+        displayName: `${e.firstName} ${e.lastName}`,
+        createdByOrganizationId: ctx.organizationId,
+      });
     }
     const user = u!;
     const [m] = await tx

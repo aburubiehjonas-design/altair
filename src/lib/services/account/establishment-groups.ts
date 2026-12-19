@@ -18,7 +18,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { hashPassword, hashToken } from "@/lib/services/core/auth";
+import { hashToken, insertUser } from "@/lib/services/core/auth";
 import { INVITE_DAYS } from "@/lib/services/team/employee-space";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -546,16 +546,7 @@ async function addGroupManagerUnscoped(
     if (u?.disabledAt) throw new PlatformActionError("Ce compte est désactivé.");
     if (u?.platformAdmin) throw new PlatformActionError("Le super-administrateur voit déjà tous les restaurants.");
     const created = !u;
-    if (!u)
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email: d.email,
-          displayName: d.name,
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: first.org,
-        })
-        .returning();
+    if (!u) u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: first.org });
     const user = u!;
     const [already] = await tx
       .select({ id: schema.establishmentGroupManagers.userId })

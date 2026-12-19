@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hashPassword, validatePasswordPolicy } from "@/lib/services/core/auth";
+import { hashPassword, insertUser, validatePasswordPolicy } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 
 /**
@@ -70,14 +70,7 @@ export async function createFirstOwner(
           message: "ALTAIR est déjà installé : connectez-vous.",
         };
     }
-    const [u] = await tx
-      .insert(schema.users)
-      .values({
-        email: input.email.trim().toLowerCase(),
-        displayName: input.displayName.trim(),
-        passwordHash,
-      })
-      .returning({ id: schema.users.id });
+    const u = await insertUser(tx, { email: input.email, displayName: input.displayName, passwordHash });
     const [org] = await tx
       .insert(schema.organizations)
       .values({ name: input.orgName.trim(), slug: slugify(input.orgName), isDemo: false, requireMfa: true })

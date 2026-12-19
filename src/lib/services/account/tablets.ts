@@ -17,7 +17,7 @@ import { assertPermission, hasPermission, type AccessContext, type Permission } 
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { countRecent, hashPassword, recordFailure } from "@/lib/services/core/auth";
+import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
 
@@ -497,16 +497,12 @@ async function haccpPersonUser(
         await dbx.update(schema.users).set({ displayName: label }).where(eq(schema.users.id, u.id));
       return { userId: u.id, label, name };
     }
-    const [created] = await dbx
-      .insert(schema.users)
-      .values({
-        email,
-        displayName: label,
-        passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-        disabledAt: new Date(),
-        createdByOrganizationId: d.organizationId,
-      })
-      .returning({ id: schema.users.id });
+    const created = await insertUser(dbx, {
+      email,
+      displayName: label,
+      disabled: true,
+      createdByOrganizationId: d.organizationId,
+    });
     await writeAudit(dbx, {
       organizationId: d.organizationId,
       userId: null,

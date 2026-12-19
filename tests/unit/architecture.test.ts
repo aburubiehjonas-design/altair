@@ -211,6 +211,13 @@ describe("architecture", () => {
     expect(bad).toEqual([]);
   });
 
+  it("un seul endroit crée un compte utilisateur : insertUser de core/auth.ts (ARC-26)", () => {
+    const writers = walk("src").filter(
+      (f) => /\.insert\(\s*schema\.users\s*\)/.test(readFileSync(f, "utf8")) && !f.endsWith("services/core/auth.ts"),
+    );
+    expect(writers).toEqual([]);
+  });
+
   it("chaque exception ESLint écrit sa raison après « -- »", () => {
     const code = [...walk("src"), ...walk("tests"), ...walk("scripts")];
     const bare = code

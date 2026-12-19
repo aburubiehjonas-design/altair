@@ -32,7 +32,7 @@ import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hashPassword, hashToken } from "@/lib/services/core/auth";
+import { hashToken, insertUser } from "@/lib/services/core/auth";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { INVITE_DAYS } from "@/lib/services/team/employee-space";
 import {
@@ -356,15 +356,7 @@ export async function inviteMember(
     }
     const created = !u;
     if (!u)
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email: d.email,
-          displayName: d.name,
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: ctx.organizationId,
-        })
-        .returning();
+      u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
     const user = u!;
     const [nm] = await tx
       .insert(schema.memberships)
