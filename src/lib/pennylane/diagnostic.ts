@@ -193,6 +193,8 @@ export const TOKEN_GUIDE_FR = {
   ],
   // v0.540 : « Demandes d'achat » et « Fichiers » en écriture, pour relier une commande à sa facture dans Pennylane.
   // v0.544 : « Transactions » et « Factures client » en écriture (banque, ventes) ; « Clients » pour créer un client.
+  // Audit Finance FI-11 (v0.601) : ces familles sont en « Lecture seule » par défaut (un jeton volé ne peut rien écrire
+  // dans la comptabilité du restaurant) ; « Lecture et écriture » seulement en option, pour agir depuis ALTAIR.
   readWrite: [
     "Catégories",
     "Clients",
@@ -221,11 +223,12 @@ export const SCOPE_LABELS_FR: Readonly<Record<string, string>> = {
 export function scopeHintFr(scope: string): string {
   const label = SCOPE_LABELS_FR[scope] ?? scope;
   const g = TOKEN_GUIDE_FR;
-  const col = (g.readWrite as readonly string[]).includes(label)
-    ? " (Lecture et écriture)"
-    : (g.readOnly as readonly string[]).includes(label)
-      ? " (Lecture seule)"
-      : "";
+  const col =
+    scope === WRITE_SCOPE
+      ? " (Lecture et écriture)"
+      : [...g.readOnly, ...g.readWrite].includes(label as never)
+        ? " (Lecture seule)"
+        : "";
   return `« ${label} »${col}`;
 }
 

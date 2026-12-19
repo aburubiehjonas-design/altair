@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.601.0",
+    date: "2026-12-18",
+    title: "Finance : accès justes, écrans plus simples",
+    highlights: [
+      {
+        text: "Deux résultats en tête : Mon argent (estimation) et Chiffres du comptable (officiel) ; le reste est dans « Détail ».",
+        href: "/finance/mon-argent",
+      },
+      { text: "La comptabilité Pennylane (écritures, journaux) n'est visible que par la direction et le comptable." },
+      {
+        text: "Jeton Pennylane : lecture seule conseillée, l'écriture devient une option.",
+        href: "/banque/pennylane",
+      },
+    ],
+  },
+  {
     version: "0.600.0",
     date: "2026-12-18",
     title: "Finance : écrire dans Pennylane sans risque",
