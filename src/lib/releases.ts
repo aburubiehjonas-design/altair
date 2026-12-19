@@ -17,6 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.583.0",
+    date: "2026-12-18",
+    title: "Marketing plus rapide",
+    highlights: [
+      {
+        text: "La page Avis s'ouvre vite même avec des centaines d'avis, et vos plus anciens avis restent accessibles page par page.",
+        href: "/reputation",
+      },
+      {
+        text: "Une newsletter n'empêche plus vos confirmations de réservation de partir : la limite de Gmail compte tous les e-mails de la journée.",
+        href: "/marketing",
+      },
+      {
+        text: "Avant d'ouvrir votre page de réservation, indiquez combien de couverts chaque service peut prendre : plus de surbooking par Google.",
+        href: "/reservations-google",
+      },
+      {
+        text: "Mes fichiers affiche des vignettes légères : la liste s'ouvre vite, même en 4G.",
+        href: "/mes-fichiers",
+      },
+    ],
+  },
+  {
     version: "0.582.0",
     date: "2026-12-18",
     title: "Marketing : plus rien qui mène nulle part",
