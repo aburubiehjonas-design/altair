@@ -274,6 +274,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Site vitrine : vitesse et finitions (v0.586)
+Lot 2 de l'audit du site vitrine : images en plusieurs largeurs, démonstration chargée à l'approche, titres et descriptions Google raccourcis, image de partage JPEG, page 404, accessibilité. Lighthouse téléphone de l'accueil 79 → 88. Reste à Jonas : SV-03, SV-09, SV-12 (K-605).
+
 ## Site vitrine : textes exacts (v0.585)
 Audit du site vitrine du 18/12 (77/100), lot 1 : module Finance présenté, sauvegardes, CGU « jamais payant », Marketing à jour, Wallet dans la confidentialité. Lot 2 « Vitesse et finitions » : v0.586.
 

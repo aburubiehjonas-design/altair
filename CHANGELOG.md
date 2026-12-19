@@ -1,12 +1,28 @@
 # Journal des modifications
 
-## [0.587.0] — 18/12/2026 — Achats : le fournisseur reçoit vraiment la commande
+## [0.587.0] — 19/12/2026 — Achats : le fournisseur reçoit vraiment la commande
 
 ### Corrigé (audit Achats du 18/12, lot 1 sur 3 : AC-01, AC-02, AC-03)
 - **Plus de commande « envoyée » qui n'est jamais partie (AC-01)** : après le panier, chaque bon dit ce qui s'est vraiment passé : « E-mail en route », « À transmettre » (fournisseur sans e-mail, boîte d'envoi absente ou à sa limite), « À valider », « Restée en brouillon ». Un bon à transmettre montre la raison, le bouton « Appeler » (téléphone de la fiche fournisseur) et le bon de commande à télécharger. Le message du haut compte séparément les bons partis par e-mail et ceux à transmettre soi-même.
 - **État réel de l'e-mail (AC-02)** : `purchase_orders.email_outbox_ids` garde les e-mails mis en file ; la commande lit la file d'envoi (`src/lib/purchasing/order-mail-state.ts`) : « E-mail en cours d'envoi » (avec l'erreur et le prochain essai), « E-mail parti » (heure et adresse), « E-mail non parti » (tous les essais échoués), « À transmettre ». Badge dans la liste des commandes et sur la fiche, encadré avec « Appeler » et « E-mail depuis ma messagerie », et une ligne « Transmettre à … » dans « À faire maintenant » de l'accueil Achats tant que le fournisseur n'a pas confirmé (14 derniers jours). La boîte ALTAIR de secours au bout de sa limite est dite « limite d'envoi atteinte », plus « pas d'adresse » ni « adresse invalide » (`mailLimitReached`).
 - **Panier qui s'arrête au milieu (AC-03, ACH-15)** : un bon refusé à l'envoi (budget, franco, panne) reste en brouillon avec son message ; les bons des autres fournisseurs partent quand même, sans renvoyer deux fois le premier.
 - Migration 0262_achats_etat_email_commande (colonne seule). K-599.
+
+## [0.586.0] — 19/12/2026 — Site vitrine : vitesse et finitions (audit SV, lot 2)
+
+### Amélioré (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-07 · Images** : chaque capture existe en largeurs réduites (640/960, 480/800, 280 px, `scripts/site-variantes.mjs`, sharp de Next) ; `srcset` + `sizes` dans les cadres ordinateur, tablette, téléphone et l'explorateur. Un téléphone télécharge environ quatre fois moins d'image.
+- **SV-08 · Accueil sur téléphone** : la démonstration interactive ne se monte qu'à l'approche de l'écran (`WhenVisible`). Lighthouse téléphone (local, devtools) : 79 → 88, temps de blocage 590 → 320 ms ; ordinateur 91 → 96.
+- **SV-11** : un bouton de moins dans le haut de l'accueil (« Découvrir ALTAIR »).
+- **SV-13 · Google** : titres ≤ 65 caractères et descriptions ≤ 160 sur les modules, guides, alternatives et pages principales (`seoDescription` des modules) ; un test l'impose.
+- **SV-15, SV-16 · Accessibilité** : ordre des titres de l'accueil et de la démonstration ; tableaux défilants atteignables au clavier. Lighthouse accessibilité 100 sur l'accueil téléphone.
+- **SV-17** : captures `/site/` mises en cache 30 jours.
+- **SV-21** : page 404 titrée « Page introuvable » et non indexée.
+- **SV-22** : image de partage JPEG 1200 × 630 par module (`-og.jpg`), lue par tous les réseaux.
+- **SV-23** : liens du pied de page plus faciles à toucher (36 px).
+- **SV-09 · Mentions légales** : numéro de TVA intracommunautaire d'AJM (FR56980376040, clé vérifiée par un test) et e-mail de contact contact@klencio.com au lieu du Gmail (donnés par Jonas le 18/12).
+- **SV-03** : texte de la fiche store MARKETING à jour (`mobile/store/marketing.md`) ; Jonas le colle dans Play Console et App Store Connect.
+- Sans changement, documenté : SV-19 (en-têtes doublés par Nginx, côté serveur), SV-20 (plan des pages restaurants vide mais valide).
 
 ## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
 

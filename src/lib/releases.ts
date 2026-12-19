@@ -18,7 +18,7 @@ export type ReleaseNote = {
 export const RELEASES = [
   {
     version: "0.587.0",
-    date: "2026-12-18",
+    date: "2026-12-19",
     title: "Achats : chaque commande arrive vraiment au fournisseur",
     highlights: [
       {
@@ -30,6 +30,15 @@ export const RELEASES = [
         href: "/achats/accueil",
       },
       { text: "Si une commande du panier est refusée, les autres partent quand même." },
+    ],
+  },
+  {
+    version: "0.586.0",
+    date: "2026-12-19",
+    title: "Site ALTAIR plus rapide",
+    highlights: [
+      { text: "Les pages du site s'affichent plus vite sur téléphone, avec des images plus légères." },
+      { text: "Les titres sur Google et les aperçus partagés sur les réseaux sont plus nets." },
     ],
   },
   {
