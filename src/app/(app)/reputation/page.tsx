@@ -147,10 +147,7 @@ export default async function ReputationPage({
                     {old.unanswered > 0 && (
                       <>
                         Chaque avis reçoit votre réponse de sa note (
-                        <Link
-                          href={`/reputation/reponses?c=${bulkEst!.id}`}
-                          className="text-accent underline"
-                        >
+                        <Link href={`/reputation/reponses?c=${bulkEst!.id}`} className="text-accent underline">
                           Réponses aux avis
                         </Link>
                         ).
