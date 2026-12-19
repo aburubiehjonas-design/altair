@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { INVOICE_STATE_LABELS } from "@/lib/services/finance/invoice-board";
+import { PAYMENT_DETAIL } from "@/lib/services/finance/payables";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
@@ -149,6 +150,12 @@ export default async function InvoicePage({
             <Line label="Paiement">
               <Badge tone={pay.tone}>{pay.label}</Badge>
             </Line>
+            {d.rawPaymentStatus && (
+              <Line label="État dans Pennylane">
+                {/* Code brut gardé lisible : un état inconnu d'ALTAIR se voit tel quel (v0.634.10). */}
+                {PAYMENT_DETAIL[d.rawPaymentStatus] ?? d.rawPaymentStatus}
+              </Line>
+            )}
             {d.row && (
               <Line label="Contrôle">
                 <Badge tone={d.row.state === "conforme" ? "success" : d.row.state === "ecart" ? "warning" : "neutral"}>
