@@ -1,5 +1,7 @@
 # Feuille de route
 
+**18/12/2026 (v0.584)** : Audit Marketing, lot 4 sur 4 : fidélité complète (carte Apple Wallet mise à jour à chaque tampon, bouton « Scanner une carte », clients d'accord WhatsApp à joindre).
+
 **18/12/2026 (v0.583)** : Audit Marketing, lot 3 sur 4 : rapide et léger (avis paginés par la base, export en une requête, limite Gmail sur toute la boîte, capacité exigée avant d'ouvrir la page de réservation, miniatures, jetons WhatsApp effacés).
 
 **18/12/2026 (v0.582)** : Audit Marketing, lot 2 sur 4 : rien de mort à l'écran (Studio retiré des options, beaux avis anonymisés, chiffres Avis traçables, menu et textes).

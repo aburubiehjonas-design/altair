@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Marketing lot 4 (v0.584) : MK-08, 09, 14. Reste hors code : examen Meta (MK-03), premier vrai appel Google (MK-04), accord Club (MK-18), essai Apple Wallet sur un vrai iPhone.
 - [x] Audit Marketing lot 3 (v0.583) : MK-10 à 13, 15, 17, 27 (MK-28 déjà couvert).
 - [x] Audit Marketing lot 2 (v0.582) : MK-05, 06, 19 à 24, 29, 30.
 - [x] Audit Marketing lot 1 (v0.581) : MK-02, 07, 16, 25, 26 (MK-01 fait par la discussion « Simplifier Marketing »). Lots 2 à 4 : v0.582 à v0.584.
