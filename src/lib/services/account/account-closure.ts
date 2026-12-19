@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
@@ -44,6 +45,7 @@ export async function requestAccountClosure(
   dbx: DB = defaultDb,
   now = new Date(),
 ) {
+  assertNotAssistance((m) => new AccountClosureError(m));
   const org = await guard(ctx, dbx);
   if (org.isTest) throw new AccountClosureError("Compte de test interne : il ne se ferme pas.");
   if (org.closureRequestedAt)

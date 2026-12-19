@@ -17,7 +17,8 @@
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
 import { csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
@@ -189,6 +190,7 @@ export async function exportOrganizationData(
   opts: { ip?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance(() => new PermissionDeniedError("structure.manage"));
   await assertCanDeleteStructure(ctx, dbx);
   if (!UUID.test(ctx.organizationId)) throw new Error("Organisation invalide.");
   const [org] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));

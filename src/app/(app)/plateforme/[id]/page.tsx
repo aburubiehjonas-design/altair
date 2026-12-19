@@ -17,6 +17,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Select, tableClass } from "@/components/ui/primitives";
 import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
 import {
+  cancelClientDeletionAction,
   reactivateOrganizationAction,
   renameClientAction,
   setEstablishmentStyleAction,
@@ -24,6 +25,8 @@ import {
   suspendOrganizationAction,
 } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
+import { AdminCodeField } from "../admin-code-field";
+import { GroupRequestField } from "../groupes/group-request-field";
 import { pluriel } from "@/lib/format/pluriel";
 import { listEstablishmentGroups } from "@/lib/services/account/establishment-groups";
 import { addEstablishmentToGroupAction, removeEstablishmentFromGroupAction } from "../groupes/actions";
@@ -92,6 +95,11 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           </div>
           <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
+            {c.eraseOn && (
+              <Badge tone="danger" data-suppression-prevue>
+                Effacé le {dateFr(c.eraseOn)}
+              </Badge>
+            )}
             {c.isTest && <Badge tone="info">Compte ALTAIR</Badge>}
             {c.modulePacks.filter(isPackCode).map((p) => (
               <Badge key={p} tone="accent">
@@ -141,17 +149,38 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             />
           ) : (
             !protectedOrg && (
-              <ActionForm
-                action={suspendOrganizationAction}
-                hidden={{ organizationId: c.id }}
-                submit="Suspendre"
-                pending="…"
-                confirm={`Suspendre « ${c.name} » ? Plus personne ne pourra s'y connecter. Rien n'est supprimé.`}
-                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong"
-              />
+              <details className="relative">
+                <summary className="inline-flex h-10 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong">
+                  Suspendre
+                </summary>
+                <div className="absolute right-0 top-12 z-10 w-72 rounded-tile border border-border bg-surface p-3 shadow-float">
+                  <ActionForm
+                    action={suspendOrganizationAction}
+                    hidden={{ organizationId: c.id }}
+                    submit="Suspendre"
+                    pending="…"
+                    buttonClass="inline-flex h-10 w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  >
+                    <p className="text-sm text-muted">
+                      Plus personne ne pourra s&apos;y connecter. Rien n&apos;est supprimé.
+                    </p>
+                    <AdminCodeField id="pf-suspend-code" />
+                  </ActionForm>
+                </div>
+              </details>
             )
           )}
-          {!protectedOrg && (
+          {c.eraseOn && (
+            <ActionForm
+              action={cancelClientDeletionAction}
+              hidden={{ organizationId: c.id }}
+              submit="Annuler la suppression"
+              pending="…"
+              confirm={`Annuler la suppression de « ${c.name} » ? Rien n'a été effacé.`}
+              buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong"
+            />
+          )}
+          {!protectedOrg && !c.eraseOn && (
             <Link
               href={`/plateforme/${c.id}/supprimer`}
               className="inline-flex h-10 items-center gap-2 rounded-btn border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/8"
@@ -281,25 +310,35 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                     {(() => {
                       const free = allGroups.filter((g) => !e.groups.some((x) => x.id === g.id));
                       return free.length > 0 ? (
-                        <ActionForm
-                          action={addEstablishmentToGroupAction}
-                          hidden={{ establishmentId: e.id }}
-                          submit="Ajouter au groupe"
-                          pending="…"
-                          buttonClass={iconButton}
-                          className="mt-1.5 flex items-center gap-2 space-y-0"
-                        >
-                          <label htmlFor={`groupe-${e.id}`} className="sr-only">
-                            Groupe pour {e.name}
-                          </label>
-                          <Select id={`groupe-${e.id}`} name="groupId" className="h-8 w-44 text-xs" data-ajout-groupe>
-                            {free.map((g) => (
-                              <option key={g.id} value={g.id}>
-                                {g.name}
-                              </option>
-                            ))}
-                          </Select>
-                        </ActionForm>
+                        <details className="relative mt-1.5" data-ajout-groupe-details>
+                          <summary className={`${iconButton} cursor-pointer list-none`}>Ajouter au groupe</summary>
+                          <div className="absolute left-0 top-10 z-10 w-80 rounded-tile border border-border bg-surface p-3 shadow-float">
+                            <ActionForm
+                              action={addEstablishmentToGroupAction}
+                              hidden={{ establishmentId: e.id }}
+                              submit="Ajouter au groupe"
+                              pending="…"
+                            >
+                              <label htmlFor={`groupe-${e.id}`} className="mb-1 block text-xs font-medium text-muted">
+                                Groupe pour {e.name}
+                              </label>
+                              <Select
+                                id={`groupe-${e.id}`}
+                                name="groupId"
+                                className="h-9 w-full text-sm"
+                                data-ajout-groupe
+                              >
+                                {free.map((g) => (
+                                  <option key={g.id} value={g.id}>
+                                    {g.name}
+                                  </option>
+                                ))}
+                              </Select>
+                              <GroupRequestField id={`demande-${e.id}`} />
+                              <AdminCodeField id={`code-groupe-${e.id}`} />
+                            </ActionForm>
+                          </div>
+                        </details>
                       ) : null;
                     })()}
                   </span>

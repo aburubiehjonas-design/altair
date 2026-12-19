@@ -11,6 +11,7 @@ import {
   parseAuditFilters,
   visibleEstablishments,
   AUDIT_EXPORT_MAX,
+  auditAuthor,
   type ReadableAuditRow,
 } from "@/lib/services/compliance/audit-journal";
 import { JOURNAL_MODULES, entityLabel } from "@/lib/compliance/journal-labels";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Journal et données" };
 
 const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 const label = "mb-1.5 block text-meta font-medium text-fg/90";
-const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique" };
+const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique", assistance: "Assistance ALTAIR" };
 
 function Json({ v }: { v: unknown }) {
   if (v === null || v === undefined) return <span className="text-muted">—</span>;
@@ -35,7 +36,7 @@ function Json({ v }: { v: unknown }) {
 
 const when = (d: Date) =>
   d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-const author = (r: ReadableAuditRow) => r.who ?? (r.userId ? "Compte supprimé" : "Système");
+const author = (r: ReadableAuditRow) => auditAuthor(r);
 const place = (r: ReadableAuditRow) => r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : null);
 
 /** Ce qui s'est passé, en mots : action, objet nommé, informations changées. */

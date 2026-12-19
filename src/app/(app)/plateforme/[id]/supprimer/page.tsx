@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { clientDeletionPreview } from "@/lib/services/platform/platform-admin";
+import { AdminCodeField } from "../../admin-code-field";
+import { dateFr } from "../../tabs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { deleteClientAction } from "../../actions";
@@ -13,12 +15,19 @@ import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 export const generateMetadata = platformMetadata("Supprimer un client · Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
-/** Suppression définitive d'un client : nom retapé, tout est effacé (le journal d'audit reste). */
+/**
+ * Supprimer un client (audit admin AA-03, v0.602) : nom retapé + code à 6 chiffres. Le client est suspendu tout de suite et
+ * tout est effacé 30 jours plus tard (annulable jusque-là depuis sa fiche) ; le journal d'audit reste.
+ */
 export default async function DeleteClientPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
-  const { client: c, blocker } = await clientDeletionPreview(s.user.id, id).catch((e) => {
+  const {
+    client: c,
+    blocker,
+    eraseOn,
+  } = await clientDeletionPreview(s.user.id, id).catch((e) => {
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
@@ -37,20 +46,22 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
           <Alert tone="warning" title={blocker} />
         ) : (
           <>
-            <Alert tone="danger" title="Définitif">
+            <Alert tone="danger" title={`Effacement définitif le ${dateFr(eraseOn)}`}>
               {pluriel(c.companies.length, "société")}, {pluriel(c.establishments.length, "établissement")},{" "}
-              {pluriel(c.members.length, "compte")} et toutes leurs données.
+              {pluriel(c.members.length, "compte")} et toutes leurs données. Dès maintenant, plus personne ne peut
+              s&apos;y connecter ; jusqu&apos;au {dateFr(eraseOn)}, vous pouvez annuler depuis sa fiche.
             </Alert>
             <ActionForm
               action={deleteClientAction}
               hidden={{ organizationId: c.id }}
-              submit="Supprimer définitivement"
-              pending="Suppression…"
+              submit="Supprimer dans 30 jours"
+              pending="Enregistrement…"
               className="mt-5"
               buttonClass="inline-flex h-10 w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               <Label htmlFor="pf-confirm">Retapez le nom</Label>
               <Input id="pf-confirm" name="confirmName" required autoComplete="off" placeholder={c.name} />
+              <AdminCodeField id="pf-code" className="mt-3 block" />
             </ActionForm>
           </>
         )}

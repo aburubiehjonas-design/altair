@@ -12,7 +12,7 @@ import {
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit admin lot 3, AD-18 : lier ou délier un établissement depuis la fiche du client. Données fictives.
-const META = { ip: "203.0.113.30" };
+const META = { ip: "203.0.113.30", demande: "Propriétaire, e-mail du 18/12" };
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let X: Awaited<ReturnType<typeof makeTenant>>;
 let x1: string, x2: string, groupId: string;

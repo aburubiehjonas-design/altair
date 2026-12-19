@@ -374,6 +374,8 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
       id: schema.organizations.id,
       name: schema.organizations.name,
       suspendedAt: schema.organizations.suspendedAt,
+      closureRequestedAt: schema.organizations.closureRequestedAt,
+      closureRequestedBy: schema.organizations.closureRequestedBy,
     })
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)))
@@ -450,6 +452,15 @@ async function reactivateOrganizationUnscoped(
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
     if (!org.suspendedAt) return { suspended: false, changed: false };
+    // Suppression programmée par l'administration (AA-03) : l'annuler d'abord, sinon le client rouvrirait sur un compte à effacer.
+    if (org.closureRequestedAt && org.closureRequestedBy) {
+      const [by] = await tx
+        .select({ platformAdmin: schema.users.platformAdmin })
+        .from(schema.users)
+        .where(eq(schema.users.id, org.closureRequestedBy));
+      if (by?.platformAdmin)
+        throw new PlatformActionError("Suppression prévue : annulez-la d'abord, puis réactivez le client.");
+    }
     await tx.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, org.id));
     await writeAudit(tx, {
       organizationId: org.id,

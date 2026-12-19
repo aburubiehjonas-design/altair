@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/account/establishment-groups";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { adminCodeError } from "../admin-code";
 
 /** Groupes d'établissements (v0.343) : super-administrateur seulement, droit relu en base à chaque action. */
 async function admin() {
@@ -63,10 +64,17 @@ export async function renameGroupAction(_p: FormState, f: FormData): Promise<For
 
 export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   let n: number;
   try {
-    n = (await setGroupEstablishments(a.userId, str(f, "groupId"), f.getAll("establishmentIds").map(String), a.meta))
-      .length;
+    n = (
+      await setGroupEstablishments(a.userId, str(f, "groupId"), f.getAll("establishmentIds").map(String), {
+        ...a.meta,
+        demande: str(f, "demande"),
+        onMailQueued: deliverAfterResponse,
+      })
+    ).length;
   } catch (e) {
     return fail(e);
   }
@@ -79,12 +87,14 @@ export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): 
 
 export async function addGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
   try {
     const r = await addGroupManager(
       a.userId,
       str(f, "groupId"),
       { name: str(f, "name"), email: str(f, "email") },
-      a.meta,
+      { ...a.meta, demande: str(f, "demande"), onMailQueued: deliverAfterResponse },
     );
     refresh();
     if (!r.token)
@@ -132,8 +142,16 @@ export async function deleteGroupAction(_p: FormState, f: FormData): Promise<For
 /** Fiche d'un client (AD-18) : ajouter un établissement à un groupe, ou l'en retirer, en un geste. */
 async function establishmentGroup(f: FormData, inGroup: boolean): Promise<FormState> {
   const a = await admin();
+  if (inGroup) {
+    const refused = await adminCodeError(a.userId, f, a.meta);
+    if (refused) return refused;
+  }
   try {
-    await setEstablishmentInGroup(a.userId, str(f, "groupId"), str(f, "establishmentId"), inGroup, a.meta);
+    await setEstablishmentInGroup(a.userId, str(f, "groupId"), str(f, "establishmentId"), inGroup, {
+      ...a.meta,
+      demande: str(f, "demande"),
+      onMailQueued: deliverAfterResponse,
+    });
   } catch (e) {
     return fail(e);
   }

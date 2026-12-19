@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.602.0] — 18/12/2026 — Administration ALTAIR : gestes sensibles protégés
+
+### Changé (audit du compte administrateur du 18/12, lot 2 « Gestes sensibles », choix de Jonas)
+- **Groupes d'établissements, accès demandé et prévenu (AA-02)** : dès qu'un gérant de groupe reçoit ou élargit un accès Administrateur dans un compte client, l'administrateur indique « Demandé par » (qui, quand, comment) ; sans cela rien n'est enregistré. La demande est écrite au journal de chaque compte touché et le propriétaire reçoit un e-mail (qui, quels établissements, à la demande de qui ; sans lien). Phrase ajoutée aux CGU (§ 8).
+- **Supprimer un client = effacement à J+30 (AA-03)** : comme la fermeture par le propriétaire, la suppression depuis l'administration suspend le client tout de suite et programme l'effacement 30 jours plus tard (planificateur existant). « Annuler la suppression » sur sa fiche jusque-là ; « Réactiver » refusé tant qu'elle est prévue. Badge « Effacé le … ».
+- **Pendant une assistance, pas de geste durable (AA-04)** : inviter un membre, changer un rôle ou des droits, donner un lien de mot de passe, transférer la propriété, créer ou changer l'accès Mon planning d'un salarié (dont son mot de passe), télécharger tout le compte et demander sa fermeture sont refusés : « À faire par le restaurant lui-même ».
+- **Session de l'administrateur ALTAIR 1 h sans activité, 8 h au plus (AA-07)**, gardée pendant une assistance ; **code à 6 chiffres redemandé** pour supprimer ou suspendre un client, ouvrir ou fermer les inscriptions, changer la boîte d'envoi, donner des établissements ou un gérant à un groupe. Code faux : rien n'est fait, essai compté et inscrit au journal.
+- **Journal : « Équipe ALTAIR (pour …) » (AA-08)** : une écriture faite en assistance (source « assistance ») est attribuée à l'équipe ALTAIR à l'écran et dans l'export CSV ; la ligne enregistrée et la chaîne d'intégrité ne changent pas.
+- Pas de migration. K-631.
+
 ## [0.601.0] — 18/12/2026 — Finance : accès justes, écrans plus simples (audit Finance lot 3)
 
 ### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)
