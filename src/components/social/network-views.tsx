@@ -25,7 +25,7 @@ import {
   type SocialNetwork,
   type SocialStatus,
 } from "@/lib/social/rules";
-import { PAGE_DAYS } from "@/lib/social/meta";
+import { PAGE_DAYS, inlineMetaPicture } from "@/lib/social/meta";
 import {
   SocialError,
   getFacebookPage,
@@ -679,6 +679,7 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
     else throw e;
   }
   const meta = await getMetaStatus(s.ctx, est.id);
+  const picture = await inlineMetaPicture(profile?.picture ?? null);
   return (
     <>
       <PageHeader eyebrow="Marketing · Instagram" title="Profil" actions={filter} />
@@ -691,7 +692,7 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
       {profile && (
         <Card className="max-w-2xl" data-instagram-profile>
           <div className="flex items-center gap-4">
-            {profile.picture && <Img src={profile.picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
+            {picture && <Img src={picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
             <div>
               <p className="text-lg font-bold">@{profile.username}</p>
               <p className="text-sm text-muted">

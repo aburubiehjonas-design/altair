@@ -376,6 +376,40 @@ export async function instagramProfile(
   };
 }
 
+/** Hôtes d'images de Meta acceptés pour la photo de profil (garde contre toute autre adresse). */
+const META_IMAGE_HOST = /(^|\.)(fbcdn\.net|cdninstagram\.com)$/i;
+const PICTURE_MAX_BYTES = 300_000;
+const PICTURE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+/**
+ * Photo de profil Instagram copiée en « data: » : la politique de sécurité d'ALTAIR n'affiche que ses propres
+ * images, donc l'adresse fbcdn de Meta restait une image cassée. Lecture côté serveur, hôte Meta seulement,
+ * 300 Ko au plus, 5 s au plus ; sinon rien (la carte s'affiche sans photo).
+ */
+export async function inlineMetaPicture(url: string | null, fetchImpl?: typeof fetch): Promise<string | null> {
+  if (!url || (!fetchImpl && process.env.ALTAIR_META_TRANSPORT === "mock")) return null;
+  const get = fetchImpl ?? fetch;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !META_IMAGE_HOST.test(u.hostname)) return null;
+  try {
+    const res = await get(u, { redirect: "error", signal: AbortSignal.timeout(5_000) });
+    const type = ((res.headers.get("content-type") ?? "").split(";")[0] ?? "").trim().toLowerCase();
+    if (!res.ok || !PICTURE_TYPES.has(type)) return null;
+    const declared = Number(res.headers.get("content-length") ?? "0");
+    if (declared > PICTURE_MAX_BYTES) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0 || buf.length > PICTURE_MAX_BYTES) return null;
+    return `data:${type};base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Horaires de la page Facebook : clés « mon_1_open » … « sun_2_close » → « HH:MM ». */
 export type PageHours = Record<string, string>;
 export type PageInfo = {
