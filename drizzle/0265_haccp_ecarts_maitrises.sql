@@ -40,3 +40,5 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "haccp_corrective_actions_proposed_by_fkx" ON "haccp_corrective_actions" (proposed_by);
