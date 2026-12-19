@@ -646,7 +646,7 @@ export default async function PlanningPage({
                 </button>
               </div>
             </form>
-            {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. Audit UX v0.625 (A2) : seulement pour qui
+            {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. Audit UX v0.619 (A2) : seulement pour qui
                 peut lire la paie (le chef tombait sur « Accès refusé »). */}
             {canReadPayroll(s.ctx) && (
               <Link

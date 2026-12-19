@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
+## [0.623.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
 
 ### Ajouté (audit UX et design du 19/12, lot 5 choisi par Jonas)
 - **Briefing du service (F1)** : en tête de l'accueil « À faire », un encadré « Aujourd'hui » dit en deux lignes l'équipe prévue (shifts du midi, du soir, à pourvoir) et les livraisons attendues (fournisseurs du jour, commandes en retard depuis 14 jours au plus). Chaque ligne mène au planning ou aux réceptions. Une lecture impossible affiche « Donnée manquante », jamais 0 ; une ligne n'apparaît qu'avec le droit et le module ouvert. Lecture seule. `serviceBriefing` (`src/lib/services/steering/service-briefing.ts`), `splitServices` (`src/lib/home/briefing.ts`). Les tâches HACCP du jour restent dans « À faire » (fil HACCP).
@@ -11,7 +11,7 @@
 - **F4** : les quantités proposées existent déjà dans Commander (stock et habitude, v0.551) ; le classement multi-sites dépend de la page Groupe, masquée avec le Pilotage.
 - Aucune migration. Test : `tests/unit/audit-ux-lot5.test.ts`.
 
-## [0.628.0] — 19/12/2026 — Audit UX, lot 4 « Moins de texte »
+## [0.622.0] — 19/12/2026 — Audit UX, lot 4 « Moins de texte »
 
 ### Changé (audit UX et design du 19/12, lot 4 choisi par Jonas)
 - **Site public (D3)** : plus aucun texte sous 12 px (« Bientôt », appareils des boutiques, barre d'adresse des captures) ; « Bientôt » n'est plus répété sur chaque module à venir, une seule pastille à côté de « Et ce n'est que le début ».
@@ -23,7 +23,7 @@
 - **D1 Design system** : la règle de lint refuse déjà couleurs, tailles et rayons hors jetons (v0.518). La réduction des 48 nuances d'état à 12 et le passage des 639 boutons bruts au composant restent à faire en dehors des heures de travail des autres fils (beaucoup de fichiers communs) : K-643.
 - Aucune migration.
 
-## [0.627.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
+## [0.621.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
 
 ### Ajouté (audit UX et design du 19/12, lot 3 choisi par Jonas)
 - **Bouton « + » au téléphone (C2)** : au centre de la barre du bas, il ouvre les gestes de terrain permis au compte : relevé de température, réception de livraison, panne avec photo, absence d'un salarié, commande. Chaque raccourci exige le droit de sa page (test) et disparaît si son module est fermé. `src/lib/shell/quick-actions.ts`. Avec ce bouton, la barre montre deux modules (celui de la page toujours présent). « Rupture de produit » n'a pas de page aujourd'hui : pas de raccourci.
@@ -33,7 +33,7 @@
 - **C1 (centre « Aujourd'hui » avec tâches cochées « Fait »)** : l'accueil « À faire » rassemble déjà les sources et filtre par rôle de module (v0.448), et le fil HACCP rend l'accueil cohérent avec le HACCP du jour (son lot 4). Une case « Fait » contredirait la règle de Jonas du 14/12 (« les tâches disparaissent seules quand c'est réglé, pas de case à cocher »).
 - Aucune migration. Tests : `tests/unit/audit-ux-lot3.test.ts`.
 
-## [0.626.0] — 19/12/2026 — Audit UX, lot 2 « Un seul téléphone »
+## [0.620.0] — 19/12/2026 — Audit UX, lot 2 « Un seul téléphone »
 
 ### Changé (audit UX et design du 19/12, lot 2 choisi par Jonas)
 - **Une seule barre en bas au téléphone et à la tablette (B1)** : dans l'application web, un compte qui a un accueil voit partout la même barre, Accueil puis ses modules (trois au plus ; celui de la page en cours est toujours présent) puis « Plus ». Avant, la barre changeait à chaque module (HACCP, RH, Achats, Finance, Marketing, Réglages : 7 barres différentes). Les pages d'un module se choisissent en haut (« Page ▾ »). Les applications des stores, les tablettes liées et les comptes de terrain (cuisine, salarié) gardent leur barre. `moduleBar` / `UnifiedTabBar` (`src/components/shell/tab-bar.tsx`).
@@ -42,7 +42,7 @@
 - **Tablette en pleine largeur (B4)** : relevés de température (deux colonnes d'équipements à partir de 768 px), plan de nettoyage, contrôle à réception et listes de contrôle n'utilisent plus une colonne de téléphone sur iPad.
 - Aucune migration. Tests : `tests/unit/audit-ux-lot2.test.ts`, parcours e2e 05 mis à jour (barre unique).
 
-## [0.625.0] — 19/12/2026 — Audit UX, lot 1 « Plus d'impasse »
+## [0.619.0] — 19/12/2026 — Audit UX, lot 1 « Plus d'impasse »
 
 ### Corrigé (audit UX et design du 19/12, lot 1 choisi par Jonas)
 - **Rôle « RH et planning » bloqué (A1, P0)** : sans tableau de bord, ce rôle arrivait sur « Mon espace » (« Votre compte n'est relié à aucune fiche salarié ») et « Mes autres outils » renvoyait vers son propre espace ; Équipe et Planning n'étaient joignables qu'en tapant l'adresse. `landingFor` (`src/lib/shell/navigation.ts`) n'envoie plus vers `/moi` un compte qui a `team.view` : il arrive sur Équipe. `otherToolsHref` (`src/lib/team/my-space.ts`) renvoie vers `/equipe`. Test dans `tests/unit/navigation.test.ts`.

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.629.0",
+    version: "0.623.0",
     date: "2026-12-19",
     title: "Le briefing du jour sur l'accueil",
     highlights: [
@@ -28,7 +28,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.628.0",
+    version: "0.622.0",
     date: "2026-12-19",
     title: "Moins de texte au téléphone",
     highlights: [
@@ -37,7 +37,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.627.0",
+    version: "0.621.0",
     date: "2026-12-19",
     title: "Un bouton « + » pour les gestes du quotidien",
     highlights: [
@@ -46,7 +46,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.626.0",
+    version: "0.620.0",
     date: "2026-12-19",
     title: "La même barre partout au téléphone",
     highlights: [
@@ -59,7 +59,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.625.0",
+    version: "0.619.0",
     date: "2026-12-19",
     title: "Plus de page sans issue",
     highlights: [

@@ -9,7 +9,7 @@ export function otherToolsHref(ctx: AccessContext): string | null {
   if (isPlanningOnly(ctx)) return null;
   if (hasPermission(ctx, "dashboard.view")) return "/";
   if (hasPermission(ctx, "haccp.view")) return "/haccp";
-  // Audit UX v0.625 (A1) : le rôle « RH et planning » retrouve Équipe (avant : lien qui revenait vers son propre espace).
+  // Audit UX v0.619 (A1) : le rôle « RH et planning » retrouve Équipe (avant : lien qui revenait vers son propre espace).
   if (hasPermission(ctx, "team.view")) return "/equipe";
   return "/moi/pointer";
 }
