@@ -271,6 +271,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Site vitrine : textes exacts (v0.585)
+Audit du site vitrine du 18/12 (77/100), lot 1 : module Finance présenté, sauvegardes, CGU « jamais payant », Marketing à jour, Wallet dans la confidentialité. Lot 2 « Vitesse et finitions » : v0.586.
+
 ## Marketing, avis et réglages simplifiés (v0.569)
 Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). v0.571 : cartes de fidélité ALTAIR (QR d'inscription, tampons, statistiques, Apple Wallet et Google Wallet).
 

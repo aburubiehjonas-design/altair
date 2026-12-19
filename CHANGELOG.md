@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
+
+### Corrigé (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-01 · Finance** : nouvelle page `/decouvrir/modules/finance` (captures réelles de l'organisation de démonstration : Mon argent, Bénéfice), Finance dans l'accueil, l'Écosystème (« Achats → Finance »), le menu, l'inscription, les métiers (responsable financier, comptable), la FAQ, le comparateur et les données structurées. « Caisse et comptabilité · Bientôt » devient « Caisse · Bientôt ». Un test vérifie que chaque pack ouvert a sa page.
+- **SV-02 · Sauvegardes** : la page Sécurité annonce les sept derniers jours conservés (script `deploy/backup.sh`) au lieu de quatorze ; un test relie les deux.
+- **SV-04 · CGU** : « option payante » retirée, remplacée par « ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée ». Version des textes juridiques : 18/12/2026.
+- **SV-05 · Marketing** : la page du module présente aussi les réservations Google, Instagram et Facebook, la newsletter avec accord de mesure et la carte de fidélité Wallet.
+- **SV-06 · Confidentialité** : cartes de fidélité Google Wallet (prénom, nom du restaurant, tampons) et Apple Wallet (fichier gardé par le client).
+- **SV-10 · Prix** : l'accueil ne dit plus « publié par l'éditeur » ; un prix relevé sur un comparateur est marqué « Comparateur ».
+- **SV-14** : description et adresse canonique des pages CGU, Confidentialité, Mentions légales, Sous-traitance et Connexion.
+
 ## [0.584.0] — 18/12/2026 — Audit Marketing, lot 4 : fidélité complète
 
 ### Corrigé (audit Marketing du 18/12, lot 4)

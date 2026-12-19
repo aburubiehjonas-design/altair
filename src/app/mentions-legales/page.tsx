@@ -3,7 +3,11 @@ import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST } from "@/lib/site/legal";
 import { formatPhone } from "@/lib/contact";
 
-export const metadata: Metadata = { title: "Mentions légales", alternates: { canonical: "/mentions-legales" } };
+export const metadata: Metadata = {
+  title: "Mentions légales",
+  description: "Éditeur, hébergeur et contact d'ALTAIR, logiciel de restaurant gratuit.",
+  alternates: { canonical: "/mentions-legales" },
+};
 
 /** Mentions légales (LCEN, loi n° 2004-575 du 21 juin 2004, art. 1-1 et 6 ; v0.412, audit REG-001). */
 export default function MentionsLegalesPage() {

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. Lot 2 (vitesse et finitions) : v0.586. Pour Jonas : SV-03, 09, 12 (K-605).
 - [x] Audit Marketing lot 4 (v0.584) : MK-08, 09, 14. Reste hors code : examen Meta (MK-03), premier vrai appel Google (MK-04), accord Club (MK-18), essai Apple Wallet sur un vrai iPhone.
 - [x] Audit Marketing lot 3 (v0.583) : MK-10 à 13, 15, 17, 27 (MK-28 déjà couvert).
 - [x] Audit Marketing lot 2 (v0.582) : MK-05, 06, 19 à 24, 29, 30.

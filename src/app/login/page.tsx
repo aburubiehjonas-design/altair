@@ -11,7 +11,10 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
 import { QrCode } from "lucide-react";
 
-export const metadata: Metadata = { title: "Connexion" };
+export const metadata: Metadata = {
+  title: "Connexion",
+  description: "Connectez-vous à ALTAIR pour retrouver votre restaurant.",
+};
 
 export default async function LoginPage({
   searchParams,
