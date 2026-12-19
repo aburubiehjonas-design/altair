@@ -115,17 +115,4 @@ export function readOrderPdfToken(
   }
 }
 
-/**
- * Adresse qui sort de l'application des stores : la vue web garde les adresses d'ALTAIR (altair.paris et l'ancienne) et
- * confie toute autre adresse au navigateur du téléphone. www.altair.paris renvoie (301) vers altair.paris avec le même
- * chemin (deploy/add-domain.sh) : le lien part donc dans le navigateur et y aboutit au bon PDF.
- */
-export function browserOrigin(origin: string): string {
-  try {
-    const u = new URL(origin);
-    if (u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.startsWith("www.")) return u.origin;
-    return `${u.protocol}//www.${u.host}`;
-  } catch {
-    return origin;
-  }
-}
+export { browserOrigin } from "@/lib/pwa/app-files";

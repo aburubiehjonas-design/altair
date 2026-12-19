@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSessions } from "@/lib/team/clock";
 import {
+  missedShift,
   assignSessions,
   emargementStatus,
   initials,
@@ -103,5 +104,25 @@ describe("Émargement : règles", () => {
     expect(emargementStatus({ ...base, validated: true, noShow: true, now: t("16:00") })).toBe("absent_valide");
     expect(emargementStatus({ ...base, shift: null, now: t("16:00") })).toBe("sans_shift");
     expect(initials("Léa", "martin")).toBe("LM");
+  });
+});
+
+describe("Borne : service manqué (AP-12, audit applis v0.571)", () => {
+  // Heures de Paris (UTC+1 en décembre).
+  const now = new Date("2026-12-18T13:30:00Z"); // 14 h 30 à Paris
+  const lunch = { id: "a", startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
+  const dinner = { id: "b", startTime: "18:00", endTime: "23:00", breakMinutes: 0 };
+  it("midi fini sans pointage, soir à venir : le midi est signalé", () => {
+    expect(missedShift({ shifts: [dinner, lunch], last: null, now: new Date("2026-12-18T15:30:00Z") })).toBe("11:00");
+  });
+  it("rien de fini, ou déjà pointé : rien à signaler", () => {
+    expect(missedShift({ shifts: [lunch, dinner], last: null, now })).toBeNull();
+    expect(
+      missedShift({
+        shifts: [lunch, dinner],
+        last: { kind: "out", at: new Date("2026-12-18T14:00:00Z") },
+        now: new Date("2026-12-18T15:30:00Z"),
+      }),
+    ).toBeNull();
   });
 });

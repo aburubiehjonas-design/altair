@@ -4,6 +4,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { MODULES, ROLES, moduleBySlug, type RoleGroup } from "@/lib/site/catalog";
+import { shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
 
 /**
@@ -117,6 +118,8 @@ export function ModuleExplorer() {
                 <Img
                   key={mod.slug}
                   src={mod.shots.desktop.src}
+                  srcSet={shotSrcSet(mod.shots.desktop.src)}
+                  sizes="(max-width: 1024px) 94vw, 55vw"
                   alt={k === i ? mod.shots.desktop.alt : ""}
                   aria-hidden={k !== i}
                   width={1600}

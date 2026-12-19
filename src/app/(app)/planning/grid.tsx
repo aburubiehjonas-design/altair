@@ -234,13 +234,13 @@ export function PlanningToast() {
 }
 
 function useRun() {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) =>
     start(async () => {
       const r = await p;
       toast(r);
-      if (r.ok) router.refresh();
+      // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
+      // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
       after?.(r);
     });
   return { pending, run };

@@ -34,6 +34,7 @@ import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylan
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { BOOKS_FIRST_MONTHS, BOOKS_RECENT_MONTHS, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
 
 export { PennylaneError };
 export const PENNYLANE_PROVIDER = "pennylane";
@@ -65,6 +66,12 @@ export interface PennylaneConfig {
   fullSyncAt?: string;
   /** Pennylane a refusé une écriture (403) : jeton en lecture seule (F-04). */
   readOnlyToken?: boolean;
+  /**
+   * Chiffre d'affaires HT du comptable par mois (AAAA-MM → comptes 70 de la balance, null = mois pas encore saisi).
+   * Sert quand il n'y a pas de fichier de caisse (vraies données 18/12/2026).
+   */
+  booksRevenue?: Record<string, string | null>;
+  booksRevenueError?: string | null;
 }
 
 /** Factures fournisseurs dont les catégories sont lues (jours) : 13 mois, pour la comparaison avec l'an dernier. */
@@ -452,6 +459,8 @@ export async function savePennylaneToken(
     secretEnc: seal(token),
     lastError: null,
     consecutiveFailures: 0,
+    // Vraies données 18/12/2026 : relu tout seul chaque jour dès le jeton enregistré (aucune case à cocher).
+    autoSync: true,
     publicConfig: {
       companyId: null,
       companyName: null,
@@ -689,6 +698,21 @@ async function runPennylaneSyncLocked(
       console.error("[pennylane] factures de réparation", e),
     );
   }
+  // Chiffre d'affaires du comptable mois par mois (36 mois la première fois, puis les 3 derniers). Jamais bloquant.
+  let booksRevenue = cfg0.booksRevenue ?? {};
+  let booksRevenueError: string | null = cfg0.booksRevenueError ?? null;
+  if (!fatal) {
+    const months = lastMonths(
+      parisDay(now),
+      Object.keys(booksRevenue).length ? BOOKS_RECENT_MONTHS : BOOKS_FIRST_MONTHS,
+    );
+    const books = await readBooksRevenue(token, months, fetcher).catch((e) => {
+      console.error("[pennylane] chiffre d'affaires du comptable", e);
+      return { months: {}, error: "Erreur technique." };
+    });
+    booksRevenue = { ...booksRevenue, ...books.months };
+    booksRevenueError = books.error;
+  }
   const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);
   const okAny = outcome !== "error";
@@ -710,6 +734,8 @@ async function runPennylaneSyncLocked(
           ...(categorySync ? { lastCategorySync: categorySync } : {}),
           ...(fileSync ? { lastFileSync: fileSync } : {}),
           supplierNames,
+          booksRevenue,
+          booksRevenueError,
           ...(outcome !== "error" &&
           // FIN-04 : une liste tronquée (plus de 5 000 pièces, les plus anciennes) ne bloque plus la lecture partielle :
           // sans cela, chaque lecture relisait les 50 pages pour toujours.

@@ -249,3 +249,73 @@ describe("site public : seuils de connexion non publiés", () => {
     expect(SITE_TEXT).not.toMatch(/(cinq|5) erreurs|verrouill\S* (quinze|15) minutes/i);
   });
 });
+
+// Audit du site vitrine du 18/12/2026 (v0.585) : le site ne dit que ce qui est vrai dans l'application et sur le serveur.
+describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
+  it("SV-01 : chaque pack ouvert aux membres a sa page, et le site ne dit plus que la Finance arrive « bientôt »", () => {
+    for (const p of PACKS)
+      expect(
+        MODULES.map((m) => m.name),
+        p.label,
+      ).toContain(p.label);
+    expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
+    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("Marketing, Finance)");
+  });
+  it("SV-02 : la durée de conservation des sauvegardes annoncée est celle du script du serveur", () => {
+    const backup = readFileSync("deploy/backup.sh", "utf8");
+    const days = Number(/-name 'altair-\*-daily\.dump' -mtime \+(\d+) -delete/.exec(backup)?.[1]) + 1;
+    expect(days).toBe(7);
+    const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
+    expect(text).toContain("sept derniers jours");
+  });
+  it("SV-04 : les CGU disent gratuit, sans option payante annoncée", () => {
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
+    expect(cgu).not.toMatch(/option payante appara/);
+    expect(cgu).toContain("ALTAIR est gratuit : aucun abonnement, aucune option payante");
+  });
+  it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
+    const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");
+    expect(privacy).toContain("Google Wallet");
+    expect(privacy).toContain("Apple Wallet");
+  });
+});
+
+describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
+  it("chaque capture a ses variantes réduites et, sur ordinateur, son image de partage JPEG (SV-07, SV-22)", async () => {
+    const { SHOT_WIDTHS, shotSrcSet } = await import("@/lib/site/shots");
+    const shots = readdirSync("public/site").filter((f) => /-(d|t|m)\.webp$/.test(f));
+    expect(shots.length).toBeGreaterThan(10);
+    for (const f of shots) {
+      const [, base, kind] = /^(.+)-(d|t|m)\.webp$/.exec(f)!;
+      for (const w of SHOT_WIDTHS[kind as keyof typeof SHOT_WIDTHS]) {
+        expect(existsSync(`public/site/${base}-${kind}-${w}.webp`), `${base}-${kind}-${w}.webp`).toBe(true);
+      }
+      if (kind === "d") expect(existsSync(`public/site/${base}-og.jpg`), `${base}-og.jpg`).toBe(true);
+      expect(shotSrcSet(`/site/${f}`)).toContain(`/site/${f} `);
+    }
+  });
+
+  it("titres et descriptions tiennent dans un résultat Google (SV-13)", async () => {
+    const { GUIDES } = await import("@/lib/site/guides");
+    const { ALTERNATIVES } = await import("@/lib/site/alternatives");
+    const items = [
+      ...MODULES.map((m) => [m.seoTitle, m.seoDescription] as const),
+      ...GUIDES.map((g) => [g.metaTitle, g.metaDescription] as const),
+      ...ALTERNATIVES.map((a) => [a.metaTitle, a.metaDescription] as const),
+    ];
+    for (const [title, description] of items) {
+      expect(`${title} · ALTAIR`.length, title).toBeLessThanOrEqual(65);
+      expect(description.length, description).toBeLessThanOrEqual(160);
+    }
+  });
+});
+
+describe("site public : mentions légales complètes (audit SV-09)", () => {
+  it("numéro de TVA d'AJM cohérent avec son SIREN, contact non personnel", async () => {
+    const { EDITOR } = await import("@/lib/site/legal");
+    const siren = Number(EDITOR.registration!.replace(/\D/g, "").slice(0, 9));
+    expect(EDITOR.vatNumber).toBe(`FR${String((12 + 3 * (siren % 97)) % 97).padStart(2, "0")}${siren}`);
+    expect(EDITOR.email).not.toMatch(/gmail/);
+    expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
+  });
+});

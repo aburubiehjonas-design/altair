@@ -316,12 +316,6 @@ export const NOT_REPLACED: { label: string; examples: string; status: "bientot" 
     note: "Le module Réservations existe mais n'est pas encore ouvert aux membres.",
   },
   {
-    label: "Reporting financier et rentabilité",
-    examples: "tableaux de bord financiers",
-    status: "bientot",
-    note: "Résultat, bénéfice et budget arrivent avec le module Finance, relié à votre comptabilité.",
-  },
-  {
     label: "Maintenance et pannes",
     examples: "logiciels de GMAO",
     status: "bientot",

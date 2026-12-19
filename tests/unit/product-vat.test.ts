@@ -97,3 +97,14 @@ describe("TVA proposée : rosé", () => {
     expect(suggestProductVat("beverage", "Thé rose et litchi")).toBe("0.0550");
   });
 });
+
+// Audit Achats du 18/12/2026, AC-18 (v0.589) : une boisson sans alcool n'est pas un alcool.
+describe("TVA proposée : sans alcool", () => {
+  it("bière et vin sans alcool à 5,5 %, la vraie bière reste à 20 %", () => {
+    expect(suggestProductVat("beverage", "Bière sans alcool 33 cl")).toBe("0.0550");
+    expect(suggestProductVat("beverage", "Vin rouge désalcoolisé 75 cl")).toBe("0.0550");
+    expect(suggestProductVat("beverage", "Heineken 0,0 % 25 cl")).toBe("0.0550");
+    expect(suggestProductVat("beverage", "Bière blonde 25 cl")).toBe("0.2000");
+    expect(suggestProductVat("beverage", "Champagne brut 75 cl")).toBe("0.2000");
+  });
+});

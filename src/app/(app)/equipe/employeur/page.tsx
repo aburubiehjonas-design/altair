@@ -5,6 +5,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
+import { DpaeLoginCard } from "@/components/team/dpae-login-card";
+import { getDpaeLogin } from "@/lib/services/team/dpae-login";
 import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmployerForm } from "./employer-form";
@@ -32,6 +34,8 @@ export default async function EmployerPage({
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);
+  const dpaeLogin = await getDpaeLogin(s.ctx, est.id);
+  const [prenom = "", ...nom] = (employer.representativeName ?? "").trim().split(/\s+/);
   return (
     <>
       <PageHeader
@@ -85,6 +89,18 @@ export default async function EmployerPage({
       <Card className="mt-6 max-w-3xl" id="signature">
         <CardTitle hint="Aussi dans Administration › établissement">Signataire, signature, paraphe et tampon</CardTitle>
         <EmployerSignatory establishmentId={est.id} info={sig} />
+      </Card>
+      <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
+        <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
+          Envoi des DPAE à l&apos;URSSAF
+        </CardTitle>
+        <DpaeLoginCard
+          establishmentId={est.id}
+          login={dpaeLogin}
+          defaultSiret={establishment.siret}
+          defaultPrenom={prenom || null}
+          defaultNom={nom.join(" ") || null}
+        />
       </Card>
     </>
   );

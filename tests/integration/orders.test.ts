@@ -3,7 +3,12 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier, getSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
-import { createInventory, saveInventoryCounts, validateInventory, lastPrices } from "@/lib/services/purchasing/stock";
+import {
+  createInventory,
+  saveInventoryCounts,
+  validateInventory,
+  lastPricesUnchecked,
+} from "@/lib/services/purchasing/stock";
 import { createProduct, saveStockSettings, stockLevels, productMovements } from "@/lib/services/purchasing/products";
 import {
   cancelOrder,
@@ -283,7 +288,7 @@ describe("Bon de commande", () => {
     expect((await getOrder(A.ctx, po))!.invoice?.number).toBe("FM-1");
     const moves = await productMovements(A.ctx, lait, [est]);
     expect(moves.map((m) => m.kind)).toEqual(["reception", "inventaire"]);
-    expect((await lastPrices(A.ctx, [est], "2026-11-21", [lait])).get(lait)!.source).toBe("reception");
+    expect((await lastPricesUnchecked(A.ctx, [est], "2026-11-21", [lait])).get(lait)!.source).toBe("reception");
   });
 
   it("liste, périmètre, isolation et permissions", async () => {

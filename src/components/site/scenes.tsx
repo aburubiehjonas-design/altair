@@ -60,7 +60,8 @@ export function StackCompare() {
       <div className="rounded-4xl border border-border bg-surface-2/60 p-5 sm:p-8">
         <p className="font-display text-lg font-bold">Des abonnements séparés</p>
         <p className="mt-1 text-sm text-muted">
-          Prix le plus bas publié par l&apos;éditeur pour chaque besoin, pour un établissement de {employees} salariés.
+          Prix public le plus bas relevé pour chaque besoin, pour un établissement de {employees} salariés. «
+          Comparateur » : prix relevé sur un site comparatif, l&apos;éditeur n&apos;en publie pas.
         </p>
         <ul className="mt-6 space-y-2.5">
           {rows.map(({ c, ref }, i) => (
@@ -69,6 +70,7 @@ export function StackCompare() {
                 <p className="truncate text-sm font-semibold">{c.label}</p>
                 <p className="truncate text-xs text-muted">
                   {ref.vendor} {ref.offer} · {formatEuros(ref.cents)} {UNIT_LABEL[ref.unit]}
+                  {ref.secondary ? " · Comparateur" : ""}
                 </p>
               </div>
               <p className="num shrink-0 font-display text-lg font-bold">

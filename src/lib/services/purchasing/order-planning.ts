@@ -21,16 +21,12 @@ import {
 } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { createOrder, saveOrderDraft, OrderError } from "@/lib/services/purchasing/orders";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
-import { loadAccessContext } from "@/lib/services/core/access";
 
 /** Fenêtre de ventes qui sert de base à la prévision de consommation. */
 export const ORDER_FORECAST_WINDOW_DAYS = 28;
-/** Heure de Paris à partir de laquelle part le rappel du matin. */
-export const ORDER_REMINDER_HOUR = 7;
 
 export interface PlanLine {
   itemId: string;
@@ -90,6 +86,8 @@ export async function orderPlan(
   establishmentId: string,
   now = new Date(),
   dbx: DB = defaultDb,
+  /** Niveaux de stock déjà lus par l'appelant pour le même jour (Commander, v0.572) : évite de tout relire une seconde fois. */
+  pre?: { levels?: StockRow[] },
 ): Promise<{
   today: string;
   time: string;
@@ -112,7 +110,7 @@ export async function orderPlan(
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)))
       .orderBy(asc(sql`lower(${schema.suppliers.name})`)),
-    stockLevels(ctx, establishmentId, { asOf: today }, dbx),
+    pre?.levels ?? stockLevels(ctx, establishmentId, { asOf: today }, dbx),
     dbx
       .select({ date: sql<string>`${S.businessDate}::text`, amountHt: sql<string>`sum(${S.amountHt})::text` })
       .from(S)
@@ -308,81 +306,5 @@ export async function prepareOrderFromPlan(
   });
 }
 
-const frDay = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
-
-/**
- * Passe du planificateur (à partir de 7 h, heure de Paris) : pour chaque établissement, une notification « à commander
- * aujourd'hui » aux personnes qui gèrent les achats, une fois par jour. Rien si aucun fournisseur n'est à commander.
- * Organisations de démonstration exclues.
- */
-export async function runOrderReminders(now = new Date(), dbx: DB = defaultDb): Promise<{ sent: number }> {
-  const hour = Number(hhmmParis(now).slice(0, 2));
-  if (hour < ORDER_REMINDER_HOUR || hour >= 20) return { sent: 0 };
-  const today = todayParis(now);
-  const R = schema.supplierOrderReminders;
-  // Établissements ayant au moins un fournisseur avec des jours de livraison (sinon le rappel n'a pas de sens).
-  const ests = await dbx
-    .selectDistinct({
-      id: schema.establishments.id,
-      name: schema.establishments.name,
-      organizationId: schema.establishments.organizationId,
-    })
-    .from(schema.establishments)
-    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .innerJoin(
-      schema.suppliers,
-      and(
-        eq(schema.suppliers.organizationId, schema.establishments.organizationId),
-        isNull(schema.suppliers.archivedAt),
-        sql`cardinality(${schema.suppliers.deliveryDays}) > 0`,
-      ),
-    )
-    .leftJoin(R, and(eq(R.establishmentId, schema.establishments.id), eq(R.day, today)))
-    .where(and(eq(schema.organizations.isDemo, false), isNull(R.id)));
-  let sent = 0;
-  for (const e of ests) {
-    try {
-      const users = await membersWith(dbx, e.organizationId, "purchases.manage", e.id);
-      let plan: SupplierPlan[] | null = null;
-      for (const u of users) {
-        const ctx = await loadAccessContext(u, e.organizationId, dbx);
-        if (!ctx) continue;
-        try {
-          plan = (await orderPlan(ctx, e.id, now, dbx)).suppliers;
-          break;
-        } catch {
-          /* droit stock manquant : essayer la personne suivante */
-        }
-      }
-      const due = (plan ?? []).filter(
-        (p) => p.plan.status === "a_commander" && !p.rhythmMissing && p.lines.some((l) => l.need.packs),
-      );
-      await dbx.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(R)
-          .values({ organizationId: e.organizationId, establishmentId: e.id, day: today, suppliers: due.length })
-          .onConflictDoNothing()
-          .returning({ id: R.id });
-        if (!row || !due.length || !users.length) return;
-        const names = due.map(
-          (p) =>
-            `${p.supplier.name}${p.plan.cutoff ? ` avant ${p.plan.cutoff.replace(":", " h ")}` : ""}${p.plan.delivery ? ` (livré le ${frDay(p.plan.delivery)})` : ""}`,
-        );
-        await dispatchNotification(tx, e.organizationId, users, {
-          category: "commandes",
-          kind: "commandes_du_jour",
-          title: `${due.length} fournisseur${due.length > 1 ? "s" : ""} à commander aujourd'hui · ${e.name}`,
-          body:
-            names.slice(0, 6).join(" · ") +
-            (names.length > 6 ? ` · et ${names.length - 6} autre(s)` : "") +
-            ". Quantités proposées selon vos ventes prévues et vos fiches techniques.",
-          href: `/achats/catalogue?e=${e.id}`,
-        });
-        sent++;
-      });
-    } catch (err) {
-      console.error("[commandes du jour] rappel", e.id, err);
-    }
-  }
-  return { sent };
-}
+// Rappel du matin « à commander » supprimé (AC-13, audit Achats du 18/12/2026) : Jonas ne veut plus aucun rappel de commande
+// (décision du 15/12/2026). Ne pas le réintroduire.

@@ -4,8 +4,8 @@
  * récompense tous les N tampons (programme existant). Inscription libre par le QR du restaurant ; le personnel tamponne
  * en scannant le QR de la carte avec son téléphone connecté. Aucun montant : des tampons et un libellé de récompense.
  */
-import { randomInt } from "node:crypto";
-import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -21,7 +21,9 @@ import {
   type Program,
 } from "@/lib/services/marketing/loyalty";
 import { VISIT_STATUSES } from "@/lib/loyalty/rules";
-import { googleWalletConfig } from "@/lib/wallet/config";
+import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
+import { pushPassUpdates, tokenIsDead } from "@/lib/wallet/apns";
+import type { PassUpdates } from "@/lib/wallet/apple";
 import { updateObject } from "@/lib/wallet/google";
 import type { WalletCard } from "@/lib/wallet/card";
 import { siteUrl } from "@/lib/site/url";
@@ -173,7 +175,16 @@ export async function publicSignup(
               lastName: d.lastName,
               email: d.email,
               phone: d.phone,
-              ...(consent ? { consentEmail: true, consentAt: now, consentSource: "site" as const } : {}),
+              ...(consent
+                ? {
+                    consentEmail: true,
+                    consentAt: now,
+                    consentSource: "site" as const,
+                    // Preuve par canal (audit Marketing MK-16, v0.581).
+                    consentEmailAt: now,
+                    consentEmailSource: "site" as const,
+                  }
+                : {}),
             })
             .returning()
         )[0]!;
@@ -372,8 +383,8 @@ export async function stampCard(
   dbx: DB = defaultDb,
 ) {
   const r = await staffCard(ctx, code, dbx);
-  if (r.card.lastStampAt && now.getTime() - r.card.lastStampAt.getTime() < STAMP_GAP_MINUTES * 60_000)
-    throw new LoyaltyError("Déjà tamponnée il y a moins de 2 heures.");
+  const tooSoon = () => new LoyaltyError("Déjà tamponnée il y a moins de 2 heures.");
+  if (r.card.lastStampAt && now.getTime() - r.card.lastStampAt.getTime() < STAMP_GAP_MINUTES * 60_000) throw tooSoon();
   const res = schema.reservations;
   const [visit] = await dbx
     .select({ id: res.id })
@@ -389,15 +400,30 @@ export async function stampCard(
     )
     .limit(1);
   if (visit) throw new LoyaltyError("Visite déjà comptée aujourd'hui par sa réservation.");
-  const state = await adjustLoyalty(
-    ctx,
-    { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
-    today,
-    dbx,
-  );
-  await dbx.update(schema.loyaltyCards).set({ lastStampAt: now }).where(eq(schema.loyaltyCards.id, r.card.id));
+  // Deux scans au même instant : un seul « prend » la carte (mise à jour conditionnelle), l'autre est refusé (MK-26).
+  const lc = schema.loyaltyCards;
+  const state = await dbx.transaction(async (tx) => {
+    const claimed = await tx
+      .update(lc)
+      .set({ lastStampAt: now })
+      .where(
+        and(
+          eq(lc.id, r.card.id),
+          or(isNull(lc.lastStampAt), lt(lc.lastStampAt, new Date(now.getTime() - STAMP_GAP_MINUTES * 60_000))),
+        ),
+      )
+      .returning({ id: lc.id });
+    if (!claimed.length) throw tooSoon();
+    return adjustLoyalty(
+      ctx,
+      { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
+      today,
+      tx as unknown as DB,
+    );
+  });
   const card = toPublic(r, state);
   await refreshGoogle(card);
+  await refreshApple(r.card.id, dbx);
   return card;
 }
 
@@ -412,7 +438,192 @@ export async function redeemCard(ctx: AccessContext, code: string, today: string
   );
   const card = toPublic(r, remaining);
   await refreshGoogle(card);
+  await refreshApple(r.card.id, dbx);
   return card;
+}
+
+/* ───────────── Apple Wallet : service web (audit Marketing MK-08, v0.584) ───────────── */
+/*
+ * Protocole d'Apple (« Adding a Web Service to Update Passes », lu le 18/12/2026) : la carte porte webServiceURL et
+ * authenticationToken ; le téléphone s'inscrit (POST …/registrations), Apple le prévient par APNs à chaque tampon, il
+ * demande les cartes changées (GET …/registrations?passesUpdatedSince) puis la carte à jour (GET /v1/passes).
+ */
+
+const WALLET_WS_PATH = "/api/wallet/apple/ws";
+const SERIAL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DEVICE_RE = /^[A-Za-z0-9._-]{1,200}$/;
+
+/** Adresse et jeton à mettre dans la carte ; jeton créé au premier téléchargement. null si le site n'est pas en https. */
+export async function appleWalletUpdates(code: string, dbx: DB = defaultDb): Promise<PassUpdates | null> {
+  const base = siteUrl().replace(/\/+$/, "");
+  if (!isCode(code) || !/^https:\/\//.test(base)) return null;
+  const lc = schema.loyaltyCards;
+  return withoutTenant(async () => {
+    const [c] = await dbx.select({ token: lc.appleAuthToken }).from(lc).where(eq(lc.code, code));
+    if (!c) return null;
+    let token = c.token;
+    if (!token) {
+      const fresh = randomBytes(24).toString("base64url");
+      const [set] = await dbx
+        .update(lc)
+        .set({ appleAuthToken: fresh })
+        .where(and(eq(lc.code, code), isNull(lc.appleAuthToken)))
+        .returning({ token: lc.appleAuthToken });
+      token =
+        set?.token ??
+        (await dbx.select({ token: lc.appleAuthToken }).from(lc).where(eq(lc.code, code)))[0]?.token ??
+        null;
+    }
+    return token ? { webServiceURL: `${base}${WALLET_WS_PATH}`, authenticationToken: token } : null;
+  });
+}
+
+const sameToken = (a: string, b: string) => {
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+/** Carte désignée par Apple (type de carte + numéro de série), si l'en-tête « ApplePass <jeton> » est le sien. */
+async function walletCardFor(passTypeId: string, serial: string, authorization: string | null, dbx: DB) {
+  const cfg = appleWalletConfig();
+  const token = /^ApplePass ([\w-]{16,100})$/.exec(authorization ?? "")?.[1];
+  if (!cfg || passTypeId !== cfg.passTypeId || !SERIAL_RE.test(serial) || !token) return null;
+  const lc = schema.loyaltyCards;
+  const [c] = await dbx
+    .select({
+      id: lc.id,
+      code: lc.code,
+      organizationId: lc.organizationId,
+      token: lc.appleAuthToken,
+      updatedAt: lc.passUpdatedAt,
+    })
+    .from(lc)
+    .where(eq(lc.id, serial));
+  return c?.token && sameToken(c.token, token) ? c : null;
+}
+
+/** Inscription d'un téléphone : 201 nouvelle, 200 déjà connue, 401 refusée. */
+export async function registerWalletDevice(
+  a: { deviceLibraryId: string; passTypeId: string; serial: string; authorization: string | null; pushToken: unknown },
+  dbx: DB = defaultDb,
+): Promise<201 | 200 | 401 | 400> {
+  return withoutTenant(async () => {
+    const c = await walletCardFor(a.passTypeId, a.serial, a.authorization, dbx);
+    if (!c) return 401;
+    if (
+      !DEVICE_RE.test(a.deviceLibraryId) ||
+      typeof a.pushToken !== "string" ||
+      !/^[0-9a-fA-F]{16,200}$/.test(a.pushToken)
+    )
+      return 400;
+    const R = schema.loyaltyWalletRegistrations;
+    const [prev] = await dbx
+      .select({ id: R.id })
+      .from(R)
+      .where(and(eq(R.cardId, c.id), eq(R.deviceLibraryId, a.deviceLibraryId)));
+    await dbx
+      .insert(R)
+      .values({
+        organizationId: c.organizationId,
+        cardId: c.id,
+        deviceLibraryId: a.deviceLibraryId,
+        pushToken: a.pushToken,
+      })
+      .onConflictDoUpdate({
+        target: [R.cardId, R.deviceLibraryId],
+        set: { pushToken: a.pushToken, updatedAt: new Date() },
+      });
+    await markWallet(c.code, "apple", new Date(), dbx);
+    return prev ? 200 : 201;
+  });
+}
+
+/** Le téléphone a retiré la carte : 200, ou 401 si le jeton n'est pas celui de la carte. */
+export async function unregisterWalletDevice(
+  a: { deviceLibraryId: string; passTypeId: string; serial: string; authorization: string | null },
+  dbx: DB = defaultDb,
+): Promise<200 | 401> {
+  return withoutTenant(async () => {
+    const c = await walletCardFor(a.passTypeId, a.serial, a.authorization, dbx);
+    if (!c) return 401;
+    const R = schema.loyaltyWalletRegistrations;
+    await dbx.delete(R).where(and(eq(R.cardId, c.id), eq(R.deviceLibraryId, a.deviceLibraryId)));
+    return 200;
+  });
+}
+
+/**
+ * Cartes de ce téléphone changées depuis `since` (repère rendu la fois d'avant : millisecondes). null = rien de neuf (204).
+ * Le secret ici est l'identifiant de la bibliothèque Wallet du téléphone, comme le prévoit Apple.
+ */
+export async function walletSerialsForDevice(
+  deviceLibraryId: string,
+  passTypeId: string,
+  since: string | null,
+  dbx: DB = defaultDb,
+): Promise<{ serialNumbers: string[]; lastUpdated: string } | null> {
+  const cfg = appleWalletConfig();
+  if (!cfg || passTypeId !== cfg.passTypeId || !DEVICE_RE.test(deviceLibraryId)) return null;
+  const after = since && /^\d{1,15}$/.test(since) ? new Date(Number(since)) : null;
+  return withoutTenant(async () => {
+    const R = schema.loyaltyWalletRegistrations,
+      lc = schema.loyaltyCards;
+    const rows = await dbx
+      .select({ id: lc.id, updatedAt: lc.passUpdatedAt })
+      .from(R)
+      .innerJoin(lc, eq(lc.id, R.cardId))
+      .where(
+        and(
+          eq(R.deviceLibraryId, deviceLibraryId),
+          after ? sql`date_trunc('milliseconds', ${lc.passUpdatedAt}) > ${after}` : undefined,
+        ),
+      );
+    if (!rows.length) return null;
+    const last = Math.max(...rows.map((r) => r.updatedAt.getTime()));
+    return { serialNumbers: rows.map((r) => r.id), lastUpdated: String(last) };
+  });
+}
+
+/** Carte à jour demandée par le téléphone (numéro de série + jeton). null = 401. */
+export async function walletPassBySerial(
+  passTypeId: string,
+  serial: string,
+  authorization: string | null,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ card: PublicCard; updates: PassUpdates; updatedAt: Date } | null> {
+  const c = await withoutTenant(() => walletCardFor(passTypeId, serial, authorization, dbx));
+  if (!c) return null;
+  const card = await publicCard(c.code, today, dbx);
+  const updates = await appleWalletUpdates(c.code, dbx);
+  return card && updates ? { card, updates, updatedAt: c.updatedAt } : null;
+}
+
+/**
+ * Carte changée (tampon, récompense) : date de changement avancée, puis chaque téléphone inscrit est prévenu par APNs ;
+ * les jetons refusés par Apple sont oubliés. Jamais bloquant pour le tampon.
+ */
+export async function refreshApple(cardId: string, dbx: DB = defaultDb, push = pushPassUpdates) {
+  try {
+    await withoutTenant(async () => {
+      const lc = schema.loyaltyCards,
+        R = schema.loyaltyWalletRegistrations;
+      await dbx.update(lc).set({ passUpdatedAt: new Date() }).where(eq(lc.id, cardId));
+      const cfg = appleWalletConfig();
+      if (!cfg) return;
+      const regs = await dbx.select({ id: R.id, token: R.pushToken }).from(R).where(eq(R.cardId, cardId));
+      if (!regs.length) return;
+      const res = await push(
+        regs.map((r) => r.token),
+        cfg,
+      );
+      const dead = regs.filter((r) => res.some((x) => x.token === r.token && tokenIsDead(x))).map((r) => r.id);
+      if (dead.length) await dbx.delete(R).where(inArray(R.id, dead));
+    });
+  } catch (e) {
+    console.error("[apple wallet]", e);
+  }
 }
 
 /* ───────────── Statistiques (KPI) ───────────── */

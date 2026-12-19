@@ -16,7 +16,8 @@ export default async function ClockLayout({ children }: { children: ReactNode })
     ...(can("clock.view")
       ? [
           { href: "/pointeuse", label: "Aujourd'hui", exact: true },
-          { href: "/pointeuse/semaine", label: "Semaine" },
+          // Heures de l'équipe : responsables seulement (AP-08), pas l'accès « Pointeuse » seul.
+          ...(can("team.view") ? [{ href: "/pointeuse/semaine", label: "Semaine" }] : []),
         ]
       : []),
     ...(can("clock.kiosk") ? [{ href: "/pointeuse/borne", label: "Borne" }] : []),

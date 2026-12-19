@@ -25,6 +25,7 @@ import {
   emargementStatus,
   initials,
   kioskStatus,
+  missedShift,
   matchesPlan,
   offPlan,
   realDuration,
@@ -54,6 +55,8 @@ export type KioskCard = {
   planned: { start: string; end: string; breakMinutes: number }[];
   clocked: { in: string | null; out: string | null; breakMinutes: number | null };
   status: KioskStatus;
+  /** Début d'un shift du jour déjà fini sans aucun pointage (AP-12), sinon null. */
+  missed: string | null;
   next: ClockKind[];
   mealTaken: boolean | null;
 };
@@ -138,6 +141,11 @@ export async function kioskBoard(
         breakMinutes: closed.length ? closed.reduce((t, s) => t + s.breakMinutes, 0) : null,
       },
       status: kioskStatus({
+        shifts: mine.map(toPlanned),
+        last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
+        now,
+      }),
+      missed: missedShift({
         shifts: mine.map(toPlanned),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,

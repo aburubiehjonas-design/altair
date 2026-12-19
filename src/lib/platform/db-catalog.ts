@@ -53,7 +53,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Achats et stocks",
     hint: "Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques",
     match: [
-      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|recipe|set_menus|invoice_label)/,
+      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|express_count|recipe|set_menus|invoice_label)/,
     ],
   },
   {
@@ -190,12 +190,40 @@ export const NOT_EUROS = [
 export const NO_DATE_OK = ["booking_button_clicks", "review_qr_scans"];
 export const MONEY_COLUMN = "(amount|price|cost|total|_ht$|_ttc$|salary|fee|budget)";
 
+/**
+ * Textes dont la valeur peut s'afficher dans l'aperçu (audit admin AA-01, v0.580) : liste BLANCHE. Un texte libre (avis,
+ * e-mail, note, libellé bancaire, résumé d'entretien…) peut contenir une donnée personnelle quel que soit son nom : il
+ * n'apparaît que « rempli / vide ». Seules les valeurs codées (statut, type, unité…) et le nom d'une chose sont lus.
+ */
+const SAFE_TEXT =
+  /^(status|state|kind|type|source|mode|code|unit|currency|channel|role|action|origin|format|level|category|frequency|scope|locale|timezone|period|direction|priority|severity|tone|pack|module|step|stage|outcome|result|transport|provider|platform|rule_action|reply_origin|entity_type|domain|weekday|weekdays|variant|vat_rate|country)$|_(status|state|kind|type|source|mode|code|unit|currency|channel|role|origin|format|level|category|frequency|scope|period|direction|priority|severity|module|stage|outcome|provider|platform)$/;
+/** Types affichés tels quels dans l'aperçu (jamais un texte libre). */
+const SHOWN_TYPES = new Set([
+  ...PLAIN_TYPES,
+  "date",
+  "real",
+  "double precision",
+  "timestamp without time zone",
+  "time without time zone",
+]);
+
+/** Vrai si l'aperçu peut montrer la valeur de cette colonne ; sinon seulement « rempli / vide ». */
+export function previewShowsValue(table: string, column: string, dataType?: string): boolean {
+  if (classifyColumn(table, column, dataType) !== "normal") return false;
+  const c = column.toLowerCase();
+  if (dataType && SHOWN_TYPES.has(dataType)) return true;
+  if (c === "name" && NAME_IS_THING.test(table)) return true;
+  if (dataType && !["text", "character varying", "character", "USER-DEFINED"].includes(dataType)) return false;
+  return SAFE_TEXT.test(c);
+}
+
 /** Valeur d'une cellule de l'aperçu, prête à afficher (jamais plus de 80 caractères). */
 export function previewCell(table: string, column: string, value: unknown, dataType?: string): string {
   const cls = classifyColumn(table, column, dataType);
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined || value === false) return "—";
   if (cls === "secret") return "[secret]";
   if (cls === "personnel") return "••••";
+  if (!previewShowsValue(table, column, dataType)) return "[texte]";
   if (value instanceof Date) return value.toISOString().slice(0, 16).replace("T", " ");
   if (Buffer.isBuffer(value)) return `[binaire ${value.length} o]`;
   const s = typeof value === "object" ? JSON.stringify(value) : String(value);

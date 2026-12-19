@@ -1,0 +1,86 @@
+/**
+ * Balance comptable Pennylane (GET /trial_balance, lecture seule) et chiffre d'affaires du comptable mois par mois.
+ * Vraies données (18/12/2026) : sans fichier de caisse, le chiffre d'affaires vient des comptes 70 saisis par le comptable.
+ */
+import { MAX_PAGES, PAGE_SIZE, PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
+import { computeSig, parseTrialBalanceLine, type Period, type TrialBalanceLine } from "@/lib/finance";
+
+/** Toutes les pages de la balance d'une période (pagination par curseur, seule documentée par Pennylane, lue le 15/12/2026). */
+export async function readTrialBalance(
+  token: string,
+  period: Period,
+  fetcher?: Fetcher,
+): Promise<{ lines: TrialBalanceLine[]; truncated: boolean }> {
+  const lines: TrialBalanceLine[] = [];
+  let cursor: string | null = null;
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const body = (await pennylaneGet(
+      token,
+      "/trial_balance",
+      {
+        period_start: period.from,
+        period_end: period.to,
+        limit: String(PAGE_SIZE),
+        ...(cursor ? { cursor } : {}),
+      },
+      fetcher,
+    )) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
+    if (!Array.isArray(body?.items)) throw new PennylaneError("Format de balance inattendu (champ « items » absent).");
+    for (const o of body.items) {
+      const l = o && typeof o === "object" ? parseTrialBalanceLine(o as Record<string, unknown>) : null;
+      if (l) lines.push(l);
+    }
+    cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
+    if (!(body.has_more && cursor)) return { lines, truncated: false };
+  }
+  return { lines, truncated: true };
+}
+
+/** Mois (AAAA-MM) relus à chaque lecture : le comptable saisit souvent le mois précédent en retard. */
+export const BOOKS_RECENT_MONTHS = 3;
+/** Premier remplissage : 36 mois, pour comparer à N-1 et N-2. */
+export const BOOKS_FIRST_MONTHS = 36;
+
+const monthStart = (m: string) => `${m}-01`;
+function monthEnd(m: string): string {
+  const [y, mo] = m.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, mo, 0));
+  return d.toISOString().slice(0, 10);
+}
+/** Les `n` derniers mois jusqu'au mois de `today` inclus, du plus récent au plus ancien. */
+export function lastMonths(today: string, n: number): string[] {
+  let [y, m] = today.slice(0, 7).split("-").map(Number) as [number, number];
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    m--;
+    if (m === 0) {
+      m = 12;
+      y--;
+    }
+  }
+  return out;
+}
+
+/**
+ * Chiffre d'affaires HT du comptable (comptes 70 de la balance) pour chaque mois demandé. Un mois sans vente saisie vaut
+ * null (le comptable n'a pas encore passé le mois). S'arrête à la première erreur (jeton sans « Balance générale ») et la
+ * renvoie, avec ce qui a déjà été lu.
+ */
+export async function readBooksRevenue(
+  token: string,
+  months: readonly string[],
+  fetcher?: Fetcher,
+): Promise<{ months: Record<string, string | null>; error: string | null }> {
+  const out: Record<string, string | null> = {};
+  for (const m of months) {
+    try {
+      const { lines } = await readTrialBalance(token, { from: monthStart(m), to: monthEnd(m) }, fetcher);
+      const ca = computeSig(lines).chiffreAffaires;
+      out[m] = ca && !/^-?0(\.0+)?$/.test(ca) ? ca : null;
+    } catch (e) {
+      return { months: out, error: e instanceof Error ? e.message : "Erreur de lecture de la balance." };
+    }
+  }
+  return { months: out, error: null };
+}

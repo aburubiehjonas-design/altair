@@ -6,7 +6,7 @@ import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 
 const POINTS = [
   "Votre SIRET suffit : la fiche de la société se remplit seule",
-  "HACCP, RH & Planning, Achats, Marketing : vous choisissez vos modules",
+  "HACCP, RH & Planning, Achats, Marketing, Finance : vous choisissez vos modules",
   "Chaque chiffre affiche sa source et sa fiabilité",
 ];
 

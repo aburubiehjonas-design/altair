@@ -3,6 +3,7 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
@@ -37,6 +38,9 @@ import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/finance/credit-requests";
 import { RowHistory } from "@/components/ui/row-history";
+import { orderMailStates } from "@/lib/services/purchasing/order-mail";
+import { ORDER_MAIL_LABELS, ORDER_MAIL_TONES, needsTransmission } from "@/lib/purchasing/order-mail-state";
+import { OrderMailNotice } from "@/components/purchasing/order-mail-notice";
 
 export const metadata: Metadata = { title: "Bon de commande" };
 const tomorrow = (iso: string) => {
@@ -56,7 +60,9 @@ export default async function OrderPage({
   const s = await requirePage("purchases.view");
   const { id } = await params;
   const { ok, mail: mailResult, haccp: haccpResult } = await searchParams;
-  const data = await getOrder(s.ctx, id);
+  const data = await unlessOtherEstablishment(getOrder(s.ctx, id));
+  if (data === OTHER)
+    return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
   // TVA par taux d'après le taux de chaque produit (v0.290) ; un produit sans taux rend la TVA incomplète.
@@ -124,6 +130,9 @@ export default async function OrderPage({
   const mailto = mail
     ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
     : null;
+  // Ce que le fournisseur a vraiment reçu (AC-01, AC-02) : « À transmettre » tant qu'aucun e-mail n'est parti.
+  const mailState = (await orderMailStates(s.ctx, [o])).get(id) ?? null;
+  const toTransmit = status === "sent" && needsTransmission(mailState);
   const requests = status === "received" ? await creditRequestsFor(s.ctx, { orderId: id }) : [];
   // Contrôle des quantités et des poids (FIN-PURCH-007) : commandé, reçu, facturé, écarts et tolérance.
   const control = status === "received" ? await receptionControl(s.ctx, id) : null;
@@ -151,18 +160,24 @@ export default async function OrderPage({
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               tone={
-                status === "received"
-                  ? "success"
-                  : status === "cancelled"
-                    ? "danger"
-                    : status === "draft" && o.approvalRequestedAt
-                      ? "warning"
-                      : status === "confirmed"
-                        ? "info"
-                        : "neutral"
+                toTransmit && mailState
+                  ? ORDER_MAIL_TONES[mailState.kind]
+                  : status === "received"
+                    ? "success"
+                    : status === "cancelled"
+                      ? "danger"
+                      : status === "draft" && o.approvalRequestedAt
+                        ? "warning"
+                        : status === "confirmed"
+                          ? "info"
+                          : "neutral"
               }
             >
-              {status === "draft" && o.approvalRequestedAt ? "À valider" : ORDER_STATUS_LABELS[status]}
+              {status === "draft" && o.approvalRequestedAt
+                ? "À valider"
+                : toTransmit && mailState
+                  ? ORDER_MAIL_LABELS[mailState.kind]
+                  : ORDER_STATUS_LABELS[status]}
             </Badge>
             {status !== "draft" && o.number && (
               <OrderPdfButton
@@ -179,7 +194,8 @@ export default async function OrderPage({
                 <Mail className="h-4 w-4" /> E-mail au fournisseur
               </a>
             )}
-            <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+            {/* Téléphone : le fil d'Ariane fait déjà le retour (AC-15), un seul « ‹ Commandes ». */}
+            <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Commandes
             </Link>
           </div>
@@ -223,31 +239,38 @@ export default async function OrderPage({
         status !== "draft" &&
         (mailResult === "ok" && o.emailedTo ? (
           <div className="mb-4" data-order-emailed>
-            <Alert tone="success" title={`Commande ${o.number} envoyée à ${o.emailedTo}.`}>
+            <Alert tone="success" title={`Commande ${o.number} validée, e-mail en route vers ${o.emailedTo}.`}>
               Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.
             </Alert>
           </div>
-        ) : (
+        ) : mailResult ? (
           <div className="mb-4">
-            <Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>
+            <Alert tone="warning" title={`Commande ${o.number} validée, mais pas envoyée.`}>
               {mailResult === "sans_boite"
-                ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). "
-                : mailResult === "sans_adresse" || mailResult === "adresse_invalide"
-                  ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. "
-                  : mailResult
-                    ? "L'e-mail n'a pas pu être préparé. "
-                    : ""}
-              Transmettez-la au fournisseur : e-mail prérempli ou bon de commande à télécharger. Elle attend sa
-              livraison dans Réceptions.
+                ? "Aucune boîte d'envoi n'est reliée (Réglages › E-mails)."
+                : mailResult === "limite_envoi"
+                  ? "Limite d'envoi d'e-mails du jour atteinte."
+                  : mailResult === "sans_adresse" || mailResult === "adresse_invalide"
+                    ? "L'adresse du fournisseur manque ou est invalide sur sa fiche."
+                    : "L'e-mail n'a pas pu être préparé."}
             </Alert>
           </div>
+        ) : (
+          // Envoi sans e-mail demandé : validée ; l'encadré « À transmettre » dessous dit quoi faire.
+          <div className="mb-4">
+            <Alert tone="success" title={`Commande ${o.number} validée.`} />
+          </div>
         ))}
-      {o.emailedTo && o.emailedAt && ok !== "envoyee" && (
-        <p className="mb-4 text-xs text-muted" data-order-emailed>
-          Envoyée par e-mail à {o.emailedTo} le{" "}
-          {o.emailedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.
-        </p>
-      )}
+      {mailState &&
+        (status === "sent" || status === "confirmed") &&
+        !(ok === "envoyee" && mailState.kind === "parti") && (
+          <OrderMailNotice
+            state={mailState}
+            phone={supplier.phone?.trim() || null}
+            mailto={mailto}
+            canManage={canManage}
+          />
+        )}
       {haccpResult === "erreur" && (
         <div className="mb-4">
           <Alert tone="warning" title="Températures non versées au registre HACCP">
@@ -339,6 +362,7 @@ export default async function OrderPage({
           </CardTitle>
           <OrderEditor
             orderId={id}
+            today={todayParis()}
             catalog={catalog}
             others={others}
             supplier={{
@@ -600,11 +624,13 @@ export default async function OrderPage({
                 <CardTitle>Suivi</CardTitle>
                 <p className="text-sm text-muted">
                   Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}
-                  {o.emailedTo
-                    ? ` · bon PDF envoyé à ${o.emailedTo}`
-                    : boxes.length
-                      ? ""
-                      : " · aucun e-mail de commande sur la fiche fournisseur"}
+                  {mailState?.kind === "parti"
+                    ? ` · bon PDF parti chez ${mailState.to}`
+                    : mailState?.kind === "en_cours"
+                      ? ` · e-mail en cours d'envoi à ${mailState.to}`
+                      : boxes.length
+                        ? ""
+                        : " · aucun e-mail de commande sur la fiche fournisseur"}
                   .
                 </p>
                 {status === "sent" && (

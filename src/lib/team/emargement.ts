@@ -103,6 +103,24 @@ export function kioskStatus(input: {
   return "a_venir";
 }
 
+/**
+ * Shift déjà terminé sans aucun pointage ce jour-là (AP-12, audit applis v0.571) : la borne le signale même si un autre
+ * shift est encore à venir (avant : « Tout le monde attendu est arrivé » alors que le service du midi était manqué).
+ * Renvoie l'heure de début du premier shift manqué, ou null.
+ */
+export function missedShift(input: {
+  shifts: PlannedShift[];
+  last: { kind: ClockKind; at: Date } | null;
+  now: Date;
+}): string | null {
+  if (input.last) return null;
+  const nowMin = instantMinutes(input.now);
+  const gone = input.shifts
+    .filter((s) => shiftRange(s).end <= nowMin)
+    .sort((a, b) => shiftRange(a).start - shiftRange(b).start);
+  return gone[0]?.startTime.slice(0, 5) ?? null;
+}
+
 /** Heures réelles proposées pour un shift d'après ses périodes pointées (null si rien de pointé ou période en cours). */
 export type RealHours = { start: string; end: string; breakMinutes: number; breakClocked: boolean };
 export function suggestReal(shift: PlannedShift, sessions: ClockSession[]): RealHours | null {

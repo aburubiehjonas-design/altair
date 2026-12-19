@@ -150,7 +150,7 @@ export default async function LotSearchPage({
           )}
           {r.lots.length > 0 && (
             <Card>
-              <CardTitle hint="Stocks › Dates limites">{pluriel(r.lots.length, "lot")} en stock</CardTitle>
+              <CardTitle hint="Inventaire › Dates limites">{pluriel(r.lots.length, "lot")} en stock</CardTitle>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead>

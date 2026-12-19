@@ -1,6 +1,7 @@
 {
   "host": "https://altair.paris",
   "legacyHosts": ["altair.klencio.fr"],
+  "minAppVersion": null,
   "apps": [
     {
       "code": "haccp",
@@ -24,6 +25,7 @@
       "color": "#6438b5",
       "soft": "#ece5f8",
       "camera": "Ajouter un document (arrêt maladie, pièce d'identité) en le prenant en photo.",
+      "location": "Vérifier que vous êtes bien au restaurant au moment de pointer avec votre téléphone. La position n'est ni gardée ni suivie.",
       "summary": "Planning de l'équipe, salariés, absences et documents ; chaque salarié voit son propre planning."
     },
     {
@@ -45,12 +47,13 @@
         "/groupes",
         "/clients",
         "/whatsapp",
-        "/connect/google_account"
+        "/connect/google_account",
+        "/carte"
       ],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
       "camera": "Prendre en photo un plat ou la salle pour un post ou une actualité Google.",
-      "summary": "Menus et affiches rangés, avis et fiche Google, réseaux sociaux."
+      "summary": "Avis et fiche Google, réseaux sociaux, newsletter, fidélité et fichiers."
     },
     {
       "code": "pointeuse",
@@ -62,6 +65,7 @@
       "color": "#0b6b63",
       "soft": "#dcf1ec",
       "camera": "La photo prise au moment du pointage prouve la présence du salarié.",
+      "location": "Vérifier que vous êtes bien au restaurant au moment de pointer avec votre téléphone. La position n'est ni gardée ni suivie.",
       "summary": "Pointage avec photo et signature, émargement et présences du jour."
     },
     {

@@ -80,11 +80,6 @@ export async function bestTimesUnchecked(
   });
 }
 
-/** Heure de publication automatique d'un jour : meilleur horaire calculé (réglage « horaires automatiques ») ou heure fixe. */
-export function slotTime(best: readonly BestTime[] | null, day: string, fixed: string): string {
-  return best?.[weekdayOf(day)]?.time ?? fixed;
-}
-
 export interface ContentIdea {
   key: string;
   kind: "plat" | "nouveau" | "moment" | "avis" | "photos" | "rythme";
