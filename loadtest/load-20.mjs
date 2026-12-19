@@ -160,7 +160,7 @@ async function chefAchats(r) {
       );
     await hit(
       "chef › suivi",
-      pick(["/achats/commandes", "/achats/receptions", "/achats/accueil", "/achats/commandes/du-jour"]),
+      pick(["/achats/commandes", "/achats/receptions", "/achats/accueil", "/achats/commandes/recurrentes"]),
       r.chefToken,
     );
     await think(20);
@@ -169,7 +169,7 @@ async function chefAchats(r) {
 // Directeur : accueil, finance, achats, RH, HACCP.
 const DIR_PAGES = [
   "/",
-  "/finance",
+  "/finance/charges-fixes",
   "/finance/mon-argent",
   "/finance/benefice",
   "/finance/factures",
@@ -182,7 +182,7 @@ const DIR_PAGES = [
   "/haccp/suivi",
   "/haccp/historique",
   "/equipe",
-  "/stocks",
+  "/stocks/inventaires",
 ].filter((p) => !(process.env.NOFIN && p.startsWith("/finance")));
 async function director(r) {
   await stagger(10);
