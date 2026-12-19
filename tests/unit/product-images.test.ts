@@ -42,6 +42,8 @@ describe("image automatique des produits", () => {
     ["Gousse d'ail", "garlic"],
     ["Essuie-tout", "roll-of-paper"],
     ["Glaçons", "ice"],
+    ["Cuillère à café inox", "fork-and-knife-with-plate"],
+    ["Café en grains", "hot-beverage"],
   ])("%s → %s", (name, icon) => {
     expect(productIcon(name)).toBe(icon);
   });
