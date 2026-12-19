@@ -52,7 +52,9 @@ export const TABLET_HOME: Record<TabletMode, string> = {
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = {
   pointeuse: [],
   haccp: ["/haccp"],
-  achats: ["/achats", "/fournisseurs", "/stocks", "/menus", "/produits/photo", "/media"],
+  // « /produits/phototheque » (v0.619, bug porteur 19/12) : sans lui, le téléphone appairé recevait un refus pour chaque photo de la
+  // photothèque ALTAIR et n'affichait que l'illustration de secours.
+  achats: ["/achats", "/fournisseurs", "/stocks", "/menus", "/produits/photo", "/produits/phototheque", "/media"],
 };
 /** Gestion des appareils : jamais depuis un appareil appairé, même dans son module (v0.213). */
 const TABLET_DENIED_PATHS: readonly string[] = [

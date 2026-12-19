@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.619.0",
+    date: "2026-12-19",
+    title: "Commander : les vraies photos sur téléphone",
+    highlights: [
+      {
+        text: "Dans l'application COMMANDE et sur le téléphone ou la tablette Achats du restaurant, les produits affichent enfin leur vraie photo au lieu d'un dessin.",
+        href: "/achats/catalogue",
+      },
+    ],
+    fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+  },
+  {
     version: "0.618.0",
     date: "2026-12-19",
     title: "Sécurité : assistance tracée",
