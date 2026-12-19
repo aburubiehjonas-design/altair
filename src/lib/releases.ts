@@ -17,6 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.618.0",
+    date: "2026-12-19",
+    title: "Sécurité : assistance tracée",
+    highlights: [
+      {
+        text: "Quand l'équipe ALTAIR ouvre votre compte pour vous aider, le motif est toujours écrit dans votre journal.",
+        href: "/administration/journal",
+      },
+      { text: "La page Sous-traitance liste tous les prestataires techniques d'ALTAIR.", href: "/sous-traitance" },
+    ],
+  },
+  {
+    version: "0.617.0",
+    date: "2026-12-19",
+    title: "Sécurité : journal et applications",
+    highlights: [
+      { text: "Le journal des actions de votre restaurant est encore mieux séparé de celui des autres restaurants." },
+      {
+        text: "Dans les applications ALTAIR, il faut se reconnecter au plus tard 90 jours après la dernière connexion.",
+      },
+    ],
+  },
+  {
     version: "0.615.0",
     date: "2026-12-19",
     title: "HACCP : finitions",

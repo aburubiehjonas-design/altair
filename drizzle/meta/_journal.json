@@ -1870,6 +1870,13 @@
       "when": 1797684132987,
       "tag": "0268_haccp_huiles_hors_ligne",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1797684192987,
+      "tag": "0269_cyber_journal_cloisonne",
+      "breakpoints": true
     }
   ]
 }

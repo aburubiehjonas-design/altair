@@ -45,7 +45,8 @@ export async function switchOrganizationAction(form: FormData) {
     if (!s) redirect("/login");
     const orgId = String(form.get("organizationId") ?? "");
     const back = switchBack(form.get("back"));
-    const meta = await requestMeta();
+    // Motif d'assistance toujours écrit au journal du client (audit cyber CY-09) : ici, le sélecteur de restaurants.
+    const meta = { ...(await requestMeta()), reason: "Ouvert depuis le sélecteur de restaurants" };
     // Assistance en cours : l'administrateur qui l'a ouverte, s'il est toujours super-administrateur.
     // Super-administrateur : relu en base.
     const adminId = s.assistance
