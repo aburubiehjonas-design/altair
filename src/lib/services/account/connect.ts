@@ -78,17 +78,17 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
     {
       from: "E-mail du compte Google",
       to: "Compte relié (affiché, jamais modifié)",
-      note: "Connexion en un clic (OAuth 2.0) : aucun mot de passe saisi dans ALTAIR.",
+      note: "Connexion en un clic chez Google : aucun mot de passe saisi dans ALTAIR.",
     },
     {
-      from: "Droit « business.manage »",
+      from: "Autorisation « gérer vos fiches d'établissement »",
       to: "Fiche d'établissement Google",
-      note: "Lecture des avis et de la fiche dès que Google aura accordé l'accès aux API.",
+      note: "Lecture des avis et de la fiche (accès accordé par Google le 10/12/2026).",
     },
     {
-      from: "Avis Google (accounts.locations.reviews)",
-      to: "Réputation › avis (source Google)",
-      note: "Réponse publiée sur Google seulement si la publication automatique a été activée pour la note (Réputation › Règles de réponse).",
+      from: "Avis Google",
+      to: "Marketing › Google › Avis",
+      note: "Réponse publiée sur Google seulement si la publication automatique est activée pour la note (Réglages › Réponses aux avis).",
     },
   ],
   [AI_PROVIDER]: [

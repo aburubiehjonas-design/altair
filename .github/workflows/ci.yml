@@ -190,6 +190,17 @@ jobs:
         env:
           ALTAIR_APP_DB_USER: altair_app
           ALTAIR_APP_DB_PASSWORD: ci_only_app_password_0123456789
+      # Les données de démo sont datées du jour de Paris. Un parcours qui franchit minuit (Paris) cherche « aujourd'hui »
+      # un autre jour que celui des données (e2e 07 et 09 rouges le 18/12 à 23 h 58) : de 23 h 20 à minuit, on attend
+      # minuit passé avant de créer les données (40 minutes au plus).
+      - name: Pas de parcours à cheval sur minuit (heure de Paris)
+        run: |
+          now=$(TZ=Europe/Paris date +%H%M)
+          if [ "$now" -ge 2320 ]; then
+            wait=$(( $(TZ=Europe/Paris date -d 'tomorrow 00:00:30' +%s) - $(date +%s) ))
+            echo "Il est ${now:0:2} h ${now:2:2} à Paris : attente de ${wait} s pour passer minuit."
+            sleep "$wait"
+          fi
       - run: pnpm db:seed-demo
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -83,7 +83,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     key: "clients",
     label: "Clients inactifs",
     where: "Clientèle",
-    start: "Dernière visite, réservation ou modification",
+    start: "Dernière visite, réservation, tampon de fidélité ou modification",
     months: 36,
     action: "anonymiser",
     effect:

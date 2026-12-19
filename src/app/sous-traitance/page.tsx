@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST } from "@/lib/site/legal";
 
-export const metadata: Metadata = { title: "Contrat de sous-traitance des données" };
+export const metadata: Metadata = {
+  title: "Contrat de sous-traitance des données",
+  description:
+    "Contrat de sous-traitance des données personnelles entre le restaurant et l'éditeur d'ALTAIR (article 28 du RGPD).",
+  alternates: { canonical: "/sous-traitance" },
+};
 
 /** Contrat de sous-traitance (RGPD art. 28.3) accepté à l'inscription (v0.412, audit REG-002). */
 export default function SousTraitancePage() {

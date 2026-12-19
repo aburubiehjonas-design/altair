@@ -47,8 +47,9 @@ export default async function SiteHome() {
             <span className="st-grad">0&nbsp;€. À vie.</span>
           </h1>
           <p className="st-lead mx-auto mt-7 max-w-2xl">
-            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats et la communication
-            de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour toujours.
+            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, la communication et
+            les finances de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour
+            toujours.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">

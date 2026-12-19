@@ -166,14 +166,6 @@ export default async function GooglePostSettingsPage({
             </CardTitle>
             <div className="grid gap-2 lg:grid-cols-2">
               <label className={check}>
-                <input type="checkbox" name="srcMenu" defaultChecked={st.srcMenu} className="h-5 w-5" /> Menu du jour
-                (Studio)
-              </label>
-              <label className={check}>
-                <input type="checkbox" name="srcEvents" defaultChecked={st.srcEvents} className="h-5 w-5" /> Événements
-                (Studio)
-              </label>
-              <label className={check}>
                 <input type="checkbox" name="srcHours" defaultChecked={st.srcHours} className="h-5 w-5" /> Fermetures et
                 horaires modifiés (Réservations)
               </label>

@@ -2,13 +2,13 @@
  * Contenu du site public (v0.310) : univers des modules, métiers, questions fréquentes, sécurité.
  *
  * RÈGLE : seul ce qui est EN SERVICE pour les membres est décrit comme disponible (packs HACCP, RH & Planning, Achats,
- * Marketing et l'administration multi-établissements, cf. src/lib/modules/packs.ts). Les modules masqués par le porteur
+ * Marketing, Finance et l'administration multi-établissements, cf. src/lib/modules/packs.ts). Les modules masqués par le porteur
  * figurent dans `COMING_SOON` avec la mention « Bientôt » (décision du 10/12/2026) et ne sont jamais comptés dans une
  * économie. Aucun témoignage, aucune statistique d'usage, aucun nom de client.
  */
 import { storesSentence } from "@/lib/site/stores";
 
-export type ModuleSlug = "haccp" | "rh-planning" | "achats" | "marketing" | "multi-etablissements";
+export type ModuleSlug = "haccp" | "rh-planning" | "achats" | "marketing" | "finance" | "multi-etablissements";
 
 export interface Shot {
   src: string;
@@ -20,7 +20,7 @@ export interface SiteModule {
   /** Jeton de couleur de la catégorie (globals.css, --mod-*). */
   color: string;
   soft: string;
-  icon: "ShieldCheck" | "CalendarRange" | "PackageSearch" | "Megaphone" | "Building2";
+  icon: "ShieldCheck" | "CalendarRange" | "PackageSearch" | "Megaphone" | "Wallet" | "Building2";
   tagline: string;
   /** Balise <title> de la page du module (référencement, v0.341) : le besoin cherché sur Google en tête. */
   seoTitle: string;
@@ -308,10 +308,12 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-marketing-soft)",
     icon: "Megaphone",
     tagline: "Faites-vous voir. Faites-vous choisir.",
-    seoTitle: "Avis Google, fiche Google et fichiers du restaurant, sans agence et gratuits",
-    title: "Vos avis, votre fiche Google et vos fichiers, sans agence.",
+    seoTitle: "Avis Google, réseaux sociaux, newsletter et fidélité du restaurant, gratuits",
+    title: "Vos avis, votre fiche Google et vos clients, sans agence.",
+    // Audit du site vitrine SV-05 (v0.585) : aligné sur le pack Marketing (src/lib/modules/packs.ts), newsletter v0.570 et
+    // cartes de fidélité v0.571 comprises. Ma carte, Affichage et le Calendrier ne reviennent pas (décision du 16/12/2026).
     intro:
-      "Vos avis se suivent et se répondent au même endroit, votre fiche et vos actualités Google se gèrent depuis ALTAIR, et vos menus et affiches finis restent rangés, prêts à réimprimer.",
+      "Vos avis Google se suivent et se répondent au même endroit, votre fiche et vos actualités Google se gèrent depuis ALTAIR, vos clients reçoivent votre newsletter et leur carte de fidélité, et vos menus et affiches finis restent rangés.",
     shots: {
       desktop: shot("reputation", "d", "Réputation : note moyenne, avis à traiter et répartition"),
       tablet: shot("reputation", "t", "Avis clients dans ALTAIR sur tablette"),
@@ -321,34 +323,94 @@ export const MODULES: SiteModule[] = [
     problems: [
       "Des avis Google laissés sans réponse.",
       "Une fiche Google pas à jour.",
-      "Le menu de l'an dernier introuvable au moment de le réimprimer.",
+      "Des clients fidèles qu'on ne recontacte jamais.",
     ],
     features: [
+      {
+        title: "Avis Google",
+        text: "Note moyenne, avis à traiter et réponses préparées, publiées automatiquement si vous l'activez, note par note.",
+      },
+      {
+        title: "Fiche, actualités et réservations Google",
+        text: "Une fois votre compte Google relié : votre fiche, vos actualités, et les réservations faites depuis le bouton Réserver de Google.",
+      },
+      {
+        title: "Instagram et Facebook",
+        text: "Une fois votre page reliée : vos publications et leurs statistiques depuis ALTAIR.",
+      },
+      {
+        title: "Clients et newsletter",
+        text: "Le fichier de vos clients, avec leur accord, et votre newsletter. Ouvertures et clics mesurés seulement pour ceux qui l'ont accepté.",
+      },
+      {
+        title: "Carte de fidélité",
+        text: "Une carte à tampons, que vos clients ajoutent dans Apple Wallet ou Google Wallet.",
+      },
       {
         title: "Mes fichiers",
         text: "Vos menus, affiches et visuels d'événement finis, déposés en PDF ou en image, rangés et prêts à réimprimer.",
       },
+    ],
+    useCases: [
+      { who: "Chaque lundi", text: "Le manager répond aux avis de la semaine depuis un seul écran." },
       {
-        title: "Avis clients",
-        text: "Note moyenne, avis à traiter, thèmes dont parlent vos clients et réponses préparées.",
+        who: "Avant un événement",
+        text: "La directrice envoie la newsletter du brunch et retrouve l'affiche de l'an dernier pour la réimprimer.",
+      },
+    ],
+    benefits: ["Aucun avis oublié", "Une fiche Google à jour", "Des clients qui reviennent"],
+  },
+  {
+    // Audit du site vitrine SV-01 (v0.585) : le pack Finance est ouvert aux membres (src/lib/modules/packs.ts) ; chaque
+    // phrase ci-dessous décrit un écran vérifié dans l'application (Mon argent, Bénéfice, Factures, À payer, Trésorerie,
+    // Charges fixes). Pennylane reste la comptabilité officielle ; ALTAIR ne paie rien et ne remplace pas l'expert-comptable.
+    slug: "finance",
+    name: "Finance",
+    color: "var(--mod-finance)",
+    soft: "var(--mod-finance-soft)",
+    icon: "Wallet",
+    tagline: "Votre argent, en clair. Avec Pennylane.",
+    seoTitle: "Bénéfice, factures et trésorerie du restaurant avec Pennylane, gratuit",
+    title: "Ce que vous gagnez, ce que vous devez, en un coup d'œil.",
+    intro:
+      "Reliez votre compte Pennylane : vos factures fournisseurs sont rapprochées de vos commandes, ce qu'il faut payer est rangé par échéance, et votre bénéfice avant et après impôt s'affiche en clair. Pennylane reste votre comptabilité officielle.",
+    shots: {
+      desktop: shot("finance", "d", "Mon argent dans ALTAIR : chiffre d'affaires, bénéfice avant et après impôt"),
+      tablet: shot("finance", "t", "Mon argent dans ALTAIR sur tablette"),
+      phone: shot("finance", "m", "Mon argent dans ALTAIR sur téléphone"),
+      extra: [shot("finance_benefice", "d", "Bénéfice avant et après impôt, comparé à l'an dernier")],
+    },
+    problems: [
+      "Le bénéfice du mois connu seulement au bilan.",
+      "Des factures payées sans les comparer à la commande.",
+      "Des échéances fournisseurs suivies de tête.",
+    ],
+    features: [
+      {
+        title: "Mon argent",
+        text: "Chiffre d'affaires, bénéfice avant et après impôt, masse salariale et coût d'achat, comparés à l'an dernier.",
       },
       {
-        title: "Fiche et actualités Google",
-        text: "Une fois votre compte Google relié : votre fiche, vos actualités et vos réponses depuis ALTAIR.",
+        title: "Factures reliées",
+        text: "Chaque facture Pennylane rapprochée de sa commande et de sa livraison : les écarts et l'argent à récupérer ressortent.",
       },
       {
-        title: "Référencement",
-        text: "La liste des sites où votre établissement doit figurer, à cocher au fur et à mesure.",
+        title: "À payer",
+        text: "Vos factures fournisseurs par échéance : en retard, cette semaine, bloquées. Le paiement se fait dans Pennylane.",
+      },
+      {
+        title: "Trésorerie et charges fixes",
+        text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque.",
       },
     ],
     useCases: [
+      { who: "Le lundi matin", text: "Le gérant regarde ce qu'il reste après impôt sur le mois en cours." },
       {
-        who: "Avant un événement",
-        text: "La directrice retrouve l'affiche du brunch de l'an dernier et la réimprime en un clic.",
+        who: "À réception d'une facture",
+        text: "La comptable voit tout de suite si elle correspond à la commande et à la livraison.",
       },
-      { who: "Chaque lundi", text: "Le manager répond aux avis de la semaine depuis un seul écran." },
     ],
-    benefits: ["Aucun avis oublié", "Une fiche Google à jour", "Des fichiers jamais perdus"],
+    benefits: ["Un bénéfice lisible chaque jour", "Aucune facture payée à l'aveugle", "Rien à ressaisir"],
   },
   {
     slug: "multi-etablissements",
@@ -428,13 +490,13 @@ export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slu
 
 /** Modules existants mais pas encore ouverts aux membres : toujours présentés avec « Bientôt ». */
 export const COMING_SOON: { name: string; text: string }[] = [
-  { name: "Pilotage", text: "Tableau de bord, alertes et rapports, avec la vue consolidée d'un groupe." },
+  { name: "Pilotage", text: "Tableau de bord, alertes et rapports programmés." },
   { name: "Réservations", text: "Agenda et plan de salle (la réservation en ligne est déjà dans Marketing)." },
   { name: "Service du jour", text: "Le déroulé du service, sans papier." },
   { name: "Maintenance", text: "Équipements, pannes et interventions." },
   { name: "Documents", text: "Le coffre des documents de l'entreprise." },
   { name: "Automatisations", text: "Les tâches répétitives lancées à votre place." },
-  { name: "Caisse et comptabilité", text: "Les liaisons avec votre caisse et votre logiciel comptable." },
+  { name: "Caisse", text: "La liaison avec votre caisse, pour un chiffre d'affaires lu tout seul." },
 ];
 
 /**
@@ -616,11 +678,11 @@ export const ROLES: SiteRole[] = [
     id: "daf",
     label: "Responsable financier",
     group: "Gestion",
-    headline: "Des données propres, en attendant le module Finance.",
+    headline: "Vos chiffres, rapprochés de Pennylane.",
     day: [
+      { module: "finance", text: "Le bénéfice avant et après impôt, établissement par établissement." },
+      { module: "finance", text: "Chaque facture rapprochée de sa commande, et les échéances à venir." },
       { module: "achats", text: "La valeur du stock à chaque inventaire." },
-      { module: "achats", text: "Le coût matière des fiches techniques, fondé sur vos prix d'achat." },
-      { module: "rh-planning", text: "Les heures planifiées et pointées, site par site." },
     ],
   },
   {
@@ -630,7 +692,7 @@ export const ROLES: SiteRole[] = [
     headline: "L'export du mois, sans ressaisie.",
     day: [
       { module: "rh-planning", text: "Un export mensuel des heures, absences et variables, prêt pour la paie." },
-      { module: "rh-planning", text: "Le registre unique du personnel, exportable." },
+      { module: "finance", text: "Les factures fournisseurs déjà rapprochées des commandes." },
       { module: "multi-etablissements", text: "Un accès limité à ce qui vous concerne." },
     ],
   },
@@ -692,7 +754,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "ALTAIR remplace-t-il ma caisse ou mon logiciel comptable ?",
-    a: "Non. Votre caisse reste votre caisse officielle et votre comptabilité reste chez votre expert-comptable. ALTAIR s'occupe de l'exploitation : hygiène, équipe, achats, communication.",
+    a: "Non. Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR s'occupe de l'exploitation (hygiène, équipe, achats, communication) et lit Pennylane pour vous montrer vos chiffres en clair.",
   },
   {
     q: "ALTAIR fait-il la paie ?",
@@ -704,7 +766,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Puis-je gérer plusieurs restaurants ?",
-    a: "Oui. Un même compte réunit plusieurs sociétés et établissements, avec des rôles par module et par établissement. La vue financière consolidée d'un groupe fait partie des modules « Bientôt ».",
+    a: "Oui. Un même compte réunit plusieurs sociétés et établissements, avec des rôles par module et par établissement. Le module Finance montre aussi le bénéfice de tout le groupe ou d'un seul établissement.",
   },
   {
     q: "Qui est derrière ALTAIR ?",
@@ -766,7 +828,7 @@ export const SECURITY: {
   {
     icon: "HardDrive",
     title: "Des sauvegardes quotidiennes",
-    text: "La base est sauvegardée chaque nuit, chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et quatorze jours sont conservés.",
+    text: "La base est sauvegardée chaque nuit et avant chaque mise à jour. Chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et celles des sept derniers jours sont conservées.",
   },
   {
     icon: "EyeOff",

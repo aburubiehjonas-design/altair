@@ -116,6 +116,11 @@ export default async function PreferencesPage() {
                       Activé le {frDateTime(d.createdAt)}
                       {d.lastSuccessAt ? ` · dernier envoi ${frDateTime(d.lastSuccessAt)}` : ""}
                     </span>
+                    {d.issue && (
+                      <span className="block text-xs font-semibold text-danger" data-push-issue>
+                        {d.issue}
+                      </span>
+                    )}
                   </span>
                   <ActionForm
                     action={removePushAction}

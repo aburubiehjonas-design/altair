@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -7,8 +6,9 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/co
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Sources des données" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Sources des données");
 export const dynamic = "force-dynamic";
 
 const CHANNEL: Record<string, string> = {

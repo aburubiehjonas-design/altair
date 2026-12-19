@@ -39,6 +39,12 @@ export async function GET(req: Request) {
     "Mesure des ouvertures",
     "Date de l'accord",
     "Origine de l'accord",
+    "Accord e-mail le",
+    "Origine accord e-mail",
+    "Accord SMS le",
+    "Origine accord SMS",
+    "Accord WhatsApp le",
+    "Origine accord WhatsApp",
     "Fiche créée le",
   ];
   const lines = rows.map((c) =>
@@ -63,6 +69,12 @@ export async function GET(req: Request) {
       c.consentEmailTracking ? "Oui" : "Non",
       stamp(c.consentAt),
       cell(consentSourceLabel(c.consentSource)),
+      stamp(c.consentEmailAt),
+      cell(consentSourceLabel(c.consentEmailSource)),
+      stamp(c.consentSmsAt),
+      cell(consentSourceLabel(c.consentSmsSource)),
+      stamp(c.consentWhatsappAt),
+      cell(consentSourceLabel(c.consentWhatsappSource)),
       stamp(c.createdAt),
     ].join(";"),
   );

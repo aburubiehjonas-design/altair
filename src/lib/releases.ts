@@ -33,6 +33,144 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.585.0",
+    date: "2026-12-18",
+    title: "Site ALTAIR : des textes exacts",
+    highlights: [
+      { text: "Le site présente maintenant le module Finance, avec Pennylane." },
+      {
+        text: "Les pages Marketing, Sécurité, Conditions d'utilisation et Confidentialité disent exactement ce que fait ALTAIR.",
+      },
+    ],
+  },
+  {
+    version: "0.584.0",
+    date: "2026-12-18",
+    title: "Fidélité complète",
+    highlights: [
+      {
+        text: "La carte de fidélité dans Apple Wallet se met à jour toute seule à chaque tampon.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "« Scanner une carte » : l'appareil photo de votre téléphone ou de votre tablette ouvre la carte du client, prête à tamponner.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "WhatsApp : la liste de vos clients d'accord et leurs contacts à importer, pour les joindre depuis WhatsApp Business.",
+        href: "/whatsapp",
+      },
+    ],
+  },
+  {
+    version: "0.583.0",
+    date: "2026-12-18",
+    title: "Marketing plus rapide",
+    highlights: [
+      {
+        text: "La page Avis s'ouvre vite même avec des centaines d'avis, et vos plus anciens avis restent accessibles page par page.",
+        href: "/reputation",
+      },
+      {
+        text: "Une newsletter n'empêche plus vos confirmations de réservation de partir : la limite de Gmail compte tous les e-mails de la journée.",
+        href: "/marketing",
+      },
+      {
+        text: "Avant d'ouvrir votre page de réservation, indiquez combien de couverts chaque service peut prendre : plus de surbooking par Google.",
+        href: "/reservations-google",
+      },
+      {
+        text: "Mes fichiers affiche des vignettes légères : la liste s'ouvre vite, même en 4G.",
+        href: "/mes-fichiers",
+      },
+    ],
+  },
+  {
+    version: "0.582.0",
+    date: "2026-12-18",
+    title: "Marketing : plus rien qui mène nulle part",
+    highlights: [
+      {
+        text: "Instagram et Facebook : le bloc « Automatique » est retiré. Vous publiez depuis « Programmer », où vous choisissez les réseaux et les hashtags (gardés pour la prochaine fois).",
+        href: "/instagram/programmer",
+      },
+      {
+        text: "Les chiffres de la page Avis disent d'où ils viennent : cliquez pour voir la source et la période.",
+        href: "/reputation",
+      },
+      {
+        text: "Réservations : toutes vos réservations à venir, avec un filtre « Venues de Google ». Le menu dit « Réservations » et « Clients », sans mots coupés.",
+        href: "/reservations-google",
+      },
+    ],
+  },
+  {
+    version: "0.581.0",
+    date: "2026-12-18",
+    title: "Fiches clients plus sûres",
+    highlights: [
+      {
+        text: "Quelqu'un qui réserve avec le téléphone d'un de vos clients n'écrit plus rien sur sa fiche : une fiche à part est créée.",
+        href: "/clients",
+      },
+      {
+        text: "La fiche client garde la date et l'origine de chaque accord (e-mail, SMS, WhatsApp).",
+        href: "/clients",
+      },
+      {
+        text: "Une carte de fidélité scannée deux fois d'affilée ne compte qu'un tampon, et vos habitués ne sont plus effacés au bout de 3 ans.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.580.0",
+    date: "2026-12-18",
+    title: "Administration ALTAIR plus discrète",
+    highlights: [
+      {
+        text: "L'équipe ALTAIR ne voit plus aucun texte de votre compte (avis, e-mails, notes) dans ses outils techniques, ni le nom de vos salariés : seulement des chiffres et des rôles.",
+      },
+    ],
+  },
+  {
+    version: "0.578.0",
+    date: "2026-12-18",
+    title: "DPAE : chaque société relie son espace urssaf.fr",
+    highlights: [
+      {
+        text: "Dans la fiche de l'établissement, onglet Employeur : saisissez une fois les identifiants de votre espace urssaf.fr, puis « Envoyer la DPAE » part en un clic depuis la fiche du salarié.",
+        href: "/equipe/employeur",
+      },
+      {
+        text: "Le mot de passe est gardé chiffré et n'est jamais réaffiché. Les envois commencent en essai : passez en « Réel » quand l'essai est concluant.",
+      },
+    ],
+  },
+  {
+    version: "0.577.0",
+    date: "2026-12-18",
+    title: "Achats : livraisons sur le téléphone et inventaire express",
+    highlights: [
+      {
+        text: "Le téléphone prévient le matin des livraisons attendues dans la journée, puis le lendemain si une livraison n'est pas arrivée (une seule fois par commande).",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Écart lu sur un bon de livraison, commande à valider, commande validée ou refusée : notification sur le téléphone, réglable dans « Achats ».",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Inventaire express de la semaine : les 20 produits qui pèsent le plus, comptés en 5 minutes, avec les écarts en euros. Il ne change pas le stock.",
+        href: "/stocks/inventaires/express",
+      },
+      {
+        text: "Mes notifications : chaque téléphone affiche si le dernier envoi a été refusé, pour savoir s'il reçoit vraiment.",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
     version: "0.576.0",
     date: "2026-12-18",
     title: "Sauvegardes plus rapides et plus légères",

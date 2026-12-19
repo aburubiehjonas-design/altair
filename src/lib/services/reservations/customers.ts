@@ -4,6 +4,7 @@
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
  * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
  */
+import { consentProof } from "@/lib/reservations/consent-proof";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -167,6 +168,8 @@ export async function listCustomers(
     page?: number;
     today: string;
     includeAnonymized?: boolean;
+    /** Export : toutes les fiches en une seule requête, sans pages (audit Marketing MK-11). */
+    all?: boolean;
   },
   dbx: DB = defaultDb,
 ) {
@@ -210,8 +213,8 @@ export async function listCustomers(
   const where = and(...conds);
   const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
   const [rows, totals] = await allFor(dbx, [
-    () =>
-      dbx
+    () => {
+      const q = dbx
         .select({
           c,
           bookings: st.bookings,
@@ -223,9 +226,9 @@ export async function listCustomers(
         .from(c)
         .leftJoin(st, eq(st.customerId, c.id))
         .where(where)
-        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id))
-        .limit(50)
-        .offset((page - 1) * 50),
+        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
+      return opts.all ? q : q.limit(50).offset((page - 1) * 50);
+    },
     () =>
       dbx
         .select({ total: sql<number>`count(*)::int` })
@@ -456,6 +459,7 @@ export async function setConsent(
         consentWhatsapp: whatsapp,
         consentEmailTracking: tracking,
         ...(trackingChanged ? { consentTrackingAt: now } : {}),
+        ...consentProof(before, { email: d.email, sms: d.sms, whatsapp }, now, d.source ?? "retrait", "retrait"),
         consentAt: now,
         consentSource: any ? d.source : "retrait",
         updatedAt: now,
@@ -507,6 +511,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
         consentSms: false,
         consentWhatsapp: false,
         consentEmailTracking: false,
+        ...consentProof(before, { email: false, sms: false, whatsapp: false }, now, "effacement"),
         consentAt: now,
         consentSource: "effacement",
         anonymizedAt: now,
@@ -543,12 +548,8 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
 export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const all: Awaited<ReturnType<typeof listCustomers>>["rows"] = [];
-  for (let page = 1; page <= 200; page++) {
-    const p = await listCustomers(ctx, { today, page }, dbx);
-    all.push(...p.rows);
-    if (page >= p.pages) break;
-  }
+  // Une seule requête, toutes les fiches (audit Marketing MK-11 : avant, 200 pages de 50 au plus, coupées sans prévenir).
+  const { rows: all } = await listCustomers(ctx, { today, all: true }, dbx);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -679,6 +680,12 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
         consentTrackingAt: consent.consentTrackingAt,
         consentAt: consent.consentAt,
         consentSource: consent.consentSource,
+        consentEmailAt: consent.consentEmailAt,
+        consentEmailSource: consent.consentEmailSource,
+        consentSmsAt: consent.consentSmsAt,
+        consentSmsSource: consent.consentSmsSource,
+        consentWhatsappAt: consent.consentWhatsappAt,
+        consentWhatsappSource: consent.consentWhatsappSource,
         updatedAt: now,
       })
       .where(eq(schema.customers.id, keepId));

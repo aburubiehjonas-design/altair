@@ -11,6 +11,7 @@ import { expireStaleDrafts } from "@/lib/services/steering/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations/reservations";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
+import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-comparison";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runPartnerBookingSyncs } from "@/lib/services/reservations/partner-bookings";
@@ -295,6 +296,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       },
     },
     // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.
+    // Lot 3 de l'audit Achats (A-19) : à partir de 7 h, livraisons attendues aujourd'hui puis en retard (une fois par commande).
+    {
+      name: "livraisons achats",
+      module: "achats",
+      run: async () => {
+        const d = await runDeliveryAlerts(now);
+        if (d.due || d.late) info(`livraisons achats : ${d.due} attendue(s), ${d.late} en retard`);
+      },
+    },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     {
       name: "commandes récurrentes",

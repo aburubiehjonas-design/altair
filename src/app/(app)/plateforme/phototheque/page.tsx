@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -7,8 +6,9 @@ import { Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { LibraryManager } from "./manager";
 import { LibraryUploader } from "./uploader";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Photothèque produits" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Photothèque produits");
 export const dynamic = "force-dynamic";
 
 /**

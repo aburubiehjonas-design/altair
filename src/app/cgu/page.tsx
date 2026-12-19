@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR } from "@/lib/site/legal";
 
-export const metadata: Metadata = { title: "Conditions générales d'utilisation" };
+export const metadata: Metadata = {
+  title: "Conditions générales d'utilisation",
+  description:
+    "Conditions d'utilisation d'ALTAIR, logiciel de restaurant gratuit : compte, données, disponibilité, responsabilité.",
+  alternates: { canonical: "/cgu" },
+};
 
-/** CGU (v0.412, audit REG-003 ; v0.602 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
@@ -39,10 +44,7 @@ export default function CguPage() {
       </section>
       <section>
         <h2>4. Prix</h2>
-        <p>
-          ALTAIR est gratuit. Aucun abonnement, aucune carte bancaire demandée. Si un jour une option payante apparaît,
-          elle sera facultative et annoncée au moins 30 jours avant ; ce qui est gratuit le reste.
-        </p>
+        <p>ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée.</p>
       </section>
       <section>
         <h2>5. Compte</h2>
