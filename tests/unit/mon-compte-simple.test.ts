@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODULE_SETTINGS } from "@/lib/shell/module-settings";
 
-/** Mon compte et Réglages des modules en une colonne (v0.634.2, demande de Jonas du 19/12/2026). */
+/** Mon compte et Réglages des modules en une colonne (v0.634.3, demande de Jonas du 19/12/2026). */
 describe("Mon compte et Modules, minimalistes", () => {
   const profil = readFileSync("src/app/(app)/profil/page.tsx", "utf8");
   const modules = readFileSync("src/app/(app)/administration/modules/page.tsx", "utf8");
