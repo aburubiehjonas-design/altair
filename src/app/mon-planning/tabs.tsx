@@ -37,12 +37,16 @@ export function MyAppTabs({
   variant,
   toSign,
   otherTools,
+  showPointer = true,
 }: {
   variant: "bar" | "rail";
   toSign: number;
   otherTools: string | null;
+  /** Audit RH v0.638 : faux quand ni le téléphone ni le QR code de la borne ne servent à pointer. */
+  showPointer?: boolean;
 }) {
   const path = usePathname();
+  const tabs = TABS.filter((t) => showPointer || t.href !== "/mon-planning/pointer");
   const badge = (t: (typeof TABS)[number], cls: string) =>
     t.href === "/mon-planning/documents" && toSign > 0 ? (
       <span
@@ -59,21 +63,22 @@ export function MyAppTabs({
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <ul className="mx-auto flex max-w-xl">
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const active = isActive(path, t);
             const I = t.icon;
             return (
-              <li key={t.href} className="flex-1">
+              <li key={t.href} className="min-w-0 flex-1">
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold",
+                    // Audit RH v0.638 : 6 libellés sur 390 px se touchaient (« AbsencesDocuments ») : une ligne, coupés si besoin.
+                    "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-xs font-semibold leading-tight",
                     active ? "text-accent" : "text-muted hover:text-fg",
                   )}
                 >
                   <I className="h-5 w-5" aria-hidden />
-                  {t.label}
+                  <span className="max-w-full truncate">{t.label}</span>
                   {badge(t, "absolute right-[calc(50%-1.4rem)] top-1.5")}
                 </Link>
               </li>
@@ -85,7 +90,7 @@ export function MyAppTabs({
   return (
     <nav aria-label="Mon espace">
       <ul className="space-y-1">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const active = isActive(path, t);
           const I = t.icon;
           return (

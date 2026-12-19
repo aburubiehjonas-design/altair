@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.637.0] — 19/12/2026 — RH lot 2 : conformité, prêt entre restaurants, vitesse (audit RH approfondi)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 2 choisi par Jonas)
+- **Temps partiel** (`checkEmployeeWeek`, `src/lib/team/planning.ts`) : heures complémentaires au-delà du dixième du contrat (orange, possible avec accord), au-delà du tiers (rouge), et rouge dès 35 h (L3123-9, L3123-20, L3123-28). Avant : 35 h planifiées pour un contrat de 24 h sans alerte.
+- **Titre de travail** : alerte rouge si un shift tombe après la fin de validité du titre en cours, ou si le titre est attendu mais pas reçu (L8251-1). Le message ne montre pas la date (donnée réservée, ADR-095).
+- **Amplitude** au-delà de 13 h dans la journée (orange), **demi-journée d'absence + shift** le même jour (orange), **réception 12 h** par jour (HCR).
+- **Prêt entre restaurants de la même société** (`loadEmployeeIn`, `getWeek().loanable`) : un salarié se planifie dans un autre établissement de la même société ; il apparaît « (prêt · restaurant) » en fin de liste. Entre deux sociétés : refusé (prêt de main-d'œuvre, convention écrite, L8241-2). La paie répartissait déjà ces heures (RH-13).
+- **Registre unique du personnel** (`personnelRegister`) : une ligne par embauche ET par établissement ; mutation dans le même compte relue au journal (`employee.transfer`) : sortie la veille dans l'ancien établissement (« (mutation) »), entrée à la date dans le nouveau. CSV, dossier de contrôle et PDF utilisent la date d'entrée dans l'établissement.
+- **Fin de mois** : contrôles « Extras : 60 jours par trimestre » (orange dès 50 j, rouge au-delà de 60, HCR avenant n° 2 art. 14) et « Contingent d'heures supplémentaires » (heures au-delà de 35 h depuis le 1er janvier, orange dès 300 h, rouge au-delà de 360 h, HCR art. 5.3 ; estimation à confirmer par la comptable).
+- **Vitesse** : `parisOffsetMin` créait un `Intl.DateTimeFormat` à chaque appel (20 s sur 23) : règle européenne de l'heure d'été depuis 1996 (vérifiée à la minute contre Intl sur 1996-2040), formateur en cache avant. `detectPayrollOverlap` recopiait la liste des jours à chaque journée (22 s) : ensemble par établissement. Contrats indexés par salarié dans `payrollCostInputs`. Mesures locales (données fictives) : masse salariale 1 mois × 3 000 salariés 22,9 s → 1,9 s ; 12 mois × 300 salariés 55,3 s → 1,4 s ; semaine de planning 300 salariés 270 → 150 ms.
+- **Appli salarié** (Mon espace, applis PLANNING) : libellés de la barre du bas sur une ligne (« AbsencesDocuments » se touchaient sur iPhone 13) ; onglet « Pointer » caché quand ni le téléphone ni le QR code de la borne ne servent à pointer.
+- Pas fait dans ce lot : valeur du repas HCR proposée par défaut, report de 15 mois des congés acquis pendant la maladie (K-642).
+- Aucune migration. Tests : `tests/unit/planning-audit-rh-lot2.test.ts`, `tests/integration/planning-pret-salarie.test.ts`.
+
 ## [0.636.0] — 19/12/2026 — RH : verrou du mois sans le pack Finance (audit RH lot 1)
 
 ### Corrigé (audit RH approfondi du 19/12, RHA-P0-2, lot 1 choisi par Jonas : « Les 4 lots, un par un »)

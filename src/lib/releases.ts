@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.637.0",
+    date: "2026-12-19",
+    title: "Planning : plus d'alertes utiles, prêt entre restaurants",
+    highlights: [
+      {
+        text: "Un salarié peut travailler dans un autre restaurant de la même société : il apparaît « (prêt) » dans la liste du planning.",
+        href: "/planning",
+      },
+      {
+        text: "Nouvelles alertes : temps partiel trop chargé, titre de travail plus valable, journée trop longue, demi-journée d'absence avec un shift.",
+      },
+      {
+        text: "Fin de mois : extras proches de 60 jours dans le trimestre, et heures supplémentaires proches de 360 h dans l'année.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Registre du personnel : un salarié muté reste au registre de son ancien restaurant, sorti la veille." },
+      { text: "La masse salariale d'un grand groupe s'affiche jusqu'à 30 fois plus vite." },
+      { text: "Appli salarié : barre du bas plus lisible, onglet Pointer caché quand il ne sert pas." },
+    ],
+  },
+  {
     version: "0.636.0",
     date: "2026-12-19",
     title: "RH : un mois envoyé ne bouge plus",

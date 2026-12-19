@@ -1334,31 +1334,94 @@ export async function teamNames(ctx: AccessContext, dbx: DB = defaultDb) {
 export async function personnelRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   if (!establishmentIds.length) return [];
+  // Audit RH v0.637 (P1-4) : le registre est tenu par établissement (L1221-13). Un salarié muté dans le même compte reste
+  // au registre de l'établissement quitté, sorti la veille de sa mutation, et entre au registre du nouveau à sa date.
+  // Les mutations sont relues dans le journal (`employee.transfer` : établissement avant, après, date).
+  const A = schema.auditLog;
+  const moves = (
+    await dbx
+      .select({ entityId: A.entityId, before: A.before, after: A.after, seq: A.chainSeq })
+      .from(A)
+      .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "employee.transfer")))
+      .orderBy(asc(A.chainSeq))
+  ).flatMap((m) => {
+    const from = (m.before as { establishmentId?: string } | null)?.establishmentId;
+    const a = m.after as { establishmentId?: string; date?: string } | null;
+    return from && a?.establishmentId && a.date && m.entityId
+      ? [{ employeeId: m.entityId, from, to: a.establishmentId, date: a.date }]
+      : [];
+  });
+  const touched = [...new Set(moves.filter((m) => establishmentIds.includes(m.from)).map((m) => m.employeeId))];
   const rows = await dbx
-    .select({ e: schema.employees, c: schema.employeeContracts, establishmentName: schema.establishments.name })
+    .select({ e: schema.employees, c: schema.employeeContracts })
     .from(schema.employeeContracts)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeContracts.employeeId))
-    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(
       and(
         eq(schema.employees.organizationId, ctx.organizationId),
-        inArray(schema.employees.establishmentId, establishmentIds),
+        touched.length
+          ? or(inArray(schema.employees.establishmentId, establishmentIds), inArray(schema.employees.id, touched))
+          : inArray(schema.employees.establishmentId, establishmentIds),
       ),
     );
-  // Une ligne par embauche (contrat initial) ; sortie = fin de la dernière version, avenants compris.
+  const names = new Map(
+    (
+      await dbx
+        .select({ id: schema.establishments.id, name: schema.establishments.name })
+        .from(schema.establishments)
+        .where(eq(schema.establishments.organizationId, ctx.organizationId))
+    ).map((x) => [x.id, x.name]),
+  );
+  /** Périodes d'un salarié par établissement : [début, fin] (fin incluse, null = en cours). */
+  const segmentsOf = (employeeId: string, current: string) => {
+    const own = moves.filter((m) => m.employeeId === employeeId).sort((a, b) => a.date.localeCompare(b.date));
+    if (!own.length) return [{ est: current, from: "0000-01-01", to: null as string | null }];
+    const out: { est: string; from: string; to: string | null }[] = [];
+    let est = own[0]!.from,
+      from = "0000-01-01";
+    for (const m of own) {
+      out.push({ est, from, to: addDaysIso(m.date, -1) });
+      est = m.to;
+      from = m.date;
+    }
+    out.push({ est, from, to: null });
+    return out;
+  };
+  const sees = seesHrSensitive(ctx);
+  // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
+  // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
-    .map(({ root, versions }) => {
+    .flatMap(({ root, versions }) => {
       const last = versions[versions.length - 1]!;
-      return {
-        e: hideHrSensitive(seesHrSensitive(ctx), root.e),
-        c: root.c,
-        establishmentName: root.establishmentName,
-        lastEndDate: last.c.endDate,
-        lastPosition: last.c.position,
-      };
+      const chainEnd = last.c.endDate;
+      return segmentsOf(root.e.id, root.e.establishmentId).flatMap((seg) => {
+        if (!establishmentIds.includes(seg.est)) return [];
+        const entry = seg.from > root.c.startDate ? seg.from : root.c.startDate;
+        const exit = seg.to === null ? chainEnd : chainEnd === null || seg.to < chainEnd ? seg.to : chainEnd;
+        if (exit !== null && exit < entry) return [];
+        return [
+          {
+            e: hideHrSensitive(sees, root.e),
+            c: root.c,
+            establishmentId: seg.est,
+            establishmentName: names.get(seg.est) ?? "",
+            /** Entrée dans CET établissement (embauche, ou date de mutation). */
+            entryDate: entry,
+            /** Sortie de CET établissement (fin de contrat, ou veille de mutation) ; null = présent. */
+            lastEndDate: exit,
+            /** Arrivé ou parti par mutation (mention au registre). */
+            transfer:
+              entry !== root.c.startDate ? ("arrivee" as const) : exit !== chainEnd ? ("depart" as const) : null,
+            lastPosition: last.c.position,
+          },
+        ];
+      });
     })
-    .sort((a, b) => a.c.startDate.localeCompare(b.c.startDate) || a.e.registryNumber - b.e.registryNumber);
+    .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.e.registryNumber - b.e.registryNumber);
 }
+
+const addDaysIso = (d: string, n: number) =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Salariés actifs dont le contrat en cours est payé sous le SMIC horaire brut (aide, voir src/lib/team/minimum-wage.ts).

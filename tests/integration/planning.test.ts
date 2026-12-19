@@ -4,7 +4,6 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import {
-  PlanningError,
   createShift,
   deleteShift,
   duplicateWeek,
@@ -118,9 +117,13 @@ describe("Planning", () => {
         breakMinutes: 60,
       }),
     ).rejects.toThrow(/pause/i);
+    // v0.637 : prêt possible dans un établissement de la même société ; refusé vers une autre société (L8241-2).
+    const other = await createCompany(A.ctx, { legalName: "Autre société SAS" });
+    const est3 = (await createEstablishment(A.ctx, { companyId: other.id, name: "Autre société Lille" })).id;
     await expect(
-      createShift(A.ctx, { establishmentId: est2, employeeId: cook, date: MON, startTime: "09:00", endTime: "15:00" }),
-    ).rejects.toThrow(PlanningError);
+      createShift(A.ctx, { establishmentId: est3, employeeId: cook, date: MON, startTime: "09:00", endTime: "15:00" }),
+    ).rejects.toThrow(/autre société/);
+    void est2;
     await expect(
       createShift(A.ctx, { establishmentId: est, date: MON, startTime: "09:00", endTime: "15:00" }),
     ).rejects.toThrow(/Équipe obligatoire/);

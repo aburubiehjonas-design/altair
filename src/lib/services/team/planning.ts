@@ -58,6 +58,7 @@ import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 
 export class PlanningError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -145,8 +146,21 @@ async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishm
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
-  if (e.establishmentId !== establishmentId)
-    throw new PlanningError("Ce salarié est rattaché à un autre établissement.");
+  // Audit RH v0.637 (P1-3) : prêt d'un salarié à un autre établissement de la même société (même employeur, même
+  // contrat). Entre deux sociétés différentes, c'est un prêt de main-d'œuvre (convention écrite, L8241-2) : refusé.
+  if (e.establishmentId !== establishmentId) {
+    const E = schema.establishments;
+    const rows = await dbx
+      .select({ id: E.id, companyId: E.companyId })
+      .from(E)
+      .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [e.establishmentId, establishmentId])));
+    const home = rows.find((r) => r.id === e.establishmentId),
+      host = rows.find((r) => r.id === establishmentId);
+    if (!home || !host || home.companyId !== host.companyId)
+      throw new PlanningError(
+        "Ce salarié dépend d'une autre société : un prêt entre sociétés demande une convention écrite (C. trav. L8241-2).",
+      );
+  }
   if (e.archivedAt) throw new PlanningError("Ce salarié est sorti des effectifs.");
   return e;
 }
@@ -638,6 +652,17 @@ export async function moveAbsences(
   return { moved: moves.length };
 }
 
+/**
+ * Audit RH v0.637 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
+ * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
+ */
+function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
+  const cur = currentWorkPermit(employeeWorkPermits(e));
+  if (!cur) return null;
+  if (cur.pending) return "";
+  return cur.expiry ?? null;
+}
+
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
@@ -849,6 +874,8 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
+        contractMinutes: r.contractMinutes,
+        workPermitExpiry: permitCheck(r.employee),
         availability: availabilityRows.filter((a) => a.employeeId === r.employee.id),
       }),
     );
@@ -886,6 +913,33 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         });
   }
   const unassigned = shiftRows.filter((s) => !s.employeeId);
+  // Audit RH v0.637 (P1-3) : salariés des autres établissements de la même société, qu'on peut prêter à celui-ci.
+  const E = schema.establishments;
+  const [here] = await dbx.select({ companyId: E.companyId }).from(E).where(eq(E.id, establishmentId));
+  const rowSet = new Set(rows.map((r) => r.employee.id));
+  const loanable = here
+    ? (
+        await dbx
+          .select({
+            id: schema.employees.id,
+            firstName: schema.employees.firstName,
+            lastName: schema.employees.lastName,
+            team: schema.employees.team,
+            establishmentName: E.name,
+          })
+          .from(schema.employees)
+          .innerJoin(E, eq(E.id, schema.employees.establishmentId))
+          .where(
+            and(
+              eq(schema.employees.organizationId, ctx.organizationId),
+              eq(E.companyId, here.companyId),
+              ne(schema.employees.establishmentId, establishmentId),
+              isNull(schema.employees.archivedAt),
+            ),
+          )
+          .orderBy(...empOrder)
+      ).filter((x) => !rowSet.has(x.id))
+    : [];
   const plannedMinutes = rows.reduce((n, r) => n + r.minutes, 0);
   const costKnown = rows.filter((r) => r.minutes > 0).every((r) => r.cost !== null);
   const cost = rows.reduce((t, r) => (r.cost ? t.plus(r.cost) : t), new D(0));
@@ -895,6 +949,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     days,
     rows,
     hidden,
+    loanable,
     unassigned,
     teams,
     alerts,

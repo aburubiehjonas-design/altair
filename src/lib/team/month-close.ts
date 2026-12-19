@@ -116,6 +116,10 @@ export type CheckInput = {
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
   exits: { id: string; name: string; date: string }[];
+  /** Audit RH v0.637 : extras (CDD d'usage) et jours travaillés dans le trimestre civil (60 au plus en HCR). */
+  extrasDays?: { id: string; name: string; days: number }[];
+  /** Audit RH v0.637 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
+  overtimeYear?: { id: string; name: string; hours: number }[];
 };
 
 const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
@@ -237,6 +241,36 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
+    });
+  // Audit RH v0.637 : un extra employé plus de 60 jours dans un trimestre civil peut demander un CDI (convention HCR,
+  // avenant n° 2 du 5 février 2007, art. 14). Orange dès 50 jours.
+  const extras = (i.extrasDays ?? []).filter((x) => x.days >= 50);
+  if (extras.length)
+    out.push({
+      key: "extras",
+      severity: extras.some((x) => x.days > 60) ? "rouge" : "orange",
+      title: "Extras : 60 jours par trimestre",
+      detail: `${extras
+        .slice(0, 6)
+        .map((x) => `${x.name} ${x.days} j`)
+        .join(", ")} : au-delà de 60 jours dans le trimestre, l'extra peut demander un CDI`,
+      href: extras.length === 1 ? `/equipe/${extras[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Fiche",
+    });
+  // Contingent annuel d'heures supplémentaires (HCR : 360 h, avenant n° 2 art. 5.3) : au-delà, contrepartie
+  // obligatoire en repos. Orange dès 300 h. Estimation sur les heures au-delà de 35 h, à confirmer par la comptable.
+  const ot = (i.overtimeYear ?? []).filter((x) => x.hours >= 300);
+  if (ot.length)
+    out.push({
+      key: "contingent",
+      severity: ot.some((x) => x.hours > 360) ? "rouge" : "orange",
+      title: "Contingent d'heures supplémentaires",
+      detail: `${ot
+        .slice(0, 6)
+        .map((x) => `${x.name} ${String(x.hours).replace(".", ",")} h`)
+        .join(", ")} depuis le 1er janvier : 360 h au plus, puis repos obligatoire en contrepartie`,
+      href: "/rh/bande-heures" + e,
+      action: "Heures",
     });
   const rank: Record<CheckSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
