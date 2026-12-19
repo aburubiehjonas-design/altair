@@ -4,7 +4,11 @@ import { countrySuggestions } from "@/lib/team/nationalities";
 
 describe("propositions de pays", () => {
   it("France et Espagne en tête quand rien n'est tapé", () => {
-    expect(countrySuggestions("", "country").slice(0, 3).map(([c]) => c)).toEqual(["France", "Espagne", "Afghanistan"]);
+    expect(
+      countrySuggestions("", "country")
+        .slice(0, 3)
+        .map(([c]) => c),
+    ).toEqual(["France", "Espagne", "Afghanistan"]);
   });
   it("début du nom, sans accents ni majuscules", () => {
     expect(countrySuggestions("ban", "country")[0]![0]).toBe("Bangladesh");
