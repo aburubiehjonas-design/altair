@@ -1021,6 +1021,39 @@ export async function orderCounts(
   return out;
 }
 
+/**
+ * Brouillons à finir pour l'accueil Achats (Jonas 19/12/2026 : « pourquoi 1 brouillon, j'ai rien »). Le compteur de
+ * l'accueil ne compte plus que les brouillons qui ont au moins une ligne : un bon ouvert puis abandonné sans produit
+ * (« Nouvelle commande » puis retour) n'est pas une commande en cours. Chaque brouillon a son lien direct, car la tuile
+ * Commander ouvre le catalogue, où les brouillons ne se voient pas. Les bons d'une commande groupée restent dans l'onglet
+ * Brouillons de l'historique.
+ */
+export async function draftsToFinish(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<{ id: string; supplierName: string; establishmentId: string; lines: number }[]> {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  const O = schema.purchaseOrders;
+  const L = schema.purchaseOrderLines;
+  const lines = sql<number>`(SELECT count(*)::int FROM ${L} WHERE ${L.orderId} = ${O.id})`;
+  const rows = await dbx
+    .select({ id: O.id, supplierName: schema.suppliers.name, establishmentId: O.establishmentId, lines })
+    .from(O)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        inArray(O.establishmentId, establishmentIds),
+        eq(O.status, "draft"),
+        isNull(O.groupId),
+      ),
+    )
+    .orderBy(desc(O.updatedAt));
+  return rows.filter((r) => r.lines > 0);
+}
+
 export async function getOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, id, dbx);
