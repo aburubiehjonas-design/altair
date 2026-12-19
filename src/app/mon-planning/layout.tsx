@@ -13,6 +13,9 @@ import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
+import { AppPushBridge } from "@/components/shell/app-push";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -33,6 +36,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           .length
       : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
+  // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
@@ -70,6 +75,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             <NavProgress />
           </Suspense>
           <OfflinePlanning />
+          {ctx && storeApp && <AppPushBridge />}
           <StoreAppFiles />
           {children}
         </main>
