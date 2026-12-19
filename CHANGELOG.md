@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.619.0] — 19/12/2026 — Architecture, lot 1 : garde-fous
+
+### Ajouté (audit d'architecture du 19/12, lot 1, choix de Jonas « Les 6 lots, un par un »)
+- **Étiquette de version (ARC-04)** : chaque mise en ligne réussie pose l'étiquette `vX.Y.Z` sur son commit (job `etiquette` de `ci.yml`, seul job autorisé à écrire dans le dépôt). La protection de la branche main est faite par le lot 1 de l'audit de cybersécurité (v0.616).
+- **Isolation par restaurant vérifiée sur le serveur construit (ARC-07)** : `tenant.ts` lit un module interne de Next.js ; le parcours e2e « Droits » appelle la sonde `/api/diag/isolation` après connexion et exige le rôle `altair_tenant` et l'organisation de la session sur deux connexions en parallèle. Sonde introuvable (404) hors de la CI (`ALTAIR_ENV=test` et `ALTAIR_E2E_DIAG=1`), refusée sans session. `src/lib/db/isolation-check.ts`, tests `tests/unit/isolation-probe.test.ts`.
+- **Migrations en deux temps (ARC-21)** : règle écrite (CONTRIBUTING, `docs/exploitation/DEPLOYMENT.md`) et test `tests/unit/migrations-deux-temps.test.ts` : après la migration 0264, un DROP TABLE, DROP COLUMN, RENAME ou changement de type doit porter `-- deux-temps: <raison>`, parce que l'ancienne image reste en ligne sur le schéma migré si la nouvelle échoue.
+- **Applications des stores reproductibles (ARC-22)** : versions dans `mobile/dependances.json`, arbre complet verrouillé dans `mobile/lock/` (avec et sans notifications), `build-app.mjs` installe par `npm ci` au lieu de `npm install`. Régénération : `node mobile/scripts/verrouiller.mjs`.
+
+### Changé
+- **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js reste à 16.4.6 ici (montée faite par le lot cybersécurité). Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+- Aucune migration.
+
 ## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible
 
 ### Corrigé

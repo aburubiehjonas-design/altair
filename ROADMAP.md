@@ -262,6 +262,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Prochaines étapes recommandées (ordre)
 
+- Audit d'architecture du 19/12 (69/100, 6 lots choisis par Jonas, un par un) : ✓ lot 1 garde-fous (v0.619) ; à suivre lot 2 règles et couplage (paramètres de paie sur mois clôturé, erreurs, cycles), lot 3 découpage des écrans géants, lot 4 données (fichiers hors base, clés par restaurant), lot 5 tests et documentation, lot 6 tâches de nuit séparées.
 - ✓ 13/12/2026 (v0.394) : RH › Contrôle URSSAF (dossier en un clic, ce qui manque, lien + QR code contrôleur) et RH › Affichage obligatoire lisible dans l'application salarié. Reste : liste des pièces à faire valider par un professionnel (K-394U).
 - ✓ 13/12/2026 (v0.393) : inventaire de fin de mois par zone (chambre froide, réserve, bar, cave), valeur du stock, ratio matière réel et théorique ; CA « Donnée manquante » jusqu'au branchement Cashpad.
 - HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.391).

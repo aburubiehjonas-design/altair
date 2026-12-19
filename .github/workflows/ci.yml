@@ -160,6 +160,8 @@ jobs:
       ALTAIR_META_TRANSPORT: mock
       ALTAIR_BOOKING_PARTNERS_TRANSPORT: mock
       ALTAIR_SCHEDULER: "off"
+      # Sonde de l'isolation par restaurant (ARC-07, v0.619) : /api/diag/isolation, introuvable sans cette variable.
+      ALTAIR_E2E_DIAG: "1"
       # Finance, Pilotage et modules hors packs masqués en production (src/lib/modules/packs.ts) : affichés ici pour garder leur parcours testé.
       ALTAIR_SIDES_VISIBLE: finance-pilotage,autres-modules,outils-secondaires
       DEMO_PASSWORD: Demo-ci-e2e-2026
@@ -348,3 +350,24 @@ jobs:
             "$(printf '%s' "$APPLE_WALLET_PASS_TYPE_ID" | tr -d ' \t\r\n')" "$(if [ -n "$APPLE_WALLET_P12" ]; then printf '%s' "$APPLE_WALLET_TEAM_ID"; fi)" "$(printf '%s' "$APPLE_WALLET_P12" | tr -d ' \r\n')" "$(b64 "$APPLE_WALLET_P12_PASSWORD")" "$(b64 "$APPLE_WALLET_WWDR")" \
             "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/watchdog.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
+
+  # Une étiquette vX.Y.Z par version mise en ligne (audit d'architecture ARC-04, v0.619) : retrouver le code exact d'une
+  # version en production, comparer deux versions, revenir à l'une d'elles. Job séparé : seul lui peut écrire dans le dépôt.
+  etiquette:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Étiqueter la version en ligne
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/$v" -f sha="${{ github.sha }}" >/dev/null; then
+            echo "Étiquette $v posée sur ${{ github.sha }}"
+          else
+            echo "::warning::Étiquette $v non posée (déjà présente sur un autre commit ?)"
+          fi

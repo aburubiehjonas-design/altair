@@ -933,3 +933,8 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : `--compress=zstd:3` (40 s, 0,8 Go mesurés), repli sur `-Z 1` si le pg_dump ne connaît pas zstd. Restauration toujours par le pg_restore du conteneur de la base (même version, zstd compris).
 - Photos d'étiquettes (conservées 6 mois, premier poste du disque) : 1,5 Mo au plus côté serveur ; l'application les réduit à 1 200 px. Les autres photos gardent 5 Mo (moins nombreuses, purgées ou rares).
 
+## ADR-337 — Garde-fous de mise en ligne : étiquettes, migrations en deux temps, sonde d'isolation (v0.619, 19/12/2026)
+- Contexte : audit d'architecture v0.610 (69/100) : aucune étiquette de version, migrations appliquées avant la bascule sans règle pour l'ancienne image, isolation RLS dépendante d'un module interne de Next.js testée seulement par simulation, applications Capacitor installées sans verrou.
+- Décision : job `etiquette` (contents: write, séparé du déploiement) qui pose `vX.Y.Z` après une mise en ligne réussie ; test sur le texte des migrations postérieures à 0264 (marque `-- deux-temps:` obligatoire pour retirer ou renommer) plutôt qu'un essai de l'ancienne image en CI (trop lourd pour le gain) ; sonde `/api/diag/isolation` vérifiée par l'e2e sur le serveur construit, active seulement avec deux variables de test ; verrous npm par variante dans `mobile/lock/`.
+- Écarté : une route de diagnostic en production (aucun besoin, surface inutile).
+

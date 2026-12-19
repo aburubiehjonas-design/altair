@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.619.0",
+    date: "2026-12-19",
+    title: "Coulisses : garde-fous de mise en ligne",
+    highlights: [
+      {
+        text: "Chaque version mise en ligne est maintenant repérée précisément, pour revenir en arrière plus vite si besoin.",
+      },
+      {
+        text: "Un contrôle automatique vérifie à chaque mise à jour que chaque restaurant ne voit que ses propres données.",
+      },
+      { text: "Les applications des stores sont construites à l'identique à chaque fois." },
+    ],
+  },
+  {
     version: "0.610.0",
     date: "2026-12-19",
     title: "Photo de profil Instagram visible",
