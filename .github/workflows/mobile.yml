@@ -59,16 +59,21 @@ jobs:
 
   # Lancement réel dans un émulateur Android (lot 6 de l'audit du code, v0.488) : l'application s'installe, ouvre ALTAIR
   # sur son module (site en ligne, page de connexion), affiche « Pas de connexion » en mode avion, sans plantage.
-  # Deux applications : HACCP (tablette, appareil photo) et POINTEUSE (borne) ; les autres partagent le même modèle.
+  # v0.592 (AP-13, audit applis) : les 5 applications, sur Android 15 (API 35) ; POINTEUSE aussi sur Android 10 (API 29),
+  # pour les vieilles tablettes de borne.
   android-emulateur:
-    name: Émulateur Android (${{ matrix.app }})
+    name: Émulateur Android (${{ matrix.app }}, API ${{ matrix.api }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        app: [haccp, pointeuse]
+        app: [haccp, planning, marketing, pointeuse, commande]
+        api: [35]
+        include:
+          - app: pointeuse
+            api: 29
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -90,7 +95,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -99,7 +104,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: emulateur-${{ matrix.app }}
+          name: emulateur-${{ matrix.app }}-${{ matrix.api }}
           path: ${{ runner.temp }}/emulateur-${{ matrix.app }}
           retention-days: 7
 

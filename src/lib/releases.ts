@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.592.0",
+    date: "2026-12-19",
+    title: "Nouvelle version des applis",
+    highlights: [
+      { text: "POINTEUSE et PLANNING peuvent vérifier que vous êtes au restaurant au moment de pointer au téléphone." },
+      { text: "Sur iPhone, glissez depuis le bord gauche pour revenir en arrière ; partout, zoomez à deux doigts." },
+      { text: "Tirez la page vers le bas pour l'actualiser." },
+    ],
+    fixes: ["Une ancienne version de l'appli pourra proposer sa mise à jour."],
+  },
+  {
     version: "0.591.0",
     date: "2026-12-19",
     title: "Applis : rester connecté et prévenu",

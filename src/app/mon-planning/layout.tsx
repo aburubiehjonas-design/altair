@@ -14,6 +14,8 @@ import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
 import { AppPushBridge } from "@/components/shell/app-push";
+import { StoreAppUpdate } from "@/components/shell/store-app-update";
+import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
@@ -75,6 +77,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             <NavProgress />
           </Suspense>
           <OfflinePlanning />
+          {storeApp && <StoreAppUpdate />}
+          {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
           <StoreAppFiles />
           {children}

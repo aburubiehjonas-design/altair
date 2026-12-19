@@ -12,6 +12,17 @@
 - Nom du restaurant pilote retiré des commentaires du code public (N-13).
 - Aucune migration. K-625, ADR-333.
 
+## [0.592.0] — 19/12/2026 — Nouvelle version des 5 applis
+
+### Corrigé (audit des applis du 18/12, lot 3 sur 3 : nouvelle version à publier sur l'App Store et Google Play)
+- **Position pour pointer (AP-03)** : POINTEUSE et PLANNING déclarent la position (Android `ACCESS_FINE/COARSE_LOCATION`, iPhone `NSLocationWhenInUseUsageDescription`, texte `location` de `store-apps.json`) ; avant, la vue web refusait toute demande et le pointage limité au restaurant échouait. Les 3 autres applis ne demandent rien.
+- **Version dans l'empreinte (AP-07)** : `AltairApp/<code> AltairAppVersion/<x.y.z>` ; `minAppVersion` (store-apps.json, vide pour l'instant) fait afficher « Mettre à jour » avec le lien App Store ou Google Play à une appli plus ancienne (ou sans version). À régler sur 0.592.0 une fois la nouvelle version disponible dans les deux stores.
+- **iPhone : glisser depuis le bord pour revenir (AP-14)** : sous-classe `AltairBridgeViewController` créée par `CapacitorView.swift` (`allowsBackForwardNavigationGestures`).
+- **Zoom à deux doigts (AP-15)** : `zoomEnabled` dans la configuration Capacitor (le site le bloque toujours sur une tablette appairée).
+- **Tirer pour actualiser (AP-19)** : en haut d'une page d'une appli des stores (jamais depuis un champ, une fenêtre, une zone qui défile ou la borne).
+- **Essais (AP-13)** : émulateur Android pour les 5 applis sur Android 15 (API 35), POINTEUSE aussi sur Android 10 (API 29) ; droit de position vérifié dans le manifeste.
+- Aucune migration. ADR-332, K-618.
+
 ## [0.591.0] — 19/12/2026 — Applis : rester connecté et prévenu
 
 ### Corrigé (audit des applis du 18/12, lot 2 sur 3)
