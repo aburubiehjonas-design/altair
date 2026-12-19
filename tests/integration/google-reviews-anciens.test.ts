@@ -334,7 +334,7 @@ describe("répondre à tous les anciens avis", () => {
     await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
   });
 
-  it("v0.634.3 : un seul appui met TOUTES les réponses en file, 40 par minute de 8 h à 22 h, à la suite de la file", async () => {
+  it("v0.634.8 : un seul appui met TOUTES les réponses en file, 40 par minute de 8 h à 22 h, à la suite de la file", async () => {
     const ids = Array.from({ length: 45 }, (_, n) =>
       add(5, new Date(Date.UTC(2026, 4, 1 + (n % 28), 10)), `Client${n} Test`, "Bonjour @[Prénom], merci !"),
     );

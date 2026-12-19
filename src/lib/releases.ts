@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.3",
+    version: "0.634.8",
     date: "2026-12-19",
     title: "Réponses aux avis : tout corriger en un appui",
     highlights: [
@@ -26,6 +26,17 @@ export const RELEASES = [
         href: "/reputation/reponses",
       },
       { text: "La page Réponses aux avis garde le menu Marketing." },
+    ],
+  },
+  {
+    version: "0.634.6",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
+      },
     ],
   },
   {

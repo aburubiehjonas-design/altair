@@ -698,7 +698,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
       ),
     )
     .orderBy(desc(V.repliedAt))
-    // Toutes les réponses (v0.634.3 : la limite à 2 000 faisait apparaître les suivantes « petit à petit »).
+    // Toutes les réponses (v0.634.8 : la limite à 2 000 faisait apparaître les suivantes « petit à petit »).
     .limit(BROKEN_MAX);
   const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
   const out: {
@@ -742,7 +742,7 @@ export function inPublishWindow(t: Date): Date {
 /** Plafond de lecture des réponses à corriger (au-delà, un nouvel appui reprend la suite). */
 export const BROKEN_MAX = 50_000;
 
-/** Avancement de la correction (v0.634.3) : à envoyer, en file, à réécrire à la main, et fin prévue de la file. */
+/** Avancement de la correction (v0.634.8) : à envoyer, en file, à réécrire à la main, et fin prévue de la file. */
 export function correctionProgress(list: Awaited<ReturnType<typeof brokenPublishedReplies>>) {
   const queued = list.filter((b) => b.pending);
   const until = queued.reduce<Date | null>((m, b) => (b.due && (!m || b.due > m) ? b.due : m), null);
@@ -778,7 +778,7 @@ export async function correctPublishedReplies(
   const all = await brokenPublishedReplies(ctx, e.id, dbx);
   const list = all.filter((b) => b.after && !b.pending);
   if (!list.length) throw new AutopublishError("Aucune réponse publiée à corriger.");
-  // Toutes en un appui (v0.634.3), à la suite de celles déjà en file : jamais plus de 40 par minute au total.
+  // Toutes en un appui (v0.634.8), à la suite de celles déjà en file : jamais plus de 40 par minute au total.
   const last = correctionProgress(all).until;
   // Créneaux de 40 par minute, seulement de 8 h à 22 h : le reste reprend le lendemain à 8 h, au même rythme.
   let minute = inPublishWindow(last && last > now ? new Date(last.getTime() + 60_000) : now);

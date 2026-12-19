@@ -64,7 +64,7 @@ describe("Réglages : connexions et réglages des modules au même endroit", () 
     });
     expect(activeEntry("/notifications/preferences", cats)?.href).toBe("/profil");
     expect(activeEntry("/administration/connexions", cats)?.href).toBe("/administration/connexions");
-    // v0.634.3 : les réponses aux avis restent sous le menu Marketing (Google), pas sous Réglages.
+    // v0.634.8 : les réponses aux avis restent sous le menu Marketing (Google), pas sous Réglages.
     expect(activeEntry("/reputation/reponses", cats)?.href).toBe("/reputation");
     expect(existsSync("src/app/(app)/administration/connexions/page.tsx")).toBe(true);
   });
@@ -105,7 +105,7 @@ describe("Réponses automatiques aux avis faciles à retrouver (v0.608)", () => 
     const avis = readFileSync("src/app/(app)/reputation/page.tsx", "utf8");
     expect(avis).toContain("data-reply-rules-link");
     expect(existsSync("src/app/(app)/reputation/reponses/page.tsx")).toBe(true);
-    // Ancienne adresse de Réglages : renvoie vers la page sous Marketing (v0.634.3).
+    // Ancienne adresse de Réglages : renvoie vers la page sous Marketing (v0.634.8).
     expect(readFileSync("src/app/(app)/administration/modules/reponses-avis/page.tsx", "utf8")).toContain(
       'redirectKeepingQuery("/reputation/reponses"',
     );
