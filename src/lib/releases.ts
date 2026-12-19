@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.629.4",
+    date: "2026-12-19",
+    title: "Ma fiche Google : tout se modifie depuis ALTAIR",
+    highlights: [
+      {
+        text: "Nom, adresse, catégories, statut, téléphones, horaires exceptionnels et services (Wi-Fi, terrasse, paiements…) se changent maintenant depuis Référencement, chacun avec son bouton.",
+        href: "/referencement",
+      },
+      {
+        text: "Avant de changer le nom, l'adresse, les catégories ou le statut, ALTAIR prévient que Google peut revérifier la fiche.",
+      },
+    ],
+  },
+  {
     version: "0.629.3",
     date: "2026-12-19",
     title: "Groupes du Club : la fiche complète",

@@ -4,9 +4,16 @@
  *
  * - lecture : GET {GBP_INFO}/locations/{id}?readMask=title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,profile
  * - écriture : PATCH {GBP_INFO}/locations/{id}?updateMask=… (masque obligatoire, seulement les champs modifiés) ;
- *   champs modifiables ici : description (profile.description), téléphone principal (phoneNumbers.primaryPhone),
- *   site (websiteUri), horaires (regularHours). Nom, adresse et catégories restent en lecture (changement = nouvelle
- *   vérification possible chez Google, K-391).
+ *   champs modifiables (v0.629.4, demande de Jonas : « tout ce qu'il y a sur une fiche Google ») : nom (title), adresse
+ *   (storefrontAddress), catégories (categories : principale + secondaires, envoyées ensemble comme l'exige Google),
+ *   téléphones (phoneNumbers : principal + 2 secondaires, ensemble), site (websiteUri), horaires (regularHours), horaires
+ *   exceptionnels (specialHours), statut et date d'ouverture (openInfo), description (profile.description), libellés
+ *   internes (labels). Attributs (Wi-Fi, terrasse, réservation…) : endpoint séparé, voir plus bas. Nom, adresse, catégories
+ *   et statut fermé peuvent déclencher une nouvelle vérification chez Google (l'écran prévient).
+ *   Non modifiables ici : zone desservie (identifiants de lieux), latlng (clients approuvés seulement), autres horaires
+ *   (moreHours), services (serviceItems), extensions Ads (K-667).
+ * Documentation vérifiée le 19/12/2026 : developers.google.com/my-business/reference/businessinformation/rest/v1
+ * (accounts.locations, locations.patch, locations.getAttributes/updateAttributes, attributes.list, categories.list).
  * Google peut garder une modification « en attente » de son contrôle avant de l'afficher.
  */
 import { GBP_INFO, GoogleError, classifyError, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
@@ -43,8 +50,59 @@ export interface FicheEdit {
   hours: WeekHours;
   /** Google a donné des horaires (sinon aucun horaire publié). */
   hasHours: boolean;
+  addressParts: AddressParts;
+  categoryRefs: { primary: CategoryRef | null; additional: CategoryRef[] };
+  additionalPhones: string[];
+  openStatus: OpenStatus;
+  /** « AAAA-MM-JJ » ou « AAAA-MM » ; vide = non renseignée. */
+  openingDate: string;
+  specialHours: SpecialDay[];
+  labels: string[];
+  /** Google contrôle encore une modification (metadata.hasPendingEdits). */
+  pendingEdits: boolean;
 }
-export type FicheChanges = Partial<Pick<FicheEdit, "description" | "phone" | "website" | "hours">>;
+export interface AddressParts {
+  lines: string[];
+  postalCode: string;
+  locality: string;
+  regionCode: string;
+}
+export interface CategoryRef {
+  /** Identifiant stable Google, « categories/gcid:… ». */
+  name: string;
+  displayName: string;
+}
+export const OPEN_STATUSES = ["OPEN", "CLOSED_TEMPORARILY", "CLOSED_PERMANENTLY"] as const;
+export type OpenStatus = (typeof OPEN_STATUSES)[number];
+export const OPEN_STATUS_LABELS: Record<OpenStatus, string> = {
+  OPEN: "Ouvert",
+  CLOSED_TEMPORARILY: "Fermé temporairement",
+  CLOSED_PERMANENTLY: "Fermé définitivement",
+};
+/** Jour exceptionnel : fermé toute la journée, ou ouvert sur une plage (fermeture après minuit = lendemain). */
+export interface SpecialDay {
+  date: string;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+export const MAX_ADDITIONAL_PHONES = 2;
+export const MAX_ADDITIONAL_CATEGORIES = 9;
+export const MAX_ADDRESS_LINES = 5;
+export const MAX_LABELS = 10;
+export const TITLE_MAX = 100;
+/** Parties dont le changement peut déclencher une nouvelle vérification de la fiche par Google. */
+export const SENSITIVE_PARTS = ["title", "address", "categories", "openInfo"] as const;
+export type FicheChanges = Partial<
+  Pick<
+    FicheEdit,
+    "description" | "phone" | "website" | "hours" | "title" | "additionalPhones" | "specialHours" | "labels"
+  >
+> & {
+  address?: AddressParts;
+  categories?: { primary: string; additional: string[] };
+  openInfo?: { status: OpenStatus; openingDate: string };
+};
 
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
@@ -133,8 +191,66 @@ export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
     website: str(o.websiteUri),
     hours: fromGoogleHours(o.regularHours),
     hasHours: arr(obj(o.regularHours).periods).length > 0,
+    addressParts: {
+      lines,
+      postalCode: str(addr.postalCode),
+      locality: str(addr.locality),
+      regionCode: str(addr.regionCode) || "FR",
+    },
+    categoryRefs: {
+      primary: catRef(cats.primaryCategory),
+      additional: arr(cats.additionalCategories)
+        .map(catRef)
+        .filter((c): c is CategoryRef => !!c),
+    },
+    additionalPhones: (Array.isArray(obj(o.phoneNumbers).additionalPhones)
+      ? (obj(o.phoneNumbers).additionalPhones as unknown[])
+      : []
+    )
+      .map(str)
+      .filter(Boolean),
+    openStatus: (OPEN_STATUSES as readonly string[]).includes(str(obj(o.openInfo).status))
+      ? (str(obj(o.openInfo).status) as OpenStatus)
+      : "OPEN",
+    openingDate: fromDate(obj(o.openInfo).openingDate),
+    specialHours: arr(obj(o.specialHours).specialHourPeriods)
+      .map((p) => ({
+        date: fromDate(p.startDate),
+        closed: p.closed === true,
+        open: p.closed === true ? "" : toHm(p.openTime),
+        close: p.closed === true ? "" : toHm(p.closeTime),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    labels: (Array.isArray(o.labels) ? (o.labels as unknown[]) : []).map(str).filter(Boolean),
+    pendingEdits: obj(o.metadata).hasPendingEdits === true,
   };
 }
+
+function catRef(v: unknown): CategoryRef | null {
+  const c = obj(v);
+  return str(c.name) ? { name: str(c.name), displayName: str(c.displayName) || str(c.name) } : null;
+}
+/** Date Google {year, month, day?} → « AAAA-MM-JJ » / « AAAA-MM ». */
+function fromDate(v: unknown): string {
+  const d = obj(v);
+  if (!num(d.year) || !num(d.month)) return "";
+  return `${d.year}-${pad(num(d.month))}${num(d.day) ? `-${pad(num(d.day))}` : ""}`;
+}
+const DATE_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+function toDate(s: string, needDay: boolean) {
+  const m = DATE_RE.exec(s.trim());
+  if (!m || (needDay && !m[3])) throw new GoogleError(`Date invalide : ${s || "(vide)"} (AAAA-MM-JJ).`);
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : 0];
+  if (mo < 1 || mo > 12 || (m[3] && (d < 1 || d > 31))) throw new GoogleError(`Date invalide : ${s}.`);
+  return { year: y, month: mo, ...(d ? { day: d } : {}) };
+}
+const addDay = (iso: string) => {
+  const t = new Date(`${iso}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
+};
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const clean = (xs: readonly string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
 /** Corps et masque du PATCH : seulement les champs réellement modifiés (rien à envoyer → null). */
 export function buildFichePatch(
@@ -149,9 +265,117 @@ export function buildFichePatch(
     body.profile = { description: next.description.trim() };
     updateMask.push("profile.description");
   }
-  if (next.phone !== undefined && next.phone.trim() !== current.phone) {
-    body.phoneNumbers = { primaryPhone: next.phone.trim() };
-    updateMask.push("phoneNumbers.primaryPhone");
+  if (next.title !== undefined && next.title !== null && next.title.trim() !== (current.title ?? "")) {
+    const t = next.title.trim();
+    if (!t) throw new GoogleError("Nom de l'établissement : obligatoire sur Google.");
+    if (t.length > TITLE_MAX) throw new GoogleError(`Nom : ${TITLE_MAX} caractères au plus.`);
+    body.title = t;
+    updateMask.push("title");
+  }
+  // Google exige principal + secondaires ensemble (ils ne se modifient pas séparément).
+  const phone = next.phone !== undefined ? next.phone.trim() : current.phone;
+  const extra = next.additionalPhones !== undefined ? clean(next.additionalPhones) : current.additionalPhones;
+  if (phone !== current.phone || !sameJson(extra, current.additionalPhones)) {
+    if (extra.length > MAX_ADDITIONAL_PHONES)
+      throw new GoogleError(`Téléphones secondaires : ${MAX_ADDITIONAL_PHONES} au plus.`);
+    if (!phone && extra.length) throw new GoogleError("Indiquez d'abord le téléphone principal.");
+    body.phoneNumbers = { primaryPhone: phone, ...(extra.length ? { additionalPhones: extra } : {}) };
+    updateMask.push("phoneNumbers");
+  }
+  if (next.address !== undefined) {
+    const a = {
+      lines: clean(next.address.lines),
+      postalCode: next.address.postalCode.trim(),
+      locality: next.address.locality.trim(),
+      regionCode: next.address.regionCode.trim().toUpperCase() || current.addressParts.regionCode,
+    };
+    if (!sameJson(a, current.addressParts)) {
+      if (!a.lines.length || !a.postalCode || !a.locality)
+        throw new GoogleError("Adresse : rue, code postal et ville sont obligatoires.");
+      if (a.lines.length > MAX_ADDRESS_LINES) throw new GoogleError(`Adresse : ${MAX_ADDRESS_LINES} lignes au plus.`);
+      if (!/^[A-Z]{2}$/.test(a.regionCode)) throw new GoogleError("Adresse : code pays à 2 lettres (FR).");
+      body.storefrontAddress = {
+        regionCode: a.regionCode,
+        addressLines: a.lines,
+        postalCode: a.postalCode,
+        locality: a.locality,
+      };
+      updateMask.push("storefrontAddress");
+    }
+  }
+  if (next.categories !== undefined) {
+    const primary = next.categories.primary.trim();
+    const additional = [...new Set(clean(next.categories.additional))].filter((c) => c !== primary);
+    const cur = current.categoryRefs;
+    if (
+      primary !== (cur.primary?.name ?? "") ||
+      !sameJson(
+        additional,
+        cur.additional.map((c) => c.name),
+      )
+    ) {
+      if (!/^categories\/gcid:[\w.-]+$/.test(primary))
+        throw new GoogleError("Catégorie principale : choisissez-la dans la liste de Google.");
+      if (additional.some((c) => !/^categories\/gcid:[\w.-]+$/.test(c)))
+        throw new GoogleError("Catégorie secondaire inconnue : choisissez-la dans la liste de Google.");
+      if (additional.length > MAX_ADDITIONAL_CATEGORIES)
+        throw new GoogleError(`Catégories secondaires : ${MAX_ADDITIONAL_CATEGORIES} au plus.`);
+      // Google exige principale + secondaires ensemble, identifiées par leur nom stable.
+      body.categories = {
+        primaryCategory: { name: primary },
+        additionalCategories: additional.map((name) => ({ name })),
+      };
+      updateMask.push("categories");
+    }
+  }
+  if (next.openInfo !== undefined) {
+    const st = next.openInfo.status,
+      od = next.openInfo.openingDate.trim();
+    if (!OPEN_STATUSES.includes(st)) throw new GoogleError("Statut d'ouverture inconnu.");
+    if (st !== current.openStatus || od !== current.openingDate) {
+      body.openInfo = { status: st, ...(od ? { openingDate: toDate(od, false) } : {}) };
+      updateMask.push("openInfo");
+    }
+  }
+  if (next.specialHours !== undefined) {
+    const days = next.specialHours
+      .filter((d) => d.date.trim())
+      .map((d) => ({
+        date: d.date.trim(),
+        closed: d.closed,
+        open: d.closed ? "" : d.open,
+        close: d.closed ? "" : d.close,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!sameJson(days, current.specialHours)) {
+      if (days.length && !current.hasHours && next.hours === undefined)
+        throw new GoogleError("Horaires exceptionnels : Google demande d'abord des horaires habituels.");
+      body.specialHours = {
+        specialHourPeriods: days.map((d) => {
+          const startDate = toDate(d.date, true);
+          if (d.closed) return { startDate, closed: true };
+          if (!TIME_RE.test(d.open) || !TIME_RE.test(d.close) || d.open === d.close)
+            throw new GoogleError(`${d.date} : indiquez l'ouverture et la fermeture (HH:MM), ou cochez « Fermé ».`);
+          const overnight = d.close !== "00:00" && d.close <= d.open;
+          return {
+            startDate,
+            openTime: toTime(d.open, false),
+            endDate: overnight ? toDate(addDay(d.date), true) : startDate,
+            closeTime: toTime(d.close, true),
+          };
+        }),
+      };
+      updateMask.push("specialHours");
+    }
+  }
+  if (next.labels !== undefined) {
+    const labels = [...new Set(clean(next.labels))];
+    if (!sameJson(labels, current.labels)) {
+      if (labels.length > MAX_LABELS) throw new GoogleError(`Libellés : ${MAX_LABELS} au plus.`);
+      if (labels.some((l) => l.length > 255)) throw new GoogleError("Libellé : 255 caractères au plus.");
+      body.labels = labels;
+      updateMask.push("labels");
+    }
   }
   if (next.website !== undefined && next.website.trim() !== current.website) {
     if (next.website.trim() && !/^https?:\/\/\S+$/.test(next.website.trim()))
@@ -166,7 +390,8 @@ export function buildFichePatch(
   return updateMask.length ? { body, updateMask } : null;
 }
 
-const READ_MASK = "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,profile";
+const READ_MASK =
+  "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,openInfo,labels,metadata,profile";
 const locId = (locationName: string) => {
   if (!isLocationName(locationName)) throw new GoogleError("Établissement Google invalide.");
   return locationName.split("/").slice(2).join("/");
@@ -212,4 +437,160 @@ export async function patchFiche(
 ): Promise<FicheEdit> {
   const q = new URLSearchParams({ updateMask: patch.updateMask.join(",") });
   return mapFicheEdit(await send(token, "PATCH", `${GBP_INFO}/${locId(locationName)}?${q}`, f, patch.body));
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * Catégories : recherche dans la liste officielle de Google (categories.list, filtre displayName, vue BASIC).
+ * ------------------------------------------------------------------------------------------------------------------- */
+export async function searchCategories(
+  token: string,
+  query: string,
+  f: GoogleFetcher = defaultFetcher(),
+  regionCode = "FR",
+): Promise<CategoryRef[]> {
+  const q = query.trim().replace(/"/g, "");
+  if (q.length < 2) return [];
+  const p = new URLSearchParams({
+    regionCode,
+    languageCode: "fr",
+    filter: `displayName=${q}`,
+    view: "BASIC",
+    pageSize: "20",
+  });
+  const o = await send(token, "GET", `${GBP_INFO}/categories?${p}`, f);
+  return arr(o.categories)
+    .map(catRef)
+    .filter((c): c is CategoryRef => !!c);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * Attributs (Wi-Fi, terrasse, paiements, liens de réservation…) : GET/PATCH locations/{id}/attributes (attributeMask),
+ * liste des attributs possibles pour la fiche : GET attributes?parent=locations/{id}&languageCode=fr.
+ * ------------------------------------------------------------------------------------------------------------------- */
+export type AttributeType = "BOOL" | "ENUM" | "URL" | "REPEATED_ENUM";
+export interface AttributeDef {
+  name: string;
+  label: string;
+  group: string;
+  type: AttributeType;
+  options: { value: string; label: string }[];
+}
+/** Valeur d'un attribut : booléen, valeur de liste, liste de valeurs, ou adresses web ; null = non renseigné. */
+export type AttributeValue = boolean | string | string[] | null;
+export type AttributeValues = Record<string, AttributeValue>;
+const ATTR_TYPES: readonly string[] = ["BOOL", "ENUM", "URL", "REPEATED_ENUM"];
+
+export function mapAttributeDefs(o: Record<string, unknown>): AttributeDef[] {
+  return arr(o.attributeMetadata)
+    .filter((m) => m.deprecated !== true && ATTR_TYPES.includes(str(m.valueType)) && str(m.parent))
+    .map((m) => ({
+      name: str(m.parent),
+      label: str(m.displayName) || str(m.parent),
+      group: str(m.groupDisplayName) || "Autres",
+      type: str(m.valueType) as AttributeType,
+      options: arr(m.valueMetadata).map((v) => ({
+        value: String(v.value ?? ""),
+        label: str(v.displayName) || String(v.value ?? ""),
+      })),
+    }));
+}
+
+export function mapAttributeValues(o: Record<string, unknown>): AttributeValues {
+  const out: AttributeValues = {};
+  for (const a of arr(o.attributes)) {
+    const name = str(a.name);
+    if (!name) continue;
+    const t = str(a.valueType);
+    const vals = Array.isArray(a.values) ? (a.values as unknown[]) : [];
+    if (t === "REPEATED_ENUM")
+      out[name] = [...((obj(a.repeatedEnumValue).setValues as string[] | undefined) ?? [])].sort();
+    else if (t === "URL")
+      out[name] = arr(a.uriValues)
+        .map((u) => str(u.uri))
+        .filter(Boolean);
+    else if (t === "BOOL") out[name] = typeof vals[0] === "boolean" ? vals[0] : null;
+    else out[name] = vals[0] === undefined || vals[0] === null ? null : String(vals[0]);
+  }
+  return out;
+}
+
+const attrKey = (v: AttributeValue) => JSON.stringify(Array.isArray(v) ? [...v].sort() : (v ?? null));
+
+/** Corps et masque : seulement les attributs modifiés ; un attribut vidé est dans le masque sans valeur (= retiré). */
+export function buildAttributesPatch(
+  defs: AttributeDef[],
+  current: AttributeValues,
+  next: AttributeValues,
+): { attributes: Record<string, unknown>[]; mask: string[] } | null {
+  const byName = new Map(defs.map((d) => [d.name, d]));
+  const attributes: Record<string, unknown>[] = [],
+    mask: string[] = [];
+  for (const [name, raw] of Object.entries(next)) {
+    const d = byName.get(name);
+    if (!d) throw new GoogleError("Attribut inconnu pour cette fiche.");
+    let v: AttributeValue = raw;
+    if (d.type === "URL" && Array.isArray(v)) {
+      v = clean(v);
+      if (v.some((u) => !/^https:\/\/\S+$/.test(u)))
+        throw new GoogleError(`${d.label} : adresse commençant par https://.`);
+      if (!v.length) v = null;
+    }
+    if (d.type === "ENUM" && typeof v === "string" && v && !d.options.some((o) => o.value === v))
+      throw new GoogleError(`${d.label} : valeur inconnue.`);
+    if (d.type === "REPEATED_ENUM" && Array.isArray(v)) {
+      if (v.some((x) => !d.options.some((o) => o.value === x))) throw new GoogleError(`${d.label} : valeur inconnue.`);
+      v = [...new Set(v)].sort();
+    }
+    if (v === "") v = null;
+    if (attrKey(v) === attrKey(current[name] ?? null)) continue;
+    mask.push(name);
+    if (v === null) continue;
+    if (d.type === "BOOL") attributes.push({ name, values: [v === true] });
+    else if (d.type === "ENUM") attributes.push({ name, values: [v] });
+    else if (d.type === "URL") attributes.push({ name, uriValues: (v as string[]).map((uri) => ({ uri })) });
+    else {
+      const set = v as string[];
+      const unset = (Array.isArray(current[name]) ? (current[name] as string[]) : []).filter((x) => !set.includes(x));
+      attributes.push({ name, repeatedEnumValue: { setValues: set, ...(unset.length ? { unsetValues: unset } : {}) } });
+    }
+  }
+  return mask.length ? { attributes, mask } : null;
+}
+
+export async function readAttributes(
+  token: string,
+  locationName: string,
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<{ defs: AttributeDef[]; values: AttributeValues }> {
+  const id = locId(locationName);
+  const defs: AttributeDef[] = [];
+  let pageToken = "";
+  for (let i = 0; i < 5; i++) {
+    const p = new URLSearchParams({
+      parent: id,
+      languageCode: "fr",
+      pageSize: "200",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const o = await send(token, "GET", `${GBP_INFO}/attributes?${p}`, f);
+    defs.push(...mapAttributeDefs(o));
+    pageToken = str(o.nextPageToken);
+    if (!pageToken) break;
+  }
+  const values = mapAttributeValues(await send(token, "GET", `${GBP_INFO}/${id}/attributes`, f));
+  return { defs, values };
+}
+
+export async function patchAttributes(
+  token: string,
+  locationName: string,
+  patch: { attributes: Record<string, unknown>[]; mask: string[] },
+  f: GoogleFetcher = defaultFetcher(),
+): Promise<void> {
+  const id = locId(locationName);
+  const q = new URLSearchParams({ attributeMask: patch.mask.join(",") });
+  await send(token, "PATCH", `${GBP_INFO}/${id}/attributes?${q}`, f, {
+    name: `${id}/attributes`,
+    attributes: patch.attributes,
+  });
 }

@@ -11,7 +11,12 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
 import { makeTenant, resetTestDatabase } from "./helpers";
-import { saveGoogleSectionAction, saveSeoAction } from "@/app/(app)/referencement/actions";
+import {
+  saveGoogleAttributesAction,
+  saveGoogleSectionAction,
+  saveSeoAction,
+  searchGoogleCategoriesAction,
+} from "@/app/(app)/referencement/actions";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -31,6 +36,15 @@ const location: Record<string, unknown> = {
   },
 };
 const patches: { mask: string; body: Record<string, unknown> }[] = [];
+const attrPatches: { mask: string; body: { attributes: Record<string, unknown>[] } }[] = [];
+const categoryQueries: string[] = [];
+const attrs = {
+  name: "locations/10/attributes",
+  attributes: [
+    { name: "attributes/has_wi_fi", valueType: "BOOL", values: [true] },
+    { name: "attributes/pay_methods", valueType: "REPEATED_ENUM", repeatedEnumValue: { setValues: ["cash"] } },
+  ],
+};
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
   headers: { get: () => null },
@@ -51,6 +65,39 @@ const fake: GoogleFetcher = async (url, init) => {
   if (u.pathname === "/v1/accounts") return res(200, { accounts: [{ name: "accounts/1" }] });
   if (u.pathname === "/v1/accounts/1/locations")
     return res(200, { locations: [{ name: "locations/10", title: "Le Bistrot" }] });
+  if (u.pathname === "/v1/categories") {
+    categoryQueries.push(u.searchParams.get("filter") ?? "");
+    return res(200, {
+      categories: [
+        { name: "categories/gcid:bistro", displayName: "Bistrot" },
+        { name: "categories/gcid:french_restaurant", displayName: "Restaurant français" },
+      ],
+    });
+  }
+  if (u.pathname === "/v1/attributes")
+    return res(200, {
+      attributeMetadata: [
+        { parent: "attributes/has_wi_fi", valueType: "BOOL", displayName: "Wi-Fi", groupDisplayName: "Équipements" },
+        {
+          parent: "attributes/pay_methods",
+          valueType: "REPEATED_ENUM",
+          displayName: "Paiements",
+          groupDisplayName: "Paiements",
+          valueMetadata: [
+            { value: "cash", displayName: "Espèces" },
+            { value: "nfc", displayName: "Sans contact" },
+          ],
+        },
+        { parent: "attributes/url_menu", valueType: "URL", displayName: "Menu", groupDisplayName: "Liens" },
+        { parent: "attributes/old", valueType: "BOOL", displayName: "Ancien", deprecated: true },
+      ],
+    });
+  if (u.pathname === "/v1/locations/10/attributes") {
+    if (init.method === "GET") return res(200, attrs);
+    const body = JSON.parse(init.body!) as { attributes: Record<string, unknown>[] };
+    attrPatches.push({ mask: u.searchParams.get("attributeMask") ?? "", body });
+    return res(200, body);
+  }
   if (u.pathname === "/v1/locations/10") {
     if (init.method === "GET") return res(200, location);
     if (init.method === "PATCH") {
@@ -114,6 +161,15 @@ vi.mock("@/lib/services/marketing/google-fiche-edit", async (orig) => {
       e: string,
       ch: Parameters<typeof m.saveGoogleFiche>[2],
     ) => m.saveGoogleFiche(ctx, e, ch, db, fake, T0),
+    getGoogleAttributes: (ctx: Parameters<typeof m.getGoogleAttributes>[0], e: string) =>
+      m.getGoogleAttributes(ctx, e, db, fake, T0),
+    saveGoogleAttributes: (
+      ctx: Parameters<typeof m.saveGoogleAttributes>[0],
+      e: string,
+      v: Parameters<typeof m.saveGoogleAttributes>[2],
+    ) => m.saveGoogleAttributes(ctx, e, v, db, fake, T0),
+    searchGoogleCategories: (ctx: Parameters<typeof m.searchGoogleCategories>[0], e: string, q: string) =>
+      m.searchGoogleCategories(ctx, e, q, db, fake, T0),
   };
 });
 
@@ -162,7 +218,7 @@ describe("fiche Google partie par partie", () => {
     expect(r.status).toBe("success");
     expect(patches.map((x) => x.mask)).toEqual(["regularHours"]);
     await saveGoogleSectionAction(IDLE, fd({ establishmentId: est, section: "phone", phone: "01 11 22 33 44" }));
-    expect(patches.map((x) => x.mask)).toEqual(["regularHours", "phoneNumbers.primaryPhone"]);
+    expect(patches.map((x) => x.mask)).toEqual(["regularHours", "phoneNumbers"]);
     const same = await saveGoogleSectionAction(
       IDLE,
       fd({ establishmentId: est, section: "phone", phone: "01 11 22 33 44" }),
@@ -192,6 +248,142 @@ describe("fiche Google partie par partie", () => {
     expect(p!.description).toBe("Seulement la description");
     expect(p!.phone).not.toBeNull();
     expect(p!.cuisines).toEqual(["française"]);
+  });
+
+  it("nom, adresse, catégories, statut : refusés sans « J'ai compris », puis seule la partie part", async () => {
+    current = A.ctx;
+    patches.length = 0;
+    const noConfirm = await saveGoogleSectionAction(IDLE, fd({ establishmentId: est, section: "title", title: "X" }));
+    expect(noConfirm.status).toBe("error");
+    expect(noConfirm.message).toMatch(/nouvelle vérification/);
+    expect(patches).toHaveLength(0);
+    const t = await saveGoogleSectionAction(
+      IDLE,
+      fd({ establishmentId: est, section: "title", title: "Le Bistrot d'Or", confirm: "1", description: "x" }),
+    );
+    expect(t.status).toBe("success");
+    expect(patches.map((x) => x.mask)).toEqual(["title"]);
+    expect(patches[0]!.body).toEqual({ title: "Le Bistrot d'Or" });
+
+    const addr = await saveGoogleSectionAction(
+      IDLE,
+      fd({
+        establishmentId: est,
+        section: "address",
+        confirm: "1",
+        addr_line_0: "4 rue Z",
+        addr_postal: "75011",
+        addr_city: "Paris",
+        addr_region: "FR",
+      }),
+    );
+    expect(addr.status).toBe("success");
+    expect(patches[1]).toEqual({
+      mask: "storefrontAddress",
+      body: {
+        storefrontAddress: { regionCode: "FR", addressLines: ["4 rue Z"], postalCode: "75011", locality: "Paris" },
+      },
+    });
+
+    const found = await searchGoogleCategoriesAction(est, "bistrot");
+    expect(found).toMatchObject({
+      ok: true,
+      categories: [{ displayName: "Bistrot" }, { displayName: "Restaurant français" }],
+    });
+    expect(categoryQueries.at(-1)).toBe("displayName=bistrot");
+    const f = fd({ establishmentId: est, section: "categories", confirm: "1", cat_primary: "categories/gcid:bistro" });
+    f.append("cat_add", "categories/gcid:french_restaurant");
+    expect((await saveGoogleSectionAction(IDLE, f)).status).toBe("success");
+    expect(patches[2]).toEqual({
+      mask: "categories",
+      body: {
+        categories: {
+          primaryCategory: { name: "categories/gcid:bistro" },
+          additionalCategories: [{ name: "categories/gcid:french_restaurant" }],
+        },
+      },
+    });
+    const bad = fd({ establishmentId: est, section: "categories", confirm: "1", cat_primary: "Bistrot" });
+    expect((await saveGoogleSectionAction(IDLE, bad)).status).toBe("error");
+
+    await saveGoogleSectionAction(
+      IDLE,
+      fd({ establishmentId: est, section: "openInfo", confirm: "1", open_status: "CLOSED_TEMPORARILY", open_date: "" }),
+    );
+    expect(patches[3]).toEqual({ mask: "openInfo", body: { openInfo: { status: "CLOSED_TEMPORARILY" } } });
+    expect(patches).toHaveLength(4);
+  });
+
+  it("téléphones secondaires, horaires exceptionnels et libellés : chacun seul", async () => {
+    patches.length = 0;
+    await saveGoogleSectionAction(
+      IDLE,
+      fd({ establishmentId: est, section: "phone", phone: "01 11 22 33 44", phone_extra_0: "06 00 00 00 01" }),
+    );
+    expect(patches[0]).toEqual({
+      mask: "phoneNumbers",
+      body: { phoneNumbers: { primaryPhone: "01 11 22 33 44", additionalPhones: ["06 00 00 00 01"] } },
+    });
+    await saveGoogleSectionAction(
+      IDLE,
+      fd({
+        establishmentId: est,
+        section: "specialHours",
+        sh_count: "3",
+        sh_0_date: "2026-12-25",
+        sh_0_closed: "1",
+        sh_1_date: "2026-12-31",
+        sh_1_o: "19:00",
+        sh_1_c: "02:00",
+        sh_2_date: "",
+      }),
+    );
+    expect(patches[1]).toEqual({
+      mask: "specialHours",
+      body: {
+        specialHours: {
+          specialHourPeriods: [
+            { startDate: { year: 2026, month: 12, day: 25 }, closed: true },
+            {
+              startDate: { year: 2026, month: 12, day: 31 },
+              openTime: { hours: 19 },
+              endDate: { year: 2027, month: 1, day: 1 },
+              closeTime: { hours: 2 },
+            },
+          ],
+        },
+      },
+    });
+    await saveGoogleSectionAction(IDLE, fd({ establishmentId: est, section: "labels", labels: "Paris 11, test" }));
+    expect(patches[2]).toEqual({ mask: "labels", body: { labels: ["Paris 11", "test"] } });
+    expect(patches).toHaveLength(3);
+  });
+
+  it("attributs : seuls ceux qui changent partent (masque attributeMask), un vidé est retiré", async () => {
+    attrPatches.length = 0;
+    const f = fd({
+      establishmentId: est,
+      "attrp:attributes/has_wi_fi": "1",
+      "attr:attributes/has_wi_fi": "true",
+      "attrp:attributes/pay_methods": "1",
+      "attrp:attributes/url_menu": "1",
+      "attr:attributes/url_menu": "https://bistrot.example/carte",
+    });
+    f.append("attr:attributes/pay_methods", "nfc");
+    const r = await saveGoogleAttributesAction(IDLE, f);
+    expect(r).toMatchObject({ status: "success" });
+    expect(attrPatches).toHaveLength(1);
+    expect(attrPatches[0]!.mask).toBe("attributes/pay_methods,attributes/url_menu");
+    expect(attrPatches[0]!.body.attributes).toEqual([
+      { name: "attributes/pay_methods", repeatedEnumValue: { setValues: ["nfc"], unsetValues: ["cash"] } },
+      { name: "attributes/url_menu", uriValues: [{ uri: "https://bistrot.example/carte" }] },
+    ]);
+    const off = fd({ establishmentId: est, "attrp:attributes/has_wi_fi": "1", "attr:attributes/has_wi_fi": "" });
+    await saveGoogleAttributesAction(IDLE, off);
+    expect(attrPatches[1]).toEqual({
+      mask: "attributes/has_wi_fi",
+      body: { name: "locations/10/attributes", attributes: [] },
+    });
   });
 
   it("lecture seule : refusé, rien envoyé", async () => {
