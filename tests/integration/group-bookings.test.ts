@@ -292,6 +292,30 @@ describe("fiche PDF du groupe", () => {
     expect(changes.map((c) => c.kind)).toEqual(["creation"]);
   });
 
+  it("une fiche arrivée après le planning complète le groupe sans « modification » dans l'historique", async () => {
+    await applyClubGroups(A.ctx, est, { groups: [{ ...plain, externalRef: "PDF-3" }] }, "compte");
+    expect((await row("PDF-3")).menuTitle).toBeNull();
+    const s = await applyClubGroups(
+      A.ctx,
+      est,
+      {
+        groups: [{ ...plain, externalRef: "PDF-3" }],
+        pdfs: [{ externalRef: "PDF-3", name: "f.pdf", bytes: await fictionalSheetPdf() }],
+      },
+      "compte",
+    );
+    expect(s).toMatchObject({ unchanged: 1, updated: 0 });
+    const r = await row("PDF-3");
+    expect(r.menuTitle).toBe("MENU 2 + KIR + CAFE");
+    expect(Number(r.pricePerPax)).toBe(32);
+    expect(r.pdf).not.toBeNull();
+    const changes = await db
+      .select()
+      .from(schema.groupBookingChanges)
+      .where(eq(schema.groupBookingChanges.groupBookingId, r.id));
+    expect(changes.map((c) => c.kind)).toEqual(["creation"]);
+  });
+
   it("une nouvelle fiche qui change le prix laisse une trace dans l'historique", async () => {
     const bytes = await fictionalSheetPdf(
       (await import("../fixtures/club-sheet")).FICTIONAL_SHEET.map((i) =>

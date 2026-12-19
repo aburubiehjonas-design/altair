@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.629.3",
+    date: "2026-12-19",
+    title: "Groupes du Club : la fiche complète",
+    highlights: [
+      {
+        text: "Chaque groupe du Club affiche maintenant le menu, les infos, la TVA et la fiche PDF, lus sur la fiche du Club.",
+        href: "/groupes",
+      },
+    ],
+    fixes: [
+      "La fiche PDF des groupes du Club n'était jamais téléchargée : le menu, les infos et la TVA restaient vides.",
+    ],
+  },
+  {
     version: "0.629.2",
     date: "2026-12-19",
     title: "Coulisses : base de données allégée",

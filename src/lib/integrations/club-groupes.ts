@@ -7,7 +7,10 @@
  *   - GET  /api/reservations?typeReservation=planning|annulations&page=N&rowsPerPage=N  (Authorization: Bearer <token>)
  *       → { blocs, reservations: [{ idReservation, dateReservation, heureReservation, service, agence, reference,
  *           pax, free, statut (OPTION | RESERVATION | MODIFICATION | ANNULATION), dateMaj, montant, confirmation, pdf, … }] }
- *   - GET  /api/reservation/download?idReservation=<id>&typeDocument=pdf  → fiche PDF du groupe
+ *   - GET  /api/reservation/download?idReservation=<id>&typeDocument=pdf  → fiche PDF du groupe (octets du fichier). Le site
+ *       la demande en « blob » avec l'en-tête Accept d'axios (« application/json, text/plain, *\/* ») et seulement si
+ *       `pdf` vaut vrai sur la ligne (relu dans son code public le 19/12/2026). Demander « Accept: application/json » seul
+ *       faisait refuser la fiche (correctif v0.629.3 : menu, infos, TVA et lien PDF restaient vides).
  * Les noms de champs viennent du code public du site ; leur format exact (dates, montants) n'a pas été lu (aucun appel direct
  * fait depuis la session de vérification) : la lecture est donc tolérante et toute ligne illisible est écartée avec son motif.
  *
@@ -182,6 +185,32 @@ const defaultFetch: ClubFetch = async (url, init) => {
   }
 };
 
+const isPdfAt = (b: Uint8Array, i: number) =>
+  b[i] === 0x25 && b[i + 1] === 0x50 && b[i + 2] === 0x44 && b[i + 3] === 0x46;
+
+/**
+ * Octets d'une fiche PDF reçue du Club, ou null. Accepte le fichier brut (« %PDF » dans les 1 024 premiers octets, comme
+ * les lecteurs PDF), ou le même fichier envoyé en base64, seul ou dans un JSON (« "JVBERi… " », { file | data | content }).
+ */
+export function clubPdfBytes(raw: Uint8Array): Uint8Array | null {
+  if (raw.byteLength === 0 || raw.byteLength > MAX_PDF_BYTES * 2) return null;
+  for (let i = 0; i <= Math.min(1024, raw.byteLength - 4); i++)
+    if (isPdfAt(raw, i)) return raw.byteLength - i > MAX_PDF_BYTES ? null : raw.subarray(i);
+  let text = new TextDecoder().decode(raw).trim();
+  try {
+    const j = JSON.parse(text) as unknown;
+    const o = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
+    const v = typeof j === "string" ? j : (o.file ?? o.data ?? o.content ?? o.pdf);
+    if (typeof v === "string") text = v.trim();
+  } catch {
+    /* pas du JSON : base64 brut éventuel */
+  }
+  text = text.replace(/^data:application\/pdf;base64,/, "").replace(/\s+/g, "");
+  if (!/^JVBER[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
+  const bytes = new Uint8Array(Buffer.from(text, "base64"));
+  return bytes.byteLength <= MAX_PDF_BYTES && isPdfAt(bytes, 0) ? bytes : null;
+}
+
 /** Lecteur réel : connexion, planning (pages), annulations, fiches PDF des groupes nouveaux ou mis à jour. */
 export function liveClubReader(
   fetcher: ClubFetch = defaultFetch,
@@ -190,7 +219,17 @@ export function liveClubReader(
   const call = async (path: string, init: Parameters<ClubFetch>[1]) => {
     const url = `${CLUB_API}${path}`;
     assertAllowedClubUrl(url);
-    return fetcher(url, { ...init, headers: { ...init.headers, VersionFront: "1.2", Accept: "application/json" } });
+    // En-têtes du site du Club lui-même ; ceux de l'appel (Accept de la fiche PDF) l'emportent.
+    return fetcher(url, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        Pragma: "no-cache",
+        "Cache-Control": "no-store,no-cache",
+        ...init.headers,
+        VersionFront: "1.2",
+      },
+    });
   };
   return {
     async read(creds) {
@@ -208,6 +247,8 @@ export function liveClubReader(
       const auth = { Authorization: `Bearer ${token}` };
       const groups: ClubGroupInput[] = [];
       const skipped: { ref: string; reason: string }[] = [];
+      // Le Club dit, ligne par ligne, s'il a déposé une fiche PDF (`pdf: false` : rien à télécharger pour l'instant).
+      const noPdf = new Set<string>();
       for (const type of ["planning", "annulations"] as const) {
         for (let page = 1; page <= MAX_PAGES; page++) {
           const q = new URLSearchParams({ typeReservation: type, rowsPerPage: String(PAGE_SIZE), page: String(page) });
@@ -218,8 +259,10 @@ export function liveClubReader(
           for (const r of rows) {
             if (!r || typeof r !== "object") continue;
             const m = mapClubReservation(r as Record<string, unknown>, type === "annulations");
-            if ("group" in m) groups.push(m.group);
-            else skipped.push(m);
+            if ("group" in m) {
+              groups.push(m.group);
+              if ((r as { pdf?: unknown }).pdf === false) noPdf.add(m.group.externalRef);
+            } else skipped.push(m);
           }
           if (rows.length < PAGE_SIZE) break;
         }
@@ -232,17 +275,27 @@ export function liveClubReader(
       }
       const pdfs: ClubReadResult["pdfs"] = [];
       for (const g of [...byRef.values()]
-        .filter((x) => x.state !== "annulee" && (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false))
+        .filter(
+          (x) =>
+            x.state !== "annulee" &&
+            !noPdf.has(x.externalRef) &&
+            (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false),
+        )
         .slice(0, MAX_PDFS_PER_READ)) {
         const q = new URLSearchParams({ idReservation: g.externalRef, typeDocument: "pdf" });
-        const res = await call(`/api/reservation/download?${q}`, { method: "GET", headers: auth });
-        if (res.status !== 200) continue;
-        const buf = new Uint8Array(await res.arrayBuffer());
-        if (
-          buf.byteLength > MAX_PDF_BYTES ||
-          !(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)
-        )
+        const res = await call(`/api/reservation/download?${q}`, {
+          method: "GET",
+          headers: { ...auth, Accept: "application/pdf, application/octet-stream, application/json, text/plain, */*" },
+        });
+        if (res.status !== 200) {
+          skipped.push({ ref: g.externalRef, reason: `Fiche PDF refusée par le Club (code ${res.status})` });
           continue;
+        }
+        const buf = clubPdfBytes(new Uint8Array(await res.arrayBuffer()));
+        if (!buf) {
+          skipped.push({ ref: g.externalRef, reason: "Fiche PDF du Club illisible" });
+          continue;
+        }
         pdfs.push({
           externalRef: g.externalRef,
           name: `${[g.day, g.agency, g.groupName].filter(Boolean).join(" - ").slice(0, 150)}.pdf`,
