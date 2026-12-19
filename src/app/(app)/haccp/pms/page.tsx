@@ -47,7 +47,12 @@ function BlockView({ b }: { b: PmsBlock }) {
             </Badge>
             {b.text}
           </span>
-          <Link href={b.href} className="font-semibold text-accent underline underline-offset-2">
+          {/* HX-28 (audit v0.610) : lien vers la section à compléter en vrai bouton de 44 px (il mesurait 20 px au doigt). */}
+          <Link
+            href={b.href}
+            data-pms-fix
+            className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
+          >
             {b.action}
           </Link>
         </p>
@@ -179,7 +184,7 @@ export default async function PmsPage({
                     key={i}
                     href={t.href}
                     title={t.text}
-                    className="inline-flex h-10 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
+                    className="inline-flex min-h-11 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
                   >
                     {t.action}
                   </Link>
