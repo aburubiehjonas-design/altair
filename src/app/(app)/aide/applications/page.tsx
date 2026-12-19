@@ -14,7 +14,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 export const metadata: Metadata = { title: "Les applications ALTAIR" };
 
 /**
- * Aide › Applications (refaite en v0.633.5 à la demande de Jonas du 19/12/2026 : « vu que j'ai les applications sur
+ * Aide › Applications (refaite en v0.634.4 à la demande de Jonas du 19/12/2026 : « vu que j'ai les applications sur
  * Play Store et App Store, mieux présenter et plus simple »).
  * Une carte par application des boutiques (`store-apps.json`) : à quoi elle sert, comment on s'y connecte, ses deux
  * boutons (adresses de `src/lib/site/stores.ts`, fiches vérifiées le 19/12/2026) et, sur ordinateur, un QR code

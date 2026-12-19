@@ -93,7 +93,7 @@ function storeLabel(name: string): string {
 /**
  * Boutique du téléphone qui ouvre un lien, d'après son identité (user-agent) : iPhone / iPad → App Store,
  * Android → Google Play, autre (ordinateur) → `null`. Sert au QR code « Scannez avec le téléphone » de
- * Aide › Applications (`/appli/<code>`, v0.633.5) : un seul QR code par application, quel que soit le téléphone.
+ * Aide › Applications (`/appli/<code>`, v0.634.4) : un seul QR code par application, quel que soit le téléphone.
  * Un iPad récent se présente comme un Mac : il reçoit alors la page des applications, avec les deux boutons.
  */
 export function storeForUserAgent(ua: string | null | undefined): StoreId | null {
