@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit RH & Planning du 18/12, lot 1 (v0.596) : heures du contrat à part dans l'export de paie (RHP-01), borne « Pas venu » (RHP-03), un seul endroit pour envoyer (RHP-06), écrans (RHP-13 à 16). Lots 2 (v0.597) et 3 (v0.598) à suivre.
+- [x] Audit sécurité du 18/12, lot 1 (v0.593) : toutes les pièces salariés chiffrées, export ZIP lisible, FEC réservé, vrais 404, compteurs newsletter plafonnés, test des pages publiques. Restent lot 2 (serveur) et lot 3 (choix de Jonas).
 - [x] Audit des applis lot 3 (v0.592) : AP-03, 07, 13, 14, 15, 19. Reste : publier la nouvelle version (Apple puis Google, AAB envoyés par Jonas), puis régler `minAppVersion` à 0.592.0 ; lot 4 (saisie sans réseau) non choisi.
 - [x] Audit des applis lot 2 (v0.591) : AP-04, 05, 08, 12, 18. Reste : lot 3 (nouvelle version des 5 applis).
 - [x] Audit des applis lot 1 (v0.590) : AP-01, 02, 09, 10, 11, 16, 17. Reste : Jonas recopie les textes POINTEUSE et MARKETING dans les consoles ; lots 2 (session, notifications Mon espace) et 3 (nouvelle version des applis).

@@ -36,6 +36,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.593.0",
+    date: "2026-12-18",
+    title: "Documents des salariés mieux protégés",
+    highlights: [
+      { text: "Tous les documents des salariés sont chiffrés, plus seulement les pièces d'identité et de santé." },
+      { text: "L'export « Tout télécharger » rend les pièces d'identité lisibles.", href: "/administration/donnees" },
+      { text: "Les exports FEC et grand livre sont réservés à la direction et au comptable." },
+    ],
+  },
+  {
     version: "0.592.0",
     date: "2026-12-19",
     title: "Nouvelle version des applis",
