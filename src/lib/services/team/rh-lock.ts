@@ -9,6 +9,7 @@
  *
  * Droits : clock.manage (envoi à la comptable) et team.sensitive (direction, RH). Toujours un mois terminé.
  */
+import { DomainError } from "@/lib/errors";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -16,7 +17,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 
-export class RhLockError extends Error {}
+export class RhLockError extends DomainError {}
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
