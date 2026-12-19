@@ -36,6 +36,20 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.634.9",
+    date: "2026-12-19",
+    title: "Les applications ALTAIR, plus simples à installer",
+    highlights: [
+      {
+        text: "Aide › Applications montre les 5 applications avec leur icône, à quoi elles servent et leurs boutons App Store et Google Play. Sur ordinateur, un QR code par application : le téléphone qui le scanne ouvre directement sa boutique.",
+        href: "/aide/applications",
+      },
+      {
+        text: "Se connecter tient en deux encadrés : avec un compte (Planning, Marketing) ou en liant une tablette du restaurant par code (Pointeuse, HACCP, Commande).",
+      },
+    ],
+  },
+  {
     version: "0.634.8",
     date: "2026-12-19",
     title: "Réponses aux avis : tout corriger en un appui",
