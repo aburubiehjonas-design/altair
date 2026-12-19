@@ -10,7 +10,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 import { cancelChecklistAction } from "../../../actions";
 import { CancelForm } from "../../../cancel-form";
-import { fmtDateTime } from "../../../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Résultat de liste de contrôle" };
 const LABEL = { oui: "Oui", non: "Non", na: "Non évalué" } as const;

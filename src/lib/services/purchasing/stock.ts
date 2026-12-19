@@ -43,8 +43,9 @@ import { closeConsumedLotsUnchecked } from "@/lib/services/haccp/stock-expiry-au
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class StockError extends Error {}
+export class StockError extends DomainError {}
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -410,7 +411,7 @@ async function lockDraftInventory(ctx: AccessContext, tx: Tx, id: string, messag
     .from(schema.inventories)
     .where(and(eq(schema.inventories.id, id), eq(schema.inventories.organizationId, ctx.organizationId)))
     .for("update");
-  if (!cur) throw new StockError("Inventaire introuvable.");
+  if (!cur) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (cur.status !== "draft") throw new StockError(message);
 }
 
@@ -451,7 +452,7 @@ export async function saveInventoryCounts(
 ) {
   assertPermission(ctx, "stock.manage");
   const inv = await loadInventory(ctx, id, dbx);
-  if (!inv) throw new StockError("Inventaire introuvable.");
+  if (!inv) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (inv.status !== "draft") throw new StockError("Inventaire déjà validé : il ne peut plus être modifié.");
   if (opts.merge && counts.some((c) => !isUuid(c.itemId))) throw new StockError("Article inconnu dans cet inventaire.");
   const filled = counts.filter((c) => c.quantity.trim() !== "");
@@ -515,7 +516,7 @@ export async function saveInventoryCounts(
 export async function validateInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const data = await getInventory(ctx, id, dbx);
-  if (!data) throw new StockError("Inventaire introuvable.");
+  if (!data) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (data.inv.status !== "draft") throw new StockError("Inventaire déjà validé.");
   await assertStockPeriodOpen(
     dbx,
@@ -635,7 +636,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
 export async function deleteDraftInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const inv = await loadInventory(ctx, id, dbx);
-  if (!inv) throw new StockError("Inventaire introuvable.");
+  if (!inv) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (inv.status !== "draft") throw new StockError("Un inventaire validé ne peut pas être supprimé.");
   await dbx.transaction(async (tx) => {
     await lockDraftInventory(ctx, tx, id, "Un inventaire validé ne peut pas être supprimé.");
@@ -665,7 +666,7 @@ export async function consumptionBetween(
 ) {
   assertPermission(ctx, "stock.view");
   const [a, b] = await Promise.all([getInventory(ctx, openingId, dbx), getInventory(ctx, closingId, dbx)]);
-  if (!a || !b) throw new StockError("Inventaire introuvable.");
+  if (!a || !b) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (a.inv.status !== "validated" || b.inv.status !== "validated")
     throw new StockError("Les deux inventaires doivent être validés.");
   if (a.inv.establishmentId !== b.inv.establishmentId)
@@ -1067,12 +1068,12 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
   const vat = parseVatRate(data.vatRate);
   let before: typeof schema.recipes.$inferSelect | undefined;
   if (id) {
-    if (!isUuid(id)) throw new StockError("Fiche introuvable.");
+    if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
     [before] = await dbx
       .select()
       .from(schema.recipes)
       .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
-    if (!before) throw new StockError("Fiche introuvable.");
+    if (!before) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   }
   await validateRecipeLines(ctx, id, data.lines, dbx);
   if (data.categoryId) await assertRecipeCategory(ctx, data.categoryId, dbx);
@@ -1240,12 +1241,12 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
 /** Duplique une fiche (lignes, étapes, allergènes ajoutés) sous un nouveau nom libre. */
 export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
-  if (!isUuid(id)) throw new StockError("Fiche introuvable.");
+  if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.recipes)
     .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
-  if (!r) throw new StockError("Fiche introuvable.");
+  if (!r) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   const lines = await dbx
     .select()
     .from(schema.recipeLines)
@@ -1311,13 +1312,13 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
 
 export async function setRecipeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
-  if (!isUuid(id)) throw new StockError("Fiche introuvable.");
+  if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   const r = await dbx
     .update(schema.recipes)
     .set({ archivedAt: archived ? new Date() : null })
     .where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)))
     .returning({ id: schema.recipes.id });
-  if (!r.length) throw new StockError("Fiche introuvable.");
+  if (!r.length) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

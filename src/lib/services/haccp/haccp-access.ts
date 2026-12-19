@@ -6,10 +6,9 @@
  * La table `haccp_access_codes` (code d'établissement, v0.193) a été supprimée en v0.461 (migration 0238).
  * v0.462 : la création du compte technique et son changement de nom sont inscrits au journal d'audit (« qui a fait quoi »).
  */
-import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hashPassword } from "@/lib/services/core/auth";
+import { insertUser } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -39,16 +38,12 @@ export async function ensureDeviceUser(
     }
     return device.serviceUserId;
   }
-  const [u] = await dbx
-    .insert(schema.users)
-    .values({
-      email: `appareil-${device.id}@tablettes.altair.invalid`,
-      displayName,
-      passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-      disabledAt: new Date(),
-      createdByOrganizationId: device.organizationId,
-    })
-    .returning({ id: schema.users.id });
+  const u = await insertUser(dbx, {
+    email: `appareil-${device.id}@tablettes.altair.invalid`,
+    displayName,
+    disabled: true,
+    createdByOrganizationId: device.organizationId,
+  });
   await dbx.update(schema.tabletDevices).set({ serviceUserId: u!.id }).where(eq(schema.tabletDevices.id, device.id));
   await writeAudit(dbx, {
     organizationId: device.organizationId,

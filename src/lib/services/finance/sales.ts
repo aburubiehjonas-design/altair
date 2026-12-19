@@ -7,6 +7,7 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
 export type ImportOutcome =
   | {
@@ -308,7 +309,7 @@ async function ticketConflicts(
 export const SALES_DETAIL_MAX_LINES = 80_000;
 
 /** Volume trop grand pour un écran de détail : message à afficher tel quel (jamais un arrêt du serveur). */
-export class SalesVolumeError extends Error {
+export class SalesVolumeError extends DomainError {
   override name = "SalesVolumeError";
 }
 
@@ -458,7 +459,7 @@ export async function listSalePayments(
     );
 }
 
-export class SalesError extends Error {}
+export class SalesError extends DomainError {}
 
 /**
  * Annule un import de ventes (erreur de fichier, mauvais établissement) : les lignes de ce lot sont retirées d'ALTAIR,
@@ -480,7 +481,7 @@ export async function revertImport(
     .select()
     .from(B)
     .where(and(eq(B.id, batchId), eq(B.organizationId, ctx.organizationId)));
-  if (!b) throw new SalesError("Import introuvable.");
+  if (!b) throw new SalesError("Import introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, b.establishmentId, dbx);
   if (b.status !== "completed") throw new SalesError("Cet import est déjà annulé.");
   await assertPeriodOpen(

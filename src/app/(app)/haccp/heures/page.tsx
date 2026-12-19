@@ -8,7 +8,7 @@ import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, readingSlots } f
 import { ActionForm } from "@/components/ui/action-form";
 import { buttonClass, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import {
   removeClosureAction,
   saveClosedWeekdaysAction,

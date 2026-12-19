@@ -22,8 +22,9 @@ import {
   type WeekSplit,
 } from "@/lib/team/payroll";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollError extends Error {}
+export class PayrollError extends DomainError {}
 /** Dernier jour d'un mois « AAAA-MM ». */
 const lastDayOf = (month: string) => {
   const [y, m] = month.split("-").map(Number);

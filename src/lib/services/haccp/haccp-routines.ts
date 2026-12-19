@@ -60,12 +60,12 @@ async function cancelRow(
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(table)
     .where(and(eq(table.id, id), eq(table.organizationId, ctx.organizationId)));
-  if (!r) throw new HaccpError("Enregistrement introuvable.");
+  if (!r) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
   await dbx.transaction(async (tx) => {
@@ -109,12 +109,12 @@ export const cleaningTaskSchema = z.object({
 });
 
 async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new HaccpError("Zone introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Zone introuvable.", { code: "introuvable" });
   const [z0] = await dbx
     .select()
     .from(schema.cleaningZones)
     .where(and(eq(schema.cleaningZones.id, id), eq(schema.cleaningZones.organizationId, ctx.organizationId)));
-  if (!z0) throw new HaccpError("Zone introuvable.");
+  if (!z0) throw new HaccpError("Zone introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, z0.establishmentId, dbx as DB);
   return z0;
 }
@@ -191,12 +191,12 @@ export async function saveCleaningTask(
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+      if (!isUuid(id)) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
       const [before] = await tx
         .select()
         .from(schema.cleaningTasks)
         .where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
-      if (!before) throw new HaccpError("Poste introuvable.");
+      if (!before) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
       const oldZone = await loadZone(ctx, before.zoneId, tx);
       if (oldZone.establishmentId !== zone.establishmentId)
         throw new HaccpError("Un poste reste dans son établissement.");
@@ -264,12 +264,12 @@ export async function archiveCleaning(
     });
     return;
   }
-  if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   const [before] = await dbx
     .select()
     .from(schema.cleaningTasks)
     .where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
-  if (!before) throw new HaccpError("Poste introuvable.");
+  if (!before) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   await loadZone(ctx, before.zoneId, dbx);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -290,12 +290,12 @@ export async function archiveCleaning(
 }
 
 async function loadTask(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.cleaningTasks)
     .where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
-  if (!t) throw new HaccpError("Poste introuvable.");
+  if (!t) throw new HaccpError("Poste introuvable.", { code: "introuvable" });
   return { task: t, zone: await loadZone(ctx, t.zoneId, dbx) };
 }
 
@@ -676,7 +676,7 @@ export async function recordCleaning(
     rows.length !== ids.length ||
     rows.some((r) => r.zone.establishmentId !== data.establishmentId || r.task.archivedAt || r.zone.archivedAt)
   )
-    throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.");
+    throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
   const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
   const proofs = new Map<string, { data: Buffer; mime: string }>();
   for (const [taskId, bytes] of Object.entries(photos)) {
@@ -768,7 +768,7 @@ export async function listCleaningRecords(
 /** Photo d'un poste nettoyé : servie seulement si l'établissement du nettoyage est accessible. */
 export async function readCleaningPhoto(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(recordId)) throw new HaccpError("Photo introuvable.");
+  if (!isUuid(recordId)) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const P = schema.cleaningRecordPhotos,
     r = schema.cleaningRecords;
   const [row] = await dbx
@@ -778,7 +778,7 @@ export async function readCleaningPhoto(ctx: AccessContext, recordId: string, db
     .where(
       and(eq(P.recordId, recordId), eq(P.organizationId, ctx.organizationId), eq(r.organizationId, ctx.organizationId)),
     );
-  if (!row) throw new HaccpError("Photo introuvable.");
+  if (!row) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.est, dbx);
   return { data: row.data, mime: row.mime };
 }
@@ -820,12 +820,12 @@ export const checklistTemplateSchema = z.object({
 });
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.checklistTemplates)
     .where(and(eq(schema.checklistTemplates.id, id), eq(schema.checklistTemplates.organizationId, ctx.organizationId)));
-  if (!t) throw new HaccpError("Liste de contrôle introuvable.");
+  if (!t) throw new HaccpError("Liste de contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -870,7 +870,7 @@ export async function saveChecklistTemplate(
   const extra = { moment: data.moment, team: data.team, photoItems };
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadTemplate(ctx, id, tx as unknown as DB);
+      const before = await loadTemplate(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Une liste de contrôle reste dans son établissement.");
       const [row] = await tx
@@ -1056,7 +1056,7 @@ export async function readChecklistPhoto(ctx: AccessContext, runId: string, item
     .select({ photo: p.photo, mime: p.mime })
     .from(p)
     .where(and(eq(p.runId, runId), eq(p.itemIndex, itemIndex), eq(p.organizationId, ctx.organizationId)));
-  if (!r) throw new HaccpError("Photo introuvable.");
+  if (!r) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   return { data: r.photo, mime: r.mime };
 }
 
@@ -1129,7 +1129,7 @@ export async function recordOilCheck(ctx: AccessContext, input: z.input<typeof o
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
   if (!fryer || fryer.establishmentId !== data.establishmentId || fryer.kind !== "friteuse" || fryer.archivedAt)
-    throw new HaccpError("Friteuse introuvable ou archivée.");
+    throw new HaccpError("Friteuse introuvable ou archivée.", { code: "introuvable" });
   let temperature: string | null = null,
     polarPct: string | null = null;
   try {
@@ -1298,7 +1298,7 @@ export async function routineStats(
 
 export async function getChecklistRun(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.", { code: "introuvable" });
   const r = schema.checklistRuns;
   const [row] = await dbx
     .select({ run: r, establishmentName: schema.establishments.name, by: schema.users.displayName })
@@ -1306,7 +1306,7 @@ export async function getChecklistRun(ctx: AccessContext, id: string, dbx: DB = 
     .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Liste de contrôle introuvable.");
+  if (!row) throw new HaccpError("Liste de contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.run.establishmentId, dbx);
   return row;
 }

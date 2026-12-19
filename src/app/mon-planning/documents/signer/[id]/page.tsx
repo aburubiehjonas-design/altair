@@ -6,6 +6,7 @@ import { SignerFlow } from "@/app/signer/signer-flow";
 import { mySignatureOnFile } from "@/lib/services/team/planning-signatures";
 import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../../../actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata = { title: "Document à signer" };
 
@@ -13,7 +14,7 @@ export const metadata = { title: "Document à signer" };
 export default async function SignInMySpace({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("self.view");
   const { id } = await params;
-  const onFile = await mySignatureOnFile(s.ctx).catch(() => null);
+  const onFile = await mySignatureOnFile(s.ctx).catch(logged("signer/[id]", null));
   return (
     <>
       <Link

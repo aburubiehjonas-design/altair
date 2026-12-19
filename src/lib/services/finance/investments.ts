@@ -12,8 +12,9 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { SCENARIO_KINDS, SCENARIO_STATUSES, simulate, type ScenarioInput } from "@/lib/investments/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class ScenarioError extends Error {}
+export class ScenarioError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const codes = <T extends readonly { code: string }[]>(list: T) =>
@@ -93,14 +94,14 @@ export const toInput = (r: Row): ScenarioInput => ({
 });
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ScenarioError("Simulation introuvable.");
+  if (!isUuid(id)) throw new ScenarioError("Simulation introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.investmentScenarios)
     .where(
       and(eq(schema.investmentScenarios.id, id), eq(schema.investmentScenarios.organizationId, ctx.organizationId)),
     );
-  if (!r) throw new ScenarioError("Simulation introuvable.");
+  if (!r) throw new ScenarioError("Simulation introuvable.", { code: "introuvable" });
   if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }

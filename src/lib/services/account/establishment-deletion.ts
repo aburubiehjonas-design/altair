@@ -23,13 +23,14 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Conn = DB | Tx;
 
-export class EstablishmentDeletionError extends Error {
-  constructor(message: string) {
-    super(message);
+export class EstablishmentDeletionError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "EstablishmentDeletionError";
   }
 }
@@ -456,7 +457,7 @@ export async function deleteEstablishment(
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );
-    await assertRecentExport(ctx.organizationId, tx as unknown as DB); // REG-013 : archive téléchargée avant tout effacement
+    await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     const { counts, blockers } = await purgeScope(

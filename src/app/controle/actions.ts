@@ -2,12 +2,8 @@
 import { requestMeta } from "@/lib/auth/session";
 import { countRecent, recordFailure } from "@/lib/services/core/auth";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance/compliance-share";
-import {
-  publicHaccpShareView,
-  shareScopeOf,
-  type HaccpCoolingSummary,
-  type HaccpShareCount,
-} from "@/lib/services/haccp/haccp-inspector-share";
+import { publicHaccpShareView, shareScopeOf } from "@/lib/services/haccp/haccp-inspector-share";
+import type { HaccpCoolingSummary, HaccpShareCount } from "@/lib/services/haccp/haccp-period-summary";
 import { publicRhShareView } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 

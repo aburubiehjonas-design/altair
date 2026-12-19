@@ -165,13 +165,13 @@ export async function markLogbookDone(ctx: AccessContext, id: string, note: stri
   assertPermission(ctx, "logbook.use");
   const what = note.trim();
   if (what.length < 2) throw new LogbookError("Indiquez ce qui a été fait.");
-  if (!isUuid(id)) throw new LogbookError("Message introuvable.");
+  if (!isUuid(id)) throw new LogbookError("Message introuvable.", { code: "introuvable" });
   const l = schema.logbookEntries;
   const [e] = await dbx
     .select({ id: l.id, establishmentId: l.establishmentId, category: l.category, doneAt: l.doneAt })
     .from(l)
     .where(and(eq(l.id, id), eq(l.organizationId, ctx.organizationId)));
-  if (!e) throw new LogbookError("Message introuvable.");
+  if (!e) throw new LogbookError("Message introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   if (e.category !== "a_traiter") throw new LogbookError("Seul un message « À traiter » se clôt.");
   if (e.doneAt) throw new LogbookError("Ce message est déjà traité.");
@@ -193,13 +193,13 @@ export async function markLogbookDone(ctx: AccessContext, id: string, note: stri
 
 export async function readLogbookPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "logbook.use");
-  if (!isUuid(id)) throw new LogbookError("Photo introuvable.");
+  if (!isUuid(id)) throw new LogbookError("Photo introuvable.", { code: "introuvable" });
   const l = schema.logbookEntries;
   const [r] = await dbx
     .select({ establishmentId: l.establishmentId, photo: l.photo, mime: l.photoMime })
     .from(l)
     .where(and(eq(l.id, id), eq(l.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new LogbookError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new LogbookError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }

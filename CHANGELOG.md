@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.620.0] — 19/12/2026 — Architecture, lot 2 : règles et couplage
+
+### Corrigé (audit d'architecture du 19/12, lot 2)
+- **Paramètres de paie et mois clôturés (ARC-32)** : enregistrer ou supprimer une version des paramètres de paie est refusé si la période où elle s'applique (de sa date d'effet jusqu'à la version suivante) touche un mois clôturé dans Finance › Clôtures. Le message propose une date d'effet après le mois clôturé. Test `tests/integration/parametres-paie-mois-clos.test.ts`.
+
+### Changé (sans changement de règle métier, aucune migration)
+- **Type de la base (ARC-12)** : `DB` accepte une transaction ; les 79 conversions forcées `tx as unknown as DB` sont retirées.
+- **Couplage entre modules (ARC-09)** : outils partagés sortis des écrans d'un module (`src/lib/format/date-heure.ts`, `src/lib/quotes/affichage.ts`, `EstablishmentSelect`, `EstablishmentPicker`, `BigLink`, `Stars` dans `src/components/ui`). Test : un module n'importe plus l'écran « ui » d'un autre.
+- **Cycles d'imports (ARC-08)** : 0 cycle. Envoi des e-mails de la plateforme dans `core/mail.ts`, place libérée sur liste d'attente dans `reservations/waitlist-offer.ts`, résumé HACCP de période dans `haccp/haccp-period-summary.ts`, `core/scope.ts` ne dépend plus de `account/structure`. Test d'architecture sans cycle.
+- **Création de compte (ARC-26)** : un seul endroit insère un utilisateur (`insertUser`, `core/auth.ts`), utilisé par l'inscription, l'espace salarié, l'accès HACCP, la configuration, les groupes, les tablettes et les membres. Test d'architecture.
+- **Échecs avalés (ARC-11)** : 62 `.catch(() => valeur)` des services et écrans remplacés par `logged("scope", valeur)` (`src/lib/fallback.ts`) : même valeur de repli, l'échec est écrit au journal. Restent silencieux, volontairement, les nettoyages (fermeture de flux, fichiers temporaires, plein écran, son). Test d'architecture.
+- **Erreurs métier (ARC-10)** : base `DomainError` (`src/lib/errors.ts`, code `refus`, `introuvable` ou `mois_clos`) dont héritent toutes les erreurs des services, `PermissionDeniedError` et `PennylaneError` ; `NotFoundError` pour une ressource absente. `quietAction` reconnaît une ressource introuvable par son code, plus par le texte `/introuvable/` ; helper `refusalState` vers le retour de formulaire (devis). Tests `tests/unit/quiet-action.test.ts` et d'architecture.
+
 ## [0.619.0] — 19/12/2026 — Architecture, lot 1 : garde-fous
 
 ### Corrigé (trouvé par la nouvelle sonde)

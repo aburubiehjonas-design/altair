@@ -22,8 +22,9 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
 import { reviewQrUrl } from "@/lib/services/marketing/review-platforms";
+import { DomainError } from "@/lib/errors";
 
-export class ReviewCardError extends Error {}
+export class ReviewCardError extends DomainError {}
 const S = schema.reputationSettings;
 const B = schema.studioBrands;
 export const MAX_CARD_LOGO_BYTES = 2 * 1024 * 1024;

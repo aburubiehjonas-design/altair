@@ -10,7 +10,7 @@ import { listLeads, type LeadFilter } from "@/lib/services/marketing/commercial"
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { frDay } from "../devis/ui";
+import { frDay } from "@/lib/quotes/affichage";
 import { STAGE_TONE } from "./ui";
 import { pluriel } from "@/lib/format/pluriel";
 

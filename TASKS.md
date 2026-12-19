@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit d'architecture du 19/12, lot 2 « règles et couplage » (v0.620) : paramètres de paie et mois clôturés (ARC-32), type DB (ARC-12), outils partagés (ARC-09), 0 cycle d'imports (ARC-08), insertUser (ARC-26), replis tracés (ARC-11), DomainError (ARC-10).
 - [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.624).
 - [x] Audit HACCP du 19/12, lot 1 (v0.611) : HX-01, HX-03, HX-04, HX-11. Lots 2 à 5 (v0.612 à 0.615) à suivre ; HX-10 attend Jonas (K-637).
 - [x] Mise en ligne encore plus rapide (v0.610.4) : cache Docker mode=min, accessibilité en 4e morceau e2e.

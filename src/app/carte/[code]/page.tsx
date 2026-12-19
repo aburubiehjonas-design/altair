@@ -10,6 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/primitives";
 import { redeemAction, stampAction } from "./actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Ma carte de fidélité", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default async function CardPage({
   const card = await publicCard(code, todayParis());
   // Vraie réponse 404 pour un numéro inconnu (audit sécurité N-10) : message dans not-found.tsx.
   if (!card) notFound();
-  const s = card ? await currentSession().catch(() => null) : null;
+  const s = card ? await currentSession().catch(logged("carte/[code]", null)) : null;
   const staff =
     !!card && !!s?.ctx && s.ctx.organizationId === card.organizationId && hasPermission(s.ctx, "customers.manage");
   const qr = card ? await QRCode.toString(card.url, { type: "svg", margin: 1 }) : null;

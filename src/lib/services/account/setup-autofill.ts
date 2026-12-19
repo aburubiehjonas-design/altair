@@ -38,8 +38,9 @@ import {
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class AutofillError extends Error {}
+export class AutofillError extends DomainError {}
 export type CourseCode = (typeof COURSES)[number]["code"];
 
 /** Catégorie de caisse → type de plat (indicatif, modifiable avant validation). */
@@ -349,7 +350,7 @@ export async function importEmployeesFile(
   await dbx.transaction(async (tx) => {
     for (const p of todo) {
       try {
-        await createEmployee(ctx, p.input!, tx as unknown as DB);
+        await createEmployee(ctx, p.input!, tx);
       } catch (e) {
         throw new AutofillError(`Ligne ${p.line.line} (${p.line.label}) : ${firstIssue(e)}. Rien n'a été créé.`);
       }
@@ -476,7 +477,7 @@ export async function importSuppliersFile(
   await dbx.transaction(async (tx) => {
     for (const p of todo) {
       try {
-        await createSupplier(ctx, p.input!, tx as unknown as DB);
+        await createSupplier(ctx, p.input!, tx);
       } catch (e) {
         throw new AutofillError(`Ligne ${p.line.line} (${p.line.label}) : ${firstIssue(e)}. Rien n'a été créé.`);
       }

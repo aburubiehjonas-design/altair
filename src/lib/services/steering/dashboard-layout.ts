@@ -19,8 +19,9 @@ import {
   type PresetCode,
 } from "@/lib/dashboard/layouts";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class LayoutError extends Error {}
+export class LayoutError extends DomainError {}
 
 export async function getDashboardLayout(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "dashboard.view");

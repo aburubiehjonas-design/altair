@@ -28,6 +28,8 @@ const NO_PERMISSION: Record<string, string> = {
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
+  "waitlist-offer.ts":
+    "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
@@ -63,6 +65,74 @@ const walk = (dir: string): string[] =>
     const p = path.join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p.split(path.sep).join("/")] : [];
   });
+
+/**
+ * Graphe des imports de src (audit d'architecture ARC-08 et ARC-09, v0.620) : imports et réexports statiques de valeurs
+ * (`import type` exclu : effacé à la compilation), chemins « @/ » et relatifs résolus vers les fichiers .ts/.tsx.
+ */
+const IMPORT_RE = /^\s*(?:import|export)\s+(?!type\b)([\s\S]*?)\s+from\s+["']([^"']+)["']/gm;
+const TYPE_ONLY = /^\{\s*(?:type\s+\w+(?:\s+as\s+\w+)?\s*,?\s*)+\}$/;
+function importGraph(): Map<string, Set<string>> {
+  const all = walk("src");
+  const known = new Set(all);
+  const resolve = (from: string, spec: string) => {
+    const base = spec.startsWith("@/")
+      ? path.posix.join("src", spec.slice(2))
+      : spec.startsWith(".")
+        ? path.posix.join(path.posix.dirname(from), spec)
+        : null;
+    if (!base) return null;
+    for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`])
+      if (known.has(c)) return c;
+    return null;
+  };
+  const graph = new Map<string, Set<string>>();
+  for (const f of all) {
+    const out = new Set<string>();
+    const text = readFileSync(f, "utf8");
+    for (const m of text.matchAll(IMPORT_RE)) {
+      if (TYPE_ONLY.test(m[1]!.trim())) continue;
+      const r = resolve(f, m[2]!);
+      if (r) out.add(r);
+    }
+    graph.set(f, out);
+  }
+  return graph;
+}
+
+/** Cycles d'imports (composantes fortement connexes de plus d'un fichier, algorithme de Tarjan). */
+function importCycles(graph: Map<string, Set<string>>): string[][] {
+  let n = 0;
+  const index = new Map<string, number>(),
+    low = new Map<string, number>(),
+    stack: string[] = [],
+    onStack = new Set<string>(),
+    cycles: string[][] = [];
+  const visit = (v: string) => {
+    index.set(v, n);
+    low.set(v, n++);
+    stack.push(v);
+    onStack.add(v);
+    for (const w of graph.get(v) ?? []) {
+      if (!index.has(w)) {
+        visit(w);
+        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
+    }
+    if (low.get(v) === index.get(v)) {
+      const c: string[] = [];
+      let w: string;
+      do {
+        w = stack.pop()!;
+        onStack.delete(w);
+        c.push(w);
+      } while (w !== v);
+      if (c.length > 1) cycles.push(c.sort());
+    }
+  };
+  for (const v of graph.keys()) if (!index.has(v)) visit(v);
+  return cycles;
+}
 
 describe("architecture", () => {
   // Services rangés par domaine (lot 4, v0.524) : les exceptions restent nommées par le nom du fichier, unique.
@@ -120,6 +190,57 @@ describe("architecture", () => {
       Object.keys(where).filter((b) => !files.has(`${b}.ts`)),
       "service retiré : enlevez-le de DOMAINES",
     ).toEqual([]);
+  });
+
+  it("aucun cycle d'imports entre fichiers (ARC-08)", () => {
+    // Un cycle rend l'ordre de chargement fragile et empêche de séparer les domaines. Pour le casser : sortir la partie
+    // commune dans un fichier que les deux importent (ex. reservations/waitlist-offer.ts, haccp/haccp-period-summary.ts).
+    expect(importCycles(importGraph())).toEqual([]);
+  });
+
+  it("un module n'importe pas l'écran « ui » d'un autre module (ARC-09)", () => {
+    // Les composants communs vont dans src/components/ui ; src/app/(app)/<module>/ui.tsx reste propre à son module.
+    const APP = "src/app/(app)/";
+    const moduleOf = (f: string) => (f.startsWith(APP) ? f.slice(APP.length).split("/")[0]! : null);
+    const bad: string[] = [];
+    for (const [f, deps] of importGraph())
+      for (const d of deps) {
+        const target = moduleOf(d);
+        if (target && /\/ui\.tsx?$/.test(d) && moduleOf(f) !== target) bad.push(`${f} → ${d}`);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it("un seul endroit crée un compte utilisateur : insertUser de core/auth.ts (ARC-26)", () => {
+    const writers = walk("src").filter(
+      (f) => /\.insert\(\s*schema\.users\s*\)/.test(readFileSync(f, "utf8")) && !f.endsWith("services/core/auth.ts"),
+    );
+    expect(writers).toEqual([]);
+  });
+
+  it("les services n'avalent pas un échec sans trace (ARC-11)", () => {
+    // `.catch(logged("scope", repli))` (src/lib/fallback.ts) garde le repli et écrit l'échec au journal.
+    // Seule exception : un corps JSON facultatif (`res.json().catch(() => null)`).
+    const silent = walk(SERVICES).flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split("\n")
+        .map((l, i) => [f, i + 1, l] as const)
+        .filter(([, , l]) => /\.catch\(\(\) => (null|\[\]|false|undefined)\)/.test(l) && !/\.json\(\)\.catch/.test(l))
+        .map(([file, n]) => `${file}:${n}`),
+    );
+    expect(silent).toEqual([]);
+  });
+
+  it("les erreurs des services héritent de DomainError ; les refus ne se trient plus par texte (ARC-10)", () => {
+    // GoogleAccountError garde son propre champ `code` (révocation, droits) : c'est une erreur de connexion externe.
+    const plain = walk(SERVICES).flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/class (\w+Error) extends Error\b/g)]
+        .map((m) => m[1])
+        .filter((name) => name !== "GoogleAccountError")
+        .map((name) => `${f}: ${name}`),
+    );
+    expect(plain).toEqual([]);
+    expect(readFileSync("src/lib/actions/quiet.ts", "utf8")).not.toMatch(/\/introuvable\//);
   });
 
   it("chaque exception ESLint écrit sa raison après « -- »", () => {

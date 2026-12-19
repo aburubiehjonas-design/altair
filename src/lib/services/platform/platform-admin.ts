@@ -76,13 +76,13 @@ export type PlatformClient = {
 
 async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
   const id = idSchema.safeParse(organizationId);
-  if (!id.success) throw new PlatformActionError("Client introuvable.");
+  if (!id.success) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const q = dbx
     .select()
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)));
   const [org] = lock ? await q.for("update") : await q;
-  if (!org) throw new PlatformActionError("Client introuvable.");
+  if (!org) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   return org;
 }
 
@@ -240,7 +240,8 @@ async function startAssistanceUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (userId && !idSchema.safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
+  if (userId && !idSchema.safeParse(userId).success)
+    throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId);
     if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
@@ -380,7 +381,7 @@ const qi = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
  * ni au journal d'audit (clé « SET NULL », jamais parcourue). À appeler DANS une transaction.
  */
 async function purgeOrganizationData(tx: Tx, orgId: string) {
-  if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.");
+  if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   await tx.execute(sql`SELECT set_config('altair.purge_organization', ${orgId}, true)`);
   const fks = (
     await tx.execute(sql`
@@ -642,7 +643,8 @@ async function setEstablishmentStyleUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!UUID.test(input.establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  if (!UUID.test(input.establishmentId))
+    throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   const style = validRestaurantStyle(input.style);
   if (style === false) throw new PlatformActionError("Type de restaurant inconnu.");
   const E = schema.establishments;
@@ -650,7 +652,7 @@ async function setEstablishmentStyleUnscoped(
     .select({ id: E.id, org: E.organizationId, style: E.restaurantStyle })
     .from(E)
     .where(eq(E.id, input.establishmentId));
-  if (!e) throw new PlatformActionError("Établissement introuvable.");
+  if (!e) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   if (e.style === style) return;
   await dbx.transaction(async (tx) => {
     await tx.update(E).set({ restaurantStyle: style }).where(eq(E.id, e.id));

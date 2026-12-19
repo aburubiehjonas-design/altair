@@ -270,7 +270,10 @@ export async function prepareOrderFromPlan(
 ) {
   assertPermission(ctx, "purchases.manage");
   const p = (await orderPlan(ctx, establishmentId, now, dbx)).suppliers.find((x) => x.supplier.id === supplierId);
-  if (!p) throw new OrderError("Fournisseur introuvable ou sans produit habituel dans cet établissement.");
+  if (!p)
+    throw new OrderError("Fournisseur introuvable ou sans produit habituel dans cet établissement.", {
+      code: "introuvable",
+    });
   if (p.draftId) return { id: p.draftId, lines: null };
   const lines = p.lines
     .filter((l) => l.need.packs)
@@ -282,7 +285,7 @@ export async function prepareOrderFromPlan(
   if (!lines.length) throw new OrderError("Rien à commander chez ce fournisseur d'après le stock et la prévision.");
   const expectedDate = p.plan.delivery ?? dayAdd(todayParis(now), Math.max(1, p.supplier.leadTimeDays ?? 1));
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const o = await createOrder(
       ctx,
       {

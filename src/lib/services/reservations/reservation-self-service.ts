@@ -15,9 +15,10 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { membersWith } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
-import { offerFreedPlace } from "@/lib/services/reservations/waitlist";
+import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
+import { DomainError } from "@/lib/errors";
 
-export class SelfServiceError extends Error {}
+export class SelfServiceError extends DomainError {}
 type Meta = { ip: string | null; userAgent: string | null };
 /** Au plus 10 annulations par heure depuis une même connexion. */
 const CANCEL_IP_LIMIT = 10;
@@ -79,7 +80,8 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
       throw new SelfServiceError("Trop de demandes depuis cette connexion. Contactez le restaurant.");
   }
   const row = await load(token, dbx);
-  if (!row) throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.");
+  if (!row)
+    throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.", { code: "introuvable" });
   const { r, e, s } = row;
   const st = selfCancelState(r, settingsOf(s), now);
   if (!st.canCancel)
@@ -117,8 +119,8 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
       after: { status: "annulee", reason: SELF_CANCEL_REASON, by: "client" },
     });
     const frDay = r.day.split("-").reverse().join("/");
-    const users = await membersWith(tx as unknown as DB, r.organizationId, "reservations.manage", r.establishmentId);
-    await notify(tx as unknown as DB, r.organizationId, users, {
+    const users = await membersWith(tx, r.organizationId, "reservations.manage", r.establishmentId);
+    await notify(tx, r.organizationId, users, {
       kind: "reservation_annulee_client",
       title: `Réservation annulée par le client : ${r.name}, ${r.covers} pers.`,
       body: `${frDay} à ${r.time.replace(":", " h ")} · ${e.name}. Les tables sont libérées.`,

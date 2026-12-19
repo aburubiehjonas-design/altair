@@ -9,7 +9,8 @@ import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
 import { closeCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
 

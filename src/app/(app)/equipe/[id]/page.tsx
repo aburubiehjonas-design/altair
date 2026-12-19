@@ -38,6 +38,7 @@ import { transferEmployeeAction } from "../transfer-actions";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -125,7 +126,9 @@ export default async function EmployeePage({
   const hierarchy = await employeeHierarchy(s.ctx, e.id);
   // Établissements du même groupe d'établissements (Admin ALTAIR, v0.343) où le transférer.
   const targets =
-    canManage && !e.archivedAt && tab === "acces" ? await transferTargets(s.ctx, e.id).catch(() => []) : [];
+    canManage && !e.archivedAt && tab === "acces"
+      ? await transferTargets(s.ctx, e.id).catch(logged("equipe/[id]", []))
+      : [];
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (
     <>

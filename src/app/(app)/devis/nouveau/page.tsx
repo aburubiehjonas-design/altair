@@ -11,6 +11,7 @@ import { todayParis } from "@/lib/web/scope";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { QuoteForm } from "../quote-form";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Nouveau devis" };
 
@@ -31,7 +32,7 @@ export default async function NewQuotePage({
     typeof sp.client === "string" && hasPermission(s.ctx, "customers.view")
       ? await getCustomer(s.ctx, sp.client, today)
           .then((g) => g.customer)
-          .catch(() => null)
+          .catch(logged("devis/nouveau", null))
       : null;
   const known = c && !c.anonymizedAt ? c : null;
   // Devis depuis une demande commerciale : objet, date, convives et contact repris de la demande.
@@ -39,11 +40,12 @@ export default async function NewQuotePage({
     typeof sp.lead === "string"
       ? await getLead(s.ctx, sp.lead, today)
           .then((g) => g.lead)
-          .catch(() => null)
+          .catch(logged("devis/nouveau", null))
       : null;
   const from = lead && scope.establishments.some((e) => e.id === lead.establishmentId) ? lead : null;
   // Menu prédéfini choisi : ses lignes deviennent celles du devis (quantité = personnes de la demande).
-  const menu = typeof sp.menu === "string" ? await getSetMenu(s.ctx, sp.menu).catch(() => null) : null;
+  const menu =
+    typeof sp.menu === "string" ? await getSetMenu(s.ctx, sp.menu).catch(logged("devis/nouveau", null)) : null;
   const menuLines =
     menu && (!from || menu.establishmentId === from.establishmentId)
       ? quoteLinesFor(menu, from?.guests ?? null, menu.description)

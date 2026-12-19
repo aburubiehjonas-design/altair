@@ -9,7 +9,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Listes de contrôle" };

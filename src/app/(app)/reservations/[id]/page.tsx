@@ -8,7 +8,7 @@ import { ReservationError, getReservation } from "@/lib/services/reservations/re
 import { canTransition, formatPhone, isActive, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { fmtDateTime } from "../../haccp/ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { resendAction, statusAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 

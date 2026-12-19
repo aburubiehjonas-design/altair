@@ -47,12 +47,12 @@ const minusDays = (iso: string, n: number) =>
 const MAX_PHOTO = 5 * 1024 * 1024;
 
 async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MaintenanceError("Équipement introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, id), eq(schema.equipment.organizationId, ctx.organizationId)));
-  if (!e) throw new MaintenanceError("Équipement introuvable.");
+  if (!e) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -242,7 +242,7 @@ export async function equipmentCard(ctx: AccessContext, id: string, now: Date = 
   assertPermission(ctx, "maintenance.view");
   const e = await loadEquipment(ctx, id, dbx);
   const r = (await equipmentRegister(ctx, e.establishmentId, now, dbx)).find((x) => x.equipment.id === id);
-  if (!r) throw new MaintenanceError("Équipement introuvable.");
+  if (!r) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
   return r;
 }
 
@@ -368,7 +368,7 @@ export async function listIssues(
 
 export async function getIssue(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new MaintenanceError("Panne introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Panne introuvable.", { code: "introuvable" });
   const p = schema.maintenanceIssues;
   const [r] = await dbx
     .select({ ...issueCols, equipmentName: schema.equipment.name, by: schema.users.displayName })
@@ -376,14 +376,14 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
     .innerJoin(schema.equipment, eq(schema.equipment.id, p.equipmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.reportedBy))
     .where(and(eq(p.id, id), eq(p.organizationId, ctx.organizationId)));
-  if (!r) throw new MaintenanceError("Panne introuvable.");
+  if (!r) throw new MaintenanceError("Panne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
 
 export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new MaintenanceError("Photo introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Photo introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({
       establishmentId: schema.maintenanceIssues.establishmentId,
@@ -392,7 +392,7 @@ export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = d
     })
     .from(schema.maintenanceIssues)
     .where(and(eq(schema.maintenanceIssues.id, id), eq(schema.maintenanceIssues.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new MaintenanceError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new MaintenanceError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }
@@ -563,7 +563,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
   assertPermission(ctx, "maintenance.manage");
   const why = reason.trim();
   if (why.length < 3) throw new MaintenanceError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.maintenanceInterventions)
@@ -573,7 +573,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
         eq(schema.maintenanceInterventions.organizationId, ctx.organizationId),
       ),
     );
-  if (!r) throw new MaintenanceError("Intervention introuvable.");
+  if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new MaintenanceError("Déjà annulée.");
   await dbx.transaction(async (tx) => {

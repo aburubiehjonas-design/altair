@@ -34,8 +34,9 @@ import {
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { pagesFromLinks, recognizePage, searchUrl } from "@/lib/reputation/find-page";
+import { DomainError } from "@/lib/errors";
 
-export class PlatformError extends Error {}
+export class PlatformError extends DomainError {}
 const P = schema.reviewPlatforms;
 const R = schema.reviewPlatformRatings;
 const S = schema.reputationSettings;

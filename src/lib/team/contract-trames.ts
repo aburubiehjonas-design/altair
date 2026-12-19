@@ -8,6 +8,7 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { D, Money, formatEUR } from "@/lib/finance";
+import { DomainError } from "@/lib/errors";
 import type { Block } from "@/lib/documents/pdf";
 import { HCR_POSITIONS } from "./hr";
 import { frDate, legalWording, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
@@ -18,7 +19,7 @@ export const TRAME_WEEKLY_HOURS = ["35", "39", "42"] as const;
 /** Noms des trames qui diffèrent de la liste des postes ALTAIR. */
 const ALIASES: Record<string, string> = { "chef hotesse": "Responsable hôtesse" };
 
-export class TrameError extends Error {}
+export class TrameError extends DomainError {}
 
 /* ── Lecture du Word ───────────────────────────────────────────────────── */
 
@@ -127,7 +128,9 @@ export function parseTrame(bytes: Uint8Array): ParsedTrame {
     }
   }
   if (!trameTitle)
-    throw new TrameError("Poste introuvable dans la trame (article 2 : « embauché en qualité de … » en rouge).");
+    throw new TrameError("Poste introuvable dans la trame (article 2 : « embauché en qualité de … » en rouge).", {
+      code: "introuvable",
+    });
   const key = ALIASES[norm(trameTitle)] ?? trameTitle;
   const hcr = HCR_POSITIONS.find((x) => norm(x.label) === norm(key)) ?? null;
   const text = paras.map(plain).join("\n");

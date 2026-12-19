@@ -11,7 +11,9 @@ import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { BigLink, EstablishmentPicker, fmtDateTime } from "../haccp/ui";
+import { BigLink } from "@/components/ui/big-link";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Maintenance" };

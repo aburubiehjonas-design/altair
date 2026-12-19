@@ -16,7 +16,6 @@ import {
   updateMember,
 } from "@/lib/services/account/members";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/account/password-reset";
-import type { DB } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -286,7 +285,7 @@ describe("membres de l'organisation", () => {
     expect(await resetInfo(link.token)).toBeNull();
     await expect(completePasswordReset(link.token, "PrisDeContrôle-2026", META)).rejects.toThrow(/plus valable/);
     // Un lien demandé par la personne elle-même (mot de passe oublié) reste utilisable.
-    const own = await db.transaction((tx) => createResetToken(tx as unknown as DB, A.org.id, danId, danId, 3_600_000));
+    const own = await db.transaction((tx) => createResetToken(tx, A.org.id, danId, danId, 3_600_000));
     expect(await resetInfo(own.token)).not.toBeNull();
   });
 

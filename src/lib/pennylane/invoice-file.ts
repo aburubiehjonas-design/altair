@@ -11,6 +11,7 @@ import { normalizeLabel } from "@/lib/finance/document-match";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import type { PennylaneLine } from "./client";
+import { logged } from "@/lib/fallback";
 
 export type FileSource = "facturx" | "pdf_texte" | "illisible" | "absent" | "erreur";
 export interface InvoiceFileRead {
@@ -176,7 +177,7 @@ export async function readInvoiceFile(
     const { getDocumentProxy } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(bytes));
     try {
-      const attachments = (await pdf.getAttachments().catch(() => null)) as Record<
+      const attachments = (await pdf.getAttachments().catch(logged("invoice-file", null))) as Record<
         string,
         { filename?: string; content?: Uint8Array }
       > | null;

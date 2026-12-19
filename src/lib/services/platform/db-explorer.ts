@@ -26,8 +26,9 @@ import {
   type ColumnClass,
   type DomainKey,
 } from "@/lib/platform/db-catalog";
+import { DomainError } from "@/lib/errors";
 
-export class DbExplorerError extends Error {}
+export class DbExplorerError extends DomainError {}
 
 /**
  * Auteur d'un événement, sans nom de personne (audit admin AA-06, v0.580) : le fondateur ne suit pas les équipes des

@@ -13,7 +13,8 @@ import {
   reportCorrectiveActionAction,
 } from "../auto-actions";
 import { IMMEDIATE_ACTIONS, immediateActionLabel } from "@/lib/haccp/corrective-text";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
 

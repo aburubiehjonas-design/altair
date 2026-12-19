@@ -29,6 +29,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError, NotFoundError } from "@/lib/errors";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
 const decimalStr = z
@@ -152,7 +153,7 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
         isNull(schema.expenseEntries.deletedAt),
       ),
     );
-  if (!before) throw new Error("Charge introuvable.");
+  if (!before) throw new NotFoundError("Charge introuvable.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
     from: before.periodStart,
@@ -376,7 +377,7 @@ export async function doubleCountFlags(
   return new Map(detectDoubleCounting(expenses, purchases, period).flags.map((f) => [f.expenseId, f]));
 }
 
-export class DoubleCountDecisionError extends Error {}
+export class DoubleCountDecisionError extends DomainError {}
 
 /** Avertissement à la saisie d'une charge « salaires et cotisations » (FIN-PAYROLL-003). */
 export const PAYROLL_CHARGE_WARNING =
@@ -397,13 +398,14 @@ export async function setDoubleCountDecision(
   assertPermission(ctx, "expenses.create");
   if (input.decision !== null && input.decision !== "keep" && input.decision !== "exclude")
     throw new DoubleCountDecisionError("Décision inconnue.");
-  if (!z.string().uuid().safeParse(input.id).success) throw new DoubleCountDecisionError("Charge introuvable.");
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
   const x = schema.expenseEntries;
   const [before] = await dbx
     .select()
     .from(x)
     .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
-  if (!before) throw new DoubleCountDecisionError("Charge introuvable.");
+  if (!before) throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
     from: before.periodStart,

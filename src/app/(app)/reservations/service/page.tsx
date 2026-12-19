@@ -5,7 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { liveFloor } from "@/lib/services/reservations/reservations";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { toCanvas } from "../../salle/to-canvas";
 import { LiveFloor } from "./live-floor";
 import { pluriel } from "@/lib/format/pluriel";

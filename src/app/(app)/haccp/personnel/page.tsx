@@ -9,7 +9,7 @@ import { frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ProofForm, RenewalForm, SignRulesForm } from "./forms";
 import { pluriel } from "@/lib/format/pluriel";
 

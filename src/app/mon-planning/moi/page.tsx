@@ -11,6 +11,7 @@ import { requestCorrectionAction, updateMyContactAction } from "../espace-action
 import { myMissingFields } from "@/lib/services/account/onboarding";
 import { CompleteMyFile } from "./complete-file";
 import { formatPhone } from "@/lib/contact";
+import { logged } from "@/lib/fallback";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -48,7 +49,7 @@ export default async function MyProfilePage() {
     );
   const e = p.employee,
     c = p.current;
-  const missing = (await myMissingFields(s.ctx).catch(() => null)) ?? [];
+  const missing = (await myMissingFields(s.ctx).catch(logged("mon-planning/moi", null))) ?? [];
   return (
     <>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">

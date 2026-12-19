@@ -172,7 +172,7 @@ export async function orderForPennylane(
 ): Promise<OrderForPennylane> {
   const data = await getOrder(ctx, orderId, dbx);
   const pdf = await orderPdf(ctx, orderId, orgName, dbx);
-  if (!data || !pdf) throw new PennylaneError("Commande introuvable.", 404);
+  if (!data || !pdf) throw new PennylaneError("Commande introuvable.", 404, "introuvable");
   const E = schema.establishments;
   const [est] = await dbx
     .select({ addressLine: E.addressLine, postalCode: E.postalCode, city: E.city })

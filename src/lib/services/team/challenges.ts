@@ -24,8 +24,9 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class ChallengeError extends Error {}
+export class ChallengeError extends DomainError {}
 const C = schema.salesChallenges;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -93,12 +94,12 @@ function guardWrite(ctx: AccessContext) {
 }
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ChallengeError("Challenge introuvable.");
+  if (!isUuid(id)) throw new ChallengeError("Challenge introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
-  if (!c) throw new ChallengeError("Challenge introuvable.");
+  if (!c) throw new ChallengeError("Challenge introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, c.establishmentId, dbx);
   return c;
 }

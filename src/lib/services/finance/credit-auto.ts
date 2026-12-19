@@ -20,6 +20,7 @@ import {
   getCreditRequest,
   suggestionsFromOrder,
 } from "@/lib/services/finance/credit-requests";
+import { logged } from "@/lib/fallback";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
@@ -102,7 +103,8 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   );
   // Photo du bon de livraison jointe comme preuve (photo seulement ; un BL en PDF part en pièce jointe de l'e-mail).
   const note = await latestDeliveryNote(ctx.organizationId, o.id, dbx);
-  if (note?.mime.startsWith("image/")) await addCreditPhoto(ctx, req.id, note.bytes, dbx).catch(() => null);
+  if (note?.mime.startsWith("image/"))
+    await addCreditPhoto(ctx, req.id, note.bytes, dbx).catch(logged("credit-auto", null));
   return req;
 }
 
@@ -122,7 +124,7 @@ export async function emailCreditRequest(
 ): Promise<CreditEmailResult> {
   assertPermission(ctx, "purchases.manage");
   const r = await getCreditRequest(ctx, id, dbx);
-  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status !== "open") throw new CreditRequestError("Cette demande a déjà été envoyée ou soldée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
@@ -203,7 +205,7 @@ export async function remindCreditRequest(
 ): Promise<CreditEmailResult> {
   assertPermission(ctx, "purchases.manage");
   const r = await getCreditRequest(ctx, id, dbx);
-  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status === "open") return emailCreditRequest(ctx, id, orgName, dbx);
   if (r.req.status !== "sent") throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });

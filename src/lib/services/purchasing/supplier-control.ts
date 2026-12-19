@@ -35,8 +35,9 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
+import { DomainError } from "@/lib/errors";
 
-export class SupplierControlError extends Error {}
+export class SupplierControlError extends DomainError {}
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
@@ -195,7 +196,7 @@ export async function scanDeliveryNote(
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
-  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
   if (o.status === "draft" || o.status === "cancelled")
     throw new SupplierControlError("Le bon de livraison se lit sur une commande envoyée, confirmée ou reçue.");
   if (!bytes.length) throw new SupplierControlError("Fichier vide.");
@@ -332,14 +333,14 @@ export async function scanDeliveryNote(
 export async function removeDeliveryNoteScan(ctx: AccessContext, orderId: string, scanId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
-  if (!o || !isUuid(scanId)) throw new SupplierControlError("Bon de livraison introuvable.");
+  if (!o || !isUuid(scanId)) throw new SupplierControlError("Bon de livraison introuvable.", { code: "introuvable" });
   const S = schema.deliveryNoteScans;
   await dbx.transaction(async (tx) => {
     const r = await tx
       .delete(S)
       .where(and(eq(S.id, scanId), eq(S.orderId, o.id), eq(S.organizationId, ctx.organizationId)))
       .returning({ id: S.id, status: S.status });
-    if (!r.length) throw new SupplierControlError("Bon de livraison introuvable.");
+    if (!r.length) throw new SupplierControlError("Bon de livraison introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -547,7 +548,7 @@ export async function deliveryNoteControlUnchecked(
 export async function deliveryNoteControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, orderId, dbx);
-  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
   return deliveryNoteControlUnchecked(ctx, o, dbx);
 }
 
@@ -794,7 +795,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
 export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, orderId, dbx);
-  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
   return pennylaneInvoiceUnchecked(ctx, o, dbx);
 }
 
@@ -804,7 +805,7 @@ export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: strin
 export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
-  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.purchaseOrders)
