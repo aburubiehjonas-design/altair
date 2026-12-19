@@ -223,15 +223,11 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
               </p>
             )}
             <p className="mt-2 text-xs text-muted">
-              Déconnecter le compte Google (réservé à une personne ayant accès à tous les établissements) annule les
-              réponses prévues, désactive la publication automatique et retire d&apos;ALTAIR les avis lus chez Google ;
-              les avis saisis ou importés à la main restent. Rien n&apos;est supprimé sur Google.
+              Déconnecter retire d&apos;ALTAIR les avis lus chez Google. Rien n&apos;est supprimé sur Google.
             </p>
           </Card>
           <Card>
-            <CardTitle hint="Chaque établissement ALTAIR suit une fiche Google. Changer de fiche retire les avis lus de l'ancienne.">
-              Établissements
-            </CardTitle>
+            <CardTitle hint="Une fiche Google par établissement.">Fiches Google</CardTitle>
             {locError && !apiPending && (
               <div className="mb-3">
                 <Alert tone="danger" title={locError} />
@@ -252,7 +248,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                   </div>
                   {e.location && (
                     <p className="text-xs text-muted">
-                      {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Jamais lu"}
+                      {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Pas encore lue"}
                       {e.lastSync
                         ? ` · ${pluriel(e.lastSync.added, "ajouté")}, ${e.lastSync.updated} mis à jour, ${pluriel(e.lastSync.linked, "rattaché")}${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}`
                         : ""}
@@ -310,11 +306,11 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
               ))}
             </ul>
             <p className="mt-4 text-xs text-muted">
-              Publication automatique des réponses : à régler par établissement dans{" "}
+              Réponses automatiques : dans{" "}
               <Link href="/administration/modules/reponses-avis" className="text-accent underline">
                 Réponses aux avis
-              </Link>{" "}
-              (désactivée par défaut).
+              </Link>
+              .
             </p>
           </Card>
         </div>

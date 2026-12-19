@@ -1,20 +1,115 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Landmark, Mail, MapPin, Share2, Users, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
+import { getGoogleStatus } from "@/lib/services/marketing/google-business";
+import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMailSettings } from "@/lib/services/core/mail";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
-import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ClubConnectionView, clubStates } from "@/components/groups/club-connection-view";
+import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Connexions" };
 export const dynamic = "force-dynamic";
 
+type Tone = "success" | "warning" | "danger" | "neutral";
+type State = { label: string; tone: Tone };
+const LINKED: State = { label: "Connecté", tone: "success" };
+const TO_LINK: State = { label: "À relier", tone: "neutral" };
+const ERROR: State = { label: "En erreur", tone: "danger" };
+
+/** « Connecté », « À relier » ou « 1 sur 2 » quand chaque établissement relie son propre compte. */
+function countState(linked: number, total: number): State {
+  if (!total || !linked) return TO_LINK;
+  if (linked === total) return LINKED;
+  return { label: `${linked} sur ${total}`, tone: "warning" };
+}
+
+/** Une ligne par compte : nom, à quoi il sert, état. Un clic ouvre le détail (relier, fiche, délier). */
+function Row({
+  id,
+  icon: Icon,
+  title,
+  hint,
+  state,
+  open,
+  children,
+}: {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  state: State | null;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details id={`cx-${id}`} data-connection={id} open={open} className="group scroll-mt-24">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg"
+          aria-hidden
+        >
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-fg">{title}</span>
+          <span className="block truncate text-xs text-muted">{hint}</span>
+        </span>
+        {state && <Badge tone={state.tone}>{state.label}</Badge>}
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-border bg-surface-2/40 px-4 py-5">{children}</div>
+    </details>
+  );
+}
+
+/** Ligne qui mène à la page de réglage du compte (Pennylane, boîte Gmail). */
+function LinkRow({
+  id,
+  icon: Icon,
+  title,
+  hint,
+  state,
+  href,
+}: {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  state: State | null;
+  href: string;
+}) {
+  return (
+    <Link
+      id={`cx-${id}`}
+      data-connection={id}
+      href={href}
+      className="flex min-h-16 scroll-mt-24 items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2" aria-hidden>
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block truncate text-xs text-muted">{hint}</span>
+      </span>
+      {state && <Badge tone={state.tone}>{state.label}</Badge>}
+      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+    </Link>
+  );
+}
+
 /**
- * Réglages › Connexions (v0.569, demande du porteur du 18/12/2026) : tous les comptes à relier au même endroit (Google,
- * Facebook et Instagram, Pennylane quand la Finance est ouverte). Les onglets « Connexion » des modules sont retirés et
- * leurs anciennes adresses mènent ici.
+ * Réglages › Connexions : le seul endroit où l'on relie les comptes et les fiches (v0.569, puis v0.633.2 à la demande
+ * du porteur du 19/12/2026 : « c'est vraiment sur cette page qu'on lie tout », au plus simple). Une ligne par compte avec
+ * son état ; le détail s'ouvre au clic. Le compte du Club des groupes, relié jusqu'ici dans Groupes, est relié ici,
+ * établissement par établissement.
  */
 export default async function ConnectionsPage({
   searchParams,
@@ -26,14 +121,46 @@ export default async function ConnectionsPage({
   const view = viewOf(s.org);
   const google = moduleVisible("reputation", view) && hasPermission(s.ctx, "reviews.view");
   const meta = moduleVisible("instagram", view) && hasPermission(s.ctx, "marketing.view");
+  const club = moduleVisible("groupes", view) && hasPermission(s.ctx, "reservations.view");
+  const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
   const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
   const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
+
+  const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({
+    id: e.id,
+    name: e.name,
+  }));
+  const [gst, metas, clubs, mail] = await Promise.all([
+    google ? getGoogleStatus(s.ctx) : null,
+    meta ? Promise.all(ests.map((e) => getMetaStatus(s.ctx, e.id))) : null,
+    club ? clubStates(s, ests) : null,
+    gmail ? getMailSettings(s.ctx) : null,
+  ]);
+  const googleState: State | null = !gst
+    ? null
+    : gst.connected
+      ? countState(gst.establishments.filter((e) => e.location).length, gst.establishments.length)
+      : gst.hasToken
+        ? ERROR
+        : TO_LINK;
+  const metaState = metas ? countState(metas.filter((m) => m.state === "connected").length, metas.length) : null;
+  const clubState = clubs ? countState(clubs.filter((c) => c.conn.connected).length, clubs.length) : null;
+  const mailState: State | null = !mail
+    ? null
+    : mail.status === "connected"
+      ? LINKED
+      : mail.status === "error"
+        ? ERROR
+        : { label: "Envoi par ALTAIR", tone: "neutral" };
+  // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
+  const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
+
   return (
     <>
       <PageHeader
         eyebrow="Réglages"
         title="Connexions"
-        description="Reliez ici vos comptes une seule fois : ALTAIR lit et publie ensuite tout seul dans chaque module."
+        description="Tous vos comptes se relient ici, une seule fois. Ensuite, ALTAIR lit et publie tout seul."
       />
       {flash("relie") && (
         <div className="mb-4">
@@ -45,48 +172,66 @@ export default async function ConnectionsPage({
           <Alert tone="danger" title={flash("erreur")!} />
         </div>
       )}
-      {!google && !meta && !pennylane ? (
+      {!google && !meta && !club && !gmail && !pennylane ? (
         <EmptyState title="Aucune connexion pour votre accès">
-          Les comptes Google, Facebook et Instagram se relient ici quand le module Marketing est ouvert.
+          Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
       ) : (
-        <div className="space-y-10">
+        <div className="max-w-3xl divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-xs">
           {google && (
-            <section aria-labelledby="cx-google" data-connection="google">
-              <h2 id="cx-google" className="mb-1 text-h3 font-bold text-fg">
-                Google
-              </h2>
-              <p className="mb-4 text-sm text-muted">Votre fiche : avis, réponses, actualités et bouton Réserver.</p>
+            <Row
+              id="google"
+              icon={MapPin}
+              title="Google"
+              hint="Fiche, avis, réponses et actualités"
+              state={googleState}
+              open={!!(flash("relie") || flash("erreur"))}
+            >
               <GoogleConnectionView s={s} back={CONNECTIONS_PATH} />
-            </section>
+            </Row>
           )}
           {meta && (
-            <section aria-labelledby="cx-meta" data-connection="meta">
-              <h2 id="cx-meta" className="mb-1 text-h3 font-bold text-fg">
-                Facebook et Instagram
-              </h2>
-              <p className="mb-4 text-sm text-muted">
-                Une seule connexion pour publier sur les deux et lire les statistiques.
-              </p>
+            <Row
+              id="meta"
+              icon={Share2}
+              title="Facebook et Instagram"
+              hint="Publications et statistiques, une connexion pour les deux"
+              state={metaState}
+              open={metaFlash}
+            >
               <NetworkConnection s={s} network="instagram" sp={sp} path={CONNECTIONS_PATH} embedded />
-            </section>
+            </Row>
+          )}
+          {club && clubs && (
+            <Row
+              id="club"
+              icon={Users}
+              title="Club des groupes"
+              hint="Les groupes arrivent tout seuls, un compte par établissement"
+              state={clubState}
+            >
+              <ClubConnectionView s={s} states={clubs} />
+            </Row>
+          )}
+          {gmail && (
+            <LinkRow
+              id="gmail"
+              icon={Mail}
+              title="Boîte Gmail d'envoi"
+              hint="Plannings, invitations et bons de commande envoyés depuis votre adresse"
+              state={mailState}
+              href="/equipe/emails"
+            />
           )}
           {pennylane && (
-            <section aria-labelledby="cx-pennylane" data-connection="pennylane">
-              <h2 id="cx-pennylane" className="mb-3 text-h3 font-bold text-fg">
-                Pennylane
-              </h2>
-              <Card className="max-w-2xl">
-                <CardTitle>Comptabilité et banque</CardTitle>
-                <Link
-                  href="/banque/pennylane"
-                  className="flex min-h-12 items-center gap-3 text-sm font-semibold no-underline hover:text-accent"
-                >
-                  <span className="flex-1">Relier ou gérer Pennylane</span>
-                  <ChevronRight aria-hidden className="h-4 w-4 text-muted" />
-                </Link>
-              </Card>
-            </section>
+            <LinkRow
+              id="pennylane"
+              icon={Landmark}
+              title="Pennylane"
+              hint="Comptabilité et banque"
+              state={null}
+              href="/banque/pennylane"
+            />
           )}
         </div>
       )}
