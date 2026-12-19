@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.611.4] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
+## [0.611.5] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
 
 ### Corrigé (audit RH approfondi du 19/12, RHA-P0-1, correctif urgent hors lots)
 - **Documents sensibles lisibles par chef, manager et contrôleur** : `FILE_SENSITIVITY` (`src/lib/team/file-rules.ts`) passe bulletin, identité, contrat, DPAE (préparée et accusé) et fin de contrat de « confidentiel » à « restreint » : lecture, liste et doublons réservés à `team.sensitive` (direction, RH, comptable). Le relevé d'heures reste confidentiel.
