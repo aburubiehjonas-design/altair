@@ -82,7 +82,15 @@ export type SeoProfileInput = z.input<typeof seoProfileSchema>;
 
 const nul = (v: string) => (v === "" ? null : v);
 
-export async function saveSeoProfile(ctx: AccessContext, input: SeoProfileInput, dbx: DB = defaultDb) {
+/** Champs repris de la fiche Google : quand elle est reliée, ils s'enregistrent partie par partie (v0.623.3), pas ici. */
+export type GoogleOwnedField = "description" | "phone" | "website";
+
+export async function saveSeoProfile(
+  ctx: AccessContext,
+  input: SeoProfileInput,
+  dbx: DB = defaultDb,
+  keep: readonly GoogleOwnedField[] = [],
+) {
   assertPermission(ctx, "marketing.manage");
   const v = seoProfileSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
@@ -92,7 +100,7 @@ export async function saveSeoProfile(ctx: AccessContext, input: SeoProfileInput,
     if (!phone) throw new SeoError("Téléphone invalide.");
   }
   const sp = schema.seoProfiles;
-  const values = {
+  const all = {
     description: nul(v.description),
     cuisines: v.cuisines,
     priceRange: nul(v.priceRange),
@@ -105,6 +113,10 @@ export async function saveSeoProfile(ctx: AccessContext, input: SeoProfileInput,
     updatedBy: ctx.userId,
     updatedAt: new Date(),
   };
+  // Champs gardés tels quels (fiche Google reliée : ils ont leur propre bouton « Enregistrer »).
+  const values = Object.fromEntries(
+    Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k)),
+  ) as typeof all;
   const [cur] = await dbx
     .select({ id: sp.id })
     .from(sp)
@@ -124,6 +136,51 @@ export async function saveSeoProfile(ctx: AccessContext, input: SeoProfileInput,
     after: { establishmentId: v.establishmentId },
   });
   return row!;
+}
+
+/**
+ * Une seule partie reprise de la fiche Google (v0.623.3, demande de Jonas : « modifier ce que je veux et enregistrer
+ * qu'une catégorie ») : la copie ALTAIR de ce champ seulement, les autres ne bougent pas.
+ */
+export async function saveSeoProfileField(
+  ctx: AccessContext,
+  establishmentId: string,
+  field: GoogleOwnedField,
+  raw: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = raw.trim();
+  let value: string | null = t || null;
+  if (field === "description" && t.length > DESCRIPTION_MAX)
+    throw new SeoError(`Description : ${DESCRIPTION_MAX} caractères au plus`);
+  if (field === "phone" && t) {
+    value = normalizePhone(t);
+    if (!value) throw new SeoError("Téléphone invalide.");
+  }
+  if (field === "website" && t && !/^https?:\/\/\S+$/.test(t))
+    throw new SeoError("Site internet : adresse commençant par https://.");
+  const sp = schema.seoProfiles;
+  const [cur] = await dbx
+    .select({ id: sp.id })
+    .from(sp)
+    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId)));
+  const set = { [field]: value, updatedBy: ctx.userId, updatedAt: new Date() };
+  const [row] = cur
+    ? await dbx.update(sp).set(set).where(eq(sp.id, cur.id)).returning({ id: sp.id })
+    : await dbx
+        .insert(sp)
+        .values({ organizationId: ctx.organizationId, establishmentId, ...set })
+        .returning({ id: sp.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "seo.profile.field",
+    entityType: "seo_profile",
+    entityId: row!.id,
+    after: { establishmentId, field },
+  });
 }
 
 /** Données réunies automatiquement depuis les autres modules. */
