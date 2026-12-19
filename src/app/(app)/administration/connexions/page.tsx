@@ -106,7 +106,7 @@ function LinkRow({
 }
 
 /**
- * Réglages › Connexions : le seul endroit où l'on relie les comptes et les fiches (v0.569, puis v0.633.2 à la demande
+ * Réglages › Connexions : le seul endroit où l'on relie les comptes et les fiches (v0.569, puis v0.633.6 à la demande
  * du porteur du 19/12/2026 : « c'est vraiment sur cette page qu'on lie tout », au plus simple). Une ligne par compte avec
  * son état ; le détail s'ouvre au clic. Le compte du Club des groupes, relié jusqu'ici dans Groupes, est relié ici,
  * établissement par établissement.
