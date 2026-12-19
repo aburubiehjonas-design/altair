@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.611.3",
+    date: "2026-12-19",
+    title: "Corrections préparées plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration est préparée et vérifiée plus vite avant sa mise en ligne, avec les mêmes contrôles.",
+      },
+    ],
+  },
+  {
     version: "0.611.0",
     date: "2026-12-19",
     title: "HACCP : écarts validés par un responsable",
