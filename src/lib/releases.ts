@@ -23,7 +23,7 @@ export const RELEASES = [
     highlights: [
       {
         text: "Une newsletter part uniquement depuis la boîte Gmail reliée par le restaurant, jamais depuis celle d'ALTAIR.",
-        href: "/administration/connexions",
+        href: "/equipe/emails",
       },
     ],
   },
