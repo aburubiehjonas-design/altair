@@ -1,4 +1,4 @@
-/** Audit RH v0.610, lot 3 (v0.638) : mon planning dans l'agenda du téléphone (.ics). */
+/** Audit RH v0.610, lot 3 (v0.632) : mon planning dans l'agenda du téléphone (.ics). */
 import { describe, expect, it } from "vitest";
 import { shiftsToIcs } from "@/lib/team/my-calendar";
 import { shiftInstants } from "@/lib/team/planning";

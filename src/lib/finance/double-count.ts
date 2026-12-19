@@ -215,7 +215,7 @@ export function detectPayrollOverlap(
   injectable: PayrollInjectable,
 ): { kept: ExpenseInput[]; overlaps: PayrollOverlap[]; replacedDays: Map<string, Set<string>> } {
   const kept: ExpenseInput[] = [];
-  // Audit RH v0.637 (P1-6) : une date par jour et par établissement (Set). Avant, la liste était recopiée à chaque
+  // Audit RH v0.631 (P1-6) : une date par jour et par établissement (Set). Avant, la liste était recopiée à chaque
   // journée de salarié : 22 s pour 12 mois d'un restaurant de 300 salariés.
   const byEstSet = new Map<string, Set<string>>();
   for (const d of estimateDays) {

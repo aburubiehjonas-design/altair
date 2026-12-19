@@ -117,7 +117,7 @@ describe("Planning", () => {
         breakMinutes: 60,
       }),
     ).rejects.toThrow(/pause/i);
-    // v0.637 : prêt possible dans un établissement de la même société ; refusé vers une autre société (L8241-2).
+    // v0.631 : prêt possible dans un établissement de la même société ; refusé vers une autre société (L8241-2).
     const other = await createCompany(A.ctx, { legalName: "Autre société SAS" });
     const est3 = (await createEstablishment(A.ctx, { companyId: other.id, name: "Autre société Lille" })).id;
     await expect(

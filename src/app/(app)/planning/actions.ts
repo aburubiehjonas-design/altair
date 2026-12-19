@@ -604,7 +604,7 @@ export async function deleteTemplateAction(_p: ActionState, f: FormData): Promis
   return { status: "success", message: "Shift prédéfini supprimé.", fieldErrors: {} };
 }
 
-/** Audit RH v0.639 (lot 4) : collègues à qui donner ce shift, du plus simple au plus risqué (lecture seule). */
+/** Audit RH v0.633 (lot 4) : collègues à qui donner ce shift, du plus simple au plus risqué (lecture seule). */
 export async function replacementsDnd(
   shiftId: string,
 ): Promise<{ ok: true; suggestions: ReplacementSuggestion[] } | { ok: false; message: string }> {

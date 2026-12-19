@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkEmployeeWeek, dailyMaxMinutes, elapsedSpanMinutes, type PlannedShift } from "@/lib/team/planning";
 
-/** Audit RH approfondi du 19/12, lot 2 (v0.637) : temps partiel, titre de travail, amplitude, demi-journées, réception. */
+/** Audit RH approfondi du 19/12, lot 2 (v0.631) : temps partiel, titre de travail, amplitude, demi-journées, réception. */
 const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0): PlannedShift => ({
   id: `${date}${startTime}`,
   employeeId: "e",

@@ -5,7 +5,7 @@ import { shiftsToIcs } from "@/lib/team/my-calendar";
 import { todayParis } from "@/lib/web/scope";
 
 /**
- * Mon planning en fichier .ics (v0.638) : la semaine en cours et les 4 suivantes, à ouvrir dans l'agenda du téléphone.
+ * Mon planning en fichier .ics (v0.632) : la semaine en cours et les 4 suivantes, à ouvrir dans l'agenda du téléphone.
  * Dans les applications des stores, le lien part dans le navigateur du téléphone par un lien signé (APP_FILE_ROUTES).
  */
 export async function GET() {

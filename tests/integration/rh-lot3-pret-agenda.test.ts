@@ -1,4 +1,4 @@
-/** Audit RH v0.610, lot 3 (v0.638) : le salarié prêté voit ses shifts, les met dans son agenda et pointe à la bonne borne. */
+/** Audit RH v0.610, lot 3 (v0.632) : le salarié prêté voit ses shifts, les met dans son agenda et pointe à la bonne borne. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";

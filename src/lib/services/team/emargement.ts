@@ -84,7 +84,7 @@ export async function kioskBoard(
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
-          // Audit RH v0.638 : salariés de l'établissement, et ceux prêtés qui y ont un shift aujourd'hui.
+          // Audit RH v0.632 : salariés de l'établissement, et ceux prêtés qui y ont un shift aujourd'hui.
           or(
             eq(schema.employees.establishmentId, establishmentId),
             inArray(

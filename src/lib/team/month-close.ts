@@ -116,9 +116,9 @@ export type CheckInput = {
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
   exits: { id: string; name: string; date: string }[];
-  /** Audit RH v0.637 : extras (CDD d'usage) et jours travaillés dans le trimestre civil (60 au plus en HCR). */
+  /** Audit RH v0.631 : extras (CDD d'usage) et jours travaillés dans le trimestre civil (60 au plus en HCR). */
   extrasDays?: { id: string; name: string; days: number }[];
-  /** Audit RH v0.637 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
+  /** Audit RH v0.631 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
   overtimeYear?: { id: string; name: string; hours: number }[];
 };
 
@@ -242,7 +242,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
     });
-  // Audit RH v0.637 : un extra employé plus de 60 jours dans un trimestre civil peut demander un CDI (convention HCR,
+  // Audit RH v0.631 : un extra employé plus de 60 jours dans un trimestre civil peut demander un CDI (convention HCR,
   // avenant n° 2 du 5 février 2007, art. 14). Orange dès 50 jours.
   const extras = (i.extrasDays ?? []).filter((x) => x.days >= 50);
   if (extras.length)

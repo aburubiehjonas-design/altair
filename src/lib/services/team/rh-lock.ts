@@ -1,5 +1,5 @@
 /**
- * Verrou du mois RH (audit RH approfondi du 19/12, RHA-P0-2, v0.636) : sans le pack Finance, aucun mois n'était verrouillé,
+ * Verrou du mois RH (audit RH approfondi du 19/12, RHA-P0-2, v0.630) : sans le pack Finance, aucun mois n'était verrouillé,
  * si bien qu'une correction de contrat ou de paramètre de paie recalculait un mois déjà envoyé à la comptable.
  *
  * « Verrouiller le mois » depuis RH › Fin de mois écrit la même clôture que Finance › Clôtures (table period_closes) : tous les

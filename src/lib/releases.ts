@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.639.0",
+    version: "0.633.0",
     date: "2026-12-19",
     title: "Planning : trouver un remplaçant en un clic",
     highlights: [
@@ -28,7 +28,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.638.0",
+    version: "0.632.0",
     date: "2026-12-19",
     title: "Appli salarié : mes shifts dans l'agenda du téléphone",
     highlights: [
@@ -42,7 +42,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.637.0",
+    version: "0.631.0",
     date: "2026-12-19",
     title: "Planning : plus d'alertes utiles, prêt entre restaurants",
     highlights: [
@@ -63,7 +63,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.636.0",
+    version: "0.630.0",
     date: "2026-12-19",
     title: "RH : un mois envoyé ne bouge plus",
     highlights: [

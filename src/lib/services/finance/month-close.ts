@@ -112,7 +112,7 @@ export async function monthCloseView(ctx: AccessContext, establishmentId: string
 
 /** Lignes de variables du mois (une par salarié) et contrôles. Les montants ne sont lus qu'avec `sensitive`. */
 /**
- * Audit RH v0.637 : jours travaillés par les extras dans le trimestre civil, et heures au-delà de 35 h par semaine depuis
+ * Audit RH v0.631 : jours travaillés par les extras dans le trimestre civil, et heures au-delà de 35 h par semaine depuis
  * le 1er janvier (salariés à temps plein), tous établissements de l'organisation. Shift validé : heures réelles ; sinon
  * prévues. Semaines du lundi au dimanche, rattachées à l'année de leur lundi.
  */

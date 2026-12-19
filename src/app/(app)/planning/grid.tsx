@@ -1580,7 +1580,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
 }
 
 /**
- * « Trouver un remplaçant » (audit RH v0.639, lot 4) : collègues sous contrat ce jour, du plus simple au plus risqué
+ * « Trouver un remplaçant » (audit RH v0.633, lot 4) : collègues sous contrat ce jour, du plus simple au plus risqué
  * (alertes que ce shift leur ajouterait). « Lui donner » déplace le shift avec les contrôles habituels.
  */
 function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => void }) {

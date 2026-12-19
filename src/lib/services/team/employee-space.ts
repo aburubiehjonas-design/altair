@@ -272,7 +272,7 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
   const w = await publishedWeek(ctx, anyDate, dbx);
   const mine = w.people.find((p) => p.isMe);
-  // Audit RH v0.638 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
+  // Audit RH v0.632 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
   // publié la semaine (sans eux, le salarié prêté ne voyait pas où il travaillait).
   const away = await myAwayShifts(ctx, w.me, w.monday, dbx);
   const shifts = [...(mine?.shifts ?? []).map((s) => ({ ...s, place: null as string | null })), ...away].sort(
@@ -1859,7 +1859,7 @@ export async function inviteLinkStatus(
   return { status: "ok", info: { name: inv.name, email: inv.email, organization: inv.org } };
 }
 
-/* ── Mon planning dans l'agenda du téléphone (v0.638) ─────────────────── */
+/* ── Mon planning dans l'agenda du téléphone (v0.632) ─────────────────── */
 
 /** Semaines exportées : la semaine en cours et les 4 suivantes (seules les semaines publiées ont des shifts). */
 export const MY_CALENDAR_WEEKS = 5;

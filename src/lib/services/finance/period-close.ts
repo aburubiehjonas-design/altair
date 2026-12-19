@@ -233,7 +233,7 @@ export async function periodCloseOverview(
       string | null
     >;
     const drift = snapshotDelta(snapshot, current);
-    // Verrou posé depuis RH › Fin de mois (v0.636) : pas d'instantané Finance, donc pas d'écart à signaler.
+    // Verrou posé depuis RH › Fin de mois (v0.630) : pas d'instantané Finance, donc pas d'écart à signaler.
     const changed =
       c.snapshot.source !== "rh" &&
       SNAPSHOT_KEYS.some(

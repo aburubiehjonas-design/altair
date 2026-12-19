@@ -147,7 +147,7 @@ async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishm
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
-  // Audit RH v0.637 (P1-3) : prêt d'un salarié à un autre établissement de la même société (même employeur, même
+  // Audit RH v0.631 (P1-3) : prêt d'un salarié à un autre établissement de la même société (même employeur, même
   // contrat). Entre deux sociétés différentes, c'est un prêt de main-d'œuvre (convention écrite, L8241-2) : refusé.
   if (e.establishmentId !== establishmentId) {
     const E = schema.establishments;
@@ -654,7 +654,7 @@ export async function moveAbsences(
 }
 
 /**
- * Audit RH v0.637 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
+ * Audit RH v0.631 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
  * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
  */
 function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
@@ -914,7 +914,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         });
   }
   const unassigned = shiftRows.filter((s) => !s.employeeId);
-  // Audit RH v0.637 (P1-3) : salariés des autres établissements de la même société, qu'on peut prêter à celui-ci.
+  // Audit RH v0.631 (P1-3) : salariés des autres établissements de la même société, qu'on peut prêter à celui-ci.
   const E = schema.establishments;
   const [here] = await dbx.select({ companyId: E.companyId }).from(E).where(eq(E.id, establishmentId));
   const rowSet = new Set(rows.map((r) => r.employee.id));
@@ -2693,7 +2693,7 @@ export async function cumulativeBalances(
   return out;
 }
 
-/* ── Remplaçant pour un shift (audit RH v0.610, lot 4, v0.639) ─────────── */
+/* ── Remplaçant pour un shift (audit RH v0.610, lot 4, v0.633) ─────────── */
 
 /**
  * Collègues à qui donner ce shift, du plus simple au plus risqué (src/lib/team/replacement.ts) : salariés de

@@ -251,7 +251,7 @@ export default async function MyPlanningApp({
           <p className="mt-4 text-center text-sm text-muted">
             Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong>
           </p>
-          {/* v0.638 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
+          {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
           <p className="mt-2 text-center text-sm">
             <a
               href="/mon-planning/agenda"

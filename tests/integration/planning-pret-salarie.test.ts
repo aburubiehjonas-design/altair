@@ -1,4 +1,4 @@
-/** Audit RH approfondi du 19/12, lot 2 (v0.637) : prêt d'un salarié entre restaurants de la même société. */
+/** Audit RH approfondi du 19/12, lot 2 (v0.631) : prêt d'un salarié entre restaurants de la même société. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";

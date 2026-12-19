@@ -59,7 +59,7 @@ export default async function RhMonthClosePage({
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
   const v = await monthCloseView(s.ctx, est.id, month);
-  // Audit RH v0.636 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
+  // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
   const lock = await rhMonthLock(s.ctx, est.id, month);
   const canLock = canLockRhMonth(s.ctx);
   const monthOver = monthBounds(month).to < todayParis();

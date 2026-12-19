@@ -145,7 +145,7 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
 }
 
 const LOCK_PATHS = ["/rh/fin-de-mois", "/rh", "/planning", "/finance/clotures"];
-/** Fin de mois (audit RH v0.636) : verrouiller un mois terminé, plus aucune modification datée dans ce mois. */
+/** Fin de mois (audit RH v0.630) : verrouiller un mois terminé, plus aucune modification datée dans ce mois. */
 export async function lockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(
     "team.sensitive",
@@ -161,7 +161,7 @@ export async function lockRhMonthAction(_p: FormState, f: FormData): Promise<For
   );
 }
 
-/** Fin de mois (audit RH v0.636) : déverrouiller, motif obligatoire (journal). */
+/** Fin de mois (audit RH v0.630) : déverrouiller, motif obligatoire (journal). */
 export async function unlockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(
     "team.sensitive",

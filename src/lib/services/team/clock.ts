@@ -199,7 +199,7 @@ export async function punch(
   const sign = punchSignature(extra.signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
-  // Audit RH v0.638 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
+  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
   if (
     e.archivedAt ||
     (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
@@ -666,7 +666,7 @@ export async function punchOffline(
   const sign = punchSignature(signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
-  // Audit RH v0.638 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
+  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
   if (
     e.archivedAt ||
     (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))

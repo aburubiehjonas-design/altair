@@ -144,7 +144,7 @@ export async function loadPlanningView(
         name: `${r.employee.firstName} ${r.employee.lastName}`,
         team: r.employee.team,
       })),
-    // Audit RH v0.637 : salariés d'un autre restaurant de la même société, prêtables (en fin de liste).
+    // Audit RH v0.631 : salariés d'un autre restaurant de la même société, prêtables (en fin de liste).
     ...w.loanable.map((x) => ({
       id: x.id,
       name: `${x.firstName} ${x.lastName} (prêt · ${x.establishmentName})`,

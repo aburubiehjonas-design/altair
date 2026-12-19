@@ -1143,7 +1143,7 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
     count(schema.planningSignatures),
     publishedShifts(),
   ]);
-  // Audit RH v0.636 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
+  // Audit RH v0.630 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
   const [{ n: worked } = { n: 0 }] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.shifts)
@@ -1334,7 +1334,7 @@ export async function teamNames(ctx: AccessContext, dbx: DB = defaultDb) {
 export async function personnelRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   if (!establishmentIds.length) return [];
-  // Audit RH v0.637 (P1-4) : le registre est tenu par établissement (L1221-13). Un salarié muté dans le même compte reste
+  // Audit RH v0.631 (P1-4) : le registre est tenu par établissement (L1221-13). Un salarié muté dans le même compte reste
   // au registre de l'établissement quitté, sorti la veille de sa mutation, et entre au registre du nouveau à sa date.
   // Les mutations sont relues dans le journal (`employee.transfer` : établissement avant, après, date).
   const A = schema.auditLog;

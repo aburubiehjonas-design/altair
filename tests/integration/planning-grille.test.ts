@@ -104,7 +104,7 @@ describe("glisser une absence sur la grille", () => {
     await moveAbsences(A.ctx, [repos!.id], { employeeId: cook, dayOffset: -1, copy: true });
     expect(await absOf(cook)).toEqual(["2026-11-21:repos_hebdo"]);
     expect(await absOf(waiter)).toContain("2026-11-22:repos_hebdo");
-    // v0.637 : un salarié d'un autre restaurant de la même société peut être prêté (absence comprise).
+    // v0.631 : un salarié d'un autre restaurant de la même société peut être prêté (absence comprise).
     await moveAbsences(A.ctx, [repos!.id], { employeeId: away, dayOffset: 0, copy: true });
     expect(await absOf(away)).toContain("2026-11-22:repos_hebdo");
     await expect(moveAbsences(B.ctx, [repos!.id], { dayOffset: 1 })).rejects.toThrow();

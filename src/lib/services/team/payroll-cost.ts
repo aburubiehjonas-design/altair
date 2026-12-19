@@ -263,7 +263,7 @@ async function payrollCostInputsUncached(
       ])
     : [[], []];
 
-  // Audit RH v0.637 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
+  // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
   // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
   const contractsByEmp = new Map<string, typeof contracts>();
   for (const k of contracts) {

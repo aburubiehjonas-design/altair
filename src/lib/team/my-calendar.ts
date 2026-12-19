@@ -1,5 +1,5 @@
 /**
- * Mon planning dans l'agenda du téléphone (audit RH v0.610, lot 3, v0.638).
+ * Mon planning dans l'agenda du téléphone (audit RH v0.610, lot 3, v0.632).
  *
  * Fichier iCalendar (RFC 5545) des shifts publiés du salarié : un événement par shift, en heure UTC (pas de fuseau à
  * déclarer, le téléphone affiche l'heure locale), rappel 1 heure avant. L'identifiant (UID) est celui du shift : réimporter

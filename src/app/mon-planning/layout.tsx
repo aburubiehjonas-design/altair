@@ -43,7 +43,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         ).length
       : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
-  // Audit RH v0.638 : l'onglet « Pointer » n'apparaît que si le téléphone ou le QR code de la borne sert à pointer.
+  // Audit RH v0.632 : l'onglet « Pointer » n'apparaît que si le téléphone ou le QR code de la borne sert à pointer.
   const showPointer =
     ctx && hasPermission(ctx, "self.view")
       ? await myPhoneClock(ctx).then(

@@ -1,5 +1,5 @@
 /**
- * Audit RH approfondi du 19/12 (RHA-P0-2, v0.636) : sans le pack Finance, RH › Fin de mois verrouille un mois terminé.
+ * Audit RH approfondi du 19/12 (RHA-P0-2, v0.630) : sans le pack Finance, RH › Fin de mois verrouille un mois terminé.
  * Exemple de l'audit : janvier payé 18 €/h (7 h × 18 × 1,10 = 138,60 €) ne doit plus pouvoir passer à 25 €/h une fois verrouillé.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 # Confidentialité des applications : ce qu'il faut déclarer aux stores
 
-Audit RH du 19/12/2026 (lot 3, v0.638). À recopier dans **App Store Connect › App › Confidentialité de l'app** et
+Audit RH du 19/12/2026 (lot 3, v0.632). À recopier dans **App Store Connect › App › Confidentialité de l'app** et
 **Google Play Console › Contenu de l'application › Sécurité des données**. ALTAIR ne vend ni ne partage aucune donnée,
 n'affiche aucune publicité et ne suit pas les personnes d'une application à l'autre (« tracking » : non).
 

@@ -1,5 +1,5 @@
 /**
- * Remplaçant pour un shift (audit RH v0.610, lot 4, v0.639).
+ * Remplaçant pour un shift (audit RH v0.610, lot 4, v0.633).
  *
  * Pour un shift à donner à quelqu'un d'autre (salarié absent, shift non affecté), chaque collègue sous contrat ce jour-là
  * est essayé « comme si » le shift lui était donné : on recalcule ses alertes de la semaine (48 h, 11 h de repos,
