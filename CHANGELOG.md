@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.634.8] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
+
+### Corrigé (demandes de Jonas du 19/12)
+- **Tout corriger en un appui** : « Tout corriger sur Google » met en file **toutes** les réponses publiées avec « @[Prénom] » (la lecture était limitée à 2 000, les suivantes apparaissaient petit à petit). Envoi en arrière-plan, 40 par minute, seulement de 8 h à 22 h (la suite reprend le lendemain à 8 h), à la suite des corrections déjà en file (`correctPublishedReplies`, `inPublishWindow`).
+- **Avancement visible** : à envoyer, en cours d'envoi (avec l'heure de fin prévue), à réécrire sur Google ; la carte disparaît quand tout est corrigé (`correctionProgress`).
+- **Menu Marketing gardé** : la page « Réponses aux avis » est de nouveau sous Marketing › Google (`/reputation/reponses`) ; l'ancienne adresse de Réglages y renvoie, le lien de Réglages › Modules aussi.
+- Test : `tests/integration/google-reviews-anciens.test.ts` (45 réponses : 40 à 21 h 59, 5 le lendemain à 8 h). Pas de migration. K-670.
+
 ## [0.634.6] — 19/12/2026 — Réglages Achats séparés par établissement
 
 ### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)

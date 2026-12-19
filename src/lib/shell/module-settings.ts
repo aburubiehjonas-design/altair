@@ -103,7 +103,7 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
     tone: "marketing",
     links: [
       {
-        href: "/administration/modules/reponses-avis",
+        href: "/reputation/reponses",
         label: "Réponses aux avis",
         hint: "Une réponse par note, personnalisée et publiée 1 h après l'avis",
         permission: "reviews.view",

@@ -65,7 +65,7 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.toReviewCount).toBe(1);
     expect(t.toReview.map((r) => r.id)).toEqual([low.id]);
     expect(t.broken).toBe(1);
-    expect(t.alerts.some((a) => a.href === "/administration/modules/reponses-avis")).toBe(true);
+    expect(t.alerts.some((a) => a.href === "/reputation/reponses")).toBe(true);
   });
 
   it("droits et isolation", async () => {
