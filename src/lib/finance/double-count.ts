@@ -215,11 +215,16 @@ export function detectPayrollOverlap(
   injectable: PayrollInjectable,
 ): { kept: ExpenseInput[]; overlaps: PayrollOverlap[]; replacedDays: Map<string, Set<string>> } {
   const kept: ExpenseInput[] = [];
-  const byEst = new Map<string, string[]>();
+  // Audit RH v0.631 (P1-6) : une date par jour et par établissement (Set). Avant, la liste était recopiée à chaque
+  // journée de salarié : 22 s pour 12 mois d'un restaurant de 300 salariés.
+  const byEstSet = new Map<string, Set<string>>();
   for (const d of estimateDays) {
     if (d.date < period.from || d.date > period.to) continue;
-    byEst.set(d.establishmentId, [...(byEst.get(d.establishmentId) ?? []), d.date]);
+    const set = byEstSet.get(d.establishmentId);
+    if (set) set.add(d.date);
+    else byEstSet.set(d.establishmentId, new Set([d.date]));
   }
+  const byEst = new Map([...byEstSet].map(([k, v]) => [k, [...v].sort()] as const));
   const datesOf = (e: ExpenseForDedup) =>
     [...new Set((byEst.get(e.establishmentId) ?? []).filter((d) => d >= e.periodStart && d <= e.periodEnd))].sort();
   const replaces = (e: ExpenseForDedup) => e.decision === null && e.status !== "forecast";

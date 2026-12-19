@@ -1,5 +1,48 @@
 # Journal des modifications
 
+## [0.633.0] — 19/12/2026 — RH lot 4 : trouver un remplaçant pour un shift
+
+### Ajouté (audit RH approfondi du 19/12, lot 4 choisi par Jonas)
+- **« Trouver un remplaçant »** dans la fenêtre d'un shift du planning (shift pas encore validé) : collègues sous contrat ce jour, de l'établissement et des autres restaurants de la même société (prêt), essayés « comme si » le shift leur était donné. Pour chacun : les alertes que ce shift ajouterait (48 h, 11 h de repos, 6 jours, chevauchement, temps partiel, titre de travail, mineur, disponibilités), en vert / orange / rouge, et ses heures de la semaine. Ordre : sans alerte, même équipe, pas de prêt, moins d'heures. Absent toute la journée ou autre société : écarté. « Lui donner » déplace le shift avec les contrôles habituels. Proposition seulement, rien n'est bloqué.
+- `src/lib/team/replacement.ts` (`rankReplacements`), `suggestReplacements` (`src/lib/services/team/planning.ts`, droit `team.manage`, lecture seule), action `replacementsDnd`.
+- Pas compté dans l'essai : la moyenne de 44 h sur 12 semaines (l'alerte reste sur la grille après le choix).
+- Aucune migration. Test : `tests/integration/rh-lot4-remplacant.test.ts`.
+
+## [0.632.0] — 19/12/2026 — RH lot 3 : applis salarié (agenda du téléphone, salarié prêté)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 3 choisi par Jonas)
+- **Mon planning dans l'agenda du téléphone** : lien « Ajouter mes shifts à l'agenda du téléphone » sous la semaine (Mon espace et appli PLANNING). Fichier `.ics` (`/mon-planning/agenda`, `src/lib/team/my-calendar.ts`) : semaine en cours et 4 suivantes, semaines publiées seulement, un événement par shift en UTC (changement d'heure compris, `shiftInstants`), UID = shift (réimporter met à jour au lieu de doubler), rappel 1 h avant, lieu = restaurant. Rien sur les collègues, ni taux, ni note de la direction. Dans les applis des stores, ouvert dans le navigateur du téléphone par lien signé (`APP_FILE_ROUTES`).
+- **Salarié prêté** (suite du lot 2) : ses shifts dans l'autre restaurant de la même société apparaissent dans Mon planning (« En prêt : Resto ») dès que ce restaurant publie la semaine, et comptent dans le total. La borne de ce restaurant le propose le jour de son shift et accepte son pointage (`kioskBoard`, `punch` : shift du jour ou de la veille dans cet établissement) ; sans shift, refusé comme avant.
+- **Stores** : `mobile/store/confidentialite.md`, données à déclarer (position au pointage, photo, jeton de notification) pour App Store Connect et Google Play.
+- **Notifications des applis** : le code d'envoi (Firebase pour Android, Apple pour iPhone) et le déploiement des clés sont en place depuis v0.414 ; il manque seulement les clés de Jonas (secrets GitHub `ALTAIR_FCM_SERVICE_ACCOUNT`, `ALTAIR_APNS_KEY_P8`, `ALTAIR_APNS_KEY_ID`, `APPLE_TEAM_ID` ; `ANDROID_GOOGLE_SERVICES_JSON` pour les applis Android).
+- Pas fait : pointage par téléphone d'un salarié prêté dans la zone de l'autre restaurant (K-668).
+- Aucune migration. Tests : `tests/unit/my-calendar.test.ts`, `tests/integration/rh-lot3-pret-agenda.test.ts`.
+
+## [0.631.0] — 19/12/2026 — RH lot 2 : conformité, prêt entre restaurants, vitesse (audit RH approfondi)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 2 choisi par Jonas)
+- **Temps partiel** (`checkEmployeeWeek`, `src/lib/team/planning.ts`) : heures complémentaires au-delà du dixième du contrat (orange, possible avec accord), au-delà du tiers (rouge), et rouge dès 35 h (L3123-9, L3123-20, L3123-28). Avant : 35 h planifiées pour un contrat de 24 h sans alerte.
+- **Titre de travail** : alerte rouge si un shift tombe après la fin de validité du titre en cours, ou si le titre est attendu mais pas reçu (L8251-1). Le message ne montre pas la date (donnée réservée, ADR-095).
+- **Amplitude** au-delà de 13 h dans la journée (orange), **demi-journée d'absence + shift** le même jour (orange), **réception 12 h** par jour (HCR).
+- **Prêt entre restaurants de la même société** (`loadEmployeeIn`, `getWeek().loanable`) : un salarié se planifie dans un autre établissement de la même société ; il apparaît « (prêt · restaurant) » en fin de liste. Entre deux sociétés : refusé (prêt de main-d'œuvre, convention écrite, L8241-2). La paie répartissait déjà ces heures (RH-13).
+- **Registre unique du personnel** (`personnelRegister`) : une ligne par embauche ET par établissement ; mutation dans le même compte relue au journal (`employee.transfer`) : sortie la veille dans l'ancien établissement (« (mutation) »), entrée à la date dans le nouveau. CSV, dossier de contrôle et PDF utilisent la date d'entrée dans l'établissement.
+- **Fin de mois** : contrôles « Extras : 60 jours par trimestre » (orange dès 50 j, rouge au-delà de 60, HCR avenant n° 2 art. 14) et « Contingent d'heures supplémentaires » (heures au-delà de 35 h depuis le 1er janvier, orange dès 300 h, rouge au-delà de 360 h, HCR art. 5.3 ; estimation à confirmer par la comptable).
+- **Vitesse** : `parisOffsetMin` créait un `Intl.DateTimeFormat` à chaque appel (20 s sur 23) : règle européenne de l'heure d'été depuis 1996 (vérifiée à la minute contre Intl sur 1996-2040), formateur en cache avant. `detectPayrollOverlap` recopiait la liste des jours à chaque journée (22 s) : ensemble par établissement. Contrats indexés par salarié dans `payrollCostInputs`. Mesures locales (données fictives) : masse salariale 1 mois × 3 000 salariés 22,9 s → 1,9 s ; 12 mois × 300 salariés 55,3 s → 1,4 s ; semaine de planning 300 salariés 270 → 150 ms.
+- **Appli salarié** (Mon espace, applis PLANNING) : libellés de la barre du bas sur une ligne (« AbsencesDocuments » se touchaient sur iPhone 13) ; onglet « Pointer » caché quand ni le téléphone ni le QR code de la borne ne servent à pointer.
+- Pas fait dans ce lot : valeur du repas HCR proposée par défaut, report de 15 mois des congés acquis pendant la maladie (K-667).
+- Aucune migration. Tests : `tests/unit/planning-audit-rh-lot2.test.ts`, `tests/integration/planning-pret-salarie.test.ts`.
+
+## [0.630.0] — 19/12/2026 — RH : verrou du mois sans le pack Finance (audit RH lot 1)
+
+### Corrigé (audit RH approfondi du 19/12, RHA-P0-2, lot 1 choisi par Jonas : « Les 4 lots, un par un »)
+- **Mois RH verrouillable sans Finance** : `src/lib/services/team/rh-lock.ts` (`lockRhMonth`, `unlockRhMonth`, `rhMonthLock`) écrit la même clôture que Finance › Clôtures (`period_closes`, instantané `{ source: "rh" }`). Tous les gardes existants (shifts, pointages, absences, contrats, transferts, planning automatique) refusent alors une écriture datée dans ce mois. Droits : `clock.manage` + `team.sensitive` (direction, RH). Mois terminé seulement ; déverrouiller exige un motif (5 caractères), journal `period.reopen`. Un mois clôturé dans Finance ne se déverrouille pas depuis RH sans `budget.manage`.
+- **RH › Fin de mois** : bandeau « 🔒 verrouillé le … par … » ou « ouvert », bouton « Verrouiller le mois » (confirmation) et « Déverrouiller » avec motif.
+- **Paramètres de paie** : la garde des mois clôturés (ARC-32, v0.620) s'applique aussi aux mois verrouillés depuis RH (même table `period_closes`).
+- **Suppression d'une fiche** : bloquée dès qu'un shift validé existe (heures faites = donnée de paie) ; avant, les shifts validés partaient avec la fiche.
+- Finance › Clôtures : un verrou posé depuis RH n'affiche pas d'écart (pas d'instantané Finance).
+- Message des mois clos : « déverrouillez le mois (RH › Fin de mois ou Finance › Clôtures, avec un motif) ».
+- Non fait, volontairement : motif obligatoire à chaque modification d'un shift validé (choix de Jonas du 06/12 : modification directe ; le verrou protège les mois envoyés).
+- Aucune migration. Test : `tests/integration/rh-verrou-mois.test.ts` (exemple de l'audit : janvier à 18 €/h ne passe plus à 25 €/h une fois verrouillé).
 ## [0.629.3] — 19/12/2026 — Groupes du Club : fiche PDF reçue
 
 ### Corrigé (signalé par Jonas le 19/12 sur un compte client : menu, infos, TVA et fiche PDF absents)
@@ -242,6 +285,7 @@
 - **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
 - Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
 - Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
+
 ## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
 
 ### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)

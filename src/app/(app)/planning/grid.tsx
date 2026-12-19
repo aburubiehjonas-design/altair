@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, MoveRight, Plus, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
@@ -31,6 +32,7 @@ import {
   moveAbsenceDnd,
   moveShiftDnd,
   quickCreateShifts,
+  replacementsDnd,
   quickDeleteShift,
   quickDeleteShifts,
   quickRemoveAbsences,
@@ -1572,7 +1574,72 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
         )}
         <p className="text-xs text-muted">Pour changer de jour ou de salarié : glissez le shift sur la grille.</p>
       </form>
+      {!shift.validated && <ReplacementPicker shift={shift} onDone={onClose} />}
     </Popover>
+  );
+}
+
+/**
+ * « Trouver un remplaçant » (audit RH v0.633, lot 4) : collègues sous contrat ce jour, du plus simple au plus risqué
+ * (alertes que ce shift leur ajouterait). « Lui donner » déplace le shift avec les contrôles habituels.
+ */
+function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => void }) {
+  const { pending, run } = useRun();
+  const [list, setList] = useState<ReplacementSuggestion[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, startLoading] = useTransition();
+  const tone = { ok: "text-success", warning: "text-warning", danger: "text-danger" } as const;
+  return (
+    <div className="mt-3 border-t border-border pt-2" data-replacements>
+      {list === null ? (
+        <button
+          type="button"
+          disabled={loading}
+          className={cn(btnGhost, "text-accent")}
+          onClick={() =>
+            startLoading(async () => {
+              const r = await replacementsDnd(shift.id);
+              if (r.ok) setList(r.suggestions);
+              else setErr(r.message);
+            })
+          }
+        >
+          {loading ? "Recherche…" : "Trouver un remplaçant"}
+        </button>
+      ) : list.length === 0 ? (
+        <p className="text-xs text-muted">Personne d&apos;autre sous contrat ce jour-là.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {list.map((c) => (
+            <li key={c.id} className="flex items-start gap-2 text-xs" data-replacement={c.level}>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-fg">
+                  {c.name}
+                  <span className="text-muted">
+                    {" "}
+                    · {c.team}
+                    {c.loanFrom ? ` · prêt de ${c.loanFrom}` : ""} · {Math.floor(c.weekMinutes / 60)} h
+                    {String(c.weekMinutes % 60).padStart(2, "0")} cette semaine
+                  </span>
+                </p>
+                <p className={tone[c.level]}>
+                  {c.added.length ? c.added.map((a) => a.message).join(" · ") : "Aucune alerte ajoutée"}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={pending}
+                className={cn(btn, "shrink-0")}
+                onClick={() => run(moveShiftDnd({ id: shift.id, employeeId: c.id }), (r) => r.ok && onDone())}
+              >
+                Lui donner
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="text-xs text-danger">{err}</p>}
+    </div>
   );
 }
 

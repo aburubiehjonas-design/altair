@@ -74,7 +74,7 @@ export async function assertPeriodOpen(
   if (!closed.length) return;
   const names = closed.slice(0, 3).map(monthLabel).join(", ") + (closed.length > 3 ? "…" : "");
   throw toError(
-    `${names} ${closed.length > 1 ? "sont clôturés" : "est clôturé"} pour cet établissement : rouvrez le mois dans Finance › Clôtures (avec un motif) avant de modifier une écriture qui le concerne.`,
+    `${names} ${closed.length > 1 ? "sont clôturés" : "est clôturé"} pour cet établissement : déverrouillez le mois (RH › Fin de mois ou Finance › Clôtures, avec un motif) avant de modifier une écriture qui le concerne.`,
   );
 }
 

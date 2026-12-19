@@ -136,9 +136,21 @@ export async function loadPlanningView(
   const weekHref = (m: string) =>
     `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : vue === "heures" ? "&vue=heures" : ""}`;
   const c = { establishmentId: est.id, vue };
-  const employees = w.rows
-    .filter((r) => !r.employee.archivedAt)
-    .map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
+  const employees = [
+    ...w.rows
+      .filter((r) => !r.employee.archivedAt)
+      .map((r) => ({
+        id: r.employee.id,
+        name: `${r.employee.firstName} ${r.employee.lastName}`,
+        team: r.employee.team,
+      })),
+    // Audit RH v0.631 : salariés d'un autre restaurant de la même société, prêtables (en fin de liste).
+    ...w.loanable.map((x) => ({
+      id: x.id,
+      name: `${x.firstName} ${x.lastName} (prêt · ${x.establishmentName})`,
+      team: x.team,
+    })),
+  ];
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
 
   // Fenêtre d'édition complète (« Plus d'options ») : couleur, note, validation des heures réelles, absence sur plusieurs jours.

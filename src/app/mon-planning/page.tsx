@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, ChevronRight, PenLine, Pin } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, PenLine, Pin } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
@@ -214,6 +214,11 @@ export default async function MyPlanningApp({
                           {x.startTime} – {x.endTime}
                           {x.tag && <Badge tone="accent">{x.tag}</Badge>}
                         </p>
+                        {x.place && (
+                          <p className="text-xs font-medium text-accent" data-loan>
+                            En prêt : {x.place}
+                          </p>
+                        )}
                         <p className="text-xs text-muted">
                           {x.team} · {fmtHours(x.minutes)}
                           {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
@@ -245,6 +250,17 @@ export default async function MyPlanningApp({
           )}
           <p className="mt-4 text-center text-sm text-muted">
             Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong>
+          </p>
+          {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
+          <p className="mt-2 text-center text-sm">
+            <a
+              href="/mon-planning/agenda"
+              className="inline-flex items-center gap-1.5 font-medium text-accent"
+              data-agenda
+            >
+              <CalendarPlus className="h-4 w-4" aria-hidden />
+              Ajouter mes shifts à l&apos;agenda du téléphone
+            </a>
           </p>
         </>
       )}

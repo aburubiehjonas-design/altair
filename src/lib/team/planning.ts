@@ -173,11 +173,11 @@ export const ABSENCE_PARTS = [
 export const HCR_WEEKLY_MAX_MIN = 48 * 60;
 export const HCR_DAILY_REST_MIN = 11 * 60;
 /**
- * Durée maximale par jour (convention collective HCR) : cuisiniers 11 h, veilleurs de nuit 12 h,
+ * Durée maximale par jour (convention collective HCR) : cuisiniers 11 h, veilleurs de nuit et réception 12 h,
  * administratif hors site 10 h, autres personnels 11 h 30. Audit ChatGPT JUR-13 (v0.563) : catégories détaillées.
  */
 export const dailyMaxMinutes = (team: string) =>
-  /veill/i.test(team)
+  /veill|r[ée]ception/i.test(team)
     ? 12 * 60
     : /administrati|bureau|si[eè]ge|comptab/i.test(team)
       ? 10 * 60
@@ -359,6 +359,75 @@ export function checkEmployeeWeek(
         });
     }
   }
+  // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (un tiers avec accord, L3123-20
+  // et L3123-28), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
+  const cm = opts.contractMinutes ?? null;
+  if (cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
+    const extra = total - cm;
+    if (total >= 35 * 60)
+      out.push({
+        employeeId,
+        date: null,
+        level: "danger",
+        message: `${fmtHours(total)} planifiées pour un temps partiel de ${fmtHours(cm)} : un temps partiel ne peut pas atteindre 35 h (L3123-9)`,
+        rule: "heures_complementaires",
+      });
+    else if (extra * 3 > cm)
+      out.push({
+        employeeId,
+        date: null,
+        level: "danger",
+        message: `${fmtHours(extra)} complémentaires pour ${fmtHours(cm)} au contrat : plus du tiers, au-delà de toute limite (L3123-28)`,
+        rule: "heures_complementaires",
+      });
+    else if (extra * 10 > cm)
+      out.push({
+        employeeId,
+        date: null,
+        level: "warning",
+        message: `${fmtHours(extra)} complémentaires pour ${fmtHours(cm)} au contrat : plus du dixième, possible seulement avec un accord (jusqu'au tiers)`,
+        rule: "heures_complementaires",
+      });
+  }
+  // Audit RH v0.631 (P1-2) : titre de travail expiré ou inconnu le jour du shift (L8251-1).
+  if (opts.workPermitExpiry !== undefined && opts.workPermitExpiry !== null) {
+    const exp = opts.workPermitExpiry;
+    const first = inWeek.find((x) => !exp || x.s.date > exp);
+    if (first)
+      out.push({
+        employeeId,
+        date: first.s.date,
+        level: "danger",
+        // Sans la date (donnée réservée aux rôles « sensibles », ADR-095) : la fiche la montre à qui peut la voir.
+        message: exp
+          ? `Titre de travail plus valable le ${shortDate(first.s.date)} : pas de travail possible sans titre valide (L8251-1)`
+          : "Titre de travail pas encore reçu : vérifiez-le avant de le faire travailler (L8251-1)",
+        rule: "titre_travail",
+      });
+  }
+  // Audit RH v0.631 : amplitude (début du premier service → fin du dernier) au-delà de 13 h dans la journée.
+  for (const d of days) {
+    const day = inWeek.filter((x) => x.s.date === d);
+    if (day.length < 2) continue;
+    const amp = Math.max(...day.map((x) => x.end)) - Math.min(...day.map((x) => x.start));
+    if (amp > 13 * 60)
+      out.push({
+        employeeId,
+        date: d,
+        level: "warning",
+        message: `Amplitude de ${fmtHours(amp)} le ${shortDate(d)} : 13 h au plus pour garder 11 h de repos`,
+        rule: "amplitude",
+      });
+  }
+  // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
+  for (const a of absences.filter((x) => x.employeeId === employeeId && x.part !== "journee" && days.includes(x.date)))
+    if (inWeek.some((x) => x.s.date === a.date))
+      out.push({
+        employeeId,
+        date: a.date,
+        level: "warning",
+        message: `Shift le ${shortDate(a.date)} et ${absenceLabel(a.kind).toLowerCase()} (${a.part === "matin" ? "matin" : "après-midi"}) : vérifiez que les horaires ne se recouvrent pas`,
+      });
   for (const a of absences.filter(
     (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
   )) {
@@ -396,6 +465,13 @@ export interface WeekCheckOptions {
   previousWeeksMinutes?: number[] | null;
   /** Contrat à temps partiel (moins de 35 h par semaine) : contrôle des coupures (A-13). */
   partTime?: boolean;
+  /** Durée hebdomadaire du contrat en minutes (audit RH v0.631) : plafond des heures complémentaires d'un temps partiel. */
+  contractMinutes?: number | null;
+  /**
+   * Titre de travail (audit RH v0.631) : null = pas de titre demandé (Français, UE…) ; sinon la date de fin de validité
+   * la plus lointaine, ou "" si un titre est attendu mais aucune date n'est connue.
+   */
+  workPermitExpiry?: string | null;
   /** Disponibilités déclarées, lundi = 1 (A-15) : rappel quand un shift tombe sur un jour indisponible ou hors créneau. */
   availability?: {
     weekday: number;
@@ -564,8 +640,21 @@ export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(6
 
 /** Heures réellement travaillées d'un shift validé (heures saisies, sinon prévues) ; 0 si absent ; null si non validé. */
 /** Décalage (minutes) de Paris sur UTC à un instant donné (heure d'été +120, d'hiver +60). */
+// Audit RH v0.631 (P1-6) : un DateTimeFormat créé à chaque appel coûtait 20 s sur la masse salariale de 3 000 salariés.
+// Règle de l'Union européenne (directive 2000/84/CE, appliquée depuis 1996) : heure d'été du dernier dimanche de mars
+// 01:00 UTC au dernier dimanche d'octobre 01:00 UTC. Avant 1996, formateur unique mis en cache.
+const lastSundayUtc = (year: number, month: number) => {
+  const last = new Date(Date.UTC(year, month + 1, 0));
+  return Date.UTC(year, month, last.getUTCDate() - last.getUTCDay(), 1);
+};
+let parisFormat: Intl.DateTimeFormat | null = null;
 function parisOffsetMin(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const y = at.getUTCFullYear();
+  if (y >= 1996) {
+    const t = at.getTime();
+    return t >= lastSundayUtc(y, 2) && t < lastSundayUtc(y, 9) ? 120 : 60;
+  }
+  parisFormat ??= new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Paris",
     hourCycle: "h23",
     year: "numeric",
@@ -573,7 +662,8 @@ function parisOffsetMin(at: Date): number {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-  }).formatToParts(at);
+  });
+  const parts = parisFormat.formatToParts(at);
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - at.getTime()) / 60000;
 }
@@ -590,6 +680,14 @@ function parisWall(day: string, hhmm: string, plusDays: number): number {
   const t = guess - first * 60000;
   const off = parisOffsetMin(new Date(t));
   return off === first ? t : guess - off * 60000;
+}
+/** Début et fin réels (instants UTC) d'un shift daté, heure de Paris ; une fin avant le début = le lendemain (v0.632). */
+export function shiftInstants(day: string, startTime: string, endTime: string): { start: Date; end: Date } {
+  const { end } = span({ startTime, endTime });
+  return {
+    start: new Date(parisWall(day, startTime, 0)),
+    end: new Date(parisWall(day, endTime, end >= 1440 ? 1 : 0)),
+  };
 }
 /**
  * Durée écoulée réelle d'un shift daté (audit ChatGPT PEO-18) : un shift de nuit qui traverse le changement d'heure dure une

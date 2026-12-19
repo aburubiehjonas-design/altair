@@ -276,7 +276,7 @@ async function registerPdf(
           .filter(Boolean)
           .join(" · "),
         contractKindLabel(r.c.kind),
-        fr(r.c.startDate),
+        fr(r.entryDate),
         fr(r.lastEndDate),
         permitHidden
           ? "Non communiqué"
