@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.606.0] — 19/12/2026 — Sécurité des données, lot 2 (serveur)
+
+### Changé (audit sécurité du 18/12, lot 2 choisi par Jonas ; appliqué sur le serveur le 19/12 depuis son PC, carte « Oui, tout appliquer »)
+- **En-têtes en double (N-11)** : `deploy/durcir-nginx.sh` ajoute `proxy_hide_header X-Content-Type-Options` et `Referrer-Policy` (marqués « ALTAIR-DURCI ») : Nginx les envoie une seule fois. Appliqué sur le serveur, sites Klencio non touchés.
+- **SSH sans transfert X11 (N-05)** : `/etc/ssh/sshd_config.d/10-altair-durci.conf` (`X11Forwarding no`) ; `deploy/bootstrap-server.sh` le pose aussi sur un nouveau serveur.
+- **Serveur relu et à jour (N-05)** : 68 paquets mis à jour (6 paquets graphiques mesa restent, sans enjeu), aucun redémarrage demandé ; `wtmpdb` installé pour retrouver `last`.
+- **Clé d'administration (N-03)** : la clé « klencio » est celle du PC de Jonas, elle a maintenant une phrase de passe (agent SSH de Windows). La clé de sauvegarde du PC reste limitée à sa commande côté serveur.
+- **Clé de déploiement sans commande imposée (N-07)** : gardée telle quelle, décision ADR-336.
+- Aucune migration. K-633, ADR-336.
+
 ## [0.605.0] — 18/12/2026 — Conditions d'utilisation renforcées, aucun nom de concurrent sur le site
 
 ### Modifié (Jonas, 18/12 : « rien mettre sur moi », « plateforme d'entraide », « me protéger »)

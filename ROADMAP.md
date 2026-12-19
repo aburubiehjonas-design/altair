@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.606)** : sécurité lot 2 : serveur à jour et durci (X11 coupé, en-têtes uniques), clé d'administration protégée par phrase de passe.
+
 **18/12/2026 (v0.593)** : sécurité des données lot 1 : toutes les pièces des salariés chiffrées, export complet lisible, FEC réservé à la direction et au comptable, pages publiques relues par un test.
 
 **18/12/2026 (v0.592)** : Audit des applis lot 3 sur 3 : nouvelle version des 5 applis (position pour pointer, version et mise à jour, retour en glissant, zoom, tirer pour actualiser), essais sur émulateur pour les 5.

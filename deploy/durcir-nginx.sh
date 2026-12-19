@@ -5,7 +5,9 @@
 # Ne touche QUE des fichiers d'ALTAIR : /etc/nginx/conf.d/altair-limites.conf (zones nommées altair_*, sans effet sur les
 # autres sites) et les sites marqués « ALTAIR-SITE ». Klencio n'est ni lu ni modifié (deploy/KLENCIO-COHABITATION.md).
 # Chaque site ALTAIR reçoit, dans chacun de ses blocs server : version de Nginx cachée, limite générale par adresse IP,
-# limite stricte sur les envois des pages de connexion, d'inscription et de mot de passe. Copie de sauvegarde, `nginx -t`
+# limite stricte sur les envois des pages de connexion, d'inscription et de mot de passe, et (audit sécurité N-11, v0.594)
+# un seul exemplaire des en-têtes nosniff et Referrer-Policy : ceux de Nginx (« always », pages d'erreur comprises), ceux
+# de l'application masqués. Copie de sauvegarde, `nginx -t`
 # avant tout rechargement, retour automatique à l'état d'avant si le test échoue ou si un site surveillé change de réponse.
 set -euo pipefail
 die() { echo "ERREUR : $*" >&2; exit 1; }
@@ -49,7 +51,9 @@ CONF
     sed -i "/client_max_body_size/a\\
     limit_req zone=altair_general burst=200 nodelay; $MARK\\
     limit_req zone=altair_connexion burst=10 nodelay; $MARK\\
-    limit_req_status 429; $MARK" "$f"
+    limit_req_status 429; $MARK\\
+    proxy_hide_header X-Content-Type-Options; $MARK\\
+    proxy_hide_header Referrer-Policy; $MARK" "$f"
     grep -q "$MARK" "$f" || echo "Attention : $f n'a pas de ligne client_max_body_size, non modifié"
   done
 fi
