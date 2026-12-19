@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.610.2] — 19/12/2026 — Mise en ligne plus rapide, même sécurité
+
+### Changé (demande de Jonas du 19/12 : « accélérer un maximum la finition des lots et la mise en ligne », « SÛR ET RAPIDE »)
+- **Tests non refaits sur main quand le code est identique** : nouveau job « déjà testé ? » (`scripts/ci-deja-teste.mjs`). Une fusion « squash » d'une branche à jour donne sur main le même arbre git que la tête de la branche, déjà passée par toute la CI. Si une exécution verte (pull_request ou lancement manuel) a exactement le même contenu, tests, contrôles, couverture et e2e ne sont pas refaits. Règle stricte : même arbre git ; pour une pull_request, l'ancien main doit en plus être un ancêtre de la branche (la fusion testée par GitHub avait alors ce contenu). Dans le doute ou en cas d'erreur d'API : tout est retesté. Vérifié sur les 4 dernières fusions (#600 à #603) : même arbre à chaque fois.
+- **Images construites en parallèle des tests** sur main ; `deploy` exige images + verify + e2e verts, ou « même code déjà testé ». Plus d'étiquette `latest` (le serveur tire par empreinte depuis SEC-11).
+- Inchangés : file d'attente sur main (une mise en ligne à la fois), sauvegarde, migrations et contrôle du journal, vérification d'affichage avant bascule et retour à l'ancienne version si elle échoue.
+- Mesures (19/12) : sur main ~18-23 min par mise en ligne (5 min d'attente de la précédente + 10 min de tests + 6 min d'images + 2 min de déploiement) → ~8 min (images + déploiement). Test `tests/unit/ci-mise-en-ligne-rapide.test.ts`, ADR-337. Aucune migration.
+
 ## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible
 
 ### Corrigé

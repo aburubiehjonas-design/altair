@@ -17,10 +17,37 @@ permissions:
   contents: read
 
 jobs:
+  # Mise en ligne rapide : sur main, si le même code (même arbre git, au fichier près) a déjà passé toute la CI sur sa branche
+  # (tests, typage, construction, e2e, accessibilité), on ne refait pas ces ~10 minutes. Règles strictes et repli « tout
+  # retester » dans scripts/ci-deja-teste.mjs. Les images se construisent en parallèle ; la mise en ligne attend toujours
+  # que le code soit testé, et deploy.sh garde la vérification d'affichage qui conserve l'ancienne version en cas d'échec.
+  deja-teste:
+    name: déjà testé ?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ok: ${{ steps.cherche.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci-deja-teste.mjs
+          sparse-checkout-cone-mode: false
+      - id: cherche
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AVANT: ${{ github.event.before }}
+        run: node scripts/ci-deja-teste.mjs
+
   # Tests Vitest répartis en 4 morceaux parallèles, chacun avec sa propre base PostgreSQL (ADR-xxx-CI).
   # Les fichiers de test remettent leur base à zéro : des bases séparées évitent toute interférence.
   tests:
     name: tests (${{ matrix.shard }}/4)
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -93,6 +120,8 @@ jobs:
 
   # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.
   checks:
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -122,20 +151,24 @@ jobs:
       - run: pnpm build
 
   # Nom conservé : les fils et le déploiement attendent « verify ». Vert seulement si tous les morceaux et contrôles le sont.
+  # Sur main, vert aussi quand le même code a déjà tout passé sur sa branche (job « déjà testé ? »).
   verify:
-    needs: [tests, checks, coverage]
+    needs: [deja-teste, tests, checks, coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Résultat
         run: |
-          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }}"
+          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
+          if [ "${{ needs.deja-teste.result }}" = success ] && [ "${{ needs.deja-teste.outputs.ok }}" = true ]; then exit 0; fi
           test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs, un fichier par module dans tests/e2e/parcours/, tableau par module dans le résumé) sur l'application construite, base neuve et organisation de démonstration.
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
   e2e:
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -231,10 +264,10 @@ jobs:
           retention-days: 7
 
   images:
-    # verify (tests unitaires et d'intégration, typage, construction) ET e2e (parcours navigateur, accessibilité) : une version
-    # qui casse un parcours ne part plus en ligne (TECH-002). Quelques minutes de plus par mise en ligne.
-    needs: [verify, e2e]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Construites EN PARALLÈLE des tests (gain ~6 min) : une image ne part en ligne que si deploy voit verify ET e2e verts
+    # (TECH-002) ou le même code déjà testé. Sans étiquette « latest » : le serveur tire par empreinte (SEC-11).
+    needs: deja-teste
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -265,7 +298,7 @@ jobs:
           context: .
           target: app
           push: true
-          tags: ${{ steps.names.outputs.app }},${{ steps.names.outputs.repo }}:latest
+          tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - id: tools_build
@@ -274,12 +307,15 @@ jobs:
           context: .
           target: tools
           push: true
-          tags: ${{ steps.names.outputs.tools }},${{ steps.names.outputs.repo }}-tools:latest
+          tags: ${{ steps.names.outputs.tools }}
           cache-from: type=gha
 
+  # Mise en ligne : images prêtes ET code testé (verify + e2e verts, ou même code déjà vert sur sa branche).
   deploy:
-    needs: images
-    if: vars.DEPLOY_ENABLED == 'true'
+    needs: [deja-teste, images, verify, e2e]
+    if: >-
+      ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && needs.images.result == 'success' && needs.verify.result == 'success'
+      && (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.deja-teste.outputs.ok == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
