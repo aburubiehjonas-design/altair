@@ -111,7 +111,7 @@ describe("catalogue du cahier des charges (§2)", () => {
     const have = new Set(CONNECTORS.map((c) => c.provider));
     for (const p of wanted) expect(have.has(p), p).toBe(true);
     expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual(["gmail"]);
-    // Cashpad (v0.634.11) : documenté par des sources tierces, codé, jamais appelé réellement.
+    // Cashpad (v0.635.2) : documenté par des sources tierces, codé, jamais appelé réellement.
     expect(CONNECTORS.find((c) => c.provider === "cashpad")!.verification).toBe("documented_unverified");
   });
 });

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.11",
+    version: "0.635.2",
     date: "2026-12-19",
     title: "Caisse Cashpad reliée à ALTAIR",
     highlights: [
@@ -37,6 +37,68 @@ export const RELEASES = [
       {
         text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
       },
+    ],
+  },
+  {
+    version: "0.635.0",
+    date: "2026-12-19",
+    title: "Marketing : une seule saisie, des chiffres justes",
+    highlights: [
+      {
+        text: "Horaires saisis une fois dans Référencement : ils partent sur Google et, si vous le cochez, sur votre page Facebook.",
+        href: "/referencement",
+      },
+      {
+        text: "Rapport du mois : avis, fiche Google, réseaux et clients sur une page, et par e-mail le 1er du mois si vous le demandez.",
+        href: "/marketing-aujourdhui/rapport",
+      },
+      { text: "Avis par mois : ALTAIR dit si tous vos avis Google sont lus, donc si une baisse est réelle." },
+      { text: "Le score de référencement tient compte de votre fiche Google ; un seul compteur de photos." },
+    ],
+  },
+  {
+    version: "0.634.10",
+    date: "2026-12-19",
+    title: "Finance : les mêmes chiffres que Pennylane",
+    highlights: [
+      {
+        text: "« À payer » et la trésorerie ne comptent plus les factures déjà réglées hors Pennylane : le total suit celui de Pennylane.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Les factures « à traiter » dans Pennylane sont signalées à part, sans fausse alerte de trésorerie.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Opérations bancaires : seules celles qu'aucune facture ne couvre restent « à justifier », comme dans Pennylane.",
+        href: "/banque/mouvements",
+      },
+    ],
+  },
+  {
+    version: "0.634.9",
+    date: "2026-12-19",
+    title: "Les applications ALTAIR, plus simples à installer",
+    highlights: [
+      {
+        text: "Aide › Applications montre les 5 applications avec leur icône, à quoi elles servent et leurs boutons App Store et Google Play. Sur ordinateur, un QR code par application : le téléphone qui le scanne ouvre directement sa boutique.",
+        href: "/aide/applications",
+      },
+      {
+        text: "Se connecter tient en deux encadrés : avec un compte (Planning, Marketing) ou en liant une tablette du restaurant par code (Pointeuse, HACCP, Commande).",
+      },
+    ],
+  },
+  {
+    version: "0.634.8",
+    date: "2026-12-19",
+    title: "Réponses aux avis : tout corriger en un appui",
+    highlights: [
+      {
+        text: "« Tout corriger sur Google » corrige toutes les réponses publiées avec @[Prénom] en une fois, en arrière-plan, avec l'avancement et l'heure de fin.",
+        href: "/reputation/reponses",
+      },
+      { text: "La page Réponses aux avis garde le menu Marketing." },
     ],
   },
   {

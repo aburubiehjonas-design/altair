@@ -293,7 +293,8 @@ export async function socialInsights(
       });
   }
 
-  // Photos jamais utilisées de la médiathèque.
+  // Photos jamais publiées sur les réseaux : même compte que « Mes photos » d'Instagram et Facebook (v0.635, MKX-12 :
+  // avant, toute la médiathèque était comptée, photos de produits et fichiers compris, d'où 484 contre 7).
   const M = schema.mediaAssets;
   const [unused] = await dbx
     .select({ n: sql<number>`count(*)::int` })
@@ -302,8 +303,10 @@ export async function socialInsights(
       and(
         eq(M.organizationId, ctx.organizationId),
         isNull(M.archivedAt),
-        eq(M.usedCount, 0),
+        sql`${M.source} <> 'produit'`,
+        sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
         sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
+        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status <> 'annule')`,
       ),
     );
   if (unused && unused.n > 0)

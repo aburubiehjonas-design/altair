@@ -1891,6 +1891,13 @@
       "when": 1797697906620,
       "tag": "0271_architecture_suppressions",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797703391977,
+      "tag": "0272_rapport_marketing_mensuel",
+      "breakpoints": true
     }
   ]
 }

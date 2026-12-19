@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.634.11] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
+## [0.635.2] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
 
 ### Ajouté (demande de Jonas du 19/12 : accès Cashpad de chaque établissement saisis par le client, chiffres reliés à tous les modules)
 - **Ventes › Caisse Cashpad** (`/ventes/caisse`) : accès par établissement (identifiant d'installation, e-mail de l'utilisateur API, clé API chiffrée AES-256-GCM, adresse du serveur facultative limitée aux noms `*.cashpad.net|fr|io` en https). Test réel aussitôt ; « En attente » tant que Cashpad n'a pas répondu (rien n'est simulé).
@@ -11,8 +11,52 @@
 - Centre des connexions : Cashpad par établissement (synchronisation, lecture automatique, déconnexion : clé et historique effacés, ventes gardées). Bouton « Caisse Cashpad » en tête de Ventes.
 - Tests : `tests/unit/cashpad-convert.test.ts`, `tests/integration/cashpad.test.ts` (faux Cashpad, aucun réseau). Aucune migration (table `integration_connections` existante).
 
-### À vérifier au premier appel réel (K-670)
+### À vérifier au premier appel réel (K-671)
 - API sans documentation publique : routes et champs relevés dans le connecteur libre tap-cashpad (lu le 19/12/2026, aucun code repris) et les pages d'aide Chift, Skello, Belorder. `INTEGRATION_REGISTRY.md` et `registry.ts` mis à jour.
+## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
+
+### Ajouté (audit Marketing du 19/12, MKX-10, 12, 14 et 16)
+- **Horaires saisis une seule fois (MKX-12)** : Référencement › horaires de la fiche Google, case « Mettre les mêmes horaires sur la page Facebook » (cochée si la page est reliée) ; seuls les horaires partent sur Facebook, audit `social.page_hours_sync` (`syncFacebookHours`, `pageHoursFromWeek`). La page Facebook renvoie vers Référencement.
+- **Rapport du mois (MKX-14)** : Marketing › Aujourd'hui › Rapport du mois (`/marketing-aujourdhui/rapport`) : avis (nombre, comparaison, note, réponses, 1-2 ★), fiche Google (vues, appels, itinéraires, site, réservations ; « Donnée manquante » si Google n'a pas relevé le mois), Instagram et Facebook (parues, en échec), clients (nouvelles fiches, accords e-mail), chaque partie selon ses droits, imprimable. Envoi par e-mail le 1er du mois à partir de 8 h, seulement à la personne qui l'a demandé (bouton « Le recevoir chaque mois »), avec ses droits, un mois une fois ; jamais pour une organisation de démonstration.
+- **Avis par mois expliqués (MKX-16)** : carte « Avis par mois » sur Aujourd'hui (6 mois) qui compare les avis lus par ALTAIR au total annoncé par Google : lecture incomplète (comparaison pas fiable) ou complète (la baisse est réelle, sans cause inventée) (`src/lib/reputation/trend.ts`).
+
+### Corrigé
+- **Score de référencement contradictoire (MKX-10)** : téléphone, site, description et horaires présents sur la fiche Google reliée (dernière lecture) comptent dans le score, même s'ils ne sont pas recopiés dans la fiche Référencement.
+- **Compteurs de photos (MKX-12)** : l'idée « photos jamais publiées » comptait toute la médiathèque (photos de produits et fichiers compris, 484) ; elle compte maintenant les mêmes photos que « Mes photos » d'Instagram et Facebook. Une seule photothèque rappelée sur Mes photos et Mes fichiers.
+
+### Technique
+- Migration `0272_rapport_marketing_mensuel` (colonnes `reputation_settings.monthly_report_by`, `monthly_report_last`). Étape du planificateur « rapport marketing du mois ».
+- Tests : `tests/unit/marketing-lot2.test.ts`, `tests/integration/rapport-marketing.test.ts`, `tests/integration/social.test.ts`.
+
+## [0.634.10] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
+
+### Corrigé (captures de Jonas du 19/12 : ALTAIR 517 655 € à payer, Pennylane 67 468 €)
+- **Factures « payée hors Pennylane » et « paiement trouvé »** (`payment_status` paid_offline, payment_found) : payées, même quand `paid` vaut false et que le reste n'est pas remis à zéro (`PAID_PAYMENT_STATUSES`, `mapRecord`). Vraies données : 416 factures comptées à tort à payer, ~220 000 €.
+- **Factures « à traiter »** (to_be_processed, ~370 factures dont beaucoup de 2025) : hors « À payer », hors prévision de trésorerie et hors total « fournisseurs à payer », comme dans Pennylane (209 factures à payer, toutes to_be_paid) ; comptées à part en haut de « À payer » (`unprocessedPayables`). Elles restent dans la TVA et les charges.
+- **Pièces anciennes** (plus de 400 jours, plus relues après la première lecture complète) : leur état payé est recalculé depuis la pièce gardée à chaque lecture (`settleStoredPaid`), sans migration.
+- **Opérations « à justifier »** : justificatif exigé ET montant pas couvert par une facture (`outstanding_balance` ≠ 0, `transactionToJustify`) ; avant, `attachment_required` seul (3 440 contre ~80 dans Pennylane).
+- **Avis de paiement aux fournisseurs** : les factures rangées payées par cette correction (paid_offline / payment_found modifiées avant le 20/12/2026) sont de l'historique, aucun e-mail ne part d'un coup (`reclassifiedHistoric`).
+- Aucune migration. Test : `tests/unit/pennylane-statuts-paiement.test.ts`.
+
+
+## [0.634.9] — 19/12/2026 — Aide › Applications refaite autour des boutiques
+
+### Changé (demande de Jonas du 19/12 : « refaire cet espace, vu que j'ai les applications sur Play Store et App Store, mieux présenter et plus simple »)
+- **`/aide/applications`** : n'explique plus l'installation par le navigateur en premier. Une carte par application des boutiques (PLANNING, POINTEUSE, HACCP, COMMANDE, MARKETING) : icône de la boutique, pour qui, à quoi elle sert, mode de connexion, boutons « App Store » / « Google Play » vers les vraies fiches (les 10 fiches ouvertes et vérifiées le 19/12/2026, éditeur KLENCIO) et, sur ordinateur, un QR code « Scanner avec le téléphone ».
+- Connexion en deux encadrés : compte (accès ouvert dans Équipe) ou appareil du restaurant (« Ajouter un appareil » dans Pointeuse / HACCP / Achats › Tablettes et téléphones, puis « Appairer avec un QR code ou un code » dans l'appli). Conseils tablette regroupés ; installation par le navigateur repliée en bas.
+
+### Ajouté
+- **`/appli/<code>`** (public, sans base) : iPhone / iPad → App Store, Android → Google Play, ordinateur ou code inconnu → `/decouvrir#applications`. `storeForUserAgent` et `storeUrlFor` dans `src/lib/site/stores.ts`. Ajouté à la surface publique relue (`tests/unit/surface-publique.test.ts`).
+- Tests : `tests/unit/site-stores.test.ts`. Pas de migration.
+
+## [0.634.8] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
+
+### Corrigé (demandes de Jonas du 19/12)
+- **Tout corriger en un appui** : « Tout corriger sur Google » met en file **toutes** les réponses publiées avec « @[Prénom] » (la lecture était limitée à 2 000, les suivantes apparaissaient petit à petit). Envoi en arrière-plan, 40 par minute, seulement de 8 h à 22 h (la suite reprend le lendemain à 8 h), à la suite des corrections déjà en file (`correctPublishedReplies`, `inPublishWindow`).
+- **Avancement visible** : à envoyer, en cours d'envoi (avec l'heure de fin prévue), à réécrire sur Google ; la carte disparaît quand tout est corrigé (`correctionProgress`).
+- **Menu Marketing gardé** : la page « Réponses aux avis » est de nouveau sous Marketing › Google (`/reputation/reponses`) ; l'ancienne adresse de Réglages y renvoie, le lien de Réglages › Modules aussi.
+- Test : `tests/integration/google-reviews-anciens.test.ts` (45 réponses : 40 à 21 h 59, 5 le lendemain à 8 h). Pas de migration. K-670.
+
 ## [0.634.6] — 19/12/2026 — Réglages Achats séparés par établissement
 
 ### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)

@@ -1,7 +1,7 @@
 /**
- * Caisse Cashpad (v0.634.11) : lecture des ventes clôturées d'un établissement, en lecture seule.
+ * Caisse Cashpad (v0.635.2) : lecture des ventes clôturées d'un établissement, en lecture seule.
  *
- * Ce que l'on sait de l'API (aucune documentation publique de Cashpad ; à confirmer au premier appel réel, K-670) :
+ * Ce que l'on sait de l'API (aucune documentation publique de Cashpad ; à confirmer au premier appel réel, K-671) :
  * - Les accès se demandent au support Cashpad (support@cashpad.fr) ou au revendeur, établissement par établissement :
  *   identifiant d'installation (« Installation ID » ou « Site ID ») et, selon les intégrateurs, une adresse de serveur
  *   (« Base Url ») — pages d'aide Chift, Skello et Belorder lues le 19/12/2026.
@@ -283,7 +283,7 @@ export async function fetchLive(a: CashpadAccess, fetcher?: Fetcher): Promise<Ca
   };
 }
 
-/** Unité des montants renvoyés : confirmée une fois par le restaurant sur un vrai chiffre (K-670). */
+/** Unité des montants renvoyés : confirmée une fois par le restaurant sur un vrai chiffre (K-671). */
 export type AmountUnit = "eur" | "cents";
 export const toEuros = (raw: string, unit: AmountUnit): D =>
   unit === "cents" ? new D(raw).div(100).toDecimalPlaces(2) : new D(raw).toDecimalPlaces(2);

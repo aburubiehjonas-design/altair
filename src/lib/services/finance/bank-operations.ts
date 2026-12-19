@@ -8,11 +8,17 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import { Money, addDays } from "@/lib/finance";
-import { pennylaneList, type Fetcher } from "@/lib/pennylane/client";
+import { pennylaneList, transactionToJustify, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection } from "@/lib/services/finance/pennylane";
 
 export const OPERATIONS_PAGE = 50;
+/**
+ * Même règle que `transactionToJustify` en SQL : justificatif exigé et montant pas encore couvert par une facture
+ * (`outstanding_balance` ≠ 0 ; absent ou illisible : à justifier).
+ */
+const TO_JUSTIFY_SQL = (R: typeof schema.pennylaneRecords) =>
+  sql`((${R.raw}->>'attachment_required') = 'true' and coalesce(case when (${R.raw}->>'outstanding_balance') ~ '^-?[0-9]+(\\.[0-9]+)?$' then (${R.raw}->>'outstanding_balance')::numeric end, 1) <> 0)`;
 export type OperationFilter = "a_justifier" | "toutes";
 
 export interface OperationRow {
@@ -30,7 +36,7 @@ const toRow = (r: typeof schema.pennylaneRecords.$inferSelect): OperationRow => 
   label: r.label,
   amount: r.amount,
   categories: (r.categories ?? []).map((c) => c.label).filter(Boolean),
-  toJustify: (r.raw as Record<string, unknown>).attachment_required === true,
+  toJustify: transactionToJustify(r.raw),
 });
 
 /** Opérations Pennylane d'un établissement, les plus récentes d'abord, 50 par page. */
@@ -48,7 +54,7 @@ export async function listOperations(
     eq(R.organizationId, ctx.organizationId),
     eq(R.establishmentId, establishmentId),
     eq(R.kind, "transaction"),
-    opts.filter === "a_justifier" ? sql`(${R.raw}->>'attachment_required') = 'true'` : undefined,
+    opts.filter === "a_justifier" ? TO_JUSTIFY_SQL(R) : undefined,
     q ? ilike(R.label, `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`) : undefined,
   );
   const page = Math.max(1, Math.floor(opts.page ?? 1));
@@ -69,7 +75,7 @@ export async function listOperations(
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "transaction"),
-          sql`(${R.raw}->>'attachment_required') = 'true'`,
+          TO_JUSTIFY_SQL(R),
         ),
       ),
   ]);

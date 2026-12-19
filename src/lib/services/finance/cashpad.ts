@@ -1,5 +1,5 @@
 /**
- * Caisse Cashpad branchée (v0.634.11, demande du porteur du 19/12/2026). Chaque restaurant saisit, établissement par
+ * Caisse Cashpad branchée (v0.635.2, demande du porteur du 19/12/2026). Chaque restaurant saisit, établissement par
  * établissement, les accès que Cashpad lui donne (Réglages › Connexions) ; ALTAIR lit ensuite tout seul chaque clôture
  * et l'enregistre dans les ventes, exactement comme un fichier importé. Les autres modules lisent déjà ces ventes :
  * planning et masse salariale (% du CA), stocks (consommation théorique par fiche technique), serveurs, bénéfice,

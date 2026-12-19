@@ -10,6 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
+import { explainReviewTrend } from "@/lib/reputation/trend";
 import type { GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import {
   establishmentConnection,
@@ -88,7 +89,13 @@ export async function marketingToday(
       .orderBy(V.rating, desc(V.reviewedOn))
       .limit(3);
     const broken = (await brokenPublishedReplies(ctx, est.id, dbx)).length;
-    return { all, last90, week, held, lowOpen, toReview, broken };
+    // Avis par mois sur 6 mois (MKX-16) : le dernier relevé de Google dit si la lecture est complète.
+    const months = await dbx
+      .select({ month: sql<string>`to_char(${V.reviewedOn}, 'YYYY-MM')`, n: sql<number>`count(*)::int` })
+      .from(V)
+      .where(and(scope, gte(V.reviewedOn, `${addDaysIso(today, -200).slice(0, 7)}-01`)))
+      .groupBy(sql`1`);
+    return { all, last90, week, held, lowOpen, toReview, broken, months };
   };
   const rv = reviewsOk ? await reviewPart() : null;
 
@@ -100,6 +107,14 @@ export async function marketingToday(
   const googleOk = isConnected(oc) && !!locationOf(ec);
   const insights = googleOk ? (((ec?.publicConfig ?? {}) as GoogleEstConfig).insights ?? null) : null;
   const views = insights ? insights.last28.views : null;
+  const ecfg = (ec?.publicConfig ?? {}) as GoogleEstConfig;
+  const trend = rv
+    ? explainReviewTrend(today, rv.months, {
+        googleTotal: googleOk && typeof ecfg.rating?.total === "number" ? ecfg.rating.total : null,
+        inAltair: rv.all?.n ?? 0,
+        backfillDone: ecfg.backfillDone === true,
+      })
+    : null;
   const viewsPrev = insights ? insights.prev28.views : null;
 
   // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
@@ -122,7 +137,7 @@ export async function marketingToday(
     alerts.push({
       tone: "danger",
       text: `${rv.broken} réponse${rv.broken > 1 ? "s" : ""} publiée${rv.broken > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
-      href: "/administration/modules/reponses-avis",
+      href: "/reputation/reponses",
     });
   if (meta && meta.state === "error")
     alerts.push({
@@ -142,6 +157,7 @@ export async function marketingToday(
     toReviewCount: rv ? (rv.held?.n ?? 0) + (rv.lowOpen?.n ?? 0) : 0,
     toReview: rv?.toReview ?? [],
     broken: rv?.broken ?? 0,
+    trend,
     views,
     viewsTrend: views !== null && viewsPrev ? Math.round(((views - viewsPrev) / viewsPrev) * 100) : null,
     posts: posts.map((p) => ({
