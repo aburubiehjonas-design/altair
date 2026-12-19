@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-302 tables, 4037 colonnes, 1090 clés étrangères, 1378 index, 558 contrôles, 146 déclencheurs.
+304 tables, 4053 colonnes, 1095 clés étrangères, 1383 index, 562 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -15,7 +15,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 47 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -6679,6 +6679,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [ad_budgets](#t-ad_budgets) | Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTA… | 6 | RLS par organisation |
+| [ad_spend_days](#t-ad_spend_days) | — | 10 | RLS par organisation |
 | [booking_button_clicks](#t-booking_button_clicks) | Clics sur le bouton « Réserver » par jour, emplacement et canal servi (aucune donnée personnelle). | 6 | RLS par organisation |
 | [booking_channels](#t-booking_channels) | Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes. | 12 | RLS par organisation |
 | [campaign_recipients](#t-campaign_recipients) | Destinataires d'une campagne : figés à l'envoi ; lien de désabonnement personnel (seule l'empreinte du jeton est gardée). | 13 | RLS par organisation |
@@ -6726,6 +6728,52 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [studio_visuals](#t-studio_visuals) | Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook), contenu saisi et photo éventuelle. | 13 | RLS par organisation |
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
+
+<a id="t-ad_budgets"></a>
+
+### ad_budgets
+
+Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTA…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `platform` | text | non |  |  |
+| `monthly_budget` | numeric(19,2) | non |  |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `ad_budgets_establishment_id_platform_pk` (clé primaire) `btree (establishment_id, platform)` ; `ad_budgets_org_idx` `btree (organization_id)` ; `ad_budgets_updated_by_idx` `btree (updated_by)`.
+
+Contrôles : `ad_budgets_amount_ck` `CHECK ((monthly_budget > (0)::numeric))` ; `ad_budgets_platform_ck` `CHECK ((platform = ANY (ARRAY['meta'::text, 'google'::text])))`.
+
+<a id="t-ad_spend_days"></a>
+
+### ad_spend_days
+
+Rôle non décrit dans schema.ts.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `platform` | text | non |  |  |
+| `day` | date | non |  |  |
+| `spend` | numeric(12,2) | non |  |  |
+| `currency` | text | non |  |  |
+| `impressions` | integer | non | `0` |  |
+| `clicks` | integer | non | `0` |  |
+| `reach` | integer | oui |  |  |
+| `read_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `ad_spend_days_establishment_id_platform_day_pk` (clé primaire) `btree (establishment_id, platform, day)` ; `ad_spend_days_org_idx` `btree (organization_id, day)`.
+
+Contrôles : `ad_spend_days_platform_ck` `CHECK ((platform = ANY (ARRAY['meta'::text, 'google'::text])))` ; `ad_spend_days_spend_ck` `CHECK ((spend >= (0)::numeric))`.
 
 <a id="t-booking_button_clicks"></a>
 

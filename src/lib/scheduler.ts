@@ -39,6 +39,7 @@ import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
@@ -445,6 +446,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const r = await runMonthlyMarketingReports(todayParis(now), parisHHMM(now), publicAppUrl());
         if (r.sent || r.skipped) info(`rapports marketing du mois : ${r.sent} envoyé(s), ${r.skipped} ignoré(s)`);
+      },
+    },
+    // Publicité en lecture (v0.639, audit Marketing lot 6) : dépenses Meta relues au plus toutes les 6 h ; aucune écriture chez Meta.
+    {
+      name: "publicité (lecture)",
+      module: "marketing-aujourdhui",
+      run: async () => {
+        const r = await syncAdSpend(todayParis(now), now);
+        if (r.read || r.failed) info(`publicité : ${r.read} compte(s) relu(s), ${r.failed} en erreur`);
       },
     },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.

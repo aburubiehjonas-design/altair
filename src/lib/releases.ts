@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.639.0",
+    date: "2026-12-19",
+    title: "Marketing : vos dépenses de publicité sous les yeux",
+    highlights: [
+      {
+        text: "Reliez votre publicité Meta en lecture seule : ce que vous avez dépensé ce mois, affichages et clics.",
+        href: "/marketing-aujourdhui/publicite",
+      },
+      { text: "Fixez un budget du mois : ALTAIR vous prévient à 80 % et quand il est dépassé." },
+      { text: "ALTAIR ne crée ni ne paie aucune publicité. Google Ads n'est pas encore relié." },
+    ],
+  },
+  {
     version: "0.638.0",
     date: "2026-12-19",
     title: "Marketing : campagnes pour tout le groupe",

@@ -137,6 +137,81 @@ export async function exchangeMetaCode(
   return str(long.access_token, 1000) ?? shortToken;
 }
 
+/* ──────────────── Publicité : LECTURE SEULE (v0.639, audit Marketing lot 6) ──────────────── */
+/**
+ * Dépenses publicitaires Meta en lecture : autorisation `ads_read` seule (jamais `ads_management`), demandée par une
+ * connexion à part. Standard access suffit pour le compte publicitaire du restaurant de l'administrateur de l'application ;
+ * les autres restaurants demandent l'accès avancé (examen Meta). Seulement des GET : ALTAIR ne crée, ne modifie ni ne
+ * dépense rien. Documentation Meta vérifiée le 19/12/2026 (Marketing API › Authorization, Insights).
+ */
+export const META_ADS_SCOPES = ["ads_read"] as const;
+
+export function metaAdsLoginUrl(appId: string, redirectUri: string, state: string): string {
+  const q = new URLSearchParams({
+    client_id: appId,
+    redirect_uri: redirectUri,
+    state,
+    response_type: "code",
+    display: "page",
+    scope: META_ADS_SCOPES.join(","),
+  });
+  return `${META_DIALOG_URL}?${q}`;
+}
+
+export type MetaAdAccount = { id: string; name: string; currency: string; active: boolean };
+
+/** Comptes publicitaires visibles avec l'accès (« act_123… »). */
+export async function listMetaAdAccounts(
+  token: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<MetaAdAccount[]> {
+  const r = await call(fetcher, token, "GET", "/me/adaccounts", {
+    fields: "id,name,currency,account_status",
+    limit: "50",
+  });
+  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+  return data
+    .filter((a) => typeof a.id === "string" && /^act_\d{3,30}$/.test(a.id))
+    .map((a) => ({
+      id: a.id as string,
+      name: str(a.name, 120) ?? (a.id as string),
+      currency: str(a.currency, 3) ?? "EUR",
+      active: a.account_status === 1,
+    }));
+}
+
+export type MetaAdDay = { day: string; spend: string; impressions: number; clicks: number; reach: number | null };
+const DECIMAL = /^\d{1,10}(\.\d{1,2})?$/;
+const intOf = (v: unknown) => (typeof v === "string" && /^\d{1,12}$/.test(v) ? Number(v) : 0);
+
+/** Dépense et résultats jour par jour (montants rendus en texte par Meta, gardés en décimal exact). */
+export async function readMetaAdDays(
+  token: string,
+  accountId: string,
+  since: string,
+  until: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<MetaAdDay[]> {
+  if (!/^act_\d{3,30}$/.test(accountId)) throw new MetaError("Compte publicitaire invalide.");
+  const r = await call(fetcher, token, "GET", `/${accountId}/insights`, {
+    fields: "spend,impressions,clicks,reach",
+    level: "account",
+    time_increment: "1",
+    time_range: JSON.stringify({ since, until }),
+    limit: "100",
+  });
+  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+  return data
+    .filter((d) => typeof d.date_start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date_start))
+    .map((d) => ({
+      day: d.date_start as string,
+      spend: typeof d.spend === "string" && DECIMAL.test(d.spend) ? d.spend : "0",
+      impressions: intOf(d.impressions),
+      clicks: intOf(d.clicks),
+      reach: typeof d.reach === "string" && /^\d{1,12}$/.test(d.reach) ? Number(d.reach) : null,
+    }));
+}
+
 export type MetaPage = { id: string; name: string; token: string; igUserId: string | null; igUsername: string | null };
 
 /** Pages Facebook que la personne administre, avec leur jeton et le compte Instagram professionnel relié. */
@@ -548,6 +623,24 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         expires_in: 5_184_000,
       },
     };
+  if (method === "GET" && p === "/me/adaccounts")
+    return {
+      status: 200,
+      body: { data: [{ id: "act_1234567890", name: "Compte pub de test", currency: "EUR", account_status: 1 }] },
+    };
+  if (method === "GET" && /^\/act_\d+\/insights$/.test(p)) {
+    const range = JSON.parse(url.searchParams.get("time_range") ?? "{}") as { since?: string; until?: string };
+    const out = [];
+    for (
+      let d = new Date(`${range.since}T12:00:00Z`);
+      d <= new Date(`${range.until}T12:00:00Z`);
+      d = new Date(d.getTime() + 86_400_000)
+    ) {
+      const day = d.toISOString().slice(0, 10);
+      out.push({ date_start: day, date_stop: day, spend: "12.50", impressions: "1000", clicks: "20", reach: "800" });
+    }
+    return { status: 200, body: { data: out } };
+  }
   if (method === "GET" && p === "/me/accounts")
     return {
       status: 200,

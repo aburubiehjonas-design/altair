@@ -69,7 +69,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Clients et marketing",
     hint: "Réservations, clients, avis, réseaux, affichage, carte",
     match: [
-      /^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|group_campaign|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|group_booking|partner_booking|booking_|floor_|sales_challenges)/,
+      /^(reservation|customers|loyalty_|leads?|lead_|quotes|reviews?|review_|reputation_|marketing_|campaign_|group_campaign|ad_budgets|ad_spend_|social_|google_|seo_|studio_|canva_|menu_card|poster_|media_assets|whatsapp_|group_booking|partner_booking|booking_|floor_|sales_challenges)/,
     ],
   },
   {

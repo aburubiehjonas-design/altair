@@ -1,4 +1,24 @@
 erDiagram
+  ad_budgets {
+    uuid organization_id FK
+    uuid establishment_id FK
+    text platform
+    numeric_19_2_ monthly_budget
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  ad_spend_days {
+    uuid organization_id FK
+    uuid establishment_id FK
+    text platform
+    date day
+    numeric_12_2_ spend
+    text currency
+    integer impressions
+    integer clicks
+    integer reach
+    timestamptz read_at
+  }
   booking_button_clicks {
     uuid establishment_id FK
     uuid organization_id FK
@@ -840,6 +860,8 @@ erDiagram
   customers ||--o{ quotes : "customer_id"
   customers ||--o{ reservations : "customer_id"
   customers ||--o{ whatsapp_sends : "customer_id"
+  establishments ||--o{ ad_budgets : "establishment_id"
+  establishments ||--o{ ad_spend_days : "establishment_id"
   establishments ||--o{ booking_button_clicks : "establishment_id"
   establishments ||--o{ booking_channels : "establishment_id"
   establishments ||--o{ floor_items : "establishment_id"
@@ -891,6 +913,8 @@ erDiagram
   marketing_campaigns ||--o{ campaign_recipients : "campaign_id"
   media_assets ||--o{ google_posts : "photo_media_id"
   media_assets ||--o{ group_campaigns : "media_id"
+  organizations ||--o{ ad_budgets : "organization_id"
+  organizations ||--o{ ad_spend_days : "organization_id"
   organizations ||--o{ booking_button_clicks : "organization_id"
   organizations ||--o{ booking_channels : "organization_id"
   organizations ||--o{ campaign_recipients : "organization_id"
@@ -955,6 +979,7 @@ erDiagram
   social_videos ||--o{ social_video_parts : "video_id"
   studio_visuals ||--o{ google_posts : "visual_id"
   studio_visuals ||--o{ social_posts : "visual_id"
+  users ||--o{ ad_budgets : "updated_by"
   users ||--o{ booking_channels : "updated_by"
   users ||--o{ floor_rooms : "created_by"
   users ||--o{ google_post_settings : "enabled_by"

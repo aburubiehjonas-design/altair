@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.639.0] — 19/12/2026 — Marketing : publicité en lecture (audit Marketing, lot 6)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 publicité)
+- **Marketing › Aujourd'hui › Publicité** : « Relier la publicité Meta (lecture) » demande à Facebook la seule autorisation `ads_read` (connexion à part de celle des pages ; même adresse de retour, rien à changer dans l'application Meta). Choix du compte publicitaire s'il y en a plusieurs.
+- **Dépenses lues** jour par jour (mois précédent et mois en cours, relus toutes les 6 h) : dépensé ce mois, affichages, clics, en montants exacts tels que Meta les rend. Une donnée non lue affiche « Donnée manquante ».
+- **Budget mensuel prévu** par établissement et **alertes** à 80 % et 100 % (page Publicité et Aujourd'hui) ; alerte aussi quand l'accès Meta est en erreur ou expire dans la semaine (jeton d'environ 60 jours).
+- ALTAIR ne crée, ne modifie, ne met en pause ni ne paie aucune publicité : seuls des GET partent chez Meta (un test le vérifie).
+
+### Pas fait (dit honnêtement)
+- **Google Ads** : non relié. L'API Google Ads demande au projet Google Cloud d'ALTAIR l'accès « Explorer » puis « Basic » (vérification de la marque) : à demander avec la partie Google Cloud. Rien n'est simulé.
+- Pour les autres restaurants, Meta demande l'accès avancé à `ads_read` (examen Meta) : non demandé, jamais sans l'accord de Jonas. Non testé avec un vrai compte publicitaire.
+
+### Technique
+- Migration `0276_publicite_lecture` (tables `ad_budgets`, `ad_spend_days`). `src/lib/services/marketing/ads.ts`, lecture Meta dans `src/lib/social/meta.ts` (`listMetaAdAccounts`, `readMetaAdDays`), étape du planificateur « publicité (lecture) ».
+- Tests : `tests/integration/publicite-lecture.test.ts`.
+
 ## [0.638.0] — 19/12/2026 — Marketing : campagnes de groupe et quota Google étalé (audit Marketing, lot 5)
 
 ### Ajouté (audit Marketing du 19/12, MKX-18)
