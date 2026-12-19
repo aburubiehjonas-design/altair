@@ -104,3 +104,8 @@ CREATE TRIGGER stock_expiry_lots_no_truncate BEFORE TRUNCATE ON stock_expiry_lot
   FOR EACH STATEMENT EXECUTE FUNCTION altair_forbid_truncate();
 --> statement-breakpoint
 SELECT altair_enable_tenant_rls();
+--> statement-breakpoint
+CREATE INDEX "equipment_threshold_changes_org_idx" ON "equipment_threshold_changes" USING btree ("organization_id","establishment_id");--> statement-breakpoint
+CREATE INDEX "equipment_threshold_changes_establishment_id_fkx" ON "equipment_threshold_changes" USING btree ("establishment_id");--> statement-breakpoint
+CREATE INDEX "equipment_threshold_changes_changed_by_fkx" ON "equipment_threshold_changes" USING btree ("changed_by");--> statement-breakpoint
+CREATE INDEX "haccp_pms_versions_validated_by_fkx" ON "haccp_pms_versions" USING btree ("validated_by");

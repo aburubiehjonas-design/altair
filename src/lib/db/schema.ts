@@ -2880,6 +2880,9 @@ export const equipmentThresholdChanges = pgTable("equipment_threshold_changes", 
   createdAt: createdAt(),
 }, (t) => [
   index("equipment_threshold_changes_eq_idx").on(t.equipmentId, t.createdAt),
+  index("equipment_threshold_changes_org_idx").on(t.organizationId, t.establishmentId),
+  index("equipment_threshold_changes_establishment_id_fkx").on(t.establishmentId),
+  index("equipment_threshold_changes_changed_by_fkx").on(t.changedBy),
   check("equipment_threshold_changes_reason_ck", sql`length(trim(${t.reason})) >= 3`),
 ]);
 
@@ -2902,6 +2905,7 @@ export const haccpPmsVersions = pgTable("haccp_pms_versions", {
 }, (t) => [
   uniqueIndex("haccp_pms_versions_uq").on(t.establishmentId, t.version),
   index("haccp_pms_versions_org_idx").on(t.organizationId, t.establishmentId),
+  index("haccp_pms_versions_validated_by_fkx").on(t.validatedBy),
 ]);
 
 /**
