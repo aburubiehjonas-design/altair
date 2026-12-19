@@ -58,7 +58,14 @@ export async function setAccessParts(p, wanted) {
 }
 
 /** Modules qui réutilisent des données créées par un module précédent (le fournisseur E2E, le salarié E2E). */
-const NEEDS = { "05-inscription-appareils": ["03-achats-stocks"], "13-service-rh-mobile": ["04-equipe-planning"] };
+const NEEDS = {
+  "05-inscription-appareils": ["03-achats-stocks"],
+  // Photo « À chaque pointage » réglée au parcours 04 (borne du parcours 06).
+  "06-haccp": ["04-equipe-planning"],
+  // Plat « Salade E2E » créé au parcours 03 (affichage des prix du parcours 12).
+  "12-studio-conformite": ["03-achats-stocks"],
+  "13-service-rh-mobile": ["04-equipe-planning"],
+};
 
 /**
  * Modules à lancer pour `E2E_ONLY` (nom, préfixe ou morceau de nom, séparés par des virgules), dépendances comprises.

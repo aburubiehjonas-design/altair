@@ -167,9 +167,9 @@ jobs:
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs, un fichier par module dans tests/e2e/parcours/, tableau par module dans le résumé) sur l'application construite, base neuve et organisation de démonstration.
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
-  # En 3 morceaux parallèles (v0.610.2, ~10 min → ~5 min), chacun avec sa base neuve : 03→05 (fournisseur E2E) et 04→13
-  # (salarié E2E) restent ensemble (dépendances dans tests/e2e/lib.mjs) ; le 3e morceau prend TOUT le reste, donc aussi
-  # un nouveau module. 01-acces ouvre chaque morceau. Contrôle d'accessibilité dans le morceau le plus court.
+  # En 3 morceaux parallèles (v0.610.2, ~10 min → ~6 min), chacun avec sa base neuve : 03→05,12 (fournisseur, plat E2E) et
+  # 04→06,13 (salarié E2E, photo à la borne) restent ensemble (NEEDS dans tests/e2e/lib.mjs) ; le 3e morceau prend TOUT
+  # le reste, donc aussi un nouveau module. 01-acces ouvre chaque morceau. Accessibilité dans le 3e morceau.
   e2e-parcours:
     name: e2e (${{ matrix.part }}/3)
     needs: deja-teste
@@ -181,14 +181,14 @@ jobs:
       matrix:
         include:
           - part: 1
-            only: 01-acces,03-achats-stocks,05-inscription-appareils
-            a11y: true
+            only: 01-acces,03-achats-stocks,05-inscription-appareils,12-studio-conformite
+            a11y: false
           - part: 2
-            only: 01-acces,04-equipe-planning,13-service-rh-mobile
+            only: 01-acces,04-equipe-planning,06-haccp,13-service-rh-mobile
             a11y: false
           - part: 3
-            skip: 03-achats-stocks,05-inscription-appareils,04-equipe-planning,13-service-rh-mobile
-            a11y: false
+            skip: 03-achats-stocks,05-inscription-appareils,12-studio-conformite,04-equipe-planning,06-haccp,13-service-rh-mobile
+            a11y: true
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine

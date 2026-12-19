@@ -82,7 +82,7 @@ async function loginAs(email, password = PW) {
 
 await setCentralPurchasing(true);
 const owner = await loginAs("demo.direction@altair.local");
-const state = { e2eSupplier: "", first: "" };
+const state = { e2eSupplier: "", first: "", lastPunchAt: 0 };
 
 for (const m of modules) {
   current = m;
