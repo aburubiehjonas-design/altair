@@ -5132,7 +5132,7 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
   clicks: integer("clicks").notNull().default(0),
 }, (t) => [
   primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
-  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
+  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site', 'facebook', 'actualites', 'newsletter')`),
   check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
 ]);
 
@@ -6537,6 +6537,47 @@ export const socialSettings = pgTable("social_settings", {
  * non devinable de l'image, que Meta lit au moment de la publication. Rien n'est publié tant que l'accès Meta
  * n'est pas accordé et vérifié : la publication reste « planifiée, en attente d'accès ».
  */
+/**
+ * Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées
+ * dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adresse publique
+ * /api/social/video/<jeton>. `status` : envoi (morceaux en cours), pret (vérifiée, index devant), efface.
+ */
+export const socialVideos = pgTable("social_videos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  parts: integer("parts").notNull(),
+  seconds: integer("seconds"),
+  status: text("status").notNull().default("envoi"),
+  publicToken: text("public_token").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  readyAt: timestamp("ready_at", { withTimezone: true }),
+  purgedAt: timestamp("purged_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("social_videos_token_uq").on(t.publicToken),
+  index("social_videos_org_idx").on(t.organizationId, t.establishmentId),
+  index("social_videos_establishment_idx").on(t.establishmentId),
+  index("social_videos_created_by_idx").on(t.createdBy),
+  check("social_videos_mime_ck", sql`${t.mime} IN ('video/mp4', 'video/quicktime')`),
+  check("social_videos_status_ck", sql`${t.status} IN ('envoi', 'pret', 'efface')`),
+  check("social_videos_size_ck", sql`${t.size} BETWEEN 1 AND 104857600 AND ${t.parts} BETWEEN 1 AND 30`),
+]);
+
+export const socialVideoParts = pgTable("social_video_parts", {
+  videoId: uuid("video_id").notNull().references(() => socialVideos.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  idx: integer("idx").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.videoId, t.idx] }),
+  index("social_video_parts_org_idx").on(t.organizationId),
+]);
+
 export const socialPosts = pgTable("social_posts", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -6548,6 +6589,8 @@ export const socialPosts = pgTable("social_posts", {
   kind: text("kind").notNull().default("post"),
   /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.449). */
   mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  /** Vidéo d'un reel Instagram / vidéo Facebook (v0.637). */
+  videoId: uuid("video_id").references(() => socialVideos.id, { onDelete: "restrict" }),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),
   networks: text("networks").array().notNull(),
@@ -6575,10 +6618,11 @@ export const socialPosts = pgTable("social_posts", {
 }, (t) => [
   index("social_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
   index("social_posts_due_idx").on(t.status, t.scheduledAt),
+  index("social_posts_video_idx").on(t.videoId),
   uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("social_posts_token_uq").on(t.publicToken),
-  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')`),
-  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2)`),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo', 'campagne')`),
+  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story', 'reel') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2) AND ((${t.kind} = 'reel') = (${t.videoId} IS NOT NULL))`),
   check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
   check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
@@ -6690,7 +6734,7 @@ export const googlePosts = pgTable("google_posts", {
   uniqueIndex("google_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("google_posts_token_uq").on(t.publicToken),
   index("google_posts_photo_idx").on(t.photoMediaId, t.establishmentId),
-  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis', 'photo')`),
+  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis', 'photo', 'campagne')`),
   check("google_posts_generator_ck", sql`${t.generator} IN ('ia', 'modele', 'humain')`),
   check("google_posts_topic_ck", sql`${t.topicType} IN ('STANDARD', 'EVENT', 'OFFER')`),
   check("google_posts_status_ck", sql`${t.status} IN ('brouillon', 'planifie', 'publishing', 'publie', 'echec', 'bloque', 'annule', 'expire', 'retire')`),
@@ -6699,6 +6743,87 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
   check("google_posts_event_start_time_ck", sql`${t.eventStartTime} IS NULL OR ${t.eventStartTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
   check("google_posts_event_end_time_ck", sql`${t.eventEndTime} IS NULL OR ${t.eventEndTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
+]);
+
+/**
+ * Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit une fois (marqueurs {etablissement},
+ * {ville}), une publication « à valider » par établissement (actualité Google et/ou Instagram/Facebook), validée sur place.
+ * Le budget est un montant PRÉVU saisi par établissement ; ALTAIR ne dépense rien.
+ */
+export const groupCampaigns = pgTable("group_campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  googleText: text("google_text"),
+  socialCaption: text("social_caption"),
+  networks: text("networks").array().notNull().default(sql`'{}'::text[]`),
+  mediaId: uuid("media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("group_campaigns_org_idx").on(t.organizationId, t.scheduledAt),
+  index("group_campaigns_media_idx").on(t.mediaId),
+  index("group_campaigns_created_by_idx").on(t.createdBy),
+  check("group_campaigns_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 80`),
+  check("group_campaigns_content_ck", sql`${t.googleText} IS NOT NULL OR ${t.socialCaption} IS NOT NULL`),
+]);
+
+export const groupCampaignSites = pgTable("group_campaign_sites", {
+  campaignId: uuid("campaign_id").notNull().references(() => groupCampaigns.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  googlePostId: uuid("google_post_id").references(() => googlePosts.id, { onDelete: "set null" }),
+  socialPostId: uuid("social_post_id").references(() => socialPosts.id, { onDelete: "set null" }),
+  /** Montant prévu (€) pour cet établissement, saisi par le siège ; null = non prévu. */
+  budget: numeric("budget", { precision: 19, scale: 2 }),
+  /** Pourquoi une partie n'a pas été créée (fiche Google ou Meta non reliée, ville inconnue…). */
+  note: text("note"),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.campaignId, t.establishmentId] }),
+  index("group_campaign_sites_org_idx").on(t.organizationId, t.establishmentId),
+  index("group_campaign_sites_establishment_idx").on(t.establishmentId),
+  index("group_campaign_sites_google_post_idx").on(t.googlePostId),
+  index("group_campaign_sites_social_post_idx").on(t.socialPostId),
+  check("group_campaign_sites_budget_ck", sql`${t.budget} IS NULL OR ${t.budget} >= 0`),
+]);
+
+/**
+ * Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses
+ * lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTAIR).
+ */
+export const adBudgets = pgTable("ad_budgets", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  monthlyBudget: numeric("monthly_budget", { precision: 19, scale: 2 }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform] }),
+  index("ad_budgets_org_idx").on(t.organizationId),
+  index("ad_budgets_updated_by_idx").on(t.updatedBy),
+  check("ad_budgets_platform_ck", sql`${t.platform} IN ('meta', 'google')`),
+  check("ad_budgets_amount_ck", sql`${t.monthlyBudget} > 0`),
+]);
+
+export const adSpendDays = pgTable("ad_spend_days", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  spend: numeric("spend", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull(),
+  impressions: integer("impressions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  reach: integer("reach"),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform, t.day] }),
+  index("ad_spend_days_org_idx").on(t.organizationId, t.day),
+  check("ad_spend_days_platform_ck", sql`${t.platform} IN ('meta', 'google')`),
+  check("ad_spend_days_spend_ck", sql`${t.spend} >= 0`),
 ]);
 
 /**

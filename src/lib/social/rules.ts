@@ -21,6 +21,7 @@ export const SOCIAL_SOURCES = {
   fermeture: "Fermeture exceptionnelle (automatique)",
   avis: "Avis client (automatique)",
   photo: "Ma photothèque (automatique)",
+  campagne: "Campagne du groupe (à valider)",
 } as const;
 export type SocialSource = keyof typeof SOCIAL_SOURCES;
 
@@ -46,12 +47,14 @@ export const isRenderFormat = (f: string): f is RenderFormat => isPostableFormat
 
 /**
  * Type de publication (v0.449) : photo (une image), carrousel (2 à 10 photos de la photothèque, Instagram et Facebook) ou
- * story (une image plein écran, sans légende : Meta n'en affiche pas). Les reels demandent une vidéo : pas proposés.
+ * story (une image plein écran, sans légende : Meta n'en affiche pas). Depuis v0.637 : vidéo (reel Instagram et vidéo
+ * de la page Facebook), une vidéo MP4 ou MOV envoyée depuis le téléphone ou l'ordinateur.
  */
 export const POST_KINDS = [
   { code: "post", label: "Photo" },
   { code: "carrousel", label: "Carrousel" },
   { code: "story", label: "Story" },
+  { code: "reel", label: "Vidéo" },
 ] as const;
 export type PostKind = (typeof POST_KINDS)[number]["code"];
 export const isPostKind = (c: unknown): c is PostKind => POST_KINDS.some((k) => k.code === c);
@@ -59,6 +62,7 @@ export const kindLabel = (c: string) => POST_KINDS.find((k) => k.code === c)?.la
 export const MAX_CAROUSEL = 10;
 /** Nombre de photos attendu pour un type de publication (carrousel : 2 à 10). */
 export function mediaCountProblem(kind: PostKind, n: number): string | null {
+  if (kind === "reel") return n ? "Une vidéo se programme sans photo." : null;
   if (kind === "carrousel")
     return n < 2
       ? "Un carrousel demande au moins 2 photos."

@@ -1,0 +1,175 @@
+/**
+ * Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : une publication « à valider » par établissement,
+ * adaptée ({etablissement}, {ville}), rien sans fiche ou réseau reliés, validation sur place, budget prévu consolidé,
+ * droits et isolation. Ni Google ni Meta ne sont appelés : rien n'est publié dans ce test.
+ */
+import { createHash } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { approveGooglePost } from "@/lib/services/marketing/google-posts";
+import { cancelPost } from "@/lib/services/marketing/social";
+import {
+  createGroupCampaign,
+  listGroupCampaigns,
+  sharedCampaignPhotos,
+} from "@/lib/services/marketing/group-campaigns";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const NOW = new Date("2026-12-19T09:00:00Z");
+const AT = "2026-12-20T11:30";
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let lyon: string, paris: string, sansVille: string, photo: string, localPhoto: string;
+const IC = schema.integrationConnections;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Groupe");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Groupe SAS" });
+  lyon = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot", city: "Lyon" })).id;
+  paris = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie", city: "Paris" })).id;
+  sansVille = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
+  for (const [est, loc] of [
+    [lyon, "accounts/1/locations/1"],
+    [paris, "accounts/1/locations/2"],
+    [sansVille, "accounts/1/locations/3"],
+  ] as const)
+    await db.insert(IC).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: { accountName: "accounts/1", locationName: loc, title: "Fiche" },
+    });
+  await db.insert(IC).values({
+    organizationId: A.org.id,
+    establishmentId: lyon,
+    provider: "meta",
+    status: "connected",
+    secretEnc: "jeton-scelle-test",
+    publicConfig: {},
+  });
+  const add = async (establishmentId: string | null, title: string) => {
+    const data = Buffer.from(`jpeg-${title}`);
+    const [m] = await db
+      .insert(schema.mediaAssets)
+      .values({
+        organizationId: A.org.id,
+        establishmentId,
+        title,
+        source: "upload",
+        mime: "image/jpeg",
+        data,
+        size: data.length,
+        sha256: createHash("sha256").update(data).digest("hex"),
+      })
+      .returning({ id: schema.mediaAssets.id });
+    return m!.id;
+  };
+  photo = await add(null, "Dessert du groupe");
+  localPhoto = await add(paris, "Terrasse Paris");
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("campagnes de groupe", () => {
+  let id: string;
+  it("refuse marqueur inconnu, sans contenu, sans photo, trop tôt, montant invalide", async () => {
+    const base = { title: "Saint-Valentin", scheduledAt: AT, sites: [{ establishmentId: lyon }] };
+    await expect(createGroupCampaign(A.ctx, { ...base, googleText: "Bonjour {prenom}" }, NOW)).rejects.toThrow(
+      /marqueur inconnu/,
+    );
+    await expect(createGroupCampaign(A.ctx, base, NOW)).rejects.toThrow(/Écrivez/);
+    await expect(createGroupCampaign(A.ctx, { ...base, socialCaption: "Menu" }, NOW)).rejects.toThrow(/photo/);
+    await expect(
+      createGroupCampaign(A.ctx, { ...base, googleText: "Menu", scheduledAt: "2026-12-19T10:05" }, NOW),
+    ).rejects.toThrow(/15 minutes/);
+    await expect(
+      createGroupCampaign(
+        A.ctx,
+        { ...base, googleText: "Menu", sites: [{ establishmentId: lyon, budget: "douze" }] },
+        NOW,
+      ),
+    ).rejects.toThrow(/montant invalide/);
+    await expect(createGroupCampaign(B.ctx, { ...base, googleText: "Menu" }, NOW)).rejects.toThrow(
+      PermissionDeniedError,
+    );
+    expect(await db.select().from(schema.groupCampaigns)).toHaveLength(0);
+  });
+
+  it("crée une version à valider par établissement, et dit honnêtement ce qui manque", async () => {
+    const r = await createGroupCampaign(
+      A.ctx,
+      {
+        title: "Saint-Valentin",
+        googleText: "Menu en amoureux chez {etablissement} à {ville}.",
+        socialCaption: "Saint-Valentin chez {etablissement} ❤️",
+        networks: ["instagram", "facebook"],
+        mediaId: photo,
+        scheduledAt: AT,
+        sites: [
+          { establishmentId: lyon, budget: "120,50" },
+          { establishmentId: paris, budget: "80" },
+          { establishmentId: sansVille },
+        ],
+      },
+      NOW,
+    );
+    id = r.id;
+    expect(r.created).toBe(2);
+    expect(r.notes.join("\n")).toMatch(/La Brasserie : Instagram \/ Facebook non relié/);
+    expect(r.notes.join("\n")).toMatch(/Le Comptoir : Google : Ville inconnue/);
+    const gp = await db.select().from(schema.googlePosts).where(eq(schema.googlePosts.source, "campagne"));
+    expect(gp.map((p) => p.summary).sort()).toEqual([
+      "Menu en amoureux chez La Brasserie à Paris.",
+      "Menu en amoureux chez Le Bistrot à Lyon.",
+    ]);
+    expect(gp.every((p) => p.status === "brouillon" && p.approvedBy === null && p.sourceKey === id)).toBe(true);
+    const sp = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "campagne"));
+    expect(sp).toHaveLength(1);
+    expect(sp[0]).toMatchObject({
+      establishmentId: lyon,
+      status: "a_valider",
+      caption: "Saint-Valentin chez Le Bistrot ❤️",
+      mediaIds: [photo],
+    });
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "group_campaign.create"));
+    expect(audit).toHaveLength(1);
+  });
+
+  it("validation sur place, état par établissement et budget prévu du groupe", async () => {
+    const [gLyon] = await db.select().from(schema.googlePosts).where(eq(schema.googlePosts.establishmentId, lyon));
+    await approveGooglePost(A.ctx, gLyon!.id, NOW);
+    let [c] = await listGroupCampaigns(A.ctx);
+    expect(c!.budget?.toFixed()).toBe("200.50");
+    const st = Object.fromEntries(c!.sites.map((s) => [s.name, s.state]));
+    // Lyon : actualité validée mais publication Instagram encore à valider → à valider.
+    expect(st).toEqual({ "La Brasserie": "a_valider", "Le Bistrot": "a_valider", "Le Comptoir": "annule" });
+    const [sLyon] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.establishmentId, lyon));
+    await cancelPost(A.ctx, sLyon!.id);
+    [c] = await listGroupCampaigns(A.ctx);
+    expect(c!.sites.find((s) => s.name === "Le Bistrot")!.state).toBe("valide");
+    expect(c!.counts).toMatchObject({ aValider: 1, valide: 1, annule: 1 });
+  });
+
+  it("un responsable d'établissement ne voit que le sien, sans budget ; isolation des organisations", async () => {
+    const mgr = { ...A.ctx, role: "viewer" as const, establishmentIds: [paris] };
+    const [c] = await listGroupCampaigns(mgr);
+    expect(c!.sites.map((s) => s.name)).toEqual(["La Brasserie"]);
+    expect(c!.budget).toBeNull();
+    expect(await listGroupCampaigns(B.ctx)).toEqual([]);
+    await expect(
+      createGroupCampaign(mgr, { title: "x", googleText: "x", scheduledAt: AT, sites: [] }, NOW),
+    ).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("seules les photos partagées par le groupe sont proposées", async () => {
+    const ids = (await sharedCampaignPhotos(A.ctx)).map((p) => p.id);
+    expect(ids).toContain(photo);
+    expect(ids).not.toContain(localPhoto);
+  });
+});

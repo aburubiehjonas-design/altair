@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SocialError, beginMetaConnect, metaBack } from "@/lib/services/marketing/social";
 import { redirectTo } from "@/lib/http/redirect";
+import { ADS_BACK, beginMetaAdsConnect } from "@/lib/services/marketing/ads";
 
 const META_FLOW_COOKIE = "altair_meta_oauth";
 const withParam = (path: string, k: string, v: string) =>
@@ -14,9 +15,12 @@ export async function GET(req: Request) {
   if (!s?.ctx) return redirectTo("/login", 302);
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   const u = new URL(req.url);
-  const back = metaBack(u.searchParams.get("retour"));
+  // « Relier la publicité Meta (lecture) » (v0.639) : même fenêtre, autorisation ads_read seule.
+  const ads = u.searchParams.get("publicite") === "1";
+  const back = ads ? ADS_BACK : metaBack(u.searchParams.get("retour"));
   try {
-    const { url, cookie } = await beginMetaConnect(s.ctx, u.searchParams.get("etablissement") ?? "", back);
+    const est = u.searchParams.get("etablissement") ?? "";
+    const { url, cookie } = ads ? await beginMetaAdsConnect(s.ctx, est) : await beginMetaConnect(s.ctx, est, back);
     (await cookies()).set(META_FLOW_COOKIE, cookie, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

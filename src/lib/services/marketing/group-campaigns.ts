@@ -1,0 +1,294 @@
+/**
+ * Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18). Le siège écrit une fois une actualité Google et/ou une
+ * publication Instagram/Facebook ; chaque établissement reçoit sa version (marqueurs {etablissement}, {ville}) « à
+ * valider » dans ses files habituelles, la relit, l'adapte et la valide ou la refuse. Rien ne part sans cette validation.
+ * Le budget est un montant PRÉVU par établissement, additionné pour le groupe : ALTAIR ne dépense rien.
+ */
+import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+import { parseEuro } from "@/lib/ops/service";
+import {
+  CAMPAIGN_TITLE_MAX,
+  CampaignError,
+  adaptCampaignText,
+  campaignBudget,
+  campaignSiteState,
+  checkCampaignText,
+  type CampaignSiteState,
+} from "@/lib/marketing/campaign";
+import { establishmentConnections, locationOf } from "@/lib/services/marketing/google-connection";
+import { GooglePostError, draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
+import { META_PROVIDER, SocialError, draftCampaignSocialPost } from "@/lib/services/marketing/social";
+
+export { CampaignError };
+const GC = schema.groupCampaigns,
+  GS = schema.groupCampaignSites;
+
+export type GroupCampaignInput = {
+  title: string;
+  googleText?: string | null;
+  socialCaption?: string | null;
+  networks?: string[];
+  mediaId?: string | null;
+  scheduledAt: string;
+  sites: { establishmentId: string; budget?: string | null }[];
+};
+
+const known = (e: unknown) =>
+  e instanceof CampaignError || e instanceof GooglePostError || e instanceof SocialError ? e.message : null;
+
+export async function createGroupCampaign(
+  ctx: AccessContext,
+  input: GroupCampaignInput,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ id: string; created: number; notes: string[] }> {
+  assertPermission(ctx, "marketing.manage");
+  const title = input.title.trim();
+  if (!title || title.length > CAMPAIGN_TITLE_MAX)
+    throw new CampaignError(`Nom de campagne requis (${CAMPAIGN_TITLE_MAX} caractères au plus).`);
+  const googleText = input.googleText?.trim() ? checkCampaignText(input.googleText, "Actualité Google") : null;
+  const socialCaption = input.socialCaption?.trim()
+    ? checkCampaignText(input.socialCaption, "Instagram / Facebook")
+    : null;
+  if (!googleText && !socialCaption) throw new CampaignError("Écrivez une actualité Google ou une publication.");
+  if (googleText) assertPermission(ctx, "reviews.manage");
+  if (socialCaption && !input.mediaId) throw new CampaignError("Choisissez une photo pour Instagram / Facebook.");
+  const siteIds = [...new Set(input.sites.map((s) => s.establishmentId))];
+  if (!siteIds.length) throw new CampaignError("Choisissez au moins un établissement.");
+  let at: Date;
+  try {
+    at = parseLocalDateTime(input.scheduledAt);
+  } catch {
+    throw new CampaignError("Date et heure de publication invalides.");
+  }
+  if (at.getTime() < now.getTime() + 15 * 60_000)
+    throw new CampaignError("Laissez au moins 15 minutes aux établissements pour valider.");
+  const sites: { e: Awaited<ReturnType<typeof requireEstablishment>>; budget: string | null }[] = [];
+  for (const id of siteIds) {
+    const e = await requireEstablishment(ctx, id, dbx);
+    const raw = input.sites.find((s) => s.establishmentId === id)?.budget ?? null;
+    let budget: string | null;
+    try {
+      budget = parseEuro(raw, `Budget prévu ${e.name}`);
+    } catch (err) {
+      throw new CampaignError((err as Error).message);
+    }
+    sites.push({ e, budget });
+  }
+  const google = googleText
+    ? new Set(
+        (await establishmentConnections(ctx.organizationId, dbx))
+          .filter((c) => c.establishmentId && locationOf(c))
+          .map((c) => c.establishmentId!),
+      )
+    : new Set<string>();
+  const meta = socialCaption
+    ? new Set(
+        (
+          await dbx
+            .select({ id: schema.integrationConnections.establishmentId })
+            .from(schema.integrationConnections)
+            .where(
+              and(
+                eq(schema.integrationConnections.organizationId, ctx.organizationId),
+                eq(schema.integrationConnections.provider, META_PROVIDER),
+                eq(schema.integrationConnections.status, "connected"),
+                isNotNull(schema.integrationConnections.secretEnc),
+              ),
+            )
+        ).map((r) => r.id),
+      )
+    : new Set<string | null>();
+
+  return dbx.transaction(async (tx) => {
+    const [c] = await tx
+      .insert(GC)
+      .values({
+        organizationId: ctx.organizationId,
+        title,
+        googleText,
+        socialCaption,
+        networks: socialCaption ? (input.networks ?? []) : [],
+        mediaId: socialCaption ? input.mediaId! : null,
+        scheduledAt: at,
+        createdBy: ctx.userId,
+      })
+      .returning({ id: GC.id });
+    const id = c!.id;
+    const notes: string[] = [];
+    let created = 0;
+    for (const { e, budget } of sites) {
+      const site = { name: e.name, city: e.city ?? null };
+      const problems: string[] = [];
+      let googlePostId: string | null = null,
+        socialPostId: string | null = null;
+      if (googleText) {
+        if (!google.has(e.id)) problems.push("pas de fiche Google reliée");
+        else
+          try {
+            const summary = adaptCampaignText(googleText, site);
+            googlePostId = await draftCampaignGooglePost(ctx, e.id, { summary, scheduledAt: at, campaignId: id }, tx);
+          } catch (err) {
+            const m = known(err);
+            if (!m) throw err;
+            problems.push(`Google : ${m}`);
+          }
+      }
+      if (socialCaption) {
+        if (!meta.has(e.id)) problems.push("Instagram / Facebook non relié");
+        else
+          try {
+            const caption = adaptCampaignText(socialCaption, site);
+            socialPostId = await draftCampaignSocialPost(
+              ctx,
+              {
+                establishmentId: e.id,
+                mediaId: input.mediaId!,
+                networks: input.networks ?? [],
+                caption,
+                scheduledAt: at,
+                campaignId: id,
+              },
+              tx,
+            );
+          } catch (err) {
+            const m = known(err);
+            if (!m) throw err;
+            problems.push(`Réseaux : ${m}`);
+          }
+      }
+      if (googlePostId || socialPostId) created++;
+      const note = problems.length ? problems.join(" ; ") : null;
+      if (note) notes.push(`${e.name} : ${note}`);
+      await tx.insert(GS).values({
+        campaignId: id,
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        googlePostId,
+        socialPostId,
+        budget,
+        note,
+      });
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "group_campaign.create",
+      entityType: "group_campaign",
+      entityId: id,
+      after: {
+        title,
+        sites: sites.length,
+        created,
+        scheduledAt: at.toISOString(),
+        google: !!googleText,
+        social: !!socialCaption,
+      },
+    });
+    return { id, created, notes };
+  });
+}
+
+export type GroupCampaignSiteView = {
+  establishmentId: string;
+  name: string;
+  state: CampaignSiteState;
+  google: string | null;
+  social: string | null;
+  budget: string | null;
+  note: string | null;
+};
+
+/** Campagnes du groupe, avec l'état de chaque établissement accessible et le budget prévu consolidé. */
+export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  if (ctx.establishmentIds !== null && !ctx.establishmentIds.length) return [];
+  const campaigns = await dbx
+    .select()
+    .from(GC)
+    .where(eq(GC.organizationId, ctx.organizationId))
+    .orderBy(desc(GC.scheduledAt))
+    .limit(limit);
+  if (!campaigns.length) return [];
+  const rows = await dbx
+    .select({
+      s: GS,
+      name: schema.establishments.name,
+      google: schema.googlePosts.status,
+      social: schema.socialPosts.status,
+    })
+    .from(GS)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, GS.establishmentId))
+    .leftJoin(schema.googlePosts, eq(schema.googlePosts.id, GS.googlePostId))
+    .leftJoin(schema.socialPosts, eq(schema.socialPosts.id, GS.socialPostId))
+    .where(
+      and(
+        eq(GS.organizationId, ctx.organizationId),
+        inArray(
+          GS.campaignId,
+          campaigns.map((c) => c.id),
+        ),
+        ...(ctx.establishmentIds === null ? [] : [inArray(GS.establishmentId, [...ctx.establishmentIds])]),
+      ),
+    );
+  const canBudget = hasPermission(ctx, "marketing.manage");
+  return campaigns
+    .map((c) => {
+      const sites: GroupCampaignSiteView[] = rows
+        .filter((r) => r.s.campaignId === c.id)
+        .map((r) => ({
+          establishmentId: r.s.establishmentId,
+          name: r.name,
+          // Une publication supprimée (lien remis à vide) compte comme annulée.
+          state: campaignSiteState(r.s.googlePostId ? r.google : null, r.s.socialPostId ? r.social : null),
+          google: r.s.googlePostId ? r.google : null,
+          social: r.s.socialPostId ? r.social : null,
+          budget: canBudget ? r.s.budget : null,
+          note: r.s.note,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+      const count = (s: CampaignSiteState) => sites.filter((x) => x.state === s).length;
+      return {
+        id: c.id,
+        title: c.title,
+        googleText: c.googleText,
+        socialCaption: c.socialCaption,
+        networks: c.networks,
+        scheduledAt: c.scheduledAt,
+        sites,
+        counts: {
+          aValider: count("a_valider"),
+          valide: count("valide"),
+          publie: count("publie"),
+          echec: count("echec"),
+          annule: count("annule"),
+        },
+        budget: canBudget ? campaignBudget(sites.map((s) => s.budget)) : null,
+      };
+    })
+    .filter((c) => c.sites.length);
+}
+
+/** Photos partagées par tout le groupe (photothèque sans établissement) : les seules proposées pour une campagne. */
+export async function sharedCampaignPhotos(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const M = schema.mediaAssets;
+  return dbx
+    .select({ id: M.id, title: M.title })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        isNull(M.establishmentId),
+        isNull(M.archivedAt),
+        inArray(M.mime, ["image/jpeg", "image/png", "image/webp"]),
+        ne(M.source, "produit"),
+      ),
+    )
+    .orderBy(desc(M.createdAt))
+    .limit(48);
+}

@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-298 tables, 3999 colonnes, 1076 clés étrangères, 1361 index, 552 contrôles, 146 déclencheurs.
+304 tables, 4053 colonnes, 1095 clés étrangères, 1383 index, 562 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -15,7 +15,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 43 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -6679,6 +6679,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [ad_budgets](#t-ad_budgets) | Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTA… | 6 | RLS par organisation |
+| [ad_spend_days](#t-ad_spend_days) | — | 10 | RLS par organisation |
 | [booking_button_clicks](#t-booking_button_clicks) | Clics sur le bouton « Réserver » par jour, emplacement et canal servi (aucune donnée personnelle). | 6 | RLS par organisation |
 | [booking_channels](#t-booking_channels) | Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes. | 12 | RLS par organisation |
 | [campaign_recipients](#t-campaign_recipients) | Destinataires d'une campagne : figés à l'envoi ; lien de désabonnement personnel (seule l'empreinte du jeton est gardée). | 13 | RLS par organisation |
@@ -6689,6 +6691,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [google_posts](#t-google_posts) | Actualité Google (publication sur la fiche Google Business Profile) : préparée par ALTAIR (IA ou modèle) ou saisie à la main, validée par une personne ou publiée automatiquement (si activée). | 41 | RLS par organisation |
 | [group_booking_changes](#t-group_booking_changes) | Historique d'un groupe : création, modification (champs avant/après), annulation, reprise. | 8 | RLS par organisation |
 | [group_bookings](#t-group_bookings) | Réservation de groupe reçue du Club des restaurants, recopiée depuis le compte du restaurant sur le site du Club (lecture automatique) ou depuis la fiche PDF déposée. | 39 | RLS par organisation |
+| [group_campaign_sites](#t-group_campaign_sites) | — | 8 | RLS par organisation |
+| [group_campaigns](#t-group_campaigns) | Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit une fois (marqueurs {etablissement}, {ville}), une publication « à valider » par établissement (actualité Google et/ou Instagram/Facebook),… | 10 | RLS par organisation |
 | [lead_activities](#t-lead_activities) | Historique d'une demande : notes, appels, e-mails, visites, changements d'étape, devis. | 7 | RLS par organisation |
 | [leads](#t-leads) | Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un traiteur, suivie jusqu'au devis accepté. | 25 | RLS par organisation |
 | [loyalty_cards](#t-loyalty_cards) | Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visites du programme, QR à montrer au personnel, ajout dans Apple Wallet ou Google Wallet. | 12 | RLS par organisation |
@@ -6716,12 +6720,60 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [reviews](#t-reviews) | Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). | 25 | RLS par organisation |
 | [seo_listings](#t-seo_listings) | Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). | 11 | RLS par organisation |
 | [seo_profiles](#t-seo_profiles) | Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). | 18 | RLS par organisation |
-| [social_posts](#t-social_posts) | Publication planifiée sur Instagram et/ou Facebook, à partir d'un visuel du Studio. | 27 | RLS par organisation |
+| [social_posts](#t-social_posts) | — | 28 | RLS par organisation |
 | [social_settings](#t-social_settings) | Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour, événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans… | 21 | RLS par organisation |
+| [social_video_parts](#t-social_video_parts) | — | 5 | RLS par organisation |
+| [social_videos](#t-social_videos) | Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adre… | 14 | RLS par organisation |
 | [studio_brands](#t-studio_brands) | Charte graphique d'un établissement pour le Studio : couleurs, police, nom affiché, compte Instagram, contact, logo. | 15 | RLS par organisation |
 | [studio_visuals](#t-studio_visuals) | Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook), contenu saisi et photo éventuelle. | 13 | RLS par organisation |
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
+
+<a id="t-ad_budgets"></a>
+
+### ad_budgets
+
+Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTA…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `platform` | text | non |  |  |
+| `monthly_budget` | numeric(19,2) | non |  |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `ad_budgets_establishment_id_platform_pk` (clé primaire) `btree (establishment_id, platform)` ; `ad_budgets_org_idx` `btree (organization_id)` ; `ad_budgets_updated_by_idx` `btree (updated_by)`.
+
+Contrôles : `ad_budgets_amount_ck` `CHECK ((monthly_budget > (0)::numeric))` ; `ad_budgets_platform_ck` `CHECK ((platform = ANY (ARRAY['meta'::text, 'google'::text])))`.
+
+<a id="t-ad_spend_days"></a>
+
+### ad_spend_days
+
+Rôle non décrit dans schema.ts.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `platform` | text | non |  |  |
+| `day` | date | non |  |  |
+| `spend` | numeric(12,2) | non |  |  |
+| `currency` | text | non |  |  |
+| `impressions` | integer | non | `0` |  |
+| `clicks` | integer | non | `0` |  |
+| `reach` | integer | oui |  |  |
+| `read_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `ad_spend_days_establishment_id_platform_day_pk` (clé primaire) `btree (establishment_id, platform, day)` ; `ad_spend_days_org_idx` `btree (organization_id, day)`.
+
+Contrôles : `ad_spend_days_platform_ck` `CHECK ((platform = ANY (ARRAY['meta'::text, 'google'::text])))` ; `ad_spend_days_spend_ck` `CHECK ((spend >= (0)::numeric))`.
 
 <a id="t-booking_button_clicks"></a>
 
@@ -6742,7 +6794,7 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 
 Index : `booking_button_clicks_establishment_id_day_placement_target_pk` (clé primaire) `btree (establishment_id, day, placement, target)` ; `booking_button_clicks_organization_id_fk_idx` `btree (organization_id)`.
 
-Contrôles : `booking_button_clicks_placement_ck` `CHECK ((placement = ANY (ARRAY['instagram'::text, 'google'::text, 'site'::text])))` ; `booking_button_clicks_target_ck` `CHECK ((target = ANY (ARRAY['altair'::text, 'thefork'::text, 'opentable'::text, 'zenchef'::text])))`.
+Contrôles : `booking_button_clicks_placement_ck` `CHECK ((placement = ANY (ARRAY['instagram'::text, 'google'::text, 'site'::text, 'facebook'::text, 'actualites'::text, 'newsletter'::text])))` ; `booking_button_clicks_target_ck` `CHECK ((target = ANY (ARRAY['altair'::text, 'thefork'::text, 'opentable'::text, 'zenchef'::text])))`.
 
 <a id="t-booking_channels"></a>
 
@@ -6999,7 +7051,7 @@ Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `cr
 
 Index : `google_posts_approved_by_fkx` `btree (approved_by)` ; `google_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_for)` ; `google_posts_created_by_fkx` `btree (created_by)` ; `google_posts_due_idx` `btree (status, next_attempt_at)` ; `google_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `google_posts_photo_idx` `btree (photo_media_id, establishment_id)` ; `google_posts_pkey` (clé primaire) `btree (id)` ; `google_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `google_posts_token_uq` (unique) `btree (public_token)` ; `google_posts_visual_id_fk_idx` `btree (visual_id)`.
 
-Contrôles : `google_posts_cta_ck` `CHECK (((cta_type IS NULL) OR (cta_type = ANY (ARRAY['BOOK'::text, 'ORDER'::text, 'SHOP'::text, 'LEARN_MORE'::text, 'SIGN_UP'::text, 'CALL'::text]))))` ; `google_posts_event_end_time_ck` `CHECK (((event_end_time IS NULL) OR (event_end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_event_start_time_ck` `CHECK (((event_start_time IS NULL) OR (event_start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_generator_ck` `CHECK ((generator = ANY (ARRAY['ia'::text, 'modele'::text, 'humain'::text])))` ; `google_posts_image_ck` `CHECK (((image IS NULL) = (image_mime IS NULL)))` ; `google_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'horaires'::text, 'meilleures_ventes'::text, 'saison'::text, 'avis'::text, 'photo'::text])))` ; `google_posts_status_ck` `CHECK ((status = ANY (ARRAY['brouillon'::text, 'planifie'::text, 'publishing'::text, 'publie'::text, 'echec'::text, 'bloque'::text, 'annule'::text, 'expire'::text, 'retire'::text])))` ; `google_posts_summary_ck` `CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 1500)))` ; `google_posts_topic_ck` `CHECK ((topic_type = ANY (ARRAY['STANDARD'::text, 'EVENT'::text, 'OFFER'::text])))`.
+Contrôles : `google_posts_cta_ck` `CHECK (((cta_type IS NULL) OR (cta_type = ANY (ARRAY['BOOK'::text, 'ORDER'::text, 'SHOP'::text, 'LEARN_MORE'::text, 'SIGN_UP'::text, 'CALL'::text]))))` ; `google_posts_event_end_time_ck` `CHECK (((event_end_time IS NULL) OR (event_end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_event_start_time_ck` `CHECK (((event_start_time IS NULL) OR (event_start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_generator_ck` `CHECK ((generator = ANY (ARRAY['ia'::text, 'modele'::text, 'humain'::text])))` ; `google_posts_image_ck` `CHECK (((image IS NULL) = (image_mime IS NULL)))` ; `google_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'horaires'::text, 'meilleures_ventes'::text, 'saison'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `google_posts_status_ck` `CHECK ((status = ANY (ARRAY['brouillon'::text, 'planifie'::text, 'publishing'::text, 'publie'::text, 'echec'::text, 'bloque'::text, 'annule'::text, 'expire'::text, 'retire'::text])))` ; `google_posts_summary_ck` `CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 1500)))` ; `google_posts_topic_ck` `CHECK ((topic_type = ANY (ARRAY['STANDARD'::text, 'EVENT'::text, 'OFFER'::text])))`.
 
 <a id="t-group_booking_changes"></a>
 
@@ -7077,6 +7129,54 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 Index : `group_bookings_day_idx` `btree (organization_id, establishment_id, day)` ; `group_bookings_pkey` (clé primaire) `btree (id)` ; `group_bookings_ref_uq` (unique) `btree (establishment_id, source, external_ref)`.
 
 Contrôles : `group_bookings_origin_ck` `CHECK ((origin = ANY (ARRAY['compte'::text, 'pdf'::text])))` ; `group_bookings_pax_ck` `CHECK ((((pax >= 0) AND (pax <= 2000)) AND ((free_pax >= 0) AND (free_pax <= 2000)) AND ((child_pax >= 0) AND (child_pax <= 2000)) AND ((child_free_pax >= 0) AND (child_free_pax <= 2000))))` ; `group_bookings_service_ck` `CHECK ((service = ANY (ARRAY['dejeuner'::text, 'diner'::text, 'autre'::text])))` ; `group_bookings_state_ck` `CHECK ((state = ANY (ARRAY['option'::text, 'confirmee'::text, 'annulee'::text])))` ; `group_bookings_time_ck` `CHECK (("time" ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text))`.
+
+<a id="t-group_campaign_sites"></a>
+
+### group_campaign_sites
+
+Rôle non décrit dans schema.ts.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `campaign_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `google_post_id` | uuid | oui |  |  |
+| `social_post_id` | uuid | oui |  |  |
+| `budget` | numeric(19,2) | oui |  |  |
+| `note` | text | oui |  | personnel |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `campaign_id` → group_campaigns(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `google_post_id` → google_posts(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `social_post_id` → social_posts(id), suppression mise à vide.
+
+Index : `group_campaign_sites_campaign_id_establishment_id_pk` (clé primaire) `btree (campaign_id, establishment_id)` ; `group_campaign_sites_establishment_idx` `btree (establishment_id)` ; `group_campaign_sites_google_post_idx` `btree (google_post_id)` ; `group_campaign_sites_org_idx` `btree (organization_id, establishment_id)` ; `group_campaign_sites_social_post_idx` `btree (social_post_id)`.
+
+Contrôles : `group_campaign_sites_budget_ck` `CHECK (((budget IS NULL) OR (budget >= (0)::numeric)))`.
+
+<a id="t-group_campaigns"></a>
+
+### group_campaigns
+
+Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit une fois (marqueurs {etablissement}, {ville}), une publication « à valider » par établissement (actualité Google et/ou Instagram/Facebook),…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `title` | text | non |  |  |
+| `google_text` | text | oui |  |  |
+| `social_caption` | text | oui |  |  |
+| `networks` | text[] | non | `'{}'::text[]` |  |
+| `media_id` | uuid | oui |  |  |
+| `scheduled_at` | timestamptz | non |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `media_id` → media_assets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `group_campaigns_created_by_idx` `btree (created_by)` ; `group_campaigns_media_idx` `btree (media_id)` ; `group_campaigns_org_idx` `btree (organization_id, scheduled_at)` ; `group_campaigns_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `group_campaigns_content_ck` `CHECK (((google_text IS NOT NULL) OR (social_caption IS NOT NULL)))` ; `group_campaigns_title_ck` `CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80)))`.
 
 <a id="t-lead_activities"></a>
 
@@ -7891,7 +7991,7 @@ Déclencheurs : `seo_profiles_normalize_contacts`.
 
 ### social_posts
 
-Publication planifiée sur Instagram et/ou Facebook, à partir d'un visuel du Studio.
+Rôle non décrit dans schema.ts.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -7922,12 +8022,13 @@ Publication planifiée sur Instagram et/ou Facebook, à partir d'un visuel du St
 | `updated_at` | timestamptz | non | `now()` |  |
 | `kind` | text | non | `'post'::text` |  |
 | `media_ids` | uuid[] | non | `'{}'::uuid[]` |  |
+| `video_id` | uuid | oui |  |  |
 
-Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `visual_id` → studio_visuals(id), suppression mise à vide.
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `video_id` → social_videos(id), suppression refusée ; `visual_id` → studio_visuals(id), suppression mise à vide.
 
-Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
+Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
 
-Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
+Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text, 'reel'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2)) AND ((kind = 'reel'::text) = (video_id IS NOT NULL))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
 
 <a id="t-social_settings"></a>
 
@@ -7964,6 +8065,53 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 Index : `social_settings_org_idx` `btree (organization_id)` ; `social_settings_pkey` (clé primaire) `btree (establishment_id)` ; `social_settings_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `social_settings_days_ck` `CHECK (((closure_days_before >= 0) AND (closure_days_before <= 14)))` ; `social_settings_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_settings_photos_ck` `CHECK ((((photos_per_week >= 1) AND (photos_per_week <= 7)) AND (photo_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `social_settings_rating_ck` `CHECK (((review_min_rating >= 4) AND (review_min_rating <= 5)))` ; `social_settings_repeat_ck` `CHECK ((((max_posts_per_day >= 1) AND (max_posts_per_day <= 5)) AND ((repeat_days >= 0) AND (repeat_days <= 90))))` ; `social_settings_times_ck` `CHECK (((menu_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (event_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (review_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
+
+<a id="t-social_video_parts"></a>
+
+### social_video_parts
+
+Rôle non décrit dans schema.ts.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `video_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `idx` | integer | non |  |  |
+| `data` | bytea | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `video_id` → social_videos(id), suppression en cascade.
+
+Index : `social_video_parts_org_idx` `btree (organization_id)` ; `social_video_parts_video_id_idx_pk` (clé primaire) `btree (video_id, idx)`.
+
+<a id="t-social_videos"></a>
+
+### social_videos
+
+Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adre…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `file_name` | text | non |  |  |
+| `mime` | text | non |  |  |
+| `size` | integer | non |  |  |
+| `parts` | integer | non |  |  |
+| `seconds` | integer | oui |  |  |
+| `status` | text | non | `'envoi'::text` |  |
+| `public_token` | text | non |  | secret |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `ready_at` | timestamptz | oui |  |  |
+| `purged_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `social_videos_created_by_idx` `btree (created_by)` ; `social_videos_establishment_idx` `btree (establishment_id)` ; `social_videos_org_idx` `btree (organization_id, establishment_id)` ; `social_videos_pkey` (clé primaire) `btree (id)` ; `social_videos_token_uq` (unique) `btree (public_token)`.
+
+Contrôles : `social_videos_mime_ck` `CHECK ((mime = ANY (ARRAY['video/mp4'::text, 'video/quicktime'::text])))` ; `social_videos_size_ck` `CHECK ((((size >= 1) AND (size <= 104857600)) AND ((parts >= 1) AND (parts <= 30))))` ; `social_videos_status_ck` `CHECK ((status = ANY (ARRAY['envoi'::text, 'pret'::text, 'efface'::text])))`.
 
 <a id="t-studio_brands"></a>
 

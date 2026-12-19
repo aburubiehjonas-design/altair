@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { publicBookingPage } from "@/lib/services/reservations/online-booking";
-import { isBookingPlacement } from "@/lib/reservations/channels";
+import { isLinkPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
 import { publicJsonLd } from "@/lib/services/marketing/seo";
@@ -20,7 +20,7 @@ export default async function ReservePage({
 }) {
   const { jeton } = await params;
   const rawVia = (await searchParams).via;
-  const via = isBookingPlacement(rawVia) ? rawVia : null;
+  const via = isLinkPlacement(rawVia) ? rawVia : null;
   const info = await publicBookingPage(jeton);
   let ld: Record<string, unknown> | null = null;
   if (info) {

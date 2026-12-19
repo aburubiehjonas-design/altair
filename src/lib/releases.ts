@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.635.3",
+    version: "0.639.1",
     date: "2026-12-19",
     title: "Cashpad dans Réglages › Connexions",
     highlights: [
@@ -25,6 +25,78 @@ export const RELEASES = [
         text: "Réglages › Connexions a maintenant une ligne « Caisse Cashpad » : elle dit combien d'établissements sont reliés et mène à la page où l'on colle les accès Cashpad.",
         href: "/administration/connexions",
       },
+    ],
+  },
+  {
+    version: "0.639.0",
+    date: "2026-12-19",
+    title: "Marketing : vos dépenses de publicité sous les yeux",
+    highlights: [
+      {
+        text: "Reliez votre publicité Meta en lecture seule : ce que vous avez dépensé ce mois, affichages et clics.",
+        href: "/marketing-aujourdhui/publicite",
+      },
+      { text: "Fixez un budget du mois : ALTAIR vous prévient à 80 % et quand il est dépassé." },
+      { text: "ALTAIR ne crée ni ne paie aucune publicité. Google Ads n'est pas encore relié." },
+    ],
+  },
+  {
+    version: "0.638.0",
+    date: "2026-12-19",
+    title: "Marketing : campagnes pour tout le groupe",
+    highlights: [
+      {
+        text: "Écrivez une campagne une fois : chaque restaurant reçoit sa version à valider, avec son nom et sa ville.",
+        href: "/marketing-aujourdhui/campagnes",
+      },
+      { text: "Suivez qui a validé et le budget prévu du groupe, au centime près." },
+      { text: "Les avis Google restent lus à la minute, même quand beaucoup de restaurants sont reliés." },
+    ],
+  },
+  {
+    version: "0.637.0",
+    date: "2026-12-19",
+    title: "Marketing : programmez vos vidéos",
+    highlights: [
+      {
+        text: "Programmez une vidéo : elle part en reel sur Instagram et en vidéo sur Facebook à l'heure choisie.",
+        href: "/reseaux-sociaux",
+      },
+      { text: "ALTAIR vérifie la vidéo avant l'envoi et l'efface de ses serveurs deux jours après la publication." },
+    ],
+  },
+  {
+    version: "0.636.1",
+    date: "2026-12-19",
+    title: "Mon compte et Modules, plus simples",
+    highlights: [
+      {
+        text: "Mon compte tient sur une colonne : votre nom et votre rôle en haut, puis Connexion, Mon établissement et Sur mon téléphone. E-mail et mot de passe s'ouvrent sur place, plus de cartes à moitié vides.",
+        href: "/profil",
+      },
+      {
+        text: "Mon compte mène aussi à tout ce qu'a votre établissement : restaurants, équipe et accès, modules ouverts, connexions, journal.",
+      },
+      {
+        text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
+        href: "/administration/modules",
+      },
+    ],
+  },
+  {
+    version: "0.636.0",
+    date: "2026-12-19",
+    title: "Marketing : savoir d'où viennent vos clients",
+    highlights: [
+      {
+        text: "Nouveaux liens « Réserver » suivis pour Facebook, vos actualités Google et vos e-mails : clics et réservations comptés à part.",
+        href: "/reservations/horaires",
+      },
+      {
+        text: "Sur Aujourd'hui et dans le rapport du mois : d'où viennent vos réservations (estimation).",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "Les liens vers TheFork, OpenTable ou Zenchef portent maintenant leur origine (paramètres UTM)." },
     ],
   },
   {

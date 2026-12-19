@@ -11,7 +11,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   BOOKING_PLACEMENTS,
   PARTNER_TARGETS,
-  isBookingPlacement,
+  isLinkPlacement,
+  EXTRA_PLACEMENTS,
+  withUtm,
   isBookingTarget,
   normalizePartnerUrl,
   resolveTarget,
@@ -91,7 +93,7 @@ export async function getBookingChannels(
         eq(R.establishmentId, establishmentId),
         gte(R.day, since),
         isNull(R.cancelledAt),
-        inArray(R.source, ["site", "reseaux", "google", "thefork", "opentable"]),
+        inArray(R.source, ["site", "reseaux", "google", "email", "thefork", "opentable"]),
       ),
     )
     .groupBy(R.source);
@@ -104,6 +106,7 @@ export async function getBookingChannels(
       chosen: choice.targets[p.code],
       resolved: resolveTarget(choice, p.code),
     })),
+    extraPlacements: EXTRA_PLACEMENTS.map((p) => ({ ...p, resolved: resolveTarget(choice, p.code) })),
     clicks: clicks.map((c) => ({ placement: c.placement, target: c.target, clicks: c.n })),
     reservationsBySource: Object.fromEntries(bySource.map((b) => [b.source, b.n])) as Record<string, number>,
     since,
@@ -198,7 +201,7 @@ export async function resolveBookingButton(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<{ url: string; target: BookingTarget } | null> {
-  if (!isBookingPlacement(placement) || !token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
+  if (!isLinkPlacement(placement) || !token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
   const RS = schema.reservationSettings;
   const [r] = await dbx
     .select({ est: RS.establishmentId, org: RS.organizationId, ch: BC })
@@ -211,7 +214,9 @@ export async function resolveBookingButton(
   const res = resolveTarget(choice, placement);
   if (!res) return null;
   const url =
-    res.target === "altair" ? `/reserver/${token}?via=${placement}` : choice.urls[res.target as PartnerTarget]!;
+    res.target === "altair"
+      ? `/reserver/${token}?via=${placement}`
+      : withUtm(choice.urls[res.target as PartnerTarget]!, placement);
   await dbx
     .insert(CLICKS)
     .values({

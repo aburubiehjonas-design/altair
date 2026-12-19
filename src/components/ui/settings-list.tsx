@@ -1,0 +1,156 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { cn } from "./cn";
+
+/**
+ * Listes de réglages sobres (Mon compte et Réglages des modules, demande de Jonas du 19/12/2026 : « propre, simple,
+ * minimaliste », sans cartes à moitié vides) : une seule colonne, des groupes titrés, une ligne par réglage avec son
+ * icône dans une pastille de couleur, sa valeur à droite et une flèche. Une ligne « dépliable » ouvre son formulaire
+ * sur place (élément `details`, sans JavaScript).
+ */
+
+export type SettingsTone = "haccp" | "achats" | "rh" | "marketing" | "reglages" | "pilotage" | "finance" | "clients";
+
+const TONE: Record<SettingsTone, string> = {
+  haccp: "bg-[var(--mod-haccp-soft)] text-[var(--mod-haccp)]",
+  achats: "bg-[var(--mod-achats-soft)] text-[var(--mod-achats)]",
+  rh: "bg-[var(--mod-rh-soft)] text-[var(--mod-rh)]",
+  marketing: "bg-[var(--mod-marketing-soft)] text-[var(--mod-marketing)]",
+  reglages: "bg-[var(--mod-reglages-soft)] text-[var(--mod-reglages)]",
+  pilotage: "bg-[var(--mod-pilotage-soft)] text-[var(--mod-pilotage)]",
+  finance: "bg-[var(--mod-finance-soft)] text-[var(--mod-finance)]",
+  clients: "bg-[var(--mod-clients-soft)] text-[var(--mod-clients)]",
+};
+
+/** Colonne centrée des pages de réglages. */
+export function SettingsPage({
+  children,
+  className,
+  ...data
+}: { children: ReactNode; className?: string } & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <div className={cn("w-full max-w-2xl space-y-7", className)} {...data}>
+      {children}
+    </div>
+  );
+}
+
+export function SettingsGroup({
+  title,
+  icon: Icon,
+  tone,
+  hint,
+  children,
+  ...data
+}: {
+  title: string;
+  icon?: LucideIcon;
+  tone?: SettingsTone;
+  hint?: ReactNode;
+  children: ReactNode;
+} & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <section {...data}>
+      <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+        {Icon && tone && (
+          <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", TONE[tone])}>
+            <Icon className="h-3 w-3" />
+          </span>
+        )}
+        {title}
+      </h2>
+      <div className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
+        {children}
+      </div>
+      {hint && <p className="mt-2 px-1 text-xs text-muted">{hint}</p>}
+    </section>
+  );
+}
+
+function RowBody({
+  icon: Icon,
+  tone = "reglages",
+  label,
+  hint,
+  value,
+}: {
+  icon?: LucideIcon | undefined;
+  tone?: SettingsTone | undefined;
+  label: ReactNode;
+  hint?: ReactNode | undefined;
+  value?: ReactNode | undefined;
+}) {
+  return (
+    <>
+      {Icon && (
+        <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", TONE[tone])}>
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-medium text-fg">{label}</span>
+        {hint && <span className="block truncate text-meta text-muted">{hint}</span>}
+      </span>
+      {value && <span className="hidden max-w-[45%] truncate text-right text-meta text-muted sm:block">{value}</span>}
+    </>
+  );
+}
+
+const rowClass =
+  "flex min-h-[60px] items-center gap-3 px-4 py-2.5 no-underline transition-colors hover:bg-surface-2/70";
+
+/** Ligne qui mène à une autre page. */
+export function SettingsLink({
+  href,
+  icon,
+  tone,
+  label,
+  hint,
+  value,
+  ...data
+}: {
+  href: string;
+  icon?: LucideIcon;
+  tone?: SettingsTone;
+  label: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+} & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <Link href={href} className={rowClass} {...data}>
+      <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
+      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+/** Ligne qui s'ouvre sur place (formulaire, QR code). */
+export function SettingsDisclosure({
+  icon,
+  tone,
+  label,
+  hint,
+  value,
+  open,
+  children,
+  ...data
+}: {
+  icon?: LucideIcon;
+  tone?: SettingsTone;
+  label: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  open?: boolean;
+  children: ReactNode;
+} & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <details className="group" open={open} {...data}>
+      <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
+        <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-border bg-surface-2/40 px-4 py-4 sm:pl-16">{children}</div>
+    </details>
+  );
+}

@@ -1,10 +1,80 @@
 # Journal des modifications
 
-## [0.635.3] — 19/12/2026 — Cashpad dans Réglages › Connexions
+## [0.639.1] — 19/12/2026 — Cashpad dans Réglages › Connexions
 
 ### Ajouté (suite de la caisse Cashpad v0.635.2 : « c'est vraiment sur cette page qu'on lie tout »)
 - **Réglages › Connexions** : ligne « Caisse Cashpad » (module Ventes visible et droit `sales.view`), état par établissement (« Connecté » quand l'unité des montants est confirmée, « 1 sur 2 », « En erreur », « À relier »), lien vers Ventes › Caisse Cashpad où se saisissent les accès. Pas de migration.
 - Test e2e : la ligne apparaît « À relier » et mène à la page Caisse Cashpad.
+
+## [0.639.0] — 19/12/2026 — Marketing : publicité en lecture (audit Marketing, lot 6)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 publicité)
+- **Marketing › Aujourd'hui › Publicité** : « Relier la publicité Meta (lecture) » demande à Facebook la seule autorisation `ads_read` (connexion à part de celle des pages ; même adresse de retour, rien à changer dans l'application Meta). Choix du compte publicitaire s'il y en a plusieurs.
+- **Dépenses lues** jour par jour (mois précédent et mois en cours, relus toutes les 6 h) : dépensé ce mois, affichages, clics, en montants exacts tels que Meta les rend. Une donnée non lue affiche « Donnée manquante ».
+- **Budget mensuel prévu** par établissement et **alertes** à 80 % et 100 % (page Publicité et Aujourd'hui) ; alerte aussi quand l'accès Meta est en erreur ou expire dans la semaine (jeton d'environ 60 jours).
+- ALTAIR ne crée, ne modifie, ne met en pause ni ne paie aucune publicité : seuls des GET partent chez Meta (un test le vérifie).
+
+### Pas fait (dit honnêtement)
+- **Google Ads** : non relié. L'API Google Ads demande au projet Google Cloud d'ALTAIR l'accès « Explorer » puis « Basic » (vérification de la marque) : à demander avec la partie Google Cloud. Rien n'est simulé.
+- Pour les autres restaurants, Meta demande l'accès avancé à `ads_read` (examen Meta) : non demandé, jamais sans l'accord de Jonas. Non testé avec un vrai compte publicitaire.
+
+### Technique
+- Migration `0276_publicite_lecture` (tables `ad_budgets`, `ad_spend_days`). `src/lib/services/marketing/ads.ts`, lecture Meta dans `src/lib/social/meta.ts` (`listMetaAdAccounts`, `readMetaAdDays`), étape du planificateur « publicité (lecture) ».
+- Tests : `tests/integration/publicite-lecture.test.ts`.
+
+## [0.638.0] — 19/12/2026 — Marketing : campagnes de groupe et quota Google étalé (audit Marketing, lot 5)
+
+### Ajouté (audit Marketing du 19/12, MKX-18)
+- **Campagnes du groupe** (Marketing › Aujourd'hui › Campagnes du groupe, groupes de 2 établissements ou plus) : une actualité Google et/ou une publication Instagram/Facebook écrite une fois, avec les marqueurs `{etablissement}` et `{ville}`. Chaque établissement coché reçoit SA version « à valider » dans ses files habituelles (Actualités Google, Réseaux sociaux) : il la relit, peut l'adapter, la valide ou la refuse. Rien ne part sans cette validation.
+- Ce qui ne peut pas être créé est dit établissement par établissement (fiche Google ou Instagram/Facebook non reliés, ville inconnue pour `{ville}`, mot interdit) : jamais de ville inventée.
+- **Suivi** : état de chaque établissement (à valider, validée, publiée, échec, refusée) et **budget prévu consolidé** (montants saisis par établissement, additionnés au centime). ALTAIR ne dépense rien ; le budget n'est visible qu'avec le droit de gérer le marketing.
+- Photo des publications : seulement la photothèque partagée du groupe (photos sans établissement).
+
+### Corrigé (MKX-09, croissance bloquée vers 250 fiches Google)
+- La lecture des avis Google garde au plus **200 lectures par minute pour tout ALTAIR** (quota Google : 300), le reste allant aux réponses, actualités et chiffres. Au-delà de 200 fiches reliées, chaque fiche est relue toutes les 2, 3… minutes au lieu d'épuiser le quota ; les fiches les moins récemment lues passent d'abord, toutes organisations confondues.
+
+### Technique
+- Migration `0275_campagnes_groupe` (tables `group_campaigns`, `group_campaign_sites` ; origine `campagne` pour `google_posts` et `social_posts`). `src/lib/marketing/campaign.ts`, `src/lib/reputation/sync-budget.ts`, `src/lib/services/marketing/group-campaigns.ts`.
+- Tests : `tests/unit/marketing-lot5.test.ts`, `tests/integration/campagnes-groupe.test.ts`.
+
+## [0.637.0] — 19/12/2026 — Marketing : vidéos sur Instagram et Facebook (audit Marketing, lot 4)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 Meta et vidéo)
+- **Programmer une vidéo** : onglet « Vidéo » de Réseaux sociaux › Programmer. Envoi par morceaux de 4 Mo avec barre de progression (100 Mo au plus, MP4 ou MOV, 3 s à 15 min). ALTAIR vérifie le fichier (durée, structure) et remet l'index en tête du fichier comme le demande Instagram.
+- **Reel Instagram** (aussi montré dans le fil) et **vidéo Facebook** publiés à l'heure prévue par l'API Meta ; Instagram traite la vidéo avant publication : ALTAIR attend et réessaie sans compter d'échec.
+- La vidéo n'est servie publiquement que par un lien secret, seulement tant qu'une publication l'attend, puis effacée 2 jours après (envoi abandonné : 1 jour).
+
+### Pas fait (choix de Jonas du 19/12 : « Vidéo seule »)
+- Réponse aux commentaires Instagram et Facebook : demanderait deux autorisations Meta de plus (examen et nouvelle liaison).
+- L'examen d'application Meta (accès pour les autres restaurants) n'est toujours pas envoyé : il part seulement avec l'accord de Jonas.
+
+### Technique
+- Migration `0274_reels_video` (tables `social_videos`, `social_video_parts` ; `social_posts.video_id`, genre `reel`). `src/lib/social/mp4.ts`, `src/lib/services/marketing/social-video.ts`, route `/api/social/video/[jeton]` (lecture par plages).
+- Tests : `tests/unit/mp4.test.ts`, `tests/integration/social.test.ts`.
+
+## [0.636.1] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
+
+### Changé (demande de Jonas du 19/12 : « Mon compte au propre et simple, des espaces ça sert à rien… minimaliste » et « Modules aussi bien présentés »)
+- **Mon compte** (`/profil`) : une colonne (max. 2xl) au lieu d'une grille de cartes à hauteurs inégales. En tête : pastille aux initiales, nom, e-mail, rôle et organisation. Groupes **Connexion** (e-mail et nom d'utilisateur, mot de passe, double authentification seulement là où elle existait, Mes notifications ; formulaires dépliés sur place), **Mon établissement** (Mes restaurants avec leurs noms, Équipe et accès, Modules ouverts, Connexions, Journal et données, chacun selon les droits ; absent du compte console ALTAIR) et **Sur mon téléphone** (installation, applications à télécharger).
+- **Réglages › Modules** (`/administration/modules`) : même présentation, un groupe par module avec sa couleur et une icône par réglage. Liens inchangés (dont Réponses aux avis).
+- Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
+- e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
+
+## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 mesure)
+- **Liens « Réserver » suivis en plus** : Facebook (suit le canal d'Instagram), Actualités Google (suit la fiche Google), E-mails aux clients (suit le site). Chacun a son lien `/reserver/<jeton>/bouton/<emplacement>`, ses clics et l'origine de ses réservations (Réservations › Horaires › Liens suivis en plus). Une réservation venue du lien e-mails est marquée « E-mail ».
+- **UTM** : un lien qui mène à TheFork, OpenTable ou Zenchef reçoit `utm_source`, `utm_medium`, `utm_campaign` (paramètres déjà présents gardés) ; la plateforme peut s'en servir dans ses statistiques (non vérifié).
+- **Actualités Google** : le bouton « Réserver » proposé par défaut est le lien suivi « Actualités Google » (il mène au canal choisi, page ALTAIR ou plateforme, et compte les clics).
+- **D'où viennent les réservations (estimation)** : carte sur Aujourd'hui (30 jours) et partie du rapport du mois : réservations non annulées par origine et clics sur les liens suivis, avec l'avertissement « un client venu d'Instagram qui appelle compte en téléphone ». Droit Réservations.
+- Newsletter : la page de création rappelle le lien suivi « E-mails aux clients ».
+
+### Pas fait (dit honnêtement)
+- **Search Console** : pas d'accès (aucune connexion Google Search Console ni autorisation dans l'application Google d'ALTAIR) ; rien n'est simulé. À brancher quand Jonas fera la partie Google Cloud.
+
+### Technique
+- Migration `0273_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
+- Tests : `tests/unit/marketing-lot3.test.ts`, `tests/integration/booking-channels.test.ts`.
 
 ## [0.635.2] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
 

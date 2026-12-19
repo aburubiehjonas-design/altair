@@ -61,7 +61,9 @@ import {
   listMetaPages,
   metaLoginUrl,
   publishFacebook,
+  publishFacebookVideo,
   publishInstagram,
+  publishInstagramReel,
   readPageInfo,
   updatePageInfo,
   verifyPage,
@@ -79,6 +81,7 @@ import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { DomainError } from "@/lib/errors";
+import { readyVideo } from "@/lib/services/marketing/social-video";
 
 export class SocialError extends DomainError {}
 export const META_PROVIDER = "meta";
@@ -90,6 +93,8 @@ const S = schema.socialSettings,
   M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const newToken = () => randomBytes(24).toString("base64url");
+/** Conteneur d'un reel Instagram en préparation, gardé dans `external` entre deux passages (v0.637). */
+const REEL_CONTAINER = "instagram_reel_container";
 /** Photos acceptées depuis la photothèque (converties en JPEG pour Instagram). */
 const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -321,19 +326,21 @@ export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConf
   if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
   return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
 }
-function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
+export function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
   const c = metaAppConfig();
   if (!c.ok) throw new SocialError(c.reason);
   return c;
 }
-const META_FLOW_TTL_MS = 10 * 60_000;
-interface MetaFlow {
+export const META_FLOW_TTL_MS = 10 * 60_000;
+export interface MetaFlow {
   s: string;
   o: string;
   u: string;
   e: string;
   b: string;
   exp: number;
+  /** « ads » : connexion « Publicité Meta (lecture) » (v0.639), même adresse de retour. */
+  p?: "ads";
 }
 /** Page où revenir après la connexion : Réglages › Connexions (v0.569), ou Instagram, Facebook, Réseaux sociaux. */
 export const metaBack = (back: string | null | undefined) =>
@@ -363,7 +370,7 @@ export async function beginMetaConnect(
   return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
 }
 
-function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
+export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
   if (!raw) return null;
   try {
     const f = JSON.parse(open(raw)) as MetaFlow;
@@ -449,6 +456,7 @@ export async function finishMetaConnect(
     );
   if (
     !flow ||
+    flow.p === "ads" ||
     flow.exp < now.getTime() ||
     !params.state ||
     flow.s !== params.state ||
@@ -1041,7 +1049,7 @@ export async function schedulePhotoPost(
 ): Promise<string> {
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
-  if (!isPostKind(input.kind)) throw new SocialError("Type de publication invalide.");
+  if (!isPostKind(input.kind) || input.kind === "reel") throw new SocialError("Type de publication invalide.");
   const kind = input.kind;
   const ids = [...new Set(input.mediaIds)].filter(isUuid);
   const pb = ids.length ? mediaCountProblem(kind, ids.length) : "Choisissez au moins une photo.";
@@ -1091,6 +1099,117 @@ export async function schedulePhotoPost(
       entityType: "social_post",
       entityId: r!.id,
       after: { kind, mediaIds: ids, networks, scheduledAt: at.toISOString() },
+    });
+    return r!.id;
+  });
+}
+
+/**
+ * Publication d'une campagne de groupe (v0.638) : une photo partagée de la photothèque, « à valider » par
+ * l'établissement (qui peut modifier le texte avant), jamais publiée sans cette validation.
+ */
+export async function draftCampaignSocialPost(
+  ctx: AccessContext,
+  input: {
+    establishmentId: string;
+    mediaId: string;
+    networks: string[];
+    caption: string;
+    scheduledAt: Date;
+    campaignId: string;
+  },
+  dbx: DB | Tx = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const [m] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.id, input.mediaId),
+        isNull(M.archivedAt),
+        inArray(M.mime, PHOTO_MIMES),
+        ne(M.source, "produit"),
+        or(isNull(M.establishmentId), eq(M.establishmentId, input.establishmentId)),
+      ),
+    );
+  if (!m) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, "post");
+  const [r] = await dbx
+    .insert(P)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId: input.establishmentId,
+      source: "campagne",
+      sourceKey: input.campaignId,
+      kind: "post",
+      mediaIds: [m.id],
+      networks,
+      caption,
+      scheduledAt: input.scheduledAt,
+      status: "a_valider",
+      publicToken: newToken(),
+      createdBy: ctx.userId,
+    })
+    .returning({ id: P.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.post_campaign_draft",
+    entityType: "social_post",
+    entityId: r!.id,
+    after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+  });
+  return r!.id;
+}
+
+/** Programme une vidéo (reel Instagram et/ou vidéo Facebook, v0.637) envoyée et vérifiée (`social-video.ts`). */
+export async function scheduleVideoPost(
+  ctx: AccessContext,
+  input: { establishmentId: string; videoId: string; networks: string[]; caption: string; scheduledAt: string },
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, input.establishmentId, dbx);
+  let video;
+  try {
+    video = await readyVideo(ctx, input.videoId, e.id, dbx);
+  } catch (err) {
+    throw new SocialError(err instanceof Error ? err.message : "Vidéo introuvable.");
+  }
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, "reel");
+  const at = parseLocalDateTime(input.scheduledAt);
+  if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        source: "manuel",
+        kind: "reel",
+        videoId: video.id,
+        networks,
+        caption,
+        scheduledAt: at,
+        status: "planifie",
+        publicToken: newToken(),
+        approvedBy: ctx.userId,
+        approvedAt: new Date(),
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_schedule",
+      entityType: "social_post",
+      entityId: r!.id,
+      after: { kind: "reel", videoId: video.id, seconds: video.seconds, networks, scheduledAt: at.toISOString() },
     });
     return r!.id;
   });
@@ -1759,6 +1878,9 @@ export async function runSocialPublisher(
       publicToken: P.publicToken,
       kind: P.kind,
       mediaIds: P.mediaIds,
+      videoToken: sql<
+        string | null
+      >`(SELECT sv.public_token FROM social_videos sv WHERE sv.id = ${P.videoId} AND sv.status = 'pret')`,
       hasImage: sql<boolean>`${P.image} IS NOT NULL`,
       external: P.external,
       attempts: P.attempts,
@@ -1788,7 +1910,12 @@ export async function runSocialPublisher(
       await wait(AWAITING_ACCESS);
       continue;
     }
-    if (!p.hasImage && !p.mediaIds.length) {
+    const reel = p.kind === "reel";
+    if (reel && !p.videoToken) {
+      await wait("Vidéo effacée ou incomplète : programmez-la de nouveau.");
+      continue;
+    }
+    if (!reel && !p.hasImage && !p.mediaIds.length) {
       await wait(
         "Image pas encore dessinée : ouvrez le calendrier des réseaux sociaux sur un ordinateur ou une tablette pour la préparer.",
       );
@@ -1798,7 +1925,7 @@ export async function runSocialPublisher(
       await wait("Adresse publique du site inconnue (APP_URL) : Meta ne peut pas lire l'image.");
       continue;
     }
-    const kind: PostKind = isPostKind(p.kind) ? p.kind : "post";
+    const kind: Exclude<PostKind, "reel"> = isPostKind(p.kind) && p.kind !== "reel" ? p.kind : "post";
     const count = p.mediaIds.length || 1;
     const imageUrls = Array.from(
       { length: count },
@@ -1807,19 +1934,53 @@ export async function runSocialPublisher(
     const external = { ...p.external };
     const errors: string[] = [];
     let retryable = false;
+    const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
+    let pending = false;
     for (const n of p.networks as SocialNetwork[]) {
       if (external[n]) continue;
       try {
-        external[n] =
-          n === "instagram"
-            ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
-            : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
+        if (reel && n === "instagram") {
+          // Reel : Instagram prépare la vidéo ; conteneur gardé pour le passage suivant s'il n'est pas prêt.
+          const r = await publishInstagramReel(
+            conn,
+            videoUrl,
+            p.caption,
+            external[REEL_CONTAINER]?.id ?? null,
+            fetcher,
+            publishWait,
+          );
+          if ("pending" in r) {
+            external[REEL_CONTAINER] = { id: r.pending };
+            pending = true;
+          } else {
+            external[n] = r;
+            delete external[REEL_CONTAINER];
+          }
+        } else if (reel) external[n] = await publishFacebookVideo(conn, videoUrl, p.caption, fetcher);
+        else
+          external[n] =
+            n === "instagram"
+              ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
+              : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
         errors.push(`${n === "instagram" ? "Instagram" : "Facebook"} : ${me.message}`);
         retryable ||= me.retryable;
       }
+    }
+    // Vidéo encore en préparation chez Instagram (et rien en erreur) : pas un essai de plus, on repasse plus tard.
+    if (pending && !errors.length) {
+      await dbx
+        .update(P)
+        .set({
+          external,
+          lastError: "Instagram prépare la vidéo : publication au prochain passage.",
+          updatedAt: new Date(),
+        })
+        .where(eq(P.id, p.id));
+      out.waiting++;
+      continue;
     }
     const attempts = p.attempts + 1;
     const allDone = p.networks.every((n) => external[n]);
@@ -1885,6 +2046,7 @@ export async function refreshSocialStats(
     if (!conn) continue;
     const stats = { ...r.stats };
     for (const [net, ext] of Object.entries(r.external)) {
+      if (net !== "instagram" && net !== "facebook") continue;
       try {
         stats[net] =
           net === "instagram"

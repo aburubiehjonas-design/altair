@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, MapPin, MessageSquareText } from "lucide-react";
 import { monthLabel } from "@/lib/reputation/trend";
+import { attributionLines } from "@/lib/marketing/monthly-report";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { marketingToday } from "@/lib/services/marketing/today";
@@ -161,6 +162,38 @@ export default async function MarketingTodayPage({
           >
             Rapport du mois
           </Link>
+        </Card>
+      )}
+
+      <Link
+        href={`/marketing-aujourdhui/publicite?${e}`}
+        className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+        data-today-ads
+      >
+        Publicité : dépenses lues et budget prévu
+      </Link>
+      {scope.establishments.length > 1 && (
+        <Link
+          href="/marketing-aujourdhui/campagnes"
+          className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+          data-today-campaigns
+        >
+          Campagnes du groupe : écrire une fois, chaque établissement valide
+        </Link>
+      )}
+
+      {t.bookings && (
+        <Card className="mb-4" data-today-bookings={t.bookings.total}>
+          <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
+            D&apos;où viennent les réservations
+          </CardTitle>
+          <ul className="mt-2 space-y-1 text-sm">
+            {attributionLines(t.bookings).map((l) => (
+              <li key={l} className="last:text-xs last:text-muted">
+                {l}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

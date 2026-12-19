@@ -1,11 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account/account";
-import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
+import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
+import {
+  AtSign,
+  Bell,
+  Download,
+  History,
+  KeyRound,
+  LayoutGrid,
+  Plug,
+  ShieldCheck,
+  Smartphone,
+  Store,
+  Users,
+} from "lucide-react";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listEstablishments } from "@/lib/services/account/structure";
+import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
 import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
@@ -45,143 +61,211 @@ export default async function ProfilePage({
     ? { secret: pending.secret, qrSvg: await QRCode.toString(pending.uri, { type: "svg", margin: 1 }) }
     : null;
 
+  const view = viewOf(s.org);
+  const openPacks = PACKS.filter((p) => view.packs.includes(p.code) && !pathHidden(p.dashboard, view)).map(
+    (p) => p.label,
+  );
+  const console_ = s.org.isTest && s.user.platformAdmin;
+  const canStructure = !console_ && hasPermission(s.ctx, "structure.view");
+  const ests = canStructure ? await listEstablishments(s.ctx) : [];
+  const initials =
+    st.displayName
+      .split(/\s+/)
+      .map((w) => w.match(/\p{L}/u)?.[0]?.toUpperCase())
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("") || "?";
+
   return (
     <>
       <AccountSubNav />
-      <PageHeader
-        eyebrow="Réglages"
-        title="Mon compte"
-        description={
-          mfaOn ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."
-        }
-      />
-      {mfaOn && forced && !st.totpEnabledAt && (
-        <div className="mb-6" data-mfa-required>
-          <Alert tone="warning" title="Double authentification obligatoire">
-            {adminMfa ? (
-              <>Le compte administrateur ALTAIR est protégé par un code à 6 chiffres à chaque connexion. Activez-la</>
-            ) : (
-              <>Votre organisation l&apos;impose aux comptes de direction. Activez-la</>
-            )}{" "}
-            ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste
-            d&apos;ALTAIR.
-          </Alert>
-        </div>
-      )}
-      {mfaOn && secours && (
-        <div className="mb-6">
+      <PageHeader eyebrow="Réglages" title="Mon compte" />
+      <SettingsPage>
+        {mfaOn && forced && !st.totpEnabledAt && (
+          <div data-mfa-required>
+            <Alert tone="warning" title="Double authentification obligatoire">
+              {adminMfa ? (
+                <>Le compte administrateur ALTAIR est protégé par un code à 6 chiffres à chaque connexion. Activez-la</>
+              ) : (
+                <>Votre organisation l&apos;impose aux comptes de direction. Activez-la</>
+              )}{" "}
+              ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste
+              d&apos;ALTAIR.
+            </Alert>
+          </div>
+        )}
+        {mfaOn && secours && (
           <Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">
             Il est maintenant inutilisable. Il vous reste {pluriel(st.recoveryCodesRemaining, "code")}. Si votre
             téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.
           </Alert>
-        </div>
-      )}
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <Card className="xl:col-span-2" data-install-card>
-          <CardTitle hint="Gratuit">ALTAIR sur mon téléphone</CardTitle>
-          <InstallCard qrSvg={installQr} />
-          <p className="mt-3 text-sm">
-            <Link href="/aide/applications" className="font-semibold text-accent hover:underline" data-store-apps>
-              Les applications ALTAIR à télécharger
-            </Link>
-          </p>
-        </Card>
-        <Card>
-          <CardTitle>Identité</CardTitle>
-          <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
-            <dt className="text-muted">Nom</dt>
-            <dd>{st.displayName}</dd>
-            <dt className="text-muted">E-mail</dt>
-            <dd className="break-all">{st.email}</dd>
-            <dt className="text-muted">Nom d&apos;utilisateur</dt>
-            <dd>{st.username ?? "aucun (connexion par e-mail)"}</dd>
-            <dt className="text-muted">Rôle</dt>
-            <dd>
-              {ROLE_LABEL[s.ctx.role]} · {s.org.name}
-            </dd>
-            {s.user.platformAdmin && (
-              <>
-                <dt className="text-muted">ALTAIR</dt>
-                <dd>Administrateur : tous les clients, tous les accès</dd>
-              </>
-            )}
-            <dt className="text-muted">Dernière connexion</dt>
-            <dd>{fmt(st.lastLoginAt)}</dd>
-            <dt className="text-muted">Mot de passe</dt>
-            <dd>
-              {st.passwordChangedAt
-                ? `modifié le ${fmt(st.passwordChangedAt)}`
-                : "jamais modifié depuis la création du compte"}
-            </dd>
-          </dl>
-        </Card>
+        )}
 
-        <Card data-login-card>
-          <CardTitle>E-mail et nom d&apos;utilisateur</CardTitle>
-          <LoginForm email={st.email} username={st.username} />
-        </Card>
+        {/* Identité en une ligne : pastille, nom, e-mail, rôle (v0.636.1, demande de Jonas du 19/12). */}
+        <section
+          className="flex items-center gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
+          data-identity
+        >
+          <span
+            aria-hidden
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-lg font-semibold text-white"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-semibold leading-tight text-fg">{st.displayName}</p>
+            <p className="truncate text-sm text-muted">{st.email}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>
+              <Badge>{s.org.name}</Badge>
+              {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
+            </p>
+          </div>
+        </section>
 
-        <Card>
-          <CardTitle>Changer le mot de passe</CardTitle>
-          <PasswordForm />
-        </Card>
-
-        {mfaOn && (
-          <Card data-mfa-card>
-            <CardTitle
+        <SettingsGroup title="Connexion" hint={`Dernière connexion : ${fmt(st.lastLoginAt)}`} data-login-group>
+          <SettingsDisclosure
+            icon={AtSign}
+            label="E-mail et nom d'utilisateur"
+            hint={st.username ? `${st.email} · ${st.username}` : st.email}
+            data-login-card
+          >
+            <LoginForm email={st.email} username={st.username} />
+          </SettingsDisclosure>
+          <SettingsDisclosure
+            icon={KeyRound}
+            label="Mot de passe"
+            hint={
+              st.passwordChangedAt ? `Modifié le ${fmt(st.passwordChangedAt)}` : "Jamais modifié depuis la création"
+            }
+            data-password-card
+          >
+            <PasswordForm />
+          </SettingsDisclosure>
+          {mfaOn && (
+            <SettingsDisclosure
+              icon={ShieldCheck}
+              label="Double authentification"
               hint={
                 st.totpEnabledAt
-                  ? undefined
+                  ? `Active depuis le ${fmt(st.totpEnabledAt)}`
                   : adminMfa
                     ? "Obligatoire pour le compte administrateur"
-                    : "Recommandé avant de saisir de vraies données"
+                    : "Inactive"
               }
-              action={st.totpEnabledAt ? <Badge tone="success">Active</Badge> : <Badge tone="warning">Inactive</Badge>}
+              value={st.totpEnabledAt ? <Badge tone="success">Active</Badge> : <Badge tone="warning">Inactive</Badge>}
+              open={forced && !st.totpEnabledAt}
+              data-mfa-card
             >
-              Double authentification
-            </CardTitle>
-            {!canEncrypt ? (
-              <Alert tone="danger" title="Indisponible sur ce serveur">
-                La clé de chiffrement ALTAIR_ENCRYPTION_KEY n&apos;est pas configurée. Elle est créée automatiquement au
-                prochain déploiement.
-              </Alert>
-            ) : st.totpEnabledAt ? (
-              <div className="space-y-5">
-                <p className="text-sm text-muted">
-                  Activée le {fmt(st.totpEnabledAt)}. Chaque connexion demande un code de votre application
-                  d&apos;authentification.
-                </p>
-                <div>
-                  <p className="mb-2 text-meta font-medium text-fg">
-                    Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10
-                  </p>
-                  <RegenerateCodes />
-                </div>
-                <div className="border-t border-border pt-4">
-                  <p className="mb-2 text-meta font-medium text-fg">
-                    {adminMfa ? "Changer de téléphone" : "Désactiver la double authentification"}
-                  </p>
-                  {adminMfa && (
-                    <p className="mb-2 text-xs text-muted">
-                      Le code reste obligatoire : après la désactivation, ALTAIR vous demande aussitôt de scanner un
-                      nouveau QR code avec le nouveau téléphone.
+              {!canEncrypt ? (
+                <Alert tone="danger" title="Indisponible sur ce serveur">
+                  La clé de chiffrement ALTAIR_ENCRYPTION_KEY n&apos;est pas configurée. Elle est créée automatiquement
+                  au prochain déploiement.
+                </Alert>
+              ) : st.totpEnabledAt ? (
+                <div className="space-y-5">
+                  <div>
+                    <p className="mb-2 text-meta font-medium text-fg">
+                      Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10
                     </p>
-                  )}
-                  <DisableMfa />
+                    <RegenerateCodes />
+                  </div>
+                  <div className="border-t border-border pt-4">
+                    <p className="mb-2 text-meta font-medium text-fg">
+                      {adminMfa ? "Changer de téléphone" : "Désactiver la double authentification"}
+                    </p>
+                    {adminMfa && (
+                      <p className="mb-2 text-xs text-muted">
+                        Le code reste obligatoire : après la désactivation, ALTAIR vous demande aussitôt de scanner un
+                        nouveau QR code avec le nouveau téléphone.
+                      </p>
+                    )}
+                    <DisableMfa />
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-muted">
-                  En plus du mot de passe, un code à 6 chiffres généré par votre téléphone sera demandé à chaque
-                  connexion. Un mot de passe volé ne suffira plus.
-                </p>
-                <EnrollMfa pending={pendingQr} />
-              </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted">
+                    En plus du mot de passe, un code à 6 chiffres généré par votre téléphone sera demandé à chaque
+                    connexion.
+                  </p>
+                  <EnrollMfa pending={pendingQr} />
+                </div>
+              )}
+            </SettingsDisclosure>
+          )}
+          <SettingsLink
+            href="/notifications/preferences"
+            icon={Bell}
+            label="Mes notifications"
+            hint="Ce que je reçois, pour tous mes restaurants"
+          />
+        </SettingsGroup>
+
+        {!console_ && (
+          <SettingsGroup title="Mon établissement" data-establishment-group>
+            {canStructure && (
+              <SettingsLink
+                href="/administration"
+                icon={Store}
+                label="Mes restaurants"
+                hint={
+                  ests.length
+                    ? ests.map(({ e }) => e.name).join(", ")
+                    : "Sociétés, restaurants, adresses, mentions employeur"
+                }
+                value={ests.length ? pluriel(ests.length, "restaurant") : undefined}
+              />
             )}
-          </Card>
+            {hasPermission(s.ctx, "members.manage") && (
+              <SettingsLink
+                href="/administration/membres"
+                icon={Users}
+                label="Équipe et accès"
+                hint="Qui se connecte, et à quoi"
+              />
+            )}
+            <SettingsLink
+              href="/administration/modules"
+              icon={LayoutGrid}
+              label="Modules"
+              hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
+            />
+            <SettingsLink
+              href="/administration/connexions"
+              icon={Plug}
+              label="Connexions"
+              hint="Google, Facebook, Instagram, Pennylane"
+            />
+            {hasPermission(s.ctx, "audit.view") && (
+              <SettingsLink
+                href="/administration/journal"
+                icon={History}
+                label="Journal et données"
+                hint="Qui a fait quoi, export de mes données"
+              />
+            )}
+          </SettingsGroup>
         )}
-      </div>
+
+        <SettingsGroup title="Sur mon téléphone" data-install-group>
+          <SettingsDisclosure
+            icon={Smartphone}
+            label="ALTAIR sur mon téléphone"
+            hint="Gratuit, en plein écran comme une application"
+            data-install-card
+          >
+            <InstallCard qrSvg={installQr} />
+          </SettingsDisclosure>
+          <SettingsLink
+            href="/aide/applications"
+            icon={Download}
+            label="Les applications ALTAIR à télécharger"
+            hint="Une application par module, sur iPhone et Android"
+            data-store-apps
+          />
+        </SettingsGroup>
+      </SettingsPage>
     </>
   );
 }
