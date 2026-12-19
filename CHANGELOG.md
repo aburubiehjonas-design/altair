@@ -10,6 +10,12 @@
 - **`/appli/<code>`** (public, sans base) : iPhone / iPad → App Store, Android → Google Play, ordinateur ou code inconnu → `/decouvrir#applications`. `storeForUserAgent` et `storeUrlFor` dans `src/lib/site/stores.ts`. Ajouté à la surface publique relue (`tests/unit/surface-publique.test.ts`).
 - Tests : `tests/unit/site-stores.test.ts`. Pas de migration.
 
+## [0.633.3] — 19/12/2026 — Groupes du Club : motif d'une fiche absente
+
+### Ajouté (retour de Jonas le 19/12 : fiches lues sur FCSOLEIL, pas sur un autre établissement)
+- **Page d'un groupe sans fiche PDF** : elle donne le motif de la dernière lecture du compte du Club de cet établissement : fiche pas encore déposée par le Club (la ligne du Club porte `pdf: false` ; son site affiche alors « Document PDF absent »), fiche refusée (code), fiche illisible ; plus l'heure de la dernière lecture, l'erreur éventuelle, ou le fait que la lecture automatique est arrêtée. Motifs gardés dans la configuration publique de la connexion (`pdfMissing`, remplacés à chaque lecture), jamais l'identifiant.
+- Aucune migration. Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
+
 ## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
 
 ### Ajouté (demande de Jonas du 19/12 : « la possibilité aussi de dévalider le shift »)
