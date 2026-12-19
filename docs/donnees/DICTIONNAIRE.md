@@ -6342,7 +6342,7 @@ Rôle non décrit dans schema.ts.
 
 Clés étrangères : `batch_id` → sales_import_batches(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `sales_entries_batch_id_fk_idx` `btree (batch_id)` ; `sales_entries_period_idx` `btree (organization_id, establishment_id, business_date)` ; `sales_entries_pkey` (clé primaire) `btree (id)` ; `sales_entries_row_uq` (unique) `btree (establishment_id, row_hash)` ; `sales_entries_ticket_idx` `btree (establishment_id, business_date, ticket_ref)`.
+Index : `sales_entries_batch_id_fk_idx` `btree (batch_id)` ; `sales_entries_pkey` (clé primaire) `btree (id)` ; `sales_entries_row_uq` (unique) `btree (establishment_id, row_hash)` ; `sales_entries_ticket_idx` `btree (establishment_id, business_date, ticket_ref)` ; `sales_entries_totals_idx` `btree (organization_id, establishment_id, business_date) INCLUDE (amount_ht, amount_ttc, covers, data_status, batch_id, channel, payment_method, id)`.
 
 Contrôles : `sales_channel_ck` `CHECK (((channel IS NULL) OR (channel = ANY (ARRAY['sur_place'::text, 'emporter'::text, 'livraison'::text, 'click_collect'::text, 'autre'::text]))))` ; `sales_comp_ck` `CHECK (((comp_ttc IS NULL) OR (comp_ttc >= (0)::numeric)))` ; `sales_discount_ck` `CHECK (((discount_ttc IS NULL) OR (discount_ttc >= (0)::numeric)))` ; `sales_format_version_ck` `CHECK ((format_version = ANY (ARRAY[1, 2])))` ; `sales_quantity_ck` `CHECK (((quantity IS NULL) OR (quantity <> (0)::numeric)))` ; `sales_ttc_consistency_ck` `CHECK ((amount_ttc = (amount_ht + vat_amount)))`.
 
