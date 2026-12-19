@@ -11,6 +11,28 @@
 - **SV-10 · Prix** : l'accueil ne dit plus « publié par l'éditeur » ; un prix relevé sur un comparateur est marqué « Comparateur ».
 - **SV-14** : description et adresse canonique des pages CGU, Confidentialité, Mentions légales, Sous-traitance et Connexion.
 
+## [0.584.0] — 18/12/2026 — Audit Marketing, lot 4 : fidélité complète
+
+### Corrigé (audit Marketing du 18/12, lot 4)
+- **MK-08 — Apple Wallet à jour** : la carte Apple Wallet se met à jour toute seule à chaque tampon ou récompense. Service web Apple (`/api/wallet/apple/ws/v1/…` : inscription et désinscription du téléphone, cartes changées, carte à jour, journal) avec un jeton par carte, puis notification APNs (HTTP/2, certificat de la carte, contenu vide) ; les téléphones refusés par Apple sont oubliés. Une carte ajoutée avant la v0.584 se met à jour après un nouvel ajout depuis sa page.
+- **MK-09 — Scanner une carte** : bouton « Scanner une carte » dans Clients › Fidélité (appareil photo du téléphone ou de la tablette, dans ALTAIR ou l'application MARKETING) qui ouvre la carte du client, prête à tamponner ; `/carte` fait partie de l'application MARKETING.
+- **MK-14 — WhatsApp** : liste des clients d'accord (un par numéro) et fichier de contacts `.vcf` à importer dans le téléphone du restaurant, pour que la liste de diffusion WhatsApp Business les atteigne ; téléchargement journalisé, réservé aux personnes qui voient les clients.
+- Migration 0261_wallet_apple_mises_a_jour (`loyalty_wallet_registrations`, `loyalty_cards.pass_updated_at`, `apple_auth_token`). K-615, ADR-327.
+
+## [0.583.0] — 18/12/2026 — Audit Marketing, lot 3 : rapide et léger
+
+### Corrigé (audit Marketing du 18/12, lot 3)
+- **MK-10 — Avis** : la page Avis ne charge plus tous les avis du restaurant : chiffres calculés sur des colonnes légères, page d'avis tirée par la base (filtre, limite, décalage), texte lu seulement pour la page affichée et les thèmes des 12 derniers mois. Plus de plafond silencieux à 300 avis : tous les avis sont atteignables page par page.
+- **MK-11 — Export clients** : une seule requête pour toutes les fiches (avant : 200 pages de 50 au plus, coupées sans prévenir).
+- **MK-13 — Newsletter et Gmail** : la limite de 450 par jour compte toute la file d'e-mails de la boîte du restaurant sur 24 h (confirmations de réservation, bons de commande…), pas seulement les campagnes ; une réserve reste pour les e-mails de service. Le message dit combien sont déjà partis.
+- **MK-17 — Réservations** : la page de réservation ne s'ouvre plus tant qu'un service actif n'a pas de capacité (risque de surbooking par le bouton Google) ; « Créer Midi et Soir » demande les couverts par service.
+- **MK-27 — QR d'avis** : une même connexion compte au plus 3 scans par heure (le client est toujours renvoyé vers la plateforme).
+- **MK-12 — Mes fichiers** : miniature WebP (480 px) créée au dépôt, ou au premier affichage pour les fichiers déjà déposés ; la liste ne charge plus les fichiers d'origine (jusqu'à 25 Mo chacun).
+- **MK-15 — WhatsApp** : les identifiants Meta de l'ancien envoi payant (retiré en v0.477) et l'historique des envois sont effacés de la base.
+- MK-28 (cibles tactiles de Référencement) : déjà couvert par la règle 44 px au doigt (UX-12) ; la mesure de l'audit était faite à la souris.
+- Démonstration : les services Midi et Soir de la brasserie ont une capacité (60 couverts), désormais obligatoire pour ouvrir la réservation en ligne.
+- Migration 0260_audit_marketing_lot3. K-614.
+
 ## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
 
 ### Corrigé (audit Marketing du 18/12, lot 2)

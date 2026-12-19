@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveReviewQr } from "@/lib/services/marketing/review-platforms";
+import { requestIp } from "@/lib/web/request-ip";
 
 export const dynamic = "force-dynamic";
 
@@ -7,11 +8,11 @@ export const dynamic = "force-dynamic";
  * QR code d'avis « équilibré » (v0.396) : redirige le client vers la plateforme qui manque le plus d'avis au moment du scan
  * (Google, Tripadvisor ou Facebook selon les liens enregistrés). Le QR imprimé ne change jamais.
  */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ jeton: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ jeton: string }> }) {
   const { jeton } = await params;
   let r: Awaited<ReturnType<typeof resolveReviewQr>> = null;
   try {
-    r = await resolveReviewQr(jeton);
+    r = await resolveReviewQr(jeton, new Date(), undefined, requestIp(req));
   } catch (e) {
     console.error("[qr avis]", e);
   }

@@ -124,13 +124,15 @@ export default async function ReservationsGooglePage({
               canSettings ? (
                 <>
                   <p className="mb-3 text-sm text-muted">
-                    Commencez par vos services : midi 12 h–14 h et soir 19 h–22 h tous les jours, modifiables ensuite.
+                    Commencez par vos services : midi 12 h–14 h et soir 19 h–22 h tous les jours, avec le nombre de
+                    couverts que la salle peut prendre ; tout se modifie ensuite.
                   </p>
-                  <ActionForm
-                    action={servicesAction}
-                    hidden={{ establishmentId: est.id }}
-                    submit="Créer Midi et Soir"
-                  />
+                  <ActionForm action={servicesAction} hidden={{ establishmentId: est.id }} submit="Créer Midi et Soir">
+                    <div className="max-w-48">
+                      <Label htmlFor="rg-cap">Couverts par service</Label>
+                      <Input id="rg-cap" name="serviceCapacity" type="number" min={1} max={5000} required />
+                    </div>
+                  </ActionForm>
                 </>
               ) : (
                 <p className="text-sm text-muted">Aucun service réglé.</p>
@@ -145,6 +147,12 @@ export default async function ReservationsGooglePage({
                     </li>
                   ))}
                 </ul>
+                {!online.enabled && services.some((x) => x.active && !x.slotCapacity && !x.serviceCapacity) && (
+                  <p className="mb-3 text-sm text-warning" data-capacity-needed>
+                    Avant d&apos;ouvrir la page, indiquez combien de couverts chaque service peut prendre (Modifier les
+                    horaires) : sinon toutes les réservations de Google seraient acceptées.
+                  </p>
+                )}
                 {canSettings && (
                   <details className="mb-3">
                     <summary className="cursor-pointer text-sm text-accent">Modifier les horaires</summary>

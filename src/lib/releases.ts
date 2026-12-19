@@ -28,6 +28,48 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.584.0",
+    date: "2026-12-18",
+    title: "Fidélité complète",
+    highlights: [
+      {
+        text: "La carte de fidélité dans Apple Wallet se met à jour toute seule à chaque tampon.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "« Scanner une carte » : l'appareil photo de votre téléphone ou de votre tablette ouvre la carte du client, prête à tamponner.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "WhatsApp : la liste de vos clients d'accord et leurs contacts à importer, pour les joindre depuis WhatsApp Business.",
+        href: "/whatsapp",
+      },
+    ],
+  },
+  {
+    version: "0.583.0",
+    date: "2026-12-18",
+    title: "Marketing plus rapide",
+    highlights: [
+      {
+        text: "La page Avis s'ouvre vite même avec des centaines d'avis, et vos plus anciens avis restent accessibles page par page.",
+        href: "/reputation",
+      },
+      {
+        text: "Une newsletter n'empêche plus vos confirmations de réservation de partir : la limite de Gmail compte tous les e-mails de la journée.",
+        href: "/marketing",
+      },
+      {
+        text: "Avant d'ouvrir votre page de réservation, indiquez combien de couverts chaque service peut prendre : plus de surbooking par Google.",
+        href: "/reservations-google",
+      },
+      {
+        text: "Mes fichiers affiche des vignettes légères : la liste s'ouvre vite, même en 4G.",
+        href: "/mes-fichiers",
+      },
+    ],
+  },
+  {
     version: "0.582.0",
     date: "2026-12-18",
     title: "Marketing : plus rien qui mène nulle part",
