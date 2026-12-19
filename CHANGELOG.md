@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.633.9] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
+## [0.634.2] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
 
 ### Corrigé (captures de Jonas du 19/12 : ALTAIR 517 655 € à payer, Pennylane 67 468 €)
 - **Factures « payée hors Pennylane » et « paiement trouvé »** (`payment_status` paid_offline, payment_found) : payées, même quand `paid` vaut false et que le reste n'est pas remis à zéro (`PAID_PAYMENT_STATUSES`, `mapRecord`). Vraies données : 416 factures comptées à tort à payer, ~220 000 €.
@@ -9,6 +9,17 @@
 - **Opérations « à justifier »** : justificatif exigé ET montant pas couvert par une facture (`outstanding_balance` ≠ 0, `transactionToJustify`) ; avant, `attachment_required` seul (3 440 contre ~80 dans Pennylane).
 - **Avis de paiement aux fournisseurs** : les factures rangées payées par cette correction (paid_offline / payment_found modifiées avant le 20/12/2026) sont de l'historique, aucun e-mail ne part d'un coup (`reclassifiedHistoric`).
 - Aucune migration. Test : `tests/unit/pennylane-statuts-paiement.test.ts`.
+
+## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 et MKX-17)
+- **Marketing › Aujourd'hui** (`/marketing-aujourdhui`, `src/lib/services/marketing/today.ts`) : page d'accueil de l'application MARKETING et du module. Alertes (fiche Google non reliée, réponses publiées avec « @[Prénom] », Instagram / Facebook non reliés ou en erreur), trois gros boutons (Publier une photo, Avis, Ma fiche Google), avis à relire (réponses retenues et avis 1-2 ★ du mois sans réponse), note Google (toutes et 90 jours), avis de la semaine, vues de la fiche sur 28 jours (« Donnée manquante » sans relevé Google), prochaines publications et publications à valider. Chaque partie suit son droit (Avis, Marketing).
+- **Application MARKETING** : s'ouvre sur Aujourd'hui (au lieu de Mes fichiers), barre du bas Aujourd'hui · Avis · Instagram · Fichiers ; Réglages › Connexions et Réponses aux avis s'ouvrent maintenant dans l'application (avant : « Cette page appartient à un autre module »). Aucune nouvelle version des stores nécessaire (page de départ lue par le serveur).
+
+### Changé
+- Cibles tactiles d'au moins 44 px au téléphone (Apple, 44 pt) : filtres en pastilles, boutons Copier, pagination des avis et du référencement, choix du nombre d'avis par page, lignes d'avis du panneau. Mesure locale (390 px, écran tactile) : Avis 0 cible trop petite sur 32 (31 sur 43 avant), Référencement 14 sur 297, toutes des liens dans le texte (112 sur 142 avant), Connexions, Mes fichiers et Aujourd'hui 0.
+- Accès salarié « Marketing » et compte Marketing seul : arrivée sur Aujourd'hui.
+- Aucune migration. Tests : `tests/integration/marketing-aujourdhui.test.ts`, `tests/unit/access-parts.test.ts`, `tests/unit/redirect.test.ts`.
 
 ## [0.633.3] — 19/12/2026 — Groupes du Club : motif d'une fiche absente
 

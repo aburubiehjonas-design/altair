@@ -146,7 +146,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     module: "Marketing et réputation",
     items: [
-      { code: "marketing.view", label: "Voir les campagnes", modules: ["marketing", "mes-fichiers"] },
+      {
+        code: "marketing.view",
+        label: "Voir les campagnes",
+        modules: ["marketing", "mes-fichiers", "marketing-aujourdhui"],
+      },
       { code: "marketing.manage", label: "Préparer et envoyer les campagnes", modules: ["marketing", "mes-fichiers"] },
       { code: "reviews.view", label: "Voir les avis clients", modules: ["reputation"] },
       { code: "reviews.manage", label: "Répondre aux avis", modules: ["reputation"] },

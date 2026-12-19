@@ -268,7 +268,7 @@ function day(v: unknown): string | null {
  * États de paiement Pennylane qui veulent dire « réglée » (vraies données 19/12/2026, comparées par Jonas à l'écran
  * Pennylane) : « payée hors Pennylane » (paid_offline) et « paiement trouvé » (payment_found) sont rangées dans
  * l'onglet « Payées » de Pennylane, même quand `paid` vaut false et que le reste à payer n'est pas remis à zéro.
- * Avant la v0.633.9, ALTAIR les comptait à payer (517 655 € au lieu de 67 468 €).
+ * Avant la v0.634.2, ALTAIR les comptait à payer (517 655 € au lieu de 67 468 €).
  */
 export const PAID_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
   "paid",
