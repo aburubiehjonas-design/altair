@@ -29,8 +29,9 @@ import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollParametersError extends Error {}
+export class PayrollParametersError extends DomainError {}
 
 export interface PayrollCostInputs {
   days: PayrollDayInput[];
@@ -588,13 +589,14 @@ export async function deletePayrollParameterVersion(
   assertPermission(ctx, "budget.manage");
   const reason = input.reason.trim();
   if (reason.length < 3) throw new PayrollParametersError("Un motif est obligatoire.");
-  if (!z.string().uuid().safeParse(input.id).success) throw new PayrollParametersError("Version introuvable.");
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
   const p = schema.payrollParameters;
   const [before] = await dbx
     .select()
     .from(p)
     .where(and(eq(p.id, input.id), eq(p.organizationId, ctx.organizationId)));
-  if (!before) throw new PayrollParametersError("Version introuvable.");
+  if (!before) throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await assertParametersRangeOpen(tx, ctx, before.establishmentId, before.effectiveFrom);

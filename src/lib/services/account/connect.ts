@@ -22,8 +22,9 @@ import {
 import { MAIL_PROVIDER, disconnectMail } from "@/lib/services/core/mail";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/assistant";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
+import { DomainError } from "@/lib/errors";
 
-export class ConnectError extends Error {}
+export class ConnectError extends DomainError {}
 
 const IC = schema.integrationConnections;
 const RUNS = schema.integrationSyncRuns;

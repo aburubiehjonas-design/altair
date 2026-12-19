@@ -19,9 +19,10 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { BRAND_NAME, brandedHtml } from "@/lib/mail/layout";
 import { LEGACY_HOSTS, siteUrl } from "@/lib/site/url";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export class MailError extends Error {}
+export class MailError extends DomainError {}
 
 export const MAIL_PROVIDER = "gmail";
 const MAX_ATTEMPTS = 5;

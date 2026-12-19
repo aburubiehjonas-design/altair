@@ -17,8 +17,9 @@ import { establishmentIdentityMissing, isValidSiret } from "@/lib/structure/iden
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER } from "@/lib/services/core/mail";
 import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
+import { DomainError } from "@/lib/errors";
 
-export class SetupGuideError extends Error {}
+export class SetupGuideError extends DomainError {}
 
 export type GuideStatus = "done" | "skipped" | "todo" | "awaiting_api" | "awaiting_validation";
 export type GuidePhaseKey = "structure" | "activite" | "logiciels" | "donnees" | "pilotage";

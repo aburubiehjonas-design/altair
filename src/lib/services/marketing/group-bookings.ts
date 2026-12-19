@@ -34,8 +34,9 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { DomainError } from "@/lib/errors";
 
-export class GroupBookingError extends Error {}
+export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
 
 const G = schema.groupBookings;
@@ -375,7 +376,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     .select()
     .from(G)
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
-  if (!r) throw new GroupBookingError("Groupe introuvable.");
+  if (!r) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   const prices = hasPermission(ctx, "reservations.manage");
   const changes = await dbx

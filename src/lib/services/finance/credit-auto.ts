@@ -124,7 +124,7 @@ export async function emailCreditRequest(
 ): Promise<CreditEmailResult> {
   assertPermission(ctx, "purchases.manage");
   const r = await getCreditRequest(ctx, id, dbx);
-  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status !== "open") throw new CreditRequestError("Cette demande a déjà été envoyée ou soldée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
@@ -205,7 +205,7 @@ export async function remindCreditRequest(
 ): Promise<CreditEmailResult> {
   assertPermission(ctx, "purchases.manage");
   const r = await getCreditRequest(ctx, id, dbx);
-  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status === "open") return emailCreditRequest(ctx, id, orgName, dbx);
   if (r.req.status !== "sent") throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });

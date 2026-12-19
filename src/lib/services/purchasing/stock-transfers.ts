@@ -15,8 +15,9 @@ import { stockLevels } from "@/lib/services/purchasing/products";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class StockTransferError extends Error {}
+export class StockTransferError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
@@ -121,7 +122,8 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
         )
     ).map((i) => [i.id, i]),
   );
-  if (items.size !== ids.length) throw new StockTransferError("Produit introuvable ou archivé.");
+  if (items.size !== ids.length)
+    throw new StockTransferError("Produit introuvable ou archivé.", { code: "introuvable" });
   const levels = new Map(
     (await stockLevels(ctx, from.id, { asOf: data.transferDate }, dbx)).map((r) => [r.item.id, r]),
   );
@@ -235,7 +237,7 @@ async function loadTransfer(ctx: AccessContext, id: string, dbx: DB) {
 export async function cancelTransfer(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const t = await loadTransfer(ctx, id, dbx);
-  if (!t) throw new StockTransferError("Transfert introuvable.");
+  if (!t) throw new StockTransferError("Transfert introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.fromEstablishmentId, dbx);
   await requireEstablishment(ctx, t.toEstablishmentId, dbx);
   for (const e of [t.fromEstablishmentId, t.toEstablishmentId])

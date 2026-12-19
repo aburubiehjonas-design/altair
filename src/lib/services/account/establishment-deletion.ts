@@ -23,13 +23,14 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Conn = DB | Tx;
 
-export class EstablishmentDeletionError extends Error {
-  constructor(message: string) {
-    super(message);
+export class EstablishmentDeletionError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "EstablishmentDeletionError";
   }
 }

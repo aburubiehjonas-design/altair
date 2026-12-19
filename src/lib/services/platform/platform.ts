@@ -17,20 +17,21 @@ import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib
 import { suspensionMail } from "@/lib/mail/messages";
 import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { withoutTenant } from "@/lib/db/tenant";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 type Meta = { ip: string | null };
 
 /** Refus d'accès à la console : la page répond « introuvable » (404), sans dire que la console existe. */
-export class PlatformAccessError extends Error {
+export class PlatformAccessError extends DomainError {
   constructor() {
     super("Accès réservé aux administrateurs de la plateforme.");
     this.name = "PlatformAccessError";
   }
 }
 
-export class PlatformActionError extends Error {
-  constructor(message: string) {
-    super(message);
+export class PlatformActionError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "PlatformActionError";
   }
 }
@@ -315,7 +316,7 @@ async function setPlatformMailOrganizationUnscoped(
     let target: string | null = null;
     if (organizationId) {
       const id = idSchema.safeParse(organizationId);
-      if (!id.success) throw new PlatformActionError("Organisation introuvable.");
+      if (!id.success) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
       const [org] = await tx
         .select({
           id: schema.organizations.id,
@@ -326,7 +327,7 @@ async function setPlatformMailOrganizationUnscoped(
         .from(schema.organizations)
         .where(eq(schema.organizations.id, id.data))
         .for("update");
-      if (!org) throw new PlatformActionError("Organisation introuvable.");
+      if (!org) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
       if (!org.isTest || org.isDemo)
         throw new PlatformActionError(
           "Seule une organisation de test (la société qui exploite ALTAIR) peut envoyer les e-mails de la plateforme.",
@@ -365,7 +366,7 @@ const idSchema = z.string().uuid("Organisation introuvable.");
 
 async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[0], organizationId: string) {
   const id = idSchema.safeParse(organizationId);
-  if (!id.success) throw new PlatformActionError("Organisation introuvable.");
+  if (!id.success) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
   const [org] = await tx
     .select({
       id: schema.organizations.id,
@@ -377,7 +378,7 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)))
     .for("update");
-  if (!org) throw new PlatformActionError("Organisation introuvable.");
+  if (!org) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
   return org;
 }
 

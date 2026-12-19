@@ -79,8 +79,9 @@ import {
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class GooglePostError extends Error {}
+export class GooglePostError extends DomainError {}
 export { AUTOPUBLISH_CONFIRMATION };
 const S = schema.googlePostSettings,
   P = schema.googlePosts,
@@ -569,12 +570,12 @@ const postCols = {
 type PostRow = Awaited<ReturnType<typeof getPostRow>>;
 
 async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.");
+  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select(postCols)
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!r) throw new GooglePostError("Actualité introuvable.");
+  if (!r) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -1049,7 +1050,7 @@ export async function readGooglePostImage(ctx: AccessContext, id: string, dbx: D
     .select({ data: P.image, mime: P.imageMime })
     .from(P)
     .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.");
+  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 

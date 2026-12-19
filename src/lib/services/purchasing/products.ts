@@ -37,8 +37,9 @@ import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasin
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
+import { DomainError } from "@/lib/errors";
 
-export class ProductError extends Error {}
+export class ProductError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -160,7 +161,7 @@ async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!s) throw new ProductError("Fournisseur introuvable.");
+  if (!s) throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
 }
 
 const errText = (e: unknown) =>
@@ -267,14 +268,14 @@ async function usageCount(itemId: string, dbx: DB) {
 
 export async function updateProduct(ctx: AccessContext, id: string, input: ProductInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const { allergensVerified, ...data } = productSchema.parse(input);
   data.family = await orgFamily(ctx, data.family, dbx);
   const [before] = await dbx
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!before) throw new ProductError("Produit introuvable.");
+  if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   // Unité corrigée : même nombre, autre nom ; les offres fournisseurs suivent. Jamais figée (porteur, 14/12/2026), même pour kg ou L
   // d'un produit déjà utilisé : les quantités et prix enregistrés gardent leur nombre (l'écran le dit avant d'enregistrer).
   const relabel = data.unit !== before.unit;
@@ -356,14 +357,14 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
 /** Change seulement la famille d'un produit (choix rapide sur la fiche, v0.229) ; vide = sans famille. */
 export async function setProductFamily(ctx: AccessContext, id: string, family: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const value = await orgFamily(ctx, family, dbx);
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select({ family: schema.purchaseItems.family })
       .from(schema.purchaseItems)
       .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    if (!before) throw new ProductError("Produit introuvable.");
+    if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
     if ((before.family ?? null) === value) return value;
     await tx
       .update(schema.purchaseItems)
@@ -388,14 +389,14 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
  */
 export async function setProductZone(ctx: AccessContext, id: string, zone: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const value = zone.trim().replace(/\s+/g, " ").slice(0, 60) || null;
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select({ storageZone: schema.purchaseItems.storageZone })
       .from(schema.purchaseItems)
       .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    if (!before) throw new ProductError("Produit introuvable.");
+    if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
     if ((before.storageZone ?? null) === value) return value;
     await tx
       .update(schema.purchaseItems)
@@ -426,7 +427,7 @@ export async function setProductContent(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const q = quantity.replace(/\s/g, "").replace(",", ".");
   const clear = !q;
   if (!clear && (!/^\d{1,9}(\.\d{1,4})?$/.test(q) || new D(q).lte(0)))
@@ -442,7 +443,7 @@ export async function setProductContent(
       })
       .from(schema.purchaseItems)
       .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    if (!before) throw new ProductError("Produit introuvable.");
+    if (!before) throw new ProductError("Produit introuvable.", { code: "introuvable" });
     if (isMeasureUnit(before.unit))
       throw new ProductError(`Produit suivi en ${before.unit} : pas de contenance à indiquer.`);
     const after = clear ? { netQuantity: null, netUnit: null } : { netQuantity: new D(q).toFixed(4), netUnit: unit };
@@ -465,13 +466,13 @@ export async function setProductContent(
 
 export async function setProductArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const r = await dbx
     .update(schema.purchaseItems)
     .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
     .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
     .returning({ id: schema.purchaseItems.id });
-  if (!r.length) throw new ProductError("Produit introuvable.");
+  if (!r.length) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -1120,7 +1121,7 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!item) throw new ProductError("Produit introuvable.");
+  if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   // AC-16 (audit Achats du 18/12/2026) : pas de perte dans un mois clos ; « 4 cl » d'une bouteille ou « 1 colis » acceptés.
   await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.lossDate, (m) => new ProductError(m));
   let inStock: D;
@@ -1165,14 +1166,14 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
 
 export async function cancelLoss(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ProductError("Perte introuvable.");
+  if (!isUuid(id)) throw new ProductError("Perte introuvable.", { code: "introuvable" });
   const why = reason.trim();
   if (why.length < 3) throw new ProductError("Indiquez le motif de l'annulation.");
   const [loss] = await dbx
     .select()
     .from(schema.stockLosses)
     .where(and(eq(schema.stockLosses.id, id), eq(schema.stockLosses.organizationId, ctx.organizationId)));
-  if (!loss) throw new ProductError("Perte introuvable.");
+  if (!loss) throw new ProductError("Perte introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, loss.establishmentId, dbx);
   if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
   await assertStockPeriodOpen(dbx, ctx.organizationId, loss.establishmentId, loss.lossDate, (m) => new ProductError(m));

@@ -111,12 +111,12 @@ export async function closeCorrectiveAction(ctx: AccessContext, id: string, acti
     throw new HaccpError(
       "Indiquez l'action menée (ex. produits jetés, technicien appelé, porte réparée, nettoyage refait).",
     );
-  if (!isUuid(id)) throw new HaccpError("Action corrective introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Action corrective introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(CA)
     .where(and(eq(CA.id, id), eq(CA.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Action corrective introuvable.");
+  if (!row) throw new HaccpError("Action corrective introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.closedAt) throw new HaccpError("Cette action corrective est déjà close.");
   await dbx.transaction(async (tx) => {

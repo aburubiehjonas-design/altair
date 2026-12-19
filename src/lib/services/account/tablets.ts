@@ -20,8 +20,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
+import { DomainError } from "@/lib/errors";
 
-export class TabletError extends Error {}
+export class TabletError extends DomainError {}
 
 export const TABLET_MODES = ["pointeuse", "haccp", "achats"] as const;
 export type TabletMode = (typeof TABLET_MODES)[number];
@@ -126,12 +127,12 @@ const createSchema = z.object({
 });
 
 async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new TabletError("Tablette introuvable.");
+  if (!isUuid(id)) throw new TabletError("Tablette introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
     .from(schema.tabletDevices)
     .where(and(eq(schema.tabletDevices.id, id), eq(schema.tabletDevices.organizationId, ctx.organizationId)));
-  if (!d) throw new TabletError("Tablette introuvable.");
+  if (!d) throw new TabletError("Tablette introuvable.", { code: "introuvable" });
   assertPermission(ctx, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return d;

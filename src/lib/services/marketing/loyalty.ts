@@ -20,8 +20,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadCustomer } from "@/lib/services/reservations/customers";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class LoyaltyError extends Error {}
+export class LoyaltyError extends DomainError {}
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ invalide");
 
 export const programSchema = z.object({
@@ -278,7 +279,7 @@ export async function loyaltyOverview(ctx: AccessContext, establishmentId: strin
 export async function customerLoyalty(ctx: AccessContext, customerId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.view");
   const customer = await loadCustomer(ctx, customerId, dbx).catch(() => {
-    throw new LoyaltyError("Client introuvable.");
+    throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
   });
   const ests = await resolveEstablishmentScope(ctx, "all", dbx);
   if (!ests.length || customer.anonymizedAt) return [];
@@ -359,7 +360,7 @@ async function activeProgramFor(ctx: AccessContext, establishmentId: string, tx:
 
 async function customerFor(ctx: AccessContext, customerId: string, tx: DB) {
   const c = await loadCustomer(ctx, customerId, tx).catch(() => {
-    throw new LoyaltyError("Client introuvable.");
+    throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
   });
   if (c.anonymizedAt) throw new LoyaltyError("Fiche anonymisée : plus de mouvement de fidélité possible.");
   return c;

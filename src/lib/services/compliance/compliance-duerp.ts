@@ -209,7 +209,7 @@ async function loadUnit(ctx: AccessContext, id: string, dbx: DB) {
     .select()
     .from(U)
     .where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)));
-  if (!u) throw new ComplianceError("Unité de travail introuvable.");
+  if (!u) throw new ComplianceError("Unité de travail introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, u.establishmentId, dbx);
   if (u.archivedAt) throw new ComplianceError("Unité de travail supprimée.");
   return u;
@@ -221,7 +221,7 @@ async function loadRisk(ctx: AccessContext, id: string, dbx: DB) {
     .select()
     .from(R)
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new ComplianceError("Risque introuvable.");
+  if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.archivedAt) throw new ComplianceError("Risque supprimé.");
   return r;

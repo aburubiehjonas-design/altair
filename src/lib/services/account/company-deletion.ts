@@ -26,10 +26,11 @@ import {
   type DeletionGroup,
   type PurgeRoot,
 } from "@/lib/services/account/establishment-deletion";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
-export class CompanyDeletionError extends Error {
-  constructor(message: string) {
-    super(message);
+export class CompanyDeletionError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "CompanyDeletionError";
   }
 }

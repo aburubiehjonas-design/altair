@@ -35,8 +35,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { DomainError } from "@/lib/errors";
 
-export class PartnerBookingError extends Error {}
+export class PartnerBookingError extends DomainError {}
 
 export type ImportOrigin = "api" | "fichier" | "demo";
 export interface PartnerImportSummary {

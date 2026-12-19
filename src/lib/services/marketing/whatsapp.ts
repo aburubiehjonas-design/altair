@@ -13,8 +13,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class WhatsappError extends Error {}
+export class WhatsappError extends DomainError {}
 const WS = schema.whatsappSettings;
 
 /** Clients d'accord WhatsApp, avec un téléphone, venus réserver dans cet établissement (un par numéro). */

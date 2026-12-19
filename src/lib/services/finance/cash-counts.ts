@@ -109,7 +109,7 @@ export async function cancelCashCount(ctx: AccessContext, id: string, reason: st
   assertPermission(ctx, "cash.count");
   const why = reason.trim();
   if (why.length < 3) throw new CashError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new CashError("Comptage introuvable.");
+  if (!isUuid(id)) throw new CashError("Comptage introuvable.", { code: "introuvable" });
   const c = schema.cashCounts;
   const [r] = await dbx
     .select({
@@ -121,7 +121,7 @@ export async function cancelCashCount(ctx: AccessContext, id: string, reason: st
     })
     .from(c)
     .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
-  if (!r) throw new CashError("Comptage introuvable.");
+  if (!r) throw new CashError("Comptage introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new CashError("Ce comptage est déjà annulé.");
   await dbx.transaction(async (tx) => {
@@ -204,7 +204,7 @@ export async function cancelCashWithdrawal(ctx: AccessContext, id: string, reaso
   assertPermission(ctx, "cash.count");
   const why = reason.trim();
   if (why.length < 3) throw new CashError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new CashError("Sortie introuvable.");
+  if (!isUuid(id)) throw new CashError("Sortie introuvable.", { code: "introuvable" });
   const w = schema.cashWithdrawals;
   const [r] = await dbx
     .select({
@@ -217,7 +217,7 @@ export async function cancelCashWithdrawal(ctx: AccessContext, id: string, reaso
     })
     .from(w)
     .where(and(eq(w.id, id), eq(w.organizationId, ctx.organizationId)));
-  if (!r) throw new CashError("Sortie introuvable.");
+  if (!r) throw new CashError("Sortie introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new CashError("Cette sortie est déjà annulée.");
   await dbx.transaction(async (tx) => {
@@ -266,13 +266,13 @@ export async function withdrawalsOn(ctx: AccessContext, establishmentId: string,
 
 export async function readWithdrawalPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "cash.count");
-  if (!isUuid(id)) throw new CashError("Photo introuvable.");
+  if (!isUuid(id)) throw new CashError("Photo introuvable.", { code: "introuvable" });
   const w = schema.cashWithdrawals;
   const [r] = await dbx
     .select({ establishmentId: w.establishmentId, photo: w.photo, mime: w.photoMime })
     .from(w)
     .where(and(eq(w.id, id), eq(w.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new CashError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new CashError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }
@@ -382,14 +382,15 @@ export async function listCashCounts(
 
 export async function readCashPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "cash.count");
-  if (!isUuid(id)) throw new CashError("Photo introuvable.");
+  if (!isUuid(id)) throw new CashError("Photo introuvable.", { code: "introuvable" });
   const c = schema.cashCounts;
   const [r] = await dbx
     .select({ establishmentId: c.establishmentId, photo: c.photo, mime: c.photoMime, countedBy: c.countedBy })
     .from(c)
     .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new CashError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new CashError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (!hasPermission(ctx, "finance.view") && r.countedBy !== ctx.userId) throw new CashError("Photo introuvable.");
+  if (!hasPermission(ctx, "finance.view") && r.countedBy !== ctx.userId)
+    throw new CashError("Photo introuvable.", { code: "introuvable" });
   return { data: r.photo, mime: r.mime };
 }

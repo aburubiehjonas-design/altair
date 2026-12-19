@@ -34,8 +34,9 @@ import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { DomainError } from "@/lib/errors";
 
-export class TeamError extends Error {}
+export class TeamError extends DomainError {}
 const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
 const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de séjour ou la visite médicale.";
 /**
@@ -391,7 +392,7 @@ export async function createEmployee(
 export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadEmployee(ctx, id, dbx);
-  if (!before) throw new TeamError("Salarié introuvable.");
+  if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
@@ -485,7 +486,7 @@ export async function addContract(
 ): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null }> {
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
-  if (!emp) throw new TeamError("Salarié introuvable.");
+  if (!emp) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   // Réembauche (v0.283) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
   if (emp.archivedAt && input.amendsId)
     throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
@@ -497,7 +498,7 @@ export async function addContract(
   let amended: (typeof contracts)[number] | undefined;
   if (input.amendsId) {
     amended = contracts.find((c) => c.id === input.amendsId);
-    if (!amended) throw new TeamError("Contrat d'origine introuvable.");
+    if (!amended) throw new TeamError("Contrat d'origine introuvable.", { code: "introuvable" });
     if (data.startDate <= amended.startDate)
       throw new TeamError("L'avenant doit prendre effet après le début du contrat qu'il modifie.");
     if (amended.endDate && amended.endDate < data.startDate)
@@ -648,14 +649,14 @@ export async function correctContract(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const C = schema.employeeContracts;
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const reason = (input.reason ?? "").trim();
   if (reason.length < 3) throw new TeamError("Indiquez le motif de la correction (ex. « mauvaise date de début »).");
   if (reason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
@@ -735,14 +736,14 @@ export async function correctContract(
  */
 export async function deleteContract(ctx: AccessContext, contractId: string, reasonIn: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const C = schema.employeeContracts;
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const reason = reasonIn.trim();
   if (reason.length < 3) throw new TeamError("Indiquez pourquoi ce contrat est supprimé (ex. « saisi en double »).");
   await assertNotSigned(dbx, ctx.organizationId, c.id);
@@ -871,7 +872,7 @@ export type DpaeInput = {
  */
 export async function recordDpae(ctx: AccessContext, contractId: string, input: DpaeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.employeeContracts)
@@ -879,7 +880,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   if (c.amendsId) throw new TeamError("La DPAE se rattache au contrat initial, pas à un avenant.");
   const status = input.status?.trim() || null;
   const clean = (v: string | null | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
@@ -953,7 +954,7 @@ export async function endContract(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.employeeContracts)
@@ -961,7 +962,7 @@ export async function endContract(
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
@@ -1014,7 +1015,7 @@ export async function endContract(
 export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   if (archived) {
     const open = await dbx
       .select({ id: schema.employeeContracts.id })
@@ -1048,7 +1049,7 @@ export async function setEmployeeArchived(ctx: AccessContext, id: string, archiv
 export async function setEmployeePlanningHidden(ctx: AccessContext, id: string, hidden: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.employees)
@@ -1071,7 +1072,7 @@ export async function setEmployeePlanningHidden(ctx: AccessContext, id: string, 
 export async function employeeDeletionBlockers(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const count = async (
     t:
       | typeof schema.employeeContracts

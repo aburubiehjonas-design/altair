@@ -865,12 +865,12 @@ export async function pendingDraftsByKind(
 export const draftKindsFor = (ctx: AccessContext) => allowedKinds(ctx);
 
 async function loadDraft(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new AutomationError("Brouillon introuvable.");
+  if (!isUuid(id)) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!d) throw new AutomationError("Brouillon introuvable.");
+  if (!d) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   assertPermission(ctx, KIND_PERMISSION[d.kind as DraftKind]);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return d;
@@ -969,7 +969,7 @@ async function lockPending(tx: DB, ctx: AccessContext, id: string) {
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)))
     .for("update");
-  if (!row) throw new AutomationError("Brouillon introuvable.");
+  if (!row) throw new AutomationError("Brouillon introuvable.", { code: "introuvable" });
   if (row.status !== "pending") throw new AutomationError(CHANGED);
   return row;
 }

@@ -26,8 +26,9 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
+import { DomainError } from "@/lib/errors";
 
-export class PayslipBatchError extends Error {}
+export class PayslipBatchError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -162,12 +163,12 @@ export async function createPayslipBatch(
 }
 
 async function loadBatch(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new PayslipBatchError("Dépôt introuvable.");
+  if (!isUuid(id)) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
   const [b] = await dbx
     .select()
     .from(schema.payslipBatches)
     .where(and(eq(schema.payslipBatches.id, id), eq(schema.payslipBatches.organizationId, ctx.organizationId)));
-  if (!b) throw new PayslipBatchError("Dépôt introuvable.");
+  if (!b) throw new PayslipBatchError("Dépôt introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, b.establishmentId, dbx);
   return b;
 }
@@ -242,7 +243,8 @@ export async function payslipBatchPage(
     throw new PayslipBatchError(
       "Le PDF d'origine a été effacé après la distribution : ouvrez le bulletin dans le dossier du salarié.",
     );
-  if (!Number.isInteger(page) || page < 1 || page > b.pageCount) throw new PayslipBatchError("Page introuvable.");
+  if (!Number.isInteger(page) || page < 1 || page > b.pageCount)
+    throw new PayslipBatchError("Page introuvable.", { code: "introuvable" });
   const src = await loadPdf(new Uint8Array(openFileData(b.data)));
   const out = await PDFDocument.create();
   const [p] = await out.copyPages(src, [page - 1]);
@@ -285,7 +287,8 @@ export async function distributePayslipBatch(
   const pages: PageMatch[] = b.pages.map((p) => {
     const raw = v.assignments[String(p.page)];
     const employeeId = raw === undefined ? p.employeeId : raw || null;
-    if (employeeId && !people.has(employeeId)) throw new PayslipBatchError(`Page ${p.page} : salarié introuvable.`);
+    if (employeeId && !people.has(employeeId))
+      throw new PayslipBatchError(`Page ${p.page} : salarié introuvable.`, { code: "introuvable" });
     return { ...p, employeeId, reason: p.reason as PageMatch["reason"] };
   });
   const groups = groupPages(pages);

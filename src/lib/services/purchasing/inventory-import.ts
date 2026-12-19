@@ -17,8 +17,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
+import { DomainError } from "@/lib/errors";
 
-export class InventoryImportError extends Error {}
+export class InventoryImportError extends DomainError {}
 
 export type ImportStatus =
   "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";

@@ -13,8 +13,9 @@ import { Money, addDays, type Period } from "@/lib/finance";
 import { estimateFees, saleMatchesRule, type FeeRule } from "@/lib/finance/fee-estimates";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class FeeRuleError extends Error {}
+export class FeeRuleError extends DomainError {}
 const F = schema.establishmentFeeRules;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const SALES_CHANNELS = {
@@ -143,12 +144,12 @@ export async function saveFeeRule(ctx: AccessContext, id: string | null, input: 
   await requireEstablishment(ctx, v.establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     if (id) {
-      if (!isUuid(id)) throw new FeeRuleError("Règle introuvable.");
+      if (!isUuid(id)) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
       const [before] = await tx
         .select()
         .from(F)
         .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
-      if (!before) throw new FeeRuleError("Règle introuvable.");
+      if (!before) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
       await requireEstablishment(ctx, before.establishmentId, tx);
       await tx
         .update(F)
@@ -183,12 +184,12 @@ export async function saveFeeRule(ctx: AccessContext, id: string | null, input: 
 
 export async function setFeeRuleArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.create");
-  if (!isUuid(id)) throw new FeeRuleError("Règle introuvable.");
+  if (!isUuid(id)) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(F)
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
-  if (!r) throw new FeeRuleError("Règle introuvable.");
+  if (!r) throw new FeeRuleError("Règle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx

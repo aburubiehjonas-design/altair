@@ -162,7 +162,7 @@ export async function listIncidents(
 
 export async function getIncident(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new IncidentError("Incident introuvable.");
+  if (!isUuid(id)) throw new IncidentError("Incident introuvable.", { code: "introuvable" });
   const i = schema.incidents;
   const [r] = await dbx
     .select(cols())
@@ -170,7 +170,7 @@ export async function getIncident(ctx: AccessContext, id: string, dbx: DB = defa
     .innerJoin(reporter, eq(reporter.id, i.reportedBy))
     .leftJoin(closer, eq(closer.id, i.closedBy))
     .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
-  if (!r) throw new IncidentError("Incident introuvable.");
+  if (!r) throw new IncidentError("Incident introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -200,13 +200,13 @@ export async function closeIncident(ctx: AccessContext, id: string, followUp: st
 
 export async function readIncidentPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new IncidentError("Photo introuvable.");
+  if (!isUuid(id)) throw new IncidentError("Photo introuvable.", { code: "introuvable" });
   const i = schema.incidents;
   const [r] = await dbx
     .select({ establishmentId: i.establishmentId, photo: i.photo, mime: i.photoMime })
     .from(i)
     .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new IncidentError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new IncidentError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }

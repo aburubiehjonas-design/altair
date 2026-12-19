@@ -98,13 +98,13 @@ export async function addToWaitlist(
 }
 
 async function loadEntry(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new ReservationError("Inscription introuvable.");
+  if (!isUuid(id)) throw new ReservationError("Inscription introuvable.", { code: "introuvable" });
   const w = schema.reservationWaitlist;
   const [r] = await dbx
     .select()
     .from(w)
     .where(and(eq(w.id, id), eq(w.organizationId, ctx.organizationId)));
-  if (!r) throw new ReservationError("Inscription introuvable.");
+  if (!r) throw new ReservationError("Inscription introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx as DB);
   return r;
 }

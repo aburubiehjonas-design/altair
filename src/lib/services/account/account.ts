@@ -22,15 +22,16 @@ import {
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
 type Meta = { ip: string | null; userAgent: string | null };
 export const RECOVERY_CODE_COUNT = 10;
 
-export class AccountError extends Error {}
+export class AccountError extends DomainError {}
 
 async function loadUser(userId: string, dbx: DB) {
   const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!u || u.disabledAt) throw new AccountError("Compte introuvable ou désactivé.");
+  if (!u || u.disabledAt) throw new AccountError("Compte introuvable ou désactivé.", { code: "introuvable" });
   return u;
 }
 

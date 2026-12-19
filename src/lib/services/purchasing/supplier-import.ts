@@ -21,8 +21,9 @@ import { LOGO_MAX_BYTES, saveSupplierLogo, sniffImage } from "@/lib/services/pur
 import { fetchSiteLogo, siteDomainFromEmails, type Fetcher } from "@/lib/purchasing/supplier-logo-fetch";
 import { writeAudit } from "@/lib/services/core/audit";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class SupplierImportError extends Error {}
+export class SupplierImportError extends DomainError {}
 
 const key = (s: string) =>
   s

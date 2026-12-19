@@ -38,8 +38,9 @@ import {
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class AutofillError extends Error {}
+export class AutofillError extends DomainError {}
 export type CourseCode = (typeof COURSES)[number]["code"];
 
 /** Catégorie de caisse → type de plat (indicatif, modifiable avant validation). */

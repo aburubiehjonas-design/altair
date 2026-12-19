@@ -140,7 +140,7 @@ export async function recordTrace(
       .where(
         and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)),
       );
-    if (!it) throw new HaccpError("Produit introuvable.");
+    if (!it) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
   }
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -177,7 +177,7 @@ export async function recordTrace(
 
 /** Étiquette de l'organisation, avec contrôle de l'établissement. */
 async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select({
       id: schema.traceLabels.id,
@@ -186,7 +186,7 @@ async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
     })
     .from(schema.traceLabels)
     .where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
-  if (!t) throw new HaccpError("Étiquette introuvable.");
+  if (!t) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -227,13 +227,13 @@ export async function addTracePhotos(ctx: AccessContext, traceId: string, photos
 /** Retirer une photo : elle disparaît de l'écran mais reste en base avec qui l'a retirée et quand (jamais effacée). */
 export async function removeTracePhoto(ctx: AccessContext, photoId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
-  if (!isUuid(photoId)) throw new HaccpError("Photo introuvable.");
+  if (!isUuid(photoId)) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const P = schema.traceLabelPhotos;
   const [p] = await dbx
     .select({ id: P.id, traceLabelId: P.traceLabelId, removedAt: P.removedAt })
     .from(P)
     .where(and(eq(P.id, photoId), eq(P.organizationId, ctx.organizationId)));
-  if (!p) throw new HaccpError("Photo introuvable.");
+  if (!p) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const t = await loadTrace(ctx, p.traceLabelId, dbx);
   if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
   if (p.removedAt) return;
@@ -320,7 +320,7 @@ export async function listTraces(
 /** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */
 export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(id)) throw new HaccpError("Photo introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const P = schema.traceLabelPhotos;
   const cols = { traceLabelId: P.traceLabelId, data: P.data, mime: P.mime };
   let [r] = await dbx
@@ -334,7 +334,7 @@ export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = d
       .where(and(eq(P.traceLabelId, id), eq(P.organizationId, ctx.organizationId), isNull(P.removedAt)))
       .orderBy(asc(P.createdAt), asc(P.id))
       .limit(1);
-  if (!r) throw new HaccpError("Photo introuvable.");
+  if (!r) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   await loadTrace(ctx, r.traceLabelId, dbx);
   return { data: r.data, mime: r.mime };
 }
@@ -343,7 +343,7 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({
       id: schema.traceLabels.id,
@@ -352,7 +352,7 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
     })
     .from(schema.traceLabels)
     .where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
-  if (!r) throw new HaccpError("Enregistrement introuvable.");
+  if (!r) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
   await dbx.transaction(async (tx) => {
@@ -386,13 +386,13 @@ export async function completeTrace(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
-  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const T = schema.traceLabels;
   const [old] = await dbx
     .select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, cancelledAt: T.cancelledAt })
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!old) throw new HaccpError("Étiquette introuvable.");
+  if (!old) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, old.establishmentId, dbx);
   if (old.cancelledAt) throw new HaccpError("Cette étiquette est annulée ou déjà complétée.");
   if (old.productLabel !== UNIDENTIFIED_TRACE_LABEL)
@@ -520,7 +520,7 @@ export async function finishProductTemperature(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
-  if (!isUuid(input.id)) throw new HaccpError("Contrôle introuvable.");
+  if (!isUuid(input.id)) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.productTemperatures)
@@ -530,7 +530,7 @@ export async function finishProductTemperature(
         eq(schema.productTemperatures.organizationId, ctx.organizationId),
       ),
     );
-  if (!r) throw new HaccpError("Contrôle introuvable.");
+  if (!r) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
@@ -605,14 +605,14 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.productTemperatures)
     .where(
       and(eq(schema.productTemperatures.id, id), eq(schema.productTemperatures.organizationId, ctx.organizationId)),
     );
-  if (!r) throw new HaccpError("Contrôle introuvable.");
+  if (!r) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Ce contrôle est déjà annulé.");
   await dbx.transaction(async (tx) => {

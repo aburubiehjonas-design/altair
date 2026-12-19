@@ -270,7 +270,10 @@ export async function prepareOrderFromPlan(
 ) {
   assertPermission(ctx, "purchases.manage");
   const p = (await orderPlan(ctx, establishmentId, now, dbx)).suppliers.find((x) => x.supplier.id === supplierId);
-  if (!p) throw new OrderError("Fournisseur introuvable ou sans produit habituel dans cet établissement.");
+  if (!p)
+    throw new OrderError("Fournisseur introuvable ou sans produit habituel dans cet établissement.", {
+      code: "introuvable",
+    });
   if (p.draftId) return { id: p.draftId, lines: null };
   const lines = p.lines
     .filter((l) => l.need.packs)

@@ -13,8 +13,9 @@ import { schoolZoneOf, type CalendarEvent, type SchoolZone } from "@/lib/forecas
 import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class ForecastEventError extends Error {}
+export class ForecastEventError extends DomainError {}
 const E = schema.forecastEvents;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -76,12 +77,12 @@ export const eventSchema = z
 export type EventInput = z.input<typeof eventSchema>;
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ForecastEventError("Événement introuvable.");
+  if (!isUuid(id)) throw new ForecastEventError("Événement introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(E)
     .where(and(eq(E.id, id), eq(E.organizationId, ctx.organizationId)));
-  if (!r) throw new ForecastEventError("Événement introuvable.");
+  if (!r) throw new ForecastEventError("Événement introuvable.", { code: "introuvable" });
   if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
   else if (ctx.establishmentIds !== null)
     throw new ForecastEventError(

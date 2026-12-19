@@ -30,8 +30,9 @@ import {
 } from "@/lib/admin/registers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class RegisterError extends Error {}
+export class RegisterError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide (AAAA-MM-JJ)");
 const optText = (max: number) =>
@@ -115,14 +116,14 @@ export async function addRegisterEntry(
           eq(schema.employees.establishmentId, d.establishmentId),
         ),
       );
-    if (!e) throw new RegisterError("Salarié introuvable dans cet établissement.");
+    if (!e) throw new RegisterError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
   }
   if (d.supplierId) {
     const [s] = await dbx
       .select({ id: schema.suppliers.id })
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.id, d.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-    if (!s) throw new RegisterError("Fournisseur introuvable.");
+    if (!s) throw new RegisterError("Fournisseur introuvable.", { code: "introuvable" });
   }
   if (d.documentId) await ownDocument(ctx, d.documentId, d.establishmentId, dbx);
   const nextDueOn = d.nextDueOn ?? proposedNextDue(d.kind, d.topic, d.performedOn);
@@ -176,13 +177,13 @@ async function ownDocument(ctx: AccessContext, documentId: string, establishment
         eq(schema.businessDocuments.establishmentId, establishmentId),
       ),
     );
-  if (!doc) throw new RegisterError("Document introuvable dans cet établissement.");
+  if (!doc) throw new RegisterError("Document introuvable dans cet établissement.", { code: "introuvable" });
 }
 
 /** Annule une ligne (jamais supprimée) avec un motif. */
 export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
-  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
   const why = reason.trim();
   if (why.length < 3) throw new RegisterError("Indiquez le motif de l'annulation.");
   const r = schema.registerEntries;
@@ -190,7 +191,7 @@ export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason
     .select()
     .from(r)
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
-  if (!row) throw new RegisterError("Ligne introuvable.");
+  if (!row) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new RegisterError("Cette ligne est déjà annulée.");
   await dbx.transaction(async (tx) => {

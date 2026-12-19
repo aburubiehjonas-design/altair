@@ -15,8 +15,9 @@ import { createOrder, orderCatalog, saveOrderDraft, otherOrderableItems } from "
 import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class OrderTemplateError extends Error {}
+export class OrderTemplateError extends DomainError {}
 
 const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
 const qty = z
@@ -89,11 +90,11 @@ export async function saveOrderTemplate(
         isNull(schema.suppliers.archivedAt),
       ),
     );
-  if (!sup) throw new OrderTemplateError("Fournisseur introuvable.");
+  if (!sup) throw new OrderTemplateError("Fournisseur introuvable.", { code: "introuvable" });
   const lines = await checkedLines(ctx, data.lines, dbx);
   const weekdays = normalizeDays(data.weekdays);
   const before = id ? await loadTemplate(ctx, id, dbx) : null;
-  if (id && !before) throw new OrderTemplateError("Commande récurrente introuvable.");
+  if (id && !before) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     let tid = id;
     if (before) {
@@ -148,7 +149,7 @@ export async function saveOrderTemplate(
 export async function setOrderTemplateActive(ctx: AccessContext, id: string, active: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const t = await loadTemplate(ctx, id, dbx);
-  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.");
+  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.orderTemplates)
@@ -212,7 +213,7 @@ export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultD
 export async function prepareFromTemplate(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const t = await getOrderTemplate(ctx, id, dbx);
-  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.");
+  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.", { code: "introuvable" });
   const [sup] = await dbx
     .select()
     .from(schema.suppliers)

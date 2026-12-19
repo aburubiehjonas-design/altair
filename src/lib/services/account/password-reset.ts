@@ -29,8 +29,9 @@ import {
 } from "@/lib/services/core/auth";
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
+import { DomainError } from "@/lib/errors";
 
-export class ResetError extends Error {}
+export class ResetError extends DomainError {}
 export const RESET_EMAIL_MINUTES = 60;
 export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;

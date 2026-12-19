@@ -231,6 +231,18 @@ describe("architecture", () => {
     expect(silent).toEqual([]);
   });
 
+  it("les erreurs des services héritent de DomainError ; les refus ne se trient plus par texte (ARC-10)", () => {
+    // GoogleAccountError garde son propre champ `code` (révocation, droits) : c'est une erreur de connexion externe.
+    const plain = walk(SERVICES).flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/class (\w+Error) extends Error\b/g)]
+        .map((m) => m[1])
+        .filter((name) => name !== "GoogleAccountError")
+        .map((name) => `${f}: ${name}`),
+    );
+    expect(plain).toEqual([]);
+    expect(readFileSync("src/lib/actions/quiet.ts", "utf8")).not.toMatch(/\/introuvable\//);
+  });
+
   it("chaque exception ESLint écrit sa raison après « -- »", () => {
     const code = [...walk("src"), ...walk("tests"), ...walk("scripts")];
     const bare = code

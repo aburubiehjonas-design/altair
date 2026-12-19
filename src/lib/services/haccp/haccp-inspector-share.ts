@@ -155,7 +155,7 @@ export async function revokeHaccpShare(
 ) {
   assertPermission(ctx, "haccp.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^[0-9a-f-]{36}$/i.test(shareId)) throw new HaccpError("Accès introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(shareId)) throw new HaccpError("Accès introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(S)
@@ -170,7 +170,7 @@ export async function revokeHaccpShare(
         ),
       )
       .returning({ id: S.id });
-    if (!row) throw new HaccpError("Accès introuvable ou déjà coupé.");
+    if (!row) throw new HaccpError("Accès introuvable ou déjà coupé.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

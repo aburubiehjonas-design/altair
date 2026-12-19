@@ -15,6 +15,7 @@ import { Money, addDays } from "@/lib/finance";
 import { invoiceBoard } from "@/lib/services/finance/invoice-board";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
 export type DueBucket = "retard" | "semaine" | "plus_tard" | "sans_echeance";
 export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
@@ -224,7 +225,7 @@ export function payableTotals(list: readonly Payable[]) {
   };
 }
 
-export class PayableError extends Error {}
+export class PayableError extends DomainError {}
 
 /** Bon à payer / Ne pas payer (motif court), ou retour à la proposition automatique (`null`). Droit « bank.manage ». */
 export async function setPayDecision(
@@ -245,7 +246,7 @@ export async function setPayDecision(
     })
     .from(R)
     .where(and(eq(R.id, recordId), eq(R.organizationId, ctx.organizationId), eq(R.kind, "supplier_invoice")));
-  if (!r) throw new PayableError("Facture introuvable.");
+  if (!r) throw new PayableError("Facture introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   const motif = decision === "hold" ? (reason ?? "").trim().slice(0, 200) || null : null;
   await dbx.transaction(async (tx) => {

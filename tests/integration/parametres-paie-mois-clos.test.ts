@@ -37,9 +37,7 @@ const versionOf = async (from: string) =>
     await db
       .select()
       .from(schema.payrollParameters)
-      .where(
-        and(eq(schema.payrollParameters.establishmentId, est), eq(schema.payrollParameters.effectiveFrom, from)),
-      )
+      .where(and(eq(schema.payrollParameters.establishmentId, est), eq(schema.payrollParameters.effectiveFrom, from)))
   )[0];
 
 describe("paramètres de masse salariale et mois clôturés (ARC-32)", () => {
@@ -70,7 +68,11 @@ describe("paramètres de masse salariale et mois clôturés (ARC-32)", () => {
 
   it("accepte une version après le mois clôturé, puis sa modification et sa suppression", async () => {
     await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-11-01", employerChargePct: "45" });
-    await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-11-01", employerChargePct: "45.5" });
+    await savePayrollParameters(A.ctx, {
+      establishmentId: est,
+      effectiveFrom: "2026-11-01",
+      employerChargePct: "45.5",
+    });
     const v = (await versionOf("2026-11-01"))!;
     expect(v.employerChargePct).toMatch(/^45\.5/);
     await deletePayrollParameterVersion(A.ctx, { id: v.id, reason: "essai" });

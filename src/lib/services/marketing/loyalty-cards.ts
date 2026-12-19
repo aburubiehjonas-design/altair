@@ -254,7 +254,7 @@ export async function createCardForCustomer(
     .select()
     .from(schema.customers)
     .where(and(eq(schema.customers.id, input.customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-  if (!cu || cu.anonymizedAt) throw new LoyaltyError("Client introuvable.");
+  if (!cu || cu.anonymizedAt) throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
   const lp = schema.loyaltyPrograms;
   const [p] = await dbx
     .select({ id: lp.id })

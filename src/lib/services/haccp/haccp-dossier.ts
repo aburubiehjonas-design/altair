@@ -81,7 +81,7 @@ export async function haccpDossier(
     .where(
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
     );
-  if (!est) throw new HaccpError("Établissement introuvable.");
+  if (!est) throw new HaccpError("Établissement introuvable.", { code: "introuvable" });
   const ids = [establishmentId];
   // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
   const limit = maxRows + 1;

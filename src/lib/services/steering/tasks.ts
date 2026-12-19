@@ -88,12 +88,12 @@ export const taskSchema = z
 export type TaskInput = z.input<typeof taskSchema>;
 
 async function loadTask(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new TaskError("Tâche introuvable.");
+  if (!isUuid(id)) throw new TaskError("Tâche introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.taskDefinitions)
     .where(and(eq(schema.taskDefinitions.id, id), eq(schema.taskDefinitions.organizationId, ctx.organizationId)));
-  if (!t) throw new TaskError("Tâche introuvable.");
+  if (!t) throw new TaskError("Tâche introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -126,7 +126,7 @@ export async function saveTask(
       .where(
         and(eq(schema.memberships.userId, d.assigneeUserId), eq(schema.memberships.organizationId, ctx.organizationId)),
       );
-    if (!m) throw new TaskError("Personne introuvable.");
+    if (!m) throw new TaskError("Personne introuvable.", { code: "introuvable" });
   }
   const values = {
     title: d.title,
@@ -331,12 +331,12 @@ export async function cancelCompletion(ctx: AccessContext, id: string, reason: s
   assertPermission(ctx, "tasks.manage");
   const why = reason.trim();
   if (why.length < 3) throw new TaskError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new TaskError("Enregistrement introuvable.");
+  if (!isUuid(id)) throw new TaskError("Enregistrement introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.taskCompletions)
     .where(and(eq(schema.taskCompletions.id, id), eq(schema.taskCompletions.organizationId, ctx.organizationId)));
-  if (!c) throw new TaskError("Enregistrement introuvable.");
+  if (!c) throw new TaskError("Enregistrement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, c.establishmentId, dbx);
   if (c.cancelledAt) throw new TaskError("Déjà annulé.");
   await dbx.transaction(async (tx) => {
@@ -437,13 +437,13 @@ export async function taskStats(
 
 export async function readTaskPhoto(ctx: AccessContext, completionId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "tasks.view");
-  if (!isUuid(completionId)) throw new TaskError("Photo introuvable.");
+  if (!isUuid(completionId)) throw new TaskError("Photo introuvable.", { code: "introuvable" });
   const c = schema.taskCompletions;
   const [r] = await dbx
     .select({ establishmentId: c.establishmentId, photo: c.photo, mime: c.photoMime })
     .from(c)
     .where(and(eq(c.id, completionId), eq(c.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new TaskError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new TaskError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }

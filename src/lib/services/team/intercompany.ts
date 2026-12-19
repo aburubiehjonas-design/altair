@@ -22,8 +22,9 @@ import {
   type FlowKind,
 } from "@/lib/group/intercompany";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class IntercompanyError extends Error {}
+export class IntercompanyError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const amount = (label: string) =>
   z
@@ -81,7 +82,8 @@ async function checkPair(ctx: AccessContext, a: string, b: string, dbx: DB) {
     .select({ id: schema.companies.id })
     .from(schema.companies)
     .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, [a, b])));
-  if (found.length !== 2) throw new IntercompanyError("Sociétés introuvables dans cette organisation.");
+  if (found.length !== 2)
+    throw new IntercompanyError("Sociétés introuvables dans cette organisation.", { code: "introuvable" });
 }
 
 export async function addFlow(ctx: AccessContext, input: z.input<typeof flowSchema>, dbx: DB = defaultDb) {
@@ -109,7 +111,7 @@ export async function cancelFlow(ctx: AccessContext, id: string, reason: string,
   assertGroup(ctx, "bank.manage");
   const why = reason.trim();
   if (why.length < 2) throw new IntercompanyError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new IntercompanyError("Flux introuvable.");
+  if (!isUuid(id)) throw new IntercompanyError("Flux introuvable.", { code: "introuvable" });
   const f = schema.intercompanyFlows;
   await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -117,7 +119,7 @@ export async function cancelFlow(ctx: AccessContext, id: string, reason: string,
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: why.slice(0, 300) })
       .where(and(eq(f.id, id), eq(f.organizationId, ctx.organizationId), isNull(f.cancelledAt)))
       .returning();
-    if (!row) throw new IntercompanyError("Flux introuvable ou déjà annulé.");
+    if (!row) throw new IntercompanyError("Flux introuvable ou déjà annulé.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

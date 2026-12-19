@@ -69,9 +69,9 @@ function parse<T>(s: z.ZodType<T>, v: unknown): T {
 }
 
 async function loadGroup(dbx: DB, groupId: string) {
-  if (!isUuid(groupId)) throw new PlatformActionError("Groupe introuvable.");
+  if (!isUuid(groupId)) throw new PlatformActionError("Groupe introuvable.", { code: "introuvable" });
   const [g] = await dbx.select().from(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, groupId));
-  if (!g) throw new PlatformActionError("Groupe introuvable.");
+  if (!g) throw new PlatformActionError("Groupe introuvable.", { code: "introuvable" });
   return g;
 }
 
@@ -476,7 +476,7 @@ async function setGroupEstablishmentsUnscoped(
           )
       ).map((r) => r.id)
     : [];
-  if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.");
+  if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const t = tx;
     const before = (
@@ -617,7 +617,7 @@ async function removeGroupManagerUnscoped(
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   const g = await loadGroup(dbx, groupId);
-  if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.");
+  if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const del = await tx
       .delete(schema.establishmentGroupManagers)
@@ -625,7 +625,7 @@ async function removeGroupManagerUnscoped(
         and(eq(schema.establishmentGroupManagers.groupId, g.id), eq(schema.establishmentGroupManagers.userId, userId)),
       )
       .returning();
-    if (!del.length) throw new PlatformActionError("Gérant introuvable.");
+    if (!del.length) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
     await syncManager(tx, adminUserId, userId, meta);
     await writeAudit(tx, {
       organizationId: null,
@@ -689,7 +689,7 @@ async function setEstablishmentInGroupUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  if (!isUuid(establishmentId)) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   const g = await loadGroup(dbx, groupId);
   const current = (
     await dbx

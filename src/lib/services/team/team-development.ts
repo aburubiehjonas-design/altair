@@ -37,8 +37,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { createEmployee, listEmployees } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { DomainError } from "@/lib/errors";
 
-export class TalentError extends Error {}
+export class TalentError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Conn = DB | Tx;
 
@@ -87,12 +88,12 @@ const audit = (
 
 /** Salarié de l'organisation, dans le périmètre de l'appelant. */
 async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: Conn) {
-  if (!isUuid(employeeId)) throw new TalentError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new TalentError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new TalentError("Salarié introuvable.");
+  if (!e) throw new TalentError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx as DB);
   return e;
 }
@@ -127,12 +128,12 @@ export async function createOpening(ctx: AccessContext, input: z.input<typeof op
 }
 
 async function loadOpening(ctx: AccessContext, id: string, dbx: Conn) {
-  if (!isUuid(id)) throw new TalentError("Poste introuvable.");
+  if (!isUuid(id)) throw new TalentError("Poste introuvable.", { code: "introuvable" });
   const [o] = await dbx
     .select()
     .from(schema.jobOpenings)
     .where(and(eq(schema.jobOpenings.id, id), eq(schema.jobOpenings.organizationId, ctx.organizationId)));
-  if (!o) throw new TalentError("Poste introuvable.");
+  if (!o) throw new TalentError("Poste introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, o.establishmentId, dbx as DB);
   return o;
 }
@@ -236,12 +237,12 @@ export async function addCandidate(ctx: AccessContext, input: z.input<typeof can
 }
 
 async function loadCandidate(ctx: AccessContext, id: string, dbx: Conn) {
-  if (!isUuid(id)) throw new TalentError("Candidat introuvable.");
+  if (!isUuid(id)) throw new TalentError("Candidat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.candidates)
     .where(and(eq(schema.candidates.id, id), eq(schema.candidates.organizationId, ctx.organizationId)));
-  if (!c) throw new TalentError("Candidat introuvable.");
+  if (!c) throw new TalentError("Candidat introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, c.establishmentId, dbx as DB);
   return c;
 }
@@ -571,7 +572,7 @@ export async function addOnboardingStep(ctx: AccessContext, input: z.input<typeo
 
 export async function archiveOnboardingStep(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new TalentError("Étape introuvable.");
+  if (!isUuid(id)) throw new TalentError("Étape introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.onboardingSteps)
@@ -584,7 +585,7 @@ export async function archiveOnboardingStep(ctx: AccessContext, id: string, dbx:
         ),
       )
       .returning();
-    if (!row) throw new TalentError("Étape introuvable.");
+    if (!row) throw new TalentError("Étape introuvable.", { code: "introuvable" });
     await audit(tx, ctx, "onboarding_step.archive", "onboarding_step", id, { label: row.label });
   });
 }
@@ -627,13 +628,13 @@ export async function startOnboarding(ctx: AccessContext, employeeId: string, st
 
 export async function setOnboardingItemDone(ctx: AccessContext, itemId: string, done: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(itemId)) throw new TalentError("Étape introuvable.");
+  if (!isUuid(itemId)) throw new TalentError("Étape introuvable.", { code: "introuvable" });
   const i = schema.onboardingItems;
   const [it] = await dbx
     .select()
     .from(i)
     .where(and(eq(i.id, itemId), eq(i.organizationId, ctx.organizationId)));
-  if (!it) throw new TalentError("Étape introuvable.");
+  if (!it) throw new TalentError("Étape introuvable.", { code: "introuvable" });
   await loadEmployee(ctx, it.employeeId, dbx);
   await dbx.transaction(async (tx) => {
     await tx
@@ -910,12 +911,12 @@ export async function addTraining(
 }
 
 async function loadTraining(ctx: AccessContext, id: string, dbx: Conn) {
-  if (!isUuid(id)) throw new TalentError("Formation introuvable.");
+  if (!isUuid(id)) throw new TalentError("Formation introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.employeeTrainings)
     .where(and(eq(schema.employeeTrainings.id, id), eq(schema.employeeTrainings.organizationId, ctx.organizationId)));
-  if (!t) throw new TalentError("Formation introuvable.");
+  if (!t) throw new TalentError("Formation introuvable.", { code: "introuvable" });
   await loadEmployee(ctx, t.employeeId, dbx);
   return t;
 }
@@ -1088,12 +1089,12 @@ export async function recordReview(
   const d = reviewReportSchema.parse(input);
   const r = schema.employeeReviews;
   if ("reviewId" in target) {
-    if (!isUuid(target.reviewId)) throw new TalentError("Entretien introuvable.");
+    if (!isUuid(target.reviewId)) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
     const [row] = await dbx
       .select()
       .from(r)
       .where(and(eq(r.id, target.reviewId), eq(r.organizationId, ctx.organizationId)));
-    if (!row) throw new TalentError("Entretien introuvable.");
+    if (!row) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
     await loadEmployee(ctx, row.employeeId, dbx);
     if (row.status === "annule") throw new TalentError("Cet entretien a été annulé.");
     if (row.employeeSignedAt) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
@@ -1137,13 +1138,13 @@ export async function recordReview(
 
 export async function cancelReview(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new TalentError("Entretien introuvable.");
+  if (!isUuid(id)) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   const r = schema.employeeReviews;
   const [row] = await dbx
     .select()
     .from(r)
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
-  if (!row) throw new TalentError("Entretien introuvable.");
+  if (!row) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   await loadEmployee(ctx, row.employeeId, dbx);
   if (row.status !== "prevu") throw new TalentError("Seul un entretien prévu s'annule.");
   await dbx.transaction(async (tx) => {
@@ -1195,7 +1196,7 @@ export async function reviewerCandidates(ctx: AccessContext, dbx: DB = defaultDb
 export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pdf: Uint8Array, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const rv = await getReview(ctx, id, dbx);
-  if (!rv) throw new TalentError("Entretien introuvable.");
+  if (!rv) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   if (rv.status !== "realise") throw new TalentError("Le compte rendu se remet une fois l'entretien réalisé.");
   if (rv.fileId) return rv.fileId;
   const fileId = await uploadEmployeeFile(
@@ -1245,13 +1246,13 @@ export const reviewSheetSchema = z.object({
 export type ReviewSheetInput = z.input<typeof reviewSheetSchema>;
 
 async function loadReviewRow(ctx: AccessContext, id: string, dbx: Conn) {
-  if (!isUuid(id)) throw new TalentError("Entretien introuvable.");
+  if (!isUuid(id)) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   const r = schema.employeeReviews;
   const [row] = await dbx
     .select()
     .from(r)
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
-  if (!row) throw new TalentError("Entretien introuvable.");
+  if (!row) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
   if (row.status === "annule") throw new TalentError("Cet entretien a été annulé.");
   if (row.employeeSignedAt) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
@@ -1469,7 +1470,7 @@ export async function addSkill(ctx: AccessContext, input: z.input<typeof skillSc
 
 export async function archiveSkill(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new TalentError("Compétence introuvable.");
+  if (!isUuid(id)) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.skills)
@@ -1482,7 +1483,7 @@ export async function archiveSkill(ctx: AccessContext, id: string, dbx: DB = def
         ),
       )
       .returning();
-    if (!row) throw new TalentError("Compétence introuvable.");
+    if (!row) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
     await audit(tx, ctx, "skill.archive", "skill", id, { name: row.name });
   });
 }
@@ -1498,7 +1499,7 @@ export async function setSkillLevel(
 ) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
-  if (!isUuid(skillId)) throw new TalentError("Compétence introuvable.");
+  if (!isUuid(skillId)) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
   const [sk] = await dbx
     .select()
     .from(schema.skills)
@@ -1509,7 +1510,7 @@ export async function setSkillLevel(
         isNull(schema.skills.archivedAt),
       ),
     );
-  if (!sk) throw new TalentError("Compétence introuvable.");
+  if (!sk) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
   if (level !== null && !(Number.isInteger(level) && level >= 0 && level <= 4))
     throw new TalentError("Niveau de 0 à 4.");
   const es = schema.employeeSkills;

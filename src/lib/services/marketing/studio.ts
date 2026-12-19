@@ -27,8 +27,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addMediaUnchecked, markMediaUsedUnchecked, recipePhotos } from "@/lib/services/marketing/media";
+import { DomainError } from "@/lib/errors";
 
-export class StudioError extends Error {}
+export class StudioError extends DomainError {}
 const B = schema.studioBrands;
 const V = schema.studioVisuals;
 export const MAX_STUDIO_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -172,13 +173,13 @@ export async function saveBrand(
 
 export async function readStudioLogo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
-  if (!isUuid(establishmentId)) throw new StudioError("Logo introuvable.");
+  if (!isUuid(establishmentId)) throw new StudioError("Logo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, establishmentId, dbx);
   const [b] = await dbx
     .select({ logo: B.logo, mime: B.logoMime })
     .from(B)
     .where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, ctx.organizationId)));
-  if (!b?.logo || !b.mime) throw new StudioError("Logo introuvable.");
+  if (!b?.logo || !b.mime) throw new StudioError("Logo introuvable.", { code: "introuvable" });
   return { data: b.logo, mime: b.mime };
 }
 
@@ -212,12 +213,12 @@ export async function listVisuals(ctx: AccessContext, establishmentIds: string[]
 
 export async function getVisual(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
-  if (!isUuid(id)) throw new StudioError("Visuel introuvable.");
+  if (!isUuid(id)) throw new StudioError("Visuel introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select(visualCols)
     .from(V)
     .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
-  if (!r) throw new StudioError("Visuel introuvable.");
+  if (!r) throw new StudioError("Visuel introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -380,7 +381,7 @@ export async function readStudioPhoto(ctx: AccessContext, id: string, dbx: DB = 
     .select({ data: V.photo, mime: V.photoMime })
     .from(V)
     .where(and(eq(V.id, v.id), eq(V.organizationId, ctx.organizationId)));
-  if (!p?.data || !p.mime) throw new StudioError("Photo introuvable.");
+  if (!p?.data || !p.mime) throw new StudioError("Photo introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 

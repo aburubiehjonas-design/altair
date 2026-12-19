@@ -29,8 +29,9 @@ import { orgFamily, purchasedQuantitiesUnchecked } from "@/lib/services/purchasi
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { DomainError } from "@/lib/errors";
 
-export class SupplierOfferError extends Error {}
+export class SupplierOfferError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const dec = (label: string, scale: number) =>
@@ -442,12 +443,12 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
     .select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!item) throw new SupplierOfferError("Produit introuvable.");
+  if (!item) throw new SupplierOfferError("Produit introuvable.", { code: "introuvable" });
   const [sup] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!sup) throw new SupplierOfferError("Fournisseur introuvable.");
+  if (!sup) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   const content = offerContent(data, item.unit);
   const values = {
     itemId: data.itemId,
@@ -474,7 +475,7 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
               isNull(schema.supplierOffers.archivedAt),
             ),
           );
-        if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.");
+        if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.", { code: "introuvable" });
         const [row] = await tx
           .update(schema.supplierOffers)
           .set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() })
@@ -548,7 +549,7 @@ async function releaseDefaultSupplier(
 /** Masque ou réaffiche une offre (v0.222) : masquée, elle reste dans la mercuriale mais n'est plus proposée dans Commandes. */
 export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.");
+  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const O = schema.supplierOffers;
     const r = await tx
@@ -556,7 +557,7 @@ export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boo
       .set({ hiddenAt: hidden ? new Date() : null, updatedBy: ctx.userId, updatedAt: new Date() })
       .where(and(eq(O.id, id), eq(O.organizationId, ctx.organizationId), isNull(O.archivedAt)))
       .returning({ id: O.id, itemId: O.itemId, supplierId: O.supplierId });
-    if (!r.length) throw new SupplierOfferError("Offre introuvable ou supprimée.");
+    if (!r.length) throw new SupplierOfferError("Offre introuvable ou supprimée.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -570,7 +571,7 @@ export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boo
 
 export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.");
+  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const r = await tx
       .update(schema.supplierOffers)
@@ -587,7 +588,7 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
         itemId: schema.supplierOffers.itemId,
         supplierId: schema.supplierOffers.supplierId,
       });
-    if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
+    if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.", { code: "introuvable" });
     const released = await releaseDefaultSupplier(tx, ctx, r[0]!.supplierId, [r[0]!.itemId]);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -653,7 +654,8 @@ export async function bulkOffers(
         .set({ archivedAt: now, updatedBy: ctx.userId, updatedAt: now })
         .where(mine)
         .returning({ id: O.id, itemId: O.itemId, supplierId: O.supplierId });
-      if (!r.length) throw new SupplierOfferError("Références introuvables ou déjà supprimées.");
+      if (!r.length)
+        throw new SupplierOfferError("Références introuvables ou déjà supprimées.", { code: "introuvable" });
       const bySupplier = new Map<string, Set<string>>();
       for (const x of r) {
         const set = bySupplier.get(x.supplierId) ?? new Set<string>();
@@ -677,7 +679,8 @@ export async function bulkOffers(
               .where(mine)
           )[0]!.n
         : 0;
-      if (!itemIds.length) throw new SupplierOfferError("Références introuvables ou supprimées.");
+      if (!itemIds.length)
+        throw new SupplierOfferError("Références introuvables ou supprimées.", { code: "introuvable" });
       const where = and(eq(I.organizationId, ctx.organizationId), inArray(I.id, itemIds));
       const r =
         op.kind === "family"
@@ -720,7 +723,7 @@ export async function replaceSupplierOffers(
   dbx: DB = defaultDb,
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.");
+  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers;
     const r = await tx
@@ -764,7 +767,7 @@ export async function archiveSupplierOffers(
   dbx: DB = defaultDb,
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.");
+  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const r = await tx
       .update(schema.supplierOffers)

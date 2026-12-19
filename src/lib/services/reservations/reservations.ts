@@ -41,8 +41,9 @@ import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live
 import { writeAudit } from "@/lib/services/core/audit";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class ReservationError extends Error {}
+export class ReservationError extends DomainError {}
 /** Morceau de téléphone recherché : « 06 12 » → « 612 » (les numéros français sont enregistrés en +33…). */
 function phoneFragment(term: string): string | null {
   if (!/^[\d\s.+()-]+$/.test(term)) return null;
@@ -119,14 +120,15 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      if (!isUuid(id)) throw new ReservationError("Service introuvable.");
+      if (!isUuid(id)) throw new ReservationError("Service introuvable.", { code: "introuvable" });
       const [before] = await tx
         .select()
         .from(schema.reservationServices)
         .where(
           and(eq(schema.reservationServices.id, id), eq(schema.reservationServices.organizationId, ctx.organizationId)),
         );
-      if (!before || before.establishmentId !== d.establishmentId) throw new ReservationError("Service introuvable.");
+      if (!before || before.establishmentId !== d.establishmentId)
+        throw new ReservationError("Service introuvable.", { code: "introuvable" });
       const [row] = await tx
         .update(schema.reservationServices)
         .set(values)
@@ -236,7 +238,7 @@ export async function addException(ctx: AccessContext, input: z.input<typeof exc
       .select({ e: schema.reservationServices.establishmentId })
       .from(schema.reservationServices)
       .where(eq(schema.reservationServices.id, d.serviceId));
-    if (s?.e !== d.establishmentId) throw new ReservationError("Service introuvable.");
+    if (s?.e !== d.establishmentId) throw new ReservationError("Service introuvable.", { code: "introuvable" });
   }
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -266,14 +268,14 @@ export async function addException(ctx: AccessContext, input: z.input<typeof exc
 
 export async function removeException(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.settings");
-  if (!isUuid(id)) throw new ReservationError("Exception introuvable.");
+  if (!isUuid(id)) throw new ReservationError("Exception introuvable.", { code: "introuvable" });
   const [x] = await dbx
     .select()
     .from(schema.reservationExceptions)
     .where(
       and(eq(schema.reservationExceptions.id, id), eq(schema.reservationExceptions.organizationId, ctx.organizationId)),
     );
-  if (!x) throw new ReservationError("Exception introuvable.");
+  if (!x) throw new ReservationError("Exception introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, x.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.id, id));
@@ -796,7 +798,8 @@ async function attachTables(
         isNull(schema.floorRooms.archivedAt),
       ),
     );
-  if (rows.length !== ids.length) throw new ReservationError("Table introuvable dans le plan de salle.");
+  if (rows.length !== ids.length)
+    throw new ReservationError("Table introuvable dans le plan de salle.", { code: "introuvable" });
   // Message clair si une table est déjà prise (la contrainte d'exclusion reste la garantie finale).
   const busy = await tx
     .select({ label: t.label, name: schema.reservations.name, time: schema.reservations.time })
@@ -931,12 +934,12 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
 }
 
 async function loadReservation(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new ReservationError("Réservation introuvable.");
+  if (!isUuid(id)) throw new ReservationError("Réservation introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.reservations)
     .where(and(eq(schema.reservations.id, id), eq(schema.reservations.organizationId, ctx.organizationId)));
-  if (!r) throw new ReservationError("Réservation introuvable.");
+  if (!r) throw new ReservationError("Réservation introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx as DB);
   return r;
 }
@@ -1714,7 +1717,7 @@ export async function saveSelfCancelSettings(
         where: eq(t.organizationId, ctx.organizationId),
       })
       .returning();
-    if (!row) throw new ReservationError("Établissement introuvable.");
+    if (!row) throw new ReservationError("Établissement introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1751,7 +1754,7 @@ export async function saveReminderSettings(
         where: eq(t.organizationId, ctx.organizationId),
       })
       .returning();
-    if (!row) throw new ReservationError("Établissement introuvable.");
+    if (!row) throw new ReservationError("Établissement introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -25,8 +25,9 @@ import { parseStatement } from "@/lib/bank/statement";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class BankError extends Error {}
+export class BankError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 /** Montant saisi : « 1 234,56 », « -850 » ; renvoie une chaîne décimale. */
@@ -70,12 +71,12 @@ export const accountSchema = z.object({
 });
 
 async function loadAccount(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new BankError("Compte introuvable.");
+  if (!isUuid(id)) throw new BankError("Compte introuvable.", { code: "introuvable" });
   const [a] = await dbx
     .select()
     .from(schema.bankAccounts)
     .where(and(eq(schema.bankAccounts.id, id), eq(schema.bankAccounts.organizationId, ctx.organizationId)));
-  if (!a) throw new BankError("Compte introuvable.");
+  if (!a) throw new BankError("Compte introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.establishmentId, dbx);
   return a;
 }
@@ -288,13 +289,13 @@ export async function addRule(
 
 export async function removeRule(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
-  if (!isUuid(id)) throw new BankError("Règle introuvable.");
+  if (!isUuid(id)) throw new BankError("Règle introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [r] = await tx
       .delete(schema.bankRules)
       .where(and(eq(schema.bankRules.id, id), eq(schema.bankRules.organizationId, ctx.organizationId)))
       .returning();
-    if (!r) throw new BankError("Règle introuvable.");
+    if (!r) throw new BankError("Règle introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -552,12 +553,12 @@ export async function listImports(ctx: AccessContext, establishmentId: string, d
 
 export async function deleteImport(ctx: AccessContext, importId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
-  if (!isUuid(importId)) throw new BankError("Relevé introuvable.");
+  if (!isUuid(importId)) throw new BankError("Relevé introuvable.", { code: "introuvable" });
   const [imp] = await dbx
     .select()
     .from(schema.bankImports)
     .where(and(eq(schema.bankImports.id, importId), eq(schema.bankImports.organizationId, ctx.organizationId)));
-  if (!imp) throw new BankError("Relevé introuvable.");
+  if (!imp) throw new BankError("Relevé introuvable.", { code: "introuvable" });
   await loadAccount(ctx, imp.accountId, dbx);
   return dbx.transaction(async (tx) => {
     const r = await dropTransactions(tx, ctx, eq(schema.bankTransactions.importId, importId));
@@ -676,12 +677,12 @@ export async function listTransactions(
 }
 
 async function loadTx(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new BankError("Opération introuvable.");
+  if (!isUuid(id)) throw new BankError("Opération introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.bankTransactions)
     .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, ctx.organizationId)));
-  if (!t) throw new BankError("Opération introuvable.");
+  if (!t) throw new BankError("Opération introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -759,10 +760,10 @@ export async function matchInvoice(ctx: AccessContext, id: string, invoiceId: st
   assertPermission(ctx, "bank.manage");
   const t = await loadTx(ctx, id, dbx);
   if (t.purchaseInvoiceId) throw new BankError("Opération déjà rapprochée.");
-  if (!isUuid(invoiceId)) throw new BankError("Facture introuvable.");
+  if (!isUuid(invoiceId)) throw new BankError("Facture introuvable.", { code: "introuvable" });
   const cands = await openInvoices(dbx, ctx, t.establishmentId);
   const inv = cands.find((c) => c.id === invoiceId);
-  if (!inv) throw new BankError("Facture introuvable, annulée ou déjà payée.");
+  if (!inv) throw new BankError("Facture introuvable, annulée ou déjà payée.", { code: "introuvable" });
   if (!matchScore(t, inv)) throw new BankError("Le montant de l'opération ne correspond pas au TTC de la facture.");
   return dbx.transaction(async (tx) => {
     await tx
@@ -817,7 +818,7 @@ export async function setInvoicePaid(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "bank.manage");
-  if (!isUuid(invoiceId)) throw new BankError("Facture introuvable.");
+  if (!isUuid(invoiceId)) throw new BankError("Facture introuvable.", { code: "introuvable" });
   if (paidAt !== null) isoDate.parse(paidAt);
   const [inv] = await dbx
     .select()
@@ -825,7 +826,7 @@ export async function setInvoicePaid(
     .where(
       and(eq(schema.purchaseInvoices.id, invoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId)),
     );
-  if (!inv || inv.cancelledAt) throw new BankError("Facture introuvable.");
+  if (!inv || inv.cancelledAt) throw new BankError("Facture introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, inv.establishmentId, dbx);
   if (paidAt === null) {
     const [linked] = await dbx
@@ -899,12 +900,13 @@ export async function savePlanItem(
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      if (!isUuid(id)) throw new BankError("Flux introuvable.");
+      if (!isUuid(id)) throw new BankError("Flux introuvable.", { code: "introuvable" });
       const [before] = await tx
         .select()
         .from(schema.cashPlanItems)
         .where(and(eq(schema.cashPlanItems.id, id), eq(schema.cashPlanItems.organizationId, ctx.organizationId)));
-      if (!before || before.establishmentId !== d.establishmentId) throw new BankError("Flux introuvable.");
+      if (!before || before.establishmentId !== d.establishmentId)
+        throw new BankError("Flux introuvable.", { code: "introuvable" });
       const [row] = await tx
         .update(schema.cashPlanItems)
         .set(values)
@@ -944,12 +946,12 @@ export async function savePlanItem(
 
 export async function archivePlanItem(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
-  if (!isUuid(id)) throw new BankError("Flux introuvable.");
+  if (!isUuid(id)) throw new BankError("Flux introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select()
     .from(schema.cashPlanItems)
     .where(and(eq(schema.cashPlanItems.id, id), eq(schema.cashPlanItems.organizationId, ctx.organizationId)));
-  if (!p) throw new BankError("Flux introuvable.");
+  if (!p) throw new BankError("Flux introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, p.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.update(schema.cashPlanItems).set({ archivedAt: new Date() }).where(eq(schema.cashPlanItems.id, id));

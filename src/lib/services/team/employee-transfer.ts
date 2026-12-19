@@ -62,12 +62,12 @@ async function groupSiblings(dbx: DB, establishmentId: string) {
 }
 
 async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new TeamError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }

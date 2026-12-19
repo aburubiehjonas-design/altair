@@ -15,8 +15,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo } from "@/lib/services/haccp/stock-expiry-auto";
+import { DomainError } from "@/lib/errors";
 
-export class ExpiryError extends Error {}
+export class ExpiryError extends DomainError {}
 
 export const EXPIRY_KINDS = [
   { code: "dlc", label: "DLC", long: "Date limite de consommation" },
@@ -117,7 +118,7 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
     .select({ id: schema.purchaseItems.id })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!item) throw new ExpiryError("Produit introuvable.");
+  if (!item) throw new ExpiryError("Produit introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.stockExpiryLots)
@@ -148,14 +149,14 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
 /** Clôt un lot (écoulé, jeté, rendu, erreur de saisie). Une perte se déclare à part (Stocks › Pertes). */
 export async function closeExpiryLot(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  if (!isUuid(id)) throw new ExpiryError("Lot introuvable.");
+  if (!isUuid(id)) throw new ExpiryError("Lot introuvable.", { code: "introuvable" });
   if (!CLOSE_REASONS.some((r) => r.code === reason)) throw new ExpiryError("Motif de clôture invalide.");
   const L = schema.stockExpiryLots;
   const [lot] = await dbx
     .select()
     .from(L)
     .where(and(eq(L.id, id), eq(L.organizationId, ctx.organizationId)));
-  if (!lot) throw new ExpiryError("Lot introuvable.");
+  if (!lot) throw new ExpiryError("Lot introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, lot.establishmentId, dbx);
   if (lot.closedAt) throw new ExpiryError("Ce lot est déjà clos.");
   await dbx.transaction(async (tx) => {

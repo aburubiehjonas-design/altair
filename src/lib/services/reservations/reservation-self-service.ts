@@ -16,8 +16,9 @@ import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { membersWith } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
+import { DomainError } from "@/lib/errors";
 
-export class SelfServiceError extends Error {}
+export class SelfServiceError extends DomainError {}
 type Meta = { ip: string | null; userAgent: string | null };
 /** Au plus 10 annulations par heure depuis une même connexion. */
 const CANCEL_IP_LIMIT = 10;
@@ -79,7 +80,8 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
       throw new SelfServiceError("Trop de demandes depuis cette connexion. Contactez le restaurant.");
   }
   const row = await load(token, dbx);
-  if (!row) throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.");
+  if (!row)
+    throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.", { code: "introuvable" });
   const { r, e, s } = row;
   const st = selfCancelState(r, settingsOf(s), now);
   if (!st.canCancel)

@@ -900,7 +900,7 @@ export async function addSchedule(ctx: AccessContext, input: z.input<typeof sche
 }
 
 export async function removeSchedule(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ReportError("Envoi introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ReportError("Envoi introuvable.", { code: "introuvable" });
   const [cur] = await dbx
     .select({ kind: schema.reportSchedules.kind })
     .from(schema.reportSchedules)
@@ -910,7 +910,7 @@ export async function removeSchedule(ctx: AccessContext, id: string, dbx: DB = d
     .delete(schema.reportSchedules)
     .where(and(eq(schema.reportSchedules.id, id), eq(schema.reportSchedules.organizationId, ctx.organizationId)))
     .returning({ id: schema.reportSchedules.id });
-  if (!r.length) throw new ReportError("Envoi introuvable.");
+  if (!r.length) throw new ReportError("Envoi introuvable.", { code: "introuvable" });
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

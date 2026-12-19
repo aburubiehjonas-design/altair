@@ -57,8 +57,9 @@ import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class PlanningError extends Error {}
+export class PlanningError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -143,7 +144,7 @@ async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishm
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new PlanningError("Salarié introuvable.");
+  if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
   if (e.establishmentId !== establishmentId)
     throw new PlanningError("Ce salarié est rattaché à un autre établissement.");
   if (e.archivedAt) throw new PlanningError("Ce salarié est sorti des effectifs.");
@@ -212,12 +213,12 @@ export async function createShift(ctx: AccessContext, input: ShiftInput, dbx: DB
 }
 
 async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: { write?: boolean } = { write: true }) {
-  if (!isUuid(id)) throw new PlanningError("Shift introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   const [s] = await dbx
     .select()
     .from(schema.shifts)
     .where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId)));
-  if (!s) throw new PlanningError("Shift introuvable.");
+  if (!s) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, s.establishmentId, dbx);
   if (opts.write !== false) await openPeriod(dbx, ctx, s.establishmentId, s.date);
   return s;
@@ -314,12 +315,12 @@ export async function setAbsence(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(input.employeeId)) throw new PlanningError("Salarié introuvable.");
+  if (!isUuid(input.employeeId)) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, input.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new PlanningError("Salarié introuvable.");
+  if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   const from = isoDate.parse(input.date),
     until = input.until ? isoDate.parse(input.until) : from;
@@ -367,13 +368,13 @@ export async function setAbsence(
 
 export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new PlanningError("Absence introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const [a] = await dbx
     .select({ a: schema.planningAbsences, est: schema.employees.establishmentId })
     .from(schema.planningAbsences)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
     .where(and(eq(schema.planningAbsences.id, id), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
-  if (!a) throw new PlanningError("Absence introuvable.");
+  if (!a) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.est, dbx);
   await openPeriod(dbx, ctx, a.est, a.a.date);
   await dbx.transaction(async (tx) => {
@@ -573,7 +574,7 @@ export async function moveAbsences(
 ) {
   assertPermission(ctx, "team.manage");
   const list = [...new Set(ids)].filter(isUuid);
-  if (!list.length || list.length > 62) throw new PlanningError("Absence introuvable.");
+  if (!list.length || list.length > 62) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   if (!Number.isInteger(to.dayOffset) || Math.abs(to.dayOffset) > 366)
     throw new PlanningError("Jour d'arrivée invalide.");
   const rows = await dbx
@@ -583,7 +584,7 @@ export async function moveAbsences(
     .where(
       and(inArray(schema.planningAbsences.id, list), eq(schema.planningAbsences.organizationId, ctx.organizationId)),
     );
-  if (rows.length !== list.length) throw new PlanningError("Absence introuvable.");
+  if (rows.length !== list.length) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const from = rows[0]!;
   if (rows.some((r) => r.a.employeeId !== from.a.employeeId))
     throw new PlanningError("Un bloc d'absence ne concerne qu'un salarié.");
@@ -1762,7 +1763,7 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
     .select()
     .from(schema.shifts)
     .where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.id, list)));
-  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.");
+  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   for (const est of new Set(rows.map((r) => r.establishmentId))) await requireEstablishment(ctx, est, dbx);
   const del = rows;
   const validated = del.filter((x) => x.validatedAt).length;
@@ -1936,12 +1937,12 @@ export async function listShiftTemplates(ctx: AccessContext, establishmentId: st
 }
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new PlanningError("Shift prédéfini introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.shiftTemplates)
     .where(and(eq(schema.shiftTemplates.id, id), eq(schema.shiftTemplates.organizationId, ctx.organizationId)));
-  if (!t) throw new PlanningError("Shift prédéfini introuvable.");
+  if (!t) throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -1958,7 +1959,8 @@ export async function saveShiftTemplate(
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadTemplate(ctx, id, dbx);
-      if (before.establishmentId !== d.establishmentId) throw new PlanningError("Shift prédéfini introuvable.");
+      if (before.establishmentId !== d.establishmentId)
+        throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
       const [row] = await tx.update(schema.shiftTemplates).set(d).where(eq(schema.shiftTemplates.id, id)).returning();
       await writeAudit(tx, {
         organizationId: ctx.organizationId,

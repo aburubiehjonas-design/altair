@@ -43,13 +43,14 @@ import {
   partsOfMembership,
   type AccessPart,
 } from "@/lib/team/access-parts";
+import { DomainError } from "@/lib/errors";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
 export const describeRequest = (r: { kind: string; startDate: string; endDate: string; part: string }) =>
   `${ABSENCE_KINDS.find((k) => k.code === r.kind)?.label ?? r.kind} ${r.startDate === r.endDate ? `le ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`}${r.part === "matin" ? " (matin)" : r.part === "apres_midi" ? " (après-midi)" : ""}`;
 
-export class SpaceError extends Error {}
+export class SpaceError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
@@ -429,12 +430,12 @@ export function sniffMime(b: Uint8Array): string | null {
 }
 
 async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new SpaceError("Salarié introuvable.");
+  if (!e) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -682,17 +683,17 @@ export async function readEmployeeFile(
   opts: { disposition?: "inline" | "attachment"; ip?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
-  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const [f] = await dbx
     .select({ f: schema.employeeFiles, est: schema.employees.establishmentId, userId: schema.employees.userId })
     .from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
-  if (!f) throw new SpaceError("Fichier introuvable.");
+  if (!f) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const manager =
     hasPermission(ctx, "team.view") && canAccessEstablishment(ctx, f.est) && managerCanReadFile(ctx, f.f.category);
   const self = f.userId === ctx.userId && f.f.visibleToEmployee;
-  if (!manager && !self) throw new SpaceError("Fichier introuvable.");
+  if (!manager && !self) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const sensitivity = fileSensitivity(f.f.category);
   if (sensitivity !== "normal") {
     await dbx.transaction(async (tx) => {
@@ -726,16 +727,16 @@ export async function readEmployeeFile(
 /** Suppression physique (garde-fous : team.manage, organisation, établissement, team.sensitive pour la santé, audit). Pas d'historique de versions (K-134). */
 export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const [f] = await dbx
     .select({ ...fileColumns, est: schema.employees.establishmentId })
     .from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
-  if (!f) throw new SpaceError("Fichier introuvable.");
+  if (!f) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, f.est, dbx);
   // Même règle que la lecture : un fichier de santé sans team.sensitive n'existe pas pour l'appelant.
-  if (!managerCanReadFile(ctx, f.category)) throw new SpaceError("Fichier introuvable.");
+  if (!managerCanReadFile(ctx, f.category)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
     await writeAudit(tx, {
@@ -920,7 +921,7 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   const me = await requireMe(ctx, dbx);
-  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [r] = await tx
       .update(schema.absenceRequests)
@@ -1004,13 +1005,13 @@ export async function decideAbsenceRequest(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ r: schema.absenceRequests, est: schema.employees.establishmentId })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
     .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
-  if (!r) throw new SpaceError("Demande introuvable.");
+  if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
   if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;

@@ -41,8 +41,9 @@ import {
   createResetToken,
   hasMembershipOutside,
 } from "@/lib/services/account/password-reset";
+import { DomainError } from "@/lib/errors";
 
-export class MemberError extends Error {}
+export class MemberError extends DomainError {}
 
 const FOREIGN_ACCOUNT =
   "Ce compte a aussi accès à une autre organisation : pour sa sécurité, la personne passe elle-même par « mot de passe oublié » sur la page de connexion.";
@@ -399,7 +400,7 @@ export async function inviteMember(
 }
 
 async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
-  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.");
+  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   const [m] = await dbx
     .select({
       m: schema.memberships,
@@ -410,7 +411,7 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
-  if (!m) throw new MemberError("Membre introuvable.");
+  if (!m) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
   assertCanHandle(ctx, m.m.role as Role);
   if (ctx.establishmentIds !== null) {
@@ -590,7 +591,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner" || ctx.establishmentIds !== null)
     throw new MemberError("Seul le propriétaire transfère la direction.");
-  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.");
+  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [t] = await tx
       .select({
@@ -603,7 +604,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)))
       .for("update");
-    if (!t) throw new MemberError("Membre introuvable.");
+    if (!t) throw new MemberError("Membre introuvable.", { code: "introuvable" });
     if (t.m.userId === ctx.userId) throw new MemberError("Vous êtes déjà le propriétaire.");
     if (t.disabledAt || !t.lastLoginAt)
       throw new MemberError("Cette personne doit s'être connectée au moins une fois.");

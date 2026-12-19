@@ -958,21 +958,23 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
 }
 
 async function loadSupplier(tx: Tx | DB, id: string) {
-  if (!z.string().uuid().safeParse(id).success) throw new PlatformActionError("Fournisseur introuvable.");
+  if (!z.string().uuid().safeParse(id).success)
+    throw new PlatformActionError("Fournisseur introuvable.", { code: "introuvable" });
   const [row] = await tx
     .select()
     .from(S())
     .where(and(eq(S().id, id), isNull(S().archivedAt)));
-  if (!row) throw new PlatformActionError("Fournisseur introuvable ou supprimé.");
+  if (!row) throw new PlatformActionError("Fournisseur introuvable ou supprimé.", { code: "introuvable" });
   return row;
 }
 async function loadOffer(tx: Tx | DB, id: string) {
-  if (!z.string().uuid().safeParse(id).success) throw new PlatformActionError("Prix introuvable.");
+  if (!z.string().uuid().safeParse(id).success)
+    throw new PlatformActionError("Prix introuvable.", { code: "introuvable" });
   const [row] = await tx
     .select()
     .from(O())
     .where(and(eq(O().id, id), isNull(O().archivedAt)));
-  if (!row) throw new PlatformActionError("Prix introuvable ou supprimé.");
+  if (!row) throw new PlatformActionError("Prix introuvable ou supprimé.", { code: "introuvable" });
   return row;
 }
 
@@ -1174,7 +1176,7 @@ export async function saveCatalogOfferUnscoped(
         .select()
         .from(schema.platformCatalogItems)
         .where(and(eq(schema.platformCatalogItems.id, v.itemId), isNull(schema.platformCatalogItems.archivedAt)));
-      if (!item) throw new PlatformActionError("Produit introuvable dans la base.");
+      if (!item) throw new PlatformActionError("Produit introuvable dans la base.", { code: "introuvable" });
       const values = {
         supplierRef: v.supplierRef,
         label: v.label,
@@ -1191,7 +1193,7 @@ export async function saveCatalogOfferUnscoped(
       if (id) {
         const before = await loadOffer(tx, id);
         if (before.supplierId !== v.supplierId || before.itemId !== v.itemId)
-          throw new PlatformActionError("Prix introuvable.");
+          throw new PlatformActionError("Prix introuvable.", { code: "introuvable" });
         [row] = (await tx
           .update(O())
           .set({ ...values, updatedBy: userId, updatedAt: new Date() })
@@ -1519,14 +1521,15 @@ export async function setSupplierHiddenRestaurantsUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertCatalogManager(userId, dbx);
-  if (!z.string().uuid().safeParse(supplierId).success) throw new PlatformActionError("Fournisseur introuvable.");
+  if (!z.string().uuid().safeParse(supplierId).success)
+    throw new PlatformActionError("Fournisseur introuvable.", { code: "introuvable" });
   const ids = [...new Set(organizationIds.filter((x) => z.string().uuid().safeParse(x).success))];
   return dbx.transaction(async (tx) => {
     const [base] = await tx
       .select()
       .from(S())
       .where(and(eq(S().id, supplierId), isNull(S().archivedAt)));
-    if (!base) throw new PlatformActionError("Fournisseur introuvable.");
+    if (!base) throw new PlatformActionError("Fournisseur introuvable.", { code: "introuvable" });
     const subscribers = await subscriberIds(tx);
     const chosen = new Set(ids.filter((x) => subscribers.includes(x)));
     const H = schema.platformSupplierHidden;
@@ -1565,7 +1568,7 @@ export async function setSupplierHiddenRestaurantsUnscoped(
 /** Compte abonné à Achats, sinon erreur. */
 async function loadAccount(tx: Tx | DB, organizationId: string) {
   if (!z.string().uuid().safeParse(organizationId).success || !(await subscriberIds(tx)).includes(organizationId))
-    throw new PlatformActionError("Établissement introuvable.");
+    throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
 }
 
 /** Comptes qui utilisent chaque fournisseur de la base : autorisé (tous, ou coché pour un compte limité) et non masqué. */
@@ -1917,12 +1920,13 @@ export async function listOrganizationSuppliersUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertAdmin(adminUserId, dbx);
-  if (!z.string().uuid().safeParse(organizationId).success) throw new PlatformActionError("Client introuvable.");
+  if (!z.string().uuid().safeParse(organizationId).success)
+    throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const [o] = await dbx
     .select({ r: schema.organizations.platformSuppliersRestricted })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId));
-  if (!o) throw new PlatformActionError("Client introuvable.");
+  if (!o) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const suppliers = await dbx
     .select({ id: S().id, name: S().name, family: S().family, hiddenAt: S().hiddenAt })
     .from(S())
@@ -1948,7 +1952,8 @@ export async function setOrganizationSuppliersUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertAdmin(adminUserId, dbx);
-  if (!z.string().uuid().safeParse(organizationId).success) throw new PlatformActionError("Client introuvable.");
+  if (!z.string().uuid().safeParse(organizationId).success)
+    throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const ids = [...new Set(input.supplierIds.filter((x) => z.string().uuid().safeParse(x).success))];
   return dbx.transaction(async (tx) => {
     const [org] = await tx
@@ -1959,7 +1964,8 @@ export async function setOrganizationSuppliersUnscoped(
       })
       .from(schema.organizations)
       .where(eq(schema.organizations.id, organizationId));
-    if (!org || org.deletedAt || org.isDemo) throw new PlatformActionError("Client introuvable.");
+    if (!org || org.deletedAt || org.isDemo)
+      throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
     const before = await allowedSuppliers(tx, organizationId);
     const base = await tx.select().from(S()).where(isNull(S().archivedAt));
     const valid = new Set(base.map((b) => b.id));
