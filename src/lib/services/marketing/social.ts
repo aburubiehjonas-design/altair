@@ -77,8 +77,9 @@ import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
+import { DomainError } from "@/lib/errors";
 
-export class SocialError extends Error {}
+export class SocialError extends DomainError {}
 export const META_PROVIDER = "meta";
 export const MAX_POST_IMAGE_BYTES = 8 * 1024 * 1024;
 const S = schema.socialSettings,
@@ -533,7 +534,7 @@ export async function chooseMetaPage(
     throw new SocialError("Choix expiré : relancez « Relier Facebook et Instagram ».");
   }
   const page = Array.isArray(pages) ? pages.find((p) => p.id === pageId) : undefined;
-  if (!page) throw new SocialError("Page introuvable dans la liste rendue par Facebook.");
+  if (!page) throw new SocialError("Page introuvable dans la liste rendue par Facebook.", { code: "introuvable" });
   await storeMetaPage(ctx, e.id, page, dbx, now);
   return page.igUsername ? `${page.name} et @${page.igUsername}` : page.name;
 }
@@ -843,12 +844,12 @@ const postCols = {
 };
 
 async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new SocialError("Publication introuvable.");
+  if (!isUuid(id)) throw new SocialError("Publication introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select(postCols)
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!r) throw new SocialError("Publication introuvable.");
+  if (!r) throw new SocialError("Publication introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -901,7 +902,7 @@ export async function schedulePost(
   dbx: DB = defaultDb,
 ): Promise<string> {
   assertPermission(ctx, "marketing.manage");
-  if (!isUuid(input.visualId)) throw new SocialError("Visuel introuvable.");
+  if (!isUuid(input.visualId)) throw new SocialError("Visuel introuvable.", { code: "introuvable" });
   const [v] = await dbx
     .select({
       id: V.id,
@@ -913,7 +914,7 @@ export async function schedulePost(
     })
     .from(V)
     .where(and(eq(V.id, input.visualId), eq(V.organizationId, ctx.organizationId)));
-  if (!v) throw new SocialError("Visuel introuvable.");
+  if (!v) throw new SocialError("Visuel introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const kind: PostKind = input.kind === "story" ? "story" : "post";
   if (kind === "story" ? !isRenderFormat(v.format) : !isPostableFormat(v.format))
@@ -998,7 +999,8 @@ export async function schedulePhotoPost(
         or(isNull(M.establishmentId), eq(M.establishmentId, e.id)),
       ),
     );
-  if (found.length !== ids.length) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
+  if (found.length !== ids.length)
+    throw new SocialError("Photo introuvable dans la photothèque de l'établissement.", { code: "introuvable" });
   const networks = networksOf(input.networks);
   const caption = checkCaption(input.caption, networks, kind);
   const at = parseLocalDateTime(input.scheduledAt);
@@ -1160,7 +1162,7 @@ export async function readPostImage(ctx: AccessContext, id: string, dbx: DB = de
     .select({ data: P.image, mime: P.imageMime })
     .from(P)
     .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-  if (!p?.data || !p.mime) throw new SocialError("Image introuvable.");
+  if (!p?.data || !p.mime) throw new SocialError("Image introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 

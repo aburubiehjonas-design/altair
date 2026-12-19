@@ -1,0 +1,1020 @@
+erDiagram
+  catalog_price_changes {
+    uuid id PK
+    uuid organization_id FK
+    uuid item_id FK
+    uuid supplier_id FK
+    numeric_19_6_ old_price_ht
+    numeric_19_6_ new_price_ht
+    date effective_date
+    text source
+    text file_name
+    uuid created_by FK
+    timestamptz created_at
+  }
+  credit_request_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_id FK
+    integer position
+    uuid item_id FK
+    text label
+    text unit
+    text category
+    text reason
+    numeric_19_4_ quantity
+    numeric_19_6_ unit_price_ht
+    numeric_19_4_ amount_ht
+    text note
+    timestamptz created_at
+    numeric_19_6_ expected_unit_price_ht
+    numeric_19_6_ delivered_unit_price_ht
+  }
+  credit_request_photos {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_id FK
+    text mime
+    integer size
+    bytea data
+    uuid created_by FK
+    timestamptz created_at
+  }
+  credit_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text number
+    text status
+    date request_date
+    uuid purchase_order_id FK
+    uuid invoice_id FK
+    numeric_19_4_ total_ht
+    text comment
+    timestamptz sent_at
+    numeric_19_4_ credited_ht
+    timestamptz closed_at
+    uuid closed_by FK
+    text close_reason
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    timestamptz last_reminded_at
+    integer reminder_count
+  }
+  delivery_note_scans {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid order_id FK
+    bytea content
+    text mime
+    integer size
+    text status
+    jsonb extracted
+    text error
+    numeric_12_6_ cost_usd
+    uuid created_by FK
+    timestamptz created_at
+  }
+  express_counts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date count_date
+    jsonb lines
+    numeric_19_4_ gap_value
+    uuid created_by FK
+    timestamptz created_at
+  }
+  inventories {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date count_date
+    text label
+    text status
+    numeric_19_4_ total_value
+    uuid created_by FK
+    uuid validated_by FK
+    timestamptz validated_at
+    timestamptz created_at
+  }
+  inventory_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid inventory_id FK
+    uuid item_id FK
+    numeric_19_4_ quantity
+    numeric_19_6_ unit_cost
+    numeric_19_4_ value
+    timestamptz created_at
+  }
+  invoice_label_links {
+    uuid id PK
+    uuid organization_id FK
+    text link_key
+    text supplier_name
+    text label
+    uuid item_id FK
+    uuid created_by FK
+    timestamptz created_at
+  }
+  item_stock_settings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid item_id FK
+    numeric_19_4_ min_stock
+    numeric_19_4_ target_stock
+    timestamptz updated_at
+    integer overstock_days
+  }
+  order_template_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid template_id FK
+    integer position
+    uuid item_id FK
+    numeric_19_4_ amount
+    timestamptz created_at
+  }
+  order_templates {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text name
+    int4__ weekdays
+    boolean active
+    date last_prepared_on
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  platform_catalog_items {
+    uuid id PK
+    text name
+    text unit
+    text category
+    text family
+    text pack_label
+    numeric_19_4_ pack_size
+    timestamptz hidden_at
+    timestamptz archived_at
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    numeric_6_4_ vat_rate
+  }
+  platform_catalog_offers {
+    uuid id PK
+    uuid supplier_id FK
+    uuid item_id FK
+    text supplier_ref
+    text label
+    numeric_19_6_ price_ht
+    numeric_19_4_ content_quantity
+    text content_unit
+    text pack_label
+    date price_date
+    timestamptz archived_at
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    numeric_19_4_ net_quantity
+    text net_unit
+    boolean restricted
+  }
+  platform_catalog_suppliers {
+    uuid id PK
+    text name
+    text family
+    text default_category
+    text email
+    text order_email
+    text phone
+    text siret
+    text address_line
+    text postal_code
+    text city
+    numeric_19_4_ min_order_ht
+    text order_cutoff
+    integer lead_time_days
+    int4__ delivery_days
+    text delivery_fee_mode
+    numeric_19_4_ delivery_fee_fixed
+    jsonb delivery_fee_tiers
+    text order_note
+    timestamptz hidden_at
+    timestamptz archived_at
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  platform_family_icons {
+    text family_key PK
+    text family
+    text icon
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  platform_offer_account_prices {
+    uuid offer_id FK
+    uuid organization_id FK
+    numeric_19_6_ price_ht
+    date price_date
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  platform_offer_assignments {
+    uuid offer_id FK
+    uuid organization_id FK
+    uuid created_by FK
+    timestamptz created_at
+  }
+  platform_offer_hidden {
+    uuid offer_id FK
+    uuid organization_id FK
+    uuid created_by FK
+    timestamptz created_at
+  }
+  platform_supplier_assignments {
+    uuid organization_id FK
+    uuid supplier_id FK
+    uuid created_by FK
+    timestamptz created_at
+  }
+  platform_supplier_hidden {
+    uuid supplier_id FK
+    uuid organization_id FK
+    uuid created_by FK
+    timestamptz created_at
+  }
+  price_request_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_id FK
+    integer position
+    uuid item_id FK
+    text label
+    text unit
+    numeric_19_4_ amount
+    numeric_19_4_ pack_size
+    text pack_label
+    timestamptz created_at
+  }
+  price_request_offers {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_supplier_id FK
+    uuid line_id FK
+    numeric_19_6_ unit_price_ht
+    boolean awarded
+    timestamptz updated_at
+  }
+  price_request_suppliers {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_id FK
+    uuid supplier_id FK
+    text token_hash
+    boolean emailed
+    timestamptz answered_at
+    text answered_via
+    text answered_name
+    text answer_note
+    timestamptz created_at
+  }
+  price_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text number
+    text title
+    date reply_by
+    date needed_by
+    text note
+    text status
+    timestamptz sent_at
+    timestamptz awarded_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  product_photo_folders {
+    text folder PK
+    text label
+    timestamptz created_at
+  }
+  product_photo_library {
+    uuid id PK
+    text name
+    text name_key
+    text folder
+    text mime
+    bytea data
+    integer size
+    text sha256
+    uuid created_by
+    timestamptz created_at
+    text__ aliases
+  }
+  product_photos {
+    text word PK
+    bytea data
+    text mime
+    text source
+    jsonb credit
+    timestamptz fetched_at
+    bytea cutout
+    timestamptz cutout_at
+  }
+  purchase_budgets {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text cost_center
+    numeric_19_4_ weekly_ht
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  purchase_carts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    jsonb lines
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  purchase_control_settings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    numeric_5_2_ rise_threshold_pct
+    integer rise_window_days
+    numeric_5_2_ reception_tolerance_pct
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  purchase_families {
+    uuid id PK
+    uuid organization_id FK
+    text family_key
+    text family
+    integer position
+    text icon
+    bytea image
+    text image_mime
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  purchase_invoice_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid invoice_id FK
+    integer position
+    uuid item_id FK
+    text label
+    text category
+    numeric_19_4_ quantity
+    text unit
+    numeric_19_6_ unit_price_ht
+    numeric_6_4_ vat_rate
+    numeric_19_4_ line_ht
+    timestamptz created_at
+  }
+  purchase_invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text invoice_number
+    text kind
+    date invoice_date
+    date due_date
+    numeric_19_4_ total_ht
+    numeric_19_4_ total_vat
+    numeric_19_4_ total_ttc
+    numeric_19_4_ printed_ttc
+    data_status data_status
+    text notes
+    uuid created_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancellation_reason
+    timestamptz created_at
+    uuid purchase_order_id FK
+    uuid credit_request_id FK
+    date paid_at
+  }
+  purchase_items {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    text unit
+    text category
+    timestamptz archived_at
+    timestamptz created_at
+    text family
+    text storage_zone
+    text pack_label
+    numeric_19_4_ pack_size
+    uuid default_supplier_id FK
+    text supplier_ref
+    numeric_19_6_ catalog_price_ht
+    date catalog_price_date
+    timestamptz updated_at
+    text__ allergens
+    text__ allergen_traces
+    text barcode
+    smallint opened_shelf_life_days
+    timestamptz allergens_verified_at
+    uuid allergens_verified_by FK
+    uuid platform_item_id FK
+    numeric_6_4_ vat_rate
+    numeric_19_4_ net_quantity
+    text net_unit
+    smallint thawed_shelf_life_days
+  }
+  purchase_order_groups {
+    uuid id PK
+    uuid organization_id FK
+    uuid supplier_id FK
+    text number
+    date expected_date
+    text comment
+    text status
+    timestamptz sent_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  purchase_order_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid order_id FK
+    integer position
+    uuid item_id FK
+    numeric_19_4_ packs
+    numeric_19_4_ pack_size
+    text pack_label
+    numeric_19_4_ quantity
+    numeric_19_6_ unit_price_ht
+    numeric_19_4_ line_ht
+    numeric_19_4_ received_quantity
+    numeric_19_6_ received_unit_price_ht
+    numeric_19_4_ received_line_ht
+    text reception_note
+    timestamptz created_at
+  }
+  purchase_orders {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text number
+    text status
+    date expected_date
+    text comment
+    numeric_19_4_ lines_ht
+    numeric_19_4_ delivery_fee_ht
+    numeric_19_4_ total_ht
+    timestamptz ordered_at
+    timestamptz confirmed_at
+    date received_date
+    text received_time
+    text delivery_note_number
+    numeric_19_4_ received_ht
+    text reception_comment
+    uuid received_by FK
+    timestamptz cancelled_at
+    text cancel_reason
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    timestamptz supplier_gaps_ack_at
+    uuid supplier_gaps_ack_by FK
+    uuid price_request_id FK
+    uuid group_id FK
+    uuid backorder_of_id FK
+    uuid template_id FK
+    text emailed_to
+    timestamptz emailed_at
+    text cost_center
+    timestamptz approval_requested_at
+    uuid approval_requested_by FK
+    timestamptz approved_at
+    uuid approved_by FK
+    timestamptz rejected_at
+    uuid rejected_by FK
+    text reject_reason
+    timestamptz delivery_due_alert_at
+    timestamptz delivery_late_alert_at
+    uuid__ email_outbox_ids
+  }
+  purchasing_weekly_digests {
+    uuid id PK
+    uuid organization_id FK
+    date week_from
+    integer recipients
+    timestamptz created_at
+  }
+  recipe_categories {
+    uuid id PK
+    uuid organization_id FK
+    text key
+    text name
+    text icon
+    integer sort_order
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  recipe_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid recipe_id FK
+    integer position
+    uuid item_id FK
+    numeric_19_4_ quantity
+    text unit
+    timestamptz created_at
+    uuid sub_recipe_id FK
+    numeric_5_2_ waste_pct
+  }
+  recipe_versions {
+    uuid id PK
+    uuid organization_id FK
+    uuid recipe_id FK
+    integer version
+    date effective_from
+    numeric_10_2_ portions
+    numeric_19_4_ yield_quantity
+    text yield_unit
+    jsonb lines
+    uuid created_by FK
+    timestamptz created_at
+  }
+  recipes {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    text course
+    numeric_10_2_ portions
+    numeric_19_4_ selling_price_ttc
+    numeric_6_4_ vat_rate
+    text method
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    numeric_19_4_ yield_quantity
+    text yield_unit
+    jsonb steps
+    numeric_5_2_ target_margin_pct
+    text__ allergens
+    text__ allergen_traces
+    integer portion_weight_g
+    smallint quality_tolerance_pct
+    text plating_standard
+    smallint shelf_life_days
+    text storage_note
+    uuid category_id FK
+  }
+  set_menus {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text category
+    text occasion
+    text description
+    jsonb lines
+    integer min_guests
+    integer max_guests
+    date available_from
+    date available_to
+    uuid__ recipe_ids
+    boolean active
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    jsonb courses
+  }
+  stock_expiry_lots {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid item_id FK
+    text kind
+    date expires_on
+    date received_on
+    numeric_19_4_ quantity
+    text lot_number
+    uuid order_line_id FK
+    text closed_reason
+    timestamptz closed_at
+    uuid closed_by FK
+    uuid created_by FK
+    timestamptz created_at
+    uuid loss_id FK
+  }
+  stock_losses {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid item_id FK
+    date loss_date
+    numeric_19_4_ quantity
+    text reason
+    text comment
+    numeric_19_6_ unit_cost
+    numeric_19_4_ value
+    uuid created_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid credit_request_id FK
+  }
+  stock_rotation_settings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    integer overstock_days
+    integer lookback_days
+    uuid updated_by FK
+    timestamptz updated_at
+    text level_basis
+    integer expiry_alert_days
+  }
+  stock_transfer_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid transfer_id FK
+    uuid item_id FK
+    numeric_19_4_ quantity
+    numeric_19_6_ unit_cost
+    numeric_19_4_ value
+    timestamptz created_at
+  }
+  stock_transfers {
+    uuid id PK
+    uuid organization_id FK
+    uuid from_establishment_id FK
+    uuid to_establishment_id FK
+    text number
+    date transfer_date
+    text comment
+    numeric_19_4_ total_value
+    uuid created_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  supplier_customer_refs {
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text customer_ref
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  supplier_logos {
+    uuid supplier_id PK
+    uuid organization_id FK
+    text mime
+    bytea data
+    timestamptz updated_at
+  }
+  supplier_offer_prices {
+    uuid id PK
+    uuid organization_id FK
+    uuid offer_id FK
+    numeric_19_6_ price_ht
+    numeric_19_4_ content_quantity
+    text content_unit
+    date effective_date
+    text source
+    uuid created_by FK
+    timestamptz created_at
+  }
+  supplier_offers {
+    uuid id PK
+    uuid organization_id FK
+    uuid item_id FK
+    uuid supplier_id FK
+    text supplier_ref
+    text label
+    numeric_19_6_ price_ht
+    numeric_19_4_ content_quantity
+    text content_unit
+    date price_date
+    text source
+    timestamptz archived_at
+    uuid created_by FK
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz hidden_at
+    text pack_label
+    uuid platform_offer_id FK
+    numeric_19_4_ order_pack_size
+  }
+  supplier_order_reminders {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date day
+    integer suppliers
+    timestamptz created_at
+  }
+  supplier_payment_notice_settings {
+    uuid organization_id PK
+    boolean enabled
+    timestamptz enabled_at
+    uuid enabled_by FK
+    uuid__ baseline_establishments
+    timestamptz updated_at
+  }
+  supplier_payment_notices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    uuid source_ref
+    uuid supplier_id FK
+    text supplier_name
+    text invoice_number
+    date invoice_date
+    numeric_19_4_ amount_ttc
+    date paid_on
+    text paid_via
+    uuid transaction_ref
+    text status
+    text to_email
+    uuid email_outbox_id FK
+    timestamptz created_at
+  }
+  suppliers {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    text siret
+    text vat_number
+    text contact_name
+    text email
+    text phone
+    text address_line
+    text postal_code
+    text city
+    integer payment_terms_days
+    text default_category
+    text notes
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    numeric_19_4_ min_order_ht
+    text order_cutoff
+    integer lead_time_days
+    text delivery_fee_mode
+    numeric_19_4_ delivery_fee_fixed
+    numeric_7_4_ delivery_fee_percent
+    jsonb delivery_fee_tiers
+    int4__ delivery_days
+    text order_email
+    text customer_ref
+    text family
+    text order_note
+    uuid platform_supplier_id FK
+    timestamptz deleted_at
+    numeric_19_4_ min_order_quantity
+    text min_order_unit
+    boolean payment_notice_enabled
+  }
+  credit_requests ||--o{ credit_request_lines : "request_id"
+  credit_requests ||--o{ credit_request_photos : "request_id"
+  credit_requests ||--o{ purchase_invoices : "credit_request_id"
+  credit_requests ||--o{ stock_losses : "credit_request_id"
+  email_outbox ||--o{ supplier_payment_notices : "email_outbox_id"
+  establishments ||--o{ credit_requests : "establishment_id"
+  establishments ||--o{ delivery_note_scans : "establishment_id"
+  establishments ||--o{ express_counts : "establishment_id"
+  establishments ||--o{ inventories : "establishment_id"
+  establishments ||--o{ item_stock_settings : "establishment_id"
+  establishments ||--o{ order_templates : "establishment_id"
+  establishments ||--o{ price_requests : "establishment_id"
+  establishments ||--o{ purchase_budgets : "establishment_id"
+  establishments ||--o{ purchase_carts : "establishment_id"
+  establishments ||--o{ purchase_control_settings : "establishment_id"
+  establishments ||--o{ purchase_invoices : "establishment_id"
+  establishments ||--o{ purchase_orders : "establishment_id"
+  establishments ||--o{ set_menus : "establishment_id"
+  establishments ||--o{ stock_expiry_lots : "establishment_id"
+  establishments ||--o{ stock_losses : "establishment_id"
+  establishments ||--o{ stock_rotation_settings : "establishment_id"
+  establishments ||--o{ stock_transfers : "from_establishment_id"
+  establishments ||--o{ stock_transfers : "to_establishment_id"
+  establishments ||--o{ supplier_customer_refs : "establishment_id"
+  establishments ||--o{ supplier_order_reminders : "establishment_id"
+  establishments ||--o{ supplier_payment_notices : "establishment_id"
+  inventories ||--o{ inventory_lines : "inventory_id"
+  order_templates ||--o{ order_template_lines : "template_id"
+  order_templates ||--o{ purchase_orders : "template_id"
+  organizations ||--o{ catalog_price_changes : "organization_id"
+  organizations ||--o{ credit_request_lines : "organization_id"
+  organizations ||--o{ credit_request_photos : "organization_id"
+  organizations ||--o{ credit_requests : "organization_id"
+  organizations ||--o{ delivery_note_scans : "organization_id"
+  organizations ||--o{ express_counts : "organization_id"
+  organizations ||--o{ inventories : "organization_id"
+  organizations ||--o{ inventory_lines : "organization_id"
+  organizations ||--o{ invoice_label_links : "organization_id"
+  organizations ||--o{ item_stock_settings : "organization_id"
+  organizations ||--o{ order_template_lines : "organization_id"
+  organizations ||--o{ order_templates : "organization_id"
+  organizations ||--o{ platform_offer_account_prices : "organization_id"
+  organizations ||--o{ platform_offer_assignments : "organization_id"
+  organizations ||--o{ platform_offer_hidden : "organization_id"
+  organizations ||--o{ platform_supplier_assignments : "organization_id"
+  organizations ||--o{ platform_supplier_hidden : "organization_id"
+  organizations ||--o{ price_request_lines : "organization_id"
+  organizations ||--o{ price_request_offers : "organization_id"
+  organizations ||--o{ price_request_suppliers : "organization_id"
+  organizations ||--o{ price_requests : "organization_id"
+  organizations ||--o{ purchase_budgets : "organization_id"
+  organizations ||--o{ purchase_carts : "organization_id"
+  organizations ||--o{ purchase_control_settings : "organization_id"
+  organizations ||--o{ purchase_families : "organization_id"
+  organizations ||--o{ purchase_invoice_lines : "organization_id"
+  organizations ||--o{ purchase_invoices : "organization_id"
+  organizations ||--o{ purchase_items : "organization_id"
+  organizations ||--o{ purchase_order_groups : "organization_id"
+  organizations ||--o{ purchase_order_lines : "organization_id"
+  organizations ||--o{ purchase_orders : "organization_id"
+  organizations ||--o{ purchasing_weekly_digests : "organization_id"
+  organizations ||--o{ recipe_categories : "organization_id"
+  organizations ||--o{ recipe_lines : "organization_id"
+  organizations ||--o{ recipe_versions : "organization_id"
+  organizations ||--o{ recipes : "organization_id"
+  organizations ||--o{ set_menus : "organization_id"
+  organizations ||--o{ stock_expiry_lots : "organization_id"
+  organizations ||--o{ stock_losses : "organization_id"
+  organizations ||--o{ stock_rotation_settings : "organization_id"
+  organizations ||--o{ stock_transfer_lines : "organization_id"
+  organizations ||--o{ stock_transfers : "organization_id"
+  organizations ||--o{ supplier_customer_refs : "organization_id"
+  organizations ||--o{ supplier_logos : "organization_id"
+  organizations ||--o{ supplier_offer_prices : "organization_id"
+  organizations ||--o{ supplier_offers : "organization_id"
+  organizations ||--o{ supplier_order_reminders : "organization_id"
+  organizations ||--o{ supplier_payment_notice_settings : "organization_id"
+  organizations ||--o{ supplier_payment_notices : "organization_id"
+  organizations ||--o{ suppliers : "organization_id"
+  platform_catalog_items ||--o{ platform_catalog_offers : "item_id"
+  platform_catalog_items ||--o{ purchase_items : "platform_item_id"
+  platform_catalog_offers ||--o{ platform_offer_account_prices : "offer_id"
+  platform_catalog_offers ||--o{ platform_offer_assignments : "offer_id"
+  platform_catalog_offers ||--o{ platform_offer_hidden : "offer_id"
+  platform_catalog_offers ||--o{ supplier_offers : "platform_offer_id"
+  platform_catalog_suppliers ||--o{ platform_catalog_offers : "supplier_id"
+  platform_catalog_suppliers ||--o{ platform_supplier_assignments : "supplier_id"
+  platform_catalog_suppliers ||--o{ platform_supplier_hidden : "supplier_id"
+  platform_catalog_suppliers ||--o{ suppliers : "platform_supplier_id"
+  price_request_lines ||--o{ price_request_offers : "line_id"
+  price_request_suppliers ||--o{ price_request_offers : "request_supplier_id"
+  price_requests ||--o{ price_request_lines : "request_id"
+  price_requests ||--o{ price_request_suppliers : "request_id"
+  price_requests ||--o{ purchase_orders : "price_request_id"
+  purchase_invoices ||--o{ credit_requests : "invoice_id"
+  purchase_invoices ||--o{ credit_requests : "organization_id, invoice_id"
+  purchase_invoices ||--o{ purchase_invoice_lines : "invoice_id"
+  purchase_invoices ||--o{ purchase_invoice_lines : "organization_id, invoice_id"
+  purchase_items ||--o{ catalog_price_changes : "item_id"
+  purchase_items ||--o{ catalog_price_changes : "organization_id, item_id"
+  purchase_items ||--o{ credit_request_lines : "item_id"
+  purchase_items ||--o{ credit_request_lines : "organization_id, item_id"
+  purchase_items ||--o{ inventory_lines : "item_id"
+  purchase_items ||--o{ inventory_lines : "organization_id, item_id"
+  purchase_items ||--o{ invoice_label_links : "item_id"
+  purchase_items ||--o{ invoice_label_links : "organization_id, item_id"
+  purchase_items ||--o{ item_stock_settings : "item_id"
+  purchase_items ||--o{ item_stock_settings : "organization_id, item_id"
+  purchase_items ||--o{ order_template_lines : "item_id"
+  purchase_items ||--o{ order_template_lines : "organization_id, item_id"
+  purchase_items ||--o{ price_request_lines : "item_id"
+  purchase_items ||--o{ price_request_lines : "organization_id, item_id"
+  purchase_items ||--o{ purchase_invoice_lines : "item_id"
+  purchase_items ||--o{ purchase_invoice_lines : "organization_id, item_id"
+  purchase_items ||--o{ purchase_order_lines : "item_id"
+  purchase_items ||--o{ purchase_order_lines : "organization_id, item_id"
+  purchase_items ||--o{ recipe_lines : "item_id"
+  purchase_items ||--o{ recipe_lines : "organization_id, item_id"
+  purchase_items ||--o{ stock_expiry_lots : "item_id"
+  purchase_items ||--o{ stock_expiry_lots : "organization_id, item_id"
+  purchase_items ||--o{ stock_losses : "item_id"
+  purchase_items ||--o{ stock_losses : "organization_id, item_id"
+  purchase_items ||--o{ stock_transfer_lines : "item_id"
+  purchase_items ||--o{ stock_transfer_lines : "organization_id, item_id"
+  purchase_items ||--o{ supplier_offers : "item_id"
+  purchase_items ||--o{ supplier_offers : "organization_id, item_id"
+  purchase_order_groups ||--o{ purchase_orders : "group_id"
+  purchase_order_lines ||--o{ stock_expiry_lots : "order_line_id"
+  purchase_orders |o--o{ purchase_orders : "backorder_of_id"
+  purchase_orders |o--o{ purchase_orders : "organization_id, backorder_of_id"
+  purchase_orders ||--o{ credit_requests : "organization_id, purchase_order_id"
+  purchase_orders ||--o{ credit_requests : "purchase_order_id"
+  purchase_orders ||--o{ delivery_note_scans : "order_id"
+  purchase_orders ||--o{ delivery_note_scans : "organization_id, order_id"
+  purchase_orders ||--o{ purchase_invoices : "organization_id, purchase_order_id"
+  purchase_orders ||--o{ purchase_invoices : "purchase_order_id"
+  purchase_orders ||--o{ purchase_order_lines : "order_id"
+  purchase_orders ||--o{ purchase_order_lines : "organization_id, order_id"
+  recipe_categories ||--o{ recipes : "category_id"
+  recipes ||--o{ recipe_lines : "organization_id, recipe_id"
+  recipes ||--o{ recipe_lines : "organization_id, sub_recipe_id"
+  recipes ||--o{ recipe_lines : "recipe_id"
+  recipes ||--o{ recipe_lines : "sub_recipe_id"
+  recipes ||--o{ recipe_versions : "organization_id, recipe_id"
+  recipes ||--o{ recipe_versions : "recipe_id"
+  stock_losses ||--o{ stock_expiry_lots : "loss_id"
+  stock_transfers ||--o{ stock_transfer_lines : "transfer_id"
+  supplier_offers ||--o{ supplier_offer_prices : "offer_id"
+  suppliers ||--o{ catalog_price_changes : "organization_id, supplier_id"
+  suppliers ||--o{ catalog_price_changes : "supplier_id"
+  suppliers ||--o{ credit_requests : "organization_id, supplier_id"
+  suppliers ||--o{ credit_requests : "supplier_id"
+  suppliers ||--o{ order_templates : "organization_id, supplier_id"
+  suppliers ||--o{ order_templates : "supplier_id"
+  suppliers ||--o{ price_request_suppliers : "organization_id, supplier_id"
+  suppliers ||--o{ price_request_suppliers : "supplier_id"
+  suppliers ||--o{ purchase_invoices : "organization_id, supplier_id"
+  suppliers ||--o{ purchase_invoices : "supplier_id"
+  suppliers ||--o{ purchase_items : "default_supplier_id"
+  suppliers ||--o{ purchase_items : "organization_id, default_supplier_id"
+  suppliers ||--o{ purchase_order_groups : "organization_id, supplier_id"
+  suppliers ||--o{ purchase_order_groups : "supplier_id"
+  suppliers ||--o{ purchase_orders : "organization_id, supplier_id"
+  suppliers ||--o{ purchase_orders : "supplier_id"
+  suppliers ||--o{ supplier_customer_refs : "organization_id, supplier_id"
+  suppliers ||--o{ supplier_customer_refs : "supplier_id"
+  suppliers ||--o{ supplier_logos : "organization_id, supplier_id"
+  suppliers ||--o{ supplier_logos : "supplier_id"
+  suppliers ||--o{ supplier_offers : "organization_id, supplier_id"
+  suppliers ||--o{ supplier_offers : "supplier_id"
+  suppliers ||--o{ supplier_payment_notices : "organization_id, supplier_id"
+  suppliers ||--o{ supplier_payment_notices : "supplier_id"
+  users ||--o{ catalog_price_changes : "created_by"
+  users ||--o{ credit_request_photos : "created_by"
+  users ||--o{ credit_requests : "closed_by"
+  users ||--o{ credit_requests : "created_by"
+  users ||--o{ delivery_note_scans : "created_by"
+  users ||--o{ express_counts : "created_by"
+  users ||--o{ inventories : "created_by"
+  users ||--o{ inventories : "validated_by"
+  users ||--o{ invoice_label_links : "created_by"
+  users ||--o{ order_templates : "created_by"
+  users ||--o{ platform_catalog_items : "updated_by"
+  users ||--o{ platform_catalog_offers : "updated_by"
+  users ||--o{ platform_catalog_suppliers : "updated_by"
+  users ||--o{ platform_family_icons : "updated_by"
+  users ||--o{ platform_offer_account_prices : "updated_by"
+  users ||--o{ platform_offer_assignments : "created_by"
+  users ||--o{ platform_offer_hidden : "created_by"
+  users ||--o{ platform_supplier_assignments : "created_by"
+  users ||--o{ platform_supplier_hidden : "created_by"
+  users ||--o{ price_requests : "created_by"
+  users ||--o{ purchase_budgets : "updated_by"
+  users ||--o{ purchase_carts : "updated_by"
+  users ||--o{ purchase_control_settings : "updated_by"
+  users ||--o{ purchase_families : "updated_by"
+  users ||--o{ purchase_invoices : "cancelled_by"
+  users ||--o{ purchase_invoices : "created_by"
+  users ||--o{ purchase_items : "allergens_verified_by"
+  users ||--o{ purchase_order_groups : "created_by"
+  users ||--o{ purchase_orders : "approval_requested_by"
+  users ||--o{ purchase_orders : "approved_by"
+  users ||--o{ purchase_orders : "created_by"
+  users ||--o{ purchase_orders : "received_by"
+  users ||--o{ purchase_orders : "rejected_by"
+  users ||--o{ purchase_orders : "supplier_gaps_ack_by"
+  users ||--o{ recipe_versions : "created_by"
+  users ||--o{ recipes : "created_by"
+  users ||--o{ set_menus : "created_by"
+  users ||--o{ stock_expiry_lots : "closed_by"
+  users ||--o{ stock_expiry_lots : "created_by"
+  users ||--o{ stock_losses : "cancelled_by"
+  users ||--o{ stock_losses : "created_by"
+  users ||--o{ stock_rotation_settings : "updated_by"
+  users ||--o{ stock_transfers : "cancelled_by"
+  users ||--o{ stock_transfers : "created_by"
+  users ||--o{ supplier_customer_refs : "updated_by"
+  users ||--o{ supplier_offer_prices : "created_by"
+  users ||--o{ supplier_offers : "created_by"
+  users ||--o{ supplier_offers : "updated_by"
+  users ||--o{ supplier_payment_notice_settings : "enabled_by"
+  users ||--o{ suppliers : "created_by"

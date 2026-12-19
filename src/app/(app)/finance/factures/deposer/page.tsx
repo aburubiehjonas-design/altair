@@ -10,6 +10,7 @@ import { Money } from "@/lib/finance";
 import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { depositAction } from "./actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Déposer une facture" };
 
@@ -41,13 +42,13 @@ export default async function DepositPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
-  const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(() => null) : null;
+  const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(logged("factures/deposer", null)) : null;
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const today = todayParis();
   // Justificatif d'une opération bancaire (lot 3) : montant et date repris de l'opération, puis rapprochement.
   const op =
     typeof sp.tx === "string" && /^[0-9a-f-]{36}$/i.test(sp.tx)
-      ? await operationDetail(s.ctx, sp.tx).catch(() => null)
+      ? await operationDetail(s.ctx, sp.tx).catch(logged("factures/deposer", null))
       : null;
   const opAmount = op?.record.amount ? Money.of(op.record.amount) : null;
   const prefillAmount = opAmount

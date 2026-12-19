@@ -39,8 +39,10 @@ import { listRecommendations } from "@/lib/services/steering/recommendations";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
+import { DomainError } from "@/lib/errors";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 
-export class AssistantError extends Error {}
+export class AssistantError extends DomainError {}
 export const AI_PROVIDER = "anthropic";
 /** Questions par personne et par jour (garde-fou contre une boucle ou un usage abusif). */
 export const DAILY_QUESTIONS = 60;
@@ -701,7 +703,7 @@ export async function runTool(
     }
   } catch (e) {
     if (e instanceof ReportError) return err(e.message);
-    if (e instanceof Error && /Permission|accès|introuvable/i.test(e.message + e.name))
+    if (e instanceof PermissionDeniedError || (e instanceof DomainError && e.code === "introuvable"))
       return err("Accès non autorisé ou établissement inconnu pour ce rôle.");
     console.error("[assistant] outil", name, e);
     return err("Erreur technique pendant le calcul.");
@@ -739,13 +741,13 @@ export async function listConversations(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 async function ownConversation(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new AssistantError("Conversation introuvable.");
+  if (!isUuid(id)) throw new AssistantError("Conversation introuvable.", { code: "introuvable" });
   const c = schema.aiConversations;
   const [row] = await dbx
     .select()
     .from(c)
     .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId), eq(c.userId, ctx.userId)));
-  if (!row) throw new AssistantError("Conversation introuvable.");
+  if (!row) throw new AssistantError("Conversation introuvable.", { code: "introuvable" });
   return row;
 }
 
@@ -785,7 +787,7 @@ export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB
         ),
       )
       .returning({ id: schema.aiConversations.id });
-    if (!deleted.length) throw new AssistantError("Conversation introuvable.");
+    if (!deleted.length) throw new AssistantError("Conversation introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

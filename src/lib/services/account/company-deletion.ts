@@ -27,10 +27,11 @@ import {
   type DeletionGroup,
   type PurgeRoot,
 } from "@/lib/services/account/establishment-deletion";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
-export class CompanyDeletionError extends Error {
-  constructor(message: string) {
-    super(message);
+export class CompanyDeletionError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "CompanyDeletionError";
   }
 }
@@ -180,7 +181,7 @@ export async function deleteCompany(
     const legalName = first.company.legalName;
     if (input.confirmName.trim() !== legalName.trim())
       throw new CompanyDeletionError(`Pour confirmer, retapez exactement le nom de la société : « ${legalName} ».`);
-    await assertRecentExport(ctx.organizationId, tx as unknown as DB); // REG-013 : archive téléchargée avant tout effacement
+    await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     // La ligne de la société est aussi verrouillée (FOR UPDATE) : la création d'un établissement prend un verrou
     // FOR KEY SHARE sur la société (contrôle de clé étrangère), elle attend donc la fin de la suppression puis échoue.

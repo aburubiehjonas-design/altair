@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -20,8 +20,9 @@ import {
   type ExpressCandidate,
 } from "@/lib/purchasing/express-count";
 import { parisDate } from "@/lib/team/clock";
+import { DomainError } from "@/lib/errors";
 
-export class ExpressCountError extends Error {}
+export class ExpressCountError extends DomainError {}
 
 const qty = z
   .string()

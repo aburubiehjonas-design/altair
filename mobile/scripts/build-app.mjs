@@ -21,10 +21,11 @@
  * Sans elles, l'application est construite sans le module de notifications : le site le voit et ne propose rien.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { mobilePackage, varianteDe } from "./dependances.mjs";
 
 const mobile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(mobile, "..");
@@ -61,30 +62,11 @@ const run = (cmd, argv, opts = {}) => execFileSync(cmd, argv, { cwd: dir, stdio:
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 
-// 1. Projet Capacitor minimal (versions figées : une mise à jour se fait ici, testée par la CI).
-const CAP = "9.2.0";
-writeFileSync(
-  path.join(dir, "package.json"),
-  JSON.stringify(
-    {
-      name: `altair-${app.code}`,
-      private: true,
-      version,
-      dependencies: {
-        "@capacitor/core": CAP,
-        "@capacitor/android": CAP,
-        "@capacitor/ios": CAP,
-        "@capacitor/splash-screen": "9.0.2",
-        "@capacitor/status-bar": "9.0.2",
-        "@capacitor/app": "9.0.2",
-        ...(push ? { "@capacitor/push-notifications": "9.0.2" } : {}),
-      },
-      devDependencies: { "@capacitor/cli": CAP, "@capacitor/assets": "4.0.0", sharp: "0.34.5" },
-    },
-    null,
-    2,
-  ),
-);
+// 1. Projet Capacitor minimal : dépendances de mobile/dependances.json, figées par mobile/lock/ (ARC-22, v0.619).
+// `npm ci` installe exactement l'arbre verrouillé ; il échoue si le verrou ne correspond plus (relancer
+// node mobile/scripts/verrouiller.mjs après une modification de mobile/dependances.json).
+writeFileSync(path.join(dir, "package.json"), JSON.stringify(mobilePackage(push), null, 2));
+copyFileSync(path.join(mobile, "lock", varianteDe(push), "package-lock.json"), path.join(dir, "package-lock.json"));
 writeFileSync(
   path.join(dir, "capacitor.config.json"),
   JSON.stringify(
@@ -124,7 +106,7 @@ const fill = (s) =>
 for (const f of ["index.html", "offline.html"])
   writeFileSync(path.join(dir, "www", f), fill(readFileSync(path.join(mobile, "www", f), "utf8")));
 
-run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"]);
+run("npm", ["ci", "--no-audit", "--no-fund", "--loglevel=error"]);
 
 // 3. Icônes et écran de démarrage, à partir de l'emblème ALTAIR (mêmes couleurs que les icônes du site).
 const sharp = createRequire(path.join(dir, "package.json"))("sharp");
@@ -203,6 +185,15 @@ if (wantAndroid && app.location)
   );
 
 if (wantAndroid) {
+  // Audit cyber v0.610 (CY-12) : pas de sauvegarde Android de l'appli (Google Drive, transfert vers un nouveau téléphone) :
+  // le témoin de session de la vue web ne doit pas suivre une sauvegarde ou être restauré sur un autre appareil.
+  edit("android/app/src/main/AndroidManifest.xml", (s) =>
+    s.includes('android:allowBackup="false"')
+      ? s
+      : s.includes("android:allowBackup=")
+        ? s.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"')
+        : s.replace(/<application\b/, '<application android:allowBackup="false"'),
+  );
   edit("android/app/src/main/AndroidManifest.xml", (s) =>
     s.includes("android.permission.CAMERA")
       ? s

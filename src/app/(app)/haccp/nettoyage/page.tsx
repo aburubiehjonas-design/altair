@@ -11,7 +11,8 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { cancelCleaningAction, cleaningPresetAction } from "../actions";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { CleaningForm } from "./cleaning-form";
 
 export const metadata: Metadata = { title: "Plan de nettoyage" };

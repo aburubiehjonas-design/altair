@@ -184,12 +184,12 @@ export async function addThermometer(ctx: AccessContext, input: z.input<typeof t
 /** Retire un thermomètre de la liste (ses vérifications restent au registre). */
 export async function retireThermometer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  if (!isUuid(id)) throw new HaccpError("Thermomètre introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Thermomètre introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(H)
     .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)));
-  if (!t) throw new HaccpError("Thermomètre introuvable.");
+  if (!t) throw new HaccpError("Thermomètre introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   if (t.archivedAt) return;
   await dbx.transaction(async (tx) => {
@@ -253,7 +253,7 @@ export async function recordThermometerCheck(
     .select()
     .from(H)
     .where(and(eq(H.id, d.thermometerId), eq(H.organizationId, ctx.organizationId)));
-  if (!t || t.archivedAt) throw new HaccpError("Thermomètre introuvable ou retiré.");
+  if (!t || t.archivedAt) throw new HaccpError("Thermomètre introuvable ou retiré.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   const r = thermoCheck(measured);
   if (r.conform && d.action) throw new HaccpError("Thermomètre fiable : aucune action à indiquer.");
@@ -344,12 +344,12 @@ export async function cancelThermometerCheck(ctx: AccessContext, id: string, rea
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Vérification introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Vérification introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Vérification introuvable.");
+  if (!row) throw new HaccpError("Vérification introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new HaccpError("Vérification déjà annulée.");
   await dbx.transaction(async (tx) => {

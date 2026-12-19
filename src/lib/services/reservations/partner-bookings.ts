@@ -35,8 +35,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { DomainError } from "@/lib/errors";
 
-export class PartnerBookingError extends Error {}
+export class PartnerBookingError extends DomainError {}
 
 export type ImportOrigin = "api" | "fichier" | "demo";
 export interface PartnerImportSummary {
@@ -431,7 +432,7 @@ export async function connectPartner(
   if (reason) throw new PartnerBookingError(reason);
   const cfg = { connectedBy: ctx.userId, mode: partnersMock() ? "demo" : "api" };
   await dbx.transaction(async (tx) => {
-    const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId, partner);
+    const c = await connectionOf(tx, ctx.organizationId, establishmentId, partner);
     if (c)
       await tx
         .update(IC)

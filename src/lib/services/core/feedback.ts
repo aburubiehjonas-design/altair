@@ -31,9 +31,10 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isPlatformAdminInTestOrg } from "@/lib/services/platform/platform";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export class FeedbackError extends Error {}
+export class FeedbackError extends DomainError {}
 
 const MAX_SCREENSHOT = 5 * 1024 * 1024;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -241,12 +242,12 @@ export async function findSimilar(ctx: AccessContext, text: string, dbx: DB = de
 }
 
 async function loadItem(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.");
+  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.", { code: "introuvable" });
   const [it] = await dbx
     .select()
     .from(F)
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), visibleTo(ctx)));
-  if (!it) throw new FeedbackError("Idée introuvable.");
+  if (!it) throw new FeedbackError("Idée introuvable.", { code: "introuvable" });
   return it;
 }
 
@@ -607,16 +608,16 @@ export async function canDeleteFeedback(ctx: AccessContext, id: string, dbx: DB 
  */
 export async function deleteFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "feedback.use");
-  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.");
+  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
-    const admin = canManage(ctx) || (await isPlatformAdminInTestOrg(ctx, tx as unknown as DB));
+    const admin = canManage(ctx) || (await isPlatformAdminInTestOrg(ctx, tx));
     // La direction (et le super-administrateur dans une organisation de test) voit toute l'organisation ; les autres selon les règles de visibilité.
     const [it] = await tx
       .select()
       .from(F)
       .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), admin ? sql`true` : visibleTo(ctx)))
       .for("update");
-    if (!it) throw new FeedbackError("Idée introuvable.");
+    if (!it) throw new FeedbackError("Idée introuvable.", { code: "introuvable" });
     const absorbed = await tx
       .select({ id: F.id, number: F.number, title: F.title })
       .from(F)

@@ -72,8 +72,9 @@ import {
   type GoogleOrgConfig,
   type Tx,
 } from "@/lib/services/marketing/google-connection";
+import { DomainError } from "@/lib/errors";
 
-export class AutopublishError extends Error {}
+export class AutopublishError extends DomainError {}
 const A = schema.reviewAutopublish,
   P = schema.reviewPublications,
   V = schema.reviews;
@@ -1236,7 +1237,7 @@ async function publishOne(
 
 async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
   assertPermission(ctx, "reviews.manage");
-  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw new AutopublishError("Avis introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw new AutopublishError("Avis introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select()
     .from(P)

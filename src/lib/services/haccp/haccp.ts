@@ -105,12 +105,12 @@ export const equipmentSchema = z
 export type EquipmentInput = z.input<typeof equipmentSchema>;
 
 async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Équipement introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Équipement introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, id), eq(schema.equipment.organizationId, ctx.organizationId)));
-  if (!e) throw new HaccpError("Équipement introuvable.");
+  if (!e) throw new HaccpError("Équipement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -153,7 +153,7 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadEquipment(ctx, id, tx as unknown as DB);
+      const before = await loadEquipment(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
       // HX-24 : un changement de plage exige un motif, gardé dans l'historique de l'équipement (ajout seul).
@@ -399,7 +399,7 @@ export async function recordTemperatures(
   const rows = filled.map((e) => {
     const q = byId.get(e.equipmentId);
     if (!q || q.establishmentId !== data.establishmentId || q.archivedAt)
-      throw new HaccpError("Un équipement est introuvable ou archivé : rechargez la page.");
+      throw new HaccpError("Un équipement est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
     let t: string;
     try {
       t = parseTemperature(e.temperature);
@@ -494,14 +494,14 @@ export async function cancelReading(ctx: AccessContext, id: string, reason: stri
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Relevé introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Relevé introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.temperatureReadings)
     .where(
       and(eq(schema.temperatureReadings.id, id), eq(schema.temperatureReadings.organizationId, ctx.organizationId)),
     );
-  if (!r) throw new HaccpError("Relevé introuvable.");
+  if (!r) throw new HaccpError("Relevé introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Ce relevé est déjà annulé.");
   await dbx.transaction(async (tx) => {
@@ -837,7 +837,7 @@ export async function createReceptionControl(
       .select()
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-    if (!s) throw new HaccpError("Fournisseur introuvable.");
+    if (!s) throw new HaccpError("Fournisseur introuvable.", { code: "introuvable" });
     supplierName = s.name;
   }
   if (!supplierName) throw new HaccpError("Indiquez le fournisseur.");
@@ -852,7 +852,7 @@ export async function createReceptionControl(
         ),
       );
     if (!po || po.establishmentId !== data.establishmentId)
-      throw new HaccpError("Commande introuvable pour cet établissement.");
+      throw new HaccpError("Commande introuvable pour cet établissement.", { code: "introuvable" });
     // HACCP-05 : viande hachée ou poisson frais dans la commande : leur température se relève à part (≤ 2 °C).
     if (data.goods.includes("frais") && data.decision !== "refuse") {
       const names = await dbx
@@ -883,7 +883,7 @@ export async function createReceptionControl(
       .where(
         and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
       );
-    if (found.length !== itemIds.length) throw new HaccpError("Un produit est introuvable.");
+    if (found.length !== itemIds.length) throw new HaccpError("Un produit est introuvable.", { code: "introuvable" });
   }
   let replaced: typeof schema.receptionControls.$inferSelect | null = null;
   if (data.replacesId) {
@@ -940,7 +940,7 @@ export async function createReceptionControl(
       data.decision === "refuse" || !lines.length
         ? lines.map(() => null)
         : await linkReceptionLots(
-            tx as unknown as DB,
+            tx,
             ctx,
             data.establishmentId,
             data.purchaseOrderId,
@@ -1169,7 +1169,7 @@ export async function cancelReceptionControl(ctx: AccessContext, id: string, rea
 
 export async function getReceptionControl(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select({
       control: schema.receptionControls,
@@ -1180,7 +1180,7 @@ export async function getReceptionControl(ctx: AccessContext, id: string, dbx: D
     .innerJoin(schema.users, eq(schema.users.id, schema.receptionControls.recordedBy))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.receptionControls.establishmentId))
     .where(and(eq(schema.receptionControls.id, id), eq(schema.receptionControls.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Contrôle introuvable.");
+  if (!row) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.control.establishmentId, dbx);
   const lines = await dbx
     .select()
@@ -1203,7 +1203,7 @@ export async function getReceptionControl(ctx: AccessContext, id: string, dbx: D
 /** Photo d'un contrôle à réception, pour les personnes qui ont accès à l'établissement. */
 export async function readReceptionPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   const r = await getReceptionControl(ctx, id, dbx);
-  if (!r.hasPhoto) throw new HaccpError("Photo introuvable.");
+  if (!r.hasPhoto) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select({ data: schema.receptionControlPhotos.data, mime: schema.receptionControlPhotos.mime })
     .from(schema.receptionControlPhotos)
@@ -1213,7 +1213,7 @@ export async function readReceptionPhoto(ctx: AccessContext, id: string, dbx: DB
         eq(schema.receptionControlPhotos.organizationId, ctx.organizationId),
       ),
     );
-  if (!p) throw new HaccpError("Photo introuvable.");
+  if (!p) throw new HaccpError("Photo introuvable.", { code: "introuvable" });
   return p;
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listRecipes } from "@/lib/services/purchasing/stock";
+import { listRecipes } from "@/lib/services/purchasing/recipes";
 import type { SetMenu } from "@/lib/services/purchasing/set-menus";
 import { coursesOf } from "@/lib/set-menus/costing";
 import type { SetMenuFormValue } from "./set-menu-form";

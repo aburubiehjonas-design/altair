@@ -78,8 +78,10 @@ import {
   safeError,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
+import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class GooglePostError extends Error {}
+export class GooglePostError extends DomainError {}
 export { AUTOPUBLISH_CONFIRMATION };
 const S = schema.googlePostSettings,
   P = schema.googlePosts,
@@ -466,7 +468,7 @@ export async function setGooglePostAutopublish(
         throw new GooglePostError(
           `Pour activer la publication automatique, tapez exactement « ${AUTOPUBLISH_CONFIRMATION} ».`,
         );
-      if (await orgIsDemo(ctx.organizationId, tx as unknown as DB))
+      if (await orgIsDemo(ctx.organizationId, tx))
         throw new GooglePostError("Organisation de démonstration : aucune publication sur Google.");
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).");
@@ -568,12 +570,12 @@ const postCols = {
 type PostRow = Awaited<ReturnType<typeof getPostRow>>;
 
 async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.");
+  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select(postCols)
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!r) throw new GooglePostError("Actualité introuvable.");
+  if (!r) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -1048,7 +1050,7 @@ export async function readGooglePostImage(ctx: AccessContext, id: string, dbx: D
     .select({ data: P.image, mime: P.imageMime })
     .from(P)
     .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.");
+  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 
@@ -1078,7 +1080,7 @@ async function estInfo(
     .from(E)
     .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
   // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
-  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(() => null);
+  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
   const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
   const keywords = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
   return {

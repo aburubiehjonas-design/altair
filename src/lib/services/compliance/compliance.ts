@@ -45,10 +45,11 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import type { AlertItem } from "@/lib/services/core/alerts";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
-export class ComplianceError extends Error {
-  constructor(message: string) {
-    super(message);
+export class ComplianceError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "ComplianceError";
   }
 }
@@ -439,7 +440,7 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
     .select()
     .from(O)
     .where(eq(O.code, String(input.obligationCode ?? "")));
-  if (!o) throw new ComplianceError("Obligation introuvable dans le référentiel.");
+  if (!o) throw new ComplianceError("Obligation introuvable dans le référentiel.", { code: "introuvable" });
   const status = input.status;
   if (!["verifie", "non_applicable_declare", "en_cours", "non_verifiable"].includes(status))
     throw new ComplianceError("État invalide.");
@@ -456,7 +457,7 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
       .from(B)
       .where(and(eq(B.id, input.documentId), eq(B.organizationId, ctx.organizationId)));
     if (!d || d.establishmentId !== input.establishmentId || !canReadSensitivity(ctx, d.sensitivity))
-      throw new ComplianceError("Justificatif introuvable pour cet établissement.");
+      throw new ComplianceError("Justificatif introuvable pour cet établissement.", { code: "introuvable" });
     if (d.archivedAt) throw new ComplianceError("Ce justificatif est archivé : choisissez sa version en cours.");
     documentId = d.id;
   }
@@ -731,7 +732,7 @@ export type ValidationInput = {
 
 async function loadObligation(code: string, dbx: DB) {
   const [o] = await dbx.select().from(O).where(eq(O.code, code));
-  if (!o) throw new ComplianceError("Obligation introuvable dans le référentiel.");
+  if (!o) throw new ComplianceError("Obligation introuvable dans le référentiel.", { code: "introuvable" });
   return o;
 }
 

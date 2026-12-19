@@ -26,6 +26,7 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { NotFoundError } from "@/lib/errors";
 
 /** Tables jamais exportées : connexions, invitations et abonnements techniques. */
 const SKIP_TABLES = new Set(["sessions", "account_invites", "push_subscriptions"]);
@@ -194,7 +195,7 @@ export async function exportOrganizationData(
   await assertCanDeleteStructure(ctx, dbx);
   if (!UUID.test(ctx.organizationId)) throw new Error("Organisation invalide.");
   const [org] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-  if (!org) throw new Error("Organisation introuvable.");
+  if (!org) throw new NotFoundError("Organisation introuvable.");
   const date = todayParis();
   const slug = org.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "compte";
   const fileName = `altair-export-${slug}-${date}.zip`;

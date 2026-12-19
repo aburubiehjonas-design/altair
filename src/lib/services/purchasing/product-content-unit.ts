@@ -49,7 +49,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
     .select()
     .from(I)
     .where(and(eq(I.id, itemId), eq(I.organizationId, ctx.organizationId)));
-  if (!item) throw new ProductError("Produit introuvable.");
+  if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const plan = contentUnitPlan(item);
   if (!plan) throw new ProductError("Indiquez d'abord la contenance du produit (ex. 1 fût = 30 L).");
   const f = new D(plan.factor);

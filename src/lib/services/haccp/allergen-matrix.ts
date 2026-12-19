@@ -10,9 +10,10 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
-import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/stock";
+import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 export type MatrixDish = {
   id: string;
@@ -216,7 +217,7 @@ export async function setAllergenPageDishes(
   });
 }
 
-export class AllergenPageError extends Error {}
+export class AllergenPageError extends DomainError {}
 
 /**
  * HACCP-10 : la page publique (QR en salle, sans connexion) ne recalcule plus toutes les fiches à chaque scan. Résultat

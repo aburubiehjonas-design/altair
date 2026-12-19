@@ -530,9 +530,14 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const m = await phone.newPage();
       await m.goto(BASE + "/tablette?code=" + code);
       await m.click('button:has-text("Appairer l\'appareil")');
-      // Aucun code ni nom à choisir : l'accueil HACCP s'ouvre directement.
+      // Aucun code : l'HACCP s'ouvre directement, puis le prénom est demandé d'un appui (HX-10, v0.618.2).
       await m.waitForURL(/\/haccp$/);
+      await m.locator("[data-haccp-gate]").waitFor();
+      assert.equal(await m.locator("[data-tablet-home]").count(), 0, "tablette HACCP : pas d'accueil avant le prénom");
+      await shot(m, "75a-haccp-qui-etes-vous");
+      await m.locator("[data-haccp-gate-person]").first().click();
       await m.locator("[data-tablet-home]").waitFor();
+      await m.locator("[data-haccp-who] [aria-pressed=true]").waitFor();
       assert.equal(await m.locator("[data-module-tile]").count(), 6);
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
@@ -639,6 +644,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.goto(BASE + "/tablette?code=" + haccpCode);
       await m.click('button:has-text("Appairer l\'appareil")');
       await m.waitForURL(/\/haccp$/);
+      // HX-10 (v0.618.2) : prénom obligatoire, un appui.
+      await m.locator("[data-haccp-gate-person]").first().click();
       await m.locator("[data-tablet-home]").waitFor();
       assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
       // v0.258 puis UX-14 (v0.475) : zoom impossible sur un appareil appairé (rendu au site dans le navigateur).

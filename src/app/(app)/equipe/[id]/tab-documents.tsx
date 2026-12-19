@@ -25,6 +25,7 @@ import { cancelSignatureAction, resendSignatureAction } from "../signature-actio
 import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
 import { EmptyRows, Menu, Modal, Section, softTable } from "./fiche-parts";
 import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 
 const small =
   "inline-flex h-8 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -61,7 +62,7 @@ export async function DocumentsTab({
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
   const employerMarks =
     canManage && sp.fenetre === "generer"
-      ? await employerSignatureInfo(ctx, e.establishmentId).catch(() => null)
+      ? await employerSignatureInfo(ctx, e.establishmentId).catch(logged("tab-documents", null))
       : null;
   const marks = employerMarks
     ? {

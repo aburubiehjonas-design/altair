@@ -22,8 +22,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
+import { DomainError } from "@/lib/errors";
 
-export class LeaveError extends Error {}
+export class LeaveError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Paris",
@@ -234,12 +235,12 @@ export async function leaveDetail(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
-  if (!isUuid(employeeId)) throw new LeaveError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new LeaveError("Salarié introuvable.");
+  if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   const today = opts.today ?? todayParis();
   const [row] = await computeFor(ctx, [e], today, dbx);
@@ -375,7 +376,7 @@ export async function addLeaveAdjustment(
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new LeaveError("Salarié introuvable.");
+  if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -403,13 +404,13 @@ export async function addLeaveAdjustment(
 
 export async function deleteLeaveAdjustment(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new LeaveError("Ligne introuvable.");
+  if (!isUuid(id)) throw new LeaveError("Ligne introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ a: schema.leaveAdjustments, est: schema.employees.establishmentId })
     .from(schema.leaveAdjustments)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.leaveAdjustments.employeeId))
     .where(and(eq(schema.leaveAdjustments.id, id), eq(schema.leaveAdjustments.organizationId, ctx.organizationId)));
-  if (!r) throw new LeaveError("Ligne introuvable.");
+  if (!r) throw new LeaveError("Ligne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.leaveAdjustments).where(eq(schema.leaveAdjustments.id, id));

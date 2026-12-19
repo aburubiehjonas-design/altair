@@ -1,0 +1,1203 @@
+erDiagram
+  allergen_pages {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text token
+    boolean enabled
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    uuid__ hidden_recipe_ids
+  }
+  checklist_run_photos {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid run_id FK
+    integer item_index
+    bytea photo
+    text mime
+    timestamptz created_at
+  }
+  checklist_runs {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid template_id FK
+    text template_name
+    timestamptz done_at
+    jsonb answers
+    integer yes_count
+    integer no_count
+    integer na_count
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    text moment
+    integer photo_count
+    uuid client_ref
+  }
+  checklist_templates {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    jsonb items
+    integer position
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    text due_by
+    text moment
+    text team
+    jsonb photo_items
+  }
+  cleaning_record_photos {
+    uuid record_id PK
+    uuid organization_id FK
+    bytea data
+    text mime
+    integer size
+    timestamptz created_at
+  }
+  cleaning_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid task_id FK
+    timestamptz done_at
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid client_ref
+  }
+  cleaning_tasks {
+    uuid id PK
+    uuid organization_id FK
+    uuid zone_id FK
+    text name
+    text frequency
+    text method
+    integer position
+    timestamptz archived_at
+    timestamptz created_at
+    text due_by
+  }
+  cleaning_zones {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    integer position
+    timestamptz archived_at
+    timestamptz created_at
+  }
+  compliance_items {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid obligation_id FK
+    text status
+    uuid document_id FK
+    text note
+    text reason
+    uuid verified_by FK
+    timestamptz verified_at
+    timestamptz created_at
+  }
+  cooling_methods {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text method
+    uuid equipment_id FK
+    numeric_8_2_ max_quantity_kg
+    text container
+    numeric_5_1_ target_temp
+    integer max_minutes
+    integer check_every_minutes
+    text steps
+    integer position
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  dish_quality_checks {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid recipe_id FK
+    timestamptz checked_at
+    uuid checked_by FK
+    integer weight_g
+    integer target_weight_g
+    smallint tolerance_pct
+    boolean plating_ok
+    boolean temperature_ok
+    boolean conform
+    text comment
+    bytea photo
+    text photo_mime
+    timestamptz created_at
+  }
+  duerp_risks {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid unit_id FK
+    text hazard
+    text situation
+    text existing_measures
+    integer gravity
+    integer probability
+    text planned_action
+    text action_owner
+    date action_due
+    text action_status
+    boolean from_template
+    timestamptz archived_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  duerp_units {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text description
+    integer headcount
+    integer position
+    timestamptz archived_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  duerp_versions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    integer version_no
+    text note
+    jsonb snapshot
+    uuid published_by
+    text published_by_name
+    timestamptz published_at
+  }
+  equipment {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text kind
+    text location
+    boolean temp_tracked
+    numeric_5_1_ temp_min
+    numeric_5_1_ temp_max
+    integer readings_per_day
+    integer position
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    text brand
+    text model
+    text serial_number
+    date installed_on
+    date warranty_until
+    text service_partner
+    text service_phone
+    integer service_every_months
+    numeric_19_2_ purchase_price_ht
+    text food_category
+  }
+  equipment_threshold_changes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    numeric_5_1_ old_min
+    numeric_5_1_ old_max
+    numeric_5_1_ new_min
+    numeric_5_1_ new_max
+    text reason
+    uuid changed_by FK
+    timestamptz created_at
+  }
+  haccp_corrective_actions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    uuid source_id
+    text dedup_key
+    text title
+    text detail
+    timestamptz detected_at
+    text action_taken
+    timestamptz closed_at
+    uuid closed_by FK
+    uuid created_by FK
+    timestamptz created_at
+    text immediate_action
+    text proposed_action
+    timestamptz proposed_at
+    uuid proposed_by FK
+    text refusal_note
+  }
+  haccp_day_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    jsonb reading_times
+    integer alert_after_minutes
+    uuid updated_by FK
+    timestamptz updated_at
+    jsonb closed_weekdays
+    date open_on
+    text default_due_by
+    boolean witness_samples
+    jsonb open_days
+    jsonb closures
+  }
+  haccp_establishment_archives {
+    uuid id PK
+    uuid organization_id FK
+    uuid source_establishment_id
+    text establishment_name
+    date period_from
+    date period_to
+    bytea pdf
+    text sha256
+    uuid created_by
+    timestamptz created_at
+  }
+  haccp_late_alerts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date day
+    text task_key
+    text title
+    timestamptz sent_at
+  }
+  haccp_pms_profiles {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text responsible_name
+    boolean on_site
+    boolean takeaway
+    boolean delivery
+    text water_source
+    text water_note
+    text waste_note
+    timestamptz validated_at
+    uuid validated_by FK
+    text validated_by_name
+    text validated_fingerprint
+    uuid updated_by FK
+    timestamptz updated_at
+    text__ production_families
+    jsonb ccp_answers
+  }
+  haccp_pms_versions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    integer version
+    text fingerprint
+    jsonb content
+    uuid validated_by FK
+    text validated_by_name
+    timestamptz validated_at
+    timestamptz created_at
+  }
+  haccp_sealed_exports {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    date period_from
+    date period_to
+    text verify_token
+    text sha256
+    integer bytes
+    uuid created_by FK
+    timestamptz created_at
+  }
+  haccp_thermometers {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text kind
+    timestamptz last_reminder_at
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  incidents {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text severity
+    text title
+    text description
+    text actions_taken
+    timestamptz occurred_at
+    bytea photo
+    text photo_mime
+    text status
+    uuid reported_by FK
+    timestamptz reported_at
+    timestamptz closed_at
+    uuid closed_by FK
+    text follow_up
+    timestamptz created_at
+  }
+  inspection_shares {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text inspector_code
+    text token_hash
+    text label
+    uuid created_by FK
+    text created_by_name
+    timestamptz expires_at
+    timestamptz revoked_at
+    integer access_count
+    timestamptz last_access_at
+    timestamptz created_at
+    text scope
+    date period_from
+    date period_to
+  }
+  kitchen_labels {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    uuid recipe_id FK
+    uuid item_id FK
+    text product_label
+    text lot_number
+    text supplier_lot
+    timestamptz produced_at
+    date dlc
+    date original_dlc
+    smallint shelf_life_days
+    text service
+    text quantity
+    text__ allergens
+    text__ allergen_traces
+    jsonb ingredients
+    text storage_note
+    text format
+    smallint copies
+    uuid trace_label_id FK
+    uuid printed_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    text prepared_by
+    text original_date_kind
+  }
+  lab_contracts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text provider_name
+    text contact_phone
+    text contact_email
+    date starts_on
+    date ends_on
+    integer visits_per_year
+    text notes
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  lab_documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    uuid contract_id FK
+    uuid visit_id FK
+    text file_name
+    bytea data
+    text mime
+    integer size
+    uuid added_by FK
+    timestamptz created_at
+    timestamptz removed_at
+    uuid removed_by FK
+  }
+  lab_visits {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid contract_id FK
+    date visit_on
+    text technician_name
+    text samples
+    text result
+    text result_note
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    text result_correction_reason
+  }
+  logbook_entries {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text category
+    text team
+    text body
+    boolean important
+    bytea photo
+    text photo_mime
+    uuid author_id FK
+    timestamptz created_at
+    timestamptz done_at
+    uuid done_by FK
+    text done_note
+  }
+  logbook_reads {
+    uuid entry_id FK
+    uuid user_id FK
+    timestamptz read_at
+  }
+  maintenance_interventions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    uuid issue_id FK
+    date performed_on
+    text kind
+    text provider
+    text description
+    numeric_19_2_ cost_ht
+    text invoice_ref
+    date next_due_on
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  maintenance_invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    uuid issue_id FK
+    uuid quote_id FK
+    text source
+    uuid pennylane_record_id FK
+    text kind
+    text repairer
+    text invoice_number
+    date invoice_date
+    numeric_19_4_ amount_ht
+    numeric_19_4_ amount_ttc
+    bytea document
+    text document_mime
+    text document_name
+    jsonb extracted
+    boolean auto
+    text match_reason
+    uuid linked_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  maintenance_issues {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    text title
+    text description
+    text severity
+    bytea photo
+    text photo_mime
+    text status
+    uuid reported_by FK
+    timestamptz reported_at
+    timestamptz resolved_at
+    uuid resolved_by FK
+    text resolution
+    timestamptz created_at
+  }
+  maintenance_quotes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid issue_id FK
+    text repairer
+    text quote_ref
+    date received_on
+    numeric_19_4_ amount_ht
+    numeric_19_4_ amount_ttc
+    text note
+    bytea document
+    text document_mime
+    text document_name
+    jsonb extracted
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    text decision_note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  oil_checks {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    timestamptz checked_at
+    text kind
+    numeric_5_1_ temperature
+    numeric_4_1_ polar_pct
+    boolean conform
+    text corrective_action
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid client_ref
+  }
+  pest_control_contracts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text provider_name
+    text certibiocide_number
+    text contact_phone
+    text contact_email
+    date starts_on
+    date ends_on
+    integer visits_per_year
+    bytea trap_plan
+    text trap_plan_mime
+    integer trap_plan_size
+    text notes
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  pest_control_documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    uuid contract_id FK
+    uuid visit_id FK
+    text file_name
+    bytea data
+    text mime
+    integer size
+    uuid added_by FK
+    timestamptz created_at
+    timestamptz removed_at
+    uuid removed_by FK
+  }
+  pest_control_visits {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid contract_id FK
+    date visit_on
+    text kind
+    text technician_name
+    text activity
+    text__ pests
+    text findings
+    text actions
+    text recommendations
+    text products
+    text sign_token_hash
+    timestamptz sign_token_expires_at
+    timestamptz signed_at
+    text signer_name
+    bytea signature
+    uuid corrective_action_id FK
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  posting_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text code
+    jsonb values
+    text location
+    date installed_on
+    text photo_mime
+    integer photo_size
+    bytea photo
+    uuid validated_by FK
+    text validated_by_name
+    timestamptz validated_at
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  product_recalls {
+    uuid id PK
+    integer source_id
+    text fiche_number
+    integer version
+    timestamptz published_at
+    text label
+    text brand
+    text subcategory
+    text references
+    text__ gtins
+    text__ lots
+    text reason
+    text risks
+    text consumer_actions
+    text sale_area
+    text distributors
+    text fiche_url
+    text image_url
+    date ends_on
+    timestamptz fetched_at
+  }
+  product_temperature_points {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid product_temperature_id FK
+    timestamptz measured_at
+    numeric_5_1_ temperature
+    text note
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid client_ref
+  }
+  product_temperatures {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text product_label
+    timestamptz start_at
+    numeric_5_1_ start_temp
+    timestamptz end_at
+    numeric_5_1_ end_temp
+    text status
+    boolean conform
+    text corrective_action
+    text comment
+    uuid recorded_by FK
+    uuid completed_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid cooling_method_id FK
+    text cooling_method
+    text cooling_method_name
+    numeric_8_2_ quantity_kg
+    text container
+    numeric_5_1_ target_temp
+    integer max_minutes
+    timestamptz danger_exit_at
+    integer danger_minutes
+  }
+  reception_control_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid control_id FK
+    integer position
+    uuid item_id FK
+    text label
+    text category
+    numeric_5_1_ temperature
+    numeric_5_1_ temp_max
+    date dlc
+    text lot_number
+    boolean packaging_ok
+    boolean label_ok
+    boolean conform
+    text note
+    numeric_19_4_ quantity
+    uuid stock_lot_id FK
+    timestamptz created_at
+  }
+  reception_control_photos {
+    uuid control_id PK
+    uuid organization_id FK
+    bytea data
+    text mime
+    integer size
+    timestamptz created_at
+  }
+  reception_controls {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid supplier_id FK
+    text supplier_name
+    uuid purchase_order_id FK
+    timestamptz received_at
+    text delivery_note
+    numeric_5_1_ truck_temperature
+    boolean vehicle_clean
+    boolean conform
+    text decision
+    text corrective_action
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    text__ goods
+    boolean declared_conform
+    text problem
+    uuid replaces_id FK
+  }
+  register_entries {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text topic
+    text title
+    uuid employee_id FK
+    uuid supplier_id FK
+    text organism
+    date performed_on
+    date next_due_on
+    integer quantity
+    text size
+    text result
+    integer participants
+    integer duration_minutes
+    text observations
+    uuid document_id FK
+    text source
+    text source_ref
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+  }
+  regulatory_obligations {
+    uuid id PK
+    text code
+    text title
+    text domain
+    text description
+    jsonb applicability
+    text source_status
+    text source_reference
+    text source_url
+    text reference_origin
+    date catalogued_on
+    date verified_at
+    text validation_status
+    text validator_name
+    text validator_quality
+    date validated_on
+    text legal_delay_text
+    text hr_check
+    boolean active
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  task_completions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid task_id FK
+    date occurrence
+    timestamptz done_at
+    uuid done_by FK
+    text comment
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    bytea photo
+    text photo_mime
+  }
+  task_definitions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text title
+    text instructions
+    text category
+    text frequency
+    jsonb weekdays
+    integer month_day
+    date once_date
+    text due_time
+    uuid assignee_user_id FK
+    date starts_on
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    text team
+    boolean photo_required
+  }
+  temperature_readings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    timestamptz read_at
+    numeric_5_1_ temperature
+    numeric_5_1_ temp_min
+    numeric_5_1_ temp_max
+    boolean conform
+    text corrective_action
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+    uuid sensor_id FK
+    uuid client_ref
+    boolean entered_offline
+  }
+  temperature_sensors {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid equipment_id FK
+    text name
+    text token_hash
+    text token_hint
+    integer keep_every_minutes
+    timestamptz last_seen_at
+    numeric_5_1_ last_temperature
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  thermometer_checks {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid thermometer_id FK
+    timestamptz checked_at
+    numeric_5_1_ measured
+    numeric_5_1_ deviation
+    boolean conform
+    text action
+    text comment
+    text performed_by
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  trace_label_photos {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid trace_label_id FK
+    bytea data
+    text mime
+    integer size
+    uuid added_by FK
+    timestamptz created_at
+    timestamptz removed_at
+    uuid removed_by FK
+  }
+  trace_labels {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    timestamptz taken_at
+    bytea photo
+    text photo_mime
+    integer photo_size
+    uuid item_id FK
+    text product_label
+    text brand
+    text supplier_name
+    text weight
+    date dlc
+    text usage
+    text lot_number
+    jsonb allergens
+    text production_name
+    text comment
+    uuid recorded_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  business_documents ||--o{ compliance_items : "document_id"
+  business_documents ||--o{ register_entries : "document_id"
+  checklist_runs ||--o{ checklist_run_photos : "run_id"
+  checklist_templates ||--o{ checklist_runs : "template_id"
+  cleaning_records ||--o{ cleaning_record_photos : "record_id"
+  cleaning_tasks ||--o{ cleaning_records : "task_id"
+  cleaning_zones ||--o{ cleaning_tasks : "zone_id"
+  cooling_methods ||--o{ product_temperatures : "cooling_method_id"
+  duerp_units ||--o{ duerp_risks : "unit_id"
+  employees ||--o{ register_entries : "employee_id"
+  employees ||--o{ register_entries : "organization_id, employee_id"
+  equipment ||--o{ cooling_methods : "equipment_id"
+  equipment ||--o{ cooling_methods : "organization_id, equipment_id"
+  equipment ||--o{ equipment_threshold_changes : "equipment_id"
+  equipment ||--o{ maintenance_interventions : "equipment_id"
+  equipment ||--o{ maintenance_interventions : "organization_id, equipment_id"
+  equipment ||--o{ maintenance_invoices : "equipment_id"
+  equipment ||--o{ maintenance_invoices : "organization_id, equipment_id"
+  equipment ||--o{ maintenance_issues : "equipment_id"
+  equipment ||--o{ maintenance_issues : "organization_id, equipment_id"
+  equipment ||--o{ oil_checks : "equipment_id"
+  equipment ||--o{ oil_checks : "organization_id, equipment_id"
+  equipment ||--o{ temperature_readings : "equipment_id"
+  equipment ||--o{ temperature_readings : "organization_id, equipment_id"
+  equipment ||--o{ temperature_sensors : "equipment_id"
+  equipment ||--o{ temperature_sensors : "organization_id, equipment_id"
+  establishments ||--o{ allergen_pages : "establishment_id"
+  establishments ||--o{ checklist_run_photos : "establishment_id"
+  establishments ||--o{ checklist_runs : "establishment_id"
+  establishments ||--o{ checklist_templates : "establishment_id"
+  establishments ||--o{ cleaning_records : "establishment_id"
+  establishments ||--o{ cleaning_zones : "establishment_id"
+  establishments ||--o{ compliance_items : "establishment_id"
+  establishments ||--o{ cooling_methods : "establishment_id"
+  establishments ||--o{ dish_quality_checks : "establishment_id"
+  establishments ||--o{ duerp_risks : "establishment_id"
+  establishments ||--o{ duerp_units : "establishment_id"
+  establishments ||--o{ duerp_versions : "establishment_id"
+  establishments ||--o{ equipment : "establishment_id"
+  establishments ||--o{ equipment_threshold_changes : "establishment_id"
+  establishments ||--o{ haccp_corrective_actions : "establishment_id"
+  establishments ||--o{ haccp_day_settings : "establishment_id"
+  establishments ||--o{ haccp_late_alerts : "establishment_id"
+  establishments ||--o{ haccp_pms_profiles : "establishment_id"
+  establishments ||--o{ haccp_pms_versions : "establishment_id"
+  establishments ||--o{ haccp_sealed_exports : "establishment_id"
+  establishments ||--o{ haccp_thermometers : "establishment_id"
+  establishments ||--o{ incidents : "establishment_id"
+  establishments ||--o{ inspection_shares : "establishment_id"
+  establishments ||--o{ kitchen_labels : "establishment_id"
+  establishments ||--o{ lab_contracts : "establishment_id"
+  establishments ||--o{ lab_documents : "establishment_id"
+  establishments ||--o{ lab_visits : "establishment_id"
+  establishments ||--o{ logbook_entries : "establishment_id"
+  establishments ||--o{ maintenance_interventions : "establishment_id"
+  establishments ||--o{ maintenance_invoices : "establishment_id"
+  establishments ||--o{ maintenance_issues : "establishment_id"
+  establishments ||--o{ maintenance_quotes : "establishment_id"
+  establishments ||--o{ oil_checks : "establishment_id"
+  establishments ||--o{ pest_control_contracts : "establishment_id"
+  establishments ||--o{ pest_control_documents : "establishment_id"
+  establishments ||--o{ pest_control_visits : "establishment_id"
+  establishments ||--o{ posting_records : "establishment_id"
+  establishments ||--o{ product_temperature_points : "establishment_id"
+  establishments ||--o{ product_temperatures : "establishment_id"
+  establishments ||--o{ reception_controls : "establishment_id"
+  establishments ||--o{ register_entries : "establishment_id"
+  establishments ||--o{ task_completions : "establishment_id"
+  establishments ||--o{ task_definitions : "establishment_id"
+  establishments ||--o{ temperature_readings : "establishment_id"
+  establishments ||--o{ temperature_sensors : "establishment_id"
+  establishments ||--o{ thermometer_checks : "establishment_id"
+  establishments ||--o{ trace_label_photos : "establishment_id"
+  establishments ||--o{ trace_labels : "establishment_id"
+  haccp_corrective_actions ||--o{ pest_control_visits : "corrective_action_id"
+  haccp_thermometers ||--o{ thermometer_checks : "thermometer_id"
+  lab_contracts ||--o{ lab_documents : "contract_id"
+  lab_contracts ||--o{ lab_visits : "contract_id"
+  lab_visits ||--o{ lab_documents : "visit_id"
+  logbook_entries ||--o{ logbook_reads : "entry_id"
+  maintenance_issues ||--o{ maintenance_interventions : "issue_id"
+  maintenance_issues ||--o{ maintenance_invoices : "issue_id"
+  maintenance_issues ||--o{ maintenance_quotes : "issue_id"
+  maintenance_quotes ||--o{ maintenance_invoices : "quote_id"
+  organizations ||--o{ allergen_pages : "organization_id"
+  organizations ||--o{ checklist_run_photos : "organization_id"
+  organizations ||--o{ checklist_runs : "organization_id"
+  organizations ||--o{ checklist_templates : "organization_id"
+  organizations ||--o{ cleaning_record_photos : "organization_id"
+  organizations ||--o{ cleaning_records : "organization_id"
+  organizations ||--o{ cleaning_tasks : "organization_id"
+  organizations ||--o{ cleaning_zones : "organization_id"
+  organizations ||--o{ compliance_items : "organization_id"
+  organizations ||--o{ cooling_methods : "organization_id"
+  organizations ||--o{ dish_quality_checks : "organization_id"
+  organizations ||--o{ duerp_risks : "organization_id"
+  organizations ||--o{ duerp_units : "organization_id"
+  organizations ||--o{ duerp_versions : "organization_id"
+  organizations ||--o{ equipment : "organization_id"
+  organizations ||--o{ equipment_threshold_changes : "organization_id"
+  organizations ||--o{ haccp_corrective_actions : "organization_id"
+  organizations ||--o{ haccp_day_settings : "organization_id"
+  organizations ||--o{ haccp_establishment_archives : "organization_id"
+  organizations ||--o{ haccp_late_alerts : "organization_id"
+  organizations ||--o{ haccp_pms_profiles : "organization_id"
+  organizations ||--o{ haccp_pms_versions : "organization_id"
+  organizations ||--o{ haccp_sealed_exports : "organization_id"
+  organizations ||--o{ haccp_thermometers : "organization_id"
+  organizations ||--o{ incidents : "organization_id"
+  organizations ||--o{ inspection_shares : "organization_id"
+  organizations ||--o{ kitchen_labels : "organization_id"
+  organizations ||--o{ lab_contracts : "organization_id"
+  organizations ||--o{ lab_documents : "organization_id"
+  organizations ||--o{ lab_visits : "organization_id"
+  organizations ||--o{ logbook_entries : "organization_id"
+  organizations ||--o{ maintenance_interventions : "organization_id"
+  organizations ||--o{ maintenance_invoices : "organization_id"
+  organizations ||--o{ maintenance_issues : "organization_id"
+  organizations ||--o{ maintenance_quotes : "organization_id"
+  organizations ||--o{ oil_checks : "organization_id"
+  organizations ||--o{ pest_control_contracts : "organization_id"
+  organizations ||--o{ pest_control_documents : "organization_id"
+  organizations ||--o{ pest_control_visits : "organization_id"
+  organizations ||--o{ posting_records : "organization_id"
+  organizations ||--o{ product_temperature_points : "organization_id"
+  organizations ||--o{ product_temperatures : "organization_id"
+  organizations ||--o{ reception_control_lines : "organization_id"
+  organizations ||--o{ reception_control_photos : "organization_id"
+  organizations ||--o{ reception_controls : "organization_id"
+  organizations ||--o{ register_entries : "organization_id"
+  organizations ||--o{ task_completions : "organization_id"
+  organizations ||--o{ task_definitions : "organization_id"
+  organizations ||--o{ temperature_readings : "organization_id"
+  organizations ||--o{ temperature_sensors : "organization_id"
+  organizations ||--o{ thermometer_checks : "organization_id"
+  organizations ||--o{ trace_label_photos : "organization_id"
+  organizations ||--o{ trace_labels : "organization_id"
+  pennylane_records ||--o{ maintenance_invoices : "pennylane_record_id"
+  pest_control_contracts ||--o{ pest_control_documents : "contract_id"
+  pest_control_contracts ||--o{ pest_control_visits : "contract_id"
+  pest_control_visits ||--o{ pest_control_documents : "visit_id"
+  product_temperatures ||--o{ product_temperature_points : "product_temperature_id"
+  purchase_items ||--o{ kitchen_labels : "item_id"
+  purchase_items ||--o{ kitchen_labels : "organization_id, item_id"
+  purchase_items ||--o{ reception_control_lines : "item_id"
+  purchase_items ||--o{ reception_control_lines : "organization_id, item_id"
+  purchase_items ||--o{ trace_labels : "item_id"
+  purchase_items ||--o{ trace_labels : "organization_id, item_id"
+  purchase_orders ||--o{ reception_controls : "organization_id, purchase_order_id"
+  purchase_orders ||--o{ reception_controls : "purchase_order_id"
+  reception_controls |o--o{ reception_controls : "replaces_id"
+  reception_controls ||--o{ reception_control_lines : "control_id"
+  reception_controls ||--o{ reception_control_photos : "control_id"
+  recipes ||--o{ dish_quality_checks : "organization_id, recipe_id"
+  recipes ||--o{ dish_quality_checks : "recipe_id"
+  recipes ||--o{ kitchen_labels : "organization_id, recipe_id"
+  recipes ||--o{ kitchen_labels : "recipe_id"
+  regulatory_obligations ||--o{ compliance_items : "obligation_id"
+  stock_expiry_lots ||--o{ reception_control_lines : "stock_lot_id"
+  suppliers ||--o{ reception_controls : "organization_id, supplier_id"
+  suppliers ||--o{ reception_controls : "supplier_id"
+  suppliers ||--o{ register_entries : "organization_id, supplier_id"
+  suppliers ||--o{ register_entries : "supplier_id"
+  task_definitions ||--o{ task_completions : "task_id"
+  temperature_sensors ||--o{ temperature_readings : "sensor_id"
+  trace_labels ||--o{ kitchen_labels : "trace_label_id"
+  trace_labels ||--o{ trace_label_photos : "trace_label_id"
+  users ||--o{ allergen_pages : "created_by"
+  users ||--o{ checklist_runs : "cancelled_by"
+  users ||--o{ checklist_runs : "recorded_by"
+  users ||--o{ checklist_templates : "created_by"
+  users ||--o{ cleaning_records : "cancelled_by"
+  users ||--o{ cleaning_records : "recorded_by"
+  users ||--o{ compliance_items : "verified_by"
+  users ||--o{ cooling_methods : "created_by"
+  users ||--o{ dish_quality_checks : "checked_by"
+  users ||--o{ equipment : "created_by"
+  users ||--o{ equipment_threshold_changes : "changed_by"
+  users ||--o{ haccp_corrective_actions : "closed_by"
+  users ||--o{ haccp_corrective_actions : "created_by"
+  users ||--o{ haccp_corrective_actions : "proposed_by"
+  users ||--o{ haccp_day_settings : "updated_by"
+  users ||--o{ haccp_pms_profiles : "updated_by"
+  users ||--o{ haccp_pms_profiles : "validated_by"
+  users ||--o{ haccp_pms_versions : "validated_by"
+  users ||--o{ haccp_sealed_exports : "created_by"
+  users ||--o{ haccp_thermometers : "created_by"
+  users ||--o{ incidents : "closed_by"
+  users ||--o{ incidents : "reported_by"
+  users ||--o{ inspection_shares : "created_by"
+  users ||--o{ kitchen_labels : "cancelled_by"
+  users ||--o{ kitchen_labels : "printed_by"
+  users ||--o{ lab_contracts : "created_by"
+  users ||--o{ lab_documents : "added_by"
+  users ||--o{ lab_documents : "removed_by"
+  users ||--o{ lab_visits : "cancelled_by"
+  users ||--o{ lab_visits : "recorded_by"
+  users ||--o{ logbook_entries : "author_id"
+  users ||--o{ logbook_entries : "done_by"
+  users ||--o{ logbook_reads : "user_id"
+  users ||--o{ maintenance_interventions : "cancelled_by"
+  users ||--o{ maintenance_interventions : "recorded_by"
+  users ||--o{ maintenance_invoices : "cancelled_by"
+  users ||--o{ maintenance_invoices : "linked_by"
+  users ||--o{ maintenance_issues : "reported_by"
+  users ||--o{ maintenance_issues : "resolved_by"
+  users ||--o{ maintenance_quotes : "created_by"
+  users ||--o{ maintenance_quotes : "decided_by"
+  users ||--o{ oil_checks : "cancelled_by"
+  users ||--o{ oil_checks : "recorded_by"
+  users ||--o{ pest_control_contracts : "created_by"
+  users ||--o{ pest_control_documents : "added_by"
+  users ||--o{ pest_control_documents : "removed_by"
+  users ||--o{ pest_control_visits : "cancelled_by"
+  users ||--o{ pest_control_visits : "recorded_by"
+  users ||--o{ posting_records : "updated_by"
+  users ||--o{ posting_records : "validated_by"
+  users ||--o{ product_temperature_points : "cancelled_by"
+  users ||--o{ product_temperature_points : "recorded_by"
+  users ||--o{ product_temperatures : "cancelled_by"
+  users ||--o{ product_temperatures : "completed_by"
+  users ||--o{ product_temperatures : "recorded_by"
+  users ||--o{ reception_controls : "cancelled_by"
+  users ||--o{ reception_controls : "recorded_by"
+  users ||--o{ register_entries : "cancelled_by"
+  users ||--o{ register_entries : "created_by"
+  users ||--o{ task_completions : "cancelled_by"
+  users ||--o{ task_completions : "done_by"
+  users ||--o{ task_definitions : "assignee_user_id"
+  users ||--o{ task_definitions : "created_by"
+  users ||--o{ temperature_readings : "cancelled_by"
+  users ||--o{ temperature_readings : "recorded_by"
+  users ||--o{ temperature_sensors : "created_by"
+  users ||--o{ thermometer_checks : "cancelled_by"
+  users ||--o{ thermometer_checks : "recorded_by"
+  users ||--o{ trace_label_photos : "added_by"
+  users ||--o{ trace_label_photos : "removed_by"
+  users ||--o{ trace_labels : "cancelled_by"
+  users ||--o{ trace_labels : "recorded_by"

@@ -23,10 +23,28 @@ import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-asyn
 
 type Scope = { orgId: string | null };
 
+/**
+ * État partagé par TOUTES les copies de ce module (ARC-07, v0.619). Next.js compile les pages et les routes (`route.ts`)
+ * dans des paquets séparés : chacun a sa propre copie de tenant.ts, alors que le pool de connexions est unique
+ * (globalThis). Sans état commun, une route liait l'organisation dans sa copie et le pool, créé par une page, lisait
+ * l'autre : les routes (téléchargements, exports, PDF) tournaient sans isolation, vu par la sonde e2e du 19/12.
+ */
+type TenantState = {
+  explicit: AsyncLocalStorage<Scope>;
+  bound: AsyncLocalStorage<Scope>;
+  byRequest: WeakMap<object, Scope>;
+};
+const SHARED = Symbol.for("altair.tenant.state");
+const state: TenantState = ((globalThis as unknown as Record<symbol, TenantState | undefined>)[SHARED] ??= {
+  explicit: new AsyncLocalStorage<Scope>(),
+  bound: new AsyncLocalStorage<Scope>(),
+  byRequest: new WeakMap<object, Scope>(),
+});
+
 /** Bloc explicite (withTenant / withoutTenant) : prioritaire sur tout le reste. */
-const explicit = new AsyncLocalStorage<Scope>();
+const explicit = state.explicit;
 /** Organisation liée par la session (enterWith) : suit la suite de la page ou de l'action en cours. */
-const bound = new AsyncLocalStorage<Scope>();
+const bound = state.bound;
 /**
  * Organisation liée pour toute la requête (mémoire de requête de React) : couvre aussi les composants rendus en
  * parallèle de celui qui a ouvert la session. Hors requête React, chaque appel rend un objet neuf (donc vide).
@@ -34,7 +52,7 @@ const bound = new AsyncLocalStorage<Scope>();
 const requestScope = cache((): Scope => ({ orgId: null }));
 
 /** Organisation liée à chaque requête Next.js en cours (la requête est la clé : rien ne survit à sa fin). */
-const byRequest = new WeakMap<object, Scope>();
+const byRequest = state.byRequest;
 function nextRequest(): object | null {
   try {
     const s = workUnitAsyncStorage.getStore() as { type?: string } | undefined;
@@ -110,4 +128,15 @@ export async function syncConnection(client: Queryable, orgId: string | null): P
       : "RESET ROLE; SELECT set_config('app.org_id', '', false)",
   );
   client[STATE] = want;
+}
+
+/** Diagnostic de la sonde e2e (ARC-07) : organisation retenue et type de la mémoire de requête de Next vue ici. */
+export function tenantDiagnostic(): { tenant: string | null; nextStore: string | null } {
+  let nextStore: string | null = null;
+  try {
+    nextStore = (workUnitAsyncStorage.getStore() as { type?: string } | undefined)?.type ?? null;
+  } catch {
+    nextStore = "erreur";
+  }
+  return { tenant: currentTenant(), nextStore };
 }

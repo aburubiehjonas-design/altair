@@ -36,8 +36,9 @@ import {
 } from "@/lib/services/purchasing/sales-recipes";
 import { consumptionBetween, lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
+import { DomainError } from "@/lib/errors";
 
-export class TheoreticalStockError extends Error {}
+export class TheoreticalStockError extends DomainError {}
 
 /** Fenêtre par défaut de la consommation moyenne journalière (paramètre de méthode, FIN-STOCK-007). */
 export const DEFAULT_LOOKBACK_DAYS = 28;

@@ -1,0 +1,939 @@
+erDiagram
+  booking_button_clicks {
+    uuid establishment_id FK
+    uuid organization_id FK
+    date day
+    text placement
+    text target
+    integer clicks
+  }
+  booking_channels {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text instagram_target
+    text google_target
+    text site_target
+    text thefork_url
+    text opentable_url
+    text zenchef_url
+    uuid updated_by FK
+    timestamptz updated_at
+    text google_link_name
+    timestamptz google_link_at
+  }
+  campaign_recipients {
+    uuid id PK
+    uuid organization_id FK
+    uuid campaign_id FK
+    uuid customer_id FK
+    text email
+    text unsubscribe_token_hash
+    timestamptz unsubscribed_at
+    timestamptz created_at
+    text track_token_hash
+    timestamptz opened_at
+    integer opens
+    timestamptz clicked_at
+    integer clicks
+  }
+  customers {
+    uuid id PK
+    uuid organization_id FK
+    text first_name
+    text last_name
+    text phone
+    text email
+    text notes
+    text allergies
+    boolean vip
+    timestamptz created_at
+    timestamptz updated_at
+    text preferences
+    date birthday
+    boolean consent_email
+    boolean consent_sms
+    timestamptz consent_at
+    text consent_source
+    timestamptz anonymized_at
+    text__ tags
+    boolean consent_whatsapp
+    boolean consent_email_tracking
+    timestamptz consent_tracking_at
+    timestamptz consent_email_at
+    text consent_email_source
+    timestamptz consent_sms_at
+    text consent_sms_source
+    timestamptz consent_whatsapp_at
+    text consent_whatsapp_source
+  }
+  floor_items {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid room_id FK
+    text kind
+    text shape
+    text label
+    integer seats
+    integer x
+    integer y
+    integer w
+    integer h
+    integer rotation
+    text color
+    timestamptz archived_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  floor_rooms {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    integer width_cm
+    integer height_cm
+    integer sort_order
+    integer version
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  google_post_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    boolean enabled
+    text schedule_mode
+    int4__ weekdays
+    integer per_week
+    text post_time
+    integer lead_hours
+    boolean src_menu
+    boolean src_events
+    boolean src_hours
+    boolean src_best_sellers
+    boolean src_seasonal
+    boolean src_reviews
+    integer review_min_rating
+    text default_cta_type
+    text default_cta_url
+    text language
+    boolean autopublish
+    uuid enabled_by FK
+    timestamptz enabled_at
+    text confirmation
+    text paused_reason
+    timestamptz last_generated_at
+    uuid updated_by FK
+    timestamptz updated_at
+    boolean src_photos
+  }
+  google_posts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    text source_key
+    text generator
+    text rationale
+    jsonb facts
+    text topic_type
+    text summary
+    text cta_type
+    text cta_url
+    text event_title
+    date event_start_date
+    text event_start_time
+    date event_end_date
+    text event_end_time
+    text offer_coupon
+    text offer_url
+    text offer_terms
+    uuid visual_id FK
+    bytea image
+    text image_mime
+    text public_token
+    timestamptz scheduled_for
+    text status
+    integer attempts
+    timestamptz next_attempt_at
+    text last_error
+    jsonb blocked_words
+    uuid approved_by FK
+    timestamptz approved_at
+    text google_name
+    text google_state
+    text search_url
+    timestamptz published_at
+    numeric_12_6_ ai_cost_usd
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    uuid photo_media_id FK
+  }
+  group_booking_changes {
+    uuid id PK
+    uuid organization_id FK
+    uuid group_booking_id FK
+    text kind
+    jsonb changes
+    text note
+    text origin
+    timestamptz created_at
+  }
+  group_bookings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    text external_ref
+    date day
+    text time
+    text service
+    text state
+    boolean to_validate
+    integer pax
+    integer free_pax
+    integer child_pax
+    integer child_free_pax
+    text agency
+    text group_name
+    text nationality
+    text menu_title
+    text menu
+    numeric_19_4_ price_per_pax
+    numeric_19_4_ child_price
+    numeric_19_4_ vat10_per_pax
+    numeric_19_4_ vat20_per_pax
+    numeric_19_4_ divers10
+    numeric_19_4_ divers20
+    numeric_19_4_ total_ttc
+    jsonb arrivals
+    text info
+    text billing
+    date source_updated_on
+    text change_note
+    bytea pdf
+    text pdf_name
+    text origin
+    boolean unseen
+    timestamptz cancelled_at
+    timestamptz last_seen_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  lead_activities {
+    uuid id PK
+    uuid organization_id FK
+    uuid lead_id FK
+    text kind
+    text text
+    uuid created_by FK
+    timestamptz created_at
+  }
+  leads {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text title
+    text event_kind
+    date event_date
+    integer guests
+    numeric_19_4_ budget_ttc
+    text contact_name
+    text company
+    text email
+    text phone
+    uuid customer_id FK
+    text source
+    text stage
+    text lost_reason
+    date next_action_on
+    text next_action
+    uuid owner_user_id FK
+    text notes
+    timestamptz closed_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    uuid set_menu_id FK
+  }
+  loyalty_cards {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid customer_id FK
+    text code
+    text source
+    timestamptz last_stamp_at
+    timestamptz apple_wallet_at
+    timestamptz google_wallet_at
+    timestamptz created_at
+    timestamptz pass_updated_at
+    text apple_auth_token
+  }
+  loyalty_events {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid customer_id FK
+    text kind
+    integer visits
+    text label
+    uuid created_by FK
+    timestamptz created_at
+  }
+  loyalty_programs {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    boolean active
+    integer visits_per_reward
+    text reward_label
+    date starts_on
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text signup_code
+  }
+  loyalty_wallet_registrations {
+    uuid id PK
+    uuid organization_id FK
+    uuid card_id FK
+    text device_library_id
+    text push_token
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  marketing_campaigns {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text title
+    text segment
+    text subject
+    text body
+    text status
+    integer recipients_count
+    timestamptz sent_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text sms_text
+  }
+  marketing_files {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text title
+    text file_name
+    text mime
+    integer size
+    text sha256
+    bytea data
+    date file_date
+    uuid created_by FK
+    uuid updated_by FK
+    timestamptz archived_at
+    timestamptz created_at
+    timestamptz updated_at
+    bytea thumb
+  }
+  media_assets {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid recipe_id FK
+    text title
+    text__ tags
+    text source
+    text mime
+    bytea data
+    integer size
+    text sha256
+    integer used_count
+    timestamptz last_used_at
+    uuid created_by FK
+    timestamptz archived_at
+    timestamptz created_at
+    uuid item_id FK
+  }
+  partner_booking_imports {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text partner
+    text origin
+    integer created
+    integer updated
+    integer cancelled
+    integer unchanged
+    integer skipped
+    jsonb notes
+    text error
+    uuid created_by FK
+    timestamptz created_at
+  }
+  quotes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text number
+    text title
+    text event_kind
+    date event_date
+    text event_time
+    integer guests
+    uuid customer_id FK
+    text client_name
+    text client_company
+    text client_email
+    text client_phone
+    text client_address
+    text status
+    date issued_on
+    date valid_until
+    jsonb lines
+    numeric_19_4_ total_ht
+    numeric_19_4_ total_vat
+    numeric_19_4_ total_ttc
+    numeric_5_2_ deposit_percent
+    numeric_19_4_ deposit_amount
+    date deposit_received_on
+    text notes
+    text terms
+    text token_hash
+    timestamptz sent_at
+    timestamptz viewed_at
+    timestamptz accepted_at
+    text accepted_name
+    text accepted_via
+    jsonb accepted_meta
+    text refused_reason
+    uuid reservation_id FK
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    uuid lead_id FK
+  }
+  reputation_policies {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    jsonb levels
+    text tone
+    text language
+    jsonb forbidden_words
+    boolean email_alerts
+    uuid escalate_to FK
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  reputation_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text review_url
+    text signature
+    uuid updated_by FK
+    timestamptz updated_at
+    jsonb review_card
+    text card_logo_mime
+    bytea card_logo
+    text qr_mode
+    text qr_token
+  }
+  reservation_exceptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date day
+    uuid service_id FK
+    boolean closed
+    integer service_capacity
+    text note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  reservation_services {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    jsonb weekdays
+    text first_time
+    text last_time
+    integer slot_minutes
+    integer slot_capacity
+    integer service_capacity
+    integer duration_minutes
+    boolean active
+    integer sort_order
+    timestamptz created_at
+  }
+  reservation_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    boolean reminder_email
+    integer reminder_hour
+    timestamptz updated_at
+    boolean online_enabled
+    text online_token
+    uuid online_by FK
+    integer online_max_covers
+    boolean online_auto_confirm
+    integer online_lead_minutes
+    integer online_days
+    text online_message
+    boolean online_groups
+    boolean waitlist_auto_offer
+    boolean self_cancel_enabled
+    integer self_cancel_minutes
+  }
+  reservation_tables {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid reservation_id FK
+    uuid table_id FK
+    timestamptz starts_at
+    timestamptz ends_at
+    timestamptz released_at
+    timestamptz created_at
+  }
+  reservation_waitlist {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date day
+    text time_from
+    text time_to
+    integer covers
+    text name
+    text phone
+    text email
+    text note
+    text status
+    timestamptz offered_at
+    uuid offered_from_reservation_id FK
+    text offered_time
+    uuid reservation_id FK
+    timestamptz closed_at
+    text close_reason
+    uuid created_by FK
+    timestamptz created_at
+  }
+  reservations {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid service_id FK
+    uuid customer_id FK
+    date day
+    text time
+    timestamptz starts_at
+    timestamptz ends_at
+    integer covers
+    text status
+    text source
+    text name
+    text phone
+    text email
+    text request
+    text internal_note
+    timestamptz arrived_at
+    timestamptz finished_at
+    timestamptz cancelled_at
+    text cancel_reason
+    timestamptz confirmation_sent_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz reminder_sent_at
+    text external_ref
+    text manage_token
+  }
+  review_autopublish {
+    uuid establishment_id PK
+    uuid organization_id FK
+    jsonb levels
+    uuid enabled_by FK
+    timestamptz enabled_at
+    text confirmation
+    text paused_reason
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  review_platform_ratings {
+    uuid id PK
+    uuid establishment_id FK
+    uuid organization_id FK
+    text platform
+    date recorded_on
+    numeric_2_1_ rating
+    integer review_count
+    text origin
+    uuid created_by FK
+    timestamptz created_at
+  }
+  review_platforms {
+    uuid establishment_id FK
+    uuid organization_id FK
+    text platform
+    text page_url
+    text review_url
+    boolean in_qr
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  review_publications {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid review_id FK
+    text status
+    integer rating
+    text text
+    timestamptz scheduled_for
+    integer attempts
+    timestamptz next_attempt_at
+    text last_error
+    jsonb blocked_words
+    timestamptz published_at
+    text google_reply_state
+    timestamptz created_at
+    timestamptz updated_at
+    uuid requested_by FK
+  }
+  review_qr_scans {
+    uuid establishment_id FK
+    uuid organization_id FK
+    date day
+    text platform
+    integer scans
+  }
+  reviews {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    date reviewed_on
+    integer rating
+    text author
+    text text
+    text url
+    text fingerprint
+    text reply_text
+    timestamptz replied_at
+    uuid replied_by FK
+    text internal_note
+    uuid created_by FK
+    timestamptz created_at
+    uuid assigned_to FK
+    timestamptz assigned_at
+    uuid assigned_by FK
+    text rule_action
+    timestamptz alerted_at
+    text external_id
+    text external_name
+    timestamptz external_updated_at
+    text reply_origin
+  }
+  seo_listings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text directory
+    text url
+    text status
+    text nap_hash
+    uuid checked_by FK
+    timestamptz checked_at
+    text hours_hash
+    text__ mismatches
+  }
+  seo_profiles {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text description
+    text__ cuisines
+    text price_range
+    text phone
+    text email
+    text website
+    text menu_url
+    jsonb links
+    text__ keywords
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text public_slug
+    boolean public_enabled
+    jsonb weekly_done
+  }
+  social_posts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid visual_id FK
+    text source
+    text source_key
+    text__ networks
+    text caption
+    timestamptz scheduled_at
+    text status
+    text image_mime
+    bytea image
+    text image_format
+    text public_token
+    uuid approved_by FK
+    timestamptz approved_at
+    timestamptz published_at
+    integer attempts
+    text last_error
+    jsonb external
+    jsonb stats
+    timestamptz stats_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text kind
+    uuid__ media_ids
+  }
+  social_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text__ networks
+    boolean require_approval
+    boolean auto_menu
+    text menu_time
+    boolean auto_events
+    text event_time
+    integer closure_days_before
+    boolean auto_reviews
+    integer review_min_rating
+    text review_time
+    text hashtags
+    uuid updated_by FK
+    timestamptz updated_at
+    integer max_posts_per_day
+    integer repeat_days
+    boolean auto_best_times
+    boolean auto_photos
+    integer photos_per_week
+    text photo_time
+  }
+  studio_brands {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text display_name
+    text handle
+    text contact
+    text background
+    text primary
+    text text
+    text font
+    text logo_mime
+    bytea logo
+    uuid updated_by FK
+    timestamptz updated_at
+    text poster_font
+    text poster_font_titre
+  }
+  studio_visuals {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text template
+    text format
+    text title
+    jsonb content
+    text caption
+    text photo_mime
+    bytea photo
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  whatsapp_sends {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid batch_id
+    uuid customer_id FK
+    text phone
+    text template
+    text language
+    jsonb params
+    text status
+    text message_id
+    text error
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz sent_at
+  }
+  whatsapp_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text contact_phone
+    text waba_id
+    text phone_number_id
+    text token_enc
+    timestamptz connected_at
+    integer monthly_cap
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  customers ||--o{ campaign_recipients : "customer_id"
+  customers ||--o{ leads : "customer_id"
+  customers ||--o{ loyalty_cards : "customer_id"
+  customers ||--o{ loyalty_events : "customer_id"
+  customers ||--o{ quotes : "customer_id"
+  customers ||--o{ reservations : "customer_id"
+  customers ||--o{ whatsapp_sends : "customer_id"
+  establishments ||--o{ booking_button_clicks : "establishment_id"
+  establishments ||--o{ booking_channels : "establishment_id"
+  establishments ||--o{ floor_items : "establishment_id"
+  establishments ||--o{ floor_rooms : "establishment_id"
+  establishments ||--o{ google_post_settings : "establishment_id"
+  establishments ||--o{ google_posts : "establishment_id"
+  establishments ||--o{ group_bookings : "establishment_id"
+  establishments ||--o{ leads : "establishment_id"
+  establishments ||--o{ loyalty_cards : "establishment_id"
+  establishments ||--o{ loyalty_events : "establishment_id"
+  establishments ||--o{ loyalty_programs : "establishment_id"
+  establishments ||--o{ marketing_campaigns : "establishment_id"
+  establishments ||--o{ marketing_files : "establishment_id"
+  establishments ||--o{ media_assets : "establishment_id"
+  establishments ||--o{ partner_booking_imports : "establishment_id"
+  establishments ||--o{ quotes : "establishment_id"
+  establishments ||--o{ reputation_policies : "establishment_id"
+  establishments ||--o{ reputation_settings : "establishment_id"
+  establishments ||--o{ reservation_exceptions : "establishment_id"
+  establishments ||--o{ reservation_services : "establishment_id"
+  establishments ||--o{ reservation_settings : "establishment_id"
+  establishments ||--o{ reservation_tables : "establishment_id"
+  establishments ||--o{ reservation_waitlist : "establishment_id"
+  establishments ||--o{ reservations : "establishment_id"
+  establishments ||--o{ review_autopublish : "establishment_id"
+  establishments ||--o{ review_platform_ratings : "establishment_id"
+  establishments ||--o{ review_platforms : "establishment_id"
+  establishments ||--o{ review_publications : "establishment_id"
+  establishments ||--o{ review_qr_scans : "establishment_id"
+  establishments ||--o{ reviews : "establishment_id"
+  establishments ||--o{ seo_listings : "establishment_id"
+  establishments ||--o{ seo_profiles : "establishment_id"
+  establishments ||--o{ social_posts : "establishment_id"
+  establishments ||--o{ social_settings : "establishment_id"
+  establishments ||--o{ studio_brands : "establishment_id"
+  establishments ||--o{ studio_visuals : "establishment_id"
+  establishments ||--o{ whatsapp_sends : "establishment_id"
+  establishments ||--o{ whatsapp_settings : "establishment_id"
+  floor_items ||--o{ reservation_tables : "table_id"
+  floor_rooms ||--o{ floor_items : "room_id"
+  group_bookings ||--o{ group_booking_changes : "group_booking_id"
+  leads ||--o{ lead_activities : "lead_id"
+  leads ||--o{ quotes : "lead_id"
+  loyalty_cards ||--o{ loyalty_wallet_registrations : "card_id"
+  marketing_campaigns ||--o{ campaign_recipients : "campaign_id"
+  media_assets ||--o{ google_posts : "photo_media_id"
+  organizations ||--o{ booking_button_clicks : "organization_id"
+  organizations ||--o{ booking_channels : "organization_id"
+  organizations ||--o{ campaign_recipients : "organization_id"
+  organizations ||--o{ customers : "organization_id"
+  organizations ||--o{ floor_items : "organization_id"
+  organizations ||--o{ floor_rooms : "organization_id"
+  organizations ||--o{ google_post_settings : "organization_id"
+  organizations ||--o{ google_posts : "organization_id"
+  organizations ||--o{ group_booking_changes : "organization_id"
+  organizations ||--o{ group_bookings : "organization_id"
+  organizations ||--o{ lead_activities : "organization_id"
+  organizations ||--o{ leads : "organization_id"
+  organizations ||--o{ loyalty_cards : "organization_id"
+  organizations ||--o{ loyalty_events : "organization_id"
+  organizations ||--o{ loyalty_programs : "organization_id"
+  organizations ||--o{ loyalty_wallet_registrations : "organization_id"
+  organizations ||--o{ marketing_campaigns : "organization_id"
+  organizations ||--o{ marketing_files : "organization_id"
+  organizations ||--o{ media_assets : "organization_id"
+  organizations ||--o{ partner_booking_imports : "organization_id"
+  organizations ||--o{ quotes : "organization_id"
+  organizations ||--o{ reputation_policies : "organization_id"
+  organizations ||--o{ reputation_settings : "organization_id"
+  organizations ||--o{ reservation_exceptions : "organization_id"
+  organizations ||--o{ reservation_services : "organization_id"
+  organizations ||--o{ reservation_settings : "organization_id"
+  organizations ||--o{ reservation_tables : "organization_id"
+  organizations ||--o{ reservation_waitlist : "organization_id"
+  organizations ||--o{ reservations : "organization_id"
+  organizations ||--o{ review_autopublish : "organization_id"
+  organizations ||--o{ review_platform_ratings : "organization_id"
+  organizations ||--o{ review_platforms : "organization_id"
+  organizations ||--o{ review_publications : "organization_id"
+  organizations ||--o{ review_qr_scans : "organization_id"
+  organizations ||--o{ reviews : "organization_id"
+  organizations ||--o{ seo_listings : "organization_id"
+  organizations ||--o{ seo_profiles : "organization_id"
+  organizations ||--o{ social_posts : "organization_id"
+  organizations ||--o{ social_settings : "organization_id"
+  organizations ||--o{ studio_brands : "organization_id"
+  organizations ||--o{ studio_visuals : "organization_id"
+  organizations ||--o{ whatsapp_sends : "organization_id"
+  organizations ||--o{ whatsapp_settings : "organization_id"
+  purchase_items ||--o{ media_assets : "item_id"
+  purchase_items ||--o{ media_assets : "organization_id, item_id"
+  recipes ||--o{ media_assets : "organization_id, recipe_id"
+  recipes ||--o{ media_assets : "recipe_id"
+  reservation_services ||--o{ reservation_exceptions : "service_id"
+  reservation_services ||--o{ reservations : "service_id"
+  reservations ||--o{ quotes : "reservation_id"
+  reservations ||--o{ reservation_tables : "reservation_id"
+  reservations ||--o{ reservation_waitlist : "offered_from_reservation_id"
+  reservations ||--o{ reservation_waitlist : "reservation_id"
+  reviews ||--o{ review_publications : "review_id"
+  set_menus ||--o{ leads : "set_menu_id"
+  studio_visuals ||--o{ google_posts : "visual_id"
+  studio_visuals ||--o{ social_posts : "visual_id"
+  users ||--o{ booking_channels : "updated_by"
+  users ||--o{ floor_rooms : "created_by"
+  users ||--o{ google_post_settings : "enabled_by"
+  users ||--o{ google_post_settings : "updated_by"
+  users ||--o{ google_posts : "approved_by"
+  users ||--o{ google_posts : "created_by"
+  users ||--o{ lead_activities : "created_by"
+  users ||--o{ leads : "created_by"
+  users ||--o{ leads : "owner_user_id"
+  users ||--o{ loyalty_events : "created_by"
+  users ||--o{ loyalty_programs : "updated_by"
+  users ||--o{ marketing_campaigns : "created_by"
+  users ||--o{ marketing_files : "created_by"
+  users ||--o{ marketing_files : "updated_by"
+  users ||--o{ media_assets : "created_by"
+  users ||--o{ partner_booking_imports : "created_by"
+  users ||--o{ quotes : "created_by"
+  users ||--o{ reputation_policies : "escalate_to"
+  users ||--o{ reputation_policies : "updated_by"
+  users ||--o{ reputation_settings : "updated_by"
+  users ||--o{ reservation_exceptions : "created_by"
+  users ||--o{ reservation_settings : "online_by"
+  users ||--o{ reservation_waitlist : "created_by"
+  users ||--o{ reservations : "created_by"
+  users ||--o{ review_autopublish : "enabled_by"
+  users ||--o{ review_autopublish : "updated_by"
+  users ||--o{ review_platform_ratings : "created_by"
+  users ||--o{ review_platforms : "updated_by"
+  users ||--o{ review_publications : "requested_by"
+  users ||--o{ reviews : "assigned_by"
+  users ||--o{ reviews : "assigned_to"
+  users ||--o{ reviews : "created_by"
+  users ||--o{ reviews : "replied_by"
+  users ||--o{ seo_listings : "checked_by"
+  users ||--o{ seo_profiles : "updated_by"
+  users ||--o{ social_posts : "approved_by"
+  users ||--o{ social_posts : "created_by"
+  users ||--o{ social_settings : "updated_by"
+  users ||--o{ studio_brands : "updated_by"
+  users ||--o{ studio_visuals : "created_by"
+  users ||--o{ whatsapp_sends : "created_by"
+  users ||--o{ whatsapp_settings : "updated_by"

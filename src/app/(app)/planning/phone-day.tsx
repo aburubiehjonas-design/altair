@@ -1,0 +1,152 @@
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { DAY_LABELS, absenceLabel, fmtHours, replacementCandidates, shiftColor } from "@/lib/team/planning";
+import { cn } from "@/components/ui/cn";
+import { pluriel } from "@/lib/format/pluriel";
+import { hm } from "./format";
+import type { PlanningView } from "./view-data";
+import { StaffStrip } from "./staff-strip";
+
+export function PhoneDay({ v }: { v: PlanningView }) {
+  const { monday, jour, Groups, Weather, w, canManage, shownTeams, base, allShifts, dayMinutes } = v;
+  const dayShifts = allShifts.filter((x) => x.date === jour);
+  const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
+  const tap = "flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold";
+  return (
+    <div data-phone-day>
+      <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Jours de la semaine">
+        {w.days.map((d, i) => (
+          <Link
+            key={d}
+            href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
+            aria-current={d === jour ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl px-2 text-xs font-medium",
+              d === jour ? "bg-accent text-white" : "bg-surface text-muted",
+            )}
+          >
+            <span>{DAY_LABELS[i]!.slice(0, 3)}</span>
+            <span className="num font-semibold">{Number(d.slice(8, 10))}</span>
+          </Link>
+        ))}
+      </nav>
+      <p className="mb-3 flex items-center justify-between gap-2 text-meta text-muted">
+        <span>
+          {pluriel(dayShifts.length, "shift")} · {fmtHours(dayMinutes(jour))}
+        </span>
+        <span className="flex items-center gap-2">
+          <Groups date={jour} />
+          <Weather date={jour} className="text-meta" />
+        </span>
+      </p>
+      <StaffStrip v={v} compact />
+      <div className="space-y-4">
+        {shownTeams.map((team) => {
+          const people = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt);
+          const open = dayShifts.filter((x) => x.team === team && !x.employeeId);
+          if (!people.length && !open.length) return null;
+          return (
+            <section key={team}>
+              <h3 className="mb-1.5 text-meta font-semibold text-muted">{team}</h3>
+              <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+                {people.map((r) => {
+                  const mine = dayShifts
+                    .filter((x) => x.employeeId === r.employee.id)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                  const abs = r.absences
+                    .filter((a) => a.date === jour)
+                    .map((a) => absenceLabel(a.kind))
+                    .join(", ");
+                  const alert = w.alerts.some(
+                    (a) => a.employeeId === r.employee.id && (a.date === jour || a.date === null),
+                  );
+                  return (
+                    <li
+                      key={r.employee.id}
+                      className="flex flex-wrap items-center gap-2 px-3 py-2"
+                      data-phone-row={r.employee.id}
+                    >
+                      {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
+                      <span className="min-w-[7rem] flex-1 truncate text-sm">
+                        {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
+                        {alert && (
+                          <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
+                        )}
+                      </span>
+                      {mine.map((x) =>
+                        canManage ? (
+                          <Link
+                            key={x.id}
+                            href={`${here}&shift=${x.id}`}
+                            scroll={false}
+                            className={cn(tap, shiftColor(x).cls)}
+                          >
+                            {hm(x.startTime)}-{hm(x.endTime)}
+                          </Link>
+                        ) : (
+                          <span key={x.id} className={cn(tap, shiftColor(x).cls)}>
+                            {hm(x.startTime)}-{hm(x.endTime)}
+                          </span>
+                        ),
+                      )}
+                      {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
+                      {canManage && !mine.length && abs && <Replacements v={v} team={team} />}
+                      {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
+                      {canManage && (
+                        <Link
+                          href={`${here}&ajout=${r.employee.id}&date=${jour}`}
+                          scroll={false}
+                          aria-label={`Ajouter un shift à ${r.employee.firstName}`}
+                          className={cn(tap, "w-11 justify-center border-border text-lg text-accent")}
+                        >
+                          +
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+                {open.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <span className="flex-1 text-sm text-warning">À pourvoir</span>
+                    {canManage && <Replacements v={v} team={team} />}
+                    {canManage ? (
+                      <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>
+                        {hm(x.startTime)}-{hm(x.endTime)}
+                      </Link>
+                    ) : (
+                      <span className={cn(tap, shiftColor(x).cls)}>
+                        {hm(x.startTime)}-{hm(x.endTime)}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** B2 (audit UX 19/12) : qui peut remplacer ce jour-là, d'un geste vers l'ajout de son shift. */
+function Replacements({ v, team }: { v: PlanningView; team: string }) {
+  const { w, allShifts, jour, base, monday } = v;
+  const free = replacementCandidates(w.rows, allShifts, jour, team);
+  if (!free.length) return null;
+  return (
+    <span className="flex w-full flex-wrap items-center gap-1.5 text-meta text-muted" data-replacements>
+      Libres :
+      {free.map((f) => (
+        <Link
+          key={f.id}
+          href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=${f.id}&date=${jour}`}
+          scroll={false}
+          className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 font-semibold text-accent"
+        >
+          {f.name}
+        </Link>
+      ))}
+    </span>
+  );
+}

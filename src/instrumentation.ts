@@ -5,7 +5,9 @@ export async function register() {
     const { installStructuredConsole } = await import("./lib/log");
     installStructuredConsole();
   }
-  if (process.env.NODE_ENV !== "production" || process.env.ALTAIR_SCHEDULER === "off") return;
+  // Planificateur ici, ou dans le conteneur « worker » (ARC-25), ou coupé : src/lib/scheduler-placement.ts.
+  const { schedulerPlacement } = await import("./lib/scheduler-placement");
+  if (schedulerPlacement() !== "ici") return;
   const { startScheduler } = await import("./lib/scheduler");
   startScheduler();
 }

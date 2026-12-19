@@ -1,7 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertEstablishment, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { listEstablishments } from "@/lib/services/account/structure";
 import { cache } from "react";
 
 /**
@@ -45,7 +44,27 @@ export async function resolveEstablishmentScope(
   selection: string | "all",
   dbx: DB = defaultDb,
 ): Promise<string[]> {
-  if (selection === "all") return (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
+  if (selection === "all") {
+    // Même périmètre que listEstablishments (account/structure), lu ici pour que scope ne dépende pas de structure
+    // (qui l'importe) : audit d'architecture ARC-08, plus de cycle d'imports.
+    const E = schema.establishments;
+    const rows = await dbx
+      .select({ id: E.id })
+      .from(E)
+      .where(
+        ctx.establishmentIds === null
+          ? eq(E.organizationId, ctx.organizationId)
+          : and(
+              eq(E.organizationId, ctx.organizationId),
+              inArray(
+                E.id,
+                ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"],
+              ),
+            ),
+      )
+      .orderBy(E.name);
+    return rows.map((r) => r.id);
+  }
   await requireEstablishment(ctx, selection, dbx);
   return [selection];
 }

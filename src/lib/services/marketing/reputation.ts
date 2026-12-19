@@ -54,8 +54,9 @@ import {
 } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
+import { DomainError } from "@/lib/errors";
 
-export class ReviewError extends Error {}
+export class ReviewError extends DomainError {}
 const V = schema.reviews;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const httpsUrl = z
@@ -97,12 +98,12 @@ export const reviewSchema = z.object({
 export type ReviewInput = z.input<typeof reviewSchema>;
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ReviewError("Avis introuvable.");
+  if (!isUuid(id)) throw new ReviewError("Avis introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(V)
     .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
-  if (!r) throw new ReviewError("Avis introuvable.");
+  if (!r) throw new ReviewError("Avis introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }

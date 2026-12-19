@@ -137,7 +137,7 @@ export async function saveCoolingMethod(
           eq(schema.equipment.establishmentId, d.establishmentId),
         ),
       );
-    if (!e) throw new HaccpError("Équipement introuvable dans cet établissement.");
+    if (!e) throw new HaccpError("Équipement introuvable dans cet établissement.", { code: "introuvable" });
   }
   const values = {
     name: d.name,
@@ -156,7 +156,7 @@ export async function saveCoolingMethod(
         .select()
         .from(M)
         .where(and(eq(M.id, d.id), eq(M.organizationId, ctx.organizationId), eq(M.establishmentId, d.establishmentId)));
-      if (!before) throw new HaccpError("Méthode introuvable.");
+      if (!before) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
       const [row] = await tx.update(M).set(values).where(eq(M.id, d.id)).returning();
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -192,12 +192,12 @@ export async function saveCoolingMethod(
 
 export async function archiveCoolingMethod(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  if (!isUuid(id)) throw new HaccpError("Méthode introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
   const [before] = await dbx
     .select()
     .from(M)
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
-  if (!before) throw new HaccpError("Méthode introuvable.");
+  if (!before) throw new HaccpError("Méthode introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -255,7 +255,7 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
           isNull(M.archivedAt),
         ),
       );
-    if (!m) throw new HaccpError("Méthode introuvable ou archivée.");
+    if (!m) throw new HaccpError("Méthode introuvable ou archivée.", { code: "introuvable" });
   }
   const kind = m?.method ?? d.method ?? null;
   const qty = parseKg(d.quantityKg);
@@ -297,12 +297,12 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
 }
 
 async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Refroidissement introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Refroidissement introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.kind, "refroidissement")));
-  if (!r) throw new HaccpError("Refroidissement introuvable.");
+  if (!r) throw new HaccpError("Refroidissement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce refroidissement est déjà terminé ou annulé.");
   return r;
@@ -474,12 +474,12 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(pointId)) throw new HaccpError("Mesure introuvable.");
+  if (!isUuid(pointId)) throw new HaccpError("Mesure introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select()
     .from(PT)
     .where(and(eq(PT.id, pointId), eq(PT.organizationId, ctx.organizationId)));
-  if (!p) throw new HaccpError("Mesure introuvable.");
+  if (!p) throw new HaccpError("Mesure introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, p.establishmentId, dbx);
   if (p.cancelledAt) throw new HaccpError("Cette mesure est déjà annulée.");
   const [parent] = await dbx.select({ status: P.status }).from(P).where(eq(P.id, p.productTemperatureId));

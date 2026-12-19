@@ -51,6 +51,118 @@
 - A3 (accueil et HACCP d'accord) et A4 (signe « − » du congélateur) sont confiés au fil HACCP, qui corrige ces écrans.
 - Aucune migration.
 
+## [0.624.0] — 19/12/2026 — Architecture, lot 4 : données
+
+### Corrigé (audit d'architecture du 19/12, lot 4, migration 0270)
+- **Clés « même restaurant » (ARC-02)** : 96 clés composées `(organization_id, colonne) → parent(organization_id, id)` vers salariés, fournisseurs, produits, fiches techniques, équipements, bons de commande, factures d'achat et sociétés (`src/lib/db/org-keys.ts`). La base refuse une ligne qui cite la fiche d'une autre organisation. Migration auto-adaptative : posée `NOT VALID` puis validée, jamais posée si une ligne existante mélange deux organisations (rien modifié ni supprimé). Les clés simples restent. Test `tests/integration/cles-meme-restaurant.test.ts`. L'explorateur de base de l'administration ne les affiche pas en double, et la règle « chaque clé étrangère a son index » compte l'index de la colonne (sans organization_id) pour elles.
+- **Supprimer un salarié (ARC-18)** : refusé aussi s'il a un shift dans une semaine publiée, une prime ou retenue de paie, un ajustement de compteur (congés, heures) ou une signature de planning. Une fiche créée par erreur (brouillon seulement) reste supprimable. Test `tests/integration/suppression-salarie-arc18.test.ts`.
+- **Clôtures de serveur (ARC-17)** : `waiter_closings` (groupe, cb, espèces, autre) passe de `numeric(12,2)` à `numeric(19,2)`, même échelle, sans réécriture.
+- **États contrôlés (ARC-16)** : CHECK sur `pennylane_records.payment_status` et `feedback_comments.from_status / to_status`, posés seulement si toutes les lignes existantes les respectent.
+
+### Ajouté
+- **Stockage des fichiers hors de la base (ARC-01), prêt mais éteint** : `src/lib/storage/file-store.ts` (mode `base` par défaut ; `s3` seulement avec `ALTAIR_FILE_STORAGE=s3` et ses réglages). Utilisé par aucun écran, aucune donnée déplacée. Signature AWS v4 sans dépendance, testée sur le vecteur officiel (`tests/unit/file-store.test.ts`).
+- **Règles de données** : `docs/regles/REGLES_DONNEES.md` (précision des montants, clés même restaurant, conventions de colonnes, JSON, historique des migrations).
+
+### Laissé en place (suppression seulement après accord de Jonas)
+- 5 index redondants (ARC-28) et la table `supplier_order_reminders` (ARC-15) : liste et SQL dans `docs/regles/REGLES_DONNEES.md`, non appliqués. Lignes en JSON (ARC-19) et instantanés `drizzle/meta` (ARC-20) : documentés, rien retiré.
+
+## [0.623.2] — 19/12/2026 — RH : dirigeant non salarié, pays proposés pendant la frappe
+
+### Ajouté (demandes de Jonas du 19/12)
+- **Dirigeant non salarié dans « Nouveau salarié »** : le type de contrat existait (pas de DPAE, de congés ni de contrôle du minimum) mais l'embauche rapide le cachait. Il y est proposé ; le poste devient un mandat (`DIRIGEANT_ROLES` : Gérant, Co-gérant, Président, Directeur général), heures et taux ne sont plus demandés, l'équipe est « Direction » (présent au planning). Même liste de mandats dans la fiche complète et les avenants (`PositionSelect`).
+- **Pays de naissance et nationalité** : champ avec propositions pendant la frappe (`src/components/ui/country-field.tsx`, `countrySuggestions`) : « ban » → Bangladesh, sans accents ni majuscules, France et Espagne en tête. La nationalité reste enregistrée au féminin (« bangladaise »). La commune de naissance remplit toujours « France ».
+- **Mon espace › compléter sa fiche** : commune de naissance et adresse proposées pendant la frappe (même source IGN/BAN, action `lookupMyAddressAction`, droit `self.view`), nationalité avec propositions.
+- Aucune migration. Tests : `tests/unit/country-suggestions.test.ts`, `tests/integration/dirigeant-non-salarie.test.ts`.
+## [0.623.1] — 19/12/2026 — Photos des produits dans Commander sur téléphone
+
+### Corrigé (bug de Jonas du 19/12, capture iPhone de l'application COMMANDE)
+- **Photothèque ALTAIR refusée dans l'application et sur l'appareil appairé** : `/produits/phototheque/<id>` manquait aux pages communes des applications des stores (`src/lib/pwa/store-apps.json`, le proxy renvoyait l'image vers `/hors-application`) et aux pages de l'appareil Achats appairé (`TABLET_PATHS.achats`, réponse 401). `ProductThumb` passait alors à l'illustration de secours : Coca, coupes, couverts… s'affichaient en dessin. Tests : `store-apps`, `tablets`.
+- **Illustration de secours des couverts** : « Cuillère à café » tombait sur le mot « café » (tasse) ; cuillère, fourchette, couteau et couvert ont maintenant l'illustration couverts. Test : `product-images`.
+- Aucune migration.
+
+## [0.623.0] — 19/12/2026 — Architecture, lot 6 : tâches planifiées dans un conteneur à part
+
+### Ajouté (audit d'architecture du 19/12, lot 6, ARC-25)
+- **Conteneur `worker` facultatif** (`deploy/docker-compose.prod.yml`, profil `worker`) : même image et mêmes variables que l'application (ancre YAML), une seule copie du serveur, aucun port publié, 768 Mo et 0,5 vCPU par défaut. Il fait tourner le planificateur pendant que l'application ne sert que les pages : une tâche lourde de la nuit ne ralentit plus les clics, et plusieurs serveurs web ne multiplient plus les tentatives.
+- **Interrupteur réversible** `deploy/worker.sh on|off` (sans argument : applique `ALTAIR_WORKER` de `.env`). Sans `ALTAIR_WORKER=on`, rien ne change. `deploy.sh` démarre l'application avec le bon réglage et relance le worker sur la nouvelle image après le contrôle de santé ; si le worker ne démarre pas, le planificateur est remis dans l'application. Copie et droits d'exécution ajoutés au déploiement (`ci.yml`).
+- `src/lib/scheduler-placement.ts` décide où tourne le planificateur (ici, worker, coupé), utilisé par `src/instrumentation.ts` et la console de supervision (qui dit « dans le conteneur worker » au lieu d'une fausse panne).
+- Tests : `tests/unit/worker-taches.test.ts` (interrupteur, service compose sans port, `worker.sh` avec docker simulé, mode partagé), cas ajouté à `tests/integration/supervision.test.ts`.
+- Rien n'est activé en production par cette version. Aucune migration.
+
+## [0.622.0] — 19/12/2026 — Architecture, lot 5 : tests et documentation
+
+### Ajouté (audit d'architecture du 19/12, lot 5, choix de Jonas « Les 6 lots, un par un »)
+- **Dictionnaire des données généré (ARC-05)** : `pnpm db:dictionnaire` (`scripts/dictionnaire-donnees.ts`) lit une base migrée et écrit `docs/donnees/DICTIONNAIRE.md` (296 tables en 8 domaines, ceux d'Admin ALTAIR › Base de données : rôle tiré du commentaire de `schema.ts`, colonnes, type, vide permis, défaut, classe personnelle ou secrète, clés étrangères avec la règle de suppression, index, contrôles, déclencheurs, isolation) et un schéma des relations Mermaid par domaine dans `docs/donnees/erd/`. Le test `tests/integration/dictionnaire-donnees.test.ts` régénère sur la base de test et échoue si le dépôt n'est plus à jour. DATABASE_SCHEMA.md et DATA_DICTIONARY.md (v0.1) renvoient vers lui.
+- **Une fiche par module (ARC-05)** : 16 fiches dans `docs/modules/` (périmètre, écrans, services, tables écrites et lues, règles, tests), relevées dans le code.
+- **Tests des cas limites (ARC-24)** : documents RH (`tests/unit/documents-rh-cas.test.ts` : chaque nature de contrat, genre non renseigné, mentions absentes, avenants, attestation, certificat, rédaction conforme ; branches de `src/lib/team/documents.ts` 62,6 % → 93,4 % par les tests unitaires), suivi RH (`tests/integration/rh-overview-cas.test.ts` : établissement vide, entrées et sorties du mois, embauche à venir sans DPAE, absentéisme, données sensibles selon le rôle), minimum de commande et heure limite des Achats (`tests/unit/order-progress-cas.test.ts`).
+
+### Non fait
+- **Couverture des parcours e2e (ARC-33)** : essayée (cartes de source serveur + `NODE_V8_COVERAGE` + c8) : avec la construction Turbopack, les fichiers sources ne gardent pas leurs fonctions après conversion (pages jamais ouvertes comptées à 100 %) ; mesure non fiable, donc non branchée. Voir K-639.
+- Aucune migration.
+
+## [0.621.0] — 19/12/2026 — Architecture, lot 3 : découpage
+
+### Changé (refactoring pur : aucun changement de comportement ni de rendu, aucune migration)
+- **Gros écrans découpés (ARC-03)** : `planning/page.tsx` (1 799 lignes) passe à 86 lignes ; les données sont lues par `loadPlanningView` (`planning/view-data.tsx`) et l'affichage est réparti en 15 fichiers voisins (barre d'outils, vue semaine, jour, heures, panneau, cartes de shift…). Même découpage pour la fiche salarié `equipe/[id]/page.tsx` (808 → 179 lignes, `loadEmployeeView` + en-tête, messages, onglets Informations et Accès) et le bon de commande `achats/commandes/[id]/page.tsx` (737 → 110 lignes, `loadOrderView` + messages, actions du brouillon, détail). Code déplacé tel quel ; HTML des écrans comparé avant/après.
+- **Centre d'alertes (ARC-03)** : `listAlerts` (`core/alerts.ts`, fonction de 600 lignes) appelle une fonction par famille d'alertes (`core/alerts-operations.ts` : HACCP, tâches, registres, documents, avis ; `core/alerts-supply.ts` : prix, stock, péremption, surstock, commandes, marges). Mêmes droits, même ordre des alertes. Types et petits formats dans `core/alerts-common.ts`.
+- **Fiches techniques sorties de stock.ts (ARC-23)** : les fiches techniques, le coût matière, les versions et le plan de production passent dans `purchasing/recipes.ts` (stock.ts : inventaires et consommation, 1 646 → 747 lignes). Les imports sont réécrits ; aucune fonction modifiée.
+- **Carte des modules (ARC-23)** : tableau « Module ↔ dossiers » dans `ARCHITECTURE.md` (écrans, services, règles pures par module).
+
+### Non fait dans ce lot (voir K-640)
+- Découpage de `src/lib/db/schema.ts` (ARC-06) et de `src/lib/releases.ts` (ARC-31), dédoublonnage HACCP labo/nuisibles et réservations de groupe (ARC-27), composants d'interface partagés (ARC-13).
+
+## [0.620.0] — 19/12/2026 — Architecture, lot 2 : règles et couplage
+
+### Corrigé (audit d'architecture du 19/12, lot 2)
+- **Paramètres de paie et mois clôturés (ARC-32)** : enregistrer ou supprimer une version des paramètres de paie est refusé si la période où elle s'applique (de sa date d'effet jusqu'à la version suivante) touche un mois clôturé dans Finance › Clôtures. Le message propose une date d'effet après le mois clôturé. Test `tests/integration/parametres-paie-mois-clos.test.ts`.
+
+### Changé (sans changement de règle métier, aucune migration)
+- **Type de la base (ARC-12)** : `DB` accepte une transaction ; les 79 conversions forcées `tx as unknown as DB` sont retirées.
+- **Couplage entre modules (ARC-09)** : outils partagés sortis des écrans d'un module (`src/lib/format/date-heure.ts`, `src/lib/quotes/affichage.ts`, `EstablishmentSelect`, `EstablishmentPicker`, `BigLink`, `Stars` dans `src/components/ui`). Test : un module n'importe plus l'écran « ui » d'un autre.
+- **Cycles d'imports (ARC-08)** : 0 cycle. Envoi des e-mails de la plateforme dans `core/mail.ts`, place libérée sur liste d'attente dans `reservations/waitlist-offer.ts`, résumé HACCP de période dans `haccp/haccp-period-summary.ts`, `core/scope.ts` ne dépend plus de `account/structure`. Test d'architecture sans cycle.
+- **Création de compte (ARC-26)** : un seul endroit insère un utilisateur (`insertUser`, `core/auth.ts`), utilisé par l'inscription, l'espace salarié, l'accès HACCP, la configuration, les groupes, les tablettes et les membres. Test d'architecture.
+- **Échecs avalés (ARC-11)** : 62 `.catch(() => valeur)` des services et écrans remplacés par `logged("scope", valeur)` (`src/lib/fallback.ts`) : même valeur de repli, l'échec est écrit au journal. Restent silencieux, volontairement, les nettoyages (fermeture de flux, fichiers temporaires, plein écran, son). Test d'architecture.
+- **Erreurs métier (ARC-10)** : base `DomainError` (`src/lib/errors.ts`, code `refus`, `introuvable` ou `mois_clos`) dont héritent toutes les erreurs des services, `PermissionDeniedError` et `PennylaneError` ; `NotFoundError` pour une ressource absente. `quietAction` reconnaît une ressource introuvable par son code, plus par le texte `/introuvable/` ; helper `refusalState` vers le retour de formulaire (devis). Tests `tests/unit/quiet-action.test.ts` et d'architecture.
+
+## [0.619.0] — 19/12/2026 — Architecture, lot 1 : garde-fous
+
+### Corrigé (trouvé par la nouvelle sonde)
+- **Routes sans cloisonnement de base** : les routes `route.ts` connectées (téléchargements, exports, PDF, fichiers) tournaient avec le rôle applicatif au lieu de `altair_tenant`. Next.js compile pages et routes dans des paquets séparés, chacun avec sa copie de `src/lib/db/tenant.ts`, alors que le pool est unique : la route liait l'organisation dans sa copie, le pool lisait l'autre. L'état de l'isolation est maintenant partagé par toutes les copies (`Symbol.for("altair.tenant.state")` sur globalThis). Le filtrage `organization_id` des services restait en place : aucune fuite constatée, mais la seconde barrière manquait. Vérifié sur l'application construite (sonde : rôle et organisation sur une route et sur une page) ; parcours e2e 99/99.
+
+### Ajouté (audit d'architecture du 19/12, lot 1, choix de Jonas « Les 6 lots, un par un »)
+- **Étiquette de version (ARC-04)** : chaque mise en ligne réussie pose l'étiquette `vX.Y.Z` sur son commit (job `etiquette` de `ci.yml`, seul job autorisé à écrire dans le dépôt). La protection de la branche main est faite par le lot 1 de l'audit de cybersécurité (v0.616).
+- **Isolation par restaurant vérifiée sur le serveur construit (ARC-07)** : `tenant.ts` lit un module interne de Next.js ; le parcours e2e « Droits » appelle la sonde `/api/diag/isolation` après connexion et exige le rôle `altair_tenant` et l'organisation de la session sur deux connexions en parallèle. Sonde introuvable (404) hors de la CI (`ALTAIR_ENV=test` et `ALTAIR_E2E_DIAG=1`), refusée sans session. `src/lib/db/isolation-check.ts`, tests `tests/unit/isolation-probe.test.ts`.
+- **Migrations en deux temps (ARC-21)** : règle écrite (CONTRIBUTING, `docs/exploitation/DEPLOYMENT.md`) et test `tests/unit/migrations-deux-temps.test.ts` : après la migration 0264, un DROP TABLE, DROP COLUMN, RENAME ou changement de type doit porter `-- deux-temps: <raison>`, parce que l'ancienne image reste en ligne sur le schéma migré si la nouvelle échoue.
+- **Applications des stores reproductibles (ARC-22)** : versions dans `mobile/dependances.json`, arbre complet verrouillé dans `mobile/lock/` (avec et sans notifications), `build-app.mjs` installe par `npm ci` au lieu de `npm install`. Régénération : `node mobile/scripts/verrouiller.mjs`.
+
+### Changé
+- **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
+
+### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)
+- Tablette ou téléphone HACCP appairé : tant que personne n'est choisi, la page affiche « Qui êtes-vous ? » (`HaccpWhoGate`, src/app/tablette/haccp-who-bar.tsx) : un appui sur son prénom, sans code, personnes prévues au planning du jour d'abord. Les relevés sont ensuite signés à son nom (compte technique « Prénom N. · Tablette », A-08). Le bouton « Personne » devient « Changer ».
+- Garde serveur : `requirePage` refuse une action serveur d'enregistrement (droit autre que `.view`) sur une tablette HACCP sans prénom et renvoie à la page (`needsTabletPerson`, src/lib/auth/session.ts). Les envois hors ligne passent toujours (`{ horsLigne: true }`), pour ne jamais perdre un relevé fait sans réseau. Sans salarié dans l'établissement, rien n'est demandé.
+- e2e 05 : la tablette HACCP montre « Qui êtes-vous ? » avant l'accueil.
+- Aucune migration. Suivi : K-637 mis à jour, ADR-343.
+
+## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
+
+### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)
+- **CY-09 Motif d'assistance obligatoire** : sur la fiche d'un client (Admin ALTAIR), « Se connecter » demande un motif de 5 caractères au moins, écrit au journal du restaurant. Le sélecteur de restaurants du menu écrit « Ouvert depuis le sélecteur de restaurants ». Toujours aucun e-mail au client (choix de Jonas du 06/12). Tests dans `tests/integration/platform-admin.test.ts`.
+- **CY-16 Tableau de bord sécurité** : Admin ALTAIR › Technique › Sécurité (`/plateforme/securite`) : connexions et codes à 6 chiffres refusés (1 h, 24 h), 11 événements sensibles des 7 derniers jours avec un repère « À regarder », 10 dernières assistances avec leur motif, version de Next.js. Lecture seule, super-administrateur seulement. Test `tests/integration/securite-plateforme.test.ts`.
+- **CY-07 Documents RGPD** : liste complète des sous-traitants ultérieurs sur `/sous-traitance` (Backblaze, Firebase et Apple pour les notifications, Google Wallet, surveillance sans donnée personnelle) ; nouveaux modèles `docs/rgpd/` (registre des traitements art. 30.2, analyse d'impact du pointage avec photo et position, procédure de violation de données 72 h) à relire par Jonas.
+- **CY-05 Copies hors serveur non effaçables** : réglage à faire par Jonas dans Backblaze (verrouillage d'objet de 14 jours sur le bucket) ; `deploy/backup.sh` le supporte déjà (le nettoyage distant n'est pas bloquant).
+- Restent pour plus tard (K-645) : chiffrement des allergies et du numéro de titre de travail (CY-08), antivirus sur les fichiers déposés (CY-14).
+- Aucune migration dans ce lot (la migration 0265 est celle du lot 2).
+
+## [0.617.0] — 19/12/2026 — Cybersécurité, lot 2
+
+### Sécurité (audit cyber global v0.610, lot 2, carte de Jonas « Les 3 lots, un par un »)
+- **CY-04 Journal d'audit cloisonné** : sous le rôle `altair_tenant`, `audit_log` n'est plus lisible d'une organisation à l'autre (les valeurs avant/après d'une autre société restaient lisibles en cas de faille d'injection). Écriture permise pour l'organisation liée ou sans organisation (événements de compte). Migration `0269_cyber_journal_cloisonne` (politique RLS dédiée, la table reste exclue de `altair_enable_tenant_rls()`). Test dans `tests/integration/rls-isolation.test.ts`.
+- **CY-06 Sessions des applications plafonnées** : toujours 30 jours prolongés à l'usage (ADR-331), mais jamais plus de 90 jours après la connexion (`APP_SESSION_MAX_DAYS`, `appSessionExpiry`). La page Confidentialité dit maintenant la vérité (12 h dans un navigateur, 30 jours glissants et 90 jours au plus dans les applis). Test dans `tests/integration/app-session.test.ts`.
+- **CY-12 Android** : les applis se construisent avec `android:allowBackup="false"` (`mobile/scripts/build-app.mjs`) : le témoin de session ne part plus dans la sauvegarde du téléphone. Effet à la prochaine version publiée sur Google Play.
+- Restent pour plus tard (K-644) : colonnes secrètes de `users` sous le rôle de cloisonnement (CY-04), refus de permission rendus en 500 (CY-11), en-tête `x-middleware-rewrite` (CY-13, réglage Nginx), entrées malformées des actions serveur (CY-17).
+
 ## [0.615.0] — 19/12/2026 — HACCP : finitions (audit HACCP, lot 5)
 
 ### Corrigé (audit HACCP du 19/12, lot 5 sur 5, + point A4 de l'audit UX)
@@ -155,7 +267,7 @@
 - **Tests de chaque lot plus courts** (PR comprises) : Vitest en 5 morceaux au lieu de 4 ; parcours e2e en 3 morceaux parallèles, chacun sur sa base neuve (`E2E_ONLY` / nouveau `E2E_SKIP` dans `tests/e2e/smoke.mjs`), 03→05,12 et 04→06,13 gardés ensemble (dépendances cachées trouvées et déclarées dans `tests/e2e/lib.mjs`, attente d'une minute entre deux pointages du même salarié), le 3e morceau prend tout le reste (un nouveau module y tombe tout seul), accessibilité dans le 3e. Job `e2e` gardé comme synthèse (vert si les 3 morceaux le sont). Attendu : ~10 min → ~6-7 min par PR.
 - **`verify` = tout** : il attend aussi les parcours e2e. Un seul contrôle vert dit que tout est vert ; c'est celui que la protection de main exige, ce qui permet la fusion automatique dès que la CI est verte (sans attendre qu'un fil repasse).
 - Inchangés : file d'attente sur main (une mise en ligne à la fois), sauvegarde, migrations et contrôle du journal, vérification d'affichage avant bascule et retour à l'ancienne version si elle échoue.
-- Mesures (19/12) : sur main ~18-23 min par mise en ligne (5 min d'attente de la précédente + 10 min de tests + 6 min d'images + 2 min de déploiement) → ~8 min (images + déploiement). Test `tests/unit/ci-mise-en-ligne-rapide.test.ts`, ADR-337, K-643. Aucune migration.
+- Mesures (19/12) : sur main ~18-23 min par mise en ligne (5 min d'attente de la précédente + 10 min de tests + 6 min d'images + 2 min de déploiement) → ~8 min (images + déploiement). Test `tests/unit/ci-mise-en-ligne-rapide.test.ts`, ADR-337, K-636. Aucune migration.
 ## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
 
 ### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)

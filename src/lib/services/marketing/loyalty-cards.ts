@@ -188,7 +188,7 @@ export async function publicSignup(
             })
             .returning()
         )[0]!;
-      const card = await cardFor(tx as unknown as DB, org, r.p.establishmentId, customer.id, "inscription");
+      const card = await cardFor(tx, org, r.p.establishmentId, customer.id, "inscription");
       if (card.created)
         await writeAudit(tx, {
           organizationId: org,
@@ -254,7 +254,7 @@ export async function createCardForCustomer(
     .select()
     .from(schema.customers)
     .where(and(eq(schema.customers.id, input.customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-  if (!cu || cu.anonymizedAt) throw new LoyaltyError("Client introuvable.");
+  if (!cu || cu.anonymizedAt) throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
   const lp = schema.loyaltyPrograms;
   const [p] = await dbx
     .select({ id: lp.id })
@@ -418,7 +418,7 @@ export async function stampCard(
       ctx,
       { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
       today,
-      tx as unknown as DB,
+      tx,
     );
   });
   const card = toPublic(r, state);

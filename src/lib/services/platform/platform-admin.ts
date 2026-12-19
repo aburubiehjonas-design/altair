@@ -31,7 +31,10 @@ import { validRestaurantStyle } from "@/lib/etablissement/style";
 import { cleanAssistanceReason, pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-/** `reason` : motif facultatif de l'assistance (AD-14), écrit au journal du client, jamais envoyé au client. */
+/**
+ * `reason` : motif de l'assistance (AD-14), écrit au journal du client (page Journal), jamais envoyé par e-mail.
+ * Obligatoire pour ouvrir une assistance depuis l'audit cyber v0.610 (CY-09).
+ */
 type Meta = { ip: string | null; userAgent?: string | null; reason?: string | null };
 
 /** Durée d'une session d'assistance. */
@@ -76,13 +79,13 @@ export type PlatformClient = {
 
 async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
   const id = idSchema.safeParse(organizationId);
-  if (!id.success) throw new PlatformActionError("Client introuvable.");
+  if (!id.success) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const q = dbx
     .select()
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)));
   const [org] = lock ? await q.for("update") : await q;
-  if (!org) throw new PlatformActionError("Client introuvable.");
+  if (!org) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   return org;
 }
 
@@ -240,7 +243,13 @@ async function startAssistanceUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (userId && !idSchema.safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
+  if (userId && !idSchema.safeParse(userId).success)
+    throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
+  const motif = cleanAssistanceReason(meta.reason);
+  if (!motif || motif.length < 5)
+    throw new PlatformActionError(
+      "Indiquez le motif de l'assistance (5 caractères au moins) : il est écrit au journal du client.",
+    );
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId);
     if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
@@ -269,7 +278,7 @@ async function startAssistanceUnscoped(
       after: {
         role: target.role,
         expiresAt: expiresAt.toISOString(),
-        ...(cleanAssistanceReason(meta.reason) ? { motif: cleanAssistanceReason(meta.reason) } : {}),
+        motif,
       },
       ip: meta.ip,
       source: "assistance",
@@ -380,7 +389,7 @@ const qi = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
  * ni au journal d'audit (clé « SET NULL », jamais parcourue). À appeler DANS une transaction.
  */
 async function purgeOrganizationData(tx: Tx, orgId: string) {
-  if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.");
+  if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   await tx.execute(sql`SELECT set_config('altair.purge_organization', ${orgId}, true)`);
   const fks = (
     await tx.execute(sql`
@@ -642,7 +651,8 @@ async function setEstablishmentStyleUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!UUID.test(input.establishmentId)) throw new PlatformActionError("Établissement introuvable.");
+  if (!UUID.test(input.establishmentId))
+    throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   const style = validRestaurantStyle(input.style);
   if (style === false) throw new PlatformActionError("Type de restaurant inconnu.");
   const E = schema.establishments;
@@ -650,7 +660,7 @@ async function setEstablishmentStyleUnscoped(
     .select({ id: E.id, org: E.organizationId, style: E.restaurantStyle })
     .from(E)
     .where(eq(E.id, input.establishmentId));
-  if (!e) throw new PlatformActionError("Établissement introuvable.");
+  if (!e) throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
   if (e.style === style) return;
   await dbx.transaction(async (tx) => {
     await tx.update(E).set({ restaurantStyle: style }).where(eq(E.id, e.id));

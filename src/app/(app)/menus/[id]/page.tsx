@@ -10,7 +10,7 @@ import {
   FOOD_COST_ALERT_PCT,
   getRecipe,
   recipeVersionHistory,
-} from "@/lib/services/purchasing/stock";
+} from "@/lib/services/purchasing/recipes";
 import {
   D,
   Money,

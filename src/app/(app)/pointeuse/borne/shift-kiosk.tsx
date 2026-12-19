@@ -9,6 +9,7 @@ import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPhotoNeededAction, kioskPunchAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 
 type PhotoMode = "jamais" | "hasard" | "toujours";
 type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: PhotoMode };
@@ -240,7 +241,7 @@ export function ShiftKiosk({
     // A-28 (v0.560) : le tirage au sort est fait par le serveur ; la tablette ne tire elle-même qu'en cas d'erreur.
     setBusy(true);
     void kioskPhotoNeededAction({ establishmentId, employeeId: flow.card.employeeId, kind })
-      .catch(() => null)
+      .catch(logged("shift-kiosk", null))
       .then((drawn) => {
         const photo = drawn ?? Math.random() < RANDOM_SHARE;
         setFlow((f) => (f ? { ...f, kind, step: photo ? "photo" : "signature" } : f));

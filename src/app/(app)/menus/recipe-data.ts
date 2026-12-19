@@ -4,7 +4,7 @@ import {
   recipeItemOptions,
   subRecipeOptions,
   type getRecipe,
-} from "@/lib/services/purchasing/stock";
+} from "@/lib/services/purchasing/recipes";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { D, FR_VAT_RATES } from "@/lib/finance";
 import type { RecipeInitial } from "./recipe-form";

@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { bindTenant, currentTenant, withTenant, withoutTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { writeAudit } from "@/lib/services/core/audit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -13,7 +14,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let estA: string, estB: string;
 /** Tables communes à toutes les organisations, volontairement hors RLS (voir la migration 0121). */
-const SHARED = ["memberships", "sessions", "audit_log", "account_invites"];
+const SHARED = ["memberships", "sessions", "account_invites"];
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -61,6 +62,33 @@ describe("isolation des restaurants dans la base (RLS)", () => {
     // Une nouvelle table avec organization_id ? Terminer sa migration par « SELECT altair_enable_tenant_rls(); ».
     expect(unprotected).toEqual([]);
     expect(rows.filter((r) => SHARED.includes(r.t)).every((r) => !r.policy)).toBe(true);
+  });
+
+  it("journal d'audit : chaque organisation ne lit que le sien, écrit le sien ou sans organisation (audit cyber CY-04)", async () => {
+    await writeAudit(db, { organizationId: A.org.id, userId: A.ctx.userId, action: "test.rls_a", entityType: "test" });
+    await writeAudit(db, { organizationId: B.org.id, userId: B.ctx.userId, action: "test.rls_b", entityType: "test" });
+    const seen = await withTenant(A.org.id, () =>
+      db.select({ org: schema.auditLog.organizationId }).from(schema.auditLog),
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((r) => r.org === A.org.id)).toBe(true);
+    // Événement de compte sans organisation (mot de passe, double authentification) : toujours écrit sous isolation.
+    await withTenant(A.org.id, () =>
+      writeAudit(db, { organizationId: null, userId: A.ctx.userId, action: "test.rls_compte", entityType: "user" }),
+    );
+    await deniedByRls(
+      withTenant(A.org.id, () =>
+        writeAudit(db, {
+          organizationId: B.org.id,
+          userId: A.ctx.userId,
+          action: "test.rls_intrus",
+          entityType: "test",
+        }),
+      ),
+    );
+    const all = await db.select({ action: schema.auditLog.action }).from(schema.auditLog);
+    expect(all.map((r) => r.action)).toEqual(expect.arrayContaining(["test.rls_b", "test.rls_compte"]));
+    expect(all.map((r) => r.action)).not.toContain("test.rls_intrus");
   });
 
   it("sans organisation liée (planificateur, scripts), tout reste visible comme avant", async () => {

@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { replyToOldReviewsAction } from "../google-actions";
-import { Stars } from "../ui";
+import { Stars } from "@/components/ui/stars";
 
 export const metadata: Metadata = { title: "Anciens avis : aperçu" };
 const SHOWN = 30;

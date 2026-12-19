@@ -9,6 +9,7 @@ import { accessAdmins } from "@/lib/services/account/members";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { logoutAction } from "../login/actions";
+import { logged } from "@/lib/fallback";
 
 /**
  * « Accès refusé » en langage simple (UX-001) : le droit manquant en clair et les personnes qui peuvent l'accorder.
@@ -20,8 +21,8 @@ import { logoutAction } from "../login/actions";
 export default async function Forbidden({ searchParams }: { searchParams: Promise<{ permission?: string }> }) {
   const { permission } = await searchParams;
   const known = permission && (PERMISSIONS as readonly string[]).includes(permission) ? permission : null;
-  const s = await currentSession().catch(() => null);
-  const admins = s?.ctx ? await accessAdmins(s.ctx).catch(() => []) : [];
+  const s = await currentSession().catch(logged("acces-refuse", null));
+  const admins = s?.ctx ? await accessAdmins(s.ctx).catch(logged("acces-refuse", [])) : [];
   const who = admins.length ? admins.join(", ") : "le propriétaire ou un administrateur de votre organisation";
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const ownPlanning = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "self.view");

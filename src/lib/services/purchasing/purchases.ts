@@ -27,8 +27,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
 import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
+import { DomainError } from "@/lib/errors";
 
-export class PurchaseError extends Error {}
+export class PurchaseError extends DomainError {}
 
 const optText = (max: number) =>
   z
@@ -336,7 +337,7 @@ export async function updateSupplier(
 ) {
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
-  if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
   const data = await cleanFamily(ctx, supplierSchema.parse(input), dbx);
   try {
@@ -377,7 +378,7 @@ export async function setSuppliersFamily(
   const list = [...new Set(ids)];
   if (!list.length) throw new PurchaseError("Cochez au moins un fournisseur.");
   if (list.length > 500 || list.some((id) => !/^[0-9a-f-]{36}$/i.test(id)))
-    throw new PurchaseError("Fournisseurs introuvables.");
+    throw new PurchaseError("Fournisseurs introuvables.", { code: "introuvable" });
   const raw = (family ?? "").replace(/\s+/g, " ").trim();
   if (raw.length > 60) throw new PurchaseError("Famille trop longue : 60 caractères au plus.");
   const fam = raw ? resolveSupplierFamily(raw, await listSupplierFamilies(ctx, dbx)) : null;
@@ -413,7 +414,7 @@ export async function setSuppliersFamily(
 export async function setSupplierArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
-  if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  if (!before) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   if (before.deletedAt)
     throw new PurchaseError("Fournisseur supprimé : il ne reste que pour l'historique et ne peut pas être restauré.");
   await dbx.transaction(async (tx) => {
@@ -450,7 +451,7 @@ export async function setSupplierDeliveryDay(
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
       .for("update");
-    if (!cur) throw new PurchaseError("Fournisseur introuvable.");
+    if (!cur) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
     if (cur.archivedAt) throw new PurchaseError("Fournisseur archivé : restaurez-le pour changer son planning.");
     let next: number[];
     try {
@@ -554,7 +555,7 @@ export async function setSupplierPlanningTerms(
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
       .for("update");
-    if (!cur) throw new PurchaseError("Fournisseur introuvable.");
+    if (!cur) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
     if (cur.archivedAt) throw new PurchaseError("Fournisseur archivé : restaurez-le pour changer son planning.");
     const [row] = await tx
       .update(schema.suppliers)
@@ -674,7 +675,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
     { cogs: data.lines.some((l) => (COGS_CATEGORIES as readonly string[]).includes(l.category)) },
   );
   const supplier = await getSupplier(ctx, data.supplierId, dbx);
-  if (!supplier) throw new PurchaseError("Fournisseur introuvable.");
+  if (!supplier) throw new PurchaseError("Fournisseur introuvable.", { code: "introuvable" });
   let purchaseOrderId = data.purchaseOrderId;
   if (data.creditRequestId) {
     const [cr] = await dbx
@@ -687,7 +688,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
         ),
       );
     if (!cr || (cr.status !== "open" && cr.status !== "sent"))
-      throw new PurchaseError("La demande d'avoir est introuvable ou déjà soldée.");
+      throw new PurchaseError("La demande d'avoir est introuvable ou déjà soldée.", { code: "introuvable" });
     if (data.kind !== "credit_note") throw new PurchaseError("Seul un avoir peut solder une demande d'avoir.");
     if (cr.establishmentId !== data.establishmentId || cr.supplierId !== data.supplierId)
       throw new PurchaseError("L'avoir doit avoir le même fournisseur et le même établissement que la demande.");
@@ -820,7 +821,7 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
         isNull(schema.purchaseInvoices.cancelledAt),
       ),
     );
-  if (!before) throw new PurchaseError("Facture introuvable ou déjà annulée.");
+  if (!before) throw new PurchaseError("Facture introuvable ou déjà annulée.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   const cats = await dbx
     .selectDistinct({ c: schema.purchaseInvoiceLines.category })

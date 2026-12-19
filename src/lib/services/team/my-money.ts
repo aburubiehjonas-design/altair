@@ -27,6 +27,7 @@ import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
+import { logged } from "@/lib/fallback";
 
 export interface MoneyYear {
   label: string;
@@ -124,7 +125,7 @@ export async function moneyLinks(
   }
 
   const tickets = await Promise.all(
-    data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(() => null)),
+    data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(logged("my-money", null))),
   );
   const marketing: MarketingYear[] = data.years.map((y, i) => {
     const t = tickets[i]?.tickets.value;

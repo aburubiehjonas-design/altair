@@ -4,6 +4,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { listUserOrganizations } from "@/lib/services/core/access";
 import { listSwitchTargets } from "@/lib/services/platform/platform-admin";
 import { managedGroupNames } from "@/lib/services/account/establishment-groups";
+import { logged } from "@/lib/fallback";
 
 type Org = { id: string; name: string; isDemo?: boolean };
 const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.name}${o.isDemo ? " (démo)" : ""}` }));
@@ -20,12 +21,12 @@ export async function organizationSwitchGroups(s: {
   const teamId = s.assistance?.adminId ?? (s.user.platformAdmin ? s.user.id : null);
   if (!teamId) {
     // Gérant d'un groupe d'établissements (v0.343) : le nom du groupe au-dessus de ses restaurants.
-    const names = s.orgs.length > 1 ? await managedGroupNames(s.user.id).catch(() => []) : [];
+    const names = s.orgs.length > 1 ? await managedGroupNames(s.user.id).catch(logged("switch-groups", [])) : [];
     return [{ label: names.length ? names.join(" · ") : null, options: own(s.orgs) }];
   }
   // Sans isolation (ADR-180) : liste des clients de la plateforme et sociétés de l'administrateur pendant l'assistance.
   const [targets, mine] = await Promise.all([
-    listSwitchTargets(teamId).catch(() => []),
+    listSwitchTargets(teamId).catch(logged("switch-groups", [])),
     s.assistance ? withoutTenant(() => listUserOrganizations(teamId)) : Promise.resolve(null),
   ]);
   const shown = new Set(s.orgs.map((o) => o.id));

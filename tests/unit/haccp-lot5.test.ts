@@ -58,7 +58,7 @@ describe("HX-29 : heures insécables et pluriels accordés", () => {
   });
   it("le sélecteur d'établissement ne dépasse plus de l'écran (largeur bornée par son conteneur)", async () => {
     const { readFileSync } = await import("node:fs");
-    const src = readFileSync("src/app/(app)/haccp/establishment-select.tsx", "utf8");
+    const src = readFileSync("src/components/ui/establishment-select.tsx", "utf8");
     expect(src).not.toContain("max-w-[80vw]");
     expect(src).toContain("max-w-full");
   });

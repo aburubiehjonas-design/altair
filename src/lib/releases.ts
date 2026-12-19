@@ -69,6 +69,142 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.624.0",
+    date: "2026-12-19",
+    title: "Coulisses : données mieux protégées",
+    highlights: [
+      {
+        text: "La base refuse maintenant qu'un planning, une commande ou une fiche cite un salarié, un fournisseur ou un produit d'un autre client.",
+      },
+      {
+        text: "Un salarié qui a un planning publié, une prime ou un compteur ajusté ne peut plus être supprimé par erreur : utilisez « Fin de contrat ».",
+      },
+      { text: "Les clôtures de caisse des serveurs acceptent des montants plus élevés." },
+    ],
+  },
+  {
+    version: "0.623.2",
+    date: "2026-12-19",
+    title: "RH : dirigeant non salarié et pays proposés",
+    highlights: [
+      {
+        text: "Nouveau salarié : « Dirigeant non salarié » (gérant, président…) sans DPAE, sans paie ni heures de contrat, présent au planning.",
+        href: "/equipe/nouveau",
+      },
+      { text: "Pays de naissance et nationalité : tapez les premières lettres, ALTAIR propose le pays." },
+      { text: "Le salarié qui complète sa fiche a aussi les propositions de commune et d'adresse." },
+    ],
+  },
+  {
+    version: "0.623.1",
+    date: "2026-12-19",
+    title: "Commander : les vraies photos sur téléphone",
+    highlights: [
+      {
+        text: "Dans l'application COMMANDE et sur le téléphone ou la tablette Achats du restaurant, les produits affichent enfin leur vraie photo au lieu d'un dessin.",
+        href: "/achats/catalogue",
+      },
+    ],
+    fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+  },
+  {
+    version: "0.623.0",
+    date: "2026-12-19",
+    title: "Coulisses : tâches de nuit prêtes à tourner à part",
+    highlights: [
+      {
+        text: "Les tâches automatiques (rappels, synchronisations, rapports) pourront tourner à part du site, pour qu'il reste rapide même pendant ces traitements.",
+      },
+    ],
+  },
+  {
+    version: "0.622.0",
+    date: "2026-12-19",
+    title: "Coulisses : documentation et tests",
+    highlights: [
+      {
+        text: "La description de toutes les données d'ALTAIR est maintenant produite automatiquement et toujours à jour.",
+      },
+      {
+        text: "Chaque module a sa fiche, et de nouveaux tests vérifient les cas rares (contrats, suivi RH, commandes).",
+      },
+    ],
+  },
+  {
+    version: "0.621.0",
+    date: "2026-12-19",
+    title: "Coulisses : code mieux rangé",
+    highlights: [
+      {
+        text: "Le planning, la fiche salarié, le bon de commande et le centre d'alertes sont rangés en plus petits morceaux : rien ne change à l'écran, les prochaines corrections seront plus sûres.",
+      },
+    ],
+  },
+  {
+    version: "0.620.0",
+    date: "2026-12-19",
+    title: "Coulisses : règles plus sûres",
+    highlights: [
+      {
+        text: "Les paramètres de paie ne peuvent plus changer un mois déjà clôturé en finance : choisissez une date d'effet après ce mois.",
+      },
+      {
+        text: "Quand une donnée de secours remplace une information indisponible, l'incident est noté pour être corrigé.",
+      },
+      { text: "Rangement du code pour éviter les régressions lors des prochaines mises à jour." },
+    ],
+  },
+  {
+    version: "0.619.0",
+    date: "2026-12-19",
+    title: "Coulisses : garde-fous de mise en ligne",
+    highlights: [
+      {
+        text: "Chaque version mise en ligne est maintenant repérée précisément, pour revenir en arrière plus vite si besoin.",
+      },
+      {
+        text: "Un contrôle automatique vérifie à chaque mise à jour que chaque restaurant ne voit que ses propres données.",
+      },
+      { text: "Les téléchargements et exports ont maintenant la même double protection par restaurant que les pages." },
+      { text: "Les applications des stores sont construites à l'identique à chaque fois." },
+    ],
+  },
+  {
+    version: "0.618.2",
+    date: "2026-12-19",
+    title: "Tablette HACCP : chacun signe ses relevés",
+    highlights: [
+      {
+        text: "Sur la tablette HACCP, touchez votre prénom (sans code) : vos relevés sont signés à votre nom.",
+        href: "/haccp",
+      },
+      { text: "« Changer » en haut de l'écran pour passer la main à un collègue." },
+    ],
+  },
+  {
+    version: "0.618.0",
+    date: "2026-12-19",
+    title: "Sécurité : assistance tracée",
+    highlights: [
+      {
+        text: "Quand l'équipe ALTAIR ouvre votre compte pour vous aider, le motif est toujours écrit dans votre journal.",
+        href: "/administration/journal",
+      },
+      { text: "La page Sous-traitance liste tous les prestataires techniques d'ALTAIR.", href: "/sous-traitance" },
+    ],
+  },
+  {
+    version: "0.617.0",
+    date: "2026-12-19",
+    title: "Sécurité : journal et applications",
+    highlights: [
+      { text: "Le journal des actions de votre restaurant est encore mieux séparé de celui des autres restaurants." },
+      {
+        text: "Dans les applications ALTAIR, il faut se reconnecter au plus tard 90 jours après la dernière connexion.",
+      },
+    ],
+  },
+  {
     version: "0.615.0",
     date: "2026-12-19",
     title: "HACCP : finitions",

@@ -22,6 +22,7 @@ import {
   type GoogleFetcher,
 } from "./business";
 import { fromGoogleHours, type WeekHours } from "./fiche-edit";
+import { logged } from "@/lib/fallback";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
 
@@ -316,8 +317,8 @@ export async function fetchInsights(
     months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywords = await fetchSearchKeywords(token, locationName, kwMonth, f).catch(() => [] as GoogleKeyword[]);
-  const info = await fetchFicheInfo(token, locationName, f).catch(() => null);
-  if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(() => []);
+  const info = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
+  if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
   return {
     fetchedAt: now.toISOString(),
     last28,

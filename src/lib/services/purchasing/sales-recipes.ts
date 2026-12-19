@@ -30,9 +30,10 @@ import {
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recipeGraphMaps } from "@/lib/services/purchasing/stock";
+import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
+import { DomainError } from "@/lib/errors";
 
-export class SalesRecipeError extends Error {}
+export class SalesRecipeError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -539,7 +540,7 @@ export async function setProductMapping(
     .select({ id: schema.recipes.id, archivedAt: schema.recipes.archivedAt, course: schema.recipes.course })
     .from(schema.recipes)
     .where(and(eq(schema.recipes.id, input.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
-  if (!r) throw new SalesRecipeError("Fiche technique introuvable.");
+  if (!r) throw new SalesRecipeError("Fiche technique introuvable.", { code: "introuvable" });
   if (r.archivedAt) throw new SalesRecipeError("Cette fiche est archivée : restaurez-la avant de l'associer.");
   return upsertMapping(
     ctx,
@@ -581,13 +582,13 @@ export async function deleteProductMapping(
   scope: MappingScope = "toujours",
 ) {
   assertOrgWide(ctx);
-  if (!isUuid(id)) throw new SalesRecipeError("Correspondance introuvable.");
+  if (!isUuid(id)) throw new SalesRecipeError("Correspondance introuvable.", { code: "introuvable" });
   const M = schema.salesProductRecipes;
   const [m] = await dbx
     .select()
     .from(M)
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
-  if (!m) throw new SalesRecipeError("Correspondance introuvable.");
+  if (!m) throw new SalesRecipeError("Correspondance introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const keptUntil = await keepHistory(tx, ctx, m, scope);
     await tx.delete(M).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));

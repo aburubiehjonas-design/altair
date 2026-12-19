@@ -92,7 +92,7 @@ export async function linkOrderAction(f: FormData): Promise<void> {
     "commande_reliee",
     async (id, s) => {
       const orderId = String(f.get("order") ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(orderId)) throw new PennylaneError("Commande introuvable.", 404);
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) throw new PennylaneError("Commande introuvable.", 404, "introuvable");
       const order = await orderForPennylane(s.ctx, orderId, s.org?.name ?? "ALTAIR");
       return linkOrderInPennylane(s.ctx, id, order);
     },

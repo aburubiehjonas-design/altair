@@ -7,7 +7,8 @@ import { listSensors } from "@/lib/services/haccp/haccp-sensors";
 import { formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { RoundForm } from "../round-form";
 
 export const metadata: Metadata = { title: "Relevés de température" };

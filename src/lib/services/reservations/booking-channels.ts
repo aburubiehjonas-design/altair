@@ -25,8 +25,9 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
+import { DomainError } from "@/lib/errors";
 
-export class BookingChannelError extends Error {}
+export class BookingChannelError extends DomainError {}
 
 const BC = schema.bookingChannels;
 const CLICKS = schema.bookingButtonClicks;

@@ -34,8 +34,9 @@ const META_PROVIDER = "meta";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hasHours, hoursHash, weekFromServices } from "@/lib/seo/consistency";
 import type { GoogleInsights } from "@/lib/google/insights";
+import { DomainError } from "@/lib/errors";
 
-export class SeoError extends Error {}
+export class SeoError extends DomainError {}
 
 const url = z
   .string()

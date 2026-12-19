@@ -9,13 +9,8 @@ import { createShift, setWeekPublished, validateShift } from "@/lib/services/tea
 import { addManualEvent } from "@/lib/services/team/clock";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import {
-  createInventory,
-  listItems,
-  saveInventoryCounts,
-  saveRecipe,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { saveBudget } from "@/lib/services/finance/budget";

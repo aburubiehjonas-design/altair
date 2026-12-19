@@ -8,16 +8,18 @@ import {
   createInventory,
   deleteDraftInventory,
   getInventory,
-  getRecipe,
   listInventories,
   listItems,
-  listRecipes,
-  recipeItemOptions,
   saveInventoryCounts,
-  saveRecipe,
-  setRecipeArchived,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
+import {
+  getRecipe,
+  listRecipes,
+  recipeItemOptions,
+  saveRecipe,
+  setRecipeArchived,
+} from "@/lib/services/purchasing/recipes";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { StockError } from "@/lib/services/purchasing/stock";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -37,8 +37,9 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { enqueueMail } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class AiActionError extends Error {}
+export class AiActionError extends DomainError {}
 
 const A = schema.aiActions;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -76,7 +77,7 @@ export async function prepareNegotiation(
     .select()
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, v.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-  if (!item) throw new AiActionError("Produit introuvable.");
+  if (!item) throw new AiActionError("Produit introuvable.", { code: "introuvable" });
   const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const last = (await lastPricesUnchecked(ctx, ests, today, [item.id], dbx, { excludeTransfers: true })).get(item.id);
   if (!last || !last.supplierId || last.source === "catalogue")
@@ -85,7 +86,7 @@ export async function prepareNegotiation(
     .select()
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, last.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!supplier) throw new AiActionError("Fournisseur introuvable.");
+  if (!supplier) throw new AiActionError("Fournisseur introuvable.", { code: "introuvable" });
   const [org] = await dbx
     .select({ name: schema.organizations.name })
     .from(schema.organizations)
@@ -226,12 +227,12 @@ export async function listAiActions(
 
 export async function getAiAction(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<AiActionRow> {
   assertPermission(ctx, "ai.use");
-  if (!isUuid(id)) throw new AiActionError("Action introuvable.");
+  if (!isUuid(id)) throw new AiActionError("Action introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
-  if (!row) throw new AiActionError("Action introuvable.");
+  if (!row) throw new AiActionError("Action introuvable.", { code: "introuvable" });
   if (!visibleKinds(ctx).includes(row.kind as AiActionKind))
     throw new PermissionDeniedError(KIND_ACCESS[row.kind as AiActionKind]?.view[0] ?? "ai.use");
   return row;
@@ -240,7 +241,7 @@ export async function getAiAction(ctx: AccessContext, id: string, dbx: DB = defa
 async function pending(ctx: AccessContext, id: string, dbx: DB, kind?: AiActionKind) {
   assertPermission(ctx, "ai.use");
   const row = await getAiAction(ctx, id, dbx);
-  if (kind && row.kind !== kind) throw new AiActionError("Action introuvable.");
+  if (kind && row.kind !== kind) throw new AiActionError("Action introuvable.", { code: "introuvable" });
   for (const p of KIND_ACCESS[row.kind as AiActionKind].decide) assertPermission(ctx, p);
   if (row.status !== "pending") throw new AiActionError("Cette action a déjà été traitée.");
   return row;
@@ -385,7 +386,8 @@ export async function preparePriceChange(
     .select()
     .from(schema.recipes)
     .where(and(eq(schema.recipes.id, map.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
-  if (!recipe || recipe.archivedAt) throw new AiActionError("Fiche technique introuvable ou archivée.");
+  if (!recipe || recipe.archivedAt)
+    throw new AiActionError("Fiche technique introuvable ou archivée.", { code: "introuvable" });
 
   const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const period = { from: addDays(today, -MENU_WINDOW_DAYS), to: addDays(today, -1) };
@@ -466,7 +468,7 @@ export async function applyPriceChange(
       .select({ price: R.sellingPriceTtc })
       .from(R)
       .where(and(eq(R.id, p.recipeId), eq(R.organizationId, ctx.organizationId)));
-    if (!before) throw new AiActionError("Fiche technique introuvable.");
+    if (!before) throw new AiActionError("Fiche technique introuvable.", { code: "introuvable" });
     await tx
       .update(R)
       .set({ sellingPriceTtc: price, updatedAt: new Date() })

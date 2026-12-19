@@ -5,13 +5,11 @@
  *   qui envoie les e-mails sans organisation propre (confirmation d'inscription). Sans réglage en base, repli sur la variable
  *   d'environnement ALTAIR_PLATFORM_MAIL_ORG (identifiant court « slug » de l'organisation, pas un secret).
  *   La console (/plateforme) ne propose que les organisations de test (`is_test`, la société qui exploite ALTAIR).
- *   `isTest` est renvoyé : « mot de passe oublié » n'utilise cette boîte que si elle appartient à une organisation de test.
+ *   La boîte elle-même (platformMail) est lue dans core/mail.ts, qui dépend de ce fichier et jamais l'inverse (ARC-08).
  */
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { encryptionAvailable } from "@/lib/auth/secret-box";
-import { activeMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { withoutTenant } from "@/lib/db/tenant";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -23,28 +21,6 @@ export async function getPlatformSettings(dbx: DB | Tx = defaultDb) {
     mailOrganizationId: row?.mailOrganizationId ?? null,
     updatedAt: row?.updatedAt ?? null,
   };
-}
-
-/** Organisation qui envoie les e-mails de la plateforme, et sa boîte si elle est connectée et testée. */
-async function platformMailUnscoped(
-  dbx: DB | Tx = defaultDb,
-  env: Record<string, string | undefined> = process.env,
-): Promise<{ organizationId: string; cfg: MailConfig; isTest: boolean } | null> {
-  if (!encryptionAvailable()) return null;
-  const organizationId = await platformMailOrganizationId(dbx, env);
-  if (!organizationId) return null;
-  const [org] = await dbx
-    .select({
-      isTest: schema.organizations.isTest,
-      isDemo: schema.organizations.isDemo,
-      suspendedAt: schema.organizations.suspendedAt,
-    })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, organizationId))
-    .limit(1);
-  if (!org || org.isDemo || org.suspendedAt) return null;
-  const cfg = await activeMailConfig(organizationId, dbx);
-  return cfg ? { organizationId, cfg, isTest: org.isTest } : null;
 }
 
 /** Organisation choisie (réglage en base, sinon variable d'environnement), sans vérifier sa boîte. */
@@ -72,10 +48,6 @@ async function platformMailOrganizationIdUnscoped(
   }
   return organizationId;
 }
-
-/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
-export const platformMail = (...a: Parameters<typeof platformMailUnscoped>) =>
-  withoutTenant(() => platformMailUnscoped(...a));
 
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
 export const platformMailOrganizationId = (...a: Parameters<typeof platformMailOrganizationIdUnscoped>) =>
