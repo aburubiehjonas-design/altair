@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.634.2] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
+## [0.634.5] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
 
 ### Corrigé (captures de Jonas du 19/12 : ALTAIR 517 655 € à payer, Pennylane 67 468 €)
 - **Factures « payée hors Pennylane » et « paiement trouvé »** (`payment_status` paid_offline, payment_found) : payées, même quand `paid` vaut false et que le reste n'est pas remis à zéro (`PAID_PAYMENT_STATUSES`, `mapRecord`). Vraies données : 416 factures comptées à tort à payer, ~220 000 €.

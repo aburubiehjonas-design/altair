@@ -152,7 +152,7 @@ export default async function InvoicePage({
             </Line>
             {d.rawPaymentStatus && (
               <Line label="État dans Pennylane">
-                {/* Code brut gardé lisible : un état inconnu d'ALTAIR se voit tel quel (v0.634.2). */}
+                {/* Code brut gardé lisible : un état inconnu d'ALTAIR se voit tel quel (v0.634.5). */}
                 {PAYMENT_DETAIL[d.rawPaymentStatus] ?? d.rawPaymentStatus}
               </Line>
             )}
