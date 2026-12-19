@@ -1164,8 +1164,19 @@ export async function listFryers(ctx: AccessContext, establishmentId: string, db
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
 }
 
-export async function recordOilCheck(ctx: AccessContext, input: z.input<typeof oilCheckSchema>, dbx: DB = defaultDb) {
+/**
+ * Contrôle d'huile. HX-18 (v0.614) : aussi saisi sans réseau (offline : heure de l'appareil et identifiant d'appareil) ;
+ * un renvoi du même contrôle ne crée rien de plus et renvoie le contrôle déjà enregistré.
+ */
+export async function recordOilCheck(
+  ctx: AccessContext,
+  input: z.input<typeof oilCheckSchema> & { offline?: OfflineMark | null },
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "haccp.record");
+  const checkedAt = input.offline ? offlineTime(input.offline, now) : null;
+  const clientRef = input.offline?.clientRef ?? null;
   const data = oilCheckSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [fryer] = await dbx
@@ -1203,17 +1214,30 @@ export async function recordOilCheck(ctx: AccessContext, input: z.input<typeof o
         correctiveAction: check.conform ? null : data.correctiveAction,
         comment: data.comment,
         recordedBy: ctx.userId,
+        clientRef,
+        ...(checkedAt ? { checkedAt } : {}),
       })
+      .onConflictDoNothing()
       .returning();
+    if (!row) {
+      // Renvoi d'un contrôle déjà reçu : rien de plus, on renvoie celui qui est enregistré.
+      const [kept] = await tx
+        .select()
+        .from(schema.oilChecks)
+        .where(
+          and(eq(schema.oilChecks.organizationId, ctx.organizationId), eq(schema.oilChecks.clientRef, clientRef!)),
+        );
+      return kept!;
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "oil_check.record",
       entityType: "oil_check",
-      entityId: row!.id,
+      entityId: row.id,
       after: row,
     });
-    return row!;
+    return row;
   });
 }
 

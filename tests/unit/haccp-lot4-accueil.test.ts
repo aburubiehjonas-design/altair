@@ -97,3 +97,21 @@ describe("HX-28 : page PMS, cibles tactiles d'au moins 44 px", () => {
       expect(/\b(min-h-1[124]|h-1[24]|min-h-14)\b/.test(cls!), `${tag} : ${cls}`).toBe(true);
   });
 });
+
+describe("HX-18 : file hors ligne, contrôles d'huile", () => {
+  it("un contrôle d'huile gardé sur l'appareil est relu (valide) et sa synchronisation est branchée", async () => {
+    const { oilFromForm, readActions, writeActions } = await import("@/lib/haccp/offline-actions");
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const fd = new FormData();
+    fd.set("equipmentId", "f1");
+    fd.set("kind", "filtrage");
+    const a = oilFromForm(fd, "e1", "Friteuse", () => "id-1", new Date("2026-12-15T10:00:00Z"));
+    expect(a?.payload).toMatchObject({ kind: "huile", equipmentId: "f1", checkKind: "filtrage" });
+    expect(writeActions(store, [a!])).toBe(true);
+    expect(readActions(store)).toHaveLength(1);
+    expect(oilFromForm(new FormData(), "e1", "Friteuse", () => "id-2", new Date())).toBeNull();
+    expect(readFileSync("src/app/(app)/haccp/actions.ts", "utf8")).toContain('p?.kind === "huile"');
+    expect(readFileSync("src/app/(app)/haccp/huiles/oil-form.tsx", "utf8")).toContain("keepOffline(a)");
+  });
+});
