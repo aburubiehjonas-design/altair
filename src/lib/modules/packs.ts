@@ -80,7 +80,7 @@ export const PACKS: readonly PackDef[] = [
     // (demande du porteur : ALTAIR ne remplace pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis.
     code: "marketing",
     label: "Marketing",
-    dashboard: "/mes-fichiers",
+    dashboard: "/marketing-aujourdhui",
     pitch:
       "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
     replaces: "Outil d'avis et de référencement, dossiers de fichiers éparpillés",
@@ -88,6 +88,7 @@ export const PACKS: readonly PackDef[] = [
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
     // Réservations Google, Clients, Newsletter et WhatsApp (v0.447) ; Instagram et Facebook (v0.449) sous Google, les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
     modules: [
+      "marketing-aujourdhui",
       "mes-fichiers",
       "reputation",
       "instagram",
@@ -100,6 +101,7 @@ export const PACKS: readonly PackDef[] = [
       "whatsapp",
     ],
     shortcuts: [
+      { href: "/marketing-aujourdhui", label: "Aujourd'hui", permission: "marketing.view" },
       { href: "/mes-fichiers", label: "Mes fichiers", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
     ],

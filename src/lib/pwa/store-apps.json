@@ -33,8 +33,9 @@
       "storeName": "ALTAIR - MARKETING",
       "shortName": "Marketing",
       "bundleId": "fr.ajm.altair.marketing",
-      "startUrl": "/mes-fichiers",
+      "startUrl": "/marketing-aujourdhui",
       "paths": [
+        "/marketing-aujourdhui",
         "/mes-fichiers",
         "/marketing",
         "/studio",
@@ -48,7 +49,9 @@
         "/clients",
         "/whatsapp",
         "/connect/google_account",
-        "/carte"
+        "/carte",
+        "/administration/connexions",
+        "/administration/modules/reponses-avis"
       ],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
