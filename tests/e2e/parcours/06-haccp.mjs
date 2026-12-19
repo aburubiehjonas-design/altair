@@ -183,8 +183,10 @@ export default async function parcours({ browser, step, shot, owner }) {
       await p.goto(BASE + "/haccp/actions-correctives");
       await pick();
       const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
-      await card.getByLabel("Action menée").fill("Porte refermée, produits contrôlés à cœur (e2e)");
-      await card.locator("button:has-text('Clore avec cette action')").click();
+      // v0.611 (HX-01) : mesure choisie en un geste ; une sonde hors plage se clôt après retour dans la plage ou produits déplacés/jetés.
+      await card.getByText("Produits mis dans un autre froid").click();
+      await card.getByLabel("En quelques mots").fill("Porte refermée, produits contrôlés à cœur (e2e)");
+      await card.getByRole("button", { name: "Clore l'écart" }).click();
       // Close : elle quitte la liste « À traiter » et apparaît dans « Closes » avec l'action menée.
       await card.waitFor({ state: "detached" });
       await p.goto(p.url().replace(/#.*$/, "") + (p.url().includes("?") ? "&" : "?") + "vue=closes");

@@ -441,7 +441,7 @@ export { signatureFileCategory };
 
 /**
  * PDF pour la direction : le document signé s'il existe, sinon le document envoyé. Mêmes octets que le fichier salarié
- * (catégorie « contrat » pour un contrat ou un avenant, « restreint » depuis v0.610.5) : le téléchargement est inscrit dans file_downloads
+ * (catégorie « contrat » pour un contrat ou un avenant, « restreint » depuis v0.611.4) : le téléchargement est inscrit dans file_downloads
  * comme par /fichiers/[id], avant de rendre les octets.
  */
 export async function signaturePdfForManager(
@@ -452,7 +452,7 @@ export async function signaturePdfForManager(
 ) {
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
-  // Audit RH v0.610.5 : un contrat, un avenant ou un solde de tout compte (restreint) ne s'ouvre qu'avec team.sensitive.
+  // Audit RH v0.611.4 : un contrat, un avenant ou un solde de tout compte (restreint) ne s'ouvre qu'avec team.sensitive.
   if (!managerCanReadFile(ctx, signatureFileCategory(r.kind))) throw new PermissionDeniedError("team.sensitive");
   const signed = r.status === "signe" && r.signedPdf;
   const bytes = openFileData(signed ? r.signedPdf! : r.documentPdf);

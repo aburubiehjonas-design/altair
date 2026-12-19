@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.610.5",
+    version: "0.611.4",
     date: "2026-12-19",
     title: "Documents des salariés mieux protégés",
     highlights: [
@@ -26,6 +26,31 @@ export const RELEASES = [
       },
       { text: "La mention RQTH et le suivi médical renforcé sont masqués aux chefs, managers et contrôleurs." },
       { text: "Un manager peut toujours ranger un contrat ou une DPAE dans le dossier, sans pouvoir le relire." },
+    ],
+  },
+  {
+    version: "0.611.3",
+    date: "2026-12-19",
+    title: "Corrections préparées plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration est préparée et vérifiée plus vite avant sa mise en ligne, avec les mêmes contrôles.",
+      },
+    ],
+  },
+  {
+    version: "0.611.0",
+    date: "2026-12-19",
+    title: "HACCP : écarts validés par un responsable",
+    highlights: [
+      {
+        text: "Un écart se traite en un geste : choisissez ce qui a été fait, ajoutez quelques mots. Un responsable valide.",
+        href: "/haccp/actions-correctives",
+      },
+      { text: "« ok » ou « vu » ne suffisent plus : il faut dire ce qui a été fait." },
+      { text: "Une livraison ou une analyse du laboratoire non conforme ouvre un écart toute seule." },
+      { text: "Un écart oublié est rappelé à 2 h, 24 h et 72 h." },
+      { text: "Un résultat du laboratoire déjà rendu ne se corrige qu'avec un motif." },
     ],
   },
   {

@@ -1,5 +1,5 @@
 /**
- * Audit RH v0.610 (RHA-P0-1, v0.610.5) : bulletins, pièces d'identité, contrats et DPAE ne sont lus que par les rôles qui ont
+ * Audit RH v0.610 (RHA-P0-1, v0.611.4) : bulletins, pièces d'identité, contrats et DPAE ne sont lus que par les rôles qui ont
  * team.sensitive (direction, RH, comptable). Chef, manager et contrôleur ne les voient ni ne les ouvrent, et ne lisent pas la RQTH.
  * Un manager peut toujours ranger un contrat ou une DPAE (dépôt), sans pouvoir le relire.
  */
