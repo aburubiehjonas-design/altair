@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.610.1",
+    date: "2026-12-19",
+    title: "Sécurité renforcée",
+    highlights: [
+      { text: "Mise à jour de sécurité du moteur du site, publiée par son éditeur le 15 décembre." },
+      {
+        text: "Sur la fiche d'un salarié, le salaire n'est plus visible par le chef de cuisine ni par le contrôleur de gestion.",
+      },
+    ],
+  },
+  {
     version: "0.610.0",
     date: "2026-12-19",
     title: "Photo de profil Instagram visible",

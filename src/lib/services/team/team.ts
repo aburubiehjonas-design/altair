@@ -8,7 +8,7 @@ import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permi
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
   CDD_REASONS,
@@ -1206,11 +1206,17 @@ export async function getEmployee(
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, id, dbx);
   if (!e) return null;
-  const contracts = await dbx
+  const rawContracts = await dbx
     .select()
     .from(schema.employeeContracts)
     .where(eq(schema.employeeContracts.employeeId, id))
     .orderBy(desc(schema.employeeContracts.startDate));
+  // Audit cyber v0.610 (CY-02) : la rémunération des contrats ne sort que pour ceux qui lisent la paie (direction, RH,
+  // responsable qui gère la pointeuse, comptable). Chef de cuisine et contrôleur de gestion voient la fiche sans les montants.
+  const canSeePay = canReadPayroll(ctx);
+  const contracts = canSeePay
+    ? rawContracts
+    : rawContracts.map((c) => ({ ...c, hourlyRateGross: null, monthlyGross: null }));
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -1245,6 +1251,8 @@ export async function getEmployee(
     socialSecurity: read(e.socialSecurityEnc),
     iban: read(e.ibanEnc),
     canSeeSensitive: canSee,
+    /** Montants des contrats fournis (sinon remplacés par null, à afficher « Réservé à la paie »). */
+    canSeePay,
     /** Assistance ALTAIR : données sensibles masquées, « Afficher » possible (inscrit au journal). */
     assistanceMasked: assisted && !opts.reveal && hasPermission(ctx, "team.sensitive"),
   };
