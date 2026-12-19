@@ -21,7 +21,6 @@ const V = schema.socialVideos,
 
 export const VIDEO_PART_BYTES = 4 * 1024 * 1024;
 export const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
-export const VIDEO_MIMES = ["video/mp4", "video/quicktime"] as const;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 async function ownVideo(ctx: AccessContext, id: string, dbx: DB) {
