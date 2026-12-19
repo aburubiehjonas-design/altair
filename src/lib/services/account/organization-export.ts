@@ -14,6 +14,7 @@
  * - Chaque export est tracé (journal d'audit + journal des téléchargements, source « organization_export ») : c'est ce
  *   journal qui prouve que l'archive a été prise avant une suppression ou une fermeture (hasRecentExport).
  */
+import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
@@ -162,7 +163,10 @@ async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerat
           sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))}::text = ${f.key}`,
         )
       ).rows as { b: Buffer | null }[];
-      if (row?.b) yield { name: f.path, bytes: new Uint8Array(row.b) };
+      if (!row?.b) continue;
+      // Pièces des salariés chiffrées dans la base (A-06, N-06) : l'archive les rend lisibles.
+      const plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
+      yield { name: f.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
     }
   }
 }

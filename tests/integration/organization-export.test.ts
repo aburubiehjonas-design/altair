@@ -5,6 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createEmployee } from "@/lib/services/team/team";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { exportOrganizationData, extensionFromHeader } from "@/lib/services/account/organization-export";
@@ -51,7 +52,7 @@ beforeAll(async () => {
     { establishmentId: estA, category: "controle", title: "Contrôle extincteurs (fictif)" },
     { fileName: "extincteurs.pdf", bytes: PDF },
   );
-  await createEmployee(A.ctx, {
+  const lina = await createEmployee(A.ctx, {
     establishmentId: estA,
     team: "Salle",
     firstName: "Lina",
@@ -64,6 +65,12 @@ beforeAll(async () => {
       weeklyHours: "35",
       hourlyRateGross: "12.50",
     },
+  });
+  // Pièce chiffrée dans la base (N-06) : l'archive doit la rendre lisible.
+  await uploadEmployeeFile(A.ctx, lina.id, {
+    category: "identite",
+    fileName: "piece.pdf",
+    bytes: new TextEncoder().encode("%PDF-1.4\n% PIECE-FICTIVE-EXPORT\n"),
   });
 });
 afterAll(async () => {
@@ -91,6 +98,11 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     expect(strFromU8(files[pdf]!)).toContain("%PDF-1.4");
     expect(strFromU8(files[names.find((n) => n.includes("documents (factures clients"))!]!)).toContain(pdf);
     for (const n of names) expect(strFromU8(files[n]!)).not.toContain("Voisine Paris");
+    // Pièce de salarié chiffrée en base : rendue en clair dans l'archive (audit sécurité N-06).
+    expect(names.some((n) => n.startsWith("Fichiers/") && strFromU8(files[n]!).includes("PIECE-FICTIVE-EXPORT"))).toBe(
+      true,
+    );
+    for (const n of names) expect(strFromU8(files[n]!)).not.toContain("ALTAIR-CHIFFRE-1:");
   });
 
   it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {
