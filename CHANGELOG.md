@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
+
+### Corrigé (audit HACCP du 19/12, lot 1 sur 5, choix de Jonas « Les 5 lots, un par un »)
+- **Écart clos par n'importe qui avec « vu. » (HX-01, P0)** : un salarié choisit en un geste ce qui a été fait (8 mesures : jetés, autre froid, isolés, rendus, technicien, réglé, refait, vérifié) et le précise en quelques mots ; l'écart passe « à valider » et le responsable HACCP (`haccp.manage`) le valide ou le refuse avec un motif (l'auteur est prévenu). Un responsable clôt directement. Textes vides de sens (« ok », « vu », « rien », « fait », « RAS », moins de 10 caractères ou d'un mot) refusés partout : relevé hors plage, réception, écart (`src/lib/haccp/corrective-text.ts`).
+- **Hors plage clos sans retour dans la plage** : la clôture exige un relevé conforme du même équipement après l'écart, sauf « Produits jetés » ou « Produits mis dans un autre froid ».
+- **Livraison non conforme sans écart (HX-03)** : réserves ou refus ouvrent un écart (source `reception`) et préviennent les responsables.
+- **Analyse non conforme sans suite (HX-04)** : un résultat non conforme ouvre un écart (source `laboratoire`) et prévient responsables et direction ; un résultat déjà rendu ne se corrige que par un responsable avec un motif, imposé aussi par la base.
+- **Aucune relance (HX-11)** : passe du planificateur « écarts HACCP ouverts » : relance à 2 h (responsables), 24 h et 72 h (direction aussi), une fois par palier (`runCorrectiveReminders`).
+- Migration `0265_haccp_ecarts_maitrises` : colonnes de proposition sur `haccp_corrective_actions`, `result_correction_reason` sur `lab_visits`, gardes base mises à jour. Tests : `tests/unit/haccp-corrective-text.test.ts`, `tests/integration/haccp-ecarts-lot1.test.ts`.
+- Reste : auteur des relevés sur tablette (HX-10), voir K-637.
+
 ## [0.610.4] — 19/12/2026 — Mise en ligne encore plus rapide
 
 ### Changé (demande de Jonas du 19/12 : « diviser encore les temps », en restant sur les machines gratuites de GitHub)

@@ -23,6 +23,7 @@ import { runDpaeReceipts } from "@/lib/services/team/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
+import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/team/clock";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
@@ -200,6 +201,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const h = await runHaccpLateAlerts(now);
         if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`);
+      },
+    },
+    // Écarts HACCP encore ouverts (HX-11, v0.611) : relance à 2 h, puis direction à 24 h et 72 h.
+    {
+      name: "écarts HACCP ouverts",
+      run: async () => {
+        const r = await runCorrectiveReminders(now);
+        if (r.sent) info(`écarts HACCP : ${r.sent} relance(s), ${r.establishments} établissement(s)`);
       },
     },
     {

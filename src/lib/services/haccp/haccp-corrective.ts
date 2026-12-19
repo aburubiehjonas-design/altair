@@ -6,10 +6,12 @@
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -104,13 +106,24 @@ export async function reportCorrectiveAction(
   );
 }
 
-export async function closeCorrectiveAction(ctx: AccessContext, id: string, actionTaken: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "haccp.record");
-  const action = actionTaken.trim();
-  if (action.length < 3)
-    throw new HaccpError(
-      "Indiquez l'action menée (ex. produits jetés, technicien appelé, porte réparée, nettoyage refait).",
-    );
+export type TreatInput = { immediateAction?: string | null; actionTaken: string };
+
+/** Les écarts de température ne se closent qu'une fois revenus dans la plage, sauf produits jetés ou mis dans un autre froid. */
+const BACK_IN_RANGE_SOURCES = new Set(["releve_hors_plage", "sonde_hors_plage"]);
+const NO_RANGE_NEEDED = new Set(["jetes", "deplaces"]);
+
+function parseTreat(input: TreatInput | string) {
+  const raw = typeof input === "string" ? { actionTaken: input } : input;
+  const text = (raw.actionTaken ?? "").trim();
+  const immediate = raw.immediateAction ? String(raw.immediateAction) : null;
+  if (immediate && !isImmediateAction(immediate))
+    throw new HaccpError("Mesure immédiate inconnue : rechargez la page.");
+  const problem = correctiveTextProblem(text);
+  if (problem) throw new HaccpError(problem);
+  return { immediate, text: text.slice(0, 1000) };
+}
+
+async function loadOpenAction(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new HaccpError("Action corrective introuvable.");
   const [row] = await dbx
     .select()
@@ -119,22 +132,164 @@ export async function closeCorrectiveAction(ctx: AccessContext, id: string, acti
   if (!row) throw new HaccpError("Action corrective introuvable.");
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.closedAt) throw new HaccpError("Cette action corrective est déjà close.");
-  await dbx.transaction(async (tx) => {
+  return row;
+}
+
+/** Hors plage : un relevé conforme du même équipement, après l'écart, est exigé avant la clôture (sauf produits jetés ou déplacés). */
+async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate: string | null) {
+  if (!BACK_IN_RANGE_SOURCES.has(row.source) || !row.sourceId) return;
+  if (immediate && NO_RANGE_NEEDED.has(immediate)) return;
+  const R = schema.temperatureReadings;
+  const [src] = await dbx
+    .select({ eq: R.equipmentId, at: R.readAt, name: schema.equipment.name })
+    .from(R)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, R.equipmentId))
+    .where(and(eq(R.id, row.sourceId), eq(R.organizationId, row.organizationId)));
+  if (!src) return;
+  const [ok] = await dbx
+    .select({ id: R.id })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, row.organizationId),
+        eq(R.equipmentId, src.eq),
+        gt(R.readAt, src.at),
+        eq(R.conform, true),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .limit(1);
+  if (!ok)
+    throw new HaccpError(
+      `${src.name} : pas encore de relevé revenu dans la plage. Faites un nouveau relevé, ou choisissez « Produits jetés » ou « Produits mis dans un autre froid ».`,
+    );
+}
+
+const composeAction = (immediate: string | null, text: string) => {
+  const label = immediateActionLabel(immediate);
+  return (label ? `${label} : ${text}` : text).slice(0, 1000);
+};
+
+/**
+ * Traiter un écart (HX-01, audit v0.610).
+ * - Responsable HACCP (haccp.manage) : l'écart est clos tout de suite, avec la mesure et l'action menée.
+ * - Salarié (haccp.record) : l'action est proposée ; l'écart reste ouvert « à valider » jusqu'à la décision d'un responsable.
+ * Texte vide de sens (« ok », « vu. », « rien ») refusé ; hors plage : retour dans la plage exigé (voir assertBackInRange).
+ */
+export async function closeCorrectiveAction(
+  ctx: AccessContext,
+  id: string,
+  input: TreatInput | string,
+  dbx: DB = defaultDb,
+): Promise<{ closed: boolean }> {
+  assertPermission(ctx, "haccp.record");
+  const { immediate, text } = parseTreat(input);
+  const row = await loadOpenAction(ctx, id, dbx);
+  const manager = hasPermission(ctx, "haccp.manage");
+  if (manager) await assertBackInRange(dbx, row, immediate);
+  return dbx.transaction(async (tx) => {
+    const now = new Date();
+    const set = manager
+      ? {
+          immediateAction: immediate,
+          actionTaken: composeAction(immediate, text),
+          closedAt: now,
+          closedBy: ctx.userId,
+          refusalNote: null,
+        }
+      : {
+          immediateAction: immediate,
+          proposedAction: text,
+          proposedAt: now,
+          proposedBy: ctx.userId,
+          refusalNote: null,
+        };
     const [after] = await tx
       .update(CA)
-      .set({ actionTaken: action.slice(0, 1000), closedAt: new Date(), closedBy: ctx.userId })
+      .set(set)
       .where(and(eq(CA.id, id), isNull(CA.closedAt)))
       .returning();
     if (!after) throw new HaccpError("Cette action corrective est déjà close.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action: "haccp_corrective.close",
+      action: manager ? "haccp_corrective.close" : "haccp_corrective.propose",
       entityType: "haccp_corrective_action",
       entityId: id,
       before: row,
       after,
     });
+    if (!manager) {
+      const who = await membersWith(tx, ctx.organizationId, "haccp.manage", row.establishmentId, ctx.userId);
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "ecart_a_valider",
+        title: `Écart à valider : ${row.title}`.slice(0, 200),
+        body: composeAction(immediate, text),
+        href: `/haccp/actions-correctives?e=${row.establishmentId}`,
+      });
+    }
+    return { closed: manager };
+  });
+}
+
+/**
+ * Décision du responsable sur une action proposée : « Valider » clôt l'écart avec l'action proposée ; « Refuser » efface la
+ * proposition (gardée au journal d'audit) avec un motif, l'écart reste à traiter et l'auteur est prévenu.
+ */
+export async function decideCorrectiveAction(
+  ctx: AccessContext,
+  id: string,
+  decision: "valider" | "refuser",
+  note?: string | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  const row = await loadOpenAction(ctx, id, dbx);
+  if (!row.proposedAt || !row.proposedAction || !row.proposedBy)
+    throw new HaccpError("Aucune action proposée pour cet écart : traitez-le directement.");
+  const why = (note ?? "").trim();
+  if (decision === "refuser" && why.length < 5)
+    throw new HaccpError("Dites pourquoi vous refusez (ex. produits à jeter).");
+  if (decision === "valider") await assertBackInRange(dbx, row, row.immediateAction);
+  await dbx.transaction(async (tx) => {
+    const set =
+      decision === "valider"
+        ? {
+            actionTaken: composeAction(row.immediateAction, row.proposedAction!),
+            closedAt: new Date(),
+            closedBy: ctx.userId,
+          }
+        : {
+            immediateAction: null,
+            proposedAction: null,
+            proposedAt: null,
+            proposedBy: null,
+            refusalNote: why.slice(0, 500),
+          };
+    const [after] = await tx
+      .update(CA)
+      .set(set)
+      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      .returning();
+    if (!after) throw new HaccpError("Cette action corrective vient d'être close : rechargez la page.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: decision === "valider" ? "haccp_corrective.validate" : "haccp_corrective.refuse",
+      entityType: "haccp_corrective_action",
+      entityId: id,
+      before: row,
+      after,
+    });
+    if (decision === "refuser" && row.proposedBy !== ctx.userId)
+      await dispatchNotification(tx, ctx.organizationId, [row.proposedBy!], {
+        category: "hygiene",
+        kind: "ecart_a_valider",
+        title: `Action refusée : ${row.title}`.slice(0, 200),
+        body: why.slice(0, 300),
+        href: `/haccp/actions-correctives?e=${row.establishmentId}`,
+      });
   });
 }
 
@@ -149,8 +304,15 @@ export async function listCorrectiveActions(
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const closer = sql<string | null>`(select display_name from users u where u.id = ${CA.closedBy})`;
   const author = sql<string | null>`(select display_name from users u where u.id = ${CA.createdBy})`;
+  const proposer = sql<string | null>`(select display_name from users u where u.id = ${CA.proposedBy})`;
   return dbx
-    .select({ action: CA, establishmentName: schema.establishments.name, closedByName: closer, createdByName: author })
+    .select({
+      action: CA,
+      establishmentName: schema.establishments.name,
+      closedByName: closer,
+      createdByName: author,
+      proposedByName: proposer,
+    })
     .from(CA)
     .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
     .where(
@@ -395,4 +557,99 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       rep.expired++;
   }
   return rep;
+}
+
+/* ──────────────── Relances des écarts ouverts (HX-11, audit v0.610) ──────────────── */
+
+/** Paliers de relance : responsables HACCP à 2 h, puis direction aussi à 24 h et 72 h. Une seule fois par palier et par écart. */
+export const REMINDER_STEPS = [
+  { key: "2h", hours: 2, direction: false },
+  { key: "24h", hours: 24, direction: true },
+  { key: "72h", hours: 72, direction: true },
+] as const;
+const REMINDER_LOOKBACK_DAYS = 30;
+
+export function reminderStep(detectedAt: Date, now: Date) {
+  const h = (now.getTime() - detectedAt.getTime()) / 3_600_000;
+  return [...REMINDER_STEPS].reverse().find((s) => h >= s.hours) ?? null;
+}
+
+/**
+ * Passe du planificateur : chaque écart encore ouvert est rappelé à 2 h, 24 h et 72 h (à valider compris). Un message par
+ * établissement et par passe ; la table haccp_late_alerts (clé « ca:<id>:<palier> ») garantit un seul envoi par palier.
+ */
+export async function runCorrectiveReminders(
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ sent: number; establishments: number }> {
+  const A = schema.haccpLateAlerts;
+  const since = new Date(now.getTime() - REMINDER_LOOKBACK_DAYS * 86_400_000);
+  const open = await dbx
+    .select({
+      id: CA.id,
+      org: CA.organizationId,
+      est: CA.establishmentId,
+      title: CA.title,
+      detectedAt: CA.detectedAt,
+      proposed: CA.proposedAt,
+      estName: schema.establishments.name,
+    })
+    .from(CA)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, CA.establishmentId))
+    .where(
+      and(
+        isNull(CA.closedAt),
+        gte(CA.detectedAt, since),
+        lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
+      ),
+    )
+    .orderBy(CA.detectedAt)
+    .limit(5000);
+  const byEst = new Map<string, typeof open>();
+  for (const r of open) byEst.set(r.est, [...(byEst.get(r.est) ?? []), r]);
+  let sent = 0,
+    touched = 0;
+  for (const [est, rows] of byEst) {
+    const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
+    if (!due.length) continue;
+    const inserted = await dbx
+      .insert(A)
+      .values(
+        due.map(({ r, step }) => ({
+          organizationId: r.org,
+          establishmentId: est,
+          day: parisDay(new Date(r.detectedAt)),
+          taskKey: `ca:${r.id}:${step.key}`,
+          title: r.title.slice(0, 200),
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ k: A.taskKey });
+    const keys = new Set(inserted.map((x) => x.k));
+    const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
+    if (!fresh.length) continue;
+    touched++;
+    const org = fresh[0]!.r.org,
+      name = fresh[0]!.r.estName;
+    const managers = await membersWith(dbx, org, "haccp.manage", est);
+    const direction = fresh.some((x) => x.step.direction) ? await membersWith(dbx, org, "members.manage", est) : [];
+    const who = [...new Set([...managers, ...direction])];
+    const oldest = fresh.reduce((a, b) => (a.step.hours >= b.step.hours ? a : b));
+    const age = oldest.step.hours >= 24 ? `depuis plus de ${oldest.step.hours} h` : "depuis plus de 2 h";
+    await dispatchNotification(dbx, org, who, {
+      category: "hygiene",
+      kind: "ecart_en_retard",
+      title:
+        fresh.length === 1
+          ? `Écart ouvert ${age} à ${name} : ${fresh[0]!.r.title}`.slice(0, 200)
+          : `${fresh.length} écarts HACCP ouverts ${age} à ${name}`,
+      body: fresh
+        .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
+        .join(" · ")
+        .slice(0, 900),
+      href: `/haccp/actions-correctives?e=${est}`,
+    });
+    sent += fresh.length;
+  }
+  return { sent, establishments: touched };
 }
