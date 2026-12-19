@@ -101,7 +101,7 @@ export default async function ProfilePage({
           </Alert>
         )}
 
-        {/* Identité en une ligne : pastille, nom, e-mail, rôle (v0.635.1, demande de Jonas du 19/12). */}
+        {/* Identité en une ligne : pastille, nom, e-mail, rôle (v0.636.1, demande de Jonas du 19/12). */}
         <section
           className="flex items-center gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
           data-identity

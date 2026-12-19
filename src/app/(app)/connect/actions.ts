@@ -7,11 +7,18 @@ import { ConnectError, disconnectConnector, setAutoSync, syncNow } from "@/lib/s
 import { PennylaneError } from "@/lib/services/finance/pennylane";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
+import { CASHPAD_PROVIDER, CashpadError, syncCashpad } from "@/lib/services/finance/cashpad";
+import { cashpadSummary } from "@/lib/cashpad/summary";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PROVIDER_RE = /^[a-z_]{2,40}$/;
 function fail(e: unknown): FormState {
-  if (e instanceof ConnectError || e instanceof PennylaneError || e instanceof PermissionDeniedError)
+  if (
+    e instanceof ConnectError ||
+    e instanceof PennylaneError ||
+    e instanceof CashpadError ||
+    e instanceof PermissionDeniedError
+  )
     return { status: "error", message: e.message };
   console.error("[connect]", e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
@@ -27,6 +34,11 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
   const provider = str(f, "provider");
   if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
   try {
+    if (provider === CASHPAD_PROVIDER) {
+      const c = await syncCashpad(s.ctx, str(f, "establishmentId"));
+      refresh(provider);
+      return cashpadSummary(c);
+    }
     const r = await syncNow(s.ctx, provider, str(f, "establishmentId"));
     refresh(provider);
     const parts = PENNYLANE_KINDS.map((k) => {

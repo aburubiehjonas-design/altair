@@ -11,7 +11,7 @@ import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isBookingPlacement, placementSource } from "@/lib/reservations/channels";
+import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
@@ -343,12 +343,12 @@ export async function publicBook(
       firstName: d.firstName,
       phone: d.phone,
       email: d.email,
-      source: isBookingPlacement(via) ? placementSource(via) : "site",
+      source: isLinkPlacement(via) ? linkPlacementSource(via) : "site",
       status,
       request: d.request,
       internalNote:
-        isBookingPlacement(via) && via !== "site"
-          ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})`
+        isLinkPlacement(via) && via !== "site"
+          ? `Réservation en ligne (${via === "google" ? "bouton Google" : via === "instagram" ? "bouton Instagram" : `lien ${linkPlacementLabel(via)}`})`
           : "Réservation en ligne",
       sendEmail: status === "confirmee" && !!d.email,
       publicBooking: true,

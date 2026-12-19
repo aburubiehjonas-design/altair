@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, MapPin, MessageSquareText } from "lucide-react";
 import { monthLabel } from "@/lib/reputation/trend";
+import { attributionLines } from "@/lib/marketing/monthly-report";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { marketingToday } from "@/lib/services/marketing/today";
@@ -161,6 +162,21 @@ export default async function MarketingTodayPage({
           >
             Rapport du mois
           </Link>
+        </Card>
+      )}
+
+      {t.bookings && (
+        <Card className="mb-4" data-today-bookings={t.bookings.total}>
+          <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
+            D&apos;où viennent les réservations
+          </CardTitle>
+          <ul className="mt-2 space-y-1 text-sm">
+            {attributionLines(t.bookings).map((l) => (
+              <li key={l} className="last:text-xs last:text-muted">
+                {l}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

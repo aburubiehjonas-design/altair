@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.635.1",
+    version: "0.636.1",
     date: "2026-12-19",
     title: "Mon compte et Modules, plus simples",
     highlights: [
@@ -31,6 +31,45 @@ export const RELEASES = [
       {
         text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
         href: "/administration/modules",
+      },
+    ],
+  },
+  {
+    version: "0.636.0",
+    date: "2026-12-19",
+    title: "Marketing : savoir d'où viennent vos clients",
+    highlights: [
+      {
+        text: "Nouveaux liens « Réserver » suivis pour Facebook, vos actualités Google et vos e-mails : clics et réservations comptés à part.",
+        href: "/reservations/horaires",
+      },
+      {
+        text: "Sur Aujourd'hui et dans le rapport du mois : d'où viennent vos réservations (estimation).",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "Les liens vers TheFork, OpenTable ou Zenchef portent maintenant leur origine (paramètres UTM)." },
+    ],
+  },
+  {
+    version: "0.635.2",
+    date: "2026-12-19",
+    title: "Caisse Cashpad reliée à ALTAIR",
+    highlights: [
+      {
+        text: "Nouvelle page Ventes › Caisse Cashpad : collez les accès que Cashpad vous donne pour chaque établissement (identifiant d'installation, e-mail, clé API). La clé est chiffrée.",
+        href: "/ventes/caisse",
+      },
+      {
+        text: "ALTAIR lit un vrai montant chez Cashpad et vous demande de choisir le même que dans votre caisse, une seule fois. Ensuite, chaque service clôturé arrive tout seul dans vos ventes, toutes les heures.",
+      },
+      {
+        text: "Ces ventes alimentent sans rien saisir le planning (masse salariale en % du chiffre d'affaires), les stocks (consommation théorique par fiche technique), les serveurs et la Finance.",
+      },
+      {
+        text: "La journée en cours s'affiche en direct : ventes TTC et HT, tickets, couverts, ticket moyen, couvert moyen et encaissements par moyen de paiement.",
+      },
+      {
+        text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
       },
     ],
   },

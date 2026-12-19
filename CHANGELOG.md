@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.635.1] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
+## [0.636.1] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
 
 ### Changé (demande de Jonas du 19/12 : « Mon compte au propre et simple, des espaces ça sert à rien… minimaliste » et « Modules aussi bien présentés »)
 - **Mon compte** (`/profil`) : une colonne (max. 2xl) au lieu d'une grille de cartes à hauteurs inégales. En tête : pastille aux initiales, nom, e-mail, rôle et organisation. Groupes **Connexion** (e-mail et nom d'utilisateur, mot de passe, double authentification seulement là où elle existait, Mes notifications ; formulaires dépliés sur place), **Mon établissement** (Mes restaurants avec leurs noms, Équipe et accès, Modules ouverts, Connexions, Journal et données, chacun selon les droits ; absent du compte console ALTAIR) et **Sur mon téléphone** (installation, applications à télécharger).
@@ -8,6 +8,35 @@
 - Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
 - e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
 
+## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 mesure)
+- **Liens « Réserver » suivis en plus** : Facebook (suit le canal d'Instagram), Actualités Google (suit la fiche Google), E-mails aux clients (suit le site). Chacun a son lien `/reserver/<jeton>/bouton/<emplacement>`, ses clics et l'origine de ses réservations (Réservations › Horaires › Liens suivis en plus). Une réservation venue du lien e-mails est marquée « E-mail ».
+- **UTM** : un lien qui mène à TheFork, OpenTable ou Zenchef reçoit `utm_source`, `utm_medium`, `utm_campaign` (paramètres déjà présents gardés) ; la plateforme peut s'en servir dans ses statistiques (non vérifié).
+- **Actualités Google** : le bouton « Réserver » proposé par défaut est le lien suivi « Actualités Google » (il mène au canal choisi, page ALTAIR ou plateforme, et compte les clics).
+- **D'où viennent les réservations (estimation)** : carte sur Aujourd'hui (30 jours) et partie du rapport du mois : réservations non annulées par origine et clics sur les liens suivis, avec l'avertissement « un client venu d'Instagram qui appelle compte en téléphone ». Droit Réservations.
+- Newsletter : la page de création rappelle le lien suivi « E-mails aux clients ».
+
+### Pas fait (dit honnêtement)
+- **Search Console** : pas d'accès (aucune connexion Google Search Console ni autorisation dans l'application Google d'ALTAIR) ; rien n'est simulé. À brancher quand Jonas fera la partie Google Cloud.
+
+### Technique
+- Migration `0273_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
+- Tests : `tests/unit/marketing-lot3.test.ts`, `tests/integration/booking-channels.test.ts`.
+
+## [0.635.2] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
+
+### Ajouté (demande de Jonas du 19/12 : accès Cashpad de chaque établissement saisis par le client, chiffres reliés à tous les modules)
+- **Ventes › Caisse Cashpad** (`/ventes/caisse`) : accès par établissement (identifiant d'installation, e-mail de l'utilisateur API, clé API chiffrée AES-256-GCM, adresse du serveur facultative limitée aux noms `*.cashpad.net|fr|io` en https). Test réel aussitôt ; « En attente » tant que Cashpad n'a pas répondu (rien n'est simulé).
+- **Unité des montants confirmée par le restaurant** : ALTAIR montre un vrai total (dernière clôture ou journée en cours) lu de deux façons (euros / centimes) ; aucun import avant ce choix (`confirmCashpadUnit`).
+- **Lecture des clôtures** (`runCashpadSync`, `src/lib/services/finance/cashpad.ts`) : liste `archives` depuis le dernier numéro lu, contenu `archive_content` converti au format ALTAIR v2 (`src/lib/cashpad/convert.ts`) puis enregistré par le même chemin qu'un import de fichier (`importParsedSales`, extrait de `importSalesFile`) : contrôles TVA, doublons de ligne et de ticket, mois clôturé. Lot `source = "cashpad"`. Première lecture : 60 derniers jours ; 40 clôtures au plus par passage ; planificateur toutes les heures (`runAutoSyncs`).
+- Conversion : tickets annulés ignorés ; lignes gardées si leur total égale le ticket (montant de ligne ou prix unitaire × quantité), sinon un article par taux depuis le récapitulatif de TVA ; paiements gardés si leur somme égale le ticket ; taux 10 / 0,1 / 1000 ramenés au taux connu.
+- **Journée en cours** (`live_data`) affichée en `Figure` provisoires (ventes TTC/HT, tickets, couverts, ticket moyen, couvert moyen, encaissements par moyen ; mêmes chiffres que la « Synthèse » du back-office Cashpad), jamais enregistrée.
+- Centre des connexions : Cashpad par établissement (synchronisation, lecture automatique, déconnexion : clé et historique effacés, ventes gardées). Bouton « Caisse Cashpad » en tête de Ventes.
+- Tests : `tests/unit/cashpad-convert.test.ts`, `tests/integration/cashpad.test.ts` (faux Cashpad, aucun réseau). Aucune migration (table `integration_connections` existante).
+
+### À vérifier au premier appel réel (K-671)
+- API sans documentation publique : routes et champs relevés dans le connecteur libre tap-cashpad (lu le 19/12/2026, aucun code repris) et les pages d'aide Chift, Skello, Belorder. `INTEGRATION_REGISTRY.md` et `registry.ts` mis à jour.
 ## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
 
 ### Ajouté (audit Marketing du 19/12, MKX-10, 12, 14 et 16)

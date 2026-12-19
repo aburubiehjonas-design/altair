@@ -99,12 +99,12 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByText("Détail par catégorie").waitFor();
     await shot(p, "05-resultat");
     await p.goto(BASE + "/connect");
-    await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
+    await p.locator('[data-connector="cashpad"]').getByText("Accès requis").first().waitFor();
     await shot(p, "06-connect");
     // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
     await p.locator('[data-connect-filter] [data-family="caisse"]').click();
     await p.waitForURL(BASE + "/connect?categorie=caisse");
-    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "access_required");
     assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
     await p.locator('[data-connect-filter] [data-family="banque"]').click();
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
@@ -287,7 +287,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const res = await p.goto(BASE + "/profil");
     assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
     // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
-    // Mon compte en une colonne (v0.635.1, demande de Jonas du 19/12) : identité en tête, puis lignes qui s'ouvrent sur place.
+    // Mon compte en une colonne (v0.636.1, demande de Jonas du 19/12) : identité en tête, puis lignes qui s'ouvrent sur place.
     await p.locator("[data-identity]").waitFor();
     await p.locator("[data-password-card] summary").click();
     await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
