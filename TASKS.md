@@ -4,6 +4,7 @@
 
 - [x] Audit HACCP du 19/12, lot 2 (v0.612) : HX-02, HX-05, HX-08, HX-15, HX-22, HX-23, HX-24 (partiels : K-638).
 - [x] Audit HACCP du 19/12, lot 1 (v0.611) : HX-01, HX-03, HX-04, HX-11. Lots 2 à 5 (v0.612 à 0.615) à suivre ; HX-10 attend Jonas (K-637).
+- [x] Codage des lots plus rapide (v0.611.3) : pnpm prep, test:touche, renumeroter, section CLAUDE.md.
 - [x] Mise en ligne encore plus rapide (v0.610.4) : cache Docker mode=min, accessibilité en 4e morceau e2e.
 - [x] Mise en ligne rapide (v0.610.2, demande de Jonas du 19/12) : job « déjà testé ? », images en parallèle, ADR-337.
 - [x] Achats : brouillon fantôme sur l'accueil (v0.609, demande de Jonas du 19/12).

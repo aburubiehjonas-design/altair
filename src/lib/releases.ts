@@ -35,6 +35,13 @@ export const RELEASES = [
       },
       { text: "Changer la plage d'un frigo demande un motif, gardé dans son historique." },
       { text: "Supprimer un établissement garde ses registres HACCP en PDF (HACCP › Archives)." },
+    version: "0.611.3",
+    date: "2026-12-19",
+    title: "Corrections préparées plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration est préparée et vérifiée plus vite avant sa mise en ligne, avec les mêmes contrôles.",
+      },
     ],
   },
   {
