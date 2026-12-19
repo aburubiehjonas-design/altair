@@ -6,7 +6,9 @@
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -202,28 +204,70 @@ async function loadVisit(ctx: AccessContext, id: string, dbx: DB) {
   return v;
 }
 
-/** Résultat reçu du laboratoire (ou corrigé) : seul champ qui change après coup, tracé au journal. */
+/**
+ * Résultat reçu du laboratoire. Un résultat déjà rendu (conforme ou non conforme) ne change ensuite que par un
+ * responsable HACCP, avec un motif (HX-04, garde base). Un résultat non conforme ouvre un écart au registre et
+ * prévient les responsables et la direction.
+ */
 export async function setLabResult(
   ctx: AccessContext,
   visitId: string,
-  input: { result: string; resultNote?: string | null },
+  input: { result: string; resultNote?: string | null; correctionReason?: string | null },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
   const v = await loadVisit(ctx, visitId, dbx);
   const result = resultEnum.parse(input.result);
   const resultNote = optText(2000).parse(input.resultNote);
+  const changing = v.result !== "en_attente" && result !== v.result;
+  const reason = (input.correctionReason ?? "").trim();
+  if (changing) {
+    if (!hasPermission(ctx, "haccp.manage"))
+      throw new HaccpError("Résultat déjà rendu : seul un responsable HACCP peut le corriger, avec un motif.");
+    if (reason.length < 10)
+      throw new HaccpError(
+        "Résultat déjà rendu : indiquez le motif de la correction (ex. erreur de saisie, rapport rectifié).",
+      );
+  }
   await dbx.transaction(async (tx) => {
-    await tx.update(V).set({ result, resultNote }).where(eq(V.id, v.id));
+    await tx
+      .update(V)
+      .set({ result, resultNote, ...(changing ? { resultCorrectionReason: reason.slice(0, 500) } : {}) })
+      .where(eq(V.id, v.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action: "lab_visit.result",
+      action: changing ? "lab_visit.result_correct" : "lab_visit.result",
       entityType: "lab_visit",
       entityId: v.id,
       before: { result: v.result, resultNote: v.resultNote },
-      after: { result, resultNote },
+      after: { result, resultNote, ...(changing ? { correctionReason: reason } : {}) },
     });
+    if (result === "non_conforme" && v.result !== "non_conforme") {
+      await openCorrectiveActionTx(tx, {
+        organizationId: ctx.organizationId,
+        establishmentId: v.establishmentId,
+        source: "laboratoire",
+        sourceId: v.id,
+        dedupKey: `labo:${v.id}`,
+        title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
+        detail: `${resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
+        createdBy: ctx.userId,
+      });
+      const who = [
+        ...new Set([
+          ...(await membersWith(tx, ctx.organizationId, "haccp.manage", v.establishmentId, ctx.userId)),
+          ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
+        ]),
+      ];
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "ecart_ouvert",
+        title: "Analyse du laboratoire non conforme",
+        body: (resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
+        href: `/haccp/actions-correctives?e=${v.establishmentId}`,
+      });
+    }
   });
 }
 

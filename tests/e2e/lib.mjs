@@ -58,16 +58,29 @@ export async function setAccessParts(p, wanted) {
 }
 
 /** Modules qui réutilisent des données créées par un module précédent (le fournisseur E2E, le salarié E2E). */
-const NEEDS = { "05-inscription-appareils": ["03-achats-stocks"], "13-service-rh-mobile": ["04-equipe-planning"] };
+const NEEDS = {
+  "05-inscription-appareils": ["03-achats-stocks"],
+  // Photo « À chaque pointage » réglée au parcours 04 (borne du parcours 06).
+  "06-haccp": ["04-equipe-planning"],
+  // Plat « Salade E2E » créé au parcours 03 (affichage des prix du parcours 12).
+  "12-studio-conformite": ["03-achats-stocks"],
+  "13-service-rh-mobile": ["04-equipe-planning"],
+};
 
-/** Modules à lancer pour `E2E_ONLY` (nom, préfixe ou morceau de nom, séparés par des virgules), dépendances comprises. */
-export function selectModules(all, only) {
-  if (!only) return all;
-  const wanted = only
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const picked = new Set(all.filter((m) => wanted.some((w) => m === w || m.startsWith(w) || m.includes(w))));
+/**
+ * Modules à lancer pour `E2E_ONLY` (nom, préfixe ou morceau de nom, séparés par des virgules), dépendances comprises.
+ * `E2E_SKIP` (mêmes règles) retire des modules ; un module gardé qui en a besoin les remet (morceaux parallèles de la CI).
+ */
+export function selectModules(all, only, skip) {
+  const list = (v) =>
+    (v ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  const match = (m, ws) => ws.some((w) => m === w || m.startsWith(w) || m.includes(w));
+  const wanted = list(only);
+  const skipped = list(skip);
+  const picked = new Set(all.filter((m) => (!wanted.length || match(m, wanted)) && !match(m, skipped)));
   for (const m of [...picked]) for (const dep of NEEDS[m] ?? []) picked.add(dep);
   return all.filter((m) => picked.has(m));
 }

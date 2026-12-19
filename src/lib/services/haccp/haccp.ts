@@ -27,6 +27,7 @@ import {
 } from "@/lib/haccp/rules";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
@@ -363,6 +364,9 @@ export async function recordTemperatures(
       throw new HaccpError(
         `${q.name} : température hors plage, indiquez l'action corrective (ex. porte fermée, produits déplacés, technicien appelé).`,
       );
+    // HX-01 : « ok », « rien » ou « vu » ne disent pas ce qui a été fait.
+    if (!conform && correctiveTextProblem(e.correctiveAction))
+      throw new HaccpError(`${q.name} : ${correctiveTextProblem(e.correctiveAction)}`);
     return {
       organizationId: ctx.organizationId,
       establishmentId: data.establishmentId,
@@ -843,6 +847,8 @@ export async function createReceptionControl(
     throw new HaccpError(
       "Non-conformité constatée : indiquez l'action corrective (refus, reprise par le livreur, avoir demandé, produit isolé…).",
     );
+  if (!conform && correctiveTextProblem(data.correctiveAction))
+    throw new HaccpError(`Non-conformité constatée : ${correctiveTextProblem(data.correctiveAction)}`);
   if (!conform && data.decision === "accepte")
     throw new HaccpError("Non-conformité constatée : choisissez « Acceptée avec réserves » ou « Livraison refusée ».");
   return dbx.transaction(async (tx) => {
@@ -964,6 +970,37 @@ export async function createReceptionControl(
       entityId: row!.id,
       after: { ...row, lines: lines.length, stockLots: lotIds.filter(Boolean).length, photo: !!photo },
     });
+    // HX-03 (audit v0.610) : une livraison non conforme (réserves ou refus) entre au registre des écarts et prévient les
+    // responsables. Une correction ne rouvre rien si la version corrigée avait déjà son écart.
+    if (!conform) {
+      const bad = lines.flatMap((l, i) =>
+        checks[i]!.conform ? [] : [`${l.label} (${checks[i]!.problems.join(", ") || "non conforme"})`],
+      );
+      const what = [
+        ...bad,
+        ...(data.vehicleClean === false ? ["véhicule sale"] : []),
+        ...(data.problem ? [data.problem] : []),
+      ].join(" ; ");
+      await openCorrectiveActionTx(tx, {
+        organizationId: ctx.organizationId,
+        establishmentId: data.establishmentId,
+        source: "reception",
+        sourceId: row!.id,
+        dedupKey: `reception:${replaced?.id ?? row!.id}`,
+        title: `Livraison ${supplierName} : ${decisionLabel(data.decision).toLowerCase()}`,
+        detail: `${what || "Non-conformité constatée"}. Action indiquée : ${data.correctiveAction}.`,
+        detectedAt: replaced?.receivedAt ?? now,
+        createdBy: ctx.userId,
+      });
+      const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "ecart_ouvert",
+        title: `Livraison non conforme : ${supplierName}`.slice(0, 200),
+        body: `${decisionLabel(data.decision)} · ${data.correctiveAction}`.slice(0, 300),
+        href: `/haccp/actions-correctives?e=${data.establishmentId}`,
+      });
+    }
     return row!;
   });
 }

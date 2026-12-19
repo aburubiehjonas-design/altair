@@ -12,7 +12,42 @@
 - **Applications des stores reproductibles (ARC-22)** : versions dans `mobile/dependances.json`, arbre complet verrouillé dans `mobile/lock/` (avec et sans notifications), `build-app.mjs` installe par `npm ci` au lieu de `npm install`. Régénération : `node mobile/scripts/verrouiller.mjs`.
 
 ### Changé
-- **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js reste à 16.4.6 ici (montée faite par le lot cybersécurité). Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+- **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
+
+### Corrigé (audit HACCP du 19/12, lot 1 sur 5, choix de Jonas « Les 5 lots, un par un »)
+- **Écart clos par n'importe qui avec « vu. » (HX-01, P0)** : un salarié choisit en un geste ce qui a été fait (8 mesures : jetés, autre froid, isolés, rendus, technicien, réglé, refait, vérifié) et le précise en quelques mots ; l'écart passe « à valider » et le responsable HACCP (`haccp.manage`) le valide ou le refuse avec un motif (l'auteur est prévenu). Un responsable clôt directement. Textes vides de sens (« ok », « vu », « rien », « fait », « RAS », moins de 10 caractères ou d'un mot) refusés partout : relevé hors plage, réception, écart (`src/lib/haccp/corrective-text.ts`).
+- **Hors plage clos sans retour dans la plage** : la clôture exige un relevé conforme du même équipement après l'écart, sauf « Produits jetés » ou « Produits mis dans un autre froid ».
+- **Livraison non conforme sans écart (HX-03)** : réserves ou refus ouvrent un écart (source `reception`) et préviennent les responsables.
+- **Analyse non conforme sans suite (HX-04)** : un résultat non conforme ouvre un écart (source `laboratoire`) et prévient responsables et direction ; un résultat déjà rendu ne se corrige que par un responsable avec un motif, imposé aussi par la base.
+- **Aucune relance (HX-11)** : passe du planificateur « écarts HACCP ouverts » : relance à 2 h (responsables), 24 h et 72 h (direction aussi), une fois par palier (`runCorrectiveReminders`).
+- Migration `0265_haccp_ecarts_maitrises` : colonnes de proposition sur `haccp_corrective_actions`, `result_correction_reason` sur `lab_visits`, gardes base mises à jour. Tests : `tests/unit/haccp-corrective-text.test.ts`, `tests/integration/haccp-ecarts-lot1.test.ts`.
+- Reste : auteur des relevés sur tablette (HX-10), voir K-637.
+
+## [0.610.4] — 19/12/2026 — Mise en ligne encore plus rapide
+
+### Changé (demande de Jonas du 19/12 : « diviser encore les temps », en restant sur les machines gratuites de GitHub)
+- **Images** : cache Docker en `mode=min`. Mesuré le 19/12 : l'image était envoyée en 16 s, puis le job passait encore 1 min 45 à exporter vers le cache des couches refaites à chaque commit (node_modules, construction). Seules les couches de l'image finale (dont apt) restent en cache. Gain attendu : ~1,5 à 2 min par mise en ligne.
+- **Parcours e2e** : accessibilité dans un 4e morceau à part (1 min 30 retirée du morceau le plus long).
+- Mesuré sur la v0.610.2 (première fusion avec la voie rapide) : tests non refaits sur main, « déjà testé » trouvé en 7 s.
+- Aucune migration. Garde-fous inchangés (verify = tout, deploy attend code testé + images, deploy.sh).
+
+## [0.610.2] — 19/12/2026 — Mise en ligne plus rapide, même sécurité
+
+### Changé (demande de Jonas du 19/12 : « accélérer un maximum la finition des lots et la mise en ligne », « SÛR ET RAPIDE »)
+- **Tests non refaits sur main quand le code est identique** : nouveau job « déjà testé ? » (`scripts/ci-deja-teste.mjs`). Une fusion « squash » d'une branche à jour donne sur main le même arbre git que la tête de la branche, déjà passée par toute la CI. Si une exécution verte (pull_request ou lancement manuel) a exactement le même contenu, tests, contrôles, couverture et e2e ne sont pas refaits. Règle stricte : même arbre git ; pour une pull_request, l'ancien main doit en plus être un ancêtre de la branche (la fusion testée par GitHub avait alors ce contenu). Dans le doute ou en cas d'erreur d'API : tout est retesté. Vérifié sur les 4 dernières fusions (#600 à #603) : même arbre à chaque fois.
+- **Images construites en parallèle des tests** sur main ; `deploy` exige images + verify + e2e verts, ou « même code déjà testé ». Plus d'étiquette `latest` (le serveur tire par empreinte depuis SEC-11).
+- **Tests de chaque lot plus courts** (PR comprises) : Vitest en 5 morceaux au lieu de 4 ; parcours e2e en 3 morceaux parallèles, chacun sur sa base neuve (`E2E_ONLY` / nouveau `E2E_SKIP` dans `tests/e2e/smoke.mjs`), 03→05,12 et 04→06,13 gardés ensemble (dépendances cachées trouvées et déclarées dans `tests/e2e/lib.mjs`, attente d'une minute entre deux pointages du même salarié), le 3e morceau prend tout le reste (un nouveau module y tombe tout seul), accessibilité dans le 3e. Job `e2e` gardé comme synthèse (vert si les 3 morceaux le sont). Attendu : ~10 min → ~6-7 min par PR.
+- **`verify` = tout** : il attend aussi les parcours e2e. Un seul contrôle vert dit que tout est vert ; c'est celui que la protection de main exige, ce qui permet la fusion automatique dès que la CI est verte (sans attendre qu'un fil repasse).
+- Inchangés : file d'attente sur main (une mise en ligne à la fois), sauvegarde, migrations et contrôle du journal, vérification d'affichage avant bascule et retour à l'ancienne version si elle échoue.
+- Mesures (19/12) : sur main ~18-23 min par mise en ligne (5 min d'attente de la précédente + 10 min de tests + 6 min d'images + 2 min de déploiement) → ~8 min (images + déploiement). Test `tests/unit/ci-mise-en-ligne-rapide.test.ts`, ADR-337, K-636. Aucune migration.
+## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
+
+### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)
+- **CY-01 Next.js 16.4.6 → 16.5.3** (et `eslint-config-next`) : corrige les failles de l'avis de sécurité Next.js du 15/12/2026 (déni de service de l'optimiseur d'images TIFF et PNG, requêtes HEAD sur les routes en streaming, redirection d'action serveur, XSS au préchargement). L'optimiseur d'images est coupé (`images.unoptimized`, aucun motif local ni distant dans `next.config.ts`) : ALTAIR n'utilise pas `next/image` (`src/components/ui/img.tsx`).
+- **Plancher de version en CI** : `pnpm audit` ne connaissait pas encore ces failles. Nouveau test `tests/unit/versions-securite.test.ts` qui bloque la CI si `next` descend sous 16.5.2 ; à relever à chaque nouvel avis.
+- **CY-02 Salaires sur la fiche salarié** : le chef de cuisine et le contrôleur de gestion voyaient le brut horaire ou mensuel des collègues (onglet Contrats). `getEmployee` ne renvoie plus les montants qu'à ceux qui lisent la paie (`canReadPayroll` : direction, RH, responsable, comptable) ; les autres voient « Réservée à la direction, aux RH et à la paie ». Test dans `tests/integration/team.test.ts`.
+- **CY-03 Branche main protégée** (réglage GitHub, pas de code) : passage obligatoire par une PR avec le contrôle « verify » vert, sans approbation humaine obligatoire (les fils fusionnent eux-mêmes), poussée forcée et suppression interdites.
 - Aucune migration.
 
 ## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible

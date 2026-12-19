@@ -17,16 +17,43 @@ permissions:
   contents: read
 
 jobs:
-  # Tests Vitest répartis en 4 morceaux parallèles, chacun avec sa propre base PostgreSQL (ADR-xxx-CI).
+  # Mise en ligne rapide : sur main, si le même code (même arbre git, au fichier près) a déjà passé toute la CI sur sa branche
+  # (tests, typage, construction, e2e, accessibilité), on ne refait pas ces ~10 minutes. Règles strictes et repli « tout
+  # retester » dans scripts/ci-deja-teste.mjs. Les images se construisent en parallèle ; la mise en ligne attend toujours
+  # que le code soit testé, et deploy.sh garde la vérification d'affichage qui conserve l'ancienne version en cas d'échec.
+  deja-teste:
+    name: déjà testé ?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ok: ${{ steps.cherche.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci-deja-teste.mjs
+          sparse-checkout-cone-mode: false
+      - id: cherche
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AVANT: ${{ github.event.before }}
+        run: node scripts/ci-deja-teste.mjs
+
+  # Tests Vitest répartis en 5 morceaux parallèles (4 jusqu'à la v0.610.2 : ~7 min par morceau, le plus long de la CI), chacun avec sa propre base PostgreSQL (ADR-xxx-CI).
   # Les fichiers de test remettent leur base à zéro : des bases séparées évitent toute interférence.
   tests:
-    name: tests (${{ matrix.shard }}/4)
+    name: tests (${{ matrix.shard }}/5)
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine
@@ -60,7 +87,7 @@ jobs:
       # Modèle de détourage des photos (v0.239), testé pour de vrai : téléchargé depuis GitHub, empreinte vérifiée.
       - run: node scripts/fetch-cutout-model.mjs
       # Couverture mesurée sur chaque morceau (lot 6 de l'audit du code, v0.488), fusionnée par le travail « couverture ».
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4 --coverage --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/5 --coverage --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-blob-${{ matrix.shard }}
@@ -68,11 +95,13 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  # Couverture des tests (audit du code C-20) : fusion des 4 morceaux, résumé dans la page du run, plancher vérifié
+  # Couverture des tests (audit du code C-20) : fusion des morceaux, résumé dans la page du run, plancher vérifié
   # (scripts/coverage-floor.mjs) : un recul net de la couverture bloque la mise en ligne comme un test rouge.
   coverage:
     name: couverture
     needs: tests
+    # Sans cette condition, le job serait sauté dès que « déjà testé ? » l'est (sur une PR) : skipped se propage.
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -93,6 +122,8 @@ jobs:
 
   # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.
   checks:
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -122,22 +153,48 @@ jobs:
       - run: pnpm build
 
   # Nom conservé : les fils et le déploiement attendent « verify ». Vert seulement si tous les morceaux et contrôles le sont.
+  # Depuis la v0.610.2, verify attend aussi les parcours e2e : un seul contrôle « verify » vert = TOUT est vert (contrôle
+  # requis par la protection de main, fusion automatique possible). Sur main, vert aussi quand le même code a déjà tout passé sur sa branche (job « déjà testé ? »).
   verify:
-    needs: [tests, checks, coverage]
+    needs: [deja-teste, tests, checks, coverage, e2e-parcours]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Résultat
         run: |
-          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }}"
-          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success
+          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · e2e: ${{ needs.e2e-parcours.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
+          if [ "${{ needs.deja-teste.result }}" = success ] && [ "${{ needs.deja-teste.outputs.ok }}" = true ]; then exit 0; fi
+          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success && test "${{ needs.e2e-parcours.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs, un fichier par module dans tests/e2e/parcours/, tableau par module dans le résumé) sur l'application construite, base neuve et organisation de démonstration.
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
-  e2e:
+  # En 3 morceaux parallèles (v0.610.2, ~10 min → ~6 min), chacun avec sa base neuve : 03→05,12 (fournisseur, plat E2E) et
+  # 04→06,13 (salarié E2E, photo à la borne) restent ensemble (NEEDS dans tests/e2e/lib.mjs) ; le 3e morceau prend TOUT
+  # le reste, donc aussi un nouveau module. 01-acces ouvre chaque morceau. Accessibilité dans un 4e morceau à part (v0.610.4).
+  e2e-parcours:
+    name: e2e (${{ matrix.part }}/4)
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            only: 01-acces,03-achats-stocks,05-inscription-appareils,12-studio-conformite
+            a11y: false
+          - part: 2
+            only: 01-acces,04-equipe-planning,06-haccp,13-service-rh-mobile
+            a11y: false
+          - part: 3
+            skip: 03-achats-stocks,05-inscription-appareils,12-studio-conformite,04-equipe-planning,06-haccp,13-service-rh-mobile
+            a11y: false
+          # Accessibilité seule (v0.610.4) : 1 min 30 retirée du morceau le plus long.
+          - part: 4
+            only: 01-acces
+            a11y: true
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine
@@ -218,25 +275,38 @@ jobs:
       - name: Parcours e2e
         run: |
           mkdir -p "$RUNNER_TEMP/e2e-captures"
-          SCREENSHOTS="$RUNNER_TEMP/e2e-captures" E2E_JUNIT="$RUNNER_TEMP/e2e-junit.xml" pnpm test:e2e
+          SCREENSHOTS="$RUNNER_TEMP/e2e-captures" E2E_JUNIT="$RUNNER_TEMP/e2e-junit.xml" E2E_ONLY="${{ matrix.only }}" E2E_SKIP="${{ matrix.skip }}" pnpm test:e2e
       - name: Contrôle d'accessibilité (axe-core, WCAG 2.1 AA)
-        if: success() || failure()
+        if: ${{ matrix.a11y && (success() || failure()) }}
         run: pnpm test:a11y
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-echec
+          name: e2e-echec-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/e2e-captures
             ${{ runner.temp }}/e2e-junit.xml
             ${{ runner.temp }}/server.log
           retention-days: 7
 
+  # Nom conservé : la mise en ligne (et les fils) attendent « e2e ». Vert si tous les morceaux le sont, ou code déjà testé.
+  e2e:
+    needs: [deja-teste, e2e-parcours]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Résultat
+        run: |
+          echo "parcours: ${{ needs.e2e-parcours.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
+          if [ "${{ needs.deja-teste.result }}" = success ] && [ "${{ needs.deja-teste.outputs.ok }}" = true ]; then exit 0; fi
+          test "${{ needs.e2e-parcours.result }}" = success
+
   images:
-    # verify (tests unitaires et d'intégration, typage, construction) ET e2e (parcours navigateur, accessibilité) : une version
-    # qui casse un parcours ne part plus en ligne (TECH-002). Quelques minutes de plus par mise en ligne.
-    needs: [verify, e2e]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Construites EN PARALLÈLE des tests (gain ~6 min) : une image ne part en ligne que si deploy voit verify ET e2e verts
+    # (TECH-002) ou le même code déjà testé. Sans étiquette « latest » : le serveur tire par empreinte (SEC-11).
+    needs: deja-teste
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -267,21 +337,26 @@ jobs:
           context: .
           target: app
           push: true
-          tags: ${{ steps.names.outputs.app }},${{ steps.names.outputs.repo }}:latest
+          tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # mode=min (v0.610.4) : seules les couches de l'image finale (dont apt, stable) vont au cache. mode=max exportait aussi
+          # node_modules et la construction, refaits à chaque commit : 1 min 45 d'export après l'envoi de l'image, pour rien.
+          cache-to: type=gha,mode=min
       - id: tools_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: tools
           push: true
-          tags: ${{ steps.names.outputs.tools }},${{ steps.names.outputs.repo }}-tools:latest
+          tags: ${{ steps.names.outputs.tools }}
           cache-from: type=gha
 
+  # Mise en ligne : images prêtes ET code testé (verify + e2e verts, ou même code déjà vert sur sa branche).
   deploy:
-    needs: images
-    if: vars.DEPLOY_ENABLED == 'true'
+    needs: [deja-teste, images, verify, e2e]
+    if: >-
+      ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && needs.images.result == 'success' && needs.verify.result == 'success'
+      && (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.deja-teste.outputs.ok == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production

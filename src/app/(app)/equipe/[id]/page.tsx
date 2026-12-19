@@ -773,6 +773,7 @@ export default async function EmployeePage({
           current={current}
           chains={chains}
           canManage={canManage}
+          canSeePay={data.canSeePay}
           sp={sp}
           today={today}
         />

@@ -3,6 +3,9 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.624).
+- [x] Audit HACCP du 19/12, lot 1 (v0.611) : HX-01, HX-03, HX-04, HX-11. Lots 2 à 5 (v0.612 à 0.615) à suivre ; HX-10 attend Jonas (K-637).
+- [x] Mise en ligne encore plus rapide (v0.610.4) : cache Docker mode=min, accessibilité en 4e morceau e2e.
+- [x] Mise en ligne rapide (v0.610.2, demande de Jonas du 19/12) : job « déjà testé ? », images en parallèle, ADR-337.
 - [x] Achats : brouillon fantôme sur l'accueil (v0.609, demande de Jonas du 19/12).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Écrire sans risque » (v0.600) : FI-02, FI-07, FI-08, FI-14, FI-15, FI-16, FI-18 ; FI-04 essai réel avec Jonas à faire.

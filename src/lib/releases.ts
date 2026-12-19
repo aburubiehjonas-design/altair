@@ -32,6 +32,50 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.611.0",
+    date: "2026-12-19",
+    title: "HACCP : écarts validés par un responsable",
+    highlights: [
+      {
+        text: "Un écart se traite en un geste : choisissez ce qui a été fait, ajoutez quelques mots. Un responsable valide.",
+        href: "/haccp/actions-correctives",
+      },
+      { text: "« ok » ou « vu » ne suffisent plus : il faut dire ce qui a été fait." },
+      { text: "Une livraison ou une analyse du laboratoire non conforme ouvre un écart toute seule." },
+      { text: "Un écart oublié est rappelé à 2 h, 24 h et 72 h." },
+      { text: "Un résultat du laboratoire déjà rendu ne se corrige qu'avec un motif." },
+    ],
+  },
+  {
+    version: "0.610.4",
+    date: "2026-12-19",
+    title: "Mises à jour encore plus rapides",
+    highlights: [
+      { text: "Les améliorations arrivent en ligne encore 2 à 3 minutes plus tôt, avec les mêmes contrôles." },
+    ],
+  },
+  {
+    version: "0.610.2",
+    date: "2026-12-19",
+    title: "Mises à jour en ligne plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration arrive sur ALTAIR environ deux fois plus vite après sa validation, avec les mêmes contrôles de sécurité.",
+      },
+    ],
+  },
+  {
+    version: "0.610.1",
+    date: "2026-12-19",
+    title: "Sécurité renforcée",
+    highlights: [
+      { text: "Mise à jour de sécurité du moteur du site, publiée par son éditeur le 15 décembre." },
+      {
+        text: "Sur la fiche d'un salarié, le salaire n'est plus visible par le chef de cuisine ni par le contrôleur de gestion.",
+      },
+    ],
+  },
+  {
     version: "0.610.0",
     date: "2026-12-19",
     title: "Photo de profil Instagram visible",
