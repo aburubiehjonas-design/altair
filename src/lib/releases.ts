@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.7",
+    version: "0.634.12",
     date: "2026-12-19",
     title: "Mon compte et Modules, plus simples",
     highlights: [
@@ -32,6 +32,18 @@ export const RELEASES = [
         text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
         href: "/administration/modules",
       },
+    ],
+  },
+  {
+    version: "0.634.8",
+    date: "2026-12-19",
+    title: "Réponses aux avis : tout corriger en un appui",
+    highlights: [
+      {
+        text: "« Tout corriger sur Google » corrige toutes les réponses publiées avec @[Prénom] en une fois, en arrière-plan, avec l'avancement et l'heure de fin.",
+        href: "/reputation/reponses",
+      },
+      { text: "La page Réponses aux avis garde le menu Marketing." },
     ],
   },
   {

@@ -122,7 +122,7 @@ export async function marketingToday(
     alerts.push({
       tone: "danger",
       text: `${rv.broken} réponse${rv.broken > 1 ? "s" : ""} publiée${rv.broken > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
-      href: "/administration/modules/reponses-avis",
+      href: "/reputation/reponses",
     });
   if (meta && meta.state === "error")
     alerts.push({

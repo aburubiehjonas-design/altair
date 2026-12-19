@@ -13,7 +13,7 @@ export function GoogleSubNav() {
       items={[
         { href: "/reputation/fiche", label: "Ma fiche" },
         { href: "/reputation", label: "Avis", exact: true },
-        { href: "/administration/modules/reponses-avis", label: "Réponses automatiques" },
+        { href: "/reputation/reponses", label: "Réponses automatiques" },
         { href: "/reputation/lien", label: "Lien et QR code" },
         { href: "/reputation/actualites", label: "Actualités Google" },
         { href: "/reputation/photos", label: "Mes photos" },
