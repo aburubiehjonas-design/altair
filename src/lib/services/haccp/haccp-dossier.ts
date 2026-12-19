@@ -8,6 +8,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/haccp/format";
 import { HaccpError } from "@/lib/haccp/errors";
+import { lateEntryText } from "@/lib/haccp/offline-time";
 import {
   cleaningFrequencyLabel,
   equipmentKindLabel,
@@ -41,6 +42,7 @@ import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { sortCurve } from "@/lib/haccp/cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
+import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 
 const MAX_DAYS = 366;
 /** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
@@ -228,6 +230,9 @@ export async function haccpDossier(
   });
 
   const personnel = await personnelBoard(ctx, establishmentId, period.to, dbx);
+  // HX-08 : attendus / faits / manquants par registre, et jours incomplets (jours fermés exclus).
+  const comp = await registerCompleteness(ctx, establishmentId, period, now, dbx);
+  const frDays = (ds: string[]) => ds.map(fr).join(", ");
   const blocks: Block[] = [
     { kind: "title", text: "Dossier HACCP" },
     { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
@@ -254,6 +259,70 @@ export async function haccpDossier(
       ]),
       size: 9,
     },
+
+    { kind: "heading", text: "Registres attendus et faits" },
+    {
+      kind: "table",
+      columns: [
+        { label: "Registre", width: 3 },
+        { label: "Attendus", width: 1, align: "right" },
+        { label: "Faits", width: 1, align: "right" },
+        { label: "En retard", width: 1, align: "right" },
+        { label: "Manquants", width: 1, align: "right" },
+      ],
+      rows: [
+        [
+          "Relevés de température (par équipement et par jour)",
+          String(comp.temperatures.expected),
+          String(comp.temperatures.done),
+          String(comp.temperatures.late),
+          String(comp.temperatures.missing),
+        ],
+        [
+          "Nettoyage quotidien (par poste et par jour)",
+          String(comp.cleaning.expected),
+          String(comp.cleaning.done),
+          "-",
+          String(comp.cleaning.missing),
+        ],
+      ],
+      size: 9,
+    },
+    {
+      kind: "para",
+      size: 9,
+      text: `${comp.openDays} jour(s) ouvert(s) contrôlé(s) (jour en cours exclu). ${
+        comp.closedDays.length
+          ? `${comp.closedDays.length} jour(s) fermé(s) exclu(s) : ${frDays(comp.closedDays)}.`
+          : "Aucun jour fermé."
+      } « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée.`,
+    },
+    {
+      kind: "para",
+      size: 9,
+      bold: comp.incompleteDays.length > 0,
+      text: comp.incompleteDays.length
+        ? `${comp.incompleteDays.length} jour${comp.incompleteDays.length > 1 ? "s" : ""} incomplet${comp.incompleteDays.length > 1 ? "s" : ""} : ${frDays(comp.incompleteDays.map((d) => d.day))}.`
+        : "Aucun jour incomplet.",
+    },
+    ...(comp.incompleteDays.length
+      ? [
+          {
+            kind: "table" as const,
+            columns: [
+              { label: "Jour", width: 1.4 },
+              { label: "Manquant", width: 5 },
+              { label: "Action corrective", width: 3 },
+            ],
+            rows: comp.incompleteDays.map((d) => [
+              fr(d.day),
+              d.details.join(", "),
+              d.corrective ?? "AUCUNE ACTION CORRECTIVE ENREGISTRÉE",
+            ]),
+            size: 8,
+          },
+        ]
+      : []),
 
     { kind: "heading", text: "Actions correctives (registre)" },
     ...(corrective.length
@@ -323,7 +392,8 @@ export async function haccpDossier(
                 ok(r.conform),
                 r.correctiveAction,
                 r.comment,
-                r.enteredOffline ? `saisi hors ligne, reçu le ${fmtDateTime(r.createdAt)}` : null,
+                r.enteredOffline ? "saisi hors ligne" : null,
+                lateEntryText(r.readAt, r.createdAt)?.toUpperCase(),
               ) + cancelled(r),
               by,
             ]),
@@ -657,6 +727,8 @@ export async function haccpDossier(
     bytes,
     establishmentName: est.name,
     counts,
+    /** HX-08 : attendus / faits / manquants et jours incomplets (aussi imprimés dans le PDF). */
+    completeness: comp,
     /** Lignes du résumé des sondes (jour × équipement), HACCP-07. */
     sensorSummaryRows: sensorDays.length,
     allergens: {

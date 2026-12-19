@@ -6,7 +6,7 @@ import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   CLEANING_FREQUENCIES,
@@ -655,7 +655,7 @@ export async function recordCleaning(
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
-  const doneAt = input.offline ? offlineTime(input.offline, now) : null;
+  const doneAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
   const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   const data = z
     .object({
@@ -960,7 +960,7 @@ export async function submitChecklist(
 ) {
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
-  const doneAt = input.offline ? offlineTime(input.offline, now) : null;
+  const doneAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
   const clientRef = input.offline?.clientRef ?? null;
   if (clientRef) {
     const [known] = await dbx

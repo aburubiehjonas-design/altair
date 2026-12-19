@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/haccp/format";
+import { HaccpError } from "@/lib/haccp/errors";
 import { buildPms, PMS_STATUS_LABEL, WATER_SOURCES, type PmsInput, type PmsSection } from "@/lib/haccp/pms";
 import { listEquipment } from "@/lib/services/haccp/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
@@ -310,6 +311,8 @@ export async function savePmsSettings(ctx: AccessContext, raw: z.input<typeof se
 /**
  * Validation du plan tel qu'il est affiché : empreinte gardée ; chaque validation est au journal d'audit.
  * Sans responsable désigné, celui qui valide le devient (une saisie de moins), avant le calcul de l'empreinte.
+ * HX-05 (v0.612) : refusée tant qu'une section est « Donnée manquante » ; chaque validation garde sa version (copie figée
+ * du plan + empreinte, table en ajout seul), jamais écrasée.
  */
 export async function validatePms(
   ctx: AccessContext,
@@ -321,22 +324,58 @@ export async function validatePms(
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const name = (byName || "Responsable").trim().slice(0, 120);
-  await dbx
-    .insert(P)
-    .values({
-      establishmentId,
-      organizationId: ctx.organizationId,
-      responsibleName: name,
-      updatedBy: ctx.userId,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: P.establishmentId,
-      set: { responsibleName: sql`coalesce(${P.responsibleName}, ${name})` },
-      where: eq(P.organizationId, ctx.organizationId),
-    });
-  const plan = await haccpPms(ctx, establishmentId, now, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    await tx
+      .insert(P)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        responsibleName: name,
+        updatedBy: ctx.userId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: P.establishmentId,
+        set: { responsibleName: sql`coalesce(${P.responsibleName}, ${name})` },
+        where: eq(P.organizationId, ctx.organizationId),
+      });
+    // Verrou sur la fiche : deux validations simultanées prennent des numéros de version différents.
+    await tx.execute(
+      sql`SELECT 1 FROM haccp_pms_profiles WHERE establishment_id = ${establishmentId} AND organization_id = ${ctx.organizationId} FOR UPDATE`,
+    );
+    const plan = await haccpPms(ctx, establishmentId, now, t);
+    const missing = plan.sections.filter((x) => x.status === "manquant");
+    if (missing.length)
+      throw new HaccpError(
+        `Plan incomplet : ${missing.length} section(s) avec donnée manquante (${missing.map((x) => `${x.number}. ${x.title}`).join(", ")}). Complétez-les avant de valider.`,
+      );
+    const V = schema.haccpPmsVersions;
+    const [{ last }] = (await tx
+      .select({ last: sql<number>`coalesce(max(${V.version}), 0)::int` })
+      .from(V)
+      .where(and(eq(V.establishmentId, establishmentId), eq(V.organizationId, ctx.organizationId)))) as [
+      { last: number },
+    ];
+    const content: PmsSnapshot = {
+      establishmentName: plan.establishmentName,
+      settings: plan.settings,
+      sections: plan.sections,
+      counts: plan.counts,
+    };
+    const [version] = await tx
+      .insert(V)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        version: Number(last) + 1,
+        fingerprint: plan.fingerprint,
+        content,
+        validatedBy: ctx.userId,
+        validatedByName: name,
+        validatedAt: now,
+      })
+      .returning({ id: V.id, version: V.version });
     await tx
       .update(P)
       .set({ validatedAt: now, validatedBy: ctx.userId, validatedByName: name, validatedFingerprint: plan.fingerprint })
@@ -347,39 +386,79 @@ export async function validatePms(
       action: "haccp.pms_validate",
       entityType: "haccp_pms_profile",
       entityId: establishmentId,
-      after: { establishmentId, fingerprint: plan.fingerprint, sections: plan.counts, missing: plan.todo.length },
+      after: {
+        establishmentId,
+        fingerprint: plan.fingerprint,
+        sections: plan.counts,
+        missing: plan.todo.length,
+        version: version!.version,
+        versionId: version!.id,
+      },
     });
+    return { fingerprint: plan.fingerprint, missing: plan.todo.length, version: version!.version };
   });
-  return { fingerprint: plan.fingerprint, missing: plan.todo.length };
 }
 
-/** PDF du plan : mêmes sections que la page, marques « À valider » et « Donnée manquante » comprises. */
-export async function haccpPmsPdf(
-  ctx: AccessContext,
-  establishmentId: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-  seal: { qr: Uint8Array; lines: string[] } | null = null,
-) {
-  const plan = await haccpPms(ctx, establishmentId, now, dbx);
+/** Copie figée d'un plan validé (HX-05). */
+export type PmsSnapshot = {
+  establishmentName: string;
+  settings: { responsibleName: string | null } & Record<string, unknown>;
+  sections: PmsSection[];
+  counts: Record<string, number>;
+};
+
+/** Versions validées du plan d'un établissement, la plus récente d'abord (sans le contenu). */
+export async function listPmsVersions(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const V = schema.haccpPmsVersions;
+  return dbx
+    .select({
+      id: V.id,
+      version: V.version,
+      fingerprint: V.fingerprint,
+      validatedByName: V.validatedByName,
+      validatedAt: V.validatedAt,
+    })
+    .from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId)))
+    .orderBy(desc(V.version));
+}
+
+/** PDF d'une version validée, tel qu'elle était au moment de la validation (lecture seule). */
+export async function pmsVersionPdf(ctx: AccessContext, versionId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!/^[0-9a-f-]{36}$/i.test(versionId)) throw new HaccpError("Version introuvable.");
+  const V = schema.haccpPmsVersions;
+  const [v] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.id, versionId), eq(V.organizationId, ctx.organizationId)));
+  if (!v) throw new HaccpError("Version introuvable.");
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const c = v.content as PmsSnapshot;
+  const head = `Version ${v.version} validée par ${v.validatedByName} le ${fmtDateTime(v.validatedAt)} (copie figée, empreinte ${v.fingerprint.slice(0, 16)}).`;
+  const bytes = await renderPdf(pmsBlocks(c, head, null), {
+    title: `Plan de maîtrise sanitaire · ${c.establishmentName} · version ${v.version}`,
+    author: c.establishmentName,
+    footer: `${c.establishmentName} · Plan de maîtrise sanitaire · version ${v.version} du ${fmtDateTime(v.validatedAt)}`,
+  });
+  return { bytes, establishmentName: c.establishmentName, version: v.version };
+}
+
+/** Blocs PDF d'un plan (actuel ou version figée). */
+function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; lines: string[] } | null): Block[] {
+  const counts = plan.counts as Record<"renseigne" | "a_valider" | "manquant", number>;
   const blocks: Block[] = [
     { kind: "title", text: "Plan de maîtrise sanitaire" },
     { kind: "subtitle", text: plan.establishmentName },
     // H-15 : PMS scellé (QR de vérification, comme le dossier HACCP).
     ...(seal ? [{ kind: "seal" as const, qr: seal.qr, lines: seal.lines }] : []),
+    { kind: "para", size: 9, text: head },
     {
       kind: "para",
       size: 9,
-      text: `Édité le ${fmtDateTime(now)} avec ALTAIR. ${
-        plan.validation
-          ? `Validé par ${plan.validation.by} le ${fmtDateTime(plan.validation.at)}${plan.validation.upToDate ? "." : " ; le plan a changé depuis : NOUVELLE VALIDATION NÉCESSAIRE."}`
-          : "PLAN NON VALIDÉ par le responsable."
-      }`,
-    },
-    {
-      kind: "para",
-      size: 9,
-      text: `Sections : ${plan.counts.renseigne} renseignée(s), ${plan.counts.a_valider} à valider, ${plan.counts.manquant} avec donnée manquante. « À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable. Ce document n'est ni une certification ni une attestation de conformité.`,
+      text: `Sections : ${counts.renseigne} renseignée(s), ${counts.a_valider} à valider, ${counts.manquant} avec donnée manquante. « À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable. Ce document n'est ni une certification ni une attestation de conformité.`,
     },
   ];
   for (const s of plan.sections) {
@@ -406,6 +485,24 @@ export async function haccpPmsPdf(
     left: ["Responsable du plan", plan.settings.responsibleName ?? "", "Date et signature :"],
     right: ["Exploitant", "", "Date et signature :"],
   });
+  return blocks;
+}
+
+/** PDF du plan : mêmes sections que la page, marques « À valider » et « Donnée manquante » comprises. */
+export async function haccpPmsPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  seal: { qr: Uint8Array; lines: string[] } | null = null,
+) {
+  const plan = await haccpPms(ctx, establishmentId, now, dbx);
+  const head = `Édité le ${fmtDateTime(now)} avec ALTAIR. ${
+    plan.validation
+      ? `Validé par ${plan.validation.by} le ${fmtDateTime(plan.validation.at)}${plan.validation.upToDate ? "." : " ; le plan a changé depuis : NOUVELLE VALIDATION NÉCESSAIRE."}`
+      : "PLAN NON VALIDÉ par le responsable."
+  }`;
+  const blocks = pmsBlocks(plan, head, seal);
   const bytes = await renderPdf(blocks, {
     title: `Plan de maîtrise sanitaire · ${plan.establishmentName}`,
     author: plan.establishmentName,

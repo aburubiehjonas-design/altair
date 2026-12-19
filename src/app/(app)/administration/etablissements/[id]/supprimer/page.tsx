@@ -86,6 +86,9 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         <Card data-archive-card>
           <CardTitle>1. Gardez une archive</CardTitle>
           <ArchiveStep archivedAt={fr(archivedAt)} />
+          <p className="mt-3 text-xs text-muted">
+            Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
+          </p>
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>2. Confirmer la suppression</CardTitle>
