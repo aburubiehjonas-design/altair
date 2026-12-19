@@ -55,3 +55,27 @@ describe("CSV partagé", () => {
     expect(t).toContain("'=1+1;1250.0000");
   });
 });
+
+describe("fichier en morceaux (PERF-04, export complet en flux)", () => {
+  it("un gros CSV ajouté morceau par morceau donne le même fichier, suivi d'un fichier entier", async () => {
+    const lines = Array.from({ length: 5000 }, (_, i) => `ligne ${i};${i * 3}`);
+    async function* parts() {
+      for (let i = 0; i < lines.length; i += 700)
+        yield new TextEncoder().encode(
+          lines
+            .slice(i, i + 700)
+            .map((l) => (i ? "\r\n" : "") + l)
+            .join(i ? "" : "\r\n"),
+        );
+    }
+    const zip = await collectStream(
+      zipStream([
+        { name: "a.csv", parts: parts(), compress: true },
+        { name: "b.txt", bytes: new TextEncoder().encode("fin") },
+      ]),
+    );
+    const out = unzipSync(zip);
+    expect(strFromU8(out["a.csv"]!)).toBe(lines.join("\r\n"));
+    expect(strFromU8(out["b.txt"]!)).toBe("fin");
+  });
+});

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.641.0] — 19/12/2026 — Mémoire et mises en ligne (audit performance, lot 2)
+
+### Amélioré (audit performance v0.610 du 19/12, lot 2 sur 4, carte de Jonas « Les 4 lots, un par un »)
+Mesuré en local (base synthétique de 3 ans, mêmes réglages que la production) :
+- **PERF-05 Mise en ligne sans coupure** : un petit relais Caddy (`edge`, `deploy/Caddyfile.edge`, même image épinglée que le mode autonome, 64 Mo) se place entre Nginx et l'application sur `127.0.0.1:${ALTAIR_PORT}` et met les demandes en attente (jusqu'à 30 s) pendant que le conteneur de l'application redémarre. Redémarrage sous charge : 59 erreurs et 10 s d'attente → 3-4 erreurs (réponses déjà en cours) et 0,2 s. Les en-têtes `X-Forwarded-*` de Nginx passent sans changement. `deploy.sh` vérifie aussi la santé à travers le relais.
+- **PERF-24 Préchauffage** : après une mise en ligne réussie, `deploy.sh` ouvre une fois les pages principales (accueil, HACCP, planning, Commander, RH, Mon espace) pour que le premier salarié n'attende pas la compilation à froid.
+- **PERF-04 Export complet du compte** : écrit en flux, table par table, par paquets de 2 000 lignes (`organization-export.ts`, `zipStream` qui attend le lecteur). L'export de la base de 3 ans (133 Mo) tient maintenant dans 200 Mo de mémoire (+450 Mo auparavant, au risque d'arrêter l'application).
+- **PERF-23 Lecture des bons (OCR)** : une lecture à la fois par copie du serveur, 6 au plus en attente (au-delà : « Beaucoup de documents sont en cours de lecture : réessayez dans une minute. »), Tesseract limité à un cœur. Plusieurs photos envoyées en même temps ne prennent plus tout le processeur.
+- **PERF-13 Exports lourds** : journal d'audit en CSV avec un format de date préparé une fois (34 fois moins de calcul par ligne, texte identique vérifié sur 100 000 dates) ; feuille de présence PDF du mois : chaque signature identique n'est intégrée qu'une fois (2,1-2,4 s → 0,2-0,4 s).
+- Aucune migration. Restes : K-673. Décision : ADR-357.
+
 ## [0.640.0] — 19/12/2026 — Historique sans lenteur (audit performance, lot 1)
 
 ### Amélioré (audit performance v0.610 du 19/12, lot 1 sur 4, carte de Jonas « Les 4 lots, un par un »)

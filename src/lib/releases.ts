@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.641.0",
+    date: "2026-12-19",
+    title: "Mises en ligne sans coupure",
+    highlights: [
+      {
+        text: "Pendant une mise à jour d'ALTAIR, les pages attendent quelques secondes au lieu d'afficher une erreur.",
+      },
+      { text: "L'export complet du compte et la feuille de présence du mois se préparent sans ralentir le reste." },
+      {
+        text: "Plusieurs bons de livraison photographiés en même temps sont lus l'un après l'autre, sans bloquer l'équipe.",
+      },
+    ],
+  },
+  {
     version: "0.640.0",
     date: "2026-12-19",
     title: "Plus rapide avec des années d'historique",

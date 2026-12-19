@@ -34,8 +34,9 @@ function Json({ v }: { v: unknown }) {
   );
 }
 
-const when = (d: Date) =>
-  d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const when = (d: Date) => SHORT.format(d);
+// Format créé une fois (PERF-13) : `toLocaleString` le recréait pour chacune des lignes affichées.
+const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const author = (r: ReadableAuditRow) => auditAuthor(r);
 const place = (r: ReadableAuditRow) => r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : null);
 

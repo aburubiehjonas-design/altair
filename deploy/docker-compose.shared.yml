@@ -8,8 +8,7 @@ services:
     profiles: [standalone-proxy]   # jamais démarré en mode partagé
 
   app:
-    ports:
-      - "127.0.0.1:${ALTAIR_PORT:-3100}:3000"   # boucle locale uniquement, invisible depuis Internet
+    # Aucun port publié (PERF-05, v0.641) : le relais « edge » ci-dessous reçoit le trafic de Nginx.
     # 2 copies du serveur (test de charge 18 restaurants, 2026-12-13) : 2 vCPU et 2 Go (1,5 Go avant la panne du 13/12, ADR-283) ; avec la base (1 vCPU, 2 Go),
     # ALTAIR reste dans son plafond de 3 vCPU et 6 Go (deploy/KLENCIO-COHABITATION.md).
     mem_limit: ${ALTAIR_APP_MEM:-2g}
@@ -18,3 +17,24 @@ services:
   db:
     mem_limit: ${ALTAIR_DB_MEM:-2g}
     cpus: ${ALTAIR_DB_CPUS:-1.0}
+
+  # Relais local (audit performance PERF-05, v0.641) : Nginx → 127.0.0.1:${ALTAIR_PORT} → relais → app:3000. Pendant une
+  # mise en ligne, le conteneur de l'application est remplacé ; le relais garde les requêtes et réessaie (30 s au plus)
+  # au lieu de renvoyer une erreur 502. Mesuré en local : 59 erreurs et 10 s d'attente sans relais, 3 avec (réponses déjà
+  # en cours à l'arrêt). Même image Caddy épinglée que le mode autonome ; pas de certificat, pas d'API d'administration.
+  edge:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "127.0.0.1:${ALTAIR_PORT:-3100}:8080"   # boucle locale uniquement, invisible depuis Internet
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
+    read_only: true
+    tmpfs: [/data, /config]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.5
+    # Démarré après l'application (le port 127.0.0.1:${ALTAIR_PORT} est libéré par l'ancienne version à la 1re bascule).
+    depends_on: [app]
+    networks: [internal]
