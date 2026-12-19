@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.633.9",
+    version: "0.634.6",
     date: "2026-12-19",
     title: "Caisse Cashpad reliée à ALTAIR",
     highlights: [
@@ -36,6 +36,31 @@ export const RELEASES = [
       },
       {
         text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
+      },
+    ],
+  },
+  {
+    version: "0.634.0",
+    date: "2026-12-19",
+    title: "Marketing : une page Aujourd'hui",
+    highlights: [
+      {
+        text: "Nouvelle page Aujourd'hui : avis à relire, note Google, vues de la fiche, prochaines publications et alertes, sur un seul écran.",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "L'application MARKETING s'ouvre sur cette page ; barre du bas Aujourd'hui, Avis, Instagram, Fichiers." },
+      { text: "Connexions et réponses aux avis s'ouvrent maintenant dans l'application." },
+      { text: "Boutons plus grands au téléphone sur les avis et le référencement." },
+    ],
+  },
+  {
+    version: "0.633.3",
+    date: "2026-12-19",
+    title: "Groupes du Club : pourquoi une fiche manque",
+    highlights: [
+      {
+        text: "Quand la fiche PDF d'un groupe du Club manque, sa page dit pourquoi : fiche pas encore déposée par le Club, ou refusée, avec l'heure de la dernière lecture.",
+        href: "/groupes",
       },
     ],
   },

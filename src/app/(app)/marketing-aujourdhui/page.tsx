@@ -1,0 +1,170 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Camera, MapPin, MessageSquareText } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { Stars } from "@/components/ui/stars";
+
+export const metadata: Metadata = { title: "Aujourd'hui" };
+
+const big =
+  "flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-border bg-surface p-3 text-center text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2";
+const frDay = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+const NET: Record<string, string> = { instagram: "Instagram", facebook: "Facebook" };
+const missing = <span className="text-sm font-normal text-muted">Donnée manquante</span>;
+
+/**
+ * Marketing › Aujourd'hui (v0.634, audit Marketing lot 1, MKX-07) : la page d'accueil de l'application MARKETING.
+ * D'abord ce qui attend une personne, puis les chiffres du jour et les trois gestes les plus fréquents.
+ */
+export default async function MarketingTodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage();
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const t = await marketingToday(s.ctx, est.id, todayParis());
+  const manageSocial = hasPermission(s.ctx, "marketing.manage");
+  const e = `e=${est.id}`;
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Marketing · ${est.name}`}
+        title="Aujourd'hui"
+        actions={
+          scope.establishments.length > 1 ? (
+            <EstablishmentPicker
+              action="/marketing-aujourdhui"
+              establishments={scope.establishments}
+              selected={est.id}
+            />
+          ) : undefined
+        }
+      />
+
+      {t.alerts.length > 0 && (
+        <div className="mb-4 space-y-2" data-today-alerts>
+          {t.alerts.map((a) => (
+            <Link key={a.text} href={a.href} className="block">
+              <Alert tone={a.tone} title={a.text} />
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <nav aria-label="Gestes rapides" className="mb-4 grid grid-cols-3 gap-2" data-today-actions>
+        {t.social && manageSocial && (
+          <Link href={`/instagram/programmer?${e}`} className={big}>
+            <Camera aria-hidden className="h-6 w-6" />
+            Publier une photo
+          </Link>
+        )}
+        {t.reviews && (
+          <>
+            <Link href="/reputation?f=a_repondre" className={big}>
+              <MessageSquareText aria-hidden className="h-6 w-6" />
+              Avis
+            </Link>
+            <Link href="/reputation/fiche" className={big}>
+              <MapPin aria-hidden className="h-6 w-6" />
+              Ma fiche Google
+            </Link>
+          </>
+        )}
+      </nav>
+
+      {t.reviews && (
+        <>
+          <Card className="mb-4" data-today-review={t.toReviewCount}>
+            <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
+              {t.toReviewCount === 0 ? "Aucun avis à relire" : `${t.toReviewCount} avis à relire`}
+            </CardTitle>
+            {t.toReview.length > 0 && (
+              <ul className="divide-y divide-border">
+                {t.toReview.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/reputation/${r.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
+                      <Stars n={r.rating} />
+                      <span className="font-semibold">{r.author ?? "Client"}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted">{r.text ?? "(sans texte)"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-today-figures>
+            <Card>
+              <p className="text-xs text-muted">Note Google</p>
+              <p className="num text-2xl font-semibold">{t.rating?.average?.replace(".", ",") ?? missing}</p>
+              <p className="text-xs text-muted">
+                {t.rating ? `${t.rating.count} avis lus par ALTAIR` : "Aucun avis Google lu"}
+              </p>
+            </Card>
+            <Card>
+              <p className="text-xs text-muted">Note sur 90 jours</p>
+              <p className="num text-2xl font-semibold">{t.rating90?.average?.replace(".", ",") ?? missing}</p>
+              <p className="text-xs text-muted">
+                {t.rating90 ? `${t.rating90.count} avis` : "Aucun avis sur 90 jours"}
+              </p>
+            </Card>
+            <Card>
+              <p className="text-xs text-muted">Avis cette semaine</p>
+              <p className="num text-2xl font-semibold">{t.newThisWeek}</p>
+              <p className="text-xs text-muted">7 derniers jours</p>
+            </Card>
+            <Card>
+              <p className="text-xs text-muted">Vues de la fiche</p>
+              <p className="num text-2xl font-semibold">
+                {t.views === null ? missing : t.views.toLocaleString("fr-FR")}
+              </p>
+              <p className="text-xs text-muted">
+                28 jours
+                {t.viewsTrend !== null ? ` · ${t.viewsTrend > 0 ? "+" : ""}${t.viewsTrend} % (28 j avant)` : ""}
+              </p>
+            </Card>
+          </div>
+        </>
+      )}
+
+      {t.social && (
+        <Card data-today-posts={t.posts.length}>
+          <CardTitle hint="Instagram et Facebook, 14 prochains jours.">
+            {t.toApprove > 0 ? `Publications · ${t.toApprove} à valider` : "Prochaines publications"}
+          </CardTitle>
+          {t.posts.length === 0 ? (
+            <p className="text-sm text-muted">Rien de prévu.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {t.posts.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/reseaux-sociaux/${p.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
+                    <span className="num w-20 shrink-0 font-semibold">
+                      {frDay(p.day)} {p.time}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{p.caption}</span>
+                    {p.status === "a_valider" ? (
+                      <Badge tone="warning">À valider</Badge>
+                    ) : (
+                      <span className="text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}

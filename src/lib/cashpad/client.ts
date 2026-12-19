@@ -1,5 +1,5 @@
 /**
- * Caisse Cashpad (v0.633.9) : lecture des ventes clôturées d'un établissement, en lecture seule.
+ * Caisse Cashpad (v0.634.6) : lecture des ventes clôturées d'un établissement, en lecture seule.
  *
  * Ce que l'on sait de l'API (aucune documentation publique de Cashpad ; à confirmer au premier appel réel, K-670) :
  * - Les accès se demandent au support Cashpad (support@cashpad.fr) ou au revendeur, établissement par établissement :

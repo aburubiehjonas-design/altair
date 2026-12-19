@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.633.9] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
+## [0.634.6] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
 
 ### Ajouté (demande de Jonas du 19/12 : accès Cashpad de chaque établissement saisis par le client, chiffres reliés à tous les modules)
 - **Ventes › Caisse Cashpad** (`/ventes/caisse`) : accès par établissement (identifiant d'installation, e-mail de l'utilisateur API, clé API chiffrée AES-256-GCM, adresse du serveur facultative limitée aux noms `*.cashpad.net|fr|io` en https). Test réel aussitôt ; « En attente » tant que Cashpad n'a pas répondu (rien n'est simulé).
@@ -13,6 +13,22 @@
 
 ### À vérifier au premier appel réel (K-670)
 - API sans documentation publique : routes et champs relevés dans le connecteur libre tap-cashpad (lu le 19/12/2026, aucun code repris) et les pages d'aide Chift, Skello, Belorder. `INTEGRATION_REGISTRY.md` et `registry.ts` mis à jour.
+## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 et MKX-17)
+- **Marketing › Aujourd'hui** (`/marketing-aujourdhui`, `src/lib/services/marketing/today.ts`) : page d'accueil de l'application MARKETING et du module. Alertes (fiche Google non reliée, réponses publiées avec « @[Prénom] », Instagram / Facebook non reliés ou en erreur), trois gros boutons (Publier une photo, Avis, Ma fiche Google), avis à relire (réponses retenues et avis 1-2 ★ du mois sans réponse), note Google (toutes et 90 jours), avis de la semaine, vues de la fiche sur 28 jours (« Donnée manquante » sans relevé Google), prochaines publications et publications à valider. Chaque partie suit son droit (Avis, Marketing).
+- **Application MARKETING** : s'ouvre sur Aujourd'hui (au lieu de Mes fichiers), barre du bas Aujourd'hui · Avis · Instagram · Fichiers ; Réglages › Connexions et Réponses aux avis s'ouvrent maintenant dans l'application (avant : « Cette page appartient à un autre module »). Aucune nouvelle version des stores nécessaire (page de départ lue par le serveur).
+
+### Changé
+- Cibles tactiles d'au moins 44 px au téléphone (Apple, 44 pt) : filtres en pastilles, boutons Copier, pagination des avis et du référencement, choix du nombre d'avis par page, lignes d'avis du panneau. Mesure locale (390 px, écran tactile) : Avis 0 cible trop petite sur 32 (31 sur 43 avant), Référencement 14 sur 297, toutes des liens dans le texte (112 sur 142 avant), Connexions, Mes fichiers et Aujourd'hui 0.
+- Accès salarié « Marketing » et compte Marketing seul : arrivée sur Aujourd'hui.
+- Aucune migration. Tests : `tests/integration/marketing-aujourdhui.test.ts`, `tests/unit/access-parts.test.ts`, `tests/unit/redirect.test.ts`.
+
+## [0.633.3] — 19/12/2026 — Groupes du Club : motif d'une fiche absente
+
+### Ajouté (retour de Jonas le 19/12 : fiches lues sur FCSOLEIL, pas sur un autre établissement)
+- **Page d'un groupe sans fiche PDF** : elle donne le motif de la dernière lecture du compte du Club de cet établissement : fiche pas encore déposée par le Club (la ligne du Club porte `pdf: false` ; son site affiche alors « Document PDF absent »), fiche refusée (code), fiche illisible ; plus l'heure de la dernière lecture, l'erreur éventuelle, ou le fait que la lecture automatique est arrêtée. Motifs gardés dans la configuration publique de la connexion (`pdfMissing`, remplacés à chaque lecture), jamais l'identifiant.
+- Aucune migration. Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
 
 ## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
 

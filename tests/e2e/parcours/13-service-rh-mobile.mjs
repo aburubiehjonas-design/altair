@@ -472,7 +472,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
         ["haccp", "/haccp", "main"],
         ["planning", "/planning", "main"],
         ["pointeuse", "/pointeuse", "main"],
-        ["marketing", "/mes-fichiers", "main"],
+        ["marketing", "/marketing-aujourdhui", "main"], // v0.634 : la MARKETING s'ouvre sur Aujourd'hui
       ]) {
         const ctx = await browser.newContext({
           viewport: { width: 820, height: 1180 },

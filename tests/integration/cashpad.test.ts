@@ -16,7 +16,7 @@ import { connectorDetail } from "@/lib/services/account/connect";
 import type { Fetcher } from "@/lib/cashpad/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Caisse Cashpad (v0.633.9) : accès par établissement, clôtures lues vers les ventes, journée en direct. Aucun réseau.
+// Caisse Cashpad (v0.634.6) : accès par établissement, clôtures lues vers les ventes, journée en direct. Aucun réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string;
 const calls: string[] = [];

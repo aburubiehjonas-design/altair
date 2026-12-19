@@ -29,7 +29,13 @@ export interface ClubReadResult {
   groups: ClubGroupInput[];
   pdfs: { externalRef: string; name: string; bytes: Uint8Array }[];
   skipped?: { ref: string; reason: string }[];
+  /** Groupes sans fiche après cette lecture, avec le motif (affiché sur la page du groupe). */
+  pdfMissing?: Record<string, string>;
 }
+
+/** Motif quand la ligne du Club indique qu'aucune fiche n'est déposée (son site affiche « Document PDF absent »). */
+export const CLUB_PDF_ABSENT =
+  "Le Club n'a pas encore déposé la fiche PDF de ce groupe (sur son site, cliquer le statut affiche « Document PDF absent »).";
 export interface ClubReader {
   read(creds: ClubCredentials): Promise<ClubReadResult>;
 }
@@ -274,26 +280,27 @@ export function liveClubReader(
         if (!cur || g.state === "annulee") byRef.set(g.externalRef, g);
       }
       const pdfs: ClubReadResult["pdfs"] = [];
-      for (const g of [...byRef.values()]
-        .filter(
-          (x) =>
-            x.state !== "annulee" &&
-            !noPdf.has(x.externalRef) &&
-            (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false),
-        )
-        .slice(0, MAX_PDFS_PER_READ)) {
+      const pdfMissing: Record<string, string> = {};
+      const wanted = [...byRef.values()].filter(
+        (x) => x.state !== "annulee" && (opts.wantPdf?.(x.externalRef, x.sourceUpdatedOn ?? null) ?? false),
+      );
+      for (const g of wanted) if (noPdf.has(g.externalRef)) pdfMissing[g.externalRef] = CLUB_PDF_ABSENT;
+      for (const g of wanted.filter((x) => !noPdf.has(x.externalRef)).slice(0, MAX_PDFS_PER_READ)) {
         const q = new URLSearchParams({ idReservation: g.externalRef, typeDocument: "pdf" });
         const res = await call(`/api/reservation/download?${q}`, {
           method: "GET",
           headers: { ...auth, Accept: "application/pdf, application/octet-stream, application/json, text/plain, */*" },
         });
         if (res.status !== 200) {
-          skipped.push({ ref: g.externalRef, reason: `Fiche PDF refusée par le Club (code ${res.status})` });
+          const reason = `Fiche PDF refusée par le Club (code ${res.status})`;
+          skipped.push({ ref: g.externalRef, reason });
+          pdfMissing[g.externalRef] = reason;
           continue;
         }
         const buf = clubPdfBytes(new Uint8Array(await res.arrayBuffer()));
         if (!buf) {
           skipped.push({ ref: g.externalRef, reason: "Fiche PDF du Club illisible" });
+          pdfMissing[g.externalRef] = "Fiche PDF reçue du Club mais illisible (ce n'est pas un PDF).";
           continue;
         }
         pdfs.push({
@@ -302,7 +309,7 @@ export function liveClubReader(
           bytes: buf,
         });
       }
-      return { groups: [...byRef.values()], pdfs, skipped };
+      return { groups: [...byRef.values()], pdfs, skipped, pdfMissing };
     },
   };
 }
