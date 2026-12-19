@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Anciens avis : aperçu" };
 const SHOWN = 30;
 
 /**
- * Aperçu avant « Répondre à tous les anciens avis » (v0.611.1, audit Marketing MKX-01) : on voit ce qui partira,
+ * Aperçu avant « Répondre à tous les anciens avis » (v0.611.4, audit Marketing MKX-01) : on voit ce qui partira,
  * et ce qui attendra une personne (avis 1-2 ★, sensibles, dans une autre langue, marqueur non remplacé).
  */
 export default async function OldReviewsPreviewPage({

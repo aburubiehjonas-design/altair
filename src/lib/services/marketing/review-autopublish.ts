@@ -80,7 +80,7 @@ const A = schema.reviewAutopublish,
 export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /**
- * Avis 1 et 2 ★ : jamais publiés sans relecture (v0.611.1, audit Marketing MKX-02). ALTAIR prépare la réponse, prévient,
+ * Avis 1 et 2 ★ : jamais publiés sans relecture (v0.611.4, audit Marketing MKX-02). ALTAIR prépare la réponse, prévient,
  * et une personne la valide d'un geste (« J'ai relu : publier »).
  */
 export const NEVER_AUTO_LEVELS: LevelKey[] = ["2", "1"];
@@ -179,7 +179,7 @@ async function draftFor(
     .where(eq(schema.reputationSettings.establishmentId, establishmentId));
   const name = est?.name ?? "notre établissement";
   const level = pol.levels[Number(levelOf(review.rating)) as Level];
-  // v0.611.1 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
+  // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
   const detected = reviewLanguage(review.text);
   const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
@@ -624,7 +624,7 @@ export async function replyToOldReviews(
 export const OLD_PREVIEW_MAX = 300;
 
 /**
- * Aperçu avant « Répondre à tous les anciens avis » (v0.611.1, audit Marketing MKX-01 : le bouton publiait sans aperçu).
+ * Aperçu avant « Répondre à tous les anciens avis » (v0.611.4, audit Marketing MKX-01 : le bouton publiait sans aperçu).
  * Pour chaque avis : la réponse qui partirait, ou la raison pour laquelle elle attendra une personne.
  */
 export async function oldReviewsPreview(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -1085,7 +1085,7 @@ async function publishOne(
     .from(V)
     .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
   if (!review) return null;
-  // Avis 1-2 ★ prévu avant la v0.611.1 : retenu, à relire (jamais publié seul).
+  // Avis 1-2 ★ prévu avant la v0.611.4 : retenu, à relire (jamais publié seul).
   if (levels && neverAuto(review.rating)) {
     await finish("blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
     return "blocked";
@@ -1115,7 +1115,7 @@ async function publishOne(
   // Mots interdits revérifiés avec les réglages du moment.
   const words = (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords;
   const bad = findForbiddenWords(p.text, words);
-  // v0.611.1 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
+  // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
   const markers = leftoverMarkers(p.text);
   if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
     await finish("blocked", {

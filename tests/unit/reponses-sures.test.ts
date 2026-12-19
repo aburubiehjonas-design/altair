@@ -9,7 +9,7 @@ import {
 } from "@/lib/reputation/reply-safety";
 import { ReputationPolicyError, checkTemplate } from "@/lib/reputation/rules";
 
-/** v0.611.1 (audit Marketing MKX-01 à 04) : réponses publiées sans relecture. */
+/** v0.611.4 (audit Marketing MKX-01 à 04) : réponses publiées sans relecture. */
 describe("réponses sûres", () => {
   it("repère les marqueurs restés tels quels", () => {
     expect(leftoverMarkers("Bonjour @[Prénom], merci !")).toEqual(["@[Prénom]"]);

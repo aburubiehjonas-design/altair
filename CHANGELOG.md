@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.611.1] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
+## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
 
 ### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)
 - **« Bonjour @[Prénom] » publié sur Google (MKX-01)** : le contrôle des modèles ne connaissait que les marqueurs entre accolades. Un marqueur resté tel quel (`@[…]`, `[Nom]`, `{{…}}`, `{…}`) est refusé à l'enregistrement du modèle, à la préparation, à la modification et revérifié juste avant l'envoi (`src/lib/reputation/reply-safety.ts`).
@@ -11,6 +11,15 @@
 - **Plaintes sensibles (MKX-04)** : avis 1 à 3 ★ qui parlent de facturation, d'hygiène ou d'intoxication, d'allergie, de malaise, de conflit ou de plainte : jamais de réponse automatique, alerte « Avis à relire ».
 - **« Répondre à tous les anciens avis » sans aperçu** : le bouton ouvre d'abord `/reputation/anciens-avis` (réponses prêtes et à relire, avec la raison), puis « Publier les N réponses prêtes ».
 - Aucune migration. Tests : `tests/unit/reponses-sures.test.ts`, `tests/integration/google-reviews-anciens.test.ts`, `tests/integration/google-reviews.test.ts`.
+
+## [0.611.3] — 19/12/2026 — Codage des lots plus rapide
+
+### Ajouté (demande de Jonas du 19/12 : « améliorer le temps du codage »)
+- **`pnpm prep`** (`scripts/prep-dev.sh`) : une commande idempotente au début d'un lot (PostgreSQL démarré, `max_locks_per_transaction` 1024, rôle et bases de test, `.env.local` de test s'il manque, avec clé de chiffrement aléatoire, dépendances). Refusée si `ALTAIR_ENV=production`. Mesuré : 5 s la première fois, 0,3 s ensuite (au lieu de 5 à 15 min de réglages à la main par fil).
+- **`pnpm test:touche`** : seulement les tests liés aux fichiers modifiés depuis `origin/main` (graphe d'imports de Vitest). Mesuré : un fichier de Marketing modifié → 2 fichiers de tests en 6,6 s au lieu de la suite complète (638 fichiers). Un fichier très partagé (pointage) relance encore ~285 fichiers : la CI reste la référence.
+- **`pnpm renumeroter <provisoire> <attribué>`** (`scripts/renumeroter.mjs`) : change le numéro de version partout (package.json, releases.ts, CHANGELOG, mentions dans ROADMAP/TASKS/KNOWN_ISSUES/DECISIONS/docs/suivi) quand la file attribue un autre numéro.
+- `vitest.config.mts` : `forceRerunTriggers` limité à la config des tests, pour qu'un changement de version dans package.json ne relance pas toute la suite.
+- `CLAUDE.md` : section « Finir un lot vite » (5 étapes). Aucune migration, rien ne change pour les utilisateurs.
 
 ## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
 

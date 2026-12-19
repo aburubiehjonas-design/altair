@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.611.1",
+    version: "0.611.4",
     date: "2026-12-19",
     title: "Réponses aux avis plus sûres",
     highlights: [
@@ -33,6 +33,16 @@ export const RELEASES = [
         href: "/administration/modules/reponses-avis",
       },
       { text: "« Répondre à tous les anciens avis » montre d'abord les réponses avant de les envoyer." },
+    ],
+  },
+  {
+    version: "0.611.3",
+    date: "2026-12-19",
+    title: "Corrections préparées plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration est préparée et vérifiée plus vite avant sa mise en ligne, avec les mêmes contrôles.",
+      },
     ],
   },
   {

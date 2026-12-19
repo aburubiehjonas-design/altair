@@ -292,7 +292,7 @@ export function checkTemplate(t: string, n: number): string {
     throw new ReputationPolicyError(
       `Modèle ${n} ★ : accolade isolée (marqueurs possibles : ${TEMPLATE_PLACEHOLDERS.join(", ")}).`,
     );
-  // v0.611.1 (audit MKX-01/02) : « @[Prénom] », « [Nom] » ne sont pas des marqueurs ALTAIR (publiés tels quels avant),
+  // v0.611.4 (audit MKX-01/02) : « @[Prénom] », « [Nom] » ne sont pas des marqueurs ALTAIR (publiés tels quels avant),
   // et une réponse ne cite jamais une autre note que la sienne.
   const odd = leftoverMarkers(rest);
   if (odd.length)
