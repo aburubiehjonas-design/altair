@@ -188,7 +188,7 @@ export async function publicSignup(
             })
             .returning()
         )[0]!;
-      const card = await cardFor(tx as unknown as DB, org, r.p.establishmentId, customer.id, "inscription");
+      const card = await cardFor(tx, org, r.p.establishmentId, customer.id, "inscription");
       if (card.created)
         await writeAudit(tx, {
           organizationId: org,
@@ -418,7 +418,7 @@ export async function stampCard(
       ctx,
       { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
       today,
-      tx as unknown as DB,
+      tx,
     );
   });
   const card = toPublic(r, state);

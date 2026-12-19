@@ -262,7 +262,7 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
   const kept = t.lines.filter((l) => active.has(l.itemId));
   if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
   return dbx.transaction(async (tx) => {
-    const x = tx as unknown as DB;
+    const x = tx;
     const o = await createOrder(
       ctx,
       {

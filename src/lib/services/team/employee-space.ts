@@ -1040,7 +1040,7 @@ export async function decideAbsenceRequest(
           part: r.r.part,
           note: r.r.comment,
         },
-        tx as unknown as DB,
+        tx,
       );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1285,11 +1285,7 @@ export async function grantEmployeeAccess(
     // Accès ajoutés (un e-mail d'installation chacun, v0.256) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
     const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
-    if (
-      !m &&
-      !created &&
-      (await assertAttachable(tx as unknown as DB, user, ctx.organizationId, (msg) => new SpaceError(msg)))
-    ) {
+    if (!m && !created && (await assertAttachable(tx, user, ctx.organizationId, (msg) => new SpaceError(msg)))) {
       await tx
         .update(schema.users)
         .set({ createdByOrganizationId: ctx.organizationId })
@@ -1328,7 +1324,7 @@ export async function grantEmployeeAccess(
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.accountInvites)
       .where(eq(schema.accountInvites.userId, user.id));
-    const foreign = !created && (await hasMembershipOutside(tx as unknown as DB, user.id, ctx.organizationId));
+    const foreign = !created && (await hasMembershipOutside(tx, user.id, ctx.organizationId));
     const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0 && !foreign);
     let token: string | null = null,
       expiresAt: Date | null = null;
@@ -1355,13 +1351,7 @@ export async function grantEmployeeAccess(
         .update(schema.accountInvites)
         .set({ usedAt: new Date() })
         .where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
-      const appMails = await queueAppInstallMails(
-        tx as unknown as DB,
-        ctx,
-        { email, firstName: e.firstName },
-        newParts,
-        "fixed",
-      );
+      const appMails = await queueAppInstallMails(tx, ctx, { email, firstName: e.firstName }, newParts, "fixed");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -1421,7 +1411,7 @@ export async function grantEmployeeAccess(
     // Sans lien : compte existant (il garde son mot de passe) ou compte partagé jamais activé (« mot de passe oublié »).
     const reason = token ? null : !user.lastLoginAt && foreign ? ("shared_pending" as const) : ("existing" as const);
     const appMails = await queueAppInstallMails(
-      tx as unknown as DB,
+      tx,
       ctx,
       { email, firstName: e.firstName },
       newParts,
@@ -1477,7 +1467,7 @@ export async function setEmployeePassword(
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
     const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
-    const foreign = await hasMembershipOutside(tx as unknown as DB, e.userId!, ctx.organizationId);
+    const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
         "Ce compte a aussi un accès ailleurs : la personne change son mot de passe elle-même (« mot de passe oublié »).",
@@ -1543,7 +1533,7 @@ export async function setEmployeeAccessParts(
     const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
     const appMails = u
       ? await queueAppInstallMails(
-          tx as unknown as DB,
+          tx,
           ctx,
           { email: u.email, firstName: e.firstName },
           addedParts(before, parts),

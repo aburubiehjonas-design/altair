@@ -162,7 +162,7 @@ export async function recordTrace(
         recordedBy: ctx.userId,
       })
       .returning({ id: schema.traceLabels.id, takenAt: schema.traceLabels.takenAt });
-    await insertPhotos(tx as unknown as DB, ctx, row!.id, data.establishmentId, photos);
+    await insertPhotos(tx, ctx, row!.id, data.establishmentId, photos);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -211,7 +211,7 @@ export async function addTracePhotos(ctx: AccessContext, traceId: string, photos
       .where(and(eq(P.traceLabelId, t.id), isNull(P.removedAt)))) as [{ n: number }];
     if (n + checked.length > MAX_TRACE_PHOTOS)
       throw new HaccpError(`${MAX_TRACE_PHOTOS} photos au maximum par étiquette (déjà ${n}).`);
-    const rows = await insertPhotos(tx as unknown as DB, ctx, t.id, t.establishmentId, checked);
+    const rows = await insertPhotos(tx, ctx, t.id, t.establishmentId, checked);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

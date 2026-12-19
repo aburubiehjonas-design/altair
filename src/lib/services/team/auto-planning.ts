@@ -242,7 +242,7 @@ export async function applyAutoPlanning(
   // du verrou, donc un second clic simultané voit les shifts du premier et ne crée ni doublon ni chevauchement.
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`auto-planning:${establishmentId}`}))`);
-    const p = await autoPlanningProposal(ctx, establishmentId, anyDate, tx as unknown as DB);
+    const p = await autoPlanningProposal(ctx, establishmentId, anyDate, tx);
     const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
     if (!chosen.length)
       throw new AutoPlanningError(
@@ -252,7 +252,7 @@ export async function applyAutoPlanning(
       );
     const days = chosen.map((s) => s.date).sort();
     await assertPeriodOpen(
-      tx as unknown as DB,
+      tx,
       ctx.organizationId,
       establishmentId,
       { from: days[0]!, to: days[days.length - 1]! },

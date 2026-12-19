@@ -290,7 +290,7 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
   if (data.countDate > today) throw new InventoryImportError("La date de l'inventaire ne peut pas être dans le futur.");
   const known = new Map((await activeItems(ctx, dbx)).map((i) => [normalizeLabel(i.name) + "|" + i.unit, i.id]));
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     let created = 0;
     const totals = new Map<string, D>();
     for (const l of data.lines) {

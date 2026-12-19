@@ -144,7 +144,7 @@ export async function saveTask(
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadTask(ctx, id, tx as unknown as DB);
+      const before = await loadTask(ctx, id, tx);
       if (before.establishmentId !== d.establishmentId) throw new TaskError("Une tâche ne change pas d'établissement.");
       const [row] = await tx
         .update(schema.taskDefinitions)

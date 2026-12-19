@@ -381,7 +381,7 @@ export async function chooseLeadMenu(
         ? `Menu retenu : ${m.name} (${perPersonTtc(m.lines).round().toFixed().replace(".", ",")} € TTC par personne).`
         : "Menu retenu retiré.",
     });
-    await writeAudit(t as unknown as DB, {
+    await writeAudit(t, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "lead.set_menu",

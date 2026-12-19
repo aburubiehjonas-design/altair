@@ -851,7 +851,7 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
     return await dbx.transaction(async (tx) => {
       // Places restantes relues sous verrou : deux demandes simultanées ne peuvent pas dépasser la capacité.
       await lockServiceDay(tx, d.establishmentId, d.day);
-      const slot = await checkSlot(ctx, d, null, tx as unknown as DB);
+      const slot = await checkSlot(ctx, d, null, tx);
       const customerId = await upsertCustomer(
         tx,
         ctx.organizationId,
@@ -1012,7 +1012,7 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
   try {
     return await dbx.transaction(async (tx) => {
       await lockServiceDay(tx, d.establishmentId, d.day);
-      const slot = await checkSlot(ctx, d, id, tx as unknown as DB);
+      const slot = await checkSlot(ctx, d, id, tx);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const customerId =
         before.customerId ??

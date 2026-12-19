@@ -458,7 +458,7 @@ export async function submitCart(
   }
   const today = todayParis(now);
   const created = await dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const out: { id: string; supplierId: string; expectedDate: string }[] = [];
     for (const [sid, lines] of groups) {
       const s = sups.get(sid);

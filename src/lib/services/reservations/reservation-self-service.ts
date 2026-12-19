@@ -117,8 +117,8 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
       after: { status: "annulee", reason: SELF_CANCEL_REASON, by: "client" },
     });
     const frDay = r.day.split("-").reverse().join("/");
-    const users = await membersWith(tx as unknown as DB, r.organizationId, "reservations.manage", r.establishmentId);
-    await notify(tx as unknown as DB, r.organizationId, users, {
+    const users = await membersWith(tx, r.organizationId, "reservations.manage", r.establishmentId);
+    await notify(tx, r.organizationId, users, {
       kind: "reservation_annulee_client",
       title: `Réservation annulée par le client : ${r.name}, ${r.covers} pers.`,
       body: `${frDay} à ${r.time.replace(":", " h ")} · ${e.name}. Les tables sont libérées.`,

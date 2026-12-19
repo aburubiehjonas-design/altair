@@ -1269,7 +1269,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
   const kept = srcLines.filter((r) => !r.item.archivedAt);
   if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const created = await createOrder(
       ctx,
       {

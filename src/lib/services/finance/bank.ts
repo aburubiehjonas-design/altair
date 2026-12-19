@@ -91,7 +91,7 @@ export async function saveAccount(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadAccount(ctx, id, tx as unknown as DB);
+      const before = await loadAccount(ctx, id, tx);
       if (before.establishmentId !== d.establishmentId) throw new BankError("Un compte ne change pas d'établissement.");
       const [row] = await tx.update(schema.bankAccounts).set(d).where(eq(schema.bankAccounts.id, id)).returning();
       await writeAudit(tx, {
@@ -560,7 +560,7 @@ export async function deleteImport(ctx: AccessContext, importId: string, dbx: DB
   if (!imp) throw new BankError("Relevé introuvable.");
   await loadAccount(ctx, imp.accountId, dbx);
   return dbx.transaction(async (tx) => {
-    const r = await dropTransactions(tx as unknown as DB, ctx, eq(schema.bankTransactions.importId, importId));
+    const r = await dropTransactions(tx, ctx, eq(schema.bankTransactions.importId, importId));
     await tx.delete(schema.bankImports).where(eq(schema.bankImports.id, importId));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -585,7 +585,7 @@ export async function deleteAccount(ctx: AccessContext, id: string, dbx: DB = de
   assertPermission(ctx, "bank.manage");
   const a = await loadAccount(ctx, id, dbx);
   return dbx.transaction(async (tx) => {
-    const r = await dropTransactions(tx as unknown as DB, ctx, eq(schema.bankTransactions.accountId, id));
+    const r = await dropTransactions(tx, ctx, eq(schema.bankTransactions.accountId, id));
     const imports = await tx
       .delete(schema.bankImports)
       .where(and(eq(schema.bankImports.accountId, id), eq(schema.bankImports.organizationId, ctx.organizationId)))

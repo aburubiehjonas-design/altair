@@ -140,7 +140,7 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
   };
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadEquipment(ctx, id, tx as unknown as DB);
+      const before = await loadEquipment(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
       const [row] = await tx.update(schema.equipment).set(values).where(eq(schema.equipment.id, id)).returning();
@@ -873,7 +873,7 @@ export async function createReceptionControl(
       data.decision === "refuse" || !lines.length
         ? lines.map(() => null)
         : await linkReceptionLots(
-            tx as unknown as DB,
+            tx,
             ctx,
             data.establishmentId,
             data.purchaseOrderId,

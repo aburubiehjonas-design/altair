@@ -456,7 +456,7 @@ export async function deleteEstablishment(
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );
-    await assertRecentExport(ctx.organizationId, tx as unknown as DB); // REG-013 : archive téléchargée avant tout effacement
+    await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     const { counts, blockers } = await purgeScope(

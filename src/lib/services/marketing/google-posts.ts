@@ -466,7 +466,7 @@ export async function setGooglePostAutopublish(
         throw new GooglePostError(
           `Pour activer la publication automatique, tapez exactement « ${AUTOPUBLISH_CONFIRMATION} ».`,
         );
-      if (await orgIsDemo(ctx.organizationId, tx as unknown as DB))
+      if (await orgIsDemo(ctx.organizationId, tx))
         throw new GooglePostError("Organisation de démonstration : aucune publication sur Google.");
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).");

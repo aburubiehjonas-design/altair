@@ -380,7 +380,7 @@ export async function redeemReward(
     })
     .parse(input);
   return dbx.transaction(async (t) => {
-    const tx = t as unknown as DB;
+    const tx = t;
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
@@ -423,7 +423,7 @@ export async function adjustLoyalty(ctx: AccessContext, input: AdjustmentInput, 
   assertPermission(ctx, "customers.manage");
   const v = adjustmentSchema.parse(input);
   return dbx.transaction(async (t) => {
-    const tx = t as unknown as DB;
+    const tx = t;
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {

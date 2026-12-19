@@ -264,7 +264,7 @@ export async function saveVisual(ctx: AccessContext, input: VisualInput, dbx: DB
       await markMediaUsedUnchecked(tx, ctx, m.id);
     }
     if (input.id) {
-      const before = await getVisual(ctx, input.id, tx as unknown as DB);
+      const before = await getVisual(ctx, input.id, tx);
       if (before.template !== template)
         throw new StudioError("Le modèle d'un visuel ne change pas : créez-en un nouveau.");
       if (before.establishmentId !== input.establishmentId)
@@ -291,7 +291,7 @@ export async function saveVisual(ctx: AccessContext, input: VisualInput, dbx: DB
       });
       return before.id;
     }
-    await requireEstablishment(ctx, input.establishmentId, tx as unknown as DB);
+    await requireEstablishment(ctx, input.establishmentId, tx);
     const [r] = await tx
       .insert(V)
       .values({

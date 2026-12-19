@@ -581,7 +581,7 @@ export async function addCreditPhoto(ctx: AccessContext, requestId: string, byte
   if (!mime || !mime.startsWith("image/"))
     throw new CreditRequestError("La photo doit être une image JPEG, PNG ou WebP.");
   return dbx.transaction(async (tx) => {
-    const r = await mustLoad(ctx, requestId, tx as unknown as DB, ["open", "sent"]);
+    const r = await mustLoad(ctx, requestId, tx, ["open", "sent"]);
     await tx.execute(sql`SELECT id FROM credit_requests WHERE id = ${r.id} FOR UPDATE`);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })
@@ -626,7 +626,7 @@ export async function removeCreditPhoto(ctx: AccessContext, photoId: string, dbx
         ),
       );
     if (!p) throw new CreditRequestError("Photo introuvable.");
-    const r = await mustLoad(ctx, p.requestId, tx as unknown as DB, ["open", "sent"]);
+    const r = await mustLoad(ctx, p.requestId, tx, ["open", "sent"]);
     await tx.delete(schema.creditRequestPhotos).where(eq(schema.creditRequestPhotos.id, p.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

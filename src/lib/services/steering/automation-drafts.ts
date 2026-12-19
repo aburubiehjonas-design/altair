@@ -990,7 +990,7 @@ export async function validateDraft(
   const o = validateOverridesSchema.parse(overrides);
   const today = opts.today ?? parisToday();
   return dbx.transaction(async (rawTx) => {
-    const tx = rawTx as unknown as DB;
+    const tx = rawTx;
     const d = await lockPending(tx, ctx, id);
     let entityType: string,
       entityId: string,
@@ -1167,7 +1167,7 @@ export async function discardDraft(ctx: AccessContext, id: string, reason: strin
   const why = reason.trim();
   if (why.length < 3) throw new AutomationError("Indiquez en quelques mots pourquoi vous écartez ce brouillon.");
   return dbx.transaction(async (rawTx) => {
-    const tx = rawTx as unknown as DB;
+    const tx = rawTx;
     const d = await lockPending(tx, ctx, id);
     const [after] = await tx
       .update(T)

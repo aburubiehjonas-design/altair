@@ -282,7 +282,7 @@ export async function prepareOrderFromPlan(
   if (!lines.length) throw new OrderError("Rien à commander chez ce fournisseur d'après le stock et la prévision.");
   const expectedDate = p.plan.delivery ?? dayAdd(todayParis(now), Math.max(1, p.supplier.leadTimeDays ?? 1));
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const o = await createOrder(
       ctx,
       {

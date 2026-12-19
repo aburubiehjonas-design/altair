@@ -324,7 +324,7 @@ export async function distributePayslipBatch(
           bytes: f.bytes,
           visibleToEmployee: true,
         },
-        tx as unknown as DB,
+        tx,
       );
       created.push(r.id);
       if (e.userId)

@@ -411,7 +411,7 @@ export async function sendDpae(
     const [lock] = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${`dpae:${c.id}`})) AS ok`))
       .rows as { ok: boolean }[];
     if (!lock?.ok) throw new DpaeError("Une DPAE est en cours d'envoi pour ce contrat : patientez quelques secondes.");
-    const last = await lastSendOf(tx as unknown as DB, ctx.organizationId, c.id);
+    const last = await lastSendOf(tx, ctx.organizationId, c.id);
     if (last && !last.test && last.result === "en_attente")
       throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
     let r;

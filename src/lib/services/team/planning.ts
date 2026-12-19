@@ -2046,11 +2046,11 @@ export async function createSplitShift(
   if (toMinutes(resume.startTime) <= span({ startTime: String(first.startTime), endTime: String(first.endTime) }).end)
     throw new PlanningError("La reprise doit être après la fin du premier service.");
   return dbx.transaction(async (tx) => {
-    const a = await createShift(ctx, first, tx as unknown as DB);
+    const a = await createShift(ctx, first, tx);
     const b = await createShift(
       ctx,
       { ...first, startTime: resume.startTime, endTime: resume.endTime, breakMinutes: 0, meals: "0" },
-      tx as unknown as DB,
+      tx,
     );
     return [a, b] as const;
   });

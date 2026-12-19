@@ -431,7 +431,7 @@ export async function connectPartner(
   if (reason) throw new PartnerBookingError(reason);
   const cfg = { connectedBy: ctx.userId, mode: partnersMock() ? "demo" : "api" };
   await dbx.transaction(async (tx) => {
-    const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId, partner);
+    const c = await connectionOf(tx, ctx.organizationId, establishmentId, partner);
     if (c)
       await tx
         .update(IC)

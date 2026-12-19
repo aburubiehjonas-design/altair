@@ -658,7 +658,7 @@ export async function quickSetupEstablishment(
           slotMinutes: 30,
           durationMinutes: 90,
         },
-        tx as unknown as DB,
+        tx,
       );
       created.push("Midi");
     }
@@ -675,7 +675,7 @@ export async function quickSetupEstablishment(
           slotMinutes: 30,
           durationMinutes: 120,
         },
-        tx as unknown as DB,
+        tx,
       );
       created.push("Soir");
     }

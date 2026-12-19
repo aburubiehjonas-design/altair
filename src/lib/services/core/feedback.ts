@@ -609,7 +609,7 @@ export async function deleteFeedback(ctx: AccessContext, id: string, dbx: DB = d
   assertPermission(ctx, "feedback.use");
   if (!isUuid(id)) throw new FeedbackError("Idée introuvable.");
   return dbx.transaction(async (tx) => {
-    const admin = canManage(ctx) || (await isPlatformAdminInTestOrg(ctx, tx as unknown as DB));
+    const admin = canManage(ctx) || (await isPlatformAdminInTestOrg(ctx, tx));
     // La direction (et le super-administrateur dans une organisation de test) voit toute l'organisation ; les autres selon les règles de visibilité.
     const [it] = await tx
       .select()

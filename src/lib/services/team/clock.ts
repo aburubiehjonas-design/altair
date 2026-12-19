@@ -124,7 +124,7 @@ async function record(
     // Course au pointage (TEC-006) : verrou par salarié, puis relecture du dernier pointage DANS la transaction.
     // Deux appuis simultanés (borne + téléphone, réseau lent) passent l'un après l'autre : le second voit le premier.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
-    const mine = await dayEvents(ctx, establishmentId, [day], tx as unknown as DB, e.id);
+    const mine = await dayEvents(ctx, establishmentId, [day], tx, e.id);
     const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
     if (!allowedNext(last).includes(kind))
       throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
@@ -446,7 +446,7 @@ export async function setPhotoMode(
     );
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
-    const before = await readPhotoMode(ctx.organizationId, establishmentId, tx as unknown as DB);
+    const before = await readPhotoMode(ctx.organizationId, establishmentId, tx);
     await tx
       .insert(t)
       .values({

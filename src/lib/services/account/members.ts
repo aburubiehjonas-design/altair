@@ -347,7 +347,7 @@ export async function inviteMember(
       if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
       if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
       // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
-      if (await assertAttachable(tx as unknown as DB, u, ctx.organizationId, (msg) => new MemberError(msg))) {
+      if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
         await tx
           .update(schema.users)
           .set({ createdByOrganizationId: ctx.organizationId })
@@ -382,7 +382,7 @@ export async function inviteMember(
         .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
     const invite: InviteResult =
       created || !user.lastLoginAt
-        ? { ...(await newInvite(tx as unknown as DB, ctx, user)), reason: null }
+        ? { ...(await newInvite(tx, ctx, user)), reason: null }
         : { token: null, expiresAt: null, emailed: false, reason: "existing" };
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -517,7 +517,7 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
     );
   if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   return dbx.transaction(async (tx) => {
-    const r = await newInvite(tx as unknown as DB, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
+    const r = await newInvite(tx, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -545,15 +545,8 @@ export async function memberResetLink(ctx: AccessContext, membershipId: string, 
       "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
     );
   return dbx.transaction(async (tx) => {
-    if (await hasMembershipOutside(tx as unknown as DB, m.m.userId, ctx.organizationId))
-      throw new MemberError(FOREIGN_ACCOUNT);
-    const r = await createResetToken(
-      tx as unknown as DB,
-      ctx.organizationId,
-      m.m.userId,
-      ctx.userId,
-      RESET_ADMIN_HOURS * 3_600_000,
-    );
+    if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
+    const r = await createResetToken(tx, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

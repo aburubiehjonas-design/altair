@@ -478,7 +478,7 @@ async function setGroupEstablishmentsUnscoped(
     : [];
   if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const before = (
       await tx
         .select({ id: schema.establishmentGroupEstablishments.establishmentId })
@@ -536,7 +536,7 @@ async function addGroupManagerUnscoped(
     .limit(1);
   if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     let [u] = await tx
       .select()
       .from(schema.users)
@@ -635,7 +635,7 @@ async function removeGroupManagerUnscoped(
       )
       .returning();
     if (!del.length) throw new PlatformActionError("Gérant introuvable.");
-    await syncManager(tx as unknown as DB, adminUserId, userId, meta);
+    await syncManager(tx, adminUserId, userId, meta);
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -658,7 +658,7 @@ async function deleteGroupUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   const g = await loadGroup(dbx, groupId);
   await dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
     for (const u of users) await syncManager(t, adminUserId, u, meta);

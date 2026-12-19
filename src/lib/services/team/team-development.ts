@@ -366,7 +366,7 @@ export async function hireCandidate(
         email: c.email,
         phone: c.phone,
       },
-      tx as unknown as DB,
+      tx,
     );
     await tx
       .update(schema.candidates)

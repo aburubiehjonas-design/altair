@@ -534,7 +534,7 @@ export async function addContract(
   if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
   return dbx
     .transaction(async (tx) => {
-      const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB) : null;
+      const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
       if (amended) {
         const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
         await tx
@@ -569,7 +569,7 @@ export async function addContract(
       }
       let retroImpact: RetroImpact | null = null;
       if (retro && before) {
-        const after = await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB);
+        const after = await payrollTotals(ctx, emp.establishmentId, retro, tx);
         const delta = (a: string | null, b: string | null) =>
           a !== null && b !== null ? new D(b).minus(new D(a)).toFixed(2) : null;
         const days =
@@ -705,7 +705,7 @@ export async function correctContract(
           .update(C)
           .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
           .where(eq(C.id, prev.id));
-      await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+      await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -768,7 +768,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
         .update(C)
         .set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() })
         .where(eq(C.id, prev.id));
-    await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+    await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await tx.delete(C).where(eq(C.id, c.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

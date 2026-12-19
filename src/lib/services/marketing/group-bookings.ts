@@ -529,7 +529,7 @@ export async function connectClub(
   const secretEnc = seal(JSON.stringify({ login, password }));
   const cfg = { connectedBy: ctx.userId };
   await dbx.transaction(async (tx) => {
-    const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId);
+    const c = await connectionOf(tx, ctx.organizationId, establishmentId);
     if (c)
       await tx
         .update(IC)

@@ -223,7 +223,7 @@ export async function requestPasswordReset(
     if (!box) return { ok: true, sent: false };
     const sent = await dbx.transaction(async (tx) => {
       const { token, expiresAt } = await createResetToken(
-        tx as unknown as DB,
+        tx,
         organizationId,
         user.id,
         user.id,

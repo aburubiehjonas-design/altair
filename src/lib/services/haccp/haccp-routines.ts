@@ -870,7 +870,7 @@ export async function saveChecklistTemplate(
   const extra = { moment: data.moment, team: data.team, photoItems };
   return dbx.transaction(async (tx) => {
     if (id) {
-      const before = await loadTemplate(ctx, id, tx as unknown as DB);
+      const before = await loadTemplate(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Une liste de contrôle reste dans son établissement.");
       const [row] = await tx

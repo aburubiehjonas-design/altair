@@ -149,7 +149,7 @@ export async function saveFeeRule(ctx: AccessContext, id: string | null, input: 
         .from(F)
         .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
       if (!before) throw new FeeRuleError("Règle introuvable.");
-      await requireEstablishment(ctx, before.establishmentId, tx as unknown as DB);
+      await requireEstablishment(ctx, before.establishmentId, tx);
       await tx
         .update(F)
         .set({ ...v, updatedAt: new Date() })

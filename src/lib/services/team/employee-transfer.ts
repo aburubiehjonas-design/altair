@@ -193,7 +193,7 @@ async function transferEmployeeUnscoped(
   const tctx = (await loadAccessContext(ctx.userId!, target.organizationId, dbx))!;
   const sensitive = hasPermission(ctx, "team.sensitive") && hasPermission(tctx, "team.sensitive");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + target.organizationId}))`);
     const [m] = await tx
       .select({ n: max(schema.employees.registryNumber) })
