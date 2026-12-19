@@ -16,6 +16,7 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { cn } from "@/components/ui/cn";
 import { DISPUTE_REASONS, type DisputeReason } from "@/lib/services/finance/pennylane-write";
 import { loadScope } from "../../scope-data";
+import { ConfirmForm } from "@/components/finance/confirm-form";
 import { disputeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Factures" };
@@ -115,7 +116,6 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
     <>
       <input type="hidden" name="id" value={r.id} />
       <input type="hidden" name="back" value={back} />
-      <input type="hidden" name="confirm" value="1" />
     </>
   );
   if (r.eInvoiceStatus === "disputed" || r.eInvoiceStatus === "refused")
@@ -125,13 +125,17 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
           {r.eInvoiceStatus === "refused" ? "Refusée dans Pennylane" : "Contestée dans Pennylane"}
         </span>
         {r.eInvoiceStatus === "disputed" && (
-          <form action={disputeAction} data-undispute>
+          <ConfirmForm
+            action={disputeAction}
+            message="La contestation sera retirée dans Pennylane : la facture redevient normale."
+            confirmLabel="Retirer"
+          >
             {hidden}
             <input type="hidden" name="action" value="approve" />
             <button type="submit" className="text-xs font-semibold text-accent hover:underline">
               Retirer la contestation
             </button>
-          </form>
+          </ConfirmForm>
         )}
       </div>
     );
@@ -152,6 +156,8 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
         className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-2 p-2 sm:justify-end"
       >
         {hidden}
+        {/* Le panneau ouvert est la confirmation : il dit que le fournisseur sera prévenu. */}
+        <input type="hidden" name="confirm" value="1" />
         {duplicate ? (
           <input type="hidden" name="action" value="refuse_duplicate" />
         ) : (

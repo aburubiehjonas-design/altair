@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.600.0",
+    date: "2026-12-18",
+    title: "Finance : écrire dans Pennylane sans risque",
+    highlights: [
+      {
+        text: "Chaque geste qui change Pennylane (payée, rapprocher, valider…) demande une confirmation qui dit ce qui change.",
+        href: "/finance/factures",
+      },
+      { text: "Une facture ventilée par votre comptable n'est plus écrasée par « Ranger » sans votre accord." },
+      { text: "Un double clic ne crée plus deux factures dans Pennylane." },
+    ],
+  },
+  {
     version: "0.599.0",
     date: "2026-12-18",
     title: "Finance : des chiffres vrais",

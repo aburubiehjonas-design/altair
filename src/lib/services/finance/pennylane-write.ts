@@ -7,7 +7,7 @@
  * filtrée, journal d'audit. La fiche locale est mise à jour ; la synchronisation suivante relit l'état réel.
  */
 import { createHash } from "node:crypto";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -214,7 +214,8 @@ export async function updateInvoiceInPennylane(
   const R = schema.pennylaneRecords;
   await dbx
     .update(R)
-    .set({ number, date: edit.date, dueDate: edit.deadline ?? r.dueDate, label: label ?? r.label })
+    // FI-14 (v0.600) : un libellé vidé l'est des deux côtés (Pennylane reçoit null, ALTAIR aussi).
+    .set({ number, date: edit.date, dueDate: edit.deadline ?? r.dueDate, label })
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
@@ -494,6 +495,34 @@ export function creationKey(kind: string, establishmentId: string, body: unknown
   return h.digest("hex").slice(0, 32);
 }
 
+const FILE_UPLOADED = "pennylane.file.uploaded";
+const FILE_USED = "pennylane.file.used";
+
+/**
+ * Fichier déjà déposé chez Pennylane dans les 24 h pour ce contenu et resté sans facture (import refusé, FI-18) : son
+ * numéro, pour le réutiliser. Un fichier déjà porté par une facture n'est jamais repris.
+ */
+async function uploadedFile(ctx: AccessContext, fileHash: string, dbx: DB): Promise<number | null> {
+  const A = schema.auditLog;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.action, FILE_UPLOADED),
+        sql`${A.after}->>'fileHash' = ${fileHash}`,
+        gte(A.createdAt, new Date(Date.now() - ATTEMPT_WINDOW_MS)),
+        sql`not exists (select 1 from ${A} u where u.organization_id = ${ctx.organizationId}
+          and u.action = ${FILE_USED} and u.after->>'fileId' = ${A.after}->>'fileId')`,
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const id = (row?.after as { fileId?: unknown } | null)?.fileId;
+  return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 /**
  * Pennylane n'offre pas de clé d'idempotence : une tentative est notée dans le journal AVANT l'appel. Si l'appel aboutit
  * chez Pennylane mais qu'ALTAIR n'enregistre pas le résultat (coupure, erreur), la même création est refusée pendant 24 h
@@ -509,37 +538,42 @@ async function guardedCreate<T>(
   remote: () => Promise<T>,
   now: Date = new Date(),
 ): Promise<T> {
-  const A = schema.auditLog;
-  const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
-  const rows = await dbx
-    .select({ action: A.action, at: A.createdAt })
-    .from(A)
-    .where(
-      and(
-        eq(A.organizationId, ctx.organizationId),
-        sql`${A.action} in (${ATTEMPT}, ${ATTEMPT_DONE}, ${ATTEMPT_FAILED})`,
-        sql`${A.after}->>'key' = ${key}`,
-        gte(A.createdAt, since),
-      ),
-    );
-  const started = rows.filter((r) => r.action === ATTEMPT).length;
-  const ended = rows.filter((r) => r.action !== ATTEMPT).length;
-  if (rows.some((r) => r.action === ATTEMPT_DONE))
-    throw new PennylaneError("Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.", 409);
-  if (started > ended)
-    throw new PennylaneError(
-      "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (synchronisation en attente). Vérifiez dans Pennylane ou attendez la prochaine synchronisation avant de recommencer.",
-      409,
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: ATTEMPT,
-    entityType: "pennylane_record",
-    entityId: null,
-    establishmentId,
-    before: null,
-    after: { key, kind },
+  // Audit Finance FI-08 (v0.600) : deux clics simultanés ne lisent plus tous deux « aucune tentative » : le contrôle et
+  // l'inscription de la tentative se font sous un verrou propre à la clé, le second attend puis voit la tentative.
+  await dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`pennylane-create:${key}`}))`);
+    const A = schema.auditLog;
+    const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
+    const rows = await tx
+      .select({ action: A.action, at: A.createdAt })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          sql`${A.action} in (${ATTEMPT}, ${ATTEMPT_DONE}, ${ATTEMPT_FAILED})`,
+          sql`${A.after}->>'key' = ${key}`,
+          gte(A.createdAt, since),
+        ),
+      );
+    const started = rows.filter((r) => r.action === ATTEMPT).length;
+    const ended = rows.filter((r) => r.action !== ATTEMPT).length;
+    if (rows.some((r) => r.action === ATTEMPT_DONE))
+      throw new PennylaneError("Cette facture vient déjà d'être créée chez Pennylane : rien n'a été renvoyé.", 409);
+    if (started > ended)
+      throw new PennylaneError(
+        "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (synchronisation en attente). Vérifiez dans Pennylane ou attendez la prochaine synchronisation avant de recommencer.",
+        409,
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: ATTEMPT,
+      entityType: "pennylane_record",
+      entityId: null,
+      establishmentId,
+      before: null,
+      after: { key, kind },
+    });
   });
   try {
     return await remote();
@@ -579,16 +613,26 @@ async function write(
   }
 }
 
-/** Ranger la facture dans une catégorie Pennylane (PUT …/categories, poids 1 : toute la facture). */
+/**
+ * Ranger la facture dans une catégorie Pennylane (PUT …/categories, poids 1 : toute la facture). Audit Finance FI-07
+ * (v0.600) : une facture que le comptable a ventilée sur plusieurs catégories n'est remise sur une seule qu'avec
+ * `replaceSplit` (confirmation de la personne), sinon refus clair.
+ */
 export async function categorizeInPennylane(
   ctx: AccessContext,
   recordId: string,
   category: { id: string; label: string; groupId: string | null },
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
+  opts: { replaceSplit?: boolean } = {},
 ) {
   if (!/^\d+$/.test(category.id)) throw new PennylaneError("Catégorie inconnue.", 422);
   const { r, token, connId } = await target(ctx, recordId, dbx);
+  if (Array.isArray(r.categories) && r.categories.length > 1 && !opts.replaceSplit)
+    throw new PennylaneError(
+      "Facture ventilée sur plusieurs catégories par le comptable : confirmez pour la remettre sur une seule.",
+      422,
+    );
   await write(
     connId,
     token,
@@ -665,7 +709,10 @@ export async function unmatchTransactionInPennylane(
   await dbx
     .update(R)
     .set({
-      raw: sql`jsonb_set(${R.raw}, '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${transactionExternalId}::text)`,
+      // FI-15 (v0.600) : sans paiement rapproché restant, la facture n'est plus marquée rapprochée.
+      raw: sql`(select case when jsonb_array_length(m) = 0 then jsonb_set(x, '{reconciled}', 'false'::jsonb) else x end
+        from (select jsonb_set(${R.raw}, '{altair_matched_transactions}', m) as x, m
+          from (select coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${transactionExternalId}::text as m) a) b)`,
     })
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, r.id)));
   await writeAudit(dbx, {
@@ -801,14 +848,29 @@ export async function importInvoiceToPennylane(
     inv.file.bytes,
   );
   const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async () => {
-    const fileId = await (async () => {
-      try {
-        return await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);
-      } catch (e) {
-        if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
-        throw e;
-      }
-    })();
+    // FI-18 (v0.600) : un fichier déjà déposé chez Pennylane (import refusé puis corrigé) est réutilisé, pas redéposé.
+    const fileHash = createHash("sha256").update(establishmentId).update("\0").update(inv.file.bytes).digest("hex");
+    const fileId =
+      (await uploadedFile(ctx, fileHash, dbx)) ??
+      (await (async () => {
+        try {
+          const uploaded = await pennylaneUpload(token, inv.file.bytes, inv.file.name, fetcher, inv.file.type);
+          await writeAudit(dbx, {
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+            action: FILE_UPLOADED,
+            entityType: "pennylane_record",
+            entityId: null,
+            establishmentId,
+            before: null,
+            after: { fileHash, fileId: uploaded },
+          });
+          return uploaded;
+        } catch (e) {
+          if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
+          throw e;
+        }
+      })());
     const body: Record<string, unknown> = {
       file_attachment_id: fileId,
       supplier_id: Number(inv.supplierId),
@@ -824,9 +886,21 @@ export async function importInvoiceToPennylane(
       })),
     };
     if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
+    // FI-08 : la clé de création suit la facture dans Pennylane (repérable si un envoi coupé l'a quand même créée).
+    body.external_reference = `altair-${key}`;
     const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
     const id = String(j?.id ?? "");
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: FILE_USED,
+      entityType: "pennylane_record",
+      entityId: null,
+      establishmentId,
+      before: null,
+      after: { fileId, pennylaneId: id },
+    });
     return { j, id };
   });
   const R = schema.pennylaneRecords;
@@ -1177,6 +1251,11 @@ export async function createCustomerInvoiceInPennylane(
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
     return { j, id };
   });
+  // FI-16 (v0.600) : Pennylane peut arrondir la TVA sur le total : ses montants rendus font foi dès la création.
+  const amt = (v: unknown, fallback: Money) =>
+    typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Money.of(v) : fallback;
+  const ttc = amt(j?.currency_amount, t.ttc);
+  const tax = amt(j?.currency_tax, t.tax);
   const R = schema.pennylaneRecords;
   const row = await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -1191,11 +1270,11 @@ export async function createCustomerInvoiceInPennylane(
         thirdParty: inv.customerName.slice(0, 150),
         date: inv.date,
         dueDate: inv.deadline,
-        amount: t.ttc.toFixed(),
-        remaining: inv.draft ? null : t.ttc.toFixed(),
+        amount: ttc.toFixed(),
+        remaining: inv.draft ? null : ttc.toFixed(),
         paymentStatus: inv.draft ? "unknown" : "unpaid",
         currency: "EUR",
-        tax: t.tax.toFixed(),
+        tax: tax.toFixed(),
         raw: { ...(j ?? {}), draft: inv.draft, customer: { id: Number(inv.customerId) }, altair_created: true },
       })
       .onConflictDoNothing()
@@ -1208,7 +1287,7 @@ export async function createCustomerInvoiceInPennylane(
       entityId: row?.id ?? null,
       establishmentId,
       before: null,
-      after: { customer: inv.customerName, ttc: t.ttc.toFixed(), draft: inv.draft, pennylaneId: id },
+      after: { customer: inv.customerName, ttc: ttc.toFixed(), draft: inv.draft, pennylaneId: id },
     });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
