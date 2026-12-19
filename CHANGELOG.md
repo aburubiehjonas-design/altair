@@ -26,6 +26,14 @@
 
 ### Changé
 - **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
+
+### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)
+- Tablette ou téléphone HACCP appairé : tant que personne n'est choisi, la page affiche « Qui êtes-vous ? » (`HaccpWhoGate`, src/app/tablette/haccp-who-bar.tsx) : un appui sur son prénom, sans code, personnes prévues au planning du jour d'abord. Les relevés sont ensuite signés à son nom (compte technique « Prénom N. · Tablette », A-08). Le bouton « Personne » devient « Changer ».
+- Garde serveur : `requirePage` refuse une action serveur d'enregistrement (droit autre que `.view`) sur une tablette HACCP sans prénom et renvoie à la page (`needsTabletPerson`, src/lib/auth/session.ts). Les envois hors ligne passent toujours (`{ horsLigne: true }`), pour ne jamais perdre un relevé fait sans réseau. Sans salarié dans l'établissement, rien n'est demandé.
+- e2e 05 : la tablette HACCP montre « Qui êtes-vous ? » avant l'accueil.
+- Aucune migration. Suivi : K-637 mis à jour, ADR-343.
+
 ## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
 
 ### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)
