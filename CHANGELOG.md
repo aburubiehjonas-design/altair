@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.633.9] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
+
+### Corrigé (captures de Jonas du 19/12 : ALTAIR 517 655 € à payer, Pennylane 67 468 €)
+- **Factures « payée hors Pennylane » et « paiement trouvé »** (`payment_status` paid_offline, payment_found) : payées, même quand `paid` vaut false et que le reste n'est pas remis à zéro (`PAID_PAYMENT_STATUSES`, `mapRecord`). Vraies données : 416 factures comptées à tort à payer, ~220 000 €.
+- **Factures « à traiter »** (to_be_processed, ~370 factures dont beaucoup de 2025) : hors « À payer », hors prévision de trésorerie et hors total « fournisseurs à payer », comme dans Pennylane (209 factures à payer, toutes to_be_paid) ; comptées à part en haut de « À payer » (`unprocessedPayables`). Elles restent dans la TVA et les charges.
+- **Pièces anciennes** (plus de 400 jours, plus relues après la première lecture complète) : leur état payé est recalculé depuis la pièce gardée à chaque lecture (`settleStoredPaid`), sans migration.
+- **Opérations « à justifier »** : justificatif exigé ET montant pas couvert par une facture (`outstanding_balance` ≠ 0, `transactionToJustify`) ; avant, `attachment_required` seul (3 440 contre ~80 dans Pennylane).
+- **Avis de paiement aux fournisseurs** : les factures rangées payées par cette correction (paid_offline / payment_found modifiées avant le 20/12/2026) sont de l'historique, aucun e-mail ne part d'un coup (`reclassifiedHistoric`).
+- Aucune migration. Test : `tests/unit/pennylane-statuts-paiement.test.ts`.
+
 ## [0.633.3] — 19/12/2026 — Groupes du Club : motif d'une fiche absente
 
 ### Ajouté (retour de Jonas le 19/12 : fiches lues sur FCSOLEIL, pas sur un autre établissement)

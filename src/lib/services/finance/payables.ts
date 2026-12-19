@@ -16,6 +16,7 @@ import { invoiceBoard } from "@/lib/services/finance/invoice-board";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
+import { UNPROCESSED_PAYMENT_STATUS } from "@/lib/pennylane/client";
 
 export type DueBucket = "retard" | "semaine" | "plus_tard" | "sans_echeance";
 export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
@@ -106,6 +107,8 @@ export async function payables(
           inArray(R.establishmentId, scope),
           eq(R.kind, "supplier_invoice"),
           inArray(R.paymentStatus, ["unpaid", "partial"]),
+          // Factures « à traiter » dans Pennylane : hors « À payer », comme dans Pennylane (vraies données 19/12/2026).
+          sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
         ),
       )
   ).filter((r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative());
@@ -155,6 +158,37 @@ export async function payables(
         (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") ||
         (a.supplier ?? "").localeCompare(b.supplier ?? "", "fr"),
     );
+}
+
+/**
+ * Factures « à traiter » dans Pennylane (payment_status to_be_processed) : ni à payer ni payées pour Pennylane, donc hors
+ * des totaux. Comptées à part pour qu'aucune ne passe inaperçue. Droit « finance.view ».
+ */
+export async function unprocessedPayables(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<{ count: number; totalTtc: Money }> {
+  assertPermission(ctx, "finance.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return { count: 0, totalTtc: Money.zero() };
+  const R = schema.pennylaneRecords;
+  const rows = await dbx
+    .select({ remaining: R.remaining })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.establishmentId, scope),
+        eq(R.kind, "supplier_invoice"),
+        inArray(R.paymentStatus, ["unpaid", "partial"]),
+        sql`${R.raw}->>'payment_status' = ${UNPROCESSED_PAYMENT_STATUS}`,
+      ),
+    );
+  const open = rows.filter(
+    (r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative(),
+  );
+  return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(r.remaining!)), Money.zero()) };
 }
 
 /** Avoir fournisseur pas encore utilisé (reste négatif dans Pennylane) : à déduire du total à payer (audit FI-13). */

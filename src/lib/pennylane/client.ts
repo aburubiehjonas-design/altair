@@ -264,6 +264,44 @@ function day(v: unknown): string | null {
   }
 }
 
+/**
+ * États de paiement Pennylane qui veulent dire « réglée » (vraies données 19/12/2026, comparées par Jonas à l'écran
+ * Pennylane) : « payée hors Pennylane » (paid_offline) et « paiement trouvé » (payment_found) sont rangées dans
+ * l'onglet « Payées » de Pennylane, même quand `paid` vaut false et que le reste à payer n'est pas remis à zéro.
+ * Avant la v0.633.9, ALTAIR les comptait à payer (517 655 € au lieu de 67 468 €).
+ */
+export const PAID_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
+  "paid",
+  "fully_paid",
+  "paid_offline",
+  "payment_found",
+]);
+/**
+ * Facture fournisseur « à traiter » (to_be_processed) : Pennylane ne la compte pas dans « À payer » (vraies données
+ * 19/12/2026 : 209 factures à payer dans Pennylane, toutes « to_be_paid »). Elle reste une dette possible (TVA, charges),
+ * mais n'entre ni dans « À payer » ni dans la prévision de trésorerie : elle est signalée à part.
+ */
+export const UNPROCESSED_PAYMENT_STATUS = "to_be_processed";
+/** Pièce Pennylane brute « à traiter » (statut de paiement pas encore décidé dans Pennylane). */
+export function awaitsProcessing(raw: unknown): boolean {
+  return (
+    !!raw && typeof raw === "object" && (raw as Record<string, unknown>).payment_status === UNPROCESSED_PAYMENT_STATUS
+  );
+}
+/**
+ * Opération bancaire à justifier comme dans Pennylane : justificatif exigé (`attachment_required`) ET montant pas
+ * encore couvert par une facture (`outstanding_balance` différent de zéro). Vraies données 19/12/2026 : avec
+ * `attachment_required` seul, ALTAIR affichait 3 440 opérations à justifier, Pennylane environ 80.
+ * Sans `outstanding_balance` dans la pièce, `attachment_required` seul décide.
+ */
+export function transactionToJustify(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const o = raw as Record<string, unknown>;
+  if (o.attachment_required !== true) return false;
+  const left = amount(o.outstanding_balance);
+  return left === null || !Money.of(left).isZero();
+}
+
 export interface PennylaneRecord {
   kind: PennylaneKind;
   externalId: string;
@@ -329,7 +367,7 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
     pick(o, ["draft"]) === true ||
     !!pick(o, ["archived_at"]);
   if (kind !== "transaction" && !notDue) {
-    if (paidFlag === true || /^(paid|fully_paid|payée?)$/.test(st)) paymentStatus = "paid";
+    if (paidFlag === true || PAID_PAYMENT_STATUSES.has(st) || /^payée?$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
     else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st))
       paymentStatus = "unpaid";

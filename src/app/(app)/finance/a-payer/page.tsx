@@ -8,6 +8,7 @@ import {
   payableTotals,
   payables,
   supplierCredits,
+  unprocessedPayables,
   type DueBucket,
   type Payable,
 } from "@/lib/services/finance/payables";
@@ -178,6 +179,8 @@ export default async function PayablesPage({
   // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
   const credits = scope.error ? [] : await supplierCredits(s.ctx, scope.establishmentIds);
   const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
+  // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.633.9).
+  const unprocessed = scope.error ? null : await unprocessedPayables(s.ctx, scope.establishmentIds);
   const canManage = hasPermission(s.ctx, "bank.manage");
   const canWrite = hasPermission(s.ctx, "pennylane.write");
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
@@ -238,6 +241,14 @@ export default async function PayablesPage({
         <div className="mb-4">
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
+      )}
+      {unprocessed && unprocessed.count > 0 && (
+        <p className="mb-4 text-sm text-muted" data-section="payable-unprocessed">
+          {unprocessed.count} facture{unprocessed.count > 1 ? "s" : ""} « à traiter » dans Pennylane (
+          {formatEUR(unprocessed.totalTtc)}) ne {unprocessed.count > 1 ? "sont" : "est"} pas comptée
+          {unprocessed.count > 1 ? "s" : ""} ici, comme dans Pennylane : passez-les « à payer » ou « payée » dans
+          Pennylane.
+        </p>
       )}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="payable-tiles">
         <Tile
