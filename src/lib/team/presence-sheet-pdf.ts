@@ -4,6 +4,7 @@
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
  */
+import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
@@ -109,22 +110,28 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
+  // PERF-13 (audit performance du 19/12/2026) : une même image (signature du planning répétée sur chaque ligne de la
+  // semaine, signature identique) n'est décodée et compressée qu'une fois ; c'était l'essentiel des 4,6 s du PDF du mois.
+  const byContent = new Map<string, Promise<PDFImage | null>>();
+  const embed = (png: Uint8Array) => {
+    const key = createHash("sha1").update(png).digest("hex");
+    let img = byContent.get(key);
+    if (!img) {
+      img = doc.embedPng(png).catch(() => null); // image illisible : texte seul
+      byContent.set(key, img);
+    }
+    return img;
+  };
   const images = new Map<string, PDFImage>();
   for (const [id, png] of p.kioskSignatures) {
-    try {
-      images.set(id, await doc.embedPng(png));
-    } catch {
-      /* image illisible : texte seul */
-    }
+    const img = await embed(png);
+    if (img) images.set(id, img);
   }
   const planImages = new Map<PresencePdfRow, PDFImage>();
   for (const r of p.rows)
     if (r.signature.png) {
-      try {
-        planImages.set(r, await doc.embedPng(r.signature.png));
-      } catch {
-        /* texte seul */
-      }
+      const img = await embed(r.signature.png);
+      if (img) planImages.set(r, img);
     }
 
   // Colonnes : Date | Prévu | Arrivée | Départ | Pause | Heures | Preuve (+ signature de borne)

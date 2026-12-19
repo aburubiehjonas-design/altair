@@ -17,12 +17,41 @@ export type OcrMime = "image/jpeg" | "image/png" | "image/webp" | "application/p
 export const OCR_MAX_PAGES = 3;
 const TIMEOUT_MS = 90_000;
 
+/**
+ * PERF-23 (audit performance du 19/12/2026) : une seule lecture à la fois par copie du serveur, sur un seul cœur
+ * (`OMP_THREAD_LIMIT=1`), les suivantes attendent leur tour. Cinq bons envoyés ensemble ne prennent plus tout le
+ * processeur pendant le service ; au-delà de OCR_MAX_WAITING en attente, la lecture est refusée avec un message clair.
+ */
+export const OCR_MAX_WAITING = 6;
+let busy = false;
+const waiting: (() => void)[] = [];
+export async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+  if (busy) {
+    if (waiting.length >= OCR_MAX_WAITING)
+      throw new OcrError("Beaucoup de documents sont en cours de lecture : réessayez dans une minute.");
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+  busy = true;
+  try {
+    return await job();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else busy = false;
+  }
+}
+
 function run(cmd: string, args: string[], input?: Buffer): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       cmd,
       args,
-      { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" },
+      {
+        timeout: TIMEOUT_MS,
+        maxBuffer: 16 * 1024 * 1024,
+        encoding: "utf8",
+        env: { ...process.env, OMP_THREAD_LIMIT: "1" },
+      },
       (err, stdout) => {
         if (err) {
           const code = (err as NodeJS.ErrnoException).code;
@@ -45,6 +74,11 @@ const tesseract = (file: string) =>
 
 /** Texte d'une photo ou d'un PDF (texte du PDF s'il en contient, sinon pages converties en images puis lues). */
 export async function ocrDocument(bytes: Uint8Array, mime: OcrMime): Promise<string> {
+  if (process.env.ALTAIR_OCR_TRANSPORT !== "mock") return oneAtATime(() => ocrNow(bytes, mime));
+  return ocrNow(bytes, mime);
+}
+
+async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") {
     const s = Buffer.from(bytes).toString("latin1");
     const i = s.indexOf("ALTAIR-OCR:");

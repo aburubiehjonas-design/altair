@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.641)** : performance, lot 2 sur 4 : mises en ligne sans coupure (relais qui retient les pages pendant le redémarrage), export complet et feuilles de présence sans gonfler la mémoire.
+
 **19/12/2026 (v0.640)** : performance, lot 1 sur 4 : historique sans lenteur (rush ×2 sur 3 ans : clics > 2 s 54 % → 14 %, Bénéfice et Pré-bilan 2 fois plus rapides).
 **19/12/2026 (v0.618.2)** : tablette HACCP, prénom obligatoire d'un appui, sans code (audit HACCP HX-10, choix de Jonas).
 **19/12/2026 (v0.615)** : HACCP, audit lot 5 sur 5 : congélateur avec « − » prérempli, heures insécables, « Tout le HACCP » court au téléphone, QR des sceaux vers altair.paris, carte « Nouveau salarié ». Les 5 lots de l'audit HACCP du 19/12 sont en ligne.

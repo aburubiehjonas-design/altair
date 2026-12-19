@@ -20,7 +20,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
-import { csvTable } from "@/lib/web/csv";
+import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -98,6 +98,15 @@ function csvPath(table: string) {
   return l ? [l.group, `${l.label}.csv`] : ["Autres données", `${table}.csv`];
 }
 
+/** Lignes lues par paquet (PERF-04) : la mémoire ne dépend plus de la taille de la plus grosse table (journal d'audit). */
+const EXPORT_PAGE = 2000;
+
+/**
+ * CSV d'une table en flux (PERF-04, audit performance du 19/12/2026) : lu par paquets de EXPORT_PAGE lignes dans l'ordre de
+ * la clé, chaque paquet converti et compressé avant de lire le suivant. Avant : toute la table en mémoire, puis le CSV
+ * entier, puis ses octets (export complet +450 Mo sur 3 ans d'historique). `files` se remplit pendant la lecture du CSV :
+ * l'archive le lit en entier avant de passer aux fichiers.
+ */
 async function tableEntries(
   dbx: DB,
   orgId: string,
@@ -111,17 +120,20 @@ async function tableEntries(
         : `${q(c.name)}::text AS ${q(c.name)}`,
     )
     .join(", ");
-  const order = t.pk ? ` ORDER BY ${q(t.pk)}` : "";
-  const rows = (
-    await dbx.execute(
-      sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${sql.raw(order)}`,
-    )
-  ).rows as Record<string, string | null>[];
-  if (!rows.length) return { csv: null, files: [] };
+  const page = async (after: string | null) =>
+    (
+      await dbx.execute(
+        t.pk
+          ? sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${after === null ? sql`` : sql` AND ${sql.raw(q(t.pk))} > ${after}`} ORDER BY ${sql.raw(q(t.pk))} LIMIT ${EXPORT_PAGE}`
+          : sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid`,
+      )
+    ).rows as Record<string, string | null>[];
+  const first = await page(null);
+  if (!first.length) return { csv: null, files: [] };
   const files: { path: string; col: string; key: string }[] = [];
   const folder = tableLabel(t.name)?.label ?? t.name;
   const head = t.cols.map((c) => DECRYPT[t.name]?.[c.name] ?? c.name);
-  const body = rows.map((r) =>
+  const cells = (r: Record<string, string | null>) =>
     t.cols.map((c) => {
       const v = r[c.name];
       if (v === null || v === undefined) return null;
@@ -140,16 +152,20 @@ async function tableEntries(
         return path;
       }
       return c.udt === "numeric" ? v.replace(".", ",") : v;
-    }),
-  );
-  return {
-    csv: {
-      name: safeZipName(csvPath(t.name), used),
-      bytes: new TextEncoder().encode(csvTable(head, body)),
-      compress: true,
-    },
-    files,
-  };
+    });
+  const enc = new TextEncoder();
+  async function* parts(): AsyncGenerator<Uint8Array> {
+    let rows = first;
+    // En-tête seul (avec BOM) puis chaque paquet précédé d'un saut de ligne : même fichier que csvTable(head, toutes).
+    yield enc.encode(csvTable(head, []));
+    for (;;) {
+      yield enc.encode(rows.map((r) => "\r\n" + cells(r).map(csvCell).join(";")).join(""));
+      if (!t.pk || rows.length < EXPORT_PAGE) return;
+      rows = await page(rows.at(-1)![t.pk]!);
+      if (!rows.length) return;
+    }
+  }
+  return { csv: { name: safeZipName(csvPath(t.name), used), parts: parts(), compress: true }, files };
 }
 
 async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerator<ZipEntry> {

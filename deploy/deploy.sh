@@ -201,7 +201,8 @@ COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
 SERVICES="app caddy"
 if [ "$MODE" = "shared" ]; then
   COMPOSE="docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env"
-  SERVICES="app"   # le reverse proxy existant du serveur gère le HTTPS
+  EDGE_PORT=$(grep '^ALTAIR_PORT=' .env | cut -d= -f2- || true); EDGE_PORT=${EDGE_PORT:-3100}
+  SERVICES="app edge"   # le reverse proxy existant du serveur gère le HTTPS ; « edge » = relais local (PERF-05)
 fi
 # Tâches planifiées d'ALTAIR (utilisateur altair seulement, jamais celles de Klencio) : sauvegarde quotidienne et
 # test de restauration hebdomadaire (ADR-184). Ajoutées une fois, sans toucher aux autres lignes.
@@ -266,6 +267,10 @@ $COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
   if $COMPOSE exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+    # Mode partagé : le chemin de Nginx (relais « edge » sur 127.0.0.1:ALTAIR_PORT) doit répondre aussi (PERF-05).
+    if [ "$MODE" = "shared" ] && ! curl -fsS -m 5 -o /dev/null "http://127.0.0.1:${EDGE_PORT}/api/health"; then
+      $COMPOSE up -d edge >/dev/null 2>&1 || true; sleep 2; continue
+    fi
     if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
       echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
     fi
@@ -275,6 +280,10 @@ for i in $(seq 1 30); do
       echo "Tâches planifiées : worker non démarré, planificateur remis dans l'application" >&2
       sed -i '/^ALTAIR_APP_SCHEDULER=/d' .env; $COMPOSE up -d app || true
     fi
+    # PERF-24 (audit performance du 19/12) : les pages principales sont ouvertes une fois tout de suite (code chargé à
+    # la demande), pour que le premier vrai utilisateur ne paie pas 1 à 1,4 s d'attente. Sans effet sur le résultat.
+    timeout 90 docker exec -i -e RENDER_CHECK_MAX=1 -e RENDER_CHECK_PAGES="${WARM_PAGES:-/,/haccp,/planning,/achats/catalogue,/rh,/moi}" \
+      "$($COMPOSE ps -q app | head -1)" node - < render-check.js >/dev/null 2>&1 || true
     echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; ensure_cron || true; exit 0
   fi
   sleep 2

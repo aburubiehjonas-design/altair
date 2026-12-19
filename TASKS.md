@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit performance du 19/12, lot 2 (v0.641) : mémoire et mises en ligne (PERF-04, 05, 13, 23, 24 ; restes K-673).
+- [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-646). Lots 2 à 4 (v0.641 à 0.643) à suivre.
 - [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-672). Lots 2 à 4 (v0.641 à 0.643) à suivre.
 - [x] Audit d'architecture du 19/12, lot 3 « découpage » (v0.621) : planning, fiche salarié, bon de commande et centre d'alertes découpés (ARC-03), fiches techniques dans `recipes.ts` et carte des modules (ARC-23). ARC-06, ARC-31, ARC-27, ARC-13 reportés (K-640).
 - [x] Audit d'architecture du 19/12, lot 6 « tâches de nuit à part » (v0.623) : conteneur worker prêt, interrupteur `./worker.sh on|off`, non activé en production (K-643).
