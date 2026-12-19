@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.638.0] — 19/12/2026 — Marketing : campagnes de groupe et quota Google étalé (audit Marketing, lot 5)
+
+### Ajouté (audit Marketing du 19/12, MKX-18)
+- **Campagnes du groupe** (Marketing › Aujourd'hui › Campagnes du groupe, groupes de 2 établissements ou plus) : une actualité Google et/ou une publication Instagram/Facebook écrite une fois, avec les marqueurs `{etablissement}` et `{ville}`. Chaque établissement coché reçoit SA version « à valider » dans ses files habituelles (Actualités Google, Réseaux sociaux) : il la relit, peut l'adapter, la valide ou la refuse. Rien ne part sans cette validation.
+- Ce qui ne peut pas être créé est dit établissement par établissement (fiche Google ou Instagram/Facebook non reliés, ville inconnue pour `{ville}`, mot interdit) : jamais de ville inventée.
+- **Suivi** : état de chaque établissement (à valider, validée, publiée, échec, refusée) et **budget prévu consolidé** (montants saisis par établissement, additionnés au centime). ALTAIR ne dépense rien ; le budget n'est visible qu'avec le droit de gérer le marketing.
+- Photo des publications : seulement la photothèque partagée du groupe (photos sans établissement).
+
+### Corrigé (MKX-09, croissance bloquée vers 250 fiches Google)
+- La lecture des avis Google garde au plus **200 lectures par minute pour tout ALTAIR** (quota Google : 300), le reste allant aux réponses, actualités et chiffres. Au-delà de 200 fiches reliées, chaque fiche est relue toutes les 2, 3… minutes au lieu d'épuiser le quota ; les fiches les moins récemment lues passent d'abord, toutes organisations confondues.
+
+### Technique
+- Migration `0275_campagnes_groupe` (tables `group_campaigns`, `group_campaign_sites` ; origine `campagne` pour `google_posts` et `social_posts`). `src/lib/marketing/campaign.ts`, `src/lib/reputation/sync-budget.ts`, `src/lib/services/marketing/group-campaigns.ts`.
+- Tests : `tests/unit/marketing-lot5.test.ts`, `tests/integration/campagnes-groupe.test.ts`.
+
 ## [0.637.0] — 19/12/2026 — Marketing : vidéos sur Instagram et Facebook (audit Marketing, lot 4)
 
 ### Ajouté (audit Marketing du 19/12, MKX-07 Meta et vidéo)

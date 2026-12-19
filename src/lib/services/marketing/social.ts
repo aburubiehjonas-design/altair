@@ -1101,6 +1101,67 @@ export async function schedulePhotoPost(
   });
 }
 
+/**
+ * Publication d'une campagne de groupe (v0.638) : une photo partagée de la photothèque, « à valider » par
+ * l'établissement (qui peut modifier le texte avant), jamais publiée sans cette validation.
+ */
+export async function draftCampaignSocialPost(
+  ctx: AccessContext,
+  input: {
+    establishmentId: string;
+    mediaId: string;
+    networks: string[];
+    caption: string;
+    scheduledAt: Date;
+    campaignId: string;
+  },
+  dbx: DB | Tx = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const [m] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.id, input.mediaId),
+        isNull(M.archivedAt),
+        inArray(M.mime, PHOTO_MIMES),
+        ne(M.source, "produit"),
+        or(isNull(M.establishmentId), eq(M.establishmentId, input.establishmentId)),
+      ),
+    );
+  if (!m) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
+  const networks = networksOf(input.networks);
+  const caption = checkCaption(input.caption, networks, "post");
+  const [r] = await dbx
+    .insert(P)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId: input.establishmentId,
+      source: "campagne",
+      sourceKey: input.campaignId,
+      kind: "post",
+      mediaIds: [m.id],
+      networks,
+      caption,
+      scheduledAt: input.scheduledAt,
+      status: "a_valider",
+      publicToken: newToken(),
+      createdBy: ctx.userId,
+    })
+    .returning({ id: P.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.post_campaign_draft",
+    entityType: "social_post",
+    entityId: r!.id,
+    after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+  });
+  return r!.id;
+}
+
 /** Programme une vidéo (reel Instagram et/ou vidéo Facebook, v0.637) envoyée et vérifiée (`social-video.ts`). */
 export async function scheduleVideoPost(
   ctx: AccessContext,

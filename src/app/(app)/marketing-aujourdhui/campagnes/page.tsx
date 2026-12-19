@@ -1,0 +1,207 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatEUR } from "@/lib/finance/money";
+import { CAMPAIGN_SITE_STATES } from "@/lib/marketing/campaign";
+import { SOCIAL_NETWORKS } from "@/lib/social/rules";
+import { listGroupCampaigns, sharedCampaignPhotos } from "@/lib/services/marketing/group-campaigns";
+import { ActionForm } from "@/components/ui/action-form";
+import { Img } from "@/components/ui/img";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { createGroupCampaignAction } from "./actions";
+
+export const metadata: Metadata = { title: "Campagnes du groupe" };
+
+const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const area =
+  "min-h-24 w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted";
+type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+
+/**
+ * Marketing › Aujourd'hui › Campagnes du groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit une fois,
+ * une publication « à valider » par établissement, l'état de chacun et le budget prévu du groupe.
+ */
+export default async function GroupCampaignsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("marketing.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const google = hasPermission(s.ctx, "reviews.manage");
+  const [campaigns, photos] = await Promise.all([
+    listGroupCampaigns(s.ctx),
+    manage ? sharedCampaignPhotos(s.ctx) : Promise.resolve([]),
+  ]);
+  return (
+    <>
+      <PageHeader
+        eyebrow="Marketing · Groupe"
+        title="Campagnes du groupe"
+        description="Écrivez une fois : chaque établissement reçoit sa version à valider, peut l'adapter, et rien ne part sans sa validation."
+      />
+      {manage && scope.establishments.length > 1 && (
+        <Card className="mb-4" data-campaign-form>
+          <CardTitle hint="Marqueurs : {etablissement} (nom de l'établissement), {ville}. Le budget est un montant prévu, pour suivre le total du groupe : ALTAIR ne dépense rien.">
+            Nouvelle campagne
+          </CardTitle>
+          <ActionForm action={createGroupCampaignAction} submit="Envoyer aux établissements pour validation">
+            <div className="mt-3 space-y-4">
+              <div>
+                <Label htmlFor="c-title" required>
+                  Nom de la campagne
+                </Label>
+                <Input id="c-title" name="title" maxLength={80} required placeholder="Menu de la Saint-Valentin" />
+              </div>
+              {google && (
+                <div>
+                  <Label htmlFor="c-google">Actualité Google (facultatif)</Label>
+                  <textarea
+                    id="c-google"
+                    name="googleText"
+                    maxLength={1500}
+                    className={area}
+                    placeholder="Ce week-end chez {etablissement} à {ville} : …"
+                  />
+                </div>
+              )}
+              <div>
+                <Label htmlFor="c-social">Instagram / Facebook (facultatif)</Label>
+                <textarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
+                <fieldset className="mt-2 flex flex-wrap gap-4 text-sm">
+                  <legend className="sr-only">Réseaux</legend>
+                  {SOCIAL_NETWORKS.map((n) => (
+                    <label key={n.code} className="inline-flex min-h-11 items-center gap-2">
+                      <input type="checkbox" name="network" value={n.code} defaultChecked /> {n.label}
+                    </label>
+                  ))}
+                </fieldset>
+                {photos.length ? (
+                  <fieldset className="mt-2">
+                    <legend className="mb-1 text-meta font-medium">Photo (photothèque partagée du groupe)</legend>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                      {photos.map((p) => (
+                        <label
+                          key={p.id}
+                          className="block cursor-pointer rounded-card border border-border p-1 has-checked:border-primary"
+                        >
+                          <input type="radio" name="mediaId" value={p.id} className="sr-only" />
+                          <Img
+                            src={`/media/${p.id}`}
+                            alt={p.title}
+                            className="aspect-square w-full rounded object-cover"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ) : (
+                  <p className="mt-2 text-sm text-muted">
+                    Aucune photo partagée par le groupe : ajoutez-en une dans{" "}
+                    <Link href="/mes-fichiers" className="underline">
+                      Mes fichiers
+                    </Link>{" "}
+                    sans choisir d&apos;établissement.
+                  </p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="c-at" required>
+                  Date et heure de publication
+                </Label>
+                <Input id="c-at" name="scheduledAt" type="datetime-local" required className="w-60" />
+              </div>
+              <fieldset>
+                <legend className="mb-1 text-meta font-medium">Établissements et budget prévu</legend>
+                <ul className="space-y-2">
+                  {scope.establishments.map((e) => (
+                    <li key={e.id} className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex min-h-11 min-w-48 items-center gap-2 text-sm">
+                        <input type="checkbox" name="site" value={e.id} defaultChecked /> {e.name}
+                        {e.city ? <span className="text-muted">· {e.city}</span> : null}
+                      </label>
+                      <Input
+                        name={`budget_${e.id}`}
+                        inputMode="decimal"
+                        placeholder="Budget prévu (€)"
+                        aria-label={`Budget prévu pour ${e.name}`}
+                        className="w-40"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            </div>
+          </ActionForm>
+        </Card>
+      )}
+      {campaigns.length === 0 ? (
+        <EmptyState title="Aucune campagne">
+          {scope.establishments.length > 1
+            ? "Une campagne part dans les files « à valider » de chaque établissement."
+            : "Les campagnes servent aux groupes de plusieurs établissements."}
+        </EmptyState>
+      ) : (
+        <div className="space-y-4">
+          {campaigns.map((c) => (
+            <Card key={c.id} data-campaign={c.id}>
+              <CardTitle
+                hint={`Publication prévue le ${dt(c.scheduledAt)}`}
+                action={
+                  c.budget ? (
+                    <span className="text-sm font-semibold" data-campaign-budget>
+                      Budget prévu : {formatEUR(c.budget)}
+                    </span>
+                  ) : undefined
+                }
+              >
+                {c.title}
+              </CardTitle>
+              <p className="mt-1 text-sm text-muted">
+                {c.counts.aValider} à valider · {c.counts.valide} validée(s) · {c.counts.publie} publiée(s)
+                {c.counts.echec ? ` · ${c.counts.echec} en échec` : ""}
+                {c.counts.annule ? ` · ${c.counts.annule} refusée(s) ou non créée(s)` : ""}
+              </p>
+              <ul className="mt-3 divide-y divide-border text-sm">
+                {c.sites.map((site) => {
+                  const st = CAMPAIGN_SITE_STATES[site.state];
+                  return (
+                    <li key={site.establishmentId} className="flex flex-wrap items-center gap-2 py-2">
+                      <span className="min-w-40 font-medium">{site.name}</span>
+                      <Badge tone={st.tone as Tone}>{st.label}</Badge>
+                      {site.budget && <span className="text-muted">{site.budget.replace(".", ",")} €</span>}
+                      {site.note && <span className="text-danger">{site.note}</span>}
+                      {site.state === "a_valider" && (
+                        <span className="ml-auto flex gap-3">
+                          {site.google && (
+                            <Link
+                              href={`/reputation/actualites?e=${site.establishmentId}`}
+                              className="inline-flex min-h-11 items-center underline"
+                            >
+                              Actualité à valider
+                            </Link>
+                          )}
+                          {site.social && (
+                            <Link
+                              href={`/reseaux-sociaux?e=${site.establishmentId}`}
+                              className="inline-flex min-h-11 items-center underline"
+                            >
+                              Publication à valider
+                            </Link>
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

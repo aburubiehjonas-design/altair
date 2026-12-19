@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.638.0",
+    date: "2026-12-19",
+    title: "Marketing : campagnes pour tout le groupe",
+    highlights: [
+      {
+        text: "Écrivez une campagne une fois : chaque restaurant reçoit sa version à valider, avec son nom et sa ville.",
+        href: "/marketing-aujourdhui/campagnes",
+      },
+      { text: "Suivez qui a validé et le budget prévu du groupe, au centime près." },
+      { text: "Les avis Google restent lus à la minute, même quand beaucoup de restaurants sont reliés." },
+    ],
+  },
+  {
     version: "0.637.0",
     date: "2026-12-19",
     title: "Marketing : programmez vos vidéos",

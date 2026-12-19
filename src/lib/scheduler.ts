@@ -633,7 +633,8 @@ let googleRunning = false;
 /**
  * Avis Google (v0.132, toutes les minutes depuis la v0.303 : demande du porteur « répondre à la minute près ») : lecture des
  * nouveaux avis puis publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google. Une lecture par fiche et par
- * minute au plus (SYNC_INTERVAL_MS), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389).
+ * minute au plus (BASE_SYNC_INTERVAL_MS, sync-budget.ts), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389) ; depuis la
+ * v0.638 au plus 200 lectures par minute pour tout ALTAIR, fiches les moins récemment lues d'abord (sync-budget.ts).
  */
 export async function googleReviewsTick(now = new Date()) {
   if (googleRunning) return;
