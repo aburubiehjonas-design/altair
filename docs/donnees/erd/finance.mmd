@@ -501,10 +501,10 @@ erDiagram
     date business_day
     text waiter_label
     text waiter_key
-    numeric_12_2_ groupe
-    numeric_12_2_ cb
-    numeric_12_2_ especes
-    numeric_12_2_ autre
+    numeric_19_2_ groupe
+    numeric_19_2_ cb
+    numeric_19_2_ especes
+    numeric_19_2_ autre
     uuid recorded_by FK
     timestamptz recorded_at
     timestamptz cancelled_at
@@ -541,6 +541,7 @@ erDiagram
   bank_imports ||--o{ bank_transactions : "import_id"
   business_documents ||--o{ fixed_assets : "document_id"
   employees ||--o{ sales_server_links : "employee_id"
+  employees ||--o{ sales_server_links : "organization_id, employee_id"
   establishments ||--o{ bank_accounts : "establishment_id"
   establishments ||--o{ bank_transactions : "establishment_id"
   establishments ||--o{ cash_counts : "establishment_id"
@@ -599,15 +600,22 @@ erDiagram
   pennylane_records ||--o{ fixed_assets : "pennylane_record_id"
   pennylane_records ||--o{ pennylane_item_prices : "record_id"
   pennylane_records ||--o{ pennylane_match_decisions : "pennylane_record_id"
+  purchase_invoices ||--o{ bank_transactions : "organization_id, purchase_invoice_id"
   purchase_invoices ||--o{ bank_transactions : "purchase_invoice_id"
+  purchase_invoices ||--o{ fixed_assets : "organization_id, purchase_invoice_id"
   purchase_invoices ||--o{ fixed_assets : "purchase_invoice_id"
+  purchase_invoices ||--o{ pennylane_match_decisions : "organization_id, purchase_invoice_id"
   purchase_invoices ||--o{ pennylane_match_decisions : "purchase_invoice_id"
   purchase_items ||--o{ pennylane_item_prices : "item_id"
+  purchase_items ||--o{ pennylane_item_prices : "organization_id, item_id"
+  recipes ||--o{ sales_product_recipe_history : "organization_id, recipe_id"
   recipes ||--o{ sales_product_recipe_history : "recipe_id"
+  recipes ||--o{ sales_product_recipes : "organization_id, recipe_id"
   recipes ||--o{ sales_product_recipes : "recipe_id"
   sales_families ||--o{ sales_family_rules : "family_id"
   sales_import_batches ||--o{ sales_entries : "batch_id"
   sales_import_batches ||--o{ sales_payments : "batch_id"
+  suppliers ||--o{ fixed_assets : "organization_id, supplier_id"
   suppliers ||--o{ fixed_assets : "supplier_id"
   users ||--o{ bank_accounts : "created_by"
   users ||--o{ bank_imports : "created_by"

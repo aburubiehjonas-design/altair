@@ -882,6 +882,8 @@ erDiagram
   organizations ||--o{ whatsapp_sends : "organization_id"
   organizations ||--o{ whatsapp_settings : "organization_id"
   purchase_items ||--o{ media_assets : "item_id"
+  purchase_items ||--o{ media_assets : "organization_id, item_id"
+  recipes ||--o{ media_assets : "organization_id, recipe_id"
   recipes ||--o{ media_assets : "recipe_id"
   reservation_services ||--o{ reservation_exceptions : "service_id"
   reservation_services ||--o{ reservations : "service_id"

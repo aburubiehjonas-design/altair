@@ -972,3 +972,8 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Retour arrière : `./worker.sh off`. Ordre des bascules sans trou (worker avant l'arrêt du planificateur web ; planificateur web avant l'arrêt du worker).
 - Écarté : file de tâches en base et processus dédié (utile au-delà de plusieurs serveurs, pas aujourd'hui).
 
+## ADR-355 — Clés composées « même restaurant », suppression d'un salarié bloquée, stockage de fichiers éteint (v0.624, 19/12/2026)
+- Contexte : audit d'architecture v0.610, lot 4 « données ». L'isolation par organisation reposait sur les services et la RLS ; une clé simple `employee_id → employees(id)` acceptait un salarié d'une autre organisation. Supprimer un salarié effaçait en cascade ses shifts publiés, primes et compteurs.
+- Décision : clés composées `(organization_id, col) → parent(organization_id, id)` en plus des clés simples (qui gardent leur action de suppression), posées par une migration auto-adaptative (`NOT VALID` puis `VALIDATE`, jamais posée sur des données incohérentes). Déclarées en base seulement, listées dans `src/lib/db/org-keys.ts` et vérifiées par test. `deleteEmployee` bloque au lieu de cascader dès qu'il existe une trace publiée ou payée. Précision : élargir sans changer l'échelle. Stockage objet : code prêt, éteint par défaut, sans dépendance.
+- Écarté : remplacer les clés simples par les composées (une seule clé pour deux rôles, migration plus risquée) ; couvrir `establishment_id` dans ce lot (lectures de groupe entre organisations) ; supprimer les index et la table obsolètes sans accord.
+

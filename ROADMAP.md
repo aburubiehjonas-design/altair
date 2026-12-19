@@ -6,6 +6,7 @@
 **19/12/2026 (v0.613)** : HACCP, audit lot 3 sur 5 : diagrammes et CCP par famille de production, rappel de lot jusqu'aux préparations, page Alerte sanitaire (rappel fournisseur, TIAC), textes officiels à jour.
 **19/12/2026 (v0.612)** : HACCP, audit lot 2 sur 5 : antidatage limité à 12 h et visible, PMS validé seulement complet et versionné, dossier avec jours incomplets, lots DLC inviolables, archive PDF avant suppression d'établissement.
 **19/12/2026 (v0.621)** : audit d'architecture lot 3 sur 6 : planning, fiche salarié, bon de commande et centre d'alertes rangés en petits morceaux, fiches techniques sorties du service des stocks ; rien ne change à l'écran.
+**19/12/2026 (v0.624)** : architecture lot 4 « données » : la base refuse les mélanges entre clients, un salarié avec un planning publié ou une prime ne peut plus être supprimé, stockage des fichiers hors base prêt (éteint).
 
 **19/12/2026 (v0.611)** : HACCP, audit lot 1 sur 5 : écarts validés par un responsable, « vu » refusé, livraison et labo non conformes ouvrent un écart, relances 2 h / 24 h / 72 h.
 **19/12/2026 (v0.611.3)** : codage des lots plus rapide (`pnpm prep`, `pnpm test:touche`, `pnpm renumeroter`).

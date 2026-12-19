@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.624.0",
+    date: "2026-12-19",
+    title: "Coulisses : données mieux protégées",
+    highlights: [
+      {
+        text: "La base refuse maintenant qu'un planning, une commande ou une fiche cite un salarié, un fournisseur ou un produit d'un autre client.",
+      },
+      {
+        text: "Un salarié qui a un planning publié, une prime ou un compteur ajusté ne peut plus être supprimé par erreur : utilisez « Fin de contrat ».",
+      },
+      { text: "Les clôtures de caisse des serveurs acceptent des montants plus élevés." },
+    ],
+  },
+  {
     version: "0.623.0",
     date: "2026-12-19",
     title: "Coulisses : tâches de nuit prêtes à tourner à part",

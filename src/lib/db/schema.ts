@@ -4042,6 +4042,8 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')`),
+  // ARC-16 (v0.622) : valeurs écrites par src/lib/pennylane/client.ts et services/finance/pennylane-write.ts.
+  check("pennylane_records_payment_status_ck", sql`${t.paymentStatus} IN ('paid', 'unpaid', 'partial', 'unknown')`),
 ]);
 
 /**
@@ -4628,6 +4630,15 @@ export const feedbackComments = pgTable("feedback_comments", {
 }, (t) => [
   index("feedback_comments_item_idx").on(t.feedbackId, t.createdAt),
   check("feedback_comments_kind_ck", sql`${t.kind} IN ('commentaire', 'reponse', 'statut', 'fusion')`),
+  // ARC-16 (v0.622) : les états recopiés viennent de feedback_items.status (même liste que feedback_items_status_ck).
+  check(
+    "feedback_comments_from_status_ck",
+    sql`${t.fromStatus} IS NULL OR ${t.fromStatus} IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')`,
+  ),
+  check(
+    "feedback_comments_to_status_ck",
+    sql`${t.toStatus} IS NULL OR ${t.toStatus} IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')`,
+  ),
 ]);
 
 /** Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. */
@@ -6346,10 +6357,10 @@ export const waiterClosings = pgTable("waiter_closings", {
   /** Nom du serveur tel qu'affiché, et sa clé normalisée (même clé que les ventes importées). */
   waiterLabel: text("waiter_label").notNull(),
   waiterKey: text("waiter_key").notNull(),
-  groupe: numeric("groupe", { precision: 12, scale: 2 }).notNull(),
-  cb: numeric("cb", { precision: 12, scale: 2 }).notNull(),
-  especes: numeric("especes", { precision: 12, scale: 2 }).notNull(),
-  autre: numeric("autre", { precision: 12, scale: 2 }).notNull(),
+  groupe: numeric("groupe", { precision: 19, scale: 2 }).notNull(),
+  cb: numeric("cb", { precision: 19, scale: 2 }).notNull(),
+  especes: numeric("especes", { precision: 19, scale: 2 }).notNull(),
+  autre: numeric("autre", { precision: 19, scale: 2 }).notNull(),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),

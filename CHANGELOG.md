@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.624.0] — 19/12/2026 — Architecture, lot 4 : données
+
+### Corrigé (audit d'architecture du 19/12, lot 4, migration 0270)
+- **Clés « même restaurant » (ARC-02)** : 96 clés composées `(organization_id, colonne) → parent(organization_id, id)` vers salariés, fournisseurs, produits, fiches techniques, équipements, bons de commande, factures d'achat et sociétés (`src/lib/db/org-keys.ts`). La base refuse une ligne qui cite la fiche d'une autre organisation. Migration auto-adaptative : posée `NOT VALID` puis validée, jamais posée si une ligne existante mélange deux organisations (rien modifié ni supprimé). Les clés simples restent. Test `tests/integration/cles-meme-restaurant.test.ts`. L'explorateur de base de l'administration ne les affiche pas en double, et la règle « chaque clé étrangère a son index » compte l'index de la colonne (sans organization_id) pour elles.
+- **Supprimer un salarié (ARC-18)** : refusé aussi s'il a un shift dans une semaine publiée, une prime ou retenue de paie, un ajustement de compteur (congés, heures) ou une signature de planning. Une fiche créée par erreur (brouillon seulement) reste supprimable. Test `tests/integration/suppression-salarie-arc18.test.ts`.
+- **Clôtures de serveur (ARC-17)** : `waiter_closings` (groupe, cb, espèces, autre) passe de `numeric(12,2)` à `numeric(19,2)`, même échelle, sans réécriture.
+- **États contrôlés (ARC-16)** : CHECK sur `pennylane_records.payment_status` et `feedback_comments.from_status / to_status`, posés seulement si toutes les lignes existantes les respectent.
+
+### Ajouté
+- **Stockage des fichiers hors de la base (ARC-01), prêt mais éteint** : `src/lib/storage/file-store.ts` (mode `base` par défaut ; `s3` seulement avec `ALTAIR_FILE_STORAGE=s3` et ses réglages). Utilisé par aucun écran, aucune donnée déplacée. Signature AWS v4 sans dépendance, testée sur le vecteur officiel (`tests/unit/file-store.test.ts`).
+- **Règles de données** : `docs/regles/REGLES_DONNEES.md` (précision des montants, clés même restaurant, conventions de colonnes, JSON, historique des migrations).
+
+### Laissé en place (suppression seulement après accord de Jonas)
+- 5 index redondants (ARC-28) et la table `supplier_order_reminders` (ARC-15) : liste et SQL dans `docs/regles/REGLES_DONNEES.md`, non appliqués. Lignes en JSON (ARC-19) et instantanés `drizzle/meta` (ARC-20) : documentés, rien retiré.
+
 ## [0.623.0] — 19/12/2026 — Architecture, lot 6 : tâches planifiées dans un conteneur à part
 
 ### Ajouté (audit d'architecture du 19/12, lot 6, ARC-25)

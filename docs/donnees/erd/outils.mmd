@@ -441,6 +441,7 @@ erDiagram
   organizations ||--o{ mail_reply_drafts : "organization_id"
   organizations ||--o{ mail_reply_templates : "organization_id"
   pennylane_records ||--o{ mail_documents : "pennylane_record_id"
+  suppliers ||--o{ mail_documents : "organization_id, supplier_id"
   suppliers ||--o{ mail_documents : "supplier_id"
   users ||--o{ ai_actions : "created_by"
   users ||--o{ ai_actions : "decided_by"
