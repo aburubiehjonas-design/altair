@@ -27,7 +27,7 @@ const EXAMPLE: Record<string, string> = {
 
 /**
  * Réponses aux avis (v0.329 ; dans Réglages › Modules depuis la v0.569, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
- * et une case « Publier toute seule » par note (3 à 5 ★, v0.610.5). Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
+ * et une case « Publier toute seule » par note (3 à 5 ★, v0.611.1). Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
  * (réglages déjà enregistrés conservés).
  */
 export default async function ReplyRulesPage({

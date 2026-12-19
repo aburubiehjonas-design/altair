@@ -109,7 +109,7 @@ const parisTime = (d: Date) =>
 
 /**
  * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et une case « Publier toute seule » par note
- * (v0.610.5, audit Marketing MKX-02 : une seule case publiait aussi les avis 1-2 ★). Les avis 1-2 ★ ne partent jamais seuls.
+ * (v0.611.1, audit Marketing MKX-02 : une seule case publiait aussi les avis 1-2 ★). Les avis 1-2 ★ ne partent jamais seuls.
  * Case cochée = chaque nouvel avis Google de cette note reçoit sa réponse personnalisée 1 h après son arrivée (8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -149,7 +149,7 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   };
 }
 
-/** « Répondre à tous les anciens avis » (v0.329) : depuis la v0.610.5, après l'aperçu /reputation/anciens-avis. */
+/** « Répondre à tous les anciens avis » (v0.329) : depuis la v0.611.1, après l'aperçu /reputation/anciens-avis. */
 export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   try {
@@ -165,7 +165,7 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
   }
 }
 
-/** « Corriger ces réponses sur Google » (v0.610.5) : remplace les réponses publiées avec « @[Prénom] ». Envoi public. */
+/** « Corriger ces réponses sur Google » (v0.611.1) : remplace les réponses publiées avec « @[Prénom] ». Envoi public. */
 export async function correctPublishedRepliesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   try {

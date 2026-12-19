@@ -1,5 +1,5 @@
 /**
- * Sécurité des réponses publiées sans relecture (v0.610.5, audit Marketing du 19/12/2026, MKX-01 à 04).
+ * Sécurité des réponses publiées sans relecture (v0.611.1, audit Marketing du 19/12/2026, MKX-01 à 04).
  * Fonctions pures, sans dépendance : utilisables côté serveur (publication automatique, enregistrement des modèles)
  * comme côté client.
  *
