@@ -179,7 +179,7 @@ export default async function PayablesPage({
   // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
   const credits = scope.error ? [] : await supplierCredits(s.ctx, scope.establishmentIds);
   const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
-  // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.5).
+  // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.10).
   const unprocessed = scope.error ? null : await unprocessedPayables(s.ctx, scope.establishmentIds);
   const canManage = hasPermission(s.ctx, "bank.manage");
   const canWrite = hasPermission(s.ctx, "pennylane.write");

@@ -338,12 +338,12 @@ interface Found {
   paidOn: string;
   paidVia: "pennylane" | "banque" | "altair";
   transactionRef: string | null;
-  /** Déjà payée avant la v0.634.5 mais vue « payée » seulement maintenant : rangée sans e-mail. */
+  /** Déjà payée avant la v0.634.10 mais vue « payée » seulement maintenant : rangée sans e-mail. */
   historic?: boolean;
 }
 
 /**
- * v0.634.5 (19/12/2026) : « payée hors Pennylane » et « paiement trouvé » comptent enfin comme payées. Les factures
+ * v0.634.10 (19/12/2026) : « payée hors Pennylane » et « paiement trouvé » comptent enfin comme payées. Les factures
  * passées dans cet état avant ce jour sont de l'historique : aucun avis de paiement ne part pour elles d'un coup.
  */
 export const RECLASSIFIED_PAID_BEFORE = "2026-12-20T00:00:00Z";

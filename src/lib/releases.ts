@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.5",
+    version: "0.634.10",
     date: "2026-12-19",
     title: "Finance : les mêmes chiffres que Pennylane",
     highlights: [
@@ -32,6 +32,17 @@ export const RELEASES = [
       {
         text: "Opérations bancaires : seules celles qu'aucune facture ne couvre restent « à justifier », comme dans Pennylane.",
         href: "/banque/mouvements",
+      },
+    ],
+  },
+  {
+    version: "0.634.6",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
       },
     ],
   },
