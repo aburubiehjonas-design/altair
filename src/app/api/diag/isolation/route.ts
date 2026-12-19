@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { isolationProbeEnabled, isolationState } from "@/lib/db/isolation-check";
+import { tenantDiagnostic } from "@/lib/db/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET() {
   if (!s?.ctx) return new Response(null, { status: 401 });
   const [a, b] = await Promise.all([isolationState(), isolationState()]);
   return Response.json(
-    { expectedOrg: s.ctx.organizationId, connections: [a, b] },
+    { expectedOrg: s.ctx.organizationId, connections: [a, b], ...tenantDiagnostic() },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

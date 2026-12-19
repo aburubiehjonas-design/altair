@@ -2,6 +2,9 @@
 
 ## [0.619.0] — 19/12/2026 — Architecture, lot 1 : garde-fous
 
+### Corrigé (trouvé par la nouvelle sonde)
+- **Routes sans cloisonnement de base** : les routes `route.ts` connectées (téléchargements, exports, PDF, fichiers) tournaient avec le rôle applicatif au lieu de `altair_tenant`. Next.js compile pages et routes dans des paquets séparés, chacun avec sa copie de `src/lib/db/tenant.ts`, alors que le pool est unique : la route liait l'organisation dans sa copie, le pool lisait l'autre. L'état de l'isolation est maintenant partagé par toutes les copies (`Symbol.for("altair.tenant.state")` sur globalThis). Le filtrage `organization_id` des services restait en place : aucune fuite constatée, mais la seconde barrière manquait. Vérifié sur l'application construite (sonde : rôle et organisation sur une route et sur une page) ; parcours e2e 99/99.
+
 ### Ajouté (audit d'architecture du 19/12, lot 1, choix de Jonas « Les 6 lots, un par un »)
 - **Étiquette de version (ARC-04)** : chaque mise en ligne réussie pose l'étiquette `vX.Y.Z` sur son commit (job `etiquette` de `ci.yml`, seul job autorisé à écrire dans le dépôt). La protection de la branche main est faite par le lot 1 de l'audit de cybersécurité (v0.616).
 - **Isolation par restaurant vérifiée sur le serveur construit (ARC-07)** : `tenant.ts` lit un module interne de Next.js ; le parcours e2e « Droits » appelle la sonde `/api/diag/isolation` après connexion et exige le rôle `altair_tenant` et l'organisation de la session sur deux connexions en parallèle. Sonde introuvable (404) hors de la CI (`ALTAIR_ENV=test` et `ALTAIR_E2E_DIAG=1`), refusée sans session. `src/lib/db/isolation-check.ts`, tests `tests/unit/isolation-probe.test.ts`.

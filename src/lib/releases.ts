@@ -27,6 +27,7 @@ export const RELEASES = [
       {
         text: "Un contrôle automatique vérifie à chaque mise à jour que chaque restaurant ne voit que ses propres données.",
       },
+      { text: "Les téléchargements et exports ont maintenant la même double protection par restaurant que les pages." },
       { text: "Les applications des stores sont construites à l'identique à chaque fois." },
     ],
   },
