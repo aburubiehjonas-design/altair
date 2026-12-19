@@ -281,7 +281,7 @@ export function HaccpHub({
                     {g.title}
                     <span className="text-sm font-medium text-muted tabular-nums">{g.items.length}</span>
                   </h2>
-                  <p className="text-meta text-muted">{g.subtitle}</p>
+                  <p className="text-meta text-muted max-sm:hidden">{g.subtitle}</p>
                 </div>
               </div>
               <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -295,8 +295,9 @@ export function HaccpHub({
                         href={i.href}
                         onClick={() => remember(i.href)}
                         data-hub-item={i.href}
+                        title={i.hint}
                         className={cn(
-                          "lift group relative flex min-h-[4.75rem] items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
+                          "lift group relative flex min-h-14 sm:min-h-[4.75rem] items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 shadow-xs touch-manipulation",
                           isLast && "border-accent/50 ring-2 ring-accent/20",
                         )}
                       >
@@ -320,7 +321,10 @@ export function HaccpHub({
                             )}
                             {isLast && <span className="text-xs font-medium text-accent">Dernière ouverte</span>}
                           </span>
-                          <span className="mt-0.5 line-clamp-2 block text-meta leading-snug text-muted">{i.hint}</span>
+                          {/* HX-30 : au téléphone, le nom et l'icône suffisent (moins de 150 mots à lire) ; la phrase reste cherchable. */}
+                          <span className="mt-0.5 line-clamp-2 block text-meta leading-snug text-muted max-sm:hidden">
+                            {i.hint}
+                          </span>
                         </span>
                         <ChevronRight
                           className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"

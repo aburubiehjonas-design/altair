@@ -14,6 +14,7 @@ import { MoreLinks } from "./more-links";
 import { StarterCard } from "./starter-card";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded } from "@/lib/haccp/starter";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : une grande tuile colorée par module
@@ -126,7 +127,7 @@ export async function TabletHome({
 
 /** Rappel mensuel des thermomètres, en quelques mots (v0.399). */
 export function thermoHint(th: { total: number; due: number; unreliable: number; soon: number }): string {
-  if (th.unreliable) return `${th.unreliable} non fiable(s) : revérifier`;
+  if (th.unreliable) return `${pluriel(th.unreliable, "non fiable", "non fiables")} : revérifier`;
   if (th.due) return `${th.due} à vérifier (eau glacée)`;
   if (!th.total) return "Vérification mensuelle à 0 °C";
   return th.soon ? `${th.soon} à vérifier bientôt` : "Tous vérifiés ce mois-ci";

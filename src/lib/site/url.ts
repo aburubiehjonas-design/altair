@@ -1,5 +1,6 @@
 /** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.342). */
-const FALLBACK = "https://altair.paris";
+export const OFFICIAL_URL = "https://altair.paris";
+const FALLBACK = OFFICIAL_URL;
 
 /**
  * Anciennes adresses d'ALTAIR, encore servies par le serveur : un visiteur de navigateur sans session y est renvoyé

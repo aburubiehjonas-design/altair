@@ -27,7 +27,7 @@ describe("HX-21 : bandeau du haut", () => {
     const b = calmBanner(tasks);
     expect(b.tone).toBe("neutre");
     expect(b.title).toBe("Rien d'urgent");
-    expect(b.hint).toBe(`${tasks.length} tâches à faire · la première avant 11 h 00`);
+    expect(b.hint).toBe(`${tasks.length} tâches à faire · la première avant 11\u00a0h\u00a000`);
   });
   it("plus rien à faire : vert « Tout est fait »", () => {
     expect(calmBanner([])).toEqual({ tone: "fait", title: "Tout est fait", hint: null });

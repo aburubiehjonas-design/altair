@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.615.0] — 19/12/2026 — HACCP : finitions (audit HACCP, lot 5)
+
+### Corrigé (audit HACCP du 19/12, lot 5 sur 5, + point A4 de l'audit UX)
+- UX-A4 : `TemperatureInput` prend `defaultNeg` (plage négative) ; `typedTemperature()` (pure) garde le « − » à la frappe, à l'effacement et au remplacement ; seul ± le retire. Placeholder « 3,5 » retiré de round-form.
+- HX-29 : `heure()` (src/lib/haccp/now.ts) avec espaces insécables, utilisé par dueLabel, titres de relevés, now-card, heures, nettoyage (formulaire + plan) ; pluriels calculés (`pluriel`) pour les tuiles (unités au singulier), thermoHint, envois hors ligne, personnelHint ; sélecteur d'établissement borné par son conteneur (`max-w-full` au lieu de `max-w-[80vw]`).
+- HX-30 : /haccp/registres au téléphone : phrases d'aide et sous-titres de groupe masqués (`max-sm:hidden`, phrase gardée en `title` et dans la recherche), description raccourcie : 67 mots visibles (avant 321), 24 pages toujours listées.
+- HX-32 : `sealVerifyUrl()` (haccp-seal.ts) : en production, QR et adresse imprimée = https://altair.paris quel que soit APP_URL ; ancienne adresse (altair.klencio.fr) remplacée partout ; en local/test l'adresse du serveur reste. `OFFICIAL_URL` exporté de src/lib/site/url.ts.
+- HX-33 : carte « Nouveau salarié » (3 gestes, `newcomerSteps()`), colonne « Accueil (règles signées) » : la date de signature sert de date d'accueil.
+- Tests : tests/unit/haccp-lot5.test.ts (12 tests) ; haccp-now.test.ts adapté (espaces insécables).
+- Aucune migration. Reste : voir K-643.
+
 ## [0.614.0] — 19/12/2026 — HACCP : terrain et groupe (audit HACCP, lot 4)
 
 ### Corrigé (audit HACCP du 19/12, lot 4 sur 5, + points A3 de l'audit UX)

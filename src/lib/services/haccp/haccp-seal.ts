@@ -15,10 +15,28 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { DOSSIER_MAX_ROWS, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpPmsPdf } from "@/lib/services/haccp/haccp-pms";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { LEGACY_HOSTS, OFFICIAL_URL } from "@/lib/site/url";
 
 const S = schema.haccpSealedExports;
 export const VERIFY_TOKEN_RE = /^[A-Za-z0-9_-]{16,40}$/;
 export const sha256Hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+/**
+ * HX-32 : adresse imprimée sous le QR du sceau. En production, toujours l'adresse publique officielle (https://altair.paris),
+ * quelle que soit l'adresse configurée du serveur (APP_URL vide, ancienne adresse, adresse interne) : l'inspecteur doit
+ * tomber sur le vrai site. Une ancienne adresse d'ALTAIR est aussi remplacée hors production. En local et en test,
+ * l'adresse du serveur reste (l'empreinte n'existe que dans cette base : un QR vers altair.paris n'y trouverait rien).
+ */
+export function sealVerifyUrl(origin: string, token: string, env: { NODE_ENV?: string } = process.env): string {
+  let base = origin.trim().replace(/\/+$/, "");
+  let host = "";
+  try {
+    host = new URL(base).hostname.toLowerCase();
+  } catch {
+    base = OFFICIAL_URL;
+  }
+  if (env.NODE_ENV === "production" || LEGACY_HOSTS.includes(host)) base = OFFICIAL_URL;
+  return `${base}/verifier/${token}`;
+}
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 /** Dossier HACCP scellé : PDF avec QR de vérification, empreinte enregistrée (une ligne par édition). */
@@ -34,7 +52,7 @@ export async function sealedHaccpDossier(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const token = randomBytes(15).toString("base64url");
-  const url = `${origin.replace(/\/$/, "")}/verifier/${token}`;
+  const url = sealVerifyUrl(origin, token);
   const qr = await QRCode.toBuffer(url, { type: "png", margin: 1, width: 240, errorCorrectionLevel: "M" });
   const d = await haccpDossier(ctx, establishmentId, period, now, dbx, maxRows, {
     qr: new Uint8Array(qr),
@@ -84,7 +102,7 @@ export async function sealedHaccpPms(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const token = randomBytes(15).toString("base64url");
-  const url = `${origin.replace(/\/$/, "")}/verifier/${token}`;
+  const url = sealVerifyUrl(origin, token);
   const qr = await QRCode.toBuffer(url, { type: "png", margin: 1, width: 240, errorCorrectionLevel: "M" });
   const d = await haccpPmsPdf(ctx, establishmentId, now, dbx, {
     qr: new Uint8Array(qr),

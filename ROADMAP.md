@@ -1,5 +1,6 @@
 # Feuille de route
 
+**19/12/2026 (v0.615)** : HACCP, audit lot 5 sur 5 : congélateur avec « − » prérempli, heures insécables, « Tout le HACCP » court au téléphone, QR des sceaux vers altair.paris, carte « Nouveau salarié ». Les 5 lots de l'audit HACCP du 19/12 sont en ligne.
 **19/12/2026 (v0.614)** : HACCP, audit lot 4 sur 5 : accueil sans faux « Rien à faire », rouge seulement en retard, vue de groupe, huiles hors ligne, allergènes revérifiés au changement de fournisseur, page Sondes factuelle.
 **19/12/2026 (v0.613)** : HACCP, audit lot 3 sur 5 : diagrammes et CCP par famille de production, rappel de lot jusqu'aux préparations, page Alerte sanitaire (rappel fournisseur, TIAC), textes officiels à jour.
 **19/12/2026 (v0.612)** : HACCP, audit lot 2 sur 5 : antidatage limité à 12 h et visible, PMS validé seulement complet et versionné, dossier avec jours incomplets, lots DLC inviolables, archive PDF avant suppression d'établissement.
