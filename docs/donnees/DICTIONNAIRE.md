@@ -28,7 +28,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 |---|---|---|---|
 | [account_invites](#t-account_invites) | Invitation à créer son mot de passe (accès salarié). | 9 | organization_id, sans RLS |
 | [audit_chain_checks](#t-audit_chain_checks) | — | 10 | RLS par organisation |
-| [audit_log](#t-audit_log) | Journal d'audit append-only (aucune mise à jour/suppression applicative). | 20 | organization_id, sans RLS |
+| [audit_log](#t-audit_log) | Journal d'audit append-only (aucune mise à jour/suppression applicative). | 20 | RLS par organisation |
 | [auth_throttle](#t-auth_throttle) | Tentatives de connexion par adresse IP (limitation de débit). | 4 | commune |
 | [clock_pins](#t-clock_pins) | Pointeuse : code PIN personnel du salarié (haché argon2id), verrouillage après plusieurs erreurs. | 7 | RLS par organisation |
 | [db_guard_runs](#t-db_guard_runs) | Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. | 8 | commune |
