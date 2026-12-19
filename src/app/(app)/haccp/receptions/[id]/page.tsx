@@ -10,7 +10,7 @@ import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } fr
 import { PrintButton } from "@/components/ui/print-button";
 import { cancelReceptionAction } from "../../actions";
 import { CancelForm } from "../../cancel-form";
-import { fmtDateTime } from "../../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Contrôle à réception" };
 const day = (d: string) => d.split("-").reverse().join("/");

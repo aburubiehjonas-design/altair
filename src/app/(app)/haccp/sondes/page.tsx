@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSensorAction } from "../auto-actions";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Sondes de température" };
 

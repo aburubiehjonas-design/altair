@@ -39,7 +39,7 @@ import {
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
 import { writeAudit } from "@/lib/services/core/audit";
-import { offerFreedPlace } from "@/lib/services/reservations/waitlist";
+import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export class ReservationError extends Error {}

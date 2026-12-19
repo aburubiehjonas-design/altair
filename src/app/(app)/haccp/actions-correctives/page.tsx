@@ -8,7 +8,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { closeCorrectiveActionAction, reportCorrectiveActionAction } from "../auto-actions";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
 

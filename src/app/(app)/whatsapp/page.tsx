@@ -8,7 +8,7 @@ import { getWhatsapp, whatsappContacts } from "@/lib/services/marketing/whatsapp
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { contactAction } from "./actions";
 import { Composer } from "./composer";
 

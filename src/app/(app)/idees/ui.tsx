@@ -6,15 +6,6 @@ import { voteAction } from "./actions";
 
 export const frDay = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
-export const frDateTime = (d: Date) =>
-  d.toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
 export function StatusBadge({ status }: { status: string }) {
   const d = statusDef(status);
   return <Badge tone={d.tone}>{d.label}</Badge>;

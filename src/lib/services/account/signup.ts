@@ -39,7 +39,8 @@ import {
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
-import { getPlatformSettings, platformMail } from "@/lib/services/platform/platform-settings";
+import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
+import { platformMail } from "@/lib/services/core/mail";
 import { slugify } from "@/lib/services/account/setup";
 
 type Meta = { ip: string | null; userAgent: string | null };

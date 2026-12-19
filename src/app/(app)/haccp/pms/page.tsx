@@ -6,7 +6,7 @@ import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { PMS_STATUS_LABEL, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { PmsSettingsForm, PmsValidateButton } from "./forms";
 
 export const metadata: Metadata = { title: "Plan de maîtrise sanitaire" };

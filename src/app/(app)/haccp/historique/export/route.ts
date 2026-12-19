@@ -7,7 +7,7 @@ import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell } from "@/lib/web/csv";
-import { fmtDateTime } from "@/lib/haccp/format";
+import { fmtDateTime } from "@/lib/format/date-heure";
 
 /** Export Excel (CSV « ; », UTF-8 avec BOM, ouvert directement par Excel) de l'historique d'un module HACCP. */
 export async function GET(req: Request) {

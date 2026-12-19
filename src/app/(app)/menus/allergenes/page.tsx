@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { setAllergenPageAction, setAllergenPageDishesAction } from "./actions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";

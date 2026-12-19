@@ -14,7 +14,7 @@ import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { CancelForm } from "../../haccp/cancel-form";
 import { MealForm } from "./meal-form";
 import { cancelStaffMealAction } from "./actions";

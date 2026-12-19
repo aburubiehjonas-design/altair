@@ -13,13 +13,9 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
-import { enqueueMail, mailboxSummary, teamMailConfig } from "@/lib/services/core/mail";
+import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { suspensionMail } from "@/lib/mail/messages";
-import {
-  getPlatformSettings,
-  platformMail,
-  platformMailOrganizationId,
-} from "@/lib/services/platform/platform-settings";
+import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { withoutTenant } from "@/lib/db/tenant";
 
 type Meta = { ip: string | null };

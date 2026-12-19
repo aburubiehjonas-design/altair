@@ -22,7 +22,7 @@ import { dayTasks } from "@/lib/services/steering/tasks";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "./ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ModuleTiles, unusedTiles } from "./module-tiles";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { TabletHome, thermoHint } from "./tablet-home";

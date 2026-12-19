@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { membersWith } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
-import { offerFreedPlace } from "@/lib/services/reservations/waitlist";
+import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 
 export class SelfServiceError extends Error {}
 type Meta = { ip: string | null; userAgent: string | null };

@@ -8,7 +8,7 @@ import { saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
-import { Stars } from "@/app/(app)/reputation/ui";
+import { Stars } from "@/components/ui/stars";
 
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";

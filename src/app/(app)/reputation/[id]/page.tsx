@@ -20,7 +20,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
 import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from "../actions";
 import { ReplyBox } from "../reply-box";
-import { GoogleReplyBadge, Stars, frDay } from "../ui";
+import { GoogleReplyBadge, frDay } from "../ui";
+import { Stars } from "@/components/ui/stars";
 import { platformOf } from "@/lib/reputation/platforms";
 
 export const metadata: Metadata = { title: "Avis client" };

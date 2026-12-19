@@ -6,7 +6,7 @@ import { and, asc as ascOrder, between, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime } from "@/lib/haccp/format";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   cleaningFrequencyLabel,

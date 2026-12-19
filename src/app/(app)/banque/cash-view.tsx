@@ -9,7 +9,7 @@ import { CASH_HORIZONS, cashAlertsOf, cashPosition, type DueItem } from "@/lib/s
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { cashSettingsAction } from "./actions";
 import { TreasuryChart } from "./chart";
 import { pluriel } from "@/lib/format/pluriel";

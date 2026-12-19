@@ -9,7 +9,8 @@ import { FEEDBACK_STATUSES, moduleLabel, statusDef } from "@/lib/feedback/rules"
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { CommentForm, DeleteIdeaForm, MergeForm, StatusForm } from "../forms";
-import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDateTime, frDay } from "../ui";
+import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDay } from "../ui";
+import { frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Idée" };

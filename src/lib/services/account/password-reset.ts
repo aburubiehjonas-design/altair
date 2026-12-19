@@ -28,7 +28,7 @@ import {
   validatePasswordPolicy,
 } from "@/lib/services/core/auth";
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
-import { platformMail } from "@/lib/services/platform/platform-settings";
+import { platformMail } from "@/lib/services/core/mail";
 
 export class ResetError extends Error {}
 export const RESET_EMAIL_MINUTES = 60;

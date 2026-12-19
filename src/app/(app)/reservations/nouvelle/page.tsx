@@ -8,7 +8,7 @@ import { getCustomer } from "@/lib/services/reservations/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { BookingForm } from "../booking-form";
 
 export const metadata: Metadata = { title: "Nouvelle réservation" };

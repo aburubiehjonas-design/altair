@@ -16,7 +16,8 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { AddThermometerForm, CheckButton, RetireButton } from "./thermo-forms";
 import { cancelThermometerCheckAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";

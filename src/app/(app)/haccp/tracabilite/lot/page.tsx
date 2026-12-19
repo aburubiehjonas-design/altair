@@ -5,7 +5,7 @@ import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { fmtDateTime } from "../../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Retrouver un lot" };

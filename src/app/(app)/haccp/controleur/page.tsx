@@ -5,7 +5,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { SHARE_DURATIONS } from "@/lib/services/compliance/compliance-share";
 import { listHaccpShares } from "@/lib/services/haccp/haccp-inspector-share";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { HaccpShareForm, RevokeShare } from "./share-form";
 
 export const metadata: Metadata = { title: "Accès contrôleur HACCP" };

@@ -1,3 +1,4 @@
+/** Affichage des devis (ton du statut, date courte), partagé par Devis et Commercial (rangé ici depuis la v0.620, ARC-09). */
 export const STATUS_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info"> = {
   brouillon: "neutral",
   envoye: "info",
