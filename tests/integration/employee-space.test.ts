@@ -395,7 +395,8 @@ describe("Fichiers salariés : empreinte, doublons, santé, journal (v0.87)", ()
     await expect(readEmployeeFile(manager, sante)).rejects.toThrow(SpaceError);
     const seen = await listEmployeeFilesDetailed(manager, cook);
     expect(seen.files.some((f) => f.id === sante)).toBe(false);
-    expect(seen.hiddenCount).toBe(1);
+    // v0.611.5 : les bulletins, contrats et pièces déposés plus haut sont aussi cachés au gérant.
+    expect(seen.hiddenCount).toBeGreaterThanOrEqual(1);
     await expect(
       uploadEmployeeFile(manager, cook, { category: "sante", fileName: "x.pdf", bytes: bytesOf("sante-2") }),
     ).rejects.toThrow(/santé/);
