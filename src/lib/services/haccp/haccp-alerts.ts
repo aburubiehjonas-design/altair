@@ -1,0 +1,170 @@
+/**
+ * Alertes sanitaires (HX-09, audit v0.610) : deux parcours guidés, chacun ouvre un écart au registre des actions
+ * correctives (openCorrectiveActionTx), jamais supprimé ; le journal horodaté est celui du registre et de l'audit.
+ * - Rappel ou retrait demandé par un fournisseur : produit + lot ; ALTAIR retrouve livraisons, étiquettes et préparations
+ *   (searchLot) dans tous les sites donnés et ouvre un écart par site concerné (lot retrouvé nulle part : site choisi).
+ * - Suspicion de TIAC : date du repas, plats, nombre de malades, symptômes (sans nom ni donnée de santé nominative) ; un
+ *   écart sur le site ; ALTAIR liste les plats témoins et préparations des jours précédant le repas.
+ * Aucun envoi externe : les démarches officielles sont rappelées, l'établissement les fait lui-même.
+ * Droits : haccp.record (tout salarié qui tient les registres). Filtrage organization_id + requireEstablishment.
+ */
+import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { alertDetail, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
+import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { HaccpError } from "@/lib/haccp/errors";
+
+const DAY = 86_400_000;
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${max} caractères au plus`)
+    .optional()
+    .nullable()
+    .transform((v) => v || null);
+
+const recallSchema = z.object({
+  establishmentIds: z.array(z.string().uuid("Établissement invalide")).min(1, "Choisissez un établissement").max(200),
+  /** Site où ouvrir l'écart si le lot n'est retrouvé nulle part (défaut : tous les sites donnés). */
+  fallbackEstablishmentId: z.string().uuid("Établissement invalide").optional().nullable(),
+  product: z.string().trim().min(2, "Nom du produit obligatoire").max(120),
+  lot: z.string().trim().min(2, "N° de lot obligatoire").max(60),
+  supplier: optText(120),
+  reason: optText(300),
+});
+
+/** Rappel fournisseur : un écart par site concerné, avec ce qu'ALTAIR a retrouvé du lot. */
+export async function startSupplierRecall(
+  ctx: AccessContext,
+  raw: z.input<typeof recallSchema>,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  const data = recallSchema.parse(raw);
+  const ests = [];
+  for (const id of [...new Set(data.establishmentIds)]) ests.push(await requireEstablishment(ctx, id, dbx));
+  const found = await searchLot(
+    ctx,
+    ests.map((e) => e.id),
+    data.lot,
+    dbx,
+  );
+  const perSite = (id: string) => ({
+    receptions: found.receptions.filter((x) => x.establishmentId === id).length,
+    labels: found.labels.filter((x) => x.establishmentId === id).length,
+    lots: found.lots.filter((x) => x.establishmentId === id).length,
+    preparations: found.preparations.filter((x) => x.establishmentId === id),
+  });
+  const touched = ests.filter((e) => {
+    const s = perSite(e.id);
+    return s.receptions + s.labels + s.lots + s.preparations.length > 0;
+  });
+  const fallback = ests.filter((e) => e.id === data.fallbackEstablishmentId);
+  const targets = touched.length ? touched : fallback.length ? fallback : ests;
+  const opened = await dbx.transaction(async (tx) => {
+    const out: { establishmentId: string; establishmentName: string; actionId: string }[] = [];
+    for (const e of targets) {
+      const s = perSite(e.id);
+      const preps = s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`).join(", ");
+      const lines = [
+        `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
+        `Trouvé ici : ${s.receptions} livraison(s), ${s.labels} étiquette(s), ${s.lots} lot(s) en stock, ${s.preparations.length} préparation(s)${preps ? ` : ${preps}`.slice(0, 300) : ""}.`,
+      ];
+      const actionId = await openCorrectiveActionTx(tx, {
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        source: "rappel_fournisseur",
+        dedupKey: `rappel_fournisseur:${e.id}:${lotKey(data.lot)}`,
+        title: `Rappel fournisseur : ${data.product} (lot ${data.lot})`,
+        detail: alertDetail(lines, RECALL_STEPS),
+        detectedAt: now,
+        createdBy: ctx.userId,
+      });
+      out.push({ establishmentId: e.id, establishmentName: e.name, actionId });
+    }
+    return out;
+  });
+  return { opened, found, steps: RECALL_STEPS };
+}
+
+const tiacSchema = z.object({
+  establishmentId: z.string().uuid("Établissement invalide"),
+  mealDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date du repas invalide"),
+  dishes: z.string().trim().min(2, "Indiquez les plats servis ou suspectés").max(300),
+  sickCount: z
+    .union([z.string(), z.number()])
+    .optional()
+    .nullable()
+    .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 10_000), "Nombre de malades invalide"),
+  symptoms: optText(200),
+});
+
+/** Suspicion de TIAC : un écart sur le site, plats témoins et préparations des 3 jours précédant le repas. */
+export async function startTiacSuspicion(
+  ctx: AccessContext,
+  raw: z.input<typeof tiacSchema>,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  const data = tiacSchema.parse(raw);
+  const est = await requireEstablishment(ctx, data.establishmentId, dbx);
+  if (data.mealDate > parisDay(now)) throw new HaccpError("Le repas ne peut pas être dans le futur.");
+  const K = schema.kitchenLabels;
+  const from = new Date(Date.parse(`${data.mealDate}T00:00:00Z`) - 3 * DAY);
+  const to = new Date(Date.parse(`${data.mealDate}T00:00:00Z`) + 2 * DAY);
+  const labels = await dbx
+    .select({
+      id: K.id,
+      kind: K.kind,
+      productLabel: K.productLabel,
+      lotNumber: K.lotNumber,
+      producedAt: K.producedAt,
+      dlc: K.dlc,
+      service: K.service,
+    })
+    .from(K)
+    .where(
+      and(
+        eq(K.organizationId, ctx.organizationId),
+        eq(K.establishmentId, est.id),
+        isNull(K.cancelledAt),
+        inArray(K.kind, ["temoin", "production"]),
+        gte(K.producedAt, from),
+        lt(K.producedAt, to),
+      ),
+    )
+    .orderBy(asc(K.producedAt))
+    .limit(200);
+  const witnesses = labels.filter((l) => l.kind === "temoin");
+  const productions = labels.filter((l) => l.kind === "production");
+  const lines = [
+    `Repas du ${frDay(data.mealDate)} : ${data.dishes}.`,
+    `${data.sickCount === null ? "Nombre de malades non renseigné" : `${data.sickCount} malade(s) signalé(s)`}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
+    witnesses.length
+      ? `Plats témoins : ${witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`).join(", ")}.`.slice(0, 300)
+      : "Aucun plat témoin étiqueté dans ALTAIR pour ces jours.",
+  ];
+  const actionId = await dbx.transaction((tx) =>
+    openCorrectiveActionTx(tx, {
+      organizationId: ctx.organizationId,
+      establishmentId: est.id,
+      source: "tiac",
+      dedupKey: `tiac:${est.id}:${data.mealDate}`,
+      title: `Suspicion d'intoxication (TIAC) : repas du ${frDay(data.mealDate)}`,
+      detail: alertDetail(lines, TIAC_STEPS),
+      detectedAt: now,
+      createdBy: ctx.userId,
+    }),
+  );
+  return { actionId, establishmentName: est.name, witnesses, productions, steps: TIAC_STEPS };
+}

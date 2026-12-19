@@ -26,27 +26,31 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Sondes de température" };
 
-/** Les 4 promesses des sondes connectées (texte de Jonas, 11/12/2026). */
+/**
+ * Les 4 encadrés des sondes connectées (structure du texte de Jonas, 11/12/2026). HX-27 (audit v0.610) : tant qu'aucun
+ * matériel n'est vérifié, seulement ce que le logiciel fait réellement (lu dans haccp-sensors.ts et testé) ; plus de
+ * « Branchez, c'est parti », « pas de technicien » ni « 24/7 » promis sans sonde validée.
+ */
 const PROMESSES = [
   {
     icon: MoonStar,
-    title: "Relevés 24/7, même fermé",
-    text: "Les températures de vos frigos et chambres froides sont relevées en continu. Le week-end, la nuit, les jours fériés : les capteurs ne dorment pas.",
+    title: "Relevés en continu, même fermé",
+    text: "Une sonde qui envoie ses mesures à ALTAIR les enregistre la nuit et le week-end aussi. Sans sonde, rien n'est relevé quand personne n'est là.",
   },
   {
     icon: Plug,
-    title: "Branchez, c'est parti",
-    text: "Installation en quelques minutes. Pas de technicien, pas de câblage. Vous branchez, on vous guide pour le reste.",
+    title: "Matériel à vérifier",
+    text: "Aucun modèle de sonde n'a encore été testé avec ALTAIR. Avant d'acheter, vérifiez avec le fabricant que la sonde sait envoyer ses mesures (voir l'encadré plus bas).",
   },
   {
     icon: BellRing,
     title: "Alerte en cas d'écart",
-    text: "Un frigo dépasse le seuil que vous avez fixé ? Une alerte part par notification et par e-mail, sans attendre le prochain relevé.",
+    text: `Une mesure hors plage ouvre une action corrective et prévient les responsables HACCP, selon leurs réglages d'alerte. Sans mesure depuis ${SENSOR_SILENT_MINUTES / 60} h, la sonde est signalée muette.`,
   },
   {
     icon: ClipboardCheck,
     title: "Registres HACCP automatiques",
-    text: "Plus besoin de noter les températures : les capteurs le font. Vos relevés s'enregistrent au fil de la journée et s'exportent en un clic.",
+    text: "Chaque mesure reçue devient un relevé signé par la sonde, dans le même registre et le même export que les relevés à la main.",
   },
 ] as const;
 
@@ -55,7 +59,7 @@ function Promesses() {
     <section aria-labelledby="capteurs-24-7" className="space-y-4">
       <div>
         <h2 id="capteurs-24-7" className="text-lg font-semibold text-fg">
-          Capteurs connectés 24/7
+          Capteurs connectés
         </h2>
         <p className="mt-1 text-sm text-muted">
           La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.

@@ -1341,7 +1341,8 @@ export const stockExpiryLots = pgTable("stock_expiry_lots", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  /** HX-15 (v0.612) : un produit qui a des lots ne s'efface pas (lots = registre DLC, ajout seul, seule la clôture change). */
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "no action" }),
   /** dlc (date limite de consommation) ou ddm (date de durabilité minimale, ex-DLUO). */
   kind: text("kind").notNull(),
   expiresOn: date("expires_on", { mode: "string" }).notNull(),
@@ -2506,6 +2507,8 @@ export const equipment = pgTable("equipment", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   /** Nombre de relevés attendus par jour (1 à 4). */
   readingsPerDay: integer("readings_per_day").notNull().default(2),
+  /** HX-24 (v0.612) : denrée la plus sensible stockée (code RECEPTION_CATEGORIES) : la plage est un repère réglé sur elle. */
+  foodCategory: text("food_category"),
   /** Fiche maintenance (étape 4). */
   brand: text("brand"),
   model: text("model"),
@@ -2625,7 +2628,7 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac')`),
   check("haccp_corrective_actions_proposal_ck", sql`(${t.proposedAt} IS NULL) = (${t.proposedAction} IS NULL) AND (${t.proposedAt} IS NULL) = (${t.proposedBy} IS NULL)`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
@@ -2861,6 +2864,72 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
 ]);
 
 /**
+ * HX-24 (v0.612) : historique des changements de plage d'un équipement, avec le motif (obligatoire). Ajout seul.
+ */
+export const equipmentThresholdChanges = pgTable("equipment_threshold_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  oldMin: numeric("old_min", { precision: 5, scale: 1 }),
+  oldMax: numeric("old_max", { precision: 5, scale: 1 }),
+  newMin: numeric("new_min", { precision: 5, scale: 1 }),
+  newMax: numeric("new_max", { precision: 5, scale: 1 }),
+  reason: text("reason").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("equipment_threshold_changes_eq_idx").on(t.equipmentId, t.createdAt),
+  index("equipment_threshold_changes_org_idx").on(t.organizationId, t.establishmentId),
+  index("equipment_threshold_changes_establishment_id_fkx").on(t.establishmentId),
+  index("equipment_threshold_changes_changed_by_fkx").on(t.changedBy),
+  check("equipment_threshold_changes_reason_ck", sql`length(trim(${t.reason})) >= 3`),
+]);
+
+/**
+ * HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte).
+ * Ajout seul : une validation ne remplace jamais la précédente.
+ */
+export const haccpPmsVersions = pgTable("haccp_pms_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  version: integer("version").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  /** Plan tel que validé : nom de l'établissement, réglages, sections (texte, tableaux), compteurs. */
+  content: jsonb("content").notNull(),
+  validatedBy: uuid("validated_by").notNull().references(() => users.id),
+  validatedByName: text("validated_by_name").notNull(),
+  validatedAt: timestamp("validated_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("haccp_pms_versions_uq").on(t.establishmentId, t.version),
+  index("haccp_pms_versions_org_idx").on(t.organizationId, t.establishmentId),
+  index("haccp_pms_versions_validated_by_fkx").on(t.validatedBy),
+]);
+
+/**
+ * HX-22 (v0.612) : registres HACCP d'un établissement supprimé, gardés en lecture seule (dossiers PDF figés faits juste
+ * avant l'effacement). Pas de clé vers l'établissement (il n'existe plus) ; ajout seul.
+ */
+export const haccpEstablishmentArchives = pgTable("haccp_establishment_archives", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Établissement d'origine (effacé) : simple identifiant, sans clé étrangère. */
+  sourceEstablishmentId: uuid("source_establishment_id").notNull(),
+  establishmentName: text("establishment_name").notNull(),
+  periodFrom: date("period_from", { mode: "string" }).notNull(),
+  periodTo: date("period_to", { mode: "string" }).notNull(),
+  pdf: bytea("pdf").notNull(),
+  sha256: text("sha256").notNull(),
+  /** Auteur de la suppression (identifiant seul : l'archive ne bloque jamais l'effacement d'un compte). */
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("haccp_establishment_archives_org_idx").on(t.organizationId, t.createdAt),
+]);
+
+/**
  * Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets)
  * et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan qui change ensuite
  * (équipement ajouté, durée modifiée…) s'affiche « modifié depuis la validation ». Historique des validations : journal d'audit.
@@ -2880,6 +2949,13 @@ export const haccpPmsProfiles = pgTable("haccp_pms_profiles", {
   validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
   validatedByName: text("validated_by_name"),
   validatedFingerprint: text("validated_fingerprint"),
+  /**
+   * HX-06 (audit HACCP v0.610) : familles de production retenues (diagrammes de fabrication) ; vide = déduites des réglages
+   * (cellule, maintien au chaud…). Réponses à l'arbre de décision CCP par « famille:étape » (4 oui/non) ; absentes = réponses
+   * types proposées par ALTAIR, marquées « À valider ».
+   */
+  productionFamilies: text("production_families").array(),
+  ccpAnswers: jsonb("ccp_answers").$type<Record<string, boolean[]>>(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -3121,9 +3197,12 @@ export const oilChecks = pgTable("oil_checks", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** HX-18 (v0.614) : identifiant créé sur l'appareil pour un contrôle saisi sans réseau (un renvoi ne compte jamais deux fois). */
+  clientRef: uuid("client_ref"),
   createdAt: createdAt(),
 }, (t) => [
   index("oil_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  uniqueIndex("oil_checks_client_ref_uq").on(t.organizationId, t.clientRef).where(sql`${t.clientRef} IS NOT NULL`),
   check("oil_checks_kind_ck", sql`${t.kind} IN ('controle', 'filtrage', 'changement')`),
   check("oil_checks_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
 ]);

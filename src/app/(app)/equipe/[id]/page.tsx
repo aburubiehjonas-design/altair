@@ -465,10 +465,20 @@ export default async function EmployeePage({
             <Card>
               <CardTitle>Santé et urgence</CardTitle>
               <dl>
-                <Row label="Handicap (RQTH)">
-                  {data.assistanceMasked ? "Masqué pendant l'assistance" : e.disability ? "Oui" : "Non"}
-                </Row>
-                <Row label="Suivi médical">{e.reinforcedMedical ? "Renforcé" : "Simple"}</Row>
+                {(data.canSeeSensitive || data.assistanceMasked) && (
+                  <>
+                    <Row label="Handicap (RQTH)">
+                      {data.assistanceMasked ? "Masqué pendant l'assistance" : e.disability ? "Oui" : "Non"}
+                    </Row>
+                    <Row label="Suivi médical">
+                      {data.assistanceMasked
+                        ? "Masqué pendant l'assistance"
+                        : e.reinforcedMedical
+                          ? "Renforcé"
+                          : "Simple"}
+                    </Row>
+                  </>
+                )}
                 {data.canSeeSensitive && (
                   <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>
                 )}

@@ -124,7 +124,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <CardTitle
                 hint={
                   pub.status === "blocked"
-                    ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : (pub.lastError ?? "réponse bloquée")}. Corrigez pour la reprogrammer.`
+                    ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : (pub.lastError ?? "réponse bloquée")}. Relisez, corrigez si besoin, puis publiez.`
                     : pub.status === "failed"
                       ? `Dernière erreur : ${pub.lastError ?? "inconnue"}.`
                       : `Publication automatique prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`
@@ -137,7 +137,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   <ActionForm
                     action={editScheduledAction}
                     hidden={{ id: r.id }}
-                    submit="Enregistrer la réponse prévue"
+                    submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
                     buttonClass={btn}
                   >
                     <textarea

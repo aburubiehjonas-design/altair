@@ -22,6 +22,7 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
+import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
@@ -124,6 +125,8 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       haccp_corrective_actions: "actions correctives HACCP",
       haccp_thermometers: "thermomètres",
       thermometer_checks: "vérifications des thermomètres",
+      equipment_threshold_changes: "changements de plage des équipements",
+      haccp_pms_versions: "versions validées du plan de maîtrise sanitaire",
     },
   },
   {
@@ -460,6 +463,8 @@ export async function deleteEstablishment(
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    // HX-22 : registres HACCP figés en PDF (lecture seule) avant l'effacement ; impossible = rien n'est effacé.
+    const haccpArchives = await archiveHaccpBeforePurge(tx as unknown as DB, ctx, [e.id]);
     const { counts, blockers } = await purgeScope(
       tx,
       { table: "establishments", id: e.id, organizationId: ctx.organizationId },
@@ -485,9 +490,10 @@ export async function deleteEstablishment(
       after: {
         total: s.total,
         accessesRemoved: s.accessesRemoved,
+        haccpArchives,
         counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)),
       },
     });
-    return { name: e.name, ...s };
+    return { name: e.name, haccpArchives, ...s };
   });
 }

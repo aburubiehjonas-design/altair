@@ -33,12 +33,21 @@ import {
 import {
   buildReplyDraft,
   findForbiddenWords,
+  firstNameOf,
   levelOf,
   type EffectivePolicy,
   type Level,
   type LevelKey,
 } from "@/lib/reputation/rules";
 import type { AutopublishLevels } from "@/lib/db/schema";
+import {
+  checkAutoReply,
+  hasLeftoverMarker,
+  leftoverMarkers,
+  ratingMismatch,
+  repairMarkers,
+  reviewLanguage,
+} from "@/lib/reputation/reply-safety";
 import {
   AUTOPUBLISH_CONFIRMATION,
   MAX_ATTEMPTS,
@@ -71,6 +80,13 @@ const A = schema.reviewAutopublish,
   V = schema.reviews;
 export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
+/**
+ * Avis 1 et 2 ★ : jamais publiés sans relecture (v0.611.4, audit Marketing MKX-02). ALTAIR prépare la réponse, prévient,
+ * et une personne la valide d'un geste (« J'ai relu : publier »).
+ */
+export const NEVER_AUTO_LEVELS: LevelKey[] = ["2", "1"];
+export const NEVER_AUTO_REASON = "avis 1 ou 2 ★, toujours relu par une personne";
+const neverAuto = (rating: number) => NEVER_AUTO_LEVELS.includes(levelOf(rating));
 /** Délais par défaut (minutes) : le temps pour une personne de relire, plus long pour les avis négatifs. */
 export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3": 720, "2": 1440, "1": 2880 };
 /**
@@ -133,7 +149,7 @@ const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels =>
     )?.[k];
     if (!v) continue;
     out[k] = {
-      enabled: v.enabled === true,
+      enabled: v.enabled === true && !NEVER_AUTO_LEVELS.includes(k),
       delayMinutes:
         typeof v.delayMinutes === "number"
           ? v.delayMinutes
@@ -164,6 +180,9 @@ async function draftFor(
     .where(eq(schema.reputationSettings.establishmentId, establishmentId));
   const name = est?.name ?? "notre établissement";
   const level = pol.levels[Number(levelOf(review.rating)) as Level];
+  // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
+  const detected = reviewLanguage(review.text);
+  const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
     establishment: name,
     signature: s?.signature || `L'équipe de ${name}`,
@@ -171,11 +190,28 @@ async function draftFor(
     template: level.template,
     keywords: await replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx),
     tone: pol.tone,
-    language: pol.language,
+    language,
     forbiddenWords: pol.forbiddenWords,
   });
-  return { text: d.text, blocked: d.blocked, tooLong: bytes(d.text) > REPLY_MAX_BYTES, establishmentName: name };
+  const check = checkAutoReply(review, d.text, language);
+  return {
+    text: d.text,
+    blocked: d.blocked,
+    hold: check.hold,
+    tooLong: bytes(d.text) > REPLY_MAX_BYTES,
+    establishmentName: name,
+  };
 }
+
+/** Raison affichée d'une réponse retenue (mot interdit, trop longue, ou à relire). */
+const holdReason = (d: { blocked: string[]; tooLong: boolean; hold: string[] }) =>
+  d.tooLong
+    ? `Réponse de plus de ${REPLY_MAX_BYTES} octets.`
+    : d.blocked.length
+      ? "Mot interdit dans la réponse."
+      : `À relire : ${d.hold.join(" ; ")}.`;
+const isHeld = (d: { blocked: string[]; tooLong: boolean; hold: string[] }) =>
+  d.blocked.length > 0 || d.tooLong || d.hold.length > 0;
 
 /** Réglages et état (Google connecté, établissement choisi, arrêt d'urgence, démonstration), avec un aperçu par note. */
 export async function getAutopublish(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -185,7 +221,7 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
   const org = await orgConnection(ctx.organizationId, dbx);
   const est = await establishmentConnection(ctx.organizationId, establishmentId, dbx);
   const policy = (await reputationPolicyFor(ctx, [establishmentId], dbx)).get(establishmentId)!;
-  const previews = {} as Record<LevelKey, { text: string; blocked: string[]; tooLong: boolean }>;
+  const previews = {} as Record<LevelKey, { text: string; blocked: string[]; hold: string[]; tooLong: boolean }>;
   for (const k of LEVEL_KEYS) {
     const d = await draftFor(
       ctx.organizationId,
@@ -194,7 +230,7 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
       dbx,
       policy,
     );
-    previews[k] = { text: d.text, blocked: d.blocked, tooLong: d.tooLong };
+    previews[k] = { text: d.text, blocked: d.blocked, hold: d.hold, tooLong: d.tooLong };
   }
   return {
     levels: levelsOf(row),
@@ -223,6 +259,7 @@ export async function saveAutopublish(
   const parsed = levelsSchema.safeParse(input.levels);
   if (!parsed.success) throw new AutopublishError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
   const levels = parsed.data as AutopublishLevels;
+  for (const k of NEVER_AUTO_LEVELS) levels[k] = { ...levels[k], enabled: false };
   return dbx.transaction(async (tx) => {
     const before = await settingsRow(ctx.organizationId, establishmentId, tx);
     const old = levelsOf(before);
@@ -255,6 +292,8 @@ export async function saveAutopublish(
         throw new AutopublishError(
           `La réponse ${k} ★ contient un mot interdit (« ${d.blocked[0]} ») : corrigez le modèle avant d'activer ce niveau.`,
         );
+      if (d.hold.length)
+        throw new AutopublishError(`La réponse ${k} ★ ne peut pas partir seule : ${d.hold[0]}. Corrigez le modèle.`);
       if (d.tooLong)
         throw new AutopublishError(`La réponse ${k} ★ dépasse ${REPLY_MAX_BYTES} octets : raccourcissez le modèle.`);
     }
@@ -345,10 +384,13 @@ export async function scheduleAutoReplies(
   const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
   for (const r of reviews) {
     const lv = levels[levelOf(r.rating)];
-    // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé.
-    if (!lv.enabled || r.hasReply || r.createdAt.getTime() < from) continue;
+    // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé. Avis 1-2 ★ : réponse préparée, à relire.
+    const manual = neverAuto(r.rating);
+    if ((!lv.enabled && !manual) || r.hasReply || r.createdAt.getTime() < from) continue;
+    if (manual && !LEVEL_KEYS.some((k) => levels[k].enabled)) continue;
     const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy);
-    const blocked = d.blocked.length > 0 || d.tooLong;
+    if (manual) d.hold.unshift(NEVER_AUTO_REASON);
+    const blocked = isHeld(d);
     const when = new Date(now.getTime() + lv.delayMinutes * 60_000);
     const [ins] = await tx
       .insert(P)
@@ -362,18 +404,23 @@ export async function scheduleAutoReplies(
         scheduledFor: blocked ? null : when,
         nextAttemptAt: blocked ? null : when,
         blockedWords: d.blocked.length ? d.blocked : null,
-        lastError: blocked
-          ? d.tooLong
-            ? `Réponse de plus de ${REPLY_MAX_BYTES} octets.`
-            : "Mot interdit dans la réponse."
-          : null,
+        lastError: blocked ? holdReason(d) : null,
       })
       .onConflictDoNothing({ target: P.reviewId })
       .returning({ id: P.id });
     if (!ins) continue;
     if (blocked) {
       out.blocked++;
-      await alertBlocked(tx, ctx.organizationId, establishmentId, d.establishmentName, r.id, r.rating, d.blocked);
+      await alertBlocked(
+        tx,
+        ctx.organizationId,
+        establishmentId,
+        d.establishmentName,
+        r.id,
+        r.rating,
+        d.blocked,
+        d.hold,
+      );
     } else out.scheduled++;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -385,6 +432,7 @@ export async function scheduleAutoReplies(
         status: blocked ? "blocked" : "scheduled",
         scheduledFor: blocked ? null : when.toISOString(),
         blockedWords: d.blocked,
+        hold: d.hold,
       },
     });
   }
@@ -504,7 +552,8 @@ export async function replyToOldReviews(
     let slot = 0;
     for (const r of rows) {
       const d = await draftFor(ctx.organizationId, e.id, r, tx, policy);
-      const blocked = d.blocked.length > 0 || d.tooLong;
+      if (neverAuto(r.rating)) d.hold.unshift(NEVER_AUTO_REASON);
+      const blocked = isHeld(d);
       const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
       const values = {
         status: blocked ? "blocked" : "scheduled",
@@ -514,11 +563,7 @@ export async function replyToOldReviews(
         nextAttemptAt: blocked ? null : when,
         attempts: 0,
         blockedWords: d.blocked.length ? d.blocked : null,
-        lastError: blocked
-          ? d.tooLong
-            ? `Réponse de plus de ${REPLY_MAX_BYTES} octets.`
-            : "Mot interdit dans la réponse."
-          : null,
+        lastError: blocked ? holdReason(d) : null,
         requestedBy: ctx.userId,
         publishedAt: null,
         googleReplyState: null,
@@ -564,15 +609,182 @@ export async function replyToOldReviews(
         people.map((p) => p.id),
         {
           kind: "avis_alerte",
-          title: `Anciens avis : ${out.blocked} réponse${out.blocked > 1 ? "s" : ""} bloquée${out.blocked > 1 ? "s" : ""}`,
+          title: `Anciens avis : ${out.blocked} réponse${out.blocked > 1 ? "s" : ""} à relire`,
           body: out.words.size
-            ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} »). Rien n'a été publié pour ces avis ; brouillons à corriger.`
-            : "Réponse trop longue : rien n'a été publié pour ces avis.",
-          href: "/administration/modules/reponses-avis",
+            ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} ») ou avis à relire. Rien n'a été publié pour ces avis.`
+            : "Avis sensibles, dans une autre langue ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
+          href: "/reputation",
         },
       );
     }
     return { scheduled: out.scheduled, blocked: out.blocked, until: out.until };
+  });
+}
+
+/** Avis examinés au plus pour l'aperçu « anciens avis » (au-delà, le décompte est donné sur cet échantillon). */
+export const OLD_PREVIEW_MAX = 300;
+
+/**
+ * Aperçu avant « Répondre à tous les anciens avis » (v0.611.4, audit Marketing MKX-01 : le bouton publiait sans aperçu).
+ * Pour chaque avis : la réponse qui partirait, ou la raison pour laquelle elle attendra une personne.
+ */
+export async function oldReviewsPreview(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await unansweredOld(ctx.organizationId, e.id, dbx);
+  const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
+  const items: {
+    reviewId: string;
+    rating: number;
+    author: string | null;
+    review: string | null;
+    reply: string;
+    hold: string | null;
+  }[] = [];
+  for (const r of rows.slice(0, OLD_PREVIEW_MAX)) {
+    const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
+    if (neverAuto(r.rating)) d.hold.unshift(NEVER_AUTO_REASON);
+    items.push({
+      reviewId: r.id,
+      rating: r.rating,
+      author: r.author,
+      review: r.text,
+      reply: d.text,
+      hold: isHeld(d) ? holdReason(d) : null,
+    });
+  }
+  return {
+    establishment: { id: e.id, name: e.name },
+    total: rows.length,
+    examined: items.length,
+    ready: items.filter((i) => !i.hold).length,
+    held: items.filter((i) => i.hold).length,
+    items,
+  };
+}
+
+/**
+ * Réponses déjà publiées sur Google avec un marqueur resté tel quel (« Bonjour @[Prénom] », publiées le 11/12/2026 par
+ * « Répondre à tous les anciens avis »). Pour chacune : la réponse corrigée (marqueur remplacé par le prénom, ou retiré).
+ * Une réponse corrigée qui citerait encore une autre note que celle de l'avis est refaite avec les réponses par note.
+ */
+export async function brokenPublishedReplies(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx
+    .select({
+      id: V.id,
+      rating: V.rating,
+      author: V.author,
+      text: V.text,
+      replyText: V.replyText,
+      repliedAt: V.repliedAt,
+      externalName: V.externalName,
+      pubStatus: P.status,
+    })
+    .from(V)
+    .leftJoin(P, eq(P.reviewId, V.id))
+    .where(
+      and(
+        eq(V.organizationId, ctx.organizationId),
+        eq(V.establishmentId, e.id),
+        eq(V.source, "google"),
+        isNotNull(V.externalName),
+        // Repérage large en base (crochets ou accolades), contrôle exact ensuite.
+        sql`(strpos(${V.replyText}, '[') > 0 OR strpos(${V.replyText}, '{') > 0)`,
+      ),
+    )
+    .orderBy(desc(V.repliedAt))
+    .limit(2000);
+  const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
+  const out: {
+    reviewId: string;
+    rating: number;
+    author: string | null;
+    before: string;
+    after: string | null;
+    pending: boolean;
+  }[] = [];
+  for (const r of rows) {
+    if (!r.replyText || !hasLeftoverMarker(r.replyText)) continue;
+    let after = repairMarkers(r.replyText, firstNameOf(r.author));
+    if (after && (ratingMismatch(after, r.rating).length || after.length < 5)) {
+      const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
+      after = d.blocked.length || d.tooLong || hasLeftoverMarker(d.text) ? null : d.text;
+    }
+    out.push({
+      reviewId: r.id,
+      rating: r.rating,
+      author: r.author,
+      before: r.replyText,
+      after,
+      pending: r.pubStatus === "scheduled" || r.pubStatus === "publishing",
+    });
+  }
+  return out;
+}
+
+/**
+ * « Corriger ces réponses sur Google » : la réponse corrigée remplace la réponse publiée (seule exception à la règle
+ * « jamais d'écrasement » : la réponse lue chez Google doit encore contenir le marqueur). Même file que les anciens avis
+ * (40 par minute, de 8 h à 22 h), au nom de la personne qui a appuyé. Envoi public : seulement sur son geste.
+ */
+export async function correctPublishedReplies(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reviews.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  if (await orgIsDemo(ctx.organizationId, dbx))
+    throw new AutopublishError("Organisation de démonstration : rien n'est publié sur Google.");
+  if (
+    !isConnected(await orgConnection(ctx.organizationId, dbx)) ||
+    !locationOf(await establishmentConnection(ctx.organizationId, e.id, dbx))
+  )
+    throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
+  const list = (await brokenPublishedReplies(ctx, e.id, dbx)).filter((b) => b.after && !b.pending);
+  if (!list.length) throw new AutopublishError("Aucune réponse publiée à corriger.");
+  return dbx.transaction(async (tx) => {
+    let slot = 0;
+    let until = now;
+    for (const b of list) {
+      const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
+      const values = {
+        status: "scheduled",
+        rating: b.rating,
+        text: b.after!,
+        scheduledFor: when,
+        nextAttemptAt: when,
+        attempts: 0,
+        blockedWords: null,
+        lastError: null,
+        requestedBy: ctx.userId,
+        publishedAt: null,
+        googleReplyState: null,
+        updatedAt: now,
+      };
+      await tx
+        .insert(P)
+        .values({ organizationId: ctx.organizationId, establishmentId: e.id, reviewId: b.reviewId, ...values })
+        .onConflictDoUpdate({
+          target: P.reviewId,
+          set: values,
+          setWhere: sql`${P.status} NOT IN ('scheduled', 'publishing')`,
+        });
+      slot++;
+      if (when > until) until = when;
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "review.reply_correction",
+      entityType: "establishment",
+      entityId: e.id,
+      after: { scheduled: list.length, until: until.toISOString() },
+    });
+    return { scheduled: list.length, until };
   });
 }
 
@@ -584,6 +796,7 @@ async function alertBlocked(
   reviewId: string,
   rating: number,
   words: string[],
+  hold: string[] = [],
 ) {
   const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
   await notify(
@@ -592,10 +805,12 @@ async function alertBlocked(
     people.map((p) => p.id),
     {
       kind: "avis_alerte",
-      title: `Réponse automatique bloquée : ${estName}`,
+      title: words.length ? `Réponse automatique bloquée : ${estName}` : `Avis à relire : ${estName}`,
       body: words.length
         ? `Avis ${rating} ★ : mot interdit (« ${words.join(" », « ")} »). Rien n'a été publié ; brouillon à corriger.`
-        : `Avis ${rating} ★ : réponse trop longue. Rien n'a été publié.`,
+        : hold.length
+          ? `Avis ${rating} ★ : ${hold.join(" ; ")}. Rien n'a été publié ; relisez la réponse puis publiez-la.`
+          : `Avis ${rating} ★ : réponse trop longue. Rien n'a été publié.`,
       href: `/reputation/${reviewId}`,
     },
   );
@@ -837,6 +1052,7 @@ async function publishOne(
     status: "published" | "failed" | "skipped" | "blocked" | "cancelled" | "scheduled",
     extra: Partial<Pub> = {},
     review: Partial<typeof V.$inferSelect> | null = null,
+    replacing: string | null = null,
   ) => {
     await dbx.transaction(async (tx) => {
       await tx
@@ -848,7 +1064,13 @@ async function publishOne(
         await tx
           .update(V)
           .set(review)
-          .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId), isNull(V.replyText)));
+          .where(
+            and(
+              eq(V.id, p.reviewId),
+              eq(V.organizationId, p.organizationId),
+              replacing === null ? isNull(V.replyText) : eq(V.replyText, replacing),
+            ),
+          );
       await writeAudit(tx, {
         organizationId: p.organizationId,
         userId: ctx.userId,
@@ -864,6 +1086,11 @@ async function publishOne(
     .from(V)
     .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
   if (!review) return null;
+  // Avis 1-2 ★ prévu avant la v0.611.4 : retenu, à relire (jamais publié seul).
+  if (levels && neverAuto(review.rating)) {
+    await finish("blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
+    return "blocked";
+  }
   // Réponse demandée à la main (anciens avis) : publiée quel que soit le réglage de la publication automatique.
   if (levels && !levels[levelOf(review.rating)].enabled) {
     await finish("cancelled", {
@@ -872,7 +1099,9 @@ async function publishOne(
     });
     return "skipped";
   }
-  if (review.replyText) {
+  // Correction d'une réponse publiée avec un marqueur (« @[Prénom] ») : demandée par une personne, elle remplace l'ancienne.
+  const correcting = !!p.requestedBy && hasLeftoverMarker(review.replyText);
+  if (review.replyText && !correcting) {
     await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
     return "skipped";
   }
@@ -887,10 +1116,16 @@ async function publishOne(
   // Mots interdits revérifiés avec les réglages du moment.
   const words = (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords;
   const bad = findForbiddenWords(p.text, words);
-  if (bad.length || bytes(p.text) > REPLY_MAX_BYTES) {
+  // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
+  const markers = leftoverMarkers(p.text);
+  if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
     await finish("blocked", {
       blockedWords: bad.length ? bad : null,
-      lastError: bad.length ? "Mot interdit dans la réponse." : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
+      lastError: bad.length
+        ? "Mot interdit dans la réponse."
+        : markers.length
+          ? `À relire : marqueur non remplacé (${markers.slice(0, 2).join(", ")}).`
+          : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
       nextAttemptAt: null,
     });
     const [est] = await dbx
@@ -905,6 +1140,7 @@ async function publishOne(
       p.reviewId,
       review.rating,
       bad,
+      markers.length ? [`marqueur non remplacé (${markers[0]})`] : [],
     );
     return "blocked";
   }
@@ -919,7 +1155,12 @@ async function publishOne(
     // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
     const g = await googleGetReview(token, review.externalName, f);
     const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
-    if (existing && typeof existing.comment === "string" && existing.comment.trim()) {
+    if (
+      existing &&
+      typeof existing.comment === "string" &&
+      existing.comment.trim() &&
+      !(correcting && hasLeftoverMarker(existing.comment))
+    ) {
       const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
       await finish(
         "skipped",
@@ -930,6 +1171,7 @@ async function publishOne(
           repliedBy: null,
           replyOrigin: "google",
         },
+        correcting ? review.replyText : null,
       );
       return "skipped";
     }
@@ -956,7 +1198,7 @@ async function publishOne(
       .select({ replyText: V.replyText })
       .from(V)
       .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
-    if (!now2 || now2.replyText) {
+    if (!now2 || (now2.replyText && !(correcting && now2.replyText === review.replyText))) {
       await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
       return "skipped";
     }
@@ -965,6 +1207,7 @@ async function publishOne(
       "published",
       { publishedAt: now, googleReplyState: r.state, lastError: null, nextAttemptAt: null },
       { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+      correcting ? review.replyText : null,
     );
     return "published";
   } catch (e) {
@@ -1024,6 +1267,9 @@ export async function editScheduledReply(
     (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords,
   );
   if (bad.length) throw new AutopublishError(`La réponse contient un mot interdit : « ${bad[0]} ».`);
+  const markers = leftoverMarkers(t);
+  if (markers.length)
+    throw new AutopublishError(`« ${markers[0]} » ne sera pas remplacé : écrivez le prénom du client ou retirez-le.`);
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
     await tx
@@ -1036,6 +1282,8 @@ export async function editScheduledReply(
         blockedWords: null,
         lastError: null,
         attempts: p.status === "failed" ? 0 : p.attempts,
+        // Relue par une personne : publiée avec ses droits, quel que soit le réglage « Automatique » de la note.
+        requestedBy: ctx.userId,
         updatedAt: now,
       })
       .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));

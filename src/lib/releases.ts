@@ -46,6 +46,108 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.614.0",
+    date: "2026-12-19",
+    title: "HACCP : accueil plus juste et vue de groupe",
+    highlights: [
+      {
+        text: "L'accueil ne dit plus « Rien à faire » quand des tâches HACCP restent à faire : elles s'affichent avec leur heure limite.",
+        href: "/haccp",
+      },
+      { text: "Une tuile HACCP ne passe au rouge qu'en cas de retard. Avant l'heure limite, elle est orange." },
+      { text: "Changer le fournisseur d'un produit le remet « allergènes à vérifier »." },
+      { text: "Le contrôle des huiles marche aussi sans réseau.", href: "/haccp/huiles" },
+      {
+        text: "Nouvelle « Vue de groupe » : tous vos établissements, du plus urgent au plus à jour.",
+        href: "/haccp/groupe",
+      },
+    ],
+  },
+  {
+    version: "0.613.0",
+    date: "2026-12-19",
+    title: "HACCP : méthode HACCP et alertes sanitaires",
+    highlights: [
+      {
+        text: "Plan sanitaire : chaque famille de production a son diagramme. 4 cases oui/non disent si une étape est un point critique.",
+        href: "/haccp/pms",
+      },
+      {
+        text: "« Retrouver un lot » trouve aussi les préparations faites avec ce lot et les sites concernés.",
+        href: "/haccp/tracabilite",
+      },
+      {
+        text: "Nouvelle page « Alerte sanitaire » : rappel d'un fournisseur ou suspicion d'intoxication, avec qui prévenir.",
+        href: "/haccp/alerte",
+      },
+      {
+        text: "Textes officiels à jour : formation hygiène (arrêté du 12 février 2024), refroidissement rapide obligatoire en restauration collective.",
+      },
+    ],
+  },
+  {
+    version: "0.612.0",
+    date: "2026-12-19",
+    title: "HACCP : des registres incontestables",
+    highlights: [
+      {
+        text: "Un relevé saisi sans réseau ne peut plus être daté de plus de 12 h en arrière. S'il arrive en retard, c'est écrit.",
+        href: "/haccp/temperatures",
+      },
+      {
+        text: "Le plan de maîtrise sanitaire se valide seulement quand il est complet. Chaque version validée est gardée.",
+        href: "/haccp/pms",
+      },
+      {
+        text: "Le dossier pour le contrôleur montre ce qui était attendu, ce qui a été fait et les jours incomplets.",
+        href: "/haccp/dossier",
+      },
+      { text: "Changer la plage d'un frigo demande un motif, gardé dans son historique." },
+      { text: "Supprimer un établissement garde ses registres HACCP en PDF (HACCP › Archives)." },
+    ],
+  },
+  {
+    version: "0.611.5",
+    date: "2026-12-19",
+    title: "Documents des salariés mieux protégés",
+    highlights: [
+      {
+        text: "Bulletins de paie, pièces d'identité, contrats et DPAE ne s'ouvrent plus que pour la direction, la RH et la comptable.",
+      },
+      { text: "La mention RQTH et le suivi médical renforcé sont masqués aux chefs, managers et contrôleurs." },
+      { text: "Un manager peut toujours ranger un contrat ou une DPAE dans le dossier, sans pouvoir le relire." },
+    ],
+  },
+  {
+    version: "0.611.4",
+    date: "2026-12-19",
+    title: "Réponses aux avis plus sûres",
+    highlights: [
+      {
+        text: "Une case « Publier toute seule » par note (3, 4 et 5 ★). Les avis 1 et 2 ★ ne partent jamais seuls : la réponse est prête, vous la validez.",
+        href: "/administration/modules/reponses-avis",
+      },
+      {
+        text: "Un avis sensible (facturation, hygiène, allergie…) ou écrit dans une autre langue vous attend avant toute réponse.",
+      },
+      {
+        text: "Les réponses publiées avec « @[Prénom] » sont listées et se corrigent sur Google en un bouton.",
+        href: "/administration/modules/reponses-avis",
+      },
+      { text: "« Répondre à tous les anciens avis » montre d'abord les réponses avant de les envoyer." },
+    ],
+  },
+  {
+    version: "0.611.3",
+    date: "2026-12-19",
+    title: "Corrections préparées plus vite",
+    highlights: [
+      {
+        text: "Chaque amélioration est préparée et vérifiée plus vite avant sa mise en ligne, avec les mêmes contrôles.",
+      },
+    ],
+  },
+  {
     version: "0.611.0",
     date: "2026-12-19",
     title: "HACCP : écarts validés par un responsable",

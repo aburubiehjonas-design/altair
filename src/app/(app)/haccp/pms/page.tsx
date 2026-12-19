@@ -3,13 +3,15 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { haccpPms } from "@/lib/services/haccp/haccp-pms";
+import { haccpPms, listPmsVersions } from "@/lib/services/haccp/haccp-pms";
 import { PMS_STATUS_LABEL, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { PmsSettingsForm, PmsValidateButton } from "./forms";
+import { PRODUCTION_FAMILIES } from "@/lib/haccp/ccp";
+import { PmsCcpForm, PmsFamiliesForm, PmsSettingsForm, PmsValidateButton } from "./forms";
 
 export const metadata: Metadata = { title: "Plan de maîtrise sanitaire" };
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const TONE: Record<PmsStatus, "success" | "warning" | "danger"> = {
   renseigne: "success",
@@ -45,7 +47,12 @@ function BlockView({ b }: { b: PmsBlock }) {
             </Badge>
             {b.text}
           </span>
-          <Link href={b.href} className="font-semibold text-accent underline underline-offset-2">
+          {/* HX-28 (audit v0.610) : lien vers la section à compléter en vrai bouton de 44 px (il mesurait 20 px au doigt). */}
+          <Link
+            href={b.href}
+            data-pms-fix
+            className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
+          >
             {b.action}
           </Link>
         </p>
@@ -102,6 +109,7 @@ export default async function PmsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const plan = est ? await haccpPms(s.ctx, est.id) : null;
+  const versions = est ? await listPmsVersions(s.ctx, est.id) : [];
   return (
     <>
       <PageHeader
@@ -145,6 +153,11 @@ export default async function PmsPage({
                 <span className="ml-2 text-xs text-muted">
                   {plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes
                 </span>
+                <span className={`ml-2 text-xs ${plan.review.overdue ? "font-semibold text-danger" : "text-muted"}`}>
+                  {plan.review.dueOn
+                    ? `Revue annuelle avant le ${frDay(plan.review.dueOn)}${plan.review.overdue ? " (en retard)" : ""}`
+                    : "Revue annuelle : à faire"}
+                </span>
               </p>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -153,7 +166,7 @@ export default async function PmsPage({
                 >
                   PDF
                 </a>
-                {canManage && (
+                {canManage && plan.counts.manquant === 0 && (
                   <PmsValidateButton
                     establishmentId={est.id}
                     label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
@@ -161,6 +174,9 @@ export default async function PmsPage({
                 )}
               </div>
             </div>
+            {canManage && plan.counts.manquant > 0 && (
+              <p className="mt-3 text-sm text-danger">Complétez les sections « Donnée manquante » pour valider.</p>
+            )}
             {plan.todo.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2" data-testid="pms-todo">
                 {plan.todo.map((t, i) => (
@@ -168,7 +184,7 @@ export default async function PmsPage({
                     key={i}
                     href={t.href}
                     title={t.text}
-                    className="inline-flex h-10 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
+                    className="inline-flex min-h-11 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
                   >
                     {t.action}
                   </Link>
@@ -197,6 +213,42 @@ export default async function PmsPage({
             </details>
           ))}
           {canManage && (
+            <details id="ccp" className="rounded-2xl border border-border bg-surface shadow-xs">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-base font-semibold">
+                <span>Diagrammes et points critiques (CCP)</span>
+                {plan.method.diagrams.every((d) => d.confirmed) ? (
+                  <Badge tone="success">Confirmé</Badge>
+                ) : (
+                  <Badge tone="warning">À confirmer</Badge>
+                )}
+              </summary>
+              <div className="space-y-6 border-t border-border px-5 py-4">
+                <p className="text-sm text-muted">
+                  Cochez vos familles de production{plan.method.deduced ? " (proposées d'après vos équipements)" : ""},
+                  puis confirmez les réponses : case cochée = oui. ALTAIR classe chaque étape.
+                </p>
+                <PmsFamiliesForm
+                  establishmentId={est.id}
+                  families={PRODUCTION_FAMILIES.map((f) => ({ code: f.code, label: f.label }))}
+                  selected={plan.method.families}
+                />
+                {plan.method.diagrams.map((d) => (
+                  <div key={d.family} className="space-y-2">
+                    <p className="text-sm font-semibold">
+                      {d.label} {!d.confirmed && <Badge tone="warning">Réponses types</Badge>}
+                    </p>
+                    <PmsCcpForm
+                      key={`${d.family}-${d.steps.map((x) => x.answers.join()).join("|")}`}
+                      establishmentId={est.id}
+                      family={d.family}
+                      steps={d.steps.map((x) => ({ step: x.step, label: x.label, answers: x.answers }))}
+                    />
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+          {canManage && (
             <details
               id="reglages"
               className="rounded-2xl border border-border bg-surface shadow-xs"
@@ -208,6 +260,28 @@ export default async function PmsPage({
               <div className="border-t border-border px-5 py-4">
                 <PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} />
               </div>
+            </details>
+          )}
+          {versions.length > 0 && (
+            <details id="versions" className="rounded-2xl border border-border bg-surface shadow-xs">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
+                Versions validées ({versions.length})
+              </summary>
+              <ul className="divide-y divide-border border-t border-border" data-testid="pms-versions">
+                {versions.map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                    <span>
+                      Version {v.version} · {v.validatedByName}, {dt(v.validatedAt)}
+                    </span>
+                    <a
+                      href={`/haccp/pms/version?v=${v.id}`}
+                      className="inline-flex min-h-11 items-center px-2 font-semibold text-accent underline underline-offset-2"
+                    >
+                      PDF
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </details>
           )}
           <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>

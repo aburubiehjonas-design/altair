@@ -1,0 +1,202 @@
+/**
+ * HX-08 (v0.612) : registres attendus / faits / manquants sur une période, pour le dossier remis au contrôleur.
+ *
+ * - Températures : chaque équipement suivi attend `readings_per_day` relevés par jour (relevés de sonde compris) ;
+ *   au-delà, un relevé de plus ne comble pas le manque d'un autre équipement.
+ * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour.
+ * - Jours fermés exclus, même règle que la détection automatique (`openOnDay`) ; un équipement ou un poste compte à partir
+ *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
+ * - « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée (HX-02).
+ * Lecture seule ; droits haccp.view, filtrage organisation et établissement.
+ */
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import type { Period } from "@/lib/finance";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { LATE_ENTRY_MINUTES } from "@/lib/haccp/offline-time";
+
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+
+export type RegisterTotals = { expected: number; done: number; late: number; missing: number };
+export type IncompleteDay = {
+  day: string;
+  temperatures: number;
+  cleaning: number;
+  details: string[];
+  corrective: string | null;
+};
+export type Completeness = {
+  /** Jours jugés (ouverts, passés) / jours fermés exclus. */
+  openDays: number;
+  closedDays: string[];
+  temperatures: RegisterTotals;
+  cleaning: RegisterTotals;
+  incompleteDays: IncompleteDay[];
+};
+
+const activeOn = (created: Date, archived: Date | null, day: string) =>
+  parisDay(created) < day && (!archived || parisDay(archived) > day);
+
+export async function registerCompleteness(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<Completeness> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now);
+  const days: string[] = [];
+  for (let d = period.from; d <= period.to && d < today; d = nextDay(d)) days.push(d);
+  const out: Completeness = {
+    openDays: 0,
+    closedDays: [],
+    temperatures: { expected: 0, done: 0, late: 0, missing: 0 },
+    cleaning: { expected: 0, done: 0, late: 0, missing: 0 },
+    incompleteDays: [],
+  };
+  if (!days.length) return out;
+  const first = days[0]!,
+    last = days[days.length - 1]!;
+
+  const E = schema.equipment,
+    R = schema.temperatureReadings;
+  const eqs = await dbx
+    .select({ id: E.id, name: E.name, per: E.readingsPerDay, createdAt: E.createdAt, archivedAt: E.archivedAt })
+    .from(E)
+    .where(
+      and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), eq(E.tempTracked, true)),
+    );
+  const readDay = sql<string>`${dayOf(R.readAt)}::text`;
+  const readings = eqs.length
+    ? await dbx
+        .select({
+          eq: R.equipmentId,
+          day: readDay,
+          n: sql<number>`count(*)::int`,
+          late: sql<number>`count(*) filter (where ${R.createdAt} > ${R.readAt} + make_interval(mins => ${LATE_ENTRY_MINUTES}))::int`,
+        })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            eq(R.establishmentId, establishmentId),
+            sql`${R.cancelledAt} IS NULL`,
+            sql`${dayOf(R.readAt)} BETWEEN ${first}::date AND ${last}::date`,
+          ),
+        )
+        .groupBy(R.equipmentId, readDay)
+    : [];
+  const rk = new Map(readings.map((r) => [`${r.eq}|${r.day}`, r]));
+
+  const T = schema.cleaningTasks,
+    Z = schema.cleaningZones,
+    C = schema.cleaningRecords;
+  const tasks = await dbx
+    .select({
+      id: T.id,
+      name: T.name,
+      zone: Z.name,
+      createdAt: T.createdAt,
+      archivedAt: T.archivedAt,
+      zoneArchivedAt: Z.archivedAt,
+    })
+    .from(T)
+    .innerJoin(Z, eq(Z.id, T.zoneId))
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        eq(Z.establishmentId, establishmentId),
+        inArray(T.frequency, ["jour", "service"]),
+      ),
+    );
+  const doneDay = sql<string>`${dayOf(C.doneAt)}::text`;
+  const cleaned = tasks.length
+    ? await dbx
+        .select({ task: C.taskId, day: doneDay, n: sql<number>`count(*)::int` })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, ctx.organizationId),
+            inArray(
+              C.taskId,
+              tasks.map((t) => t.id),
+            ),
+            sql`${C.cancelledAt} IS NULL`,
+            sql`${dayOf(C.doneAt)} BETWEEN ${first}::date AND ${last}::date`,
+          ),
+        )
+        .groupBy(C.taskId, doneDay)
+    : [];
+  const ck = new Set(cleaned.filter((c) => Number(c.n) > 0).map((c) => `${c.task}|${c.day}`));
+
+  const CA = schema.haccpCorrectiveActions;
+  const keys = days.flatMap((d) => [
+    `releves_manquants:${establishmentId}:${d}`,
+    `nettoyage_manquant:${establishmentId}:${d}`,
+  ]);
+  const actions = await dbx
+    .select({ key: CA.dedupKey, closedAt: CA.closedAt, actionTaken: CA.actionTaken })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.dedupKey, keys)));
+  const byKey = new Map(actions.map((a) => [a.key, a]));
+  const caText = (k: string) => {
+    const a = byKey.get(k);
+    if (!a) return null;
+    return a.closedAt ? `traitée : ${a.actionTaken ?? ""}`.trim() : "ouverte, à traiter";
+  };
+
+  for (const day of days) {
+    if (!(await openOnDay(dbx, establishmentId, day))) {
+      out.closedDays.push(day);
+      continue;
+    }
+    out.openDays++;
+    const details: string[] = [];
+    let tMissing = 0,
+      cMissing = 0;
+    for (const e of eqs) {
+      if (!activeOn(e.createdAt, e.archivedAt, day)) continue;
+      const r = rk.get(`${e.id}|${day}`);
+      const n = Number(r?.n ?? 0);
+      const done = Math.min(n, e.per);
+      out.temperatures.expected += e.per;
+      out.temperatures.done += done;
+      out.temperatures.late += Number(r?.late ?? 0);
+      if (done < e.per) {
+        tMissing += e.per - done;
+        details.push(`${e.name} ${n}/${e.per}`);
+      }
+    }
+    for (const t of tasks) {
+      if (!activeOn(t.createdAt, t.archivedAt ?? t.zoneArchivedAt, day)) continue;
+      out.cleaning.expected += 1;
+      if (ck.has(`${t.id}|${day}`)) out.cleaning.done += 1;
+      else {
+        cMissing += 1;
+        details.push(`nettoyage ${t.zone} › ${t.name}`);
+      }
+    }
+    out.temperatures.missing += tMissing;
+    out.cleaning.missing += cMissing;
+    if (tMissing || cMissing) {
+      const ca = [
+        tMissing ? caText(`releves_manquants:${establishmentId}:${day}`) : null,
+        cMissing ? caText(`nettoyage_manquant:${establishmentId}:${day}`) : null,
+      ].filter(Boolean);
+      out.incompleteDays.push({
+        day,
+        temperatures: tMissing,
+        cleaning: cMissing,
+        details,
+        corrective: ca.length ? ca.join(" ; ") : null,
+      });
+    }
+  }
+  return out;
+}

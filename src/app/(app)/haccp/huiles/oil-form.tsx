@@ -2,6 +2,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
+import { TECHNICAL_FAILURE, isOffline, keepOffline } from "../offline-sync";
+import { oilFromForm } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -23,7 +25,25 @@ export function OilForm({
   polarMax: string;
   tempMax: string;
 }) {
-  const [s, action, pending] = useActionState(recordOilAction, idle);
+  // HX-18 (v0.614) : sans réseau (ou serveur injoignable), le contrôle est gardé sur l'appareil avec son heure réelle
+  // et envoyé tout seul au retour du réseau (bandeau en haut des pages HACCP), comme le refroidissement.
+  const [s, action, pending] = useActionState(async (prev: FormState, fd: FormData): Promise<FormState> => {
+    const keep = (): FormState => {
+      const name = fryers.find((f) => f.id === String(fd.get("equipmentId") ?? ""))?.name ?? "friteuse";
+      const a = oilFromForm(fd, establishmentId, name, () => crypto.randomUUID(), new Date());
+      return a && keepOffline(a)
+        ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
+        : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
+    };
+    if (isOffline()) return keep();
+    try {
+      const r = await recordOilAction(prev, fd);
+      return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+    } catch (e) {
+      if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+      throw e;
+    }
+  }, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");

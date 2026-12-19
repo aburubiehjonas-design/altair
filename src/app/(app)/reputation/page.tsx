@@ -11,9 +11,7 @@ import {
   reputationMonthly,
 } from "@/lib/services/marketing/reputation";
 import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/review-autopublish";
-import { replyToOldReviewsAction } from "./google-actions";
 import { todayParis } from "@/lib/web/scope";
-import { ActionForm } from "@/components/ui/action-form";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -161,15 +159,12 @@ export default async function ReputationPage({
                   </p>
                 </div>
                 {old.unanswered > 0 && (
-                  <ActionForm
-                    action={replyToOldReviewsAction}
-                    hidden={{ establishmentId: bulkEst!.id }}
-                    submit="Répondre à tous les anciens avis"
-                    pending="Envoi en cours…"
-                    confirm={`Publier sur Google une réponse à ${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis, avec vos réponses par note ?`}
-                    className="space-y-2"
-                    buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
-                  />
+                  <Link
+                    href={`/reputation/anciens-avis?c=${bulkEst!.id}`}
+                    className="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
+                  >
+                    Voir les réponses avant d&apos;envoyer
+                  </Link>
                 )}
               </div>
             </Card>

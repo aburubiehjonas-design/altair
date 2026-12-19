@@ -26,6 +26,72 @@
 
 ### Changé
 - **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+## [0.614.0] — 19/12/2026 — HACCP : terrain et groupe (audit HACCP, lot 4)
+
+### Corrigé (audit HACCP du 19/12, lot 4 sur 5, + points A3 de l'audit UX)
+- HX-21 / UX-A3 : `calmBanner` (src/lib/haccp/now.ts) — bandeau neutre « Rien d'urgent · N tâches à faire · la première avant HH h » au lieu du vert « Rien à faire maintenant » ; vert réservé à « Tout est fait ». Tuiles : `lateModules` + `tileTone` (module-tiles.tsx), rouge seulement si une tâche du module a dépassé son heure limite, sinon orange. Accueil général (`fromHaccpNow`, src/lib/home/todo.ts) : les tâches HACCP dues plus tard dans la journée apparaissent (niveau « semaine », ambre, « avant HH:MM »), plus seulement « en retard » / « dans l'heure ».
+- HX-27 : page Sondes, les 4 encadrés gardés (structure du texte de Jonas du 11/12) mais seulement ce que le logiciel fait réellement ; retirés « Branchez, c'est parti », « Pas de technicien, pas de câblage », « installation en quelques minutes », « 24/7 », « par notification et par e-mail ».
+- HX-28 : page PMS, liens « compléter » des sections en boutons 44 px (min-h-11), puces « à compléter » 40 → 44 px.
+- HX-17 : `updateProduct` remet la vérification des allergènes à zéro quand le fournisseur principal change (vers un autre fournisseur), même si la case reste pré-cochée ; motif au journal d'audit ; aide du formulaire produit complétée.
+- HX-16 : `recordCleaning` refuse de revalider le même jour un poste déjà validé (sauf 2e passage du soir ≥ 17 h pour « après chaque service ») ; renvoi (même clientRef) ou file hors ligne : 0 sans erreur ; le poste est enregistré à l'heure de référence (`doneAt` explicite).
+- HX-18 : contrôles d'huile dans la file hors ligne (`OfflineOil`, `oilFromForm`, sync dans `syncOfflineHaccpAction`, repli dans `OilForm`) ; `recordOilCheck` accepte `offline` (heure de l'appareil, refus futur / > 72 h) et ne crée jamais de doublon (migration 0268 : `oil_checks.client_ref` + index unique partiel).
+- HX-20 : `haccpGroupBoard` (src/lib/services/haccp/haccp-group.ts), 4 requêtes groupées quel que soit le nombre de sites ; page /haccp/groupe (lecture seule) ; lien depuis Suivi par jour (≥ 2 établissements) et entrée dans les sections HACCP. 50 sites : 7 ms mesurés en test (base locale).
+- Migration `0268_haccp_huiles_hors_ligne`. Reste : voir K-642.
+
+## [0.613.0] — 19/12/2026 — HACCP : méthode HACCP et crises (audit HACCP, lot 3)
+
+### Ajouté et corrigé (audit HACCP du 19/12, lot 3 sur 5)
+- HX-06 : diagrammes de fabrication par famille de production (déduites des équipements : cellule/méthode de refroidissement → liaison froide, maintien au chaud → liaison chaude, congélateur → décongelé ; choix du responsable prioritaire) et arbre de décision CCP à 4 questions (BPH / PRPo / CCP, justification), dangers B/C/P/A, limites et surveillance reliées aux registres. Réponses types « À valider » tant que non confirmées. Section 3 du PMS (page et PDF) ; revue annuelle datée (dernière validation + 1 an, « en retard ») sur la page et dans le PDF. Nouveaux services `savePmsFamilies`, `savePmsCcpAnswers` (haccp.manage, audit). Fichiers : `src/lib/haccp/ccp.ts`, `ccp-tree.ts`.
+- HX-07 : `searchLot` retrouve les étiquettes cuisine (n° de lot interne, lot fournisseur noté) et, pour chaque lot trouvé par son n°, les préparations du même site fabriquées pendant la vie du lot dont les ingrédients contiennent le produit (ou dont le nom est la production notée sur la photo) — affichées « à vérifier » ; liste des sites concernés ; bouton « Lancer un rappel ».
+- HX-09 : page `/haccp/alerte` : rappel/retrait fournisseur (un écart par site concerné, idempotent par lot) et suspicion de TIAC (un écart par site et date de repas, plats témoins et préparations des 3 jours précédents listés). Démarches officielles rappelées, aucun envoi externe. Nouvelles sources d'écart `rappel_fournisseur`, `tiac` (CORRECTIVE_SOURCES + CHECK).
+- HX-13 : arrêté du 5 octobre 2011 (abrogé) remplacé par l'arrêté du 12 février 2024 (Code rural L233-4, D233-12) dans le PMS et l'écran Personnel.
+- HX-14 : refroidissement 63 → 10 °C en 2 h : « obligatoire en restauration collective (arrêté du 21/12/2009, annexe IV), repère du guide de bonnes pratiques sinon » (refroidissement, températures produit, équipements, PMS, dossier HACCP, guide du site). Constante `COOLING_RULE_SCOPE`.
+- PDF : la flèche « → » s'imprime « -> » (police standard).
+- Migration 0267 `haccp_methode_crises` : `haccp_pms_profiles.production_families text[]`, `haccp_pms_profiles.ccp_answers jsonb`, CHECK `haccp_corrective_actions_source_ck` étendu.
+- Migration `0267_haccp_methode_crises`. Reste : voir K-639.
+
+## [0.612.0] — 19/12/2026 — HACCP : registres qu'on ne peut pas contester (audit HACCP, lot 2)
+
+### Corrigé (audit HACCP du 19/12, lot 2 sur 5)
+- HX-02 : saisie hors ligne limitée à 12 h (72 h avec haccp.manage) pour relevés, nettoyage, listes de contrôle, refroidissements (`src/lib/haccp/offline-time.ts`) ; heure de réception serveur gardée (`created_at`) à côté de l'heure déclarée ; mention « saisi en retard » au-delà de 15 min (registre des températures, PDF du dossier, CSV : colonnes « Reçu le », « Saisi en retard ») ; notification `releve_saisi_en_retard` aux responsables au-delà d'1 h. Dédoublonnage clientRef inchangé.
+- HX-05 : `validatePms` refuse un plan avec section « Donnée manquante » (tout en une transaction : rien n'est écrit en cas de refus) ; nouvelle table `haccp_pms_versions` (ajout seul, copie figée JSON + empreinte, numéro de version) ; liste « Versions validées » sur /haccp/pms et PDF d'une version (/haccp/pms/version?v=…) ; bouton « Valider » masqué tant que le plan est incomplet.
+- HX-08 : `registerCompleteness` (`src/lib/services/haccp/haccp-completeness.ts`) ; le dossier PDF ajoute « Registres attendus et faits » (attendus, faits, en retard, manquants), jours fermés exclus (même règle `openOnDay`), « N jours incomplets : dates » et tableau des jours incomplets avec l'action corrective liée.
+- HX-15 : `stock_expiry_lots` en ajout seul (déclencheur `altair_expiry_lot_guard` : seule la clôture change ; réouverture seulement par annulation de la perte ; pas de suppression hors purge ; TRUNCATE interdit) ; clé `item_id` passée de CASCADE à NO ACTION (un produit avec lots ne s'efface plus).
+- HX-22 : avant la suppression d'un établissement ou d'une société, le dossier HACCP est figé en PDF par tranches de 6 mois (tranches vides ignorées) dans `haccp_establishment_archives` (ajout seul, SHA-256) ; page /haccp/archives (lecture seule, réservée à l'accès à tous les établissements) ; si l'archive échoue, rien n'est effacé.
+- HX-23 : contrôle `registryGuardProblems` (déclencheur de garde ALTAIR désactivé, registre sans garde) à chaque passe du planificateur (étape « gardes des registres » : échec = signal de vie en échec) et dans la garde de nuit ; test : `ALTER TABLE … DISABLE TRIGGER` refusé sous le rôle des pages (`altair_tenant`).
+- HX-24 : motif obligatoire au changement de plage (table `equipment_threshold_changes`, ajout seul), historique sur la fiche ; colonne `equipment.food_category` ; libellés « repères » et texte corrigé (l'arrêté fixe des maximums par denrée).
+- Migration `drizzle/0266_haccp_registres_incontestables.sql`.
+- Reste : voir K-638.
+## [0.611.5] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
+
+### Corrigé (audit RH approfondi du 19/12, RHA-P0-1, correctif urgent hors lots)
+- **Documents sensibles lisibles par chef, manager et contrôleur** : `FILE_SENSITIVITY` (`src/lib/team/file-rules.ts`) passe bulletin, identité, contrat, DPAE (préparée et accusé) et fin de contrat de « confidentiel » à « restreint » : lecture, liste et doublons réservés à `team.sensitive` (direction, RH, comptable). Le relevé d'heures reste confidentiel.
+- **Dépôt sans relecture** : un manager (`team.manage`) range toujours un contrat, une DPAE ou une pièce dans le dossier (`uploadEmployeeFileDetailed`), sans pouvoir la relire ; seule la catégorie santé reste refusée au dépôt.
+- **RQTH et suivi médical renforcé** : masqués (`false`) pour les rôles sans `team.sensitive` dans `getEmployee` et les listes (`hideHrSensitive`), non réécrits par leurs formulaires (`withoutHrSensitive`), cases et lignes cachées sur la fiche.
+- **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
+- Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
+- Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
+## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
+
+### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)
+- **« Bonjour @[Prénom] » publié sur Google (MKX-01)** : le contrôle des modèles ne connaissait que les marqueurs entre accolades. Un marqueur resté tel quel (`@[…]`, `[Nom]`, `{{…}}`, `{…}`) est refusé à l'enregistrement du modèle, à la préparation, à la modification et revérifié juste avant l'envoi (`src/lib/reputation/reply-safety.ts`).
+- **Réponses déjà publiées avec le marqueur** : Réglages › Modules › Réponses aux avis les liste avec la version corrigée (prénom du client, ou marqueur retiré ; réponse refaite si elle cite une autre note). « Corriger ces réponses sur Google » les remplace (40 par minute, de 8 h à 22 h). Seule exception à « jamais d'écrasement » : la réponse lue chez Google doit encore contenir le marqueur, et la correction est demandée par une personne. Envoi public : seulement sur son geste.
+- **Une case « Automatique » pour toutes les notes (MKX-02)** : une case « Publier toute seule » par note, pour 3, 4 et 5 ★. Les avis 1 et 2 ★ ne partent jamais seuls : ALTAIR prépare la réponse, prévient, et une personne la valide (« J'ai relu : publier »). Les réglages enregistrés avant gardent 3-5 ★ ; 1-2 ★ sont coupés. Une réponse 1-2 ★ déjà prévue est retenue.
+- **Modèle qui cite une autre note** (« merci pour vos 3 étoiles » sur un avis 2 ★) : refusé à l'enregistrement et jamais publié seul.
+- **Réponse en français à un avis en anglais (MKX-03)** : sans modèle, ALTAIR répond dans la langue de l'avis ; avec un modèle dans une autre langue, la réponse attend une personne.
+- **Plaintes sensibles (MKX-04)** : avis 1 à 3 ★ qui parlent de facturation, d'hygiène ou d'intoxication, d'allergie, de malaise, de conflit ou de plainte : jamais de réponse automatique, alerte « Avis à relire ».
+- **« Répondre à tous les anciens avis » sans aperçu** : le bouton ouvre d'abord `/reputation/anciens-avis` (réponses prêtes et à relire, avec la raison), puis « Publier les N réponses prêtes ».
+- Aucune migration. Tests : `tests/unit/reponses-sures.test.ts`, `tests/integration/google-reviews-anciens.test.ts`, `tests/integration/google-reviews.test.ts`.
+
+## [0.611.3] — 19/12/2026 — Codage des lots plus rapide
+
+### Ajouté (demande de Jonas du 19/12 : « améliorer le temps du codage »)
+- **`pnpm prep`** (`scripts/prep-dev.sh`) : une commande idempotente au début d'un lot (PostgreSQL démarré, `max_locks_per_transaction` 1024, rôle et bases de test, `.env.local` de test s'il manque, avec clé de chiffrement aléatoire, dépendances). Refusée si `ALTAIR_ENV=production`. Mesuré : 5 s la première fois, 0,3 s ensuite (au lieu de 5 à 15 min de réglages à la main par fil).
+- **`pnpm test:touche`** : seulement les tests liés aux fichiers modifiés depuis `origin/main` (graphe d'imports de Vitest). Mesuré : un fichier de Marketing modifié → 2 fichiers de tests en 6,6 s au lieu de la suite complète (638 fichiers). Un fichier très partagé (pointage) relance encore ~285 fichiers : la CI reste la référence.
+- **`pnpm renumeroter <provisoire> <attribué>`** (`scripts/renumeroter.mjs`) : change le numéro de version partout (package.json, releases.ts, CHANGELOG, mentions dans ROADMAP/TASKS/KNOWN_ISSUES/DECISIONS/docs/suivi) quand la file attribue un autre numéro.
+- `vitest.config.mts` : `forceRerunTriggers` limité à la config des tests, pour qu'un changement de version dans package.json ne relance pas toute la suite.
+- `CLAUDE.md` : section « Finir un lot vite » (5 étapes). Aucune migration, rien ne change pour les utilisateurs.
+
 ## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
 
 ### Corrigé (audit HACCP du 19/12, lot 1 sur 5, choix de Jonas « Les 5 lots, un par un »)

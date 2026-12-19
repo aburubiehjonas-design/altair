@@ -9,6 +9,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { lateEntryText } from "@/lib/haccp/offline-time";
 
 export async function GET(req: Request) {
   const s = await routeSession();
@@ -41,6 +42,8 @@ export async function GET(req: Request) {
     "Fait par",
     "Annulé le",
     "Motif d'annulation",
+    "Reçu le",
+    "Saisi en retard",
   ];
   const lines = rows.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) =>
     [
@@ -57,6 +60,8 @@ export async function GET(req: Request) {
       cell(by),
       r.cancelledAt ? fmtDateTime(r.cancelledAt) : "",
       cell(r.cancelReason),
+      fmtDateTime(r.createdAt),
+      cell(lateEntryText(r.readAt, r.createdAt)),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");

@@ -1,0 +1,142 @@
+/**
+ * HX-22 (v0.612) : supprimer un établissement n'efface plus ses registres HACCP sans trace côté ALTAIR.
+ *
+ * Choix (minimum sûr) : juste avant l'effacement, dans la MÊME transaction, ALTAIR fige le dossier HACCP complet de
+ * l'établissement (même PDF que celui remis au contrôleur : relevés, réceptions, nettoyage, actions correctives, jours
+ * incomplets…) par tranches de 6 mois depuis sa création, et le range dans `haccp_establishment_archives` (ajout seul,
+ * empreinte SHA-256, sans clé vers l'établissement qui disparaît). Les archives restent consultables en lecture seule
+ * (HACCP › Archives) par ceux qui voient tous les établissements. Si un dossier ne peut pas être produit (trop
+ * d'enregistrements…), la suppression est refusée : rien n'est effacé.
+ * Les tranches sans aucun enregistrement HACCP ne produisent pas de PDF vide.
+ */
+import { createHash } from "node:crypto";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
+
+const CHUNK_DAYS = 182;
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const addDays = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Tables de registres HACCP regardées pour savoir si une tranche contient quelque chose (colonne de date, timestamptz). */
+const PROBES: { table: string; col: string }[] = [
+  { table: "temperature_readings", col: "read_at" },
+  { table: "cleaning_records", col: "done_at" },
+  { table: "reception_controls", col: "received_at" },
+  { table: "checklist_runs", col: "done_at" },
+  { table: "oil_checks", col: "checked_at" },
+  { table: "product_temperatures", col: "start_at" },
+  { table: "trace_labels", col: "created_at" },
+  { table: "haccp_corrective_actions", col: "detected_at" },
+  { table: "thermometer_checks", col: "checked_at" },
+];
+
+async function hasRecords(tx: DB, establishmentId: string, from: string, to: string): Promise<boolean> {
+  const parts = PROBES.map(
+    (p) =>
+      sql`EXISTS (SELECT 1 FROM ${sql.identifier(p.table)} WHERE establishment_id = ${establishmentId} AND (${sql.identifier(p.col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date)`,
+  );
+  const r = await tx.execute(sql`SELECT (${sql.join(parts, sql` OR `)}) AS any`);
+  return !!(r.rows[0] as { any: boolean } | undefined)?.any;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Fige les dossiers HACCP des établissements avant leur effacement. À appeler dans la transaction de suppression, après
+ * les contrôles de droits (propriétaire avec accès complet). Renvoie le nombre de PDF gardés.
+ */
+export async function archiveHaccpBeforePurge(
+  tx: DB,
+  ctx: AccessContext,
+  establishmentIds: string[],
+  now: Date = new Date(),
+): Promise<number> {
+  if (!establishmentIds.length) return 0;
+  if (establishmentIds.some((id) => !UUID.test(id)))
+    throw new HaccpError("Identifiant invalide : rien n'a été effacé.");
+  // Lecture du dossier pour le compte de l'auteur de la suppression (déjà vérifié : propriétaire, accès complet).
+  const reader: AccessContext = { ...ctx, establishmentIds: null, role: "owner", permissions: null };
+  const ests = await tx
+    .select({
+      id: schema.establishments.id,
+      name: schema.establishments.name,
+      createdAt: schema.establishments.createdAt,
+    })
+    .from(schema.establishments)
+    .where(
+      and(
+        eq(schema.establishments.organizationId, ctx.organizationId),
+        inArray(schema.establishments.id, establishmentIds),
+      ),
+    );
+  const today = parisDay(now);
+  let n = 0;
+  for (const e of ests) {
+    for (let from = parisDay(e.createdAt); from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
+      const to = addDays(from, CHUNK_DAYS) < today ? addDays(from, CHUNK_DAYS) : today;
+      if (!ISO.test(from) || !ISO.test(to)) continue;
+      if (!(await hasRecords(tx, e.id, from, to))) continue;
+      let pdf: Uint8Array;
+      try {
+        pdf = (await haccpDossier(reader, e.id, { from, to }, now, tx)).bytes;
+      } catch (err) {
+        throw new HaccpError(
+          `Archive HACCP de « ${e.name} » impossible (${from} → ${to}) : ${(err as Error).message} Rien n'a été effacé.`,
+        );
+      }
+      const buf = Buffer.from(pdf);
+      await tx.insert(schema.haccpEstablishmentArchives).values({
+        organizationId: ctx.organizationId,
+        sourceEstablishmentId: e.id,
+        establishmentName: e.name,
+        periodFrom: from,
+        periodTo: to,
+        pdf: buf,
+        sha256: createHash("sha256").update(buf).digest("hex"),
+        createdBy: ctx.userId,
+      });
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Les archives sont réservées à ceux qui voient tous les établissements (l'établissement n'existe plus). */
+function assertArchiveReader(ctx: AccessContext) {
+  assertPermission(ctx, "haccp.view");
+  if (ctx.establishmentIds !== null) throw new PermissionDeniedError("establishment");
+}
+
+export async function listHaccpArchives(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertArchiveReader(ctx);
+  const A = schema.haccpEstablishmentArchives;
+  return dbx
+    .select({
+      id: A.id,
+      establishmentName: A.establishmentName,
+      periodFrom: A.periodFrom,
+      periodTo: A.periodTo,
+      sha256: A.sha256,
+      createdAt: A.createdAt,
+    })
+    .from(A)
+    .where(eq(A.organizationId, ctx.organizationId))
+    .orderBy(desc(A.createdAt), A.establishmentName, A.periodFrom);
+}
+
+export async function haccpArchivePdf(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertArchiveReader(ctx);
+  if (!UUID.test(id)) throw new HaccpError("Archive introuvable.");
+  const A = schema.haccpEstablishmentArchives;
+  const [r] = await dbx
+    .select()
+    .from(A)
+    .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
+  if (!r) throw new HaccpError("Archive introuvable.");
+  return r;
+}

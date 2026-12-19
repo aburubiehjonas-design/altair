@@ -23,7 +23,7 @@ import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ModuleTiles, unusedTiles } from "./module-tiles";
+import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { TabletHome, thermoHint } from "./tablet-home";
 import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
@@ -110,7 +110,7 @@ export default async function HaccpPage({
         ) : (
           <NowCard now={now} establishmentId={cur.id} canRecord={canRecord} />
         )}
-        <ModuleTiles grid={grid} query={q} hide={hide} canRecord={canRecord} />
+        <ModuleTiles grid={grid} query={q} hide={hide} canRecord={canRecord} late={lateModules(now.tasks)} />
         <MoreLinks
           label="Plus"
           items={[

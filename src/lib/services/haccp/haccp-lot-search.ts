@@ -1,25 +1,51 @@
 /**
  * Traçabilité d'un lot (v0.136) : à partir d'un n° de lot (ou d'un nom de produit), retrouve d'un coup le contrôle à réception,
  * les étiquettes photographiées et le lot à date limite du stock, pour répondre à un rappel produit sans fouiller.
+ * HX-07 (audit v0.610) : retrouve aussi les étiquettes cuisine (préparations, entames, décongélations) :
+ * - directement, par leur n° de lot interne ou le lot fournisseur noté à l'impression ;
+ * - par lien, pour chaque lot trouvé : préparations du même site, fabriquées pendant la vie du lot, dont la liste
+ *   d'ingrédients contient le produit, ou dont le nom est la production notée sur la photo d'étiquette. Ce lien est une
+ *   présomption à vérifier (affichée comme telle), jamais présenté comme certain.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
-import { and, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
+const DAY = 86_400_000;
+/** Fenêtre de fabrication rattachée à un lot : de la veille de l'arrivée à la date limite (+1 j), 15 jours sans date. */
+function lotWindow(at: Date, dlc: string | null): { from: Date; to: Date } {
+  const from = new Date(at.getTime() - DAY);
+  const to = dlc ? new Date(Date.parse(`${dlc}T00:00:00Z`) + 2 * DAY) : new Date(at.getTime() + 15 * DAY);
+  return { from, to: to > from ? to : new Date(from.getTime() + 2 * DAY) };
+}
+export type PreparationLink = "lot" | "ingredient" | "production";
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 export async function searchLot(ctx: AccessContext, establishmentIds: string[], query: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   const q = query.trim().slice(0, 60);
-  if (q.length < 2 || !establishmentIds.length) return { query: q, receptions: [], labels: [], lots: [] };
+  if (q.length < 2 || !establishmentIds.length)
+    return { query: q, receptions: [], labels: [], lots: [], preparations: [], sites: [] as string[] };
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const RL = schema.receptionControlLines,
     RC = schema.receptionControls,
     TL = schema.traceLabels,
-    L = schema.stockExpiryLots;
-  const [receptions, labels, lots] = await Promise.all([
+    L = schema.stockExpiryLots,
+    K = schema.kitchenLabels;
+  const kitchenCols = {
+    id: K.id,
+    establishmentId: K.establishmentId,
+    kind: K.kind,
+    productLabel: K.productLabel,
+    lotNumber: K.lotNumber,
+    supplierLot: K.supplierLot,
+    producedAt: K.producedAt,
+    dlc: K.dlc,
+    establishmentName: schema.establishments.name,
+  };
+  const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
         line: RL,
@@ -27,6 +53,7 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         receivedAt: RC.receivedAt,
         supplierName: RC.supplierName,
         decision: RC.decision,
+        establishmentId: RC.establishmentId,
         establishmentName: schema.establishments.name,
       })
       .from(RL)
@@ -53,6 +80,8 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         usage: TL.usage,
         supplierName: TL.supplierName,
         hasPhoto: TL.photoSize,
+        productionName: TL.productionName,
+        establishmentId: TL.establishmentId,
         establishmentName: schema.establishments.name,
       })
       .from(TL)
@@ -76,6 +105,7 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         receivedOn: L.receivedOn,
         lotNumber: L.lotNumber,
         closedReason: L.closedReason,
+        establishmentId: L.establishmentId,
         establishmentName: schema.establishments.name,
       })
       .from(L)
@@ -90,6 +120,119 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
       )
       .orderBy(desc(L.receivedOn))
       .limit(100),
+    dbx
+      .select(kitchenCols)
+      .from(K)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
+      .where(
+        and(
+          eq(K.organizationId, ctx.organizationId),
+          inArray(K.establishmentId, establishmentIds),
+          isNull(K.cancelledAt),
+          or(ilike(K.lotNumber, like(q)), ilike(K.supplierLot, like(q))),
+        ),
+      )
+      .orderBy(desc(K.producedAt))
+      .limit(100),
   ]);
-  return { query: q, receptions, labels, lots };
+
+  // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
+  const hit = (v: string | null) => !!v && v.toLowerCase().includes(q.toLowerCase());
+  type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
+  const sources: Source[] = [
+    ...receptions
+      .filter((r) => hit(r.line.lotNumber))
+      .map((r) => ({
+        establishmentId: r.establishmentId,
+        product: r.line.label,
+        production: null,
+        at: new Date(r.receivedAt),
+        dlc: r.line.dlc,
+      })),
+    ...labels
+      .filter((l) => hit(l.lotNumber))
+      .map((l) => ({
+        establishmentId: l.establishmentId,
+        product: l.productLabel,
+        production: l.productionName,
+        at: new Date(l.takenAt),
+        dlc: l.dlc,
+      })),
+    ...lots
+      .filter((l) => hit(l.lotNumber))
+      .map((l) => ({
+        establishmentId: l.establishmentId,
+        product: l.item,
+        production: null,
+        at: new Date(`${l.receivedOn}T00:00:00Z`),
+        dlc: l.expiresOn,
+      })),
+    ...direct
+      .filter((k) => hit(k.supplierLot))
+      .map((k) => ({
+        establishmentId: k.establishmentId,
+        product: k.productLabel,
+        production: null,
+        at: new Date(k.producedAt),
+        dlc: k.dlc,
+      })),
+  ].slice(0, 30);
+
+  const directIds = new Set(direct.map((k) => k.id));
+  const preparations: ((typeof direct)[number] & { link: PreparationLink; via: string | null })[] = direct.map((k) => ({
+    ...k,
+    link: "lot" as const,
+    via: null,
+  }));
+  if (sources.length) {
+    const conds: SQL[] = sources.map((src) => {
+      const w = lotWindow(src.at, src.dlc);
+      const product = src.product.trim().toLowerCase();
+      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE position(${product} in lower(n.v #>> '{}')) > 0)`;
+      const byProduction = src.production
+        ? sql`lower(${K.productLabel}) = ${src.production.trim().toLowerCase()}`
+        : sql`false`;
+      return and(
+        eq(K.establishmentId, src.establishmentId),
+        gte(K.producedAt, w.from),
+        lt(K.producedAt, w.to),
+        or(byIngredient, byProduction),
+      )!;
+    });
+    const linked = await dbx
+      .select({ ...kitchenCols, ingredients: K.ingredients })
+      .from(K)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
+      .where(
+        and(
+          eq(K.organizationId, ctx.organizationId),
+          inArray(K.establishmentId, establishmentIds),
+          isNull(K.cancelledAt),
+          eq(K.kind, "production"),
+          or(...conds),
+        ),
+      )
+      .orderBy(desc(K.producedAt))
+      .limit(200);
+    for (const { ingredients, ...k } of linked) {
+      if (directIds.has(k.id)) continue;
+      const names = JSON.stringify(ingredients).toLowerCase();
+      const src = sources.find(
+        (x) => x.establishmentId === k.establishmentId && names.includes(x.product.trim().toLowerCase()),
+      );
+      preparations.push(
+        src
+          ? { ...k, link: "ingredient", via: src.product }
+          : {
+              ...k,
+              link: "production",
+              via: sources.find((x) => x.establishmentId === k.establishmentId)?.product ?? null,
+            },
+      );
+    }
+  }
+  const sites = [
+    ...new Set([...receptions, ...labels, ...lots, ...preparations].map((x) => x.establishmentName).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, "fr"));
+  return { query: q, receptions, labels, lots, preparations, sites };
 }

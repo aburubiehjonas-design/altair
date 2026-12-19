@@ -64,11 +64,18 @@ const hideHrSensitive = <T extends HrSensitive>(canSee: boolean, e: T): T =>
         ...e,
         ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])),
         ...("workPermits" in e ? { workPermits: [] } : {}),
+        // Audit RH v0.610 (RHA-P0-1) : RQTH et suivi médical renforcé sont des données de santé (RGPD art. 9).
+        ...("disability" in e ? { disability: false } : {}),
+        ...("reinforcedMedical" in e ? { reinforcedMedical: false } : {}),
       };
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(
-      ([k]) => k !== "workPermits" && !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k),
+      ([k]) =>
+        k !== "workPermits" &&
+        k !== "disability" &&
+        k !== "reinforcedMedical" &&
+        !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k),
     ),
   ) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
 

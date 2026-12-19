@@ -3,8 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment } from "@/lib/services/haccp/haccp";
-import { EQUIPMENT_KINDS, equipmentKindLabel, formatRange } from "@/lib/haccp/rules";
+import { equipmentThresholdHistory, listEquipment } from "@/lib/services/haccp/haccp";
+import {
+  EQUIPMENT_KINDS,
+  RECEPTION_CATEGORIES,
+  equipmentKindLabel,
+  formatRange,
+  receptionCategoryLabel,
+} from "@/lib/haccp/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { ActionForm } from "@/components/ui/action-form";
@@ -30,6 +36,11 @@ export default async function EquipmentPage({
   const list = showArchived ? all : all.filter((e) => !e.archivedAt);
   const editId = typeof sp.edit === "string" ? sp.edit : null;
   const editing = editId ? all.find((e) => e.id === editId) : undefined;
+  const history = editing ? await equipmentThresholdHistory(s.ctx, editing.id) : [];
+  const foods = RECEPTION_CATEGORIES.filter((c) => c.max !== null && c.code !== "frais_global").map((c) => ({
+    code: c.code,
+    label: c.label,
+  }));
   const v = (x: string | null) => (x ?? "").replace(/\.0$/, "").replace(".", ",");
   const k0 = EQUIPMENT_KINDS[0]!;
   return (
@@ -76,7 +87,7 @@ export default async function EquipmentPage({
                   <thead>
                     <tr>
                       <th>Équipement</th>
-                      <th>Plage</th>
+                      <th>Plage (repère)</th>
                       <th>Relevés / jour</th>
                       <th></th>
                     </tr>
@@ -89,6 +100,7 @@ export default async function EquipmentPage({
                           <p className="text-xs font-normal text-muted">
                             {equipmentKindLabel(e.kind)}
                             {e.location ? ` · ${e.location}` : ""}
+                            {e.foodCategory ? ` · ${receptionCategoryLabel(e.foodCategory)}` : ""}
                           </p>
                           {e.archivedAt && <Badge>retiré</Badge>}
                         </td>
@@ -160,6 +172,7 @@ export default async function EquipmentPage({
                 key={editing?.id ?? "new"}
                 establishmentId={est.id}
                 kinds={EQUIPMENT_KINDS}
+                foods={foods}
                 initial={
                   editing
                     ? {
@@ -171,6 +184,7 @@ export default async function EquipmentPage({
                         tempMin: v(editing.tempMin),
                         tempMax: v(editing.tempMax),
                         readingsPerDay: editing.readingsPerDay,
+                        foodCategory: editing.foodCategory ?? "",
                       }
                     : {
                         name: "",
@@ -180,13 +194,32 @@ export default async function EquipmentPage({
                         tempMin: v(k0.min),
                         tempMax: v(k0.max),
                         readingsPerDay: 2,
+                        foodCategory: "",
                       }
                 }
               />
               <p className="mt-4 text-xs text-muted">
-                Plages proposées d&apos;après l&apos;arrêté du 21 décembre 2009 : réfrigérateur 0 à 4 °C, congélateur ≤
-                −18 °C, maintien au chaud ≥ 63 °C. Adaptez-les à votre plan de maîtrise sanitaire.
+                Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale
+                par denrée, pas par appareil : réglez la plage sur la denrée la plus sensible stockée. Cellule : 63 → 10
+                °C en 2 h, obligatoire en restauration collective, recommandé sinon.
               </p>
+              {editing && history.length > 0 && (
+                <div className="mt-4" data-testid="equipment-threshold-history">
+                  <p className="text-sm font-semibold">Changements de plage</p>
+                  <ul className="mt-1 space-y-1 text-xs text-muted">
+                    {history.map(({ change: h, by }) => (
+                      <li key={h.id}>
+                        {h.createdAt.toLocaleString("fr-FR", {
+                          timeZone: "Europe/Paris",
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}{" "}
+                        · {formatRange(h.oldMin, h.oldMax)} → {formatRange(h.newMin, h.newMax)} · {h.reason} ({by})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </Card>
           )}
         </div>

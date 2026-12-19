@@ -466,8 +466,9 @@ export async function uploadEmployeeFileDetailed(
   const period = input.period?.trim() || null;
   if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
   if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
-  // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096).
-  if (!managerCanReadFile(ctx, input.category))
+  // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096). Les autres pièces restreintes
+  // (contrat, DPAE, identité…) se déposent sans pouvoir être relues : le manager qui embauche range, la direction consulte.
+  if (input.category === "sante" && !managerCanReadFile(ctx, input.category))
     throw new SpaceError("Documents de santé : réservés aux rôles qui voient les données sensibles.");
   const title = (
     input.title?.trim() ||

@@ -25,7 +25,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/finance\/factures\/[^/]+\/fichier$/,
   /^\/fournisseurs\/exporter$/,
   /^\/groupes\/[^/]+\/pdf$/,
-  /^\/haccp\/(dossier\/pdf|etiquettes\/pdf|historique\/export|pms\/pdf|receptions\/export|temperatures\/export)$/,
+  /^\/haccp\/(archives\/pdf|dossier\/pdf|etiquettes\/pdf|historique\/export|pms\/pdf|pms\/version|receptions\/export|temperatures\/export)$/,
   /^\/haccp\/(laboratoire\/document|nuisibles\/document|nuisibles\/plan|personnel\/attestation)\/[^/]+$/,
   /^\/maintenance\/document\/[^/]+\/[^/]+$/,
   /^\/marketing\/[^/]+\/sms$/,

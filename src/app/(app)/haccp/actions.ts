@@ -172,6 +172,17 @@ export async function syncOfflineHaccpAction(
           if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
         }
       } else await addCoolingPoint(s.ctx, { ...input, note: String(p.note ?? "") });
+    } else if (p?.kind === "huile") {
+      await recordOilCheck(s.ctx, {
+        establishmentId: String(item.establishmentId ?? ""),
+        equipmentId: String(p.equipmentId ?? ""),
+        kind: String(p.checkKind ?? "") as "controle",
+        temperature: String(p.temperature ?? ""),
+        polarPct: String(p.polarPct ?? ""),
+        correctiveAction: String(p.correctiveAction ?? ""),
+        comment: String(p.comment ?? ""),
+        offline,
+      });
     } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };
@@ -208,6 +219,8 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
     tempMin: str(f, "tempMin"),
     tempMax: str(f, "tempMax"),
     readingsPerDay: str(f, "readingsPerDay") || "2",
+    foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
+    thresholdReason: str(f, "thresholdReason"),
   };
   try {
     await saveEquipment(s.ctx, id, input);

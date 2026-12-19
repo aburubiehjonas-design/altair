@@ -15,6 +15,7 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import {
@@ -193,6 +194,8 @@ export async function deleteCompany(
     const { company, establishments } = await guard(ctx, input.companyId, tx);
     const ids = establishments.map((e) => e.id);
     const holdings = await holdingsOf(ctx, company.id, tx);
+    // HX-22 : registres HACCP des établissements figés en PDF (lecture seule) avant l'effacement.
+    await archiveHaccpBeforePurge(tx as unknown as DB, ctx, ids);
     const { counts, blockers } = await purgeScope(tx, root(ctx, company.id), ids);
     if (blockers.length)
       throw new CompanyDeletionError(

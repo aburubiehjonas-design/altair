@@ -7,7 +7,7 @@ import { listFryers } from "@/lib/services/haccp/haccp-routines";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
-import { ModuleTiles, unusedTiles } from "./module-tiles";
+import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
 import { RecallBanner } from "./recall-banner";
 import { MoreLinks } from "./more-links";
@@ -118,7 +118,7 @@ export async function TabletHome({
       ) : (
         <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       )}
-      <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} />
+      <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} late={lateModules(now.tasks)} />
       <MoreLinks items={more} large label="Plus" />
     </div>
   );

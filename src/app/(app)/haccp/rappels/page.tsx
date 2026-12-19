@@ -217,7 +217,21 @@ export default async function RecallsPage({
         title="Rappels de produits"
         description="Rappels officiels (RappelConso) comparés chaque matin à vos achats."
         actions={
-          <EstablishmentPicker action="/haccp/rappels" establishments={scope.establishments} selected={est?.id ?? ""} />
+          <div className="flex flex-wrap items-center gap-2">
+            {canRecord && (
+              <Link
+                href={`/haccp/alerte${est ? `?e=${est.id}` : ""}`}
+                className="inline-flex h-11 items-center rounded-btn border border-danger/40 px-4 text-sm font-semibold text-danger hover:bg-danger/8"
+              >
+                Alerte sanitaire
+              </Link>
+            )}
+            <EstablishmentPicker
+              action="/haccp/rappels"
+              establishments={scope.establishments}
+              selected={est?.id ?? ""}
+            />
+          </div>
         }
       />
       {!est || !data ? (

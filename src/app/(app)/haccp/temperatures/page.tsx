@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lateEntryText } from "@/lib/haccp/offline-time";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -161,15 +162,16 @@ export default async function TemperaturesPage({
                         <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
                       )}
                       {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                      {r.enteredOffline && (
+                      {lateEntryText(r.readAt, r.createdAt) ? (
                         <p className="mt-1 text-xs text-warning">
-                          Saisi hors ligne (heure de l&apos;appareil), reçu le{" "}
-                          {r.createdAt.toLocaleString("fr-FR", {
-                            timeZone: "Europe/Paris",
-                            dateStyle: "short",
-                            timeStyle: "short",
-                          })}
+                          <Badge tone="warning">en retard</Badge>{" "}
+                          {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
+                          {lateEntryText(r.readAt, r.createdAt)}
                         </p>
+                      ) : (
+                        r.enteredOffline && (
+                          <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
+                        )
                       )}
                       {r.cancelledAt && (
                         <p className="mt-1 text-xs">

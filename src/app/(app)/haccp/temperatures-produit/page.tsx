@@ -47,7 +47,7 @@ export default async function ProductTempPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Températures produit"
-        description="Remise en température (63 °C en moins d'1 h) et contrôles à cœur : arrêté du 21 décembre 2009. Le refroidissement rapide a sa page, avec la courbe complète."
+        description="Remise en température (63 °C en moins d'1 h) et contrôles à cœur. Refroidissement rapide (63 → 10 °C en 2 h) : sa page, avec la courbe ; obligatoire en restauration collective, repère du guide de bonnes pratiques sinon."
         actions={
           <EstablishmentPicker
             action="/haccp/temperatures-produit"

@@ -1,7 +1,14 @@
 "use client";
-import { useActionState } from "react";
-import { Alert } from "@/components/ui/primitives";
-import { savePmsSettingsAction, validatePmsAction, type PmsFormState } from "./actions";
+import { useActionState, useState } from "react";
+import { Alert, Badge } from "@/components/ui/primitives";
+import { CCP_QUESTIONS, CCP_QUESTIONS_SHORT, decideCcp, type CcpClass } from "@/lib/haccp/ccp-tree";
+import {
+  savePmsCcpAction,
+  savePmsFamiliesAction,
+  savePmsSettingsAction,
+  validatePmsAction,
+  type PmsFormState,
+} from "./actions";
 
 const idle: PmsFormState = { status: "idle", message: null };
 const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
@@ -121,6 +128,125 @@ export function PmsValidateButton({ establishmentId, label }: { establishmentId:
       <div aria-live="polite" className="mt-2">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>
+    </form>
+  );
+}
+
+function Feedback({ s }: { s: PmsFormState }) {
+  return (
+    <div aria-live="polite">
+      {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+    </div>
+  );
+}
+const saveBtn =
+  "h-12 w-full rounded-xl border border-border bg-surface text-base font-semibold text-fg hover:border-accent disabled:opacity-50";
+
+/** HX-06 : familles de production de l'établissement (cases à cocher ; aucune = déduites des réglages). */
+export function PmsFamiliesForm({
+  establishmentId,
+  families,
+  selected,
+}: {
+  establishmentId: string;
+  families: readonly { code: string; label: string }[];
+  selected: readonly string[];
+}) {
+  const [s, action, pending] = useActionState(savePmsFamiliesAction, idle);
+  return (
+    <form action={action} className="space-y-3" data-testid="pms-families">
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {families.map((f) => (
+          <label key={f.code} className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm">
+            <input
+              type="checkbox"
+              name="family"
+              value={f.code}
+              defaultChecked={selected.includes(f.code)}
+              className="size-5"
+            />
+            {f.label}
+          </label>
+        ))}
+      </div>
+      <button type="submit" disabled={pending} className={saveBtn}>
+        {pending ? "Enregistrement…" : "Enregistrer les familles"}
+      </button>
+      <Feedback s={s} />
+    </form>
+  );
+}
+
+const CLS_TONE: Record<CcpClass, "danger" | "warning" | "neutral"> = { CCP: "danger", PRPo: "warning", BPH: "neutral" };
+
+/** HX-06 : arbre de décision d'une famille, 4 cases par étape (cochée = oui), classement mis à jour à chaque clic. */
+export function PmsCcpForm({
+  establishmentId,
+  family,
+  steps,
+}: {
+  establishmentId: string;
+  family: string;
+  steps: { step: string; label: string; answers: boolean[] }[];
+}) {
+  const [s, action, pending] = useActionState(savePmsCcpAction, idle);
+  const [answers, setAnswers] = useState(() => Object.fromEntries(steps.map((x) => [x.step, x.answers])));
+  return (
+    <form action={action} className="space-y-3" data-testid={`pms-ccp-${family}`}>
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input type="hidden" name="family" value={family} />
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-2 pr-2">Étape</th>
+              {CCP_QUESTIONS_SHORT.map((q, i) => (
+                <th key={q} className="px-1 py-2 text-center" title={CCP_QUESTIONS[i]}>
+                  Q{i + 1}
+                  <span className="block font-normal">{q}</span>
+                </th>
+              ))}
+              <th className="py-2 pl-2">Résultat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {steps.map((x) => {
+              const a = answers[x.step]!;
+              const d = decideCcp(a);
+              return (
+                <tr key={x.step} className="border-t border-border">
+                  <td className="py-2 pr-2">{x.label}</td>
+                  {a.map((v, i) => (
+                    <td key={i} className="px-1 text-center">
+                      <input
+                        type="checkbox"
+                        name={`${x.step}.${i}`}
+                        checked={v}
+                        aria-label={`${x.label} : ${CCP_QUESTIONS[i]}`}
+                        onChange={(e) =>
+                          setAnswers((p) => ({
+                            ...p,
+                            [x.step]: p[x.step]!.map((w, j) => (j === i ? e.target.checked : w)),
+                          }))
+                        }
+                        className="size-6"
+                      />
+                    </td>
+                  ))}
+                  <td className="py-2 pl-2" title={d.why}>
+                    <Badge tone={CLS_TONE[d.cls]}>{d.cls}</Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <button type="submit" disabled={pending} className={saveBtn}>
+        {pending ? "Enregistrement…" : "Confirmer"}
+      </button>
+      <Feedback s={s} />
     </form>
   );
 }

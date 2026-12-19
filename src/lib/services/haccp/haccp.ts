@@ -7,7 +7,8 @@ import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { LATE_ALERT_MINUTES, checkDeclaredTime, lateEntryText, lateMinutes } from "@/lib/haccp/offline-time";
 import {
   EQUIPMENT_KINDS,
   EXTRA_CONTROL_LABELS,
@@ -81,6 +82,16 @@ export const equipmentSchema = z
       .min(1, "1 à 4 relevés par jour")
       .max(4, "1 à 4 relevés par jour")
       .default(2),
+    /** HX-24 : denrée la plus sensible stockée (la plage est un repère réglé sur elle). */
+    foodCategory: z
+      .enum(RECEPTION_CATEGORIES.map((k) => k.code) as [ReceptionCategory, ...ReceptionCategory[]], {
+        message: "Denrée invalide",
+      })
+      .optional()
+      .nullable()
+      .or(z.literal("").transform(() => null)),
+    /** HX-24 : motif obligatoire quand la plage d'un équipement existant change. */
+    thresholdReason: optText(300),
   })
   .superRefine((v, c) => {
     if (v.tempMin !== null && v.tempMax !== null && Number(v.tempMin) > Number(v.tempMax))
@@ -138,12 +149,33 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
     tempMin: data.tempMin,
     tempMax: data.tempMax,
     readingsPerDay: data.readingsPerDay,
+    foodCategory: data.foodCategory ?? null,
   };
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadEquipment(ctx, id, tx);
       if (before.establishmentId !== data.establishmentId)
         throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
+      // HX-24 : un changement de plage exige un motif, gardé dans l'historique de l'équipement (ajout seul).
+      const num = (x: string | null) => (x === null ? null : Number(x));
+      const thresholdChanged = num(before.tempMin) !== num(data.tempMin) || num(before.tempMax) !== num(data.tempMax);
+      if (thresholdChanged) {
+        const why = data.thresholdReason ?? "";
+        if (why.length < 3)
+          throw new HaccpError("Plage modifiée : indiquez le motif (ex. frigo réservé aux viandes hachées).");
+        if (correctiveTextProblem(why)) throw new HaccpError(`Motif : ${correctiveTextProblem(why)}`);
+        await tx.insert(schema.equipmentThresholdChanges).values({
+          organizationId: ctx.organizationId,
+          establishmentId: before.establishmentId,
+          equipmentId: id,
+          oldMin: before.tempMin,
+          oldMax: before.tempMax,
+          newMin: data.tempMin,
+          newMax: data.tempMax,
+          reason: why,
+          changedBy: ctx.userId,
+        });
+      }
       const [row] = await tx.update(schema.equipment).set(values).where(eq(schema.equipment.id, id)).returning();
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -152,7 +184,7 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
         entityType: "equipment",
         entityId: id,
         before,
-        after: row,
+        after: thresholdChanged ? { ...row, thresholdReason: data.thresholdReason } : row,
       });
       return row!;
     }
@@ -203,6 +235,19 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
   });
 }
 
+/** HX-24 : historique des changements de plage d'un équipement (le plus récent d'abord), avec motif et auteur. */
+export async function equipmentThresholdHistory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await loadEquipment(ctx, id, dbx);
+  const H = schema.equipmentThresholdChanges;
+  return dbx
+    .select({ change: H, by: schema.users.displayName })
+    .from(H)
+    .innerJoin(schema.users, eq(schema.users.id, H.changedBy))
+    .where(and(eq(H.organizationId, ctx.organizationId), eq(H.equipmentId, id)))
+    .orderBy(desc(H.createdAt));
+}
+
 /**
  * Supprimer un équipement (demande du porteur, v0.198) : effacé pour de bon s'il n'a aucun historique (relevé, sonde,
  * contrôle d'huile, panne, intervention, facture) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
@@ -223,6 +268,7 @@ export async function deleteEquipment(
       schema.maintenanceIssues,
       schema.maintenanceInterventions,
       schema.maintenanceInvoices,
+      schema.equipmentThresholdChanges,
     ] as const;
     let used = false;
     for (const t of refs) {
@@ -281,19 +327,17 @@ export const readingsSchema = z.object({
       }),
     )
     .max(200),
-  /** Saisie hors ligne (v0.172) : heure réelle du relevé sur l'appareil, acceptée seulement dans les 72 dernières heures. */
+  /** Saisie hors ligne (v0.172) : heure réelle du relevé sur l'appareil (HX-02 : 12 h au plus, 72 h pour un responsable). */
   offline: z
     .object({ readAt: z.string().datetime({ offset: true, message: "Heure du relevé hors ligne invalide" }) })
     .optional()
     .nullable(),
 });
 export type ReadingsInput = z.input<typeof readingsSchema>;
-/** Ancienneté maximale d'un relevé saisi hors ligne puis envoyé au retour du réseau. */
-export const OFFLINE_MAX_AGE_HOURS = 72;
-
 /**
  * Tournée des équipements : enregistre les températures saisies (lignes vides ignorées). L'heure est celle de
- * l'enregistrement, sauf pour une tournée saisie hors ligne (heure de l'appareil, 72 h au plus, marquée « hors ligne »).
+ * l'enregistrement, sauf pour une tournée saisie hors ligne (heure de l'appareil, marquée « hors ligne »). HX-02 : l'heure
+ * de réception (serveur, `created_at`) est gardée à côté ; un écart de plus d'1 h prévient les responsables HACCP.
  */
 export async function recordTemperatures(
   ctx: AccessContext,
@@ -306,13 +350,16 @@ export async function recordTemperatures(
   await requireEstablishment(ctx, data.establishmentId, dbx);
   let readAt: Date | null = null;
   if (data.offline) {
-    readAt = new Date(data.offline.readAt);
-    if (readAt.getTime() > now.getTime() + 5 * 60_000)
-      throw new HaccpError("Heure du relevé dans le futur : vérifiez l'heure de l'appareil.");
-    if (readAt.getTime() < now.getTime() - OFFLINE_MAX_AGE_HOURS * 3600_000)
+    try {
+      readAt = checkDeclaredTime(new Date(data.offline.readAt), now, hasPermission(ctx, "haccp.manage"));
+    } catch (e) {
       throw new HaccpError(
-        `Relevé hors ligne trop ancien (plus de ${OFFLINE_MAX_AGE_HOURS} h) : il n'est pas enregistré, refaites le relevé.`,
+        (e as Error).message
+          .replace("Heure dans le futur", "Heure du relevé dans le futur")
+          .replace("Saisie hors ligne trop ancienne", "Relevé hors ligne trop ancien")
+          .replace("refaites-la", "il n'est pas enregistré, refaites le relevé"),
       );
+    }
     if (data.entries.some((e) => e.temperature.trim() !== "" && !e.clientRef))
       throw new HaccpError("Relevé hors ligne invalide : rechargez la page.");
   }
@@ -379,7 +426,8 @@ export async function recordTemperatures(
       comment: e.comment,
       recordedBy: ctx.userId,
       clientRef: e.clientRef ?? null,
-      ...(readAt ? { readAt, enteredOffline: true } : {}),
+      // HX-02 : hors ligne, l'heure de réception (serveur) est gardée à côté de l'heure déclarée par l'appareil.
+      ...(readAt ? { readAt, enteredOffline: true, createdAt: now } : {}),
     };
   });
   return dbx.transaction(async (tx) => {
@@ -419,6 +467,19 @@ export async function recordTemperatures(
           href: `/haccp/temperatures?e=${data.establishmentId}`,
         });
       }
+    }
+    // HX-02 : relevé antidaté de plus d'1 h (envoyé longtemps après l'heure indiquée) : les responsables HACCP sont prévenus.
+    const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
+    if (late.length) {
+      const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
+      const first = late[0]!;
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "releve_saisi_en_retard",
+        title: `${late.length} relevé(s) saisi(s) en retard`,
+        body: `${byId.get(first.equipmentId)?.name ?? "Équipement"} : ${lateEntryText(first.readAt, first.createdAt) ?? ""}`,
+        href: `/haccp/temperatures?e=${data.establishmentId}`,
+      });
     }
     const duplicates = rows.length - inserted.length + (refs.length - filled.filter((e) => e.clientRef).length);
     return {
