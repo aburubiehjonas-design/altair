@@ -381,7 +381,7 @@ function UnifiedTabBar({
           />
           <div
             role="dialog"
-            aria-label="Ajouter"
+            aria-label="Actions rapides"
             className="absolute inset-x-0 bottom-0 rounded-t-sheet border-t border-border bg-surface px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 shadow-pop"
           >
             <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
@@ -415,7 +415,7 @@ function UnifiedTabBar({
           <span className={item}>
             <button
               type="button"
-              aria-label="Ajouter"
+              aria-label="Actions rapides"
               aria-expanded={open}
               data-quick-add
               onClick={() => setOpenAt(open ? null : path)}

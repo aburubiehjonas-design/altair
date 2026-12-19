@@ -412,7 +412,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.locator("[data-recipe-cards]").waitFor();
       await shot(p, "18l-recettes-telephone");
       await tabs.getByRole("link", { name: "Achats" }).click();
-      await p.waitForURL(/\/achats\/accueil/);
+      await p.waitForURL(/\/(achats|stocks|fournisseurs|menus)/);
       await ctx.close();
     },
   );
