@@ -4,7 +4,7 @@
  *
  * - lecture : GET {GBP_INFO}/locations/{id}?readMask=title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,profile
  * - écriture : PATCH {GBP_INFO}/locations/{id}?updateMask=… (masque obligatoire, seulement les champs modifiés) ;
- *   champs modifiables (v0.629.4, demande de Jonas : « tout ce qu'il y a sur une fiche Google ») : nom (title), adresse
+ *   champs modifiables (v0.633.1, demande de Jonas : « tout ce qu'il y a sur une fiche Google ») : nom (title), adresse
  *   (storefrontAddress), catégories (categories : principale + secondaires, envoyées ensemble comme l'exige Google),
  *   téléphones (phoneNumbers : principal + 2 secondaires, ensemble), site (websiteUri), horaires (regularHours), horaires
  *   exceptionnels (specialHours), statut et date d'ouverture (openInfo), description (profile.description), libellés

@@ -8,6 +8,7 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/team/signatures";
+import { myPhoneClock } from "@/lib/services/team/clock";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import Link from "next/link";
 import { logoutAction } from "../login/actions";
@@ -42,6 +43,14 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         ).length
       : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
+  // Audit RH v0.632 : l'onglet « Pointer » n'apparaît que si le téléphone ou le QR code de la borne sert à pointer.
+  const showPointer =
+    ctx && hasPermission(ctx, "self.view")
+      ? await myPhoneClock(ctx).then(
+          (spots) => spots.some((p) => p.phoneEnabled || p.qrEnabled),
+          () => true,
+        )
+      : true;
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
@@ -68,7 +77,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <AltairMark className="h-8 w-8" title="ALTAIR" />
           <span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span>
         </div>
-        <MyAppTabs variant="rail" toSign={toSign} otherTools={other} />
+        <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
         <div className="mt-auto">{logout}</div>
       </aside>
       <div className="min-w-0 flex-1">
@@ -100,7 +109,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {children}
         </main>
       </div>
-      <MyAppTabs variant="bar" toSign={toSign} otherTools={other} />
+      <MyAppTabs variant="bar" toSign={toSign} otherTools={other} showPointer={showPointer} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-/** Fiche Google entière (v0.629.4) : lecture des nouvelles parties, rien d'envoyé sans changement, règles Google respectées. */
+/** Fiche Google entière (v0.633.1) : lecture des nouvelles parties, rien d'envoyé sans changement, règles Google respectées. */
 import { describe, expect, it } from "vitest";
 import {
   buildAttributesPatch,

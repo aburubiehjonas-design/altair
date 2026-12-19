@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
-import { absenceShort, addDays } from "@/lib/team/planning";
+import { absenceShort, addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { decimalHours } from "@/lib/team/payroll";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import {
@@ -111,6 +111,84 @@ export async function monthCloseView(ctx: AccessContext, establishmentId: string
 }
 
 /** Lignes de variables du mois (une par salarié) et contrôles. Les montants ne sont lus qu'avec `sensitive`. */
+/**
+ * Audit RH v0.631 : jours travaillés par les extras dans le trimestre civil, et heures au-delà de 35 h par semaine depuis
+ * le 1er janvier (salariés à temps plein), tous établissements de l'organisation. Shift validé : heures réelles ; sinon
+ * prévues. Semaines du lundi au dimanche, rattachées à l'année de leur lundi.
+ */
+async function yearCounters(
+  ctx: AccessContext,
+  ids: string[],
+  staff: { id: string; firstName: string; lastName: string | null; birthName: string | null }[],
+  contracts: {
+    employeeId: string;
+    kind: string;
+    weeklyHours: string | null;
+    startDate: string;
+    endDate: string | null;
+  }[],
+  last: string,
+  dbx: DB,
+) {
+  if (!ids.length) return { extrasDays: [], overtimeYear: [] };
+  const year = last.slice(0, 4);
+  const qStart = `${year}-${String(Math.floor((Number(last.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+  const S = schema.shifts;
+  const shifts = await dbx
+    .select({
+      employeeId: S.employeeId,
+      date: S.date,
+      startTime: S.startTime,
+      endTime: S.endTime,
+      breakMinutes: S.breakMinutes,
+      actualStart: S.actualStart,
+      actualEnd: S.actualEnd,
+      actualBreakMinutes: S.actualBreakMinutes,
+      validatedAt: S.validatedAt,
+      noShow: S.noShow,
+    })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        inArray(S.employeeId, ids),
+        gte(
+          S.date,
+          mondayOf(`${year}-01-01`) < `${year}-01-01` ? addDays(mondayOf(`${year}-01-01`), 7) : `${year}-01-01`,
+        ),
+        lte(S.date, last),
+      ),
+    );
+  const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
+  const active = (id: string, d: string) =>
+    contracts.filter((c) => c.employeeId === id && c.startDate <= d && (!c.endDate || c.endDate >= d)).at(-1) ?? null;
+  const extraDays = new Map<string, Set<string>>();
+  const weekly = new Map<string, Map<string, number>>();
+  for (const x of shifts) {
+    if (!x.employeeId || x.noShow) continue;
+    const c = active(x.employeeId, x.date);
+    if (c?.kind === "extra" && x.date >= qStart) {
+      const set = extraDays.get(x.employeeId) ?? new Set<string>();
+      set.add(x.date);
+      extraDays.set(x.employeeId, set);
+    }
+    if (!c || c.kind === "extra" || !c.weeklyHours || Number(c.weeklyHours) < 35) continue;
+    const m = x.validatedAt ? (realWorkedMinutes(x) ?? workedMinutes(x)) : workedMinutes(x);
+    const w = weekly.get(x.employeeId) ?? new Map<string, number>();
+    const k = mondayOf(x.date);
+    w.set(k, (w.get(k) ?? 0) + m);
+    weekly.set(x.employeeId, w);
+  }
+  return {
+    extrasDays: [...extraDays].map(([id, set]) => ({ id, name: nameOf.get(id) ?? "Salarié", days: set.size })),
+    overtimeYear: [...weekly].map(([id, w]) => ({
+      id,
+      name: nameOf.get(id) ?? "Salarié",
+      hours: Math.round([...w.values()].reduce((t, m) => t + Math.max(0, m - 35 * 60), 0) / 6) / 10,
+    })),
+  };
+}
+
 async function buildVariables(ctx: AccessContext, establishmentId: string, month: string, sensitive: boolean, dbx: DB) {
   const { first, last } = monthBounds(month);
   const p = await payrollMonth(ctx, establishmentId, month, dbx);
@@ -268,7 +346,10 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   }
   rows.sort((a, b) => a.team.localeCompare(b.team, "fr") || a.name.localeCompare(b.name, "fr"));
 
+  const { extrasDays, overtimeYear } = await yearCounters(ctx, ids, staff, contracts, last, dbx);
   const checks: MonthCheck[] = monthChecks({
+    extrasDays,
+    overtimeYear,
     establishmentId,
     plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.planned })),
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),

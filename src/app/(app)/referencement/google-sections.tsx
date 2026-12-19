@@ -43,7 +43,7 @@ function Reverify({ what }: { what: string }) {
 }
 
 /**
- * Fiche Google reliée (v0.629.1, puis v0.629.4 : « tout ce qu'il y a sur une fiche Google ») : une partie = un formulaire =
+ * Fiche Google reliée (v0.629.1, puis v0.633.1 : « tout ce qu'il y a sur une fiche Google ») : une partie = un formulaire =
  * un bouton. Seule la partie enregistrée part chez Google.
  */
 export function GoogleSections({

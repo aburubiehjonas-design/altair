@@ -263,6 +263,16 @@ async function payrollCostInputsUncached(
       ])
     : [[], []];
 
+  // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
+  // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
+  const contractsByEmp = new Map<string, typeof contracts>();
+  for (const k of contracts) {
+    const list = contractsByEmp.get(k.employeeId);
+    if (list) list.push(k);
+    else contractsByEmp.set(k.employeeId, [k]);
+  }
+  const contractOn = (emp: string, day: string) =>
+    (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
   const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
   const groups = new Map<
     string,
@@ -333,7 +343,7 @@ async function payrollCostInputsUncached(
     const target = inPeriod(g.day) ? days : contextDays;
     if (!inPeriod(g.day)) {
       if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+      const k = contractOn(g.emp, g.day);
       const r = hourlyRateWithMethod(k);
       contextDays.push({
         establishmentId: g.est,
@@ -360,7 +370,7 @@ async function payrollCostInputsUncached(
       continue;
     }
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+    const k = contractOn(g.emp, g.day);
     const r = hourlyRateWithMethod(k);
     target.push({
       establishmentId: g.est,

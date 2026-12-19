@@ -11,6 +11,7 @@ import {
 } from "@/lib/services/team/hour-bank";
 import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
 import { MonthCloseError, closeMonth } from "@/lib/services/finance/month-close";
+import { RhLockError, lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
 import { EmargementError, validateMatching } from "@/lib/services/team/emargement";
 import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
@@ -35,6 +36,7 @@ async function run(
       e instanceof HourBankError ||
       e instanceof PayrollDeductionError ||
       e instanceof MonthCloseError ||
+      e instanceof RhLockError ||
       e instanceof EmargementError ||
       e instanceof PermissionDeniedError
     )
@@ -139,6 +141,36 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
       return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
     },
     ["/rh/fin-de-mois"],
+  );
+}
+
+const LOCK_PATHS = ["/rh/fin-de-mois", "/rh", "/planning", "/finance/clotures"];
+/** Fin de mois (audit RH v0.630) : verrouiller un mois terminé, plus aucune modification datée dans ce mois. */
+export async function lockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run(
+    "team.sensitive",
+    async (ctx) => {
+      const row = await lockRhMonth(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        month: str(f, "month"),
+        today: todayParis(),
+      });
+      return `${monthLabel(row.month)} verrouillé : plus aucune modification possible sans le déverrouiller.`;
+    },
+    LOCK_PATHS,
+  );
+}
+
+/** Fin de mois (audit RH v0.630) : déverrouiller, motif obligatoire (journal). */
+export async function unlockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run(
+    "team.sensitive",
+    async (ctx) => {
+      const month = str(f, "month");
+      await unlockRhMonth(ctx, { establishmentId: str(f, "establishmentId"), month, reason: str(f, "reason") });
+      return `${monthLabel(month)} déverrouillé. Le motif est au journal.`;
+    },
+    LOCK_PATHS,
   );
 }
 

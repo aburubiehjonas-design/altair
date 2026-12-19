@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.629.4",
+    version: "0.633.1",
     date: "2026-12-19",
     title: "Ma fiche Google : tout se modifie depuis ALTAIR",
     highlights: [
@@ -28,6 +28,65 @@ export const RELEASES = [
       {
         text: "Avant de changer le nom, l'adresse, les catégories ou le statut, ALTAIR prévient que Google peut revérifier la fiche.",
       },
+    ],
+  },
+  {
+    version: "0.633.0",
+    date: "2026-12-19",
+    title: "Planning : trouver un remplaçant en un clic",
+    highlights: [
+      {
+        text: "Dans la fenêtre d'un shift, « Trouver un remplaçant » propose les collègues libres, du plus simple au plus risqué, avec les alertes que le shift leur ajouterait. « Lui donner » et c'est fait.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.632.0",
+    date: "2026-12-19",
+    title: "Appli salarié : mes shifts dans l'agenda du téléphone",
+    highlights: [
+      {
+        text: "Un lien sous la semaine ajoute vos shifts (semaine en cours et 4 suivantes) à l'agenda du téléphone, avec un rappel 1 h avant.",
+        href: "/mon-planning",
+      },
+      {
+        text: "Salarié prêté à un autre restaurant : il voit ce shift dans son planning et pointe à la borne de ce restaurant.",
+      },
+    ],
+  },
+  {
+    version: "0.631.0",
+    date: "2026-12-19",
+    title: "Planning : plus d'alertes utiles, prêt entre restaurants",
+    highlights: [
+      {
+        text: "Un salarié peut travailler dans un autre restaurant de la même société : il apparaît « (prêt) » dans la liste du planning.",
+        href: "/planning",
+      },
+      {
+        text: "Nouvelles alertes : temps partiel trop chargé, titre de travail plus valable, journée trop longue, demi-journée d'absence avec un shift.",
+      },
+      {
+        text: "Fin de mois : extras proches de 60 jours dans le trimestre, et heures supplémentaires proches de 360 h dans l'année.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Registre du personnel : un salarié muté reste au registre de son ancien restaurant, sorti la veille." },
+      { text: "La masse salariale d'un grand groupe s'affiche jusqu'à 30 fois plus vite." },
+      { text: "Appli salarié : barre du bas plus lisible, onglet Pointer caché quand il ne sert pas." },
+    ],
+  },
+  {
+    version: "0.630.0",
+    date: "2026-12-19",
+    title: "RH : un mois envoyé ne bouge plus",
+    highlights: [
+      {
+        text: "Nouveau bouton « Verrouiller le mois » dans RH › Fin de mois : plus aucune modification de shift, pointage, absence, contrat ou taux de charges dans ce mois.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Déverrouiller demande un motif, gardé au journal." },
+      { text: "Une fiche salarié avec des heures validées ne peut plus être supprimée : sortez-le des effectifs." },
     ],
   },
   {
