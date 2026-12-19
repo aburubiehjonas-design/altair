@@ -16,6 +16,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -233,5 +234,50 @@ describe("FIN-005 : un shift validé se modifie directement, jamais en silence",
       .where(and(eq(schema.auditLog.entityId, v2), eq(schema.auditLog.action, "shift.delete_validated")));
     expect(del?.before).toMatchObject({ actualStart: "11:00" });
     await deleteShift(A.ctx, id);
+  });
+});
+
+describe("v0.633.1 : « Dévalider » depuis la petite fenêtre (demande de Jonas du 19/12)", () => {
+  it("sans motif : heures réelles effacées, repas prévus gardés, journal ; mois verrouillé refusé", async () => {
+    const id = (
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: emp,
+        date: "2026-11-26",
+        startTime: "07:00",
+        endTime: "17:00",
+        breakMinutes: "30",
+        meals: "1",
+      })
+    ).id;
+    await validateShift(A.ctx, id, { actualStart: "07:00", actualEnd: "17:00", actualBreakMinutes: "30", meals: "1" });
+    await expect(unvalidateShift(as("staff"), id, null)).rejects.toThrow();
+    await unvalidateShift(A.ctx, id, null);
+    const [row] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, id));
+    expect(row).toMatchObject({ validatedAt: null, actualStart: null, actualEnd: null, meals: 1 });
+    const [log] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "shift.unvalidate")));
+    expect(log?.after).toEqual({ quick: true });
+    expect(log?.before).toMatchObject({ actualStart: "07:00" });
+    await expect(unvalidateShift(A.ctx, id, null)).rejects.toThrow(/pas validé/);
+
+    // Mois verrouillé (RH › Fin de mois) : la validation ne s'annule plus.
+    const oct = (
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: emp,
+        date: "2026-10-14",
+        startTime: "07:00",
+        endTime: "12:00",
+      })
+    ).id;
+    await validateShift(A.ctx, oct, {});
+    await lockRhMonth(A.ctx, { establishmentId: est, month: "2026-10", today: "2026-12-19" });
+    await expect(unvalidateShift(A.ctx, oct, null)).rejects.toThrow();
+    const [still] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, oct));
+    expect(still?.validatedAt).not.toBeNull();
+    await unlockRhMonth(A.ctx, { establishmentId: est, month: "2026-10", reason: "Fin du test v0.633.1" });
   });
 });

@@ -478,6 +478,18 @@ export async function quickValidateShift(input: QuickShift & { id: string; chang
   return { ok: true, message: "Shift validé." };
 }
 
+/** v0.633.1 : « Dévalider » depuis la petite fenêtre d'un shift validé (sans motif, noté au journal, mois clos refusé). */
+export async function quickUnvalidateShift(id: string): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try {
+    await unvalidateShift(s.ctx, String(id), null);
+  } catch (e) {
+    return dndError(e);
+  }
+  revalidatePath("/planning");
+  return { ok: true, message: "Shift dévalidé : les heures pointées sont reprises." };
+}
+
 export async function quickDeleteShift(id: string): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try {

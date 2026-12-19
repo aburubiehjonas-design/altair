@@ -28,6 +28,18 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.633.2",
+    date: "2026-12-19",
+    title: "Planning : dévalider un shift",
+    highlights: [
+      {
+        text: "Dans la petite fenêtre d'un shift validé, nouveau bouton « Dévalider » : la validation est annulée et le planning reprend les heures pointées. C'est noté au journal.",
+        href: "/planning",
+      },
+      { text: "Impossible sur un mois verrouillé ou clôturé : déverrouillez-le d'abord (RH › Fin de mois)." },
+    ],
+  },
+  {
     version: "0.633.1",
     date: "2026-12-19",
     title: "Ma fiche Google : tout se modifie depuis ALTAIR",
