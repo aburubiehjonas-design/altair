@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.633.2",
+    version: "0.633.8",
     date: "2026-12-19",
     title: "Réglages Achats : chaque établissement a les siens",
     highlights: [
@@ -25,6 +25,18 @@ export const RELEASES = [
         text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
         href: "/achats/reglages",
       },
+    ],
+  },
+  {
+    version: "0.633.2",
+    date: "2026-12-19",
+    title: "Planning : dévalider un shift",
+    highlights: [
+      {
+        text: "Dans la petite fenêtre d'un shift validé, nouveau bouton « Dévalider » : la validation est annulée et le planning reprend les heures pointées. C'est noté au journal.",
+        href: "/planning",
+      },
+      { text: "Impossible sur un mois verrouillé ou clôturé : déverrouillez-le d'abord (RH › Fin de mois)." },
     ],
   },
   {

@@ -1,11 +1,19 @@
 # Journal des modifications
 
-## [0.633.2] — 19/12/2026 — Réglages Achats séparés par établissement
+## [0.633.8] — 19/12/2026 — Réglages Achats séparés par établissement
 
 ### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)
 - **Achats › Réglages** montre seulement l'établissement choisi (bouton « Restaurant » ou `?e=`). Le bloc « Organisation » devient « Tous les établissements » et n'apparaît qu'au gérant du groupe : accès à tous les établissements, au moins deux établissements, vue « tous » choisie. Un compte avec un seul restaurant ne le voit plus.
 - Origine affichée « tous les établissements » au lieu de « organisation » (Réglages, Prix, Hausses).
 - Côté serveur, inchangé : le niveau « tous les établissements » reste refusé à un compte limité à certains établissements (`savePurchaseControl`). Pas de migration.
+
+## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
+
+### Ajouté (demande de Jonas du 19/12 : « la possibilité aussi de dévalider le shift »)
+- **Bouton « Dévalider »** dans la petite fenêtre d'un shift validé (`quickUnvalidateShift`, grille du planning) : heures réelles effacées, le planning montre de nouveau les heures pointées ; repas prévus du shift gardés. Sans motif, comme la modification directe d'un shift validé (choix du 06/12) ; journal `shift.unvalidate` (`{ quick: true }`, avant complet).
+- Mois clôturé (Finance) ou verrouillé (RH › Fin de mois) : refusé (`loadShift` → `openPeriod`).
+- `unvalidateShift(ctx, id, null)` = annulation sans motif ; avec un texte, l'annulation motivée de « Plus d'options » et de l'émargement ne change pas.
+- Test : `tests/integration/real-hours.test.ts` (sans motif, repas gardés, journal, refus salarié, refus mois verrouillé). Aucune migration.
 
 ## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
 
