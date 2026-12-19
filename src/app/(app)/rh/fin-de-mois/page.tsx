@@ -57,7 +57,11 @@ export default async function RhMonthClosePage({
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
   const v = await monthCloseView(s.ctx, est.id, month);
-  const fields = visibleFields(v.sensitive);
+  const allFields = visibleFields(v.sensitive);
+  // RHP-16 (v0.596) : à l'écran, les colonnes vides pour tous les salariés sont masquées (le fichier Excel les garde).
+  const fields = allFields.filter(
+    (f) => f.key === "contrat" || f.key === "heures" || v.rows.some((r) => r.values[f.key]),
+  );
   const last = v.versions[0] ?? null;
   const red = v.checks.filter((c) => c.severity === "rouge").length;
   const q = `e=${est.id}&mois=${month}`;
@@ -247,7 +251,7 @@ export default async function RhMonthClosePage({
                   <tr>
                     <th>Salarié</th>
                     {fields.map((f) => (
-                      <th key={f.key} className="whitespace-nowrap">
+                      <th key={f.key} className="min-w-[5.5rem] align-bottom">
                         {f.label}
                       </th>
                     ))}

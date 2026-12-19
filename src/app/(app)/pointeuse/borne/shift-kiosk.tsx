@@ -290,11 +290,11 @@ export function ShiftKiosk({
 
   const planned = board.cards.filter((c) => c.planned.length);
   const others = board.cards.filter((c) => !c.planned.length);
-  const shown = tab === "late" ? planned.filter((c) => c.status === "en_retard") : planned;
-  // En retard, ou shift déjà fini sans aucun pointage (AP-12) : la borne ne dit plus « tout le monde est arrivé ».
-  const notArrived = planned.filter(
-    (c) => c.status === "en_retard" || (c.missed && (c.status === "a_venir" || c.status === "absent")),
-  );
+  // RHP-03 (v0.596) + AP-12 : « Pas venu » (shift passé sans pointage, même avec un shift plus tard) compte avec les retards.
+  const missing = (c: { status: string; missed?: string | null }) =>
+    c.status === "en_retard" || c.status === "absent" || (!!c.missed && c.status === "a_venir");
+  const shown = tab === "late" ? planned.filter(missing) : planned;
+  const notArrived = planned.filter(missing);
   const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
@@ -398,7 +398,9 @@ export function ShiftKiosk({
                     <span className="font-semibold">{c.name}</span>{" "}
                     {c.missed && c.status !== "en_retard"
                       ? `n'a pas pointé pour le service de ${c.missed.replace(":", " h ")}`
-                      : "n'a pas enregistré son arrivée"}
+                      : c.status === "absent"
+                        ? "n'est pas venu à un shift déjà passé"
+                        : "n'a pas enregistré son arrivée"}
                   </p>
                 </li>
               ))}
@@ -465,7 +467,7 @@ export function ShiftKiosk({
           {(
             [
               ["all", `Tous les shifts`],
-              ["late", `En retard (${board.late})`],
+              ["late", `Pas pointé (${board.late})`],
             ] as const
           ).map(([k, l]) => (
             <button

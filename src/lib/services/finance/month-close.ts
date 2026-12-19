@@ -221,9 +221,12 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       heures: r ? hh(r.workedMin) : "",
       comp10: r ? hh(r.split.comp10) : "",
       comp25: r ? hh(r.split.comp25) : "",
-      sup10: r ? hh(r.split.ot10) : "",
-      sup20: r ? hh(r.split.ot20) : "",
-      sup50: r ? hh(r.split.ot50) : "",
+      // RHP-01 (v0.596) : colonnes Sup. = au-delà de la durée du contrat ; la part prévue au contrat (déjà dans le salaire
+      // mensuel) va dans sa propre colonne, pour que la comptable ne la paie pas deux fois.
+      contratMaj: r ? hh(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50) : "",
+      sup10: r ? hh(r.split.ot10 - r.contractOt.ot10) : "",
+      sup20: r ? hh(r.split.ot20 - r.contractOt.ot20) : "",
+      sup50: r ? hh(r.split.ot50 - r.contractOt.ot50) : "",
       repos: r?.restMin ? hh(r.restMin) : "",
       repas: r?.meals ? String(r.meals) : "",
       absences,

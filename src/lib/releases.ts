@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.596.0",
+    date: "2026-12-18",
+    title: "Paie : les heures du contrat à part",
+    highlights: [
+      {
+        text: "Fin de mois : les heures sup envoyées à la comptable sont seulement celles au-delà du contrat. Les heures majorées d'un 39 h, déjà dans son salaire, ont leur propre colonne.",
+        href: "/rh/fin-de-mois",
+      },
+      {
+        text: "Borne : un salarié qui a manqué son service du matin apparaît « Pas venu », même s'il revient le soir.",
+        href: "/pointeuse/borne",
+      },
+      {
+        text: "Planning : « Prévu » et « Fait » écrits sous chaque nom, et le prénom reste lisible au téléphone.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
     version: "0.593.0",
     date: "2026-12-18",
     title: "Documents des salariés mieux protégés",

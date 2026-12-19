@@ -161,7 +161,8 @@ export async function kioskBoard(
     syncedAt: now.toISOString(),
     cards,
     photoMode: await readPhotoMode(ctx.organizationId, establishmentId, dbx),
-    late: cards.filter((c) => c.status === "en_retard").length,
+    // RHP-03 (v0.596) : retards et shifts passés sans pointage, comptés ensemble.
+    late: cards.filter((c) => c.planned.length && (c.status === "en_retard" || c.status === "absent")).length,
   };
 }
 
