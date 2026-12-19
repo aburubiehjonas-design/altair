@@ -25,6 +25,7 @@ export default async function DemoPage() {
       />
       <section className="st-wrap -mt-10 pb-20 sm:pb-28">
         <div data-reveal="scale">
+          <h2 className="sr-only">Essayer ALTAIR</h2>
           <DemoSandbox />
         </div>
       </section>

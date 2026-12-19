@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.586.0] — 19/12/2026 — Site vitrine : vitesse et finitions (audit SV, lot 2)
+
+### Amélioré (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-07 · Images** : chaque capture existe en largeurs réduites (640/960, 480/800, 280 px, `scripts/site-variantes.mjs`, sharp de Next) ; `srcset` + `sizes` dans les cadres ordinateur, tablette, téléphone et l'explorateur. Un téléphone télécharge environ quatre fois moins d'image.
+- **SV-08 · Accueil sur téléphone** : la démonstration interactive ne se monte qu'à l'approche de l'écran (`WhenVisible`). Lighthouse téléphone (local, devtools) : 79 → 88, temps de blocage 590 → 320 ms ; ordinateur 91 → 96.
+- **SV-11** : un bouton de moins dans le haut de l'accueil (« Découvrir ALTAIR »).
+- **SV-13 · Google** : titres ≤ 65 caractères et descriptions ≤ 160 sur les modules, guides, alternatives et pages principales (`seoDescription` des modules) ; un test l'impose.
+- **SV-15, SV-16 · Accessibilité** : ordre des titres de l'accueil et de la démonstration ; tableaux défilants atteignables au clavier. Lighthouse accessibilité 100 sur l'accueil téléphone.
+- **SV-17** : captures `/site/` mises en cache 30 jours.
+- **SV-21** : page 404 titrée « Page introuvable » et non indexée.
+- **SV-22** : image de partage JPEG 1200 × 630 par module (`-og.jpg`), lue par tous les réseaux.
+- **SV-23** : liens du pied de page plus faciles à toucher (36 px).
+- **SV-09 · Mentions légales** : numéro de TVA intracommunautaire d'AJM (FR56980376040, clé vérifiée par un test) et e-mail de contact contact@klencio.com au lieu du Gmail (donnés par Jonas le 18/12).
+- **SV-03** : texte de la fiche store MARKETING à jour (`mobile/store/marketing.md`) ; Jonas le colle dans Play Console et App Store Connect.
+- Sans changement, documenté : SV-19 (en-têtes doublés par Nginx, côté serveur), SV-20 (plan des pages restaurants vide mais valide).
+
 ## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
 
 ### Corrigé (audit du site vitrine du 18/12, choisi par Jonas)

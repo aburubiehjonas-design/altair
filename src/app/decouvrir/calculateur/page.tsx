@@ -6,9 +6,9 @@ import { FinalCta, PageHero } from "@/components/site/parts";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: "Calculateur d'économies : combien vous coûtent vos logiciels ?",
+  title: "Calculateur : combien coûtent vos logiciels ?",
   description:
-    "Indiquez vos restaurants, vos salariés et les logiciels que vous payez : le calculateur affiche vos dépenses sur 1, 5 et 10 ans, et ce qu'ALTAIR vous ferait économiser.",
+    "Indiquez vos restaurants, salariés et logiciels payants : le calculateur affiche vos dépenses sur 1, 5 et 10 ans, et ce qu'ALTAIR vous ferait économiser.",
   alternates: { canonical: "/decouvrir/calculateur" },
 };
 

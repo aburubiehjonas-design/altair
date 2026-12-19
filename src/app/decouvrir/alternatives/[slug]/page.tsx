@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shotOg } from "@/lib/site/shots";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, ExternalLink, Minus } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${a.metaTitle} · ALTAIR`,
       description: a.metaDescription,
       url: alternativePath(a.slug),
-      images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }],
+      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
     },
   };
 }
@@ -71,7 +72,12 @@ export default async function AlternativePage({ params }: Props) {
               {a.whatItIs} ALTAIR est un logiciel de gestion de restaurant gratuit, sans abonnement ni carte bancaire,
               imaginé par un restaurateur.
             </p>
-            <div className="mt-8 overflow-x-auto rounded-sheet border border-border bg-surface shadow-xs">
+            <div
+              className="mt-8 overflow-x-auto rounded-sheet border border-border bg-surface shadow-xs"
+              tabIndex={0}
+              role="region"
+              aria-label={`Comparaison entre ${a.vendor} et ALTAIR`}
+            >
               <table className="w-full min-w-[620px] text-left text-sm">
                 <caption className="sr-only">Comparaison entre {a.vendor} et ALTAIR</caption>
                 <thead>
