@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible
+
+### Corrigé
+- **Photo de profil Instagram cassée** (Marketing › Instagram › Profil) : la politique de sécurité n'autorise que les images d'ALTAIR (`img-src 'self'`), donc l'adresse fbcdn de Meta ne s'affichait pas. `inlineMetaPicture` (`src/lib/social/meta.ts`) la lit côté serveur et l'affiche en `data:` : hôtes Meta seulement (fbcdn.net, cdninstagram.com), https, JPEG/PNG/WebP, 300 Ko et 5 s au plus, sinon la carte s'affiche sans photo. La CSP reste inchangée. Test `tests/unit/meta-picture.test.ts`.
+- Aucune migration.
+
 ## [0.609.0] — 19/12/2026 — Achats : plus de brouillon fantôme sur l'accueil
 
 ### Corrigé (demande de Jonas du 19/12 : « pourquoi 1 brouillon, j'ai rien »)

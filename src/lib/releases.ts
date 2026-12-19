@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.610.0",
+    date: "2026-12-19",
+    title: "Photo de profil Instagram visible",
+    highlights: [
+      {
+        text: "La photo de votre compte Instagram s'affiche de nouveau sur la page Profil.",
+        href: "/instagram/profil",
+      },
+    ],
+  },
+  {
     version: "0.609.0",
     date: "2026-12-19",
     title: "Achats : plus de brouillon fantôme",
