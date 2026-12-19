@@ -47,6 +47,10 @@ import {
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
+import { StoreAppUpdate } from "@/components/shell/store-app-update";
+import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { StoreAppFiles } from "@/components/shell/store-app-files";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { QuickSearch } from "@/components/shell/quick-search";
@@ -104,6 +108,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepAwake />
             <NavProgress />
           </Suspense>
+          <StoreAppFiles />
           {children}
         </main>
         {s.tablet.device.mode === "achats" ? (
@@ -143,7 +148,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       centralPurchasing: isCentralPurchasing(s.user),
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
-      reglages: { members: hasPermission(s.ctx, "members.manage"), journal: hasPermission(s.ctx, "audit.view") },
+      reglages: {
+        members: hasPermission(s.ctx, "members.manage"),
+        journal: hasPermission(s.ctx, "audit.view"),
+        console: platformConsole,
+      },
     },
   );
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
@@ -194,13 +203,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     />
   );
+  const planningOnly = isPlanningOnly(s.ctx);
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
-      {storeApp?.code !== "commande" && (
+      {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
+      {storeApp?.code !== "commande" && !planningOnly && (
         <Link
           href="/notifications"
           className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg"
@@ -222,6 +233,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         initials={initials(s.user.displayName)}
         name={s.user.displayName}
         role={ROLE_LABEL[s.ctx.role]}
+        pagesOpen={!planningOnly}
         logout={
           <form action={logoutAction}>
             <InstalledAppField />
@@ -401,8 +413,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <ScrollRegions />
               <NavProgress />
             </Suspense>
+            {storeApp && <StoreAppUpdate />}
+            {storeApp && <PullToRefresh />}
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
+            {storeApp && <StoreAppFiles />}
             <Breadcrumbs categories={categories} />
             {children}
           </main>

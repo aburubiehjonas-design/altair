@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatEUR, type Money } from "@/lib/finance";
+import { Money, formatEUR } from "@/lib/finance";
 import {
   DUE_BUCKET_LABELS,
   payableTotals,
   payables,
+  supplierCredits,
   type DueBucket,
   type Payable,
 } from "@/lib/services/finance/payables";
 import { Alert, Badge, EmptyState, PageHeader, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { ConfirmForm } from "@/components/finance/confirm-form";
 import { markPaidAction, payDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "À payer" };
@@ -46,6 +48,7 @@ function Tile({ label, value, sub, tone }: { label: string; value: Money; sub?: 
 
 /** Résultat d'une écriture dans Pennylane (codes fixes). */
 const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  non_confirme: { ok: false, text: "Geste non confirmé : rien n'a été changé dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   lecture_seule: {
     ok: false,
@@ -139,7 +142,12 @@ function Row({
           <span className="basis-full text-xs text-muted sm:text-right">{p.decisionReason}</span>
         )}
         {canWrite && !p.onItsWay && (
-          <form action={markPaidAction} className="basis-full sm:text-right" data-mark-paid>
+          <ConfirmForm
+            action={markPaidAction}
+            className="basis-full sm:text-right"
+            message="La facture sera marquée payée dans Pennylane (chèque, espèces) et sortira de « À payer »."
+            confirmLabel="Marquer payée"
+          >
             <input type="hidden" name="id" value={p.id} />
             <input type="hidden" name="back" value={back} />
             <button
@@ -148,7 +156,7 @@ function Row({
             >
               Payée hors Pennylane
             </button>
-          </form>
+          </ConfirmForm>
         )}
       </div>
     </li>
@@ -167,6 +175,9 @@ export default async function PayablesPage({
   const scope = await loadScope(s.ctx, sp);
   const list = scope.error ? [] : await payables(s.ctx, scope.establishmentIds, todayParis());
   const t = payableTotals(list);
+  // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
+  const credits = scope.error ? [] : await supplierCredits(s.ctx, scope.establishmentIds);
+  const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
   const canManage = hasPermission(s.ctx, "bank.manage");
   const canWrite = hasPermission(s.ctx, "pennylane.write");
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
@@ -242,8 +253,34 @@ export default async function PayablesPage({
           sub={t.heldCount ? `${t.heldCount} facture${t.heldCount > 1 ? "s" : ""}` : undefined}
           tone="warning"
         />
-        <Tile label="Total bon à payer" value={t.total} />
+        <Tile
+          label="Total bon à payer"
+          value={t.total}
+          sub={credits.length ? `${formatEUR(t.total.sub(creditTotal))} après avoirs` : undefined}
+        />
       </div>
+      {credits.length > 0 && (
+        <section className="mb-5" data-section="supplier-credits">
+          <h2 className="mb-2 text-sm font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
+          <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
+            {credits.slice(0, showAll ? credits.length : ROWS_PER_BUCKET).map((c) => (
+              <li
+                key={c.id}
+                className="flex items-center justify-between gap-3 border-t border-border/70 py-2 text-sm first:border-0"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-fg">{c.supplier ?? "Fournisseur"}</p>
+                  <p className="text-xs text-muted">
+                    Avoir{c.number ? ` ${c.number}` : ""} · {day(c.date)}
+                    {multi ? ` · ${names.get(c.establishmentId) ?? ""}` : ""}
+                  </p>
+                </div>
+                <span className="num font-semibold text-success">−{formatEUR(c.amountTtc)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {list.length ? (
         BUCKETS.map((b) => {
           const all = list.filter((p) => p.bucket === b);

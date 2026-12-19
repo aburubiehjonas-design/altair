@@ -18,7 +18,7 @@ import { transferEmployee, transferTargets } from "@/lib/services/team/employee-
 import { inviteLinkStatus } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const META = { ip: "203.0.113.20" };
+const META = { ip: "203.0.113.20", demande: "Propriétaire, e-mail du 18/12" };
 let A: Awaited<ReturnType<typeof makeTenant>>; // ALTAIR (super-administrateur)
 let X: Awaited<ReturnType<typeof makeTenant>>; // client 1 : deux établissements
 let Y: Awaited<ReturnType<typeof makeTenant>>; // client 2 : un établissement
@@ -68,6 +68,11 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
 
   it("établissements de deux comptes clients, puis un gérant : un compte, un accès Directeur limité dans chaque client", async () => {
     await setGroupEstablishments(A.userId, groupId, [x1, y1], META);
+    // AA-02 (v0.602) : sans « Demandé par », aucun accès n'est donné (rien n'est enregistré).
+    await expect(
+      addGroupManager(A.userId, groupId, { name: "Gérant Astre", email: "gerant@exemple.test" }, { ip: META.ip }),
+    ).rejects.toThrow(/qui a demandé cet accès/);
+    expect(await db.select().from(schema.users).where(eq(schema.users.email, "gerant@exemple.test"))).toHaveLength(0);
     const r = await addGroupManager(A.userId, groupId, { name: "Gérant Astre", email: "Gerant@Exemple.test" }, META);
     expect(r.created).toBe(true);
     expect(r.token).toBeTruthy();
@@ -78,6 +83,13 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(mx).toMatchObject({ role: "admin", allEstablishments: false, viaGroup: true });
     expect(my).toMatchObject({ role: "admin", allEstablishments: false, viaGroup: true });
     expect(await linked(mx!.id)).toEqual([x1]);
+    const [granted] = await db
+      .select({ after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, X.org.id), eq(schema.auditLog.action, "platform.group_access_add")),
+      );
+    expect(granted?.after).toMatchObject({ demande: "Propriétaire, e-mail du 18/12" });
     expect((await loadAccessContext(gerant, X.org.id))?.establishmentIds).toEqual([x1]);
     const [g] = await listEstablishmentGroups(A.userId);
     expect(g!.establishments.map((e) => e.name)).toEqual(["Lune Nice", "Soleil Paris"]);

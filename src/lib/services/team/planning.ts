@@ -13,7 +13,7 @@ import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
   ABSENCE_KINDS,
-  PAID_ABSENCE_KINDS,
+  CONTRACT_EXEMPT_ABSENCE_KINDS,
   TIME_RE,
   absenceLabel,
   isShiftColor,
@@ -34,6 +34,7 @@ import {
   weekDates,
   workedMinutes,
   type ComplianceAlert,
+  shortNoticeDays,
 } from "@/lib/team/planning";
 import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
@@ -168,7 +169,12 @@ async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
     const own = await dbx
       .select()
       .from(schema.employeeContracts)
-      .where(eq(schema.employeeContracts.employeeId, data.employeeId));
+      .where(
+        and(
+          eq(schema.employeeContracts.organizationId, ctx.organizationId),
+          eq(schema.employeeContracts.employeeId, data.employeeId),
+        ),
+      );
     const ended = own
       .filter((c) => c.endDate && c.endDate < data.date && c.endReason !== "avenant")
       .map((c) => c.endDate!)
@@ -845,6 +851,30 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         availability: availabilityRows.filter((a) => a.employeeId === r.employee.id),
       }),
     );
+    // RHP-24 (v0.598) : une seule convention avec la pointeuse (journée de service jusqu'à 5 h) ; un shift qui commence
+    // avant 5 h appartient à la nuit de la veille.
+    for (const s of r.shifts)
+      if (s.startTime < "05:00")
+        alerts.push({
+          employeeId: r.employee.id,
+          date: s.date,
+          level: "warning",
+          message: `Shift du ${s.date.split("-").reverse().slice(0, 2).join("/")} qui commence à ${s.startTime.slice(0, 5)} : la pointeuse le compte dans la nuit de la veille. Saisissez-le la veille (ex. 23:00 – 03:00)`,
+        });
+    // RHP-10 (v0.597) : temps partiel, horaire changé après publication moins de 7 jours avant.
+    if (r.contractMinutes !== null && r.contractMinutes < 35 * 60)
+      for (const s of r.shifts) {
+        // Shift émargé : sa dernière modification est la validation des heures réelles, pas un changement d'horaire.
+        if (s.validatedAt) continue;
+        const left = shortNoticeDays(s.date, s.updatedAt ?? s.createdAt, week?.publishedAt ?? null);
+        if (left !== null)
+          alerts.push({
+            employeeId: r.employee.id,
+            date: s.date,
+            level: "warning",
+            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${left} jour(s) avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
+          });
+      }
     for (const s of r.shifts)
       if (!r.contractByDay[s.date])
         alerts.push({
@@ -2580,7 +2610,7 @@ export async function cumulativeBalances(
       // Congés, maladie, formation… posés au planning : la journée compte pour 1/5 de l'horaire hebdomadaire (demi-journée : 1/10).
       const excused = days
         .flatMap((d) => myAbs.get(d) ?? [])
-        .filter((a) => PAID_ABSENCE_KINDS.has(a.kind))
+        .filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind))
         .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
       const due = Math.max(
         0,

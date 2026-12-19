@@ -8,7 +8,9 @@ export default async function FinanceLayout({ children }: { children: ReactNode 
   const s = await currentSession();
   return (
     <>
-      {s?.ctx && hasPermission(s.ctx, "finance.view") && <FinanceNav />}
+      {s?.ctx && hasPermission(s.ctx, "finance.view") && (
+        <FinanceNav accounting={hasPermission(s.ctx, "accounting.view")} />
+      )}
       {children}
     </>
   );

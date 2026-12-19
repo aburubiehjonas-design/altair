@@ -131,7 +131,7 @@ export default async function MenusPage({
     <>
       <div className="hidden lg:block">
         <PageHeader
-          eyebrow="ALTAIR Menus"
+          eyebrow="Fiches techniques"
           title="Fiches techniques"
           actions={
             <div className="flex items-center gap-2">

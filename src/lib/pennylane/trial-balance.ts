@@ -40,6 +40,20 @@ export async function readTrialBalance(
 export const BOOKS_RECENT_MONTHS = 3;
 /** Premier remplissage : 36 mois, pour comparer à N-1 et N-2. */
 export const BOOKS_FIRST_MONTHS = 36;
+/**
+ * Audit Finance FI-17 (v0.599) : une fois par semaine, 15 mois sont relus (exercice en cours et précédent), pour qu'une
+ * correction du comptable sur un mois plus ancien (écritures de clôture) arrive aussi dans ALTAIR.
+ */
+export const BOOKS_WEEKLY_MONTHS = 15;
+export const BOOKS_WEEKLY_DAYS = 7;
+
+/** Nombre de mois à relire : 36 la première fois, 15 si la dernière relecture large a plus d'une semaine, sinon 3. */
+export function booksMonthsToRead(hasData: boolean, wideAt: string | null | undefined, today: string): number {
+  if (!hasData) return BOOKS_FIRST_MONTHS;
+  if (!wideAt || !/^\d{4}-\d{2}-\d{2}$/.test(wideAt)) return BOOKS_WEEKLY_MONTHS;
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${wideAt}T00:00:00Z`)) / 86_400_000;
+  return days >= BOOKS_WEEKLY_DAYS ? BOOKS_WEEKLY_MONTHS : BOOKS_RECENT_MONTHS;
+}
 
 const monthStart = (m: string) => `${m}-01`;
 function monthEnd(m: string): string {

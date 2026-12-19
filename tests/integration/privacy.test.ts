@@ -9,7 +9,6 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { setPin } from "@/lib/services/team/clock";
 import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
 import {
   CUSTOMER_EXPORT_TABLES,
@@ -115,7 +114,10 @@ beforeAll(async () => {
       bytes: PDF(`bulletin ${tag}`),
     });
   }
-  await setPin(A.ctx, X, "4821");
+  // Code PIN d'avant v0.598 (plus créé par ALTAIR, RHP-11) : toujours rendu dans l'export RGPD s'il en reste un.
+  await db
+    .insert(schema.clockPins)
+    .values({ organizationId: A.org.id, employeeId: X, pinHash: "ancien-code-hache", updatedBy: A.userId });
   const act = async (emp: string, pw: string) => {
     const r = await grantEmployeeAccess(A.ctx, emp);
     const s = await acceptInvite(r.token!, pw, META);

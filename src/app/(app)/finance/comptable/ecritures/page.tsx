@@ -19,7 +19,7 @@ export default async function EntriesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("finance.view");
+  const s = await requirePage("accounting.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];

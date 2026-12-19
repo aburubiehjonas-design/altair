@@ -15,7 +15,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { memberInvitationMail } from "@/lib/mail/messages";
+import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { hashPassword, hashToken } from "@/lib/services/core/auth";
@@ -23,7 +23,16 @@ import { INVITE_DAYS } from "@/lib/services/team/employee-space";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 
-type Meta = { ip: string | null };
+/** `demande` : qui a demandé l'accès (AA-02, v0.602), obligatoire dès qu'un gérant reçoit ou élargit un accès dans un compte client. */
+type Meta = { ip: string | null; demande?: string | null; onMailQueued?: (organizationId: string) => void };
+
+/** Saisie « Demandé par » nettoyée (5 à 200 caractères), ou null. */
+export function cleanDemande(v: string | null | undefined): string | null {
+  const t = (v ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  return t.length >= 5 ? t : null;
+}
+const DEMANDE_REQUIRED =
+  "Indiquez qui a demandé cet accès (« Demandé par ») : un gérant reçoit un accès Administrateur dans un compte client.";
 
 /** Rôle donné au gérant dans chaque compte client du groupe. */
 export const GROUP_MANAGER_ROLE: Role = "admin";
@@ -72,6 +81,9 @@ async function loadGroup(dbx: DB, groupId: string) {
  * restaurant ne bougent pas. Renvoie les comptes clients dont l'accès a changé.
  */
 export async function syncManager(tx: DB, adminUserId: string, userId: string, meta: Meta): Promise<string[]> {
+  const demande = cleanDemande(meta.demande);
+  /** Comptes clients où l'accès a été donné ou élargi, et ses établissements (e-mail au propriétaire). */
+  const granted = new Map<string, string[]>();
   const wanted = await tx
     .select({ est: schema.establishments.id, org: schema.establishments.organizationId })
     .from(schema.establishmentGroupManagers)
@@ -123,6 +135,7 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
     const m = current.find((x) => x.org === org);
     if (m && !m.viaGroup) continue;
     if (!m) {
+      if (!demande) throw new PlatformActionError(DEMANDE_REQUIRED);
       const [nm] = await tx
         .insert(schema.memberships)
         .values({ userId, organizationId: org, role: GROUP_MANAGER_ROLE, allEstablishments: false, viaGroup: true })
@@ -136,14 +149,16 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
         action: "platform.group_access_add",
         entityType: "membership",
         entityId: nm!.id,
-        after: { userId, role: GROUP_MANAGER_ROLE, establishments: ests },
+        after: { userId, role: GROUP_MANAGER_ROLE, establishments: ests, demande },
         ip: meta.ip,
       });
       changed.push(org);
+      granted.set(org, ests);
       continue;
     }
     // Gérants ajoutés en Directeur avant la v0.534 : passés Administrateur (choix de Jonas du 17/12).
     if (m.role !== GROUP_MANAGER_ROLE) {
+      if (!demande) throw new PlatformActionError(DEMANDE_REQUIRED);
       await tx.update(schema.memberships).set({ role: GROUP_MANAGER_ROLE }).where(eq(schema.memberships.id, m.id));
       await closeSessions(org);
       await writeAudit(tx, {
@@ -153,10 +168,11 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
         entityType: "membership",
         entityId: m.id,
         before: { role: m.role },
-        after: { role: GROUP_MANAGER_ROLE },
+        after: { role: GROUP_MANAGER_ROLE, demande },
         ip: meta.ip,
       });
       changed.push(org);
+      granted.set(org, ests);
     }
     const prev = (
       await tx
@@ -167,6 +183,8 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       .map((r) => r.id)
       .sort();
     if (prev.join() === ests.join()) continue;
+    const widened = ests.some((e) => !prev.includes(e));
+    if (widened && !demande) throw new PlatformActionError(DEMANDE_REQUIRED);
     await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, m.id));
     await tx
       .insert(schema.membershipEstablishments)
@@ -180,12 +198,83 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       entityType: "membership",
       entityId: m.id,
       before: { establishments: prev },
-      after: { establishments: ests },
+      after: widened ? { establishments: ests, demande } : { establishments: ests },
       ip: meta.ip,
     });
     changed.push(org);
+    if (widened) granted.set(org, ests);
   }
+  if (granted.size) await notifyOwners(tx, userId, granted, demande!, meta.onMailQueued);
   return changed;
+}
+
+/**
+ * Prévient le propriétaire de chaque compte client où un gérant de groupe vient de recevoir ou d'élargir un accès
+ * (AA-02, v0.602) : qui, quels établissements, à la demande de qui. Par la boîte d'envoi du compte (ou celle d'ALTAIR en secours).
+ */
+async function notifyOwners(
+  tx: DB,
+  userId: string,
+  granted: Map<string, string[]>,
+  demande: string,
+  onMailQueued?: (organizationId: string) => void,
+) {
+  const [manager] = await tx
+    .select({ name: schema.users.displayName, email: schema.users.email })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  if (!manager) return;
+  for (const [org, ests] of granted) {
+    const cfg = await teamMailConfig(org, tx);
+    if (!cfg) continue;
+    const [o] = await tx
+      .select({ name: schema.organizations.name })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, org));
+    const names = (
+      await tx
+        .select({ name: schema.establishments.name })
+        .from(schema.establishments)
+        .where(inArray(schema.establishments.id, ests))
+        .orderBy(asc(schema.establishments.name))
+    ).map((r) => r.name);
+    const owners = await tx
+      .select({ name: schema.users.displayName, email: schema.users.email })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(
+        and(
+          eq(schema.memberships.organizationId, org),
+          eq(schema.memberships.role, "owner"),
+          eq(schema.memberships.viaGroup, false),
+          isNull(schema.users.disabledAt),
+        ),
+      );
+    let queued = false;
+    for (const ow of owners)
+      if (
+        await enqueueMail(
+          tx,
+          org,
+          {
+            kind: "acces_groupe",
+            to: ow.email,
+            ...groupAccessMail({
+              name: ow.name,
+              organization: o?.name ?? "votre compte",
+              manager: manager.name,
+              managerEmail: manager.email,
+              establishments: names,
+              demande,
+              sender: cfg.senderName,
+            }),
+          },
+          cfg,
+        )
+      )
+        queued = true;
+    if (queued) onMailQueued?.(org);
+  }
 }
 
 async function managersOf(tx: DB, groupId: string) {

@@ -1160,7 +1160,8 @@ export async function exportEmployeeData(
           .select({ doc: G.documentPdf, signed: G.signedPdf })
           .from(G)
           .where(and(eq(G.id, b.id), mine(G)));
-        data = b.kind === "doc" ? g?.doc : g?.signed;
+        const raw = b.kind === "doc" ? g?.doc : g?.signed;
+        data = raw ? openFileData(raw) : raw;
       }
       if (!data) continue;
       yield { name: b.name, bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };

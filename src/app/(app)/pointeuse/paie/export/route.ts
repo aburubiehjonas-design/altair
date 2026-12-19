@@ -30,9 +30,10 @@ export async function GET(req: Request) {
     "Heures travaillées",
     "Heures prévues au planning",
     "Heures complémentaires",
-    "Heures sup +10 %",
-    "Heures sup +20 %",
-    "Heures sup +50 %",
+    // RHP-01 (v0.596) : au-delà de la durée du contrat seulement ; la part du contrat est dans la dernière colonne.
+    "Heures sup au-delà du contrat +10 %",
+    "Heures sup au-delà du contrat +20 %",
+    "Heures sup au-delà du contrat +50 %",
     "Repas pris sur place",
     ...kinds.map((k) => `${k.label} (jours)`),
     "Absences injustifiées",
@@ -49,6 +50,8 @@ export async function GET(req: Request) {
     "Heures sup converties en repos (non payées)",
     // v0.565 (audit ChatGPT PEO-09) : repos équivalent majoré, à créditer au compteur du salarié.
     "Repos équivalent à créditer (heures majorées)",
+    // v0.596 (RHP-01) : heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel.
+    "Heures majorées prévues au contrat (déjà dans le salaire mensuel)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -59,9 +62,9 @@ export async function GET(req: Request) {
       decimalHours(r.workedMin),
       decimalHours(r.plannedMin),
       decimalHours(r.split.complementary),
-      decimalHours(r.split.ot10),
-      decimalHours(r.split.ot20),
-      decimalHours(r.split.ot50),
+      decimalHours(r.split.ot10 - r.contractOt.ot10),
+      decimalHours(r.split.ot20 - r.contractOt.ot20),
+      decimalHours(r.split.ot50 - r.contractOt.ot50),
       String(r.meals),
       ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")),
       String(r.noShows),
@@ -75,6 +78,7 @@ export async function GET(req: Request) {
       r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
       decimalHours(r.restMin),
       decimalHours(r.restCreditMin),
+      decimalHours(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

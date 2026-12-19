@@ -83,7 +83,13 @@ export async function changePassword(
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.users)
-      .set({ passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null })
+      .set({
+        passwordHash,
+        passwordChangedAt: new Date(),
+        passwordMustChange: false,
+        failedLoginCount: 0,
+        lockedUntil: null,
+      })
       .where(eq(schema.users.id, userId));
     await tx
       .delete(schema.sessions)
@@ -423,4 +429,54 @@ export async function markReleaseSeen(
     after: { version },
   });
   return true;
+}
+
+/**
+ * Code à 6 chiffres redemandé au super-administrateur avant un geste grave de l'administration ALTAIR (audit admin AA-07,
+ * v0.602) : supprimer ou suspendre un client, groupes d'établissements, inscriptions, boîte d'envoi. Code de l'application
+ * d'authentification seulement (pas de code de secours), jamais deux fois le même pas (rejeu refusé), échecs comptés comme
+ * à la connexion et inscrits au journal. Lève AccountError si le code est faux.
+ */
+export async function confirmAdminCode(
+  userId: string,
+  code: string,
+  meta: { ip: string | null },
+  dbx: DB = defaultDb,
+): Promise<void> {
+  const trimmed = code.replace(/\s+/g, "");
+  if (await isThrottled(meta.ip, dbx)) throw new AccountError("Trop d'essais : réessayez dans quelques minutes.");
+  const u = await loadUser(userId, dbx).catch(() => null);
+  if (!u?.platformAdmin || !u.totpEnabledAt || !u.totpSecretEnc)
+    throw new AccountError("Code de l'application d'authentification indisponible pour ce compte.");
+  const step = /^\d{6}$/.test(trimmed)
+    ? verifyTotp(open(u.totpSecretEnc), trimmed, { lastStep: u.totpLastStep })
+    : null;
+  const ok =
+    step !== null &&
+    (
+      await dbx
+        .update(schema.users)
+        .set({ totpLastStep: step })
+        .where(
+          and(
+            eq(schema.users.id, u.id),
+            u.totpLastStep === null ? isNull(schema.users.totpLastStep) : eq(schema.users.totpLastStep, u.totpLastStep),
+          ),
+        )
+        .returning({ id: schema.users.id })
+    ).length === 1;
+  if (ok) return;
+  await recordFailure(meta.ip, "mfa", dbx);
+  await writeAudit(dbx, {
+    organizationId: null,
+    userId: u.id,
+    action: "auth.mfa_failed",
+    entityType: "user",
+    entityId: u.id,
+    ip: meta.ip,
+    after: { geste: "administration" },
+  });
+  throw new AccountError(
+    "Code incorrect : rien n'a été fait. Tapez le code à 6 chiffres affiché maintenant dans votre application.",
+  );
 }

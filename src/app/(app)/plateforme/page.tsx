@@ -9,7 +9,7 @@ import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
 import { founderSummary } from "@/lib/platform/founder-summary";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
 import { PlatformTabs, dateFr, dateTimeFr, iconButton } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -28,11 +28,9 @@ const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "ne
  * Espace administrateur ALTAIR : en tête, l'accueil du fondateur (chiffres sur ALTAIR seulement, AD-16), puis tous les
  * clients (informations de compte seulement), accès à leur fiche et connexion d'assistance. Réservé aux administrateurs de la plateforme (relu en base à chaque affichage), « introuvable » sinon.
  */
-export default async function PlatformPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; supprime?: string }>;
-}) {
+const CLIENTS_PER_PAGE = 50;
+
+export default async function PlatformPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
@@ -45,9 +43,15 @@ export default async function PlatformPage({
       .catch((): CheckStatus => "inconnu"),
   ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10).
-  const orgs = q
+  const found = q
     ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => v.toLowerCase().includes(q)))
     : all;
+  // Pages de 50 clients (audit admin AA-13, v0.603).
+  const pages = Math.max(1, Math.ceil(found.length / CLIENTS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const orgs = found.slice((page - 1) * CLIENTS_PER_PAGE, page * CLIENTS_PER_PAGE);
+  const pageHref = (n: number) =>
+    `/plateforme?${new URLSearchParams({ ...(q ? { q: sp.q ?? "" } : {}), page: String(n) })}`;
   // Accueil du fondateur (AD-16) : vrais restaurants seulement, ni le compte de démonstration ni le compte ALTAIR.
   const sum = founderSummary(all);
   const stats: { label: string; value: ReactNode; hint?: string; href?: string }[] = [
@@ -87,23 +91,32 @@ export default async function PlatformPage({
       hidden={{ organizationId: o.id }}
       pending="…"
       buttonClass={cls}
+      className="flex items-center justify-end gap-1.5 space-y-0"
       submit={
         <>
           <LogIn className="h-3.5 w-3.5" aria-hidden />
           Se connecter
         </>
       }
-    />
+    >
+      {/* Motif facultatif aussi depuis la liste (AA-13) : écrit au journal du client avec l'assistance. */}
+      <label htmlFor={`motif-${o.id}`} className="sr-only">
+        Motif de l&apos;assistance pour {o.name} (facultatif)
+      </label>
+      <input
+        id={`motif-${o.id}`}
+        name="reason"
+        maxLength={200}
+        placeholder="Motif"
+        className="h-9 w-28 rounded-btn border border-border bg-field px-2 text-xs"
+        data-assistance-reason
+      />
+    </ActionForm>
   );
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="clients" />
-      {sp.supprime === "1" && (
-        <div className="mb-4">
-          <Alert tone="success" title="Client supprimé." />
-        </div>
-      )}
       <section aria-label="ALTAIR en chiffres" className="mb-6 space-y-3" data-founder-summary>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((x) => {
@@ -221,6 +234,31 @@ export default async function PlatformPage({
                 </tbody>
               </table>
             </div>
+            {pages > 1 && (
+              <nav
+                aria-label="Pages des clients"
+                className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm"
+                data-clients-pages
+              >
+                {page > 1 ? (
+                  <Link href={pageHref(page - 1)} className="font-medium text-accent hover:underline">
+                    ← Précédent
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                <span className="text-muted">
+                  Page {page} sur {pages} · {found.length} clients
+                </span>
+                {page < pages ? (
+                  <Link href={pageHref(page + 1)} className="font-medium text-accent hover:underline">
+                    Suivant →
+                  </Link>
+                ) : (
+                  <span />
+                )}
+              </nav>
+            )}
           </>
         )}
       </Card>

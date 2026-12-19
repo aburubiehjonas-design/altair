@@ -13,10 +13,15 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { connection } from "@/lib/services/finance/pennylane";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * FEC et grand livre = toute la comptabilité de l'établissement : droit « Documents restreints (banque, impôts) »
+ * (direction et comptable), pas le simple « voir la finance » (audit sécurité N-09, v0.593).
+ */
+export const EXPORT_PERMISSION = "documents.sensitive" as const;
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
 
 async function tokenFor(ctx: AccessContext, establishmentId: string, dbx: DB) {
-  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "accounting.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;
@@ -143,6 +148,8 @@ export async function requestExport(
   fetcher?: Fetcher,
 ): Promise<string> {
   if (!ISO.test(from) || !ISO.test(to) || to < from) throw new PennylaneError("Période invalide.", 422);
+  // Toute la comptabilité d'un coup : réservé à qui voit les documents restreints (audit sécurité N-09).
+  assertPermission(ctx, EXPORT_PERMISSION);
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   const j = (await pennylaneWrite(
@@ -177,6 +184,7 @@ export async function exportStatus(
   fetcher?: Fetcher,
 ): Promise<{ status: "pending" | "ready" | "error"; url: string | null } | null> {
   if (!/^\d+$/.test(id)) return null;
+  assertPermission(ctx, EXPORT_PERMISSION);
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
   const j = (await pennylaneGet(token, `${EXPORT_PATH[kind]}/${id}`, {}, fetcher)) as Record<string, unknown>;

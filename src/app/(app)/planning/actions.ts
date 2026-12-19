@@ -1,4 +1,5 @@
 "use server";
+import { todayParis } from "@/lib/services/team/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -75,7 +76,7 @@ export async function saveShiftAction(_p: ActionState, f: FormData): Promise<Act
     return toError(e);
   }
   revalidatePath("/planning");
-  redirect(back(f, input.date || new Date().toISOString().slice(0, 10)));
+  redirect(back(f, input.date || todayParis()));
 }
 
 export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {

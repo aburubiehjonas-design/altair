@@ -165,6 +165,13 @@ export default function CguPage() {
           un problème sur son compte. Chaque connexion dure 2 heures au plus et est inscrite au journal du compte (date,
           durée, personne d&apos;ALTAIR), que le client peut consulter.
         </p>
+        {/* Groupes d'établissements (audit admin AA-02, v0.602) : texte à faire valider par le porteur avant la mise en ligne. */}
+        <p data-cgu-groupes>
+          Groupes d&apos;établissements : à la demande du client, l&apos;équipe ALTAIR peut donner à une personne
+          qu&apos;il désigne (par exemple le gérant de plusieurs restaurants) un accès Administrateur limité à certains
+          de ses établissements. La demande est inscrite au journal du compte et le propriétaire en est prévenu par
+          e-mail ; l&apos;accès est retiré sur simple demande.
+        </p>
       </section>
       <section>
         <h2>12. Fin d&apos;utilisation</h2>

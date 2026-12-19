@@ -33,6 +33,255 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.603.0",
+    date: "2026-12-18",
+    title: "Assistance ALTAIR plus discrète",
+    highlights: [
+      {
+        text: "Quand l'équipe ALTAIR vous aide sur votre compte, le n° de sécurité sociale, l'IBAN, le titre de séjour et la santé de vos salariés restent masqués ; s'il faut les voir, c'est écrit dans votre journal.",
+      },
+      {
+        text: "Si votre accès est suspendu, le propriétaire reçoit un e-mail qui l'explique.",
+      },
+    ],
+  },
+  {
+    version: "0.602.0",
+    date: "2026-12-18",
+    title: "Gestes sensibles de l'équipe ALTAIR mieux protégés",
+    highlights: [
+      {
+        text: "Si l'équipe ALTAIR donne un accès à un gérant de groupe dans votre compte, vous recevez un e-mail qui dit qui, où et à la demande de qui.",
+      },
+      {
+        text: "Pendant une assistance, l'équipe ALTAIR ne peut plus inviter quelqu'un, changer un rôle, télécharger tout le compte ni demander sa fermeture : c'est à vous de le faire.",
+      },
+      {
+        text: "Dans votre journal, ce que l'équipe ALTAIR fait pendant une assistance est écrit « Équipe ALTAIR (pour …) ».",
+      },
+    ],
+  },
+  {
+    version: "0.601.0",
+    date: "2026-12-18",
+    title: "Finance : accès justes, écrans plus simples",
+    highlights: [
+      {
+        text: "Deux résultats en tête : Mon argent (estimation) et Chiffres du comptable (officiel) ; le reste est dans « Détail ».",
+        href: "/finance/mon-argent",
+      },
+      { text: "La comptabilité Pennylane (écritures, journaux) n'est visible que par la direction et le comptable." },
+      {
+        text: "Jeton Pennylane : lecture seule conseillée, l'écriture devient une option.",
+        href: "/banque/pennylane",
+      },
+    ],
+  },
+  {
+    version: "0.600.0",
+    date: "2026-12-18",
+    title: "Finance : écrire dans Pennylane sans risque",
+    highlights: [
+      {
+        text: "Chaque geste qui change Pennylane (payée, rapprocher, valider…) demande une confirmation qui dit ce qui change.",
+        href: "/finance/factures",
+      },
+      { text: "Une facture ventilée par votre comptable n'est plus écrasée par « Ranger » sans votre accord." },
+      { text: "Un double clic ne crée plus deux factures dans Pennylane." },
+    ],
+  },
+  {
+    version: "0.599.0",
+    date: "2026-12-18",
+    title: "Finance : des chiffres vrais",
+    highlights: [
+      {
+        text: "Le chiffre d'affaires de votre comptable compte par mois entier : plus de montant inventé jour par jour.",
+        href: "/finance/mon-argent",
+      },
+      { text: "À payer : vos avoirs fournisseurs sont déduits du total.", href: "/finance/a-payer" },
+      { text: "Une société Pennylane ne se relie qu'à un seul établissement : rien n'est compté deux fois." },
+    ],
+  },
+  {
+    version: "0.598.0",
+    date: "2026-12-18",
+    title: "Mon espace : pointer et voir l'équipe au même endroit",
+    highlights: [
+      {
+        text: "Les salariés pointent depuis l'onglet « Pointer » de Mon espace, et le QR code de la borne y mène aussi.",
+        href: "/mon-planning/pointer",
+      },
+      {
+        text: "Mon espace › Planning : le planning de toute l'équipe et la liste des collègues, sans changer d'application.",
+        href: "/mon-planning/equipe",
+      },
+      {
+        text: "Pointeuse : un pointage oublié saisi la nuit du changement d'heure demande « avant » ou « après » le changement.",
+        href: "/pointeuse",
+      },
+    ],
+  },
+  {
+    version: "0.597.0",
+    date: "2026-12-18",
+    title: "RH : dossiers chiffrés et contrats vérifiés",
+    highlights: [
+      {
+        text: "Bulletins de paie, contrats et DPAE sont chiffrés dans la base, comme les pièces d'identité.",
+        href: "/equipe",
+      },
+      {
+        text: "Fiche salarié : une alerte signale un CDD de plus de 18 mois, une période d'essai trop longue ou un temps partiel sous 24 h.",
+        href: "/equipe",
+      },
+      {
+        text: "Un salarié choisit son propre mot de passe avant de signer, et le planning signale un horaire changé trop tard pour un temps partiel.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.596.0",
+    date: "2026-12-18",
+    title: "Paie : les heures du contrat à part",
+    highlights: [
+      {
+        text: "Fin de mois : les heures sup envoyées à la comptable sont seulement celles au-delà du contrat. Les heures majorées d'un 39 h, déjà dans son salaire, ont leur propre colonne.",
+        href: "/rh/fin-de-mois",
+      },
+      {
+        text: "Borne : un salarié qui a manqué son service du matin apparaît « Pas venu », même s'il revient le soir.",
+        href: "/pointeuse/borne",
+      },
+      {
+        text: "Planning : « Prévu » et « Fait » écrits sous chaque nom, et le prénom reste lisible au téléphone.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.593.0",
+    date: "2026-12-18",
+    title: "Documents des salariés mieux protégés",
+    highlights: [
+      { text: "Tous les documents des salariés sont chiffrés, plus seulement les pièces d'identité et de santé." },
+      { text: "L'export « Tout télécharger » rend les pièces d'identité lisibles.", href: "/administration/donnees" },
+      { text: "Les exports FEC et grand livre sont réservés à la direction et au comptable." },
+    ],
+  },
+  {
+    version: "0.592.0",
+    date: "2026-12-19",
+    title: "Nouvelle version des applis",
+    highlights: [
+      { text: "POINTEUSE et PLANNING peuvent vérifier que vous êtes au restaurant au moment de pointer au téléphone." },
+      { text: "Sur iPhone, glissez depuis le bord gauche pour revenir en arrière ; partout, zoomez à deux doigts." },
+      { text: "Tirez la page vers le bas pour l'actualiser." },
+    ],
+    fixes: ["Une ancienne version de l'appli pourra proposer sa mise à jour."],
+  },
+  {
+    version: "0.591.0",
+    date: "2026-12-19",
+    title: "Applis : rester connecté et prévenu",
+    highlights: [
+      { text: "Dans les applis, vous restez connecté 30 jours, et chaque ouverture repart pour 30 jours." },
+      {
+        text: "L'appli PLANNING peut maintenant vous envoyer des notifications, par exemple quand votre planning change.",
+      },
+      { text: "La borne signale aussi un salarié qui a manqué le service du midi, même s'il travaille le soir." },
+    ],
+    fixes: [
+      "Wi-Fi du restaurant : un téléphone déjà utilisé se connecte même si d'autres ont fait des erreurs de mot de passe.",
+      "Pour déconnecter une tablette ou la borne, il faut maintenir le bouton rouge 2 secondes.",
+      "L'accès « Pointeuse » ne montre plus les heures de toute l'équipe sur la semaine.",
+    ],
+  },
+  {
+    version: "0.590.0",
+    date: "2026-12-19",
+    title: "Applis : les fichiers s'ouvrent",
+    highlights: [
+      {
+        text: "Dans les applis, une fiche de paie, un PDF ou un export s'ouvre dans le navigateur du téléphone, prêt à être enregistré ou partagé.",
+      },
+      {
+        text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique.",
+      },
+    ],
+    fixes: [
+      "POINTEUSE : plus de cloche ni de menu qui menaient à une page refusée pour un salarié « planning seul ».",
+      "COMMANDE : « Fournisseurs et prix » n'est plus coupé sur téléphone.",
+    ],
+  },
+  {
+    version: "0.589.0",
+    date: "2026-12-19",
+    title: "Achats : stock juste, même sans réseau",
+    highlights: [
+      {
+        text: "Un inventaire compté dans une cave ou une chambre froide sans Internet reste sur le téléphone et part tout seul au retour du réseau.",
+        href: "/stocks/inventaires",
+      },
+      {
+        text: "Une perte se déclare en cl d'une bouteille ou au colis, jamais dans un mois clos.",
+        href: "/stocks/pertes",
+      },
+      { text: "La rotation du stock compte vos réceptions de commande, même sans facture.", href: "/stocks/ecarts" },
+    ],
+    fixes: [
+      "Franco en bouteilles : un fût ne compte plus pour une bouteille.",
+      "Bière et vin sans alcool proposés à 5,5 % de TVA.",
+    ],
+  },
+  {
+    version: "0.588.0",
+    date: "2026-12-19",
+    title: "Achats : plus d'impasse ni de message trompeur",
+    highlights: [
+      {
+        text: "Une commande ne peut plus être datée d'hier ni d'un jour où le fournisseur ne livre pas.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Les demandes d'avoir partent aussi sans boîte e-mail reliée, comme les commandes.",
+        href: "/achats/avoirs",
+      },
+      { text: "Un seul nom, « Fiches techniques », partout dans le menu.", href: "/menus" },
+    ],
+    fixes: [
+      "Une commande d'un autre établissement affiche un refus clair au lieu d'une erreur.",
+      "Le premier inventaire explique comment valider même sans prix d'achat connu.",
+      "Liens et textes qui menaient à des pages réservées corrigés ; prix de réception à 2 décimales.",
+    ],
+  },
+  {
+    version: "0.587.0",
+    date: "2026-12-19",
+    title: "Achats : chaque commande arrive vraiment au fournisseur",
+    highlights: [
+      {
+        text: "Après le panier, chaque commande dit si l'e-mail est parti ou s'il faut la transmettre vous-même, avec le téléphone du fournisseur et le bon à télécharger.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Une commande dont l'e-mail n'est pas parti apparaît dans « À faire maintenant » jusqu'à ce que le fournisseur confirme.",
+        href: "/achats/accueil",
+      },
+      { text: "Si une commande du panier est refusée, les autres partent quand même." },
+    ],
+  },
+  {
+    version: "0.586.0",
+    date: "2026-12-19",
+    title: "Site ALTAIR plus rapide",
+    highlights: [
+      { text: "Les pages du site s'affichent plus vite sur téléphone, avec des images plus légères." },
+      { text: "Les titres sur Google et les aperçus partagés sur les réseaux sont plus nets." },
+    ],
+  },
+  {
     version: "0.585.0",
     date: "2026-12-18",
     title: "Site ALTAIR : des textes exacts",
@@ -1668,7 +1917,7 @@ export const RELEASES = [
     highlights: [
       {
         text: "L'unité de stock d'un produit se change toujours, même s'il a déjà été commandé ou compté, même en kg ou en L. Les quantités et prix déjà enregistrés gardent leur nombre : la fiche le rappelle avant d'enregistrer.",
-        href: "/stocks/produits",
+        href: "/achats/mercuriales",
       },
       { text: "Nouvelles unités de stock : BIB, caisse et pack.", href: "/stocks/produits/nouveau" },
     ],

@@ -32,10 +32,13 @@ export async function markPaidAction(f: FormData): Promise<void> {
   const back = String(f.get("back") ?? "/finance/a-payer");
   let code = "payee";
   try {
+    // Audit Finance FI-02 (v0.600) : marquée payée seulement après la fenêtre « Confirmer ».
+    if (f.get("confirm") !== "1") throw new PennylaneError("Geste non confirmé.", 428);
     await markPaidInPennylane(s.ctx, String(f.get("id") ?? ""));
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;
-    code = e.status === 403 ? "lecture_seule" : e.status === 422 ? "refusee" : "erreur";
+    code =
+      e.status === 428 ? "non_confirme" : e.status === 403 ? "lecture_seule" : e.status === 422 ? "refusee" : "erreur";
   }
   revalidatePath("/finance/a-payer");
   const url = new URL(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer", "http://x");

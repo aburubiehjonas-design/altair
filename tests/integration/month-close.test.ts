@@ -125,6 +125,7 @@ describe("RH › Fin de mois", () => {
     expect(e).toMatchObject({
       contrat: "CDI 35 h",
       heures: "40,00",
+      contratMaj: "",
       sup10: "4,00",
       sup20: "1,00",
       repas: "2",

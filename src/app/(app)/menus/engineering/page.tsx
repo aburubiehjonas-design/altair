@@ -68,7 +68,7 @@ export default async function MenuEngineeringPage({
   if (!hasPermission(s.ctx, "sales.view")) {
     return (
       <>
-        <PageHeader eyebrow="ALTAIR Menus" title="Rentabilité de la carte" />
+        <PageHeader eyebrow="Fiches techniques" title="Rentabilité de la carte" />
         <Alert
           tone="info"
           title="Votre rôle ne donne pas accès au chiffre d'affaires (droit « consulter les ventes ») : la matrice de menu engineering, qui affiche prix moyens et marges, n'est pas disponible."
@@ -87,7 +87,7 @@ export default async function MenuEngineeringPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Rentabilité de la carte"
         description="Popularité × marge unitaire de chaque produit vendu, par type de plat : Étoiles, Chevaux de labour, Énigmes et Poids morts. Estimation de gestion, pas un résultat comptable."
       />

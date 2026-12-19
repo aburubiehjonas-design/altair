@@ -10,15 +10,12 @@ const can =
 
 describe("barre du bas des applications des stores (v0.365)", () => {
   it("Pointeuse : écrans du module selon les droits, au plus 4", () => {
-    expect(storeAppTabs("pointeuse", can("clock.view", "clock.manage", "self.view", "clock.kiosk"), true)).toEqual([
-      "/pointeuse",
-      "/pointeuse/semaine",
-      "/pointeuse/emargement",
-      "/moi/pointer",
-    ]);
+    expect(
+      storeAppTabs("pointeuse", can("clock.view", "clock.manage", "team.view", "self.view", "clock.kiosk"), true),
+    ).toEqual(["/pointeuse", "/pointeuse/semaine", "/pointeuse/emargement", "/moi/pointer"]);
+    // Accès « Pointeuse » seul (AP-08, v0.591) : la borne et les présents du jour, pas les heures de l'équipe.
     expect(storeAppTabs("pointeuse", can("clock.view", "clock.kiosk"), false)).toEqual([
       "/pointeuse",
-      "/pointeuse/semaine",
       "/pointeuse/borne",
     ]);
   });

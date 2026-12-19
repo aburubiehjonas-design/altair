@@ -105,6 +105,9 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
 
   it("codes URSSAF et santé au travail manquants : listés, envoi refusé avant tout appel", async () => {
     Object.assign(process.env, CREDS);
+    // RHP-21 (v0.597) : sans réglage, essai ; le déploiement pose DPAE_URSSAF_TEST=non pour l'envoi réel.
+    expect((await dpaeOverview(A.ctx, contractId)).transport).toMatchObject({ mode: "api", test: true });
+    process.env.DPAE_URSSAF_TEST = "non";
     const o = await dpaeOverview(A.ctx, contractId);
     expect(o.transport).toMatchObject({ mode: "api", test: false });
     expect(o.xmlMissing.join("|")).toMatch(/Code URSSAF/);
@@ -137,7 +140,8 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractId));
     expect(c!.dpaeStatus).toBeNull();
     expect((await listEmployeeFiles(A.ctx, emp)).filter((f) => f.category === "dpae")).toHaveLength(0);
-    delete process.env.DPAE_URSSAF_TEST;
+    // RHP-21 (v0.597) : l'essai est le défaut ; l'envoi réel demande DPAE_URSSAF_TEST=non (posé par deploy.sh).
+    process.env.DPAE_URSSAF_TEST = "non";
     arReady = false;
     sent.length = 0;
   });

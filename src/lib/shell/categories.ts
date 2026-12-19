@@ -233,7 +233,8 @@ export function categoriesFor(
 }
 
 /** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */
-export type ReglagesAccess = { members: boolean; journal: boolean };
+/** `console` : compte ALTAIR du fondateur (sans restaurant) : ni Mes restaurants, ni Connexions, ni Modules (audit admin AA-10). */
+export type ReglagesAccess = { members: boolean; journal: boolean; console?: boolean };
 
 /**
  * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026 ; v0.569) : Mon compte (et ses notifications), Mes restaurants,
@@ -244,11 +245,15 @@ export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
   return [
     // Notifications rangées dans Mon compte (demande du porteur, 18/12/2026) : réglées par chaque utilisateur, pour tous ses restaurants.
     { href: "/profil", label: "Mon compte", icon: "UserRound", also: ["/notifications/preferences"] },
-    { href: "/administration", label: "Mes restaurants", icon: "Store", also: [] },
+    ...(a.console ? [] : [{ href: "/administration", label: "Mes restaurants", icon: "Store", also: [] }]),
     ...(a.members ? [{ href: "/administration/membres", label: "Équipe et accès", icon: "Users", also: [] }] : []),
     // Connexions (18/12/2026) : Google, Facebook et Instagram se relient ici, et plus dans chaque module.
-    { href: "/administration/connexions", label: "Connexions", icon: "Plug", also: [] },
-    { href: "/administration/modules", label: "Modules", icon: "SlidersHorizontal", also: [] },
+    ...(a.console
+      ? []
+      : [
+          { href: "/administration/connexions", label: "Connexions", icon: "Plug", also: [] },
+          { href: "/administration/modules", label: "Modules", icon: "SlidersHorizontal", also: [] },
+        ]),
     ...(a.journal
       ? [
           {
@@ -344,7 +349,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
             ]),
           ]
         : []),
-      ...(recipes ? [e("Achats", "/menus", "Recettes", "ChefHat")] : []),
+      ...(recipes ? [e("Achats", "/menus", "Fiches techniques", "ChefHat")] : []),
       e("Achats", "/fournisseurs", "Fournisseurs et prix", "Store", [
         "/achats/mercuriales",
         "/achats/prix",
@@ -385,7 +390,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
     // Lot 6 (13/12/2026) : établissements classés par ratio matière, pertes et écarts de stock ; résumé du lundi par e-mail.
     e("Achats", "/achats/etablissements", "Comparer les établissements", "LineChart"),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
-    ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
+    ...(recipes ? [e("Fiches techniques", "/menus", "Fiches techniques", "ChefHat")] : []),
     ...(central ? [e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid")] : []),
     ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
     e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),

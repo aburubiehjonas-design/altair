@@ -25,6 +25,7 @@ import { MAX_FILE_BYTES, sniffMime, uploadEmployeeFileDetailed } from "@/lib/ser
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 
 export class PayslipBatchError extends Error {}
 
@@ -137,7 +138,7 @@ export async function createPayslipBatch(
         size: input.bytes.length,
         sha256,
         pageCount: count,
-        data: Buffer.from(input.bytes),
+        data: sealFileData(input.bytes),
         pages,
         createdBy: ctx.userId,
       })
@@ -242,7 +243,7 @@ export async function payslipBatchPage(
       "Le PDF d'origine a été effacé après la distribution : ouvrez le bulletin dans le dossier du salarié.",
     );
   if (!Number.isInteger(page) || page < 1 || page > b.pageCount) throw new PayslipBatchError("Page introuvable.");
-  const src = await loadPdf(new Uint8Array(b.data));
+  const src = await loadPdf(new Uint8Array(openFileData(b.data)));
   const out = await PDFDocument.create();
   const [p] = await out.copyPages(src, [page - 1]);
   out.addPage(p!);
@@ -289,7 +290,7 @@ export async function distributePayslipBatch(
   });
   const groups = groupPages(pages);
   if (!groups.size) throw new PayslipBatchError("Aucune page n'est rattachée à un salarié.");
-  const src = await loadPdf(new Uint8Array(b.data));
+  const src = await loadPdf(new Uint8Array(openFileData(b.data)));
   const files: { employeeId: string; bytes: Uint8Array; pages: number[] }[] = [];
   for (const [employeeId, nums] of groups) {
     const out = await PDFDocument.create();

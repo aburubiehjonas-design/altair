@@ -1,6 +1,6 @@
 /** v0.264 : règles de paie de chaque code d'absence (export comptable) et postes HCR imposant leur classification. */
 import { describe, expect, it } from "vitest";
-import { ABSENCE_KINDS, PAID_ABSENCE_KINDS } from "@/lib/team/planning";
+import { ABSENCE_KINDS, CONTRACT_EXEMPT_ABSENCE_KINDS } from "@/lib/team/planning";
 import { GRID_CODES, gridSummary } from "@/lib/team/planning-month-pdf";
 import { PAY_RULES, payRule } from "@/lib/team/absence-rules";
 import { HCR_POSITIONS, hcrPosition } from "@/lib/team/hr";
@@ -22,7 +22,7 @@ describe("codes d'absence de l'export comptable", () => {
   });
   it("les nouveaux codes dispensent du contrat dans la bande d'heures", () => {
     for (const k of ["maladie_pro", "temps_partiel_therapeutique", "conge_naissance_supp", "greve", "mise_a_pied"])
-      expect(PAID_ABSENCE_KINDS.has(k)).toBe(true);
+      expect(CONTRACT_EXEMPT_ABSENCE_KINDS.has(k)).toBe(true);
   });
   it("le résumé de l'export liste la règle et le nombre de jours de chaque code présent", () => {
     const cell = (style: string) => ({ text: "", style });

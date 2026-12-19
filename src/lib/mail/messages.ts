@@ -71,6 +71,36 @@ export function memberInvitationMail(o: {
   };
 }
 
+/**
+ * Accès donné par un groupe d'établissements (audit admin AA-02, v0.602) : prévient le propriétaire du compte client. Aucun lien
+ * à cliquer (un e-mail qui demande de cliquer ressemblerait à un hameçonnage) : il répond à l'e-mail ou écrit à ALTAIR.
+ */
+export function groupAccessMail(o: {
+  name: string;
+  organization: string;
+  manager: string;
+  managerEmail: string;
+  establishments: string[];
+  demande: string;
+  sender: string;
+}) {
+  return {
+    subject: `${o.organization} : nouvel accès Administrateur dans ALTAIR`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a donné à ${o.manager} (${o.managerEmail}) un accès « Administrateur » à ${o.establishments.length > 1 ? "ces établissements" : "cet établissement"} de ${o.organization} :\n${o.establishments.map((e) => `- ${e}`).join("\n")}\n\nDemande enregistrée : ${o.demande}\n\nCet accès est inscrit au journal de votre compte (Administration, Qui a fait quoi). Si vous n'avez rien demandé, répondez à cet e-mail : l'accès sera retiré.${sign(o.sender)}`,
+  };
+}
+
+/**
+ * Suspension du compte par l'équipe ALTAIR (audit admin AA-12, v0.603) : prévient le propriétaire, avec le motif s'il est donné.
+ * Aucun lien (ressemblerait à un hameçonnage) : il répond à l'e-mail pour en savoir plus ou demander la réactivation.
+ */
+export function suspensionMail(o: { name: string; organization: string; reason: string | null; sender: string }) {
+  return {
+    subject: `${o.organization} : accès à ALTAIR suspendu`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a suspendu l'accès de ${o.organization} à ALTAIR. Plus personne ne peut s'y connecter pour le moment. Vos données sont conservées, rien n'est supprimé.${o.reason ? `\n\nMotif : ${o.reason}` : ""}\n\nPour en savoir plus ou demander la réactivation, répondez à cet e-mail.${sign(o.sender)}`,
+  };
+}
+
 /** Sans `name` (envoi par la boîte de la plateforme) : « Bonjour, » seulement, aucun texte choisi par un restaurant. */
 export function passwordResetMail(o: { name?: string; link: string; expiresAt: Date; sender: string }) {
   return {

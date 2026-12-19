@@ -30,6 +30,7 @@ import {
 } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken } from "@/lib/services/core/auth";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -325,6 +326,7 @@ export async function inviteMember(
   input: z.input<typeof inviteSchema>,
   dbx: DB = defaultDb,
 ): Promise<InviteResult> {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const d = inviteSchema.parse(input);
   assertCanHandle(ctx, d.role);
@@ -443,6 +445,7 @@ export async function updateMember(
   input: z.input<typeof memberSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const before = await loadMember(ctx, membershipId, dbx);
   const d = memberSchema.parse(input);
@@ -505,6 +508,7 @@ export async function updateMember(
 
 /** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien lien cesse de fonctionner). */
 export async function resendInvite(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const m = await loadMember(ctx, membershipId, dbx);
   if (m.lastLoginAt)
@@ -531,6 +535,7 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
  * Refusé pour un compte qui a aussi accès à une autre organisation (sinon un administrateur prendrait la main sur un compte qu'il ne gère pas).
  */
 export async function memberResetLink(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const m = await loadMember(ctx, membershipId, dbx);
   // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
@@ -596,6 +601,7 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
  * Les sessions des deux comptes dans cette organisation sont fermées : les nouveaux droits s'appliquent à la reconnexion.
  */
 export async function transferOwnership(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner" || ctx.establishmentIds !== null)
     throw new MemberError("Seul le propriétaire transfère la direction.");
@@ -746,6 +752,7 @@ export async function setMemberPermissions(
   dbx: DB = defaultDb,
   profile?: { code: string; label: string },
 ) {
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
   const before = await loadMember(ctx, membershipId, dbx);
@@ -778,6 +785,7 @@ export async function setMemberPermissions(
 
 /** Applique un profil métier (MET-011) au membre : ses accès deviennent ceux du profil, modifiables ensuite case par case. */
 export async function applyJobProfile(ctx: AccessContext, membershipId: string, code: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
   const p = findProfile(code);
   if (!p) throw new MemberError("Profil métier inconnu.");
@@ -790,6 +798,7 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
 
 /** Revenir aux droits du rôle, sans accès personnalisé. */
 export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
   return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx);
 }

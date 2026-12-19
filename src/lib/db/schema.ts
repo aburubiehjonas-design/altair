@@ -83,6 +83,8 @@ export const users = pgTable("users", {
   /** Dernier pas de temps TOTP accepté : empêche la réutilisation d'un code. */
   totpLastStep: integer("totp_last_step"),
   passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+  /** Mot de passe choisi par un responsable (audit RH RHP-05, v0.597) : le salarié en choisit un à lui avant de signer. */
+  passwordMustChange: boolean("password_must_change").notNull().default(false),
   failedLoginCount: integer("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
@@ -1429,6 +1431,11 @@ export const purchaseOrders = pgTable("purchase_orders", {
   /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.196) : adresse et heure de mise en file d'envoi. */
   emailedTo: text("emailed_to"),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
+  /**
+   * E-mails du bon dans la file d'envoi (audit Achats AC-02, v0.587) : l'état réel (en cours, parti, échec) se lit dans
+   * email_outbox au lieu de considérer la commande comme reçue par le fournisseur dès la mise en file.
+   */
+  emailOutboxIds: uuid("email_outbox_ids").array(),
   /** Poste qui commande (v0.401) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
   costCenter: text("cost_center"),
   /**

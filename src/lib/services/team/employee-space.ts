@@ -26,6 +26,7 @@ import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
 import { setAbsence } from "@/lib/services/team/planning";
@@ -506,7 +507,7 @@ export async function uploadEmployeeFileDetailed(
         fileName,
         mime,
         size: input.bytes.length,
-        data: sealFileData(input.category, input.bytes),
+        data: sealFileData(input.bytes),
         sha256,
         duplicateOfId: d?.id ?? null,
         visibleToEmployee: input.visibleToEmployee ?? true,
@@ -636,7 +637,7 @@ export async function uploadMyFile(
         fileName,
         mime,
         size: input.bytes.length,
-        data: sealFileData(cat.code, input.bytes),
+        data: sealFileData(input.bytes),
         sha256,
         visibleToEmployee: true,
         uploadedBy: ctx.userId,
@@ -1239,6 +1240,7 @@ export async function grantEmployeeAccess(
       passwordSet?: boolean;
     }
 > {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   // Mot de passe choisi par le responsable (v0.235) : le salarié se connecte tout de suite, sans lien d'invitation.
@@ -1344,6 +1346,7 @@ export async function grantEmployeeAccess(
         .set({
           passwordHash: await hashPassword(pw),
           passwordChangedAt: new Date(),
+          passwordMustChange: true,
           failedLoginCount: 0,
           lockedUntil: null,
         })
@@ -1457,6 +1460,7 @@ export async function setEmployeePassword(
   password: string,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const policy = validatePasswordPolicy(password);
   if (policy) throw new SpaceError(policy);
@@ -1483,6 +1487,8 @@ export async function setEmployeePassword(
       .set({
         passwordHash: await hashPassword(password),
         passwordChangedAt: new Date(),
+        // RHP-05 (v0.597) : le responsable connaît ce mot de passe ; le salarié en choisit un à lui avant de signer.
+        passwordMustChange: true,
         failedLoginCount: 0,
         lockedUntil: null,
       })
@@ -1510,6 +1516,7 @@ export async function setEmployeeAccessParts(
   access: EmployeeAccessKind | readonly string[],
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   const want = accessForParts(parts);
@@ -1576,6 +1583,7 @@ export async function grantEmployeeAccessBulk(
   access: readonly string[],
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
   assertCanGive(ctx, accessForParts(parts).permissions);
@@ -1753,7 +1761,10 @@ export async function acceptInvite(
       )
       .returning({ id: schema.accountInvites.id });
     if (!used.length) throw new SpaceError("Ce lien a déjà été utilisé.");
-    await tx.update(schema.users).set({ passwordHash, passwordChangedAt: new Date() }).where(eq(schema.users.id, u.id));
+    await tx
+      .update(schema.users)
+      .set({ passwordHash, passwordChangedAt: new Date(), passwordMustChange: false })
+      .where(eq(schema.users.id, u.id));
     await writeAudit(tx, {
       organizationId: inv.organizationId,
       userId: u.id,

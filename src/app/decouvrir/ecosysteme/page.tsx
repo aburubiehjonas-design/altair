@@ -10,7 +10,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = {
   title: "L'écosystème ALTAIR : tous les modules",
   description:
-    "HACCP, RH & Planning, Achats, Marketing, Finance, multi-établissements : tous les modules d'ALTAIR ouverts aux membres, leurs fonctions, et ceux qui arrivent bientôt.",
+    "HACCP, RH & Planning, Achats, Marketing, Finance, multi-établissements : tous les modules ouverts aux membres d'ALTAIR, et ceux qui arrivent bientôt.",
   alternates: { canonical: "/decouvrir/ecosysteme" },
 };
 

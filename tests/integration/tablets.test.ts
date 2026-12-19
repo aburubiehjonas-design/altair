@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createUser } from "@/lib/services/core/auth";
-import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/team/clock";
+import { clockEventPhoto, dayBoard, punch, punchPhoto } from "@/lib/services/team/clock";
+import { testPng } from "../fixtures/png";
 import {
   TabletError,
   createTablet,
@@ -76,8 +77,6 @@ beforeAll(async () => {
   });
   await db.insert(schema.memberships).values({ userId: leaUser, organizationId: A.org.id, role: "staff" });
   await db.update(schema.employees).set({ userId: leaUser }).where(eq(schema.employees.id, lea));
-  await setPin(A.ctx, lea, "4827");
-  await setPin(A.ctx, tom, "5931");
 });
 afterAll(async () => {
   await pool.end();
@@ -120,20 +119,20 @@ describe("Tablettes de l'établissement", () => {
     for (const p of ["clock.manage", "team.view", "haccp.view", "dashboard.view"] as const)
       expect(hasPermission(t.ctx, p)).toBe(false);
     // Pointage avec photo depuis la borne ; la photo n'est lisible que par le responsable.
-    const r = await punch(
-      t.ctx,
-      { establishmentId: est, employeeId: tom, kind: "in", pin: "5931" },
-      at(3),
-      undefined,
-      JPEG,
-    );
+    const r = await punch(t.ctx, { establishmentId: est, employeeId: tom, kind: "in" }, at(3), undefined, JPEG, {
+      signature: testPng(),
+    });
     expect(r.photo).toBe(true);
     expect((await dayBoard(A.ctx, est, "2026-11-24", at(4))).photos).toContain(r.id);
     expect((await clockEventPhoto(A.ctx, r.id))!.mime).toBe("image/jpeg");
     await expect(clockEventPhoto(as("staff"), r.id)).rejects.toThrow(PermissionDeniedError);
     expect(await clockEventPhoto(B.ctx, r.id)).toBeNull();
     // Autre établissement : refusé.
-    await expect(kioskRoster(t.ctx, other)).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      punch(t.ctx, { establishmentId: other, employeeId: tom, kind: "out" }, at(5), undefined, null, {
+        signature: testPng(),
+      }),
+    ).rejects.toThrow();
     expect(() => punchPhoto(new Uint8Array([1, 2, 3, 4]))).toThrow(/JPEG/);
     expect(() => punchPhoto(new Uint8Array(400 * 1024).fill(0xff))).toThrow(/300 Ko/);
   });

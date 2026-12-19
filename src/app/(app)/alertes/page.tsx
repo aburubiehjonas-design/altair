@@ -4,7 +4,7 @@ import { AlertTriangle, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { CREDIT_WAIT_ALERT_DAYS, listAlerts, type AlertKind } from "@/lib/services/core/alerts";
 import { RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { fmtThreshold } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
@@ -110,7 +110,7 @@ export default async function AlertsPage({
   const scope = await loadScope(s.ctx, await searchParams);
   const alerts = await listAlerts(s.ctx, scope.establishmentIds, todayParis());
   // Seuil de hausse (FIN-PURCH-004) : affiché tel que réglé ; « réglé par établissement » s'ils diffèrent.
-  const controls = await purchaseControlFor(s.ctx, scope.establishmentIds);
+  const controls = await purchaseControlForUnchecked(s.ctx, scope.establishmentIds);
   const distinct = new Set([...controls.values()].map((c) => `${c.riseThresholdPct}|${c.riseWindowDays}`));
   const c0 = [...controls.values()][0] ?? controls.org;
   const priceHint =

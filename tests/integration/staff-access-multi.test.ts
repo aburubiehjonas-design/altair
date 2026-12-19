@@ -8,14 +8,6 @@ import {
   grantEmployeeAccessBulk,
   setEmployeeAccessParts,
 } from "@/lib/services/team/employee-space";
-import {
-  getPinPolicy,
-  myPinStatus,
-  setOwnPin,
-  setPin,
-  setPinPolicy,
-  verifyEmployeePin,
-} from "@/lib/services/team/clock";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -126,48 +118,5 @@ describe("Accès salarié : plusieurs accès à la fois, plusieurs salariés d'u
     await expect(grantEmployeeAccessBulk({ ...A.ctx, role: "staff" }, [ids.cyd!], ["haccp"])).rejects.toThrow(
       PermissionDeniedError,
     );
-  });
-});
-
-describe("Code à 4 chiffres : fixé par le responsable ou choisi par le salarié", () => {
-  it("par défaut le responsable fixe ; option « le salarié choisit » ; jamais le code d'un autre", async () => {
-    const cyd = await ctxOf(ids.cyd!);
-    expect((await getPinPolicy(A.ctx, est)).byEmployee).toBe(false);
-    expect(await myPinStatus(cyd)).toEqual([
-      { employeeId: ids.cyd, establishment: "Accès Paris", hasPin: false, canChoose: false },
-    ]);
-    await expect(setOwnPin(cyd, ids.cyd!, "4827")).rejects.toThrow(/responsable fixe/);
-    await expect(setPinPolicy(cyd, est, true)).rejects.toThrow(PermissionDeniedError);
-    await expect(setPinPolicy(B.ctx, est, true)).rejects.toThrow(PermissionDeniedError);
-
-    await setPinPolicy(A.ctx, est, true);
-    expect((await getPinPolicy(A.ctx, est)).byEmployee).toBe(true);
-    await expect(setOwnPin(cyd, ids.cyd!, "1234")).rejects.toThrow(/trop simple/);
-    await expect(setOwnPin(cyd, ids.ana!, "4827")).rejects.toThrow(/introuvable/);
-    await setOwnPin(cyd, ids.cyd!, "4827");
-    expect((await myPinStatus(cyd))[0]).toMatchObject({ hasPin: true, canChoose: true });
-    await expect(verifyEmployeePin(A.ctx, ids.cyd!, "4827", new Date(), db)).resolves.toBeUndefined();
-    await expect(verifyEmployeePin(A.ctx, ids.cyd!, "9999", new Date(), db)).rejects.toThrow();
-    // Le responsable garde la main.
-    await setPin(A.ctx, ids.cyd!, "5931");
-    await expect(verifyEmployeePin(A.ctx, ids.cyd!, "5931", new Date(), db)).resolves.toBeUndefined();
-    const [a] = await db
-      .select()
-      .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.pin_self_set")));
-    // On ne contrôle que les champs porteurs de contenu : les identifiants et les
-    // empreintes de chaîne sont aléatoires et peuvent contenir « 4827 » par hasard.
-    expect(a).toBeDefined();
-    expect(JSON.stringify({ before: a!.before, after: a!.after, reason: a!.reason, source: a!.source })).not.toContain(
-      "4827",
-    );
-  });
-
-  it("accès HACCP seul (sans espace salarié) : peut aussi choisir son code", async () => {
-    await setEmployeeAccessParts(A.ctx, ids.ben!, ["haccp"]);
-    const ben = await ctxOf(ids.ben!);
-    expect(hasPermission(ben, "self.view")).toBe(false);
-    await setOwnPin(ben, ids.ben!, "7351");
-    expect((await myPinStatus(ben))[0]!.hasPin).toBe(true);
   });
 });

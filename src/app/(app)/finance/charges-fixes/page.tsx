@@ -77,7 +77,7 @@ export default async function FixedChargesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Charges fixes"
-        description="Bail, électricité, gaz, eau, assurance… Lus tout seuls dans Pennylane ; ajoutez ici seulement ce qui manque. Avec le CA de la caisse, vous avez le résultat de chaque mois."
+        description="Bail, électricité, gaz, eau, assurance… Lus tout seuls dans Pennylane ; ajoutez ici seulement ce qui manque. Avec le chiffre d'affaires, vous avez le résultat de chaque mois."
       />
 
       <nav className="mb-4 flex flex-wrap items-center gap-2" aria-label="Choisir le mois">
@@ -123,45 +123,69 @@ export default async function FixedChargesPage({
         <FigureCard figure={r.operatingResult} emphasis compact />
       </section>
       <p className="mt-2 text-xs text-muted">
-        Estimation de gestion (CA de caisse − achats, salaires et charges du mois), jamais un résultat comptable :
-        Pennylane et l&apos;expert-comptable font foi.{" "}
+        Estimation de gestion (chiffre d&apos;affaires − achats, salaires et charges du mois), jamais un résultat
+        comptable : Pennylane et l&apos;expert-comptable font foi.{" "}
         <Link href={`/finance/mon-argent?maille=day${e !== "all" ? `&e=${e}` : ""}`} className="underline">
           Bénéfice jour par jour
         </Link>
       </p>
 
-      <Card className="mt-6">
-        <CardTitle hint="CA HT de la caisse, jour par jour.">Chiffre d&apos;affaires par jour</CardTitle>
-        <ol className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-4 lg:grid-cols-7" data-daily-revenue>
-          {allDays.map((d) => {
-            const raw = days.get(d);
-            const v = raw !== undefined && Number(raw) !== 0 ? raw : undefined;
-            return (
-              <li key={d} className="rounded-lg border border-border px-2 py-1">
-                <span className="text-muted">
-                  {dayName(d)} {Number(d.slice(8, 10))}
-                </span>
-                <span className="block font-medium tabular-nums">
-                  {v !== undefined ? (
-                    formatEUR(Money.of(v))
-                  ) : d > today ? (
-                    "·"
-                  ) : (
-                    <span className="text-muted">Aucune vente</span>
+      {r.revenueFromBooks === "all" ? (
+        <Card className="mt-6" data-books-revenue>
+          <CardTitle>Chiffre d&apos;affaires du mois</CardTitle>
+          <p className="text-sm text-muted">
+            Pas de caisse reliée : chiffre d&apos;affaires saisi par le comptable dans Pennylane, connu pour le mois
+            entier seulement, sans détail jour par jour.
+          </p>
+        </Card>
+      ) : r.revenueHt.value === null ? (
+        <Card className="mt-6" data-no-revenue>
+          <CardTitle>Chiffre d&apos;affaires par jour</CardTitle>
+          <p className="text-sm text-muted">
+            Donnée manquante : aucune vente de caisse importée et aucun chiffre d&apos;affaires du comptable pour ce
+            mois entier.
+          </p>
+        </Card>
+      ) : (
+        <Card className="mt-6">
+          <CardTitle hint="CA HT de la caisse, jour par jour.">Chiffre d&apos;affaires par jour</CardTitle>
+          {r.revenueFromBooks === "some" && (
+            <p className="mb-2 text-xs text-muted" data-books-some>
+              Établissements sans caisse : chiffre d&apos;affaires du comptable, connu pour le mois entier seulement
+              (pas dans cette grille).
+            </p>
+          )}
+          <ol className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-4 lg:grid-cols-7" data-daily-revenue>
+            {allDays.map((d) => {
+              const raw = days.get(d);
+              const v = raw !== undefined && Number(raw) !== 0 ? raw : undefined;
+              return (
+                <li key={d} className="rounded-lg border border-border px-2 py-1">
+                  <span className="text-muted">
+                    {dayName(d)} {Number(d.slice(8, 10))}
+                  </span>
+                  <span className="block font-medium tabular-nums">
+                    {v !== undefined ? (
+                      formatEUR(Money.of(v))
+                    ) : d > today ? (
+                      "·"
+                    ) : (
+                      <span className="text-muted">Aucune vente</span>
+                    )}
+                  </span>
+                  {v !== undefined && (
+                    <span
+                      aria-hidden
+                      className="mt-1 block h-1 rounded bg-accent"
+                      style={{ width: `${Math.max(4, Math.round((Number(v) / maxDay) * 100))}%` }}
+                    />
                   )}
-                </span>
-                {v !== undefined && (
-                  <span
-                    aria-hidden
-                    className="mt-1 block h-1 rounded bg-accent"
-                    style={{ width: `${Math.max(4, Math.round((Number(v) / maxDay) * 100))}%` }}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </Card>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <Card>

@@ -24,6 +24,8 @@ export interface SiteModule {
   tagline: string;
   /** Balise <title> de la page du module (référencement, v0.341) : le besoin cherché sur Google en tête. */
   seoTitle: string;
+  /** Balise meta description (≤ 160 caractères, audit SV-13). */
+  seoDescription: string;
   title: string;
   intro: string;
   /** Captures RÉELLES de l'application (organisation de démonstration, données fictives). */
@@ -50,7 +52,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-haccp-soft)",
     icon: "ShieldCheck",
     tagline: "L'hygiène, sans classeur.",
-    seoTitle: "Logiciel HACCP gratuit pour restaurant : températures, traçabilité, nettoyage",
+    seoTitle: "Logiciel HACCP gratuit : températures, traçabilité",
+    seoDescription:
+      "Températures, réceptions, nettoyage et traçabilité sur la tablette de la cuisine : vert c'est fait, rouge c'est à faire. Dossier prêt le jour du contrôle.",
     title: "Votre plan de maîtrise sanitaire tient dans une tablette.",
     intro:
       "Températures, réceptions, nettoyage, traçabilité : chaque geste se fait en quelques secondes sur la tablette de la cuisine. Vert, c'est fait. Rouge, c'est à faire. Le jour du contrôle, tout est déjà prêt.",
@@ -154,7 +158,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-rh-soft)",
     icon: "CalendarRange",
     tagline: "Votre équipe, d'un seul regard.",
-    seoTitle: "Planning et pointeuse restaurant gratuits : équipe, contrats, export comptable",
+    seoTitle: "Planning et pointeuse restaurant gratuits",
+    seoDescription:
+      "Planning de la semaine, pointeuse sur tablette, salariés, contrats et congés, export mensuel pour le comptable : la gestion d'équipe du restaurant, gratuite.",
     title: "Le planning se construit à la main. Tout le reste suit.",
     intro:
       "Vous glissez les shifts dans la semaine, vous publiez, l'équipe signe. La pointeuse compare le prévu et le réel, et l'export du mois part chez votre comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
@@ -234,7 +240,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-achats-soft)",
     icon: "PackageSearch",
     tagline: "Commander. Recevoir. Compter.",
-    seoTitle: "Commandes fournisseurs, inventaires et fiches techniques pour restaurant, gratuits",
+    seoTitle: "Commandes, stocks et fiches techniques gratuits",
+    seoDescription:
+      "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette. Gratuit, à vie.",
     title: "De la commande à l'inventaire, sans ressaisie.",
     intro:
       "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Et parce qu'ALTAIR se construit pour l'entraide, la base de produits est commune à tous les membres.",
@@ -308,7 +316,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-marketing-soft)",
     icon: "Megaphone",
     tagline: "Faites-vous voir. Faites-vous choisir.",
-    seoTitle: "Avis Google, réseaux sociaux, newsletter et fidélité du restaurant, gratuits",
+    seoTitle: "Avis Google, réseaux, newsletter et fidélité",
+    seoDescription:
+      "Réponses aux avis Google, fiche Google, Instagram et Facebook, newsletter avec consentement et carte de fidélité Apple et Google Wallet, gratuits.",
     title: "Vos avis, votre fiche Google et vos clients, sans agence.",
     // Audit du site vitrine SV-05 (v0.585) : aligné sur le pack Marketing (src/lib/modules/packs.ts), newsletter v0.570 et
     // cartes de fidélité v0.571 comprises. Ma carte, Affichage et le Calendrier ne reviennent pas (décision du 16/12/2026).
@@ -370,7 +380,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-finance-soft)",
     icon: "Wallet",
     tagline: "Votre argent, en clair. Avec Pennylane.",
-    seoTitle: "Bénéfice, factures et trésorerie du restaurant avec Pennylane, gratuit",
+    seoTitle: "Bénéfice et trésorerie du restaurant avec Pennylane",
+    seoDescription:
+      "Bénéfice, factures rapprochées, À payer et trésorerie du restaurant, lus dans Pennylane qui reste votre comptabilité officielle. Gratuit, sans saisie.",
     title: "Ce que vous gagnez, ce que vous devez, en un coup d'œil.",
     intro:
       "Reliez votre compte Pennylane : vos factures fournisseurs sont rapprochées de vos commandes, ce qu'il faut payer est rangé par échéance, et votre bénéfice avant et après impôt s'affiche en clair. Pennylane reste votre comptabilité officielle.",
@@ -419,7 +431,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-pilotage-soft)",
     icon: "Building2",
     tagline: "Un restaurant ou plusieurs. La même interface.",
-    seoTitle: "Logiciel multi-établissements gratuit pour groupes de restaurants",
+    seoTitle: "Multi-établissements pour groupes de restaurants",
+    seoDescription:
+      "Plusieurs sociétés et restaurants dans un seul compte : rôles par module, accès par établissement, journal d'audit et vue d'ensemble du groupe. Gratuit.",
     title: "Votre groupe, organisé comme il existe vraiment.",
     intro:
       "Sociétés, participations, établissements : ALTAIR reprend la structure de votre groupe. Chaque membre voit ses établissements, avec un rôle par module. Tout ce qui est modifié est écrit dans un journal.",

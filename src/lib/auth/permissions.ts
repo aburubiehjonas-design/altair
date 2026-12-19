@@ -39,6 +39,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const PERMISSIONS = [
   "dashboard.view",
   "finance.view",
+  /** Comptabilité officielle lue dans Pennylane : écritures, journaux, Chiffres du comptable (audit Finance FI-03, v0.601). */
+  "accounting.view",
   "sales.view",
   "sales.import",
   "expenses.view",
@@ -128,11 +130,11 @@ export const PERMISSIONS = [
   "marketing.view",
   /** Marketing : préparer et envoyer des campagnes e-mail aux clients consentants. */
   "marketing.manage",
-  /** Pointeuse : ouvrir la borne partagée où chacun pointe avec son code PIN. */
+  /** Pointeuse : ouvrir la borne partagée où chacun pointe en signant. */
   "clock.kiosk",
   /** Pointeuse : voir les présences, les pointages et les écarts avec le planning. */
   "clock.view",
-  /** Pointeuse : codes PIN, corrections avec motif, validation des pointages hors ligne, report dans le planning. */
+  /** Pointeuse : réglages de la borne, corrections avec motif, validation des pointages hors ligne, report dans le planning. */
   "clock.manage",
   /** Boîte à idées : proposer une idée, signaler un problème, voter, commenter (toute l'équipe). */
   "feedback.use",
@@ -223,6 +225,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "recipes.manage",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",
@@ -319,6 +322,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "recipes.view",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",
@@ -353,6 +357,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "self.view",
     "dashboard.view",
     "finance.view",
+    "accounting.view",
     "sales.view",
     "sales.import",
     "expenses.view",

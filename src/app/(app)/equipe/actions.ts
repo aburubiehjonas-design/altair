@@ -256,7 +256,7 @@ export async function deleteContractAction(_p: FormState, f: FormData): Promise<
   redirect(`/equipe/${employeeId}?onglet=contrats&ok=supprime`);
 }
 
-/** Ce que la sortie a retiré (accès ALTAIR, code PIN), en français simple. */
+/** Ce que la sortie a retiré (accès ALTAIR), en français simple. */
 function exitMessage(o: ExitOutcome): string {
   const access =
     o.membership === "revoked"
@@ -272,7 +272,7 @@ function exitMessage(o: ExitOutcome): string {
               : o.membership === "kept_scope"
                 ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
                 : "";
-  return [access, o.pinRemoved ? "Code PIN de pointeuse supprimé." : ""].filter(Boolean).join(" ");
+  return access;
 }
 
 export async function endContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -303,7 +303,7 @@ export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promi
       status: "success",
       message: r.exited
         ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}`
-        : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office.",
+        : "Salarié réintégré. Son accès à ALTAIR n'est pas rendu d'office.",
     };
   } catch (e) {
     return toError(e);

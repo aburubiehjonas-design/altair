@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shotOg } from "@/lib/site/shots";
 import { SiteLink as Link } from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, X } from "lucide-react";
@@ -18,12 +19,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!m) return {};
   return {
     title: m.seoTitle,
-    description: m.intro,
+    description: m.seoDescription,
     alternates: { canonical: `/decouvrir/modules/${m.slug}` },
     openGraph: {
       title: `${m.name} · ALTAIR`,
-      description: m.intro,
-      images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }],
+      description: m.seoDescription,
+      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
     },
   };
 }

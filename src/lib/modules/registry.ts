@@ -343,7 +343,7 @@ export const MODULES: readonly ModuleDef[] = [
     icon: "Boxes",
     phase: 3,
     status: "in_development",
-    href: "/stocks",
+    href: "/stocks/inventaires", // AC-12 : /stocks est réservé à l'administration ALTAIR
     specSection: 15,
     summary:
       "Produits, stock en continu, seuils et alertes, pertes, inventaires valorisés et consommation réelle ; stock théorique (ventes × fiches, chiffre séparé), écart théorique / réel valorisé, rotation et alerte de surstock ; transferts entre établissements valorisés au coût de sortie ; DLC à venir.",
@@ -418,7 +418,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/pointeuse",
     specSection: 18,
     summary:
-      "Borne sur tablette : chacun pointe arrivée, pauses et départ avec son code PIN ; pointages gardés hors ligne puis validés par le responsable ; présences du jour, retards et départs non pointés, heures de la semaine, corrections avec motif, report des heures dans le planning ; badge et QR à venir.",
+      "Borne sur tablette : chacun touche son nom et signe son arrivée, ses pauses et son départ (photo au hasard ou à chaque pointage, au choix) ; pointages gardés hors ligne puis validés par le responsable ; présences du jour, retards et départs non pointés, heures de la semaine, corrections avec motif, report des heures dans le planning ; QR code de la borne pour pointer avec son téléphone.",
   },
   {
     slug: "haccp",

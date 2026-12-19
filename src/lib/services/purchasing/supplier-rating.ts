@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 /** Période observée par défaut : 6 mois. */
@@ -123,7 +123,7 @@ export async function supplierRatings(
           supFilter(C.supplierId),
         ),
       ),
-    purchaseControlFor(ctx, establishmentIds, dbx),
+    purchaseControlForUnchecked(ctx, establishmentIds, dbx),
   ]);
   for (const s of suppliers) {
     const series = new Map<string, { first: string; last: string; n: number }>();

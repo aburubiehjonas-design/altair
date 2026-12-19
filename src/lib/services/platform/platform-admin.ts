@@ -47,6 +47,8 @@ export type PlatformClient = {
   isDemo: boolean;
   createdAt: Date;
   suspendedAt: Date | null;
+  /** Suppression programmée depuis l'administration ou fermeture demandée par le propriétaire : date d'effacement (AA-03). */
+  eraseOn: Date | null;
   modulePacks: string[];
   companies: { id: string; legalName: string; siren: string | null }[];
   establishments: {
@@ -149,6 +151,9 @@ async function getPlatformClientUnscoped(
     isDemo: org.isDemo,
     createdAt: org.createdAt,
     suspendedAt: org.suspendedAt,
+    eraseOn: org.closureRequestedAt
+      ? new Date(org.closureRequestedAt.getTime() + CLIENT_DELETE_DAYS * 86_400_000)
+      : null,
     modulePacks: org.modulePacks,
     companies,
     establishments: establishments.map((e) => ({
@@ -354,8 +359,11 @@ async function clientDeletionPreviewUnscoped(adminUserId: string, organizationId
     ? "Organisation de test : elle ne se supprime pas d'ici."
     : c.members.some((m) => m.platformAdmin)
       ? "Un administrateur ALTAIR en est membre."
-      : null;
-  return { client: c, blocker };
+      : c.eraseOn
+        ? `Suppression déjà prévue le ${c.eraseOn.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
+        : null;
+  // Date d'effacement si la suppression est demandée maintenant (AA-03 : J+30).
+  return { client: c, blocker, eraseOn: new Date(Date.now() + CLIENT_DELETE_DAYS * 86_400_000) };
 }
 
 interface Fk {
@@ -428,21 +436,83 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
   return counts;
 }
 
-/** Supprime définitivement un client (toutes ses données). Confirmation : nom exact du client retapé. */
+/**
+ * Supprime un client (audit admin AA-03, v0.602) : comme une fermeture demandée par le propriétaire, l'effacement est
+ * PROGRAMMÉ à J+30 (runAccountClosures) et annulable jusque-là ; le client est suspendu tout de suite (plus personne ne s'y
+ * connecte). Confirmation : nom exact du client retapé (et code à 6 chiffres, vérifié par l'action).
+ */
 async function deleteClientUnscoped(
   adminUserId: string,
   input: { organizationId: string; confirmName: string },
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
+  now = new Date(),
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
     if (input.confirmName.trim() !== org.name.trim())
       throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
-    return eraseOrganization(tx, org, { userId: adminUserId, action: "platform.client_delete", ip: meta.ip });
+    if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
+    const [admin] = await tx
+      .select({ id: schema.users.id })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.organizationId, org.id), eq(schema.users.platformAdmin, true)))
+      .limit(1);
+    if (admin) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
+    const eraseOn = new Date((org.closureRequestedAt ?? now).getTime() + CLIENT_DELETE_DAYS * 86_400_000);
+    if (org.closureRequestedAt) return { eraseOn, alreadyPlanned: true };
+    await tx
+      .update(schema.organizations)
+      .set({ closureRequestedAt: now, closureRequestedBy: adminUserId, suspendedAt: org.suspendedAt ?? now })
+      .where(eq(schema.organizations.id, org.id));
+    // Plus personne n'y travaille pendant les 30 jours : sessions ouvertes sur ce client fermées.
+    await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
+    await writeAudit(tx, {
+      organizationId: org.id,
+      userId: adminUserId,
+      action: "platform.client_delete_planned",
+      entityType: "organization",
+      entityId: org.id,
+      before: { name: org.name, suspendedAt: org.suspendedAt?.toISOString() ?? null },
+      after: { eraseOn: eraseOn.toISOString(), suspendedAt: (org.suspendedAt ?? now).toISOString() },
+      ip: meta.ip,
+    });
+    return { eraseOn, alreadyPlanned: false };
   });
 }
+
+/** Annule une suppression programmée (rien n'a été effacé). Le client reste suspendu : « Réactiver » le rouvre. */
+async function cancelClientDeletionUnscoped(
+  adminUserId: string,
+  organizationId: string,
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const org = await loadOrg(tx, organizationId, true);
+    if (!org.closureRequestedAt) return { cancelled: false };
+    await tx
+      .update(schema.organizations)
+      .set({ closureRequestedAt: null, closureRequestedBy: null })
+      .where(eq(schema.organizations.id, org.id));
+    await writeAudit(tx, {
+      organizationId: org.id,
+      userId: adminUserId,
+      action: "platform.client_delete_cancel",
+      entityType: "organization",
+      entityId: org.id,
+      before: { requestedAt: org.closureRequestedAt.toISOString() },
+      ip: meta.ip,
+    });
+    return { cancelled: true };
+  });
+}
+
+/** Délai avant l'effacement d'un client supprimé depuis l'administration (le même que la fermeture par le propriétaire). */
+export const CLIENT_DELETE_DAYS = 30;
 
 /**
  * Efface une organisation (À APPELER DANS UNE TRANSACTION, ligne verrouillée) : toutes ses données, puis les comptes sans
@@ -558,6 +628,8 @@ export const endAssistance = (...a: Parameters<typeof endAssistanceUnscoped>) =>
 export const clientDeletionPreview = (...a: Parameters<typeof clientDeletionPreviewUnscoped>) =>
   withoutTenant(() => clientDeletionPreviewUnscoped(...a));
 /** Sans isolation (ADR-180) : effacement de toutes les lignes d'une autre organisation. */
+export const cancelClientDeletion = (...a: Parameters<typeof cancelClientDeletionUnscoped>) =>
+  withoutTenant(() => cancelClientDeletionUnscoped(...a));
 export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) =>
   withoutTenant(() => deleteClientUnscoped(...a));
 

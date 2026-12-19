@@ -32,7 +32,7 @@ export default async function MyProfilePage() {
   const p = await myProfile(s.ctx);
   const other = otherToolsHref(s.ctx);
   const password = (
-    <section className={card}>
+    <section className={card} id="mot-de-passe">
       <h2 className="mb-3 text-body font-bold text-fg">Mot de passe</h2>
       <PasswordForm />
     </section>

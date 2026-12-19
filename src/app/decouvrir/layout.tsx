@@ -15,11 +15,11 @@ import "./site.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats",
+    default: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats",
     template: "%s · ALTAIR",
   },
   description:
-    "ALTAIR réunit l'HACCP, le planning, la pointeuse, les achats, les stocks et la communication de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
+    "HACCP, planning, pointeuse, achats, stocks, marketing et finances de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
   keywords: [
     "ALTAIR restaurant",
     "ALTAIR logiciel restaurant",
@@ -43,10 +43,10 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     siteName: "ALTAIR",
     url: "/",
-    title: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats",
+    title: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats",
     description:
       "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel gratuit.",
-    images: [{ url: "/site/haccp-d.webp", width: 1600, height: 1000, alt: "Le tableau de bord HACCP d'ALTAIR" }],
+    images: [{ url: "/site/haccp-og.jpg", width: 1200, height: 630, alt: "Le tableau de bord HACCP d'ALTAIR" }],
   },
   twitter: { card: "summary_large_image" },
 };

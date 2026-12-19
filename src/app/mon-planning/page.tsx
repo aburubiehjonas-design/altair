@@ -238,7 +238,7 @@ export default async function MyPlanningApp({
           {/* v0.276 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
           {!isPlanningOnly(s.ctx) && (
             <p className="mt-3 text-center text-sm">
-              <Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">
+              <Link href={`/mon-planning/equipe?vue=semaine&date=${monday}`} className="font-medium text-accent">
                 Voir le planning de l&apos;équipe
               </Link>
             </p>
