@@ -30,8 +30,9 @@ import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-docu
 import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
+import { DomainError } from "@/lib/errors";
 
-export class SignatureError extends Error {}
+export class SignatureError extends DomainError {}
 
 /** Documents que le salarié signe (l'attestation et le certificat ne portent que la signature de l'employeur). */
 export const SIGNABLE_KINDS: readonly HrDocKind[] = [
@@ -212,12 +213,12 @@ export async function requestSignature(
 }
 
 async function loadForManager(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new SignatureError("Demande introuvable.");
+  if (!isUuid(id)) throw new SignatureError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(schema.signatureRequests)
     .where(and(eq(schema.signatureRequests.id, id), eq(schema.signatureRequests.organizationId, ctx.organizationId)));
-  if (!r) throw new SignatureError("Demande introuvable.");
+  if (!r) throw new SignatureError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -503,7 +504,7 @@ async function resolve(loc: Locator, dbx: DB): Promise<Row> {
     if (!r) throw new SignatureError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   } else {
     assertPermission(loc.ctx, "self.view");
-    if (!isUuid(loc.id)) throw new SignatureError("Document introuvable.");
+    if (!isUuid(loc.id)) throw new SignatureError("Document introuvable.", { code: "introuvable" });
     const [x] = await dbx
       .select({ r: schema.signatureRequests, userId: schema.employees.userId })
       .from(schema.signatureRequests)
@@ -514,7 +515,7 @@ async function resolve(loc: Locator, dbx: DB): Promise<Row> {
           eq(schema.signatureRequests.organizationId, loc.ctx.organizationId),
         ),
       );
-    if (!x || x.userId !== loc.ctx.userId) throw new SignatureError("Document introuvable.");
+    if (!x || x.userId !== loc.ctx.userId) throw new SignatureError("Document introuvable.", { code: "introuvable" });
     r = x.r;
   }
   return r;

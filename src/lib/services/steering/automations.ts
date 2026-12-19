@@ -186,12 +186,12 @@ async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, db
 }
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new AutomationError("Règle introuvable.");
+  if (!isUuid(id)) throw new AutomationError("Règle introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(R)
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new AutomationError("Règle introuvable.");
+  if (!r) throw new AutomationError("Règle introuvable.", { code: "introuvable" });
   if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -900,13 +900,14 @@ export async function decideApproval(
   dbx: DB = defaultDb,
   now: Date = new Date(),
 ) {
-  if (!isUuid(id)) throw new AutomationError("Situation introuvable.");
+  if (!isUuid(id)) throw new AutomationError("Situation introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select({ a: AP, rule: R })
     .from(AP)
     .innerJoin(R, eq(R.id, AP.ruleId))
     .where(and(eq(AP.id, id), eq(AP.organizationId, ctx.organizationId)));
-  if (!row || row.a.approverId !== ctx.userId) throw new AutomationError("Situation introuvable.");
+  if (!row || row.a.approverId !== ctx.userId)
+    throw new AutomationError("Situation introuvable.", { code: "introuvable" });
   if (row.a.status !== "pending") throw new AutomationError("Cette situation a déjà été traitée.");
   const why = reason?.trim() || null;
   if (decision === "reject") {

@@ -12,14 +12,8 @@ import {
   saveOrderDraft,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
-import {
-  createInventory,
-  getInventory,
-  getRecipe,
-  saveInventoryCounts,
-  saveRecipe,
-  validateInventory,
-} from "@/lib/services/purchasing/stock";
+import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { makeTenant, resetTestDatabase } from "./helpers";

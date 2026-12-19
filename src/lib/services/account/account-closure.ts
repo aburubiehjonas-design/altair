@@ -17,11 +17,12 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { DomainError } from "@/lib/errors";
 
 /** Délai entre la demande et l'effacement (annulable). */
 export const CLOSURE_DAYS = 30;
 
-export class AccountClosureError extends Error {}
+export class AccountClosureError extends DomainError {}
 
 /** Date d'effacement prévue pour une demande faite à `requestedAt`. */
 export const closureDate = (requestedAt: Date) => new Date(requestedAt.getTime() + CLOSURE_DAYS * 86_400_000);
@@ -34,7 +35,7 @@ async function guard(ctx: AccessContext, dbx: DB) {
     .select()
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, ctx.organizationId), isNull(schema.organizations.deletedAt)));
-  if (!org) throw new AccountClosureError("Compte introuvable.");
+  if (!org) throw new AccountClosureError("Compte introuvable.", { code: "introuvable" });
   return org;
 }
 

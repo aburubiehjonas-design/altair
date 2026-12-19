@@ -129,7 +129,7 @@ export async function applyPhotoLot(
           .select({ id: I.id, name: I.name })
           .from(I)
           .where(and(eq(I.id, target.itemId), eq(I.organizationId, ctx.organizationId), isNull(I.archivedAt)));
-        if (!it) throw new MediaError("Produit introuvable.");
+        if (!it) throw new MediaError("Produit introuvable.", { code: "introuvable" });
         // Même image déjà photo d'un autre produit : on ne la déplace pas (une image = un produit, jamais de doublon).
         const [other] = await tx
           .select({ itemId: M.itemId, name: I.name })

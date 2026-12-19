@@ -6,6 +6,7 @@ import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
+import { NotFoundError } from "@/lib/errors";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
@@ -164,9 +165,9 @@ export async function updateCompany(
     .select()
     .from(C)
     .where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
-  if (!prev) throw new Error("Société introuvable.");
+  if (!prev) throw new NotFoundError("Société introuvable.");
   if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId))
-    throw new Error("Société introuvable.");
+    throw new NotFoundError("Société introuvable.");
   const {
     representativeName,
     representativeTitle,
@@ -261,7 +262,7 @@ export async function createEstablishment(
     .select()
     .from(schema.companies)
     .where(and(eq(schema.companies.id, data.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
-  if (!company) throw new Error("Société introuvable dans cette organisation");
+  if (!company) throw new NotFoundError("Société introuvable dans cette organisation");
   return dbx.transaction(async (tx) => {
     const [e] = await tx
       .insert(schema.establishments)
@@ -362,7 +363,7 @@ export async function createHolding(ctx: AccessContext, input: z.input<typeof ho
         inArray(schema.companies.id, [data.parentCompanyId, data.childCompanyId]),
       ),
     );
-  if (owned.length !== 2) throw new Error("Sociétés introuvables dans cette organisation");
+  if (owned.length !== 2) throw new NotFoundError("Sociétés introuvables dans cette organisation");
   const [h] = await dbx
     .insert(schema.companyHoldings)
     .values({ ...data, organizationId: ctx.organizationId })
@@ -389,14 +390,14 @@ export async function deleteHolding(ctx: AccessContext, holdingId: string, dbx: 
     throw new PermissionDeniedError("structure.manage");
   }
   if (!z.string().uuid().safeParse(holdingId).success)
-    throw new Error("Participation introuvable dans cette organisation");
+    throw new NotFoundError("Participation introuvable dans cette organisation");
   return dbx.transaction(async (tx) => {
     const H = schema.companyHoldings;
     const [h] = await tx
       .delete(H)
       .where(and(eq(H.id, holdingId), eq(H.organizationId, ctx.organizationId)))
       .returning();
-    if (!h) throw new Error("Participation introuvable dans cette organisation");
+    if (!h) throw new NotFoundError("Participation introuvable dans cette organisation");
     const names = await tx
       .select({ id: schema.companies.id, n: schema.companies.legalName })
       .from(schema.companies)

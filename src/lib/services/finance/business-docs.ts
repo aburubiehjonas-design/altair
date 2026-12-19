@@ -30,8 +30,9 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";
+import { DomainError } from "@/lib/errors";
 
-export class DocError extends Error {}
+export class DocError extends DomainError {}
 export const MAX_DOC_BYTES = Math.floor(4.5 * 1024 * 1024);
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -123,15 +124,15 @@ function checkFile(f: DocFile | null) {
 
 /** Charge un document de l'organisation, dans le périmètre d'établissements et au niveau de sensibilité lisible par le rôle. */
 async function load(ctx: AccessContext, id: string, dbx: Q) {
-  if (!isUuid(id)) throw new DocError("Document introuvable.");
+  if (!isUuid(id)) throw new DocError("Document introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
     .from(schema.businessDocuments)
     .where(and(eq(schema.businessDocuments.id, id), eq(schema.businessDocuments.organizationId, ctx.organizationId)));
-  if (!d) throw new DocError("Document introuvable.");
+  if (!d) throw new DocError("Document introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, d.establishmentId, dbx as DB);
   // Même message qu'un document absent : on ne révèle pas l'existence d'un document à accès restreint.
-  if (!canReadSensitivity(ctx, d.sensitivity)) throw new DocError("Document introuvable.");
+  if (!canReadSensitivity(ctx, d.sensitivity)) throw new DocError("Document introuvable.", { code: "introuvable" });
   return d;
 }
 
@@ -661,13 +662,13 @@ export async function readDocumentFile(
     versionNo: number | null;
   };
   if (opts.versionId) {
-    if (!isUuid(opts.versionId)) throw new DocError("Fichier introuvable.");
+    if (!isUuid(opts.versionId)) throw new DocError("Fichier introuvable.", { code: "introuvable" });
     const V = schema.businessDocumentVersions;
     const [v] = await dbx
       .select()
       .from(V)
       .where(and(eq(V.id, opts.versionId), eq(V.documentId, d.id), eq(V.organizationId, ctx.organizationId)));
-    if (!v) throw new DocError("Fichier introuvable.");
+    if (!v) throw new DocError("Fichier introuvable.", { code: "introuvable" });
     file = {
       data: v.data,
       mime: v.mime,

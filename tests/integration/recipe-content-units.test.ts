@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct, setProductContent, updateProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, recipeItemOptions, saveRecipe } from "@/lib/services/purchasing/stock";
+import { getRecipe, recipeItemOptions, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

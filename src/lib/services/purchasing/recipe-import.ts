@@ -19,7 +19,7 @@ import { normalizeLabel } from "@/lib/imports/price-list";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 
 export const MAX_IMPORTED_RECIPES = 300;

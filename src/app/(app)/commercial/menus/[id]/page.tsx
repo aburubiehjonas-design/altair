@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { SetMenuError, getSetMenu, setMenuCosting } from "@/lib/services/purchasing/set-menus";
 import { D, formatEUR } from "@/lib/finance";
-import { FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/stock";
+import { FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/recipes";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";

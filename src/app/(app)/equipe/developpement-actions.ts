@@ -328,7 +328,7 @@ export async function shareReviewAction(_p: FormState, f: FormData) {
   return run(
     async (ctx) => {
       const rv = await getReview(ctx, str(f, "id"));
-      if (!rv) throw new TalentError("Entretien introuvable.");
+      if (!rv) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
       await shareReviewWithEmployee(ctx, rv.id, await reviewReportPdf(rv));
       return "Compte rendu remis au salarié (dans ses documents).";
     },

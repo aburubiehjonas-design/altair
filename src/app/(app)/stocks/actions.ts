@@ -10,13 +10,10 @@ import {
   StockError,
   createInventory,
   deleteDraftInventory,
-  duplicateRecipe,
   saveInventoryCounts,
-  saveRecipe,
-  setRecipeArchived,
   validateInventory,
-  type RecipeInput,
 } from "@/lib/services/purchasing/stock";
+import { duplicateRecipe, saveRecipe, setRecipeArchived, type RecipeInput } from "@/lib/services/purchasing/recipes";
 import { ValuationError, setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
 import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";

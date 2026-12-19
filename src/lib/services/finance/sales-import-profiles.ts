@@ -16,13 +16,14 @@ import {
 } from "@/lib/imports/sales-mapping";
 import { normalizeHeader, type ImportIssue } from "@/lib/imports/sales-csv";
 import type { SalesFormatChoice } from "@/lib/imports/sales-format";
+import { DomainError } from "@/lib/errors";
 
 /**
  * Import automatique des fichiers de caisse (v0.102) : un fichier au format ALTAIR passe directement ; un autre export
  * est reconnu par la signature de ses en-têtes et converti avec le profil enregistré, sans aucune saisie ; un export
  * inconnu demande une seule fois l'association des colonnes, qui est ensuite mémorisée. Droit « sales.import ».
  */
-export class ImportProfileError extends Error {}
+export class ImportProfileError extends DomainError {}
 
 type ImportOk = {
   ok: true;
@@ -74,7 +75,7 @@ export async function deleteImportProfile(ctx: AccessContext, id: string, dbx: D
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!p) throw new ImportProfileError("Profil introuvable.");
+  if (!p) throw new ImportProfileError("Profil introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.delete(P).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
     await writeAudit(tx, {

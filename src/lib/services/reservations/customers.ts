@@ -13,8 +13,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
+import { DomainError } from "@/lib/errors";
 
-export class CustomerError extends Error {}
+export class CustomerError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optText = (max: number) =>
   z
@@ -253,13 +254,13 @@ export async function listCustomers(
 }
 
 export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new CustomerError("Client introuvable.");
+  if (!isUuid(id)) throw new CustomerError("Client introuvable.", { code: "introuvable" });
   const c = schema.customers;
   const [row] = await dbx
     .select()
     .from(c)
     .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
-  if (!row) throw new CustomerError("Client introuvable.");
+  if (!row) throw new CustomerError("Client introuvable.", { code: "introuvable" });
   if (ctx.establishmentIds !== null) {
     const r = schema.reservations;
     const [seen] = await dbx
@@ -272,7 +273,7 @@ export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
         ),
       )
       .limit(1);
-    if (!seen) throw new CustomerError("Client introuvable.");
+    if (!seen) throw new CustomerError("Client introuvable.", { code: "introuvable" });
   }
   return row;
 }

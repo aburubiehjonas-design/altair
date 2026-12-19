@@ -124,12 +124,12 @@ function parseTreat(input: TreatInput | string) {
 }
 
 async function loadOpenAction(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Action corrective introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Action corrective introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(CA)
     .where(and(eq(CA.id, id), eq(CA.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Action corrective introuvable.");
+  if (!row) throw new HaccpError("Action corrective introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.closedAt) throw new HaccpError("Cette action corrective est déjà close.");
   return row;

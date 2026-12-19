@@ -6,7 +6,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../../haccp/cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { cancelCompletionAction } from "../actions";
 
 export const metadata: Metadata = { title: "Historique des tâches" };

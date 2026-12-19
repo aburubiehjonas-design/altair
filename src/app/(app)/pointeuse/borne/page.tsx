@@ -4,7 +4,7 @@ import { kioskBoard } from "@/lib/services/team/emargement";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ShiftKiosk } from "./shift-kiosk";
 import { KioskQr } from "./qr";
 import { KeepAwake } from "@/components/pwa/keep-awake";

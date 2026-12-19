@@ -21,6 +21,7 @@ import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
 import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
+import { DomainError, type DomainErrorCode } from "@/lib/errors";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
 export const PENNYLANE_KINDS = [
@@ -48,12 +49,13 @@ export type PennylaneKind = (typeof PENNYLANE_KINDS)[number]["kind"];
 export const MAX_PAGES = 50;
 export const PAGE_SIZE = 100;
 
-export class PennylaneError extends Error {
+export class PennylaneError extends DomainError {
   constructor(
     message: string,
     readonly status: number | null = null,
+    code: DomainErrorCode = "refus",
   ) {
-    super(message);
+    super(message, { code });
   }
 }
 

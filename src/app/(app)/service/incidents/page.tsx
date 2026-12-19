@@ -14,7 +14,8 @@ import {
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker, fmtDateTime } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { CloseIncidentForm, IncidentForm } from "../forms";
 
 export const metadata: Metadata = { title: "Registre des incidents" };

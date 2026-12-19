@@ -13,7 +13,9 @@ public/
 mobile/build/
 mobile/**/android/
 mobile/**/ios/
+mobile/lock/
 .next/
 coverage/
 node_modules/
 pnpm-lock.yaml
+docs/donnees/

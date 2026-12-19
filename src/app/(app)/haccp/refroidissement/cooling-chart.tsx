@@ -1,5 +1,5 @@
 import type { CurvePoint } from "@/lib/haccp/cooling";
-import { fmtTime } from "@/lib/haccp/format";
+import { fmtTime } from "@/lib/format/date-heure";
 import { degText } from "@/lib/haccp/cooling-text";
 
 /**

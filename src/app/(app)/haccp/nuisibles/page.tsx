@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { cancelVisitAction, recordVisitAction, renewSignLinkAction, saveContractAction } from "./actions";
 import { PestDocs } from "./pest-docs";
 import { formatPhone } from "@/lib/contact";

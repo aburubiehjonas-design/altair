@@ -6,7 +6,7 @@ import { equipmentRegister } from "@/lib/services/compliance/maintenance";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { IssueForm } from "../forms";
 
 export const metadata: Metadata = { title: "Signaler une panne" };

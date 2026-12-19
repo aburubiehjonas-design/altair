@@ -17,7 +17,7 @@ import {
   saveCleaningTaskAction,
   saveZoneAction,
 } from "../../actions";
-import { EstablishmentPicker } from "../../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 
 export const metadata: Metadata = { title: "Modifier le plan de nettoyage" };
 

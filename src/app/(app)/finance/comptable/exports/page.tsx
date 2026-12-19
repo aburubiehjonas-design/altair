@@ -7,6 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { EXPORT_PERMISSION, exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
 import { loadScope } from "../../../scope-data";
 import { exportAction } from "./actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Exports comptables" };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
@@ -42,7 +43,7 @@ export default async function ExportsPage({
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
   const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
   const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";
-  const st = id ? await exportStatus(s.ctx, est, kind, id).catch(() => null) : null;
+  const st = id ? await exportStatus(s.ctx, est, kind, id).catch(logged("comptable/exports", null)) : null;
   const pl = PL[one(sp.pl)] ?? null;
   const self = `/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to, k: kind, id })}`;
   return (

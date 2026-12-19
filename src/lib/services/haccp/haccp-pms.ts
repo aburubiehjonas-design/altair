@@ -12,7 +12,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
-import { fmtDateTime } from "@/lib/haccp/format";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { buildPms, PMS_STATUS_LABEL, WATER_SOURCES, type PmsInput, type PmsSection } from "@/lib/haccp/pms";
 import {
@@ -27,7 +27,7 @@ import { listEquipment } from "@/lib/services/haccp/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";
 import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
-import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-inspector-share";
+import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 

@@ -184,7 +184,7 @@ export async function addQuote(
 }
 
 async function loadQuote(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MaintenanceError("Devis introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Devis introuvable.", { code: "introuvable" });
   const [q] = await dbx
     .select({
       id: Q.id,
@@ -198,7 +198,7 @@ async function loadQuote(ctx: AccessContext, id: string, dbx: DB) {
     })
     .from(Q)
     .where(and(eq(Q.id, id), eq(Q.organizationId, ctx.organizationId)));
-  if (!q) throw new MaintenanceError("Devis introuvable.");
+  if (!q) throw new MaintenanceError("Devis introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, q.establishmentId, dbx);
   return q;
 }
@@ -506,7 +506,7 @@ export async function attachInvoice(
       })
       .from(schema.equipment)
       .where(and(eq(schema.equipment.id, d.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
-    if (!e) throw new MaintenanceError("Équipement introuvable.");
+    if (!e) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, e.establishmentId, dbx);
     establishmentId = e.establishmentId;
     equipmentId = e.id;
@@ -538,7 +538,8 @@ export async function attachInvoice(
           eq(R.kind, "supplier_invoice"),
         ),
       );
-    if (!r) throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.");
+    if (!r)
+      throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.", { code: "introuvable" });
     if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id))
       throw new MaintenanceError("Cette facture Pennylane est déjà rattachée à une autre panne.");
     const a = recordAmounts(r);
@@ -624,12 +625,12 @@ export async function detachInvoice(ctx: AccessContext, id: string, reason: stri
   assertPermission(ctx, "maintenance.manage");
   const why = reason.trim();
   if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi la facture est détachée.");
-  if (!isUuid(id)) throw new MaintenanceError("Facture introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Facture introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ id: I.id, establishmentId: I.establishmentId, cancelledAt: I.cancelledAt, issueId: I.issueId })
     .from(I)
     .where(and(eq(I.id, id), eq(I.organizationId, ctx.organizationId)));
-  if (!r) throw new MaintenanceError("Facture introuvable.");
+  if (!r) throw new MaintenanceError("Facture introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new MaintenanceError("Déjà détachée.");
   await dbx.transaction(async (tx) => {
@@ -757,12 +758,12 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
 /** Factures d'un équipement (pannes et entretiens), les plus récentes d'abord. */
 export async function equipmentInvoices(ctx: AccessContext, equipmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(equipmentId)) throw new MaintenanceError("Équipement introuvable.");
+  if (!isUuid(equipmentId)) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select({ establishmentId: schema.equipment.establishmentId })
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
-  if (!e) throw new MaintenanceError("Équipement introuvable.");
+  if (!e) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return dbx
     .select(invoiceCols)
@@ -800,13 +801,13 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
 /** Fichier d'un devis ou d'une facture, servi seulement aux personnes qui ont accès à l'établissement. */
 export async function readRepairFile(ctx: AccessContext, what: "devis" | "facture", id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new MaintenanceError("Document introuvable.");
+  if (!isUuid(id)) throw new MaintenanceError("Document introuvable.", { code: "introuvable" });
   const T = what === "devis" ? Q : I;
   const [r] = await dbx
     .select({ establishmentId: T.establishmentId, document: T.document, mime: T.documentMime, name: T.documentName })
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!r || !r.document || !r.mime) throw new MaintenanceError("Document introuvable.");
+  if (!r || !r.document || !r.mime) throw new MaintenanceError("Document introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.document, mime: r.mime, name: r.name };
 }

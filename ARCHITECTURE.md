@@ -32,7 +32,7 @@ Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serv
 | `src/app/` (hors `(app)`) | Pages publiques, liens à jeton, routes `/api` | Jeton lu dans le fragment d'URL (`useUrlToken`) |
 | `src/components/ui/` | Design system : `primitives.tsx`, `Img`, formulaires | Composants sans accès aux données |
 | `src/components/shell/` | Coquille : menu, en-tête, barre d'onglets mobile, pages d'erreur par module | |
-| `src/lib/services/<domaine>/` | 275 services métier en 11 domaines (core, account, haccp, purchasing, team, finance, marketing, reservations, compliance, steering, platform) | Permission + organisation + établissement + journal |
+| `src/lib/services/<domaine>/` | services métier en 11 domaines (core, account, haccp, purchasing, team, finance, marketing, reservations, compliance, steering, platform) | Permission + organisation + établissement + journal |
 | `src/lib/finance/` | Moteur financier : `Money`, `toDecimal`, TVA, prorata, `Figure` | Jamais de flottant JavaScript |
 | `src/lib/react/` | Hooks partagés (`useStored`, `useChanged`, `useUrlToken`…) | Pas de `setState` en cascade dans un effet |
 | `src/lib/db/` | `schema.ts`, migrations dans `drizzle/` | Toute table avec `organization_id` passe par la RLS |
@@ -42,6 +42,29 @@ Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serv
 | `tests/e2e/` | Parcours de bout en bout sur le serveur construit | |
 | `mobile/` | Applications des stores (Capacitor), voir [mobile/README.md](mobile/README.md) | Même Node 24 que le site |
 | `deploy/`, `Dockerfile` | Image de production, déploiement, sauvegardes | Voir [docs/exploitation/](docs/exploitation) |
+
+### Module ↔ dossiers (v0.621, ARC-23)
+
+Où chercher le code d'un module. Les règles pures (sans base) sont dans `src/lib/<sujet>/`, testées en unitaire.
+
+| Module (menu) | Écrans `src/app/(app)/` | Services `src/lib/services/` | Règles pures `src/lib/` |
+|---|---|---|---|
+| Accueil, alertes, recherche | `page.tsx`, `alertes`, `recherche`, `notifications` | `core` (dont `alerts*.ts`, une famille d'alertes par fonction), `steering/home-todo` | `home`, `search` |
+| Finance, banque, ventes | `finance`, `banque`, `ventes`, `investissements` | `finance` | `finance`, `pennylane`, `bank`, `forecast`, `investments` |
+| Achats, fournisseurs | `achats`, `fournisseurs`, `produits` | `purchasing` (commandes, offres, contrôle fournisseur) | `purchasing` |
+| Stocks | `stocks` | `purchasing/stock.ts` (inventaires), `purchasing/theoretical-stock.ts`, `purchasing/valuation.ts` | `stock`, `finance` (valorisation) |
+| Menus, fiches techniques | `menus`, `commercial/menus` | `purchasing/recipes.ts` (fiches, coût matière, versions), `purchasing/set-menus.ts`, `purchasing/menu-engineering.ts` | `recipes`, `set-menus` |
+| Équipe, RH, planning, pointeuse | `equipe`, `rh`, `planning`, `pointeuse`, `moi` | `team` | `team` |
+| HACCP, service | `haccp`, `service` | `haccp` | `haccp` |
+| Tâches, maintenance, conformité, documents | `taches`, `maintenance`, `conformite`, `documents` | `steering/tasks.ts`, `compliance` | `maintenance`, `compliance`, `business-docs` |
+| Marketing, avis, réseaux | `marketing`, `reputation`, `reseaux-sociaux`, `studio`, `referencement`, `groupes` | `marketing` | `marketing`, `reputation`, `social`, `seo`, `groups` (groupes du Club) |
+| Réservations, salle, clientèle | `reservations`, `salle`, `clients`, `reservations-google` | `reservations` | `reservations`, `floor`, `customers` |
+| Groupe de sociétés | `groupe` | `steering/group-dashboard.ts`, `account/establishment-groups.ts` | `group` (consolidation, intercompany) |
+| Pilotage, rapports, automatisations, IA | `tableau-de-bord`, `rapports`, `automatisations`, `intelligence` | `steering` | `dashboard`, `reports`, `automations`, `ai` |
+| Configuration, compte | `configuration`, `profil`, `tablettes` | `account` | `structure`, `etablissement` |
+| Plateforme (éditeur) | `plateforme`, `administration` | `platform` | `platform`, `admin` |
+
+`src/lib/group` (consolidation d'un groupe de sociétés) et `src/lib/groups` (groupes de convives apportés par le Club) portent deux sujets différents : ils ne sont pas fusionnés.
 
 ## Pile technique (versions du 15/12/2026)
 

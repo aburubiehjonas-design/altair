@@ -19,9 +19,10 @@ import {
 } from "@/lib/integrations/dpae";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 export const DPAE_PROVIDER = "urssaf_dpae";
-export class DpaeLoginError extends Error {}
+export class DpaeLoginError extends DomainError {}
 
 export type DpaeMode = "essai" | "reel";
 export interface DpaeLoginView {

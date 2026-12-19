@@ -3,9 +3,14 @@
  */
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
-export class PeriodClosedError extends Error {
+/** Écriture refusée dans un mois clôturé (Finance › Clôtures) : code « mois_clos ». */
+export class PeriodClosedError extends DomainError {
   override name = "PeriodClosedError";
+  constructor(message?: string, options?: Omit<DomainErrorOptions, "code">) {
+    super(message, { ...options, code: "mois_clos" });
+  }
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

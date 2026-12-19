@@ -23,9 +23,10 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export class PaymentNoticeError extends Error {}
+export class PaymentNoticeError extends DomainError {}
 
 export const PAYMENT_NOTICE_KIND = "avis_paiement";
 /** Facture plus ancienne : jamais d'avis (pièce ancienne lue tard, par exemple à la connexion de Pennylane). */
@@ -251,7 +252,7 @@ export async function setSupplierPaymentNotice(
     .select({ id: S.id, enabled: S.paymentNoticeEnabled })
     .from(S)
     .where(and(eq(S.id, supplierId), eq(S.organizationId, ctx.organizationId)));
-  if (!s) throw new PaymentNoticeError("Fournisseur introuvable.");
+  if (!s) throw new PaymentNoticeError("Fournisseur introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.update(S).set({ paymentNoticeEnabled: enabled }).where(eq(S.id, s.id));
     await writeAudit(tx, {

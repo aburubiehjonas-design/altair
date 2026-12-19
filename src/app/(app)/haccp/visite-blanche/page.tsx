@@ -7,7 +7,7 @@ import { DOMAINS, LEVELS, severityLabel, type GapSeverity, type VisiteLevel } fr
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 
 export const metadata: Metadata = { title: "Visite blanche HACCP" };
 

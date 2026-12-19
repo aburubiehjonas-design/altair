@@ -3,7 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { DevicesPanel } from "../../tablettes/devices-panel";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 
 export const metadata: Metadata = { title: "Tablettes et téléphones de pointage" };
 

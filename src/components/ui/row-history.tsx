@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { rowHistory } from "@/lib/services/compliance/audit-journal";
+import { logged } from "@/lib/fallback";
 
 const day = (d: Date) =>
   d.toLocaleString("fr-FR", {
@@ -27,7 +28,7 @@ export async function RowHistory({
   entityId: string;
   className?: string;
 }) {
-  const h = await rowHistory(ctx, entityType, entityId).catch(() => null);
+  const h = await rowHistory(ctx, entityType, entityId).catch(logged("row-history", null));
   if (!h) return null;
   return (
     <p className={`text-xs text-muted ${className ?? ""}`} data-row-history={entityType}>

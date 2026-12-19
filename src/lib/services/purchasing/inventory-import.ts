@@ -17,8 +17,9 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
+import { DomainError } from "@/lib/errors";
 
-export class InventoryImportError extends Error {}
+export class InventoryImportError extends DomainError {}
 
 export type ImportStatus =
   "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";
@@ -290,7 +291,7 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
   if (data.countDate > today) throw new InventoryImportError("La date de l'inventaire ne peut pas être dans le futur.");
   const known = new Map((await activeItems(ctx, dbx)).map((i) => [normalizeLabel(i.name) + "|" + i.unit, i.id]));
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     let created = 0;
     const totals = new Map<string, D>();
     for (const l of data.lines) {

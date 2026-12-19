@@ -5,7 +5,7 @@ import { GEOFENCE_DEFAULT_RADIUS_M, GEOFENCE_MAX_RADIUS_M, GEOFENCE_MIN_RADIUS_M
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { setPhoneSettingsAction } from "../actions";
 import { UseHere } from "./here";
 

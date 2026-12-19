@@ -6,7 +6,7 @@ import { listRooms } from "@/lib/services/reservations/floor-plan";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader, Alert } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { archiveRoomAction, createRoomAction } from "./actions";
 import { FloorCanvas } from "./floor-canvas";
 import { toCanvas } from "./to-canvas";

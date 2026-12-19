@@ -16,12 +16,13 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { listHeaders } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
-import { platformMail, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { BRAND_NAME, brandedHtml } from "@/lib/mail/layout";
 import { LEGACY_HOSTS, siteUrl } from "@/lib/site/url";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export class MailError extends Error {}
+export class MailError extends DomainError {}
 
 export const MAIL_PROVIDER = "gmail";
 const MAX_ATTEMPTS = 5;
@@ -152,6 +153,36 @@ export async function activeMailConfig(organizationId: string, dbx: DB | Tx = de
     ? { address: cfg.address, senderName: cfg.senderName, appUrl: mailAppUrl(cfg.appUrl) }
     : null;
 }
+
+/**
+ * Organisation qui envoie les e-mails de la plateforme, et sa boîte si elle est connectée et testée. `isTest` est renvoyé :
+ * « mot de passe oublié » n'utilise cette boîte que si elle appartient à une organisation de test.
+ * (Rangé ici depuis la v0.620 : platform-settings ne dépend plus de mail, ARC-08.)
+ */
+async function platformMailUnscoped(
+  dbx: DB | Tx = defaultDb,
+  env: Record<string, string | undefined> = process.env,
+): Promise<{ organizationId: string; cfg: MailConfig; isTest: boolean } | null> {
+  if (!encryptionAvailable()) return null;
+  const organizationId = await platformMailOrganizationId(dbx, env);
+  if (!organizationId) return null;
+  const [org] = await dbx
+    .select({
+      isTest: schema.organizations.isTest,
+      isDemo: schema.organizations.isDemo,
+      suspendedAt: schema.organizations.suspendedAt,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId))
+    .limit(1);
+  if (!org || org.isDemo || org.suspendedAt) return null;
+  const cfg = await activeMailConfig(organizationId, dbx);
+  return cfg ? { organizationId, cfg, isTest: org.isTest } : null;
+}
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const platformMail = (...a: Parameters<typeof platformMailUnscoped>) =>
+  withoutTenant(() => platformMailUnscoped(...a));
 
 /**
  * Boîte ALTAIR en secours (v0.323, choix de Jonas le 11/12) : un restaurant qui n'a pas relié sa boîte Gmail envoie quand même

@@ -7,7 +7,7 @@ import { analyseCooling, formatMinutes } from "@/lib/haccp/cooling";
 import { coolingSummaryText, dangerExitText, degText } from "@/lib/haccp/cooling-text";
 import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { fmtDateTime, fmtTime } from "../../ui";
+import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
 import { CoolingChart } from "../cooling-chart";
 
 export const metadata: Metadata = { title: "Refroidissement rapide : détail" };

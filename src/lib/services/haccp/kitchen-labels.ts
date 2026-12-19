@@ -317,8 +317,8 @@ export async function printKitchenLabel(
     ingredients: ReturnType<typeof buildComposition> = [];
   const recipe = data.recipeId ? src.recipes.get(data.recipeId) : null;
   const item = data.itemId ? src.items.get(data.itemId) : null;
-  if (data.recipeId && !recipe) throw new HaccpError("Fiche technique introuvable.");
-  if (data.itemId && !item) throw new HaccpError("Produit introuvable.");
+  if (data.recipeId && !recipe) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
+  if (data.itemId && !item) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
 
   if (data.kind === "production") {
     if (!recipe) throw new HaccpError("Choisissez la fiche technique de la préparation.");
@@ -567,7 +567,7 @@ async function labelsForPrintUnchecked(
   checkEstablishment: (id: string) => Promise<void>,
 ): Promise<{ labels: LabelPrint[]; format: string }> {
   const valid = [...new Set(ids.filter(isUuid))].slice(0, 100);
-  if (!valid.length) throw new HaccpError("Étiquette introuvable.");
+  if (!valid.length) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const K = schema.kitchenLabels;
   const rows = await dbx
     .select({
@@ -579,7 +579,7 @@ async function labelsForPrintUnchecked(
     .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, K.printedBy))
     .where(and(eq(K.organizationId, organizationId), inArray(K.id, valid), isNull(K.cancelledAt)));
-  if (!rows.length) throw new HaccpError("Étiquette introuvable ou annulée.");
+  if (!rows.length) throw new HaccpError("Étiquette introuvable ou annulée.", { code: "introuvable" });
   for (const r of rows) await checkEstablishment(r.k.establishmentId);
   const order = new Map(valid.map((id, i) => [id, i]));
   rows.sort((a, b) => order.get(a.k.id)! - order.get(b.k.id)!);
@@ -613,13 +613,13 @@ export async function cancelKitchenLabel(ctx: AccessContext, id: string, reason:
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const K = schema.kitchenLabels;
   const [row] = await dbx
     .select()
     .from(K)
     .where(and(eq(K.id, id), eq(K.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Étiquette introuvable.");
+  if (!row) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new HaccpError("Étiquette déjà annulée.");
   await dbx.transaction(async (tx) => {
@@ -703,14 +703,14 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
         .set({ shelfLifeDays: d.days, storageNote: d.storageNote })
         .where(and(eq(schema.recipes.id, d.id), eq(schema.recipes.organizationId, ctx.organizationId)))
         .returning({ id: schema.recipes.id, name: schema.recipes.name });
-      if (!r) throw new HaccpError("Fiche technique introuvable.");
+      if (!r) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
     } else {
       const [r] = await tx
         .update(schema.purchaseItems)
         .set(d.target === "thaw" ? { thawedShelfLifeDays: d.days } : { openedShelfLifeDays: d.days })
         .where(and(eq(schema.purchaseItems.id, d.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)))
         .returning({ id: schema.purchaseItems.id });
-      if (!r) throw new HaccpError("Produit introuvable.");
+      if (!r) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

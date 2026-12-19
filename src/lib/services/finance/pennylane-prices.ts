@@ -23,8 +23,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { DomainError } from "@/lib/errors";
 
-export class PennylanePriceError extends Error {}
+export class PennylanePriceError extends DomainError {}
 
 type RecordLine = NonNullable<(typeof schema.pennylaneRecords.$inferSelect)["lines"]>[number];
 
@@ -298,7 +299,7 @@ export async function confirmInvoiceLabel(
       .select({ id: schema.purchaseItems.id })
       .from(schema.purchaseItems)
       .where(and(eq(schema.purchaseItems.id, d.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
-    if (!it) throw new PennylanePriceError("Article introuvable.");
+    if (!it) throw new PennylanePriceError("Article introuvable.", { code: "introuvable" });
   }
   const key = linkKey(d.supplier, d.label);
   const L = schema.invoiceLabelLinks;

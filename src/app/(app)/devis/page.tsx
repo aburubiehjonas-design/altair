@@ -9,7 +9,7 @@ import { QUOTE_FILTERS, listQuotes } from "@/lib/services/finance/quotes";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { STATUS_TONE, frDay } from "./ui";
+import { STATUS_TONE, frDay } from "@/lib/quotes/affichage";
 
 export const metadata: Metadata = { title: "Devis" };
 const LABEL: Record<string, string> = {

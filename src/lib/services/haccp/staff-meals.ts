@@ -12,11 +12,12 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { getRecipe } from "@/lib/services/purchasing/stock";
+import { getRecipe } from "@/lib/services/purchasing/recipes";
+import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
-export class StaffMealError extends Error {
-  constructor(message: string) {
-    super(message);
+export class StaffMealError extends DomainError {
+  constructor(message: string, options?: DomainErrorOptions) {
+    super(message, options);
     this.name = "StaffMealError";
   }
 }
@@ -136,7 +137,7 @@ export async function recordStaffMeals(
   if (d.mealDate < `${String(Number(today.slice(0, 4)) - 1)}${today.slice(4)}`)
     throw new StaffMealError("Date trop ancienne : un an au plus.");
   const recipe = await getRecipe(ctx, d.recipeId, dbx);
-  if (!recipe) throw new StaffMealError("Fiche technique introuvable.");
+  if (!recipe) throw new StaffMealError("Fiche technique introuvable.", { code: "introuvable" });
   const employeeIds = [...new Set(d.employeeIds)];
   if (employeeIds.length) {
     const E = schema.employees;
@@ -144,7 +145,7 @@ export async function recordStaffMeals(
       .select({ id: E.id })
       .from(E)
       .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, employeeIds)));
-    if (found.length !== employeeIds.length) throw new StaffMealError("Salarié introuvable.");
+    if (found.length !== employeeIds.length) throw new StaffMealError("Salarié introuvable.", { code: "introuvable" });
   }
   const unitCost = recipe.cost.costPerPortion;
   const totalCost = unitCost ? unitCost.mul(d.portions).round() : null;
@@ -208,13 +209,13 @@ export async function cancelStaffMeal(ctx: AccessContext, id: string, reason: st
   assertPermission(ctx, "stock.manage");
   const why = reason.trim();
   if (why.length < 3) throw new StaffMealError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new StaffMealError("Repas introuvable.");
+  if (!isUuid(id)) throw new StaffMealError("Repas introuvable.", { code: "introuvable" });
   const M = schema.staffMeals;
   const [row] = await dbx
     .select()
     .from(M)
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
-  if (!row) throw new StaffMealError("Repas introuvable.");
+  if (!row) throw new StaffMealError("Repas introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new StaffMealError("Repas déjà annulé.");
   await dbx.transaction(async (tx) => {

@@ -37,6 +37,11 @@ BUILD_NUMBER=12 node mobile/scripts/build-app.mjs planning --ios
 Sortie : `mobile/build/<code>/` (jamais commité). La CI (`.github/workflows/mobile.yml`) compile les cinq applications
 à chaque changement : APK de test Android téléchargeables dans l'onglet Actions, compilation iPhone pour le simulateur.
 
+Dépendances figées (v0.619, ARC-22) : les versions sont dans `mobile/dependances.json` et tout l'arbre installé est
+verrouillé dans `mobile/lock/<variante>/package-lock.json` (avec ou sans le module de notifications) ; `build-app.mjs`
+installe avec `npm ci`. Pour changer une version : modifier `mobile/dependances.json`, lancer
+`node mobile/scripts/verrouiller.mjs`, committer `mobile/lock/`.
+
 ## Comptes (vérifiés le 11/12/2026)
 
 - Google Play : compte organisation **KLENCIO** (choix du porteur) ; pas de test fermé de 14 jours (règle réservée aux

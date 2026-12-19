@@ -20,6 +20,7 @@ import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { logged } from "@/lib/fallback";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -36,14 +37,15 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const ctx = s?.ctx && !s.tablet ? s.ctx : null;
   const toSign =
     ctx && hasPermission(ctx, "self.view")
-      ? (await mySignatures(ctx).catch(() => [])).filter((x) => x.status === "en_attente" && x.expiresAt > new Date())
-          .length
+      ? (await mySignatures(ctx).catch(logged("mon-planning", []))).filter(
+          (x) => x.status === "en_attente" && x.expiresAt > new Date(),
+        ).length
       : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
-  const ownPassword = ctx && s ? await mustChangePassword(s.user.id).catch(() => false) : false;
+  const ownPassword = ctx && s ? await mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false;
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />

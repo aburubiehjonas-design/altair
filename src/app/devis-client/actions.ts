@@ -1,7 +1,7 @@
 "use server";
-import { ZodError } from "zod";
+import { refusalState } from "@/lib/actions/form-error";
 import { requestMeta } from "@/lib/auth/session";
-import { QuoteError, answerQuote, publicQuoteView } from "@/lib/services/finance/quotes";
+import { answerQuote, publicQuoteView } from "@/lib/services/finance/quotes";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
@@ -38,8 +38,8 @@ export async function answerAction(token: string, _p: AnswerState, f: FormData):
         : "Votre réponse est enregistrée. Merci de nous avoir consultés.",
     };
   } catch (e) {
-    if (e instanceof QuoteError) return { status: "error", message: e.message };
-    if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+    const refused = refusalState(e);
+    if (refused) return refused;
     console.error("[devis-client]", e);
     return { status: "error", message: "Erreur technique : réessayez dans un instant." };
   }

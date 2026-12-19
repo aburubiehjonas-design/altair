@@ -10,7 +10,8 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";

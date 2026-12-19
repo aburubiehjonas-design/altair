@@ -14,9 +14,10 @@ import {
 } from "@/lib/structure/company-directory";
 import { frenchVatFromSiren } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
 export { DirectoryError };
-export class SupplierLogoError extends Error {}
+export class SupplierLogoError extends DomainError {}
 
 export type SupplierSuggestion = DirectorySuggestion & { vatNumber: string | null };
 
@@ -48,12 +49,13 @@ export function sniffImage(bytes: Uint8Array): LogoType | null {
 }
 
 async function mustSupplier(ctx: AccessContext, supplierId: string, dbx: DB) {
-  if (!/^[0-9a-f-]{36}$/i.test(supplierId)) throw new SupplierLogoError("Fournisseur introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(supplierId))
+    throw new SupplierLogoError("Fournisseur introuvable.", { code: "introuvable" });
   const [s] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!s) throw new SupplierLogoError("Fournisseur introuvable.");
+  if (!s) throw new SupplierLogoError("Fournisseur introuvable.", { code: "introuvable" });
 }
 
 export async function saveSupplierLogo(

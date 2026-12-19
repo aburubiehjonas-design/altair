@@ -185,7 +185,8 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
   const hi = table.findIndex((r) =>
     r.some((c) => /^(nom|fournisseur|raison sociale|nom du fournisseur|societe)$/.test(normalizeLabel(c))),
   );
-  if (hi < 0) throw new PriceListError("Colonne « Nom » du fournisseur introuvable dans le fichier.");
+  if (hi < 0)
+    throw new PriceListError("Colonne « Nom » du fournisseur introuvable dans le fichier.", { code: "introuvable" });
   const h = headerIndex(table[hi]!);
   const cName = h("Nom du fournisseur", "Fournisseur", "Raison sociale", "Société", "Nom");
   const cMail = h(

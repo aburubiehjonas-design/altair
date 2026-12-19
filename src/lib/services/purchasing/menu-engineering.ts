@@ -24,9 +24,10 @@ import {
   listRecipes,
   recipeCostItemsAtUnchecked,
   recipeCostItemsUnchecked,
-} from "@/lib/services/purchasing/stock";
+} from "@/lib/services/purchasing/recipes";
+import { DomainError } from "@/lib/errors";
 
-export class MenuEngineeringError extends Error {}
+export class MenuEngineeringError extends DomainError {}
 
 export const MENU_MENTIONS = [
   "Marge sur coût matière aux prix d'achat du mois de chaque vente : estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).",
