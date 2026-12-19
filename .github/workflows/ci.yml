@@ -171,9 +171,9 @@ jobs:
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
   # En 3 morceaux parallèles (v0.610.2, ~10 min → ~6 min), chacun avec sa base neuve : 03→05,12 (fournisseur, plat E2E) et
   # 04→06,13 (salarié E2E, photo à la borne) restent ensemble (NEEDS dans tests/e2e/lib.mjs) ; le 3e morceau prend TOUT
-  # le reste, donc aussi un nouveau module. 01-acces ouvre chaque morceau. Accessibilité dans le 3e morceau.
+  # le reste, donc aussi un nouveau module. 01-acces ouvre chaque morceau. Accessibilité dans un 4e morceau à part (v0.610.4).
   e2e-parcours:
-    name: e2e (${{ matrix.part }}/3)
+    name: e2e (${{ matrix.part }}/4)
     needs: deja-teste
     if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
@@ -190,6 +190,10 @@ jobs:
             a11y: false
           - part: 3
             skip: 03-achats-stocks,05-inscription-appareils,12-studio-conformite,04-equipe-planning,06-haccp,13-service-rh-mobile
+            a11y: false
+          # Accessibilité seule (v0.610.4) : 1 min 30 retirée du morceau le plus long.
+          - part: 4
+            only: 01-acces
             a11y: true
     services:
       postgres:
@@ -283,7 +287,7 @@ jobs:
             ${{ runner.temp }}/server.log
           retention-days: 7
 
-  # Nom conservé : la mise en ligne (et les fils) attendent « e2e ». Vert si les 3 morceaux le sont, ou code déjà testé.
+  # Nom conservé : la mise en ligne (et les fils) attendent « e2e ». Vert si tous les morceaux le sont, ou code déjà testé.
   e2e:
     needs: [deja-teste, e2e-parcours]
     if: always()
@@ -333,7 +337,9 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # mode=min (v0.610.4) : seules les couches de l'image finale (dont apt, stable) vont au cache. mode=max exportait aussi
+          # node_modules et la construction, refaits à chaque commit : 1 min 45 d'export après l'envoi de l'image, pour rien.
+          cache-to: type=gha,mode=min
       - id: tools_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:

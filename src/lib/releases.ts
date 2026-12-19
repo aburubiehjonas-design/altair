@@ -36,6 +36,14 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.610.4",
+    date: "2026-12-19",
+    title: "Mises à jour encore plus rapides",
+    highlights: [
+      { text: "Les améliorations arrivent en ligne encore 2 à 3 minutes plus tôt, avec les mêmes contrôles." },
+    ],
+  },
+  {
     version: "0.610.2",
     date: "2026-12-19",
     title: "Mises à jour en ligne plus vite",
