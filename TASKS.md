@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit d'architecture du 19/12, lot 2 « règles et couplage » (v0.620) : paramètres de paie et mois clôturés (ARC-32), type DB (ARC-12), outils partagés (ARC-09), 0 cycle d'imports (ARC-08), insertUser (ARC-26), replis tracés (ARC-11), DomainError (ARC-10).
 - [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.624).
 - [x] Achats : brouillon fantôme sur l'accueil (v0.609, demande de Jonas du 19/12).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
