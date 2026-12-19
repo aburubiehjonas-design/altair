@@ -31,6 +31,18 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.629.1",
+    date: "2026-12-19",
+    title: "Ma fiche Google : une partie à la fois",
+    highlights: [
+      {
+        text: "Description, téléphone, site web et horaires ont chacun leur bouton : seule la partie que vous enregistrez est envoyée à Google.",
+        href: "/referencement",
+      },
+      { text: "Le formulaire ALTAIR (mots-clés, quartier) n'envoie plus rien à Google." },
+    ],
+  },
+  {
     version: "0.629.0",
     date: "2026-12-19",
     title: "Le briefing du jour sur l'accueil",

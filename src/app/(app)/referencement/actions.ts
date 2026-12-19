@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LINK_KEYS } from "@/lib/seo/rules";
-import { SeoError, markListing, saveSeoProfile } from "@/lib/services/marketing/seo";
+import { SeoError, markListing, saveSeoProfile, saveSeoProfileField } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -27,8 +27,69 @@ async function origin() {
   return publicOrigin(h);
 }
 
+const GOOGLE_SECTIONS = {
+  description: "la description",
+  phone: "le téléphone",
+  website: "le site internet",
+  hours: "les horaires",
+} as const;
+type GoogleSection = keyof typeof GOOGLE_SECTIONS;
+
+/**
+ * Fiche Google reliée (v0.623.3, demande de Jonas du 19/12) : chaque partie a son bouton « Enregistrer » et seule cette
+ * partie part chez Google (masque de mise à jour limité à ce champ). Les autres parties de la fiche ne sont jamais renvoyées.
+ */
+export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const section = str(f, "section") as GoogleSection;
+  if (!(section in GOOGLE_SECTIONS)) return { status: "error", message: "Partie de la fiche inconnue." };
+  const est = str(f, "establishmentId");
+  try {
+    const changes = section === "hours" ? { hours: readHoursForm((k) => str(f, k)) } : { [section]: str(f, section) };
+    if (section !== "hours") await saveSeoProfileField(s.ctx, est, section, str(f, section));
+    const r = await saveGoogleFiche(s.ctx, est, changes);
+    revalidatePath("/referencement");
+    revalidatePath("/reputation/fiche");
+    return {
+      status: "success",
+      message: r.sent.length
+        ? `Seulement ${GOOGLE_SECTIONS[section]} envoyé${section === "hours" ? "s" : ""} à Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
+        : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");
+  // Fiche Google reliée : description, téléphone, site et horaires ont leurs propres boutons (saveGoogleSectionAction) ;
+  // ce formulaire n'enregistre alors que le reste, dans ALTAIR seulement, et ne touche jamais Google.
+  if (str(f, "googleOwned") === "1") {
+    try {
+      await saveSeoProfile(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          description: "",
+          cuisines: str(f, "cuisines"),
+          priceRange: str(f, "priceRange"),
+          phone: "",
+          email: str(f, "email"),
+          website: "",
+          menuUrl: str(f, "menuUrl"),
+          keywords: str(f, "keywords"),
+          links: Object.fromEntries(LINK_KEYS.map((l) => [l.code, str(f, `link_${l.code}`)])),
+        },
+        undefined,
+        ["description", "phone", "website"],
+      );
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath("/referencement");
+    return { status: "success", message: "Enregistré dans ALTAIR. Rien n'a été envoyé à Google." };
+  }
   const google = str(f, "google") === "1";
   let hours;
   try {
