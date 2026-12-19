@@ -96,6 +96,8 @@ describe("Applications des stores (v0.333)", () => {
   it("photos des produits et des plats servies dans toutes les applications (v0.343)", () => {
     for (const a of STORE_APPS) {
       expect(storeAppRedirect(a, "/produits/photo/tomate"), a.code).toBeNull();
+      // Photothèque ALTAIR (bug porteur 19/12, v0.619) : redirigée, la photo devenait l'illustration de secours.
+      expect(storeAppRedirect(a, "/produits/phototheque/7d3c2a10-0000-4000-8000-000000000000"), a.code).toBeNull();
       expect(storeAppRedirect(a, "/media/7d3c2a10-0000-4000-8000-000000000000"), a.code).toBeNull();
     }
   });

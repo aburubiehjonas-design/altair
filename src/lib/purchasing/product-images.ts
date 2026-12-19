@@ -8,6 +8,8 @@
 
 /** Mots-clés (sans accents, minuscules ; `|` = ou ; mot entier, pluriel accepté) → illustration. Du plus précis au plus général. */
 const RULES: ReadonlyArray<readonly [string, string]> = [
+  // Couverts d'abord (bug porteur 19/12, v0.619) : « Cuillère à café » montrait une tasse de café.
+  ["cuillere|fourchette|couteau|couvert", "fork-and-knife-with-plate"],
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],

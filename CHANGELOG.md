@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.623.1] — 19/12/2026 — Photos des produits dans Commander sur téléphone
+
+### Corrigé (bug de Jonas du 19/12, capture iPhone de l'application COMMANDE)
+- **Photothèque ALTAIR refusée dans l'application et sur l'appareil appairé** : `/produits/phototheque/<id>` manquait aux pages communes des applications des stores (`src/lib/pwa/store-apps.json`, le proxy renvoyait l'image vers `/hors-application`) et aux pages de l'appareil Achats appairé (`TABLET_PATHS.achats`, réponse 401). `ProductThumb` passait alors à l'illustration de secours : Coca, coupes, couverts… s'affichaient en dessin. Tests : `store-apps`, `tablets`.
+- **Illustration de secours des couverts** : « Cuillère à café » tombait sur le mot « café » (tasse) ; cuillère, fourchette, couteau et couvert ont maintenant l'illustration couverts. Test : `product-images`.
+- Aucune migration.
+
 ## [0.623.0] — 19/12/2026 — Architecture, lot 6 : tâches planifiées dans un conteneur à part
 
 ### Ajouté (audit d'architecture du 19/12, lot 6, ARC-25)
