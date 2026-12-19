@@ -58,7 +58,9 @@ export const quickHireSchema = z.object({
 export async function quickHire(ctx: AccessContext, input: z.input<typeof quickHireSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const v = quickHireSchema.parse(input);
-  const pole = hcrPosition(v.position)?.pole ?? "Salle";
+  // Dirigeant non salarié (19/12) : équipe Direction, ni heures ni taux.
+  const boss = v.kind === "dirigeant";
+  const pole = boss ? "Direction" : (hcrPosition(v.position)?.pole ?? "Salle");
   const employee = await createEmployee(
     ctx,
     {
@@ -72,8 +74,8 @@ export async function quickHire(ctx: AccessContext, input: z.input<typeof quickH
         startDate: v.startDate,
         endDate: v.endDate,
         position: v.position,
-        weeklyHours: v.weeklyHours,
-        hourlyRateGross: v.hourlyRateGross,
+        weeklyHours: boss ? null : v.weeklyHours,
+        hourlyRateGross: boss ? null : v.hourlyRateGross,
       },
     },
     dbx,

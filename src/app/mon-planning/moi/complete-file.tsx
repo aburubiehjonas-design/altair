@@ -1,8 +1,9 @@
 import { ActionForm } from "@/components/ui/action-form";
-import { Input, Label, Select } from "@/components/ui/primitives";
-import { NATIONALITIES } from "@/lib/team/nationalities";
+import { Input, Label } from "@/components/ui/primitives";
+import { CountryField } from "@/components/ui/country-field";
+import { AddressField } from "@/app/(app)/equipe/address-field";
 import type { SelfFillField } from "@/lib/services/account/onboarding";
-import { completeMyFileAction } from "../espace-actions";
+import { completeMyFileAction, lookupMyAddressAction } from "../espace-actions";
 
 const LABEL: Record<SelfFillField, string> = {
   birthDate: "Date de naissance",
@@ -32,14 +33,19 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
             <div key={k} className={k === "postalCode" || k === "city" || k === "birthDate" ? "" : "col-span-2"}>
               <Label htmlFor={`cf-${k}`}>{LABEL[k]}</Label>
               {k === "nationality" ? (
-                <Select id={`cf-${k}`} name={k} defaultValue="">
-                  <option value="">Choisir</option>
-                  {NATIONALITIES.map(([c, n]) => (
-                    <option key={c} value={n}>
-                      {n} ({c})
-                    </option>
-                  ))}
-                </Select>
+                <CountryField id={`cf-${k}`} name={k} mode="nationality" defaultValue="" />
+              ) : k === "birthPlace" || k === "addressLine" ? (
+                <AddressField
+                  id={`cf-${k}`}
+                  name={k}
+                  kind={k === "birthPlace" ? "municipality" : "address"}
+                  defaultValue=""
+                  lookup={lookupMyAddressAction}
+                  placeholder={
+                    k === "birthPlace" ? "Tapez la commune, ALTAIR propose" : "Tapez l'adresse, ALTAIR propose"
+                  }
+                  fill={k === "addressLine" ? { postalCode: "cf-postalCode", city: "cf-city" } : {}}
+                />
               ) : (
                 <Input
                   id={`cf-${k}`}
@@ -47,15 +53,13 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
                   type={k === "birthDate" ? "date" : k === "emergencyPhone" ? "tel" : "text"}
                   inputMode={k === "socialSecurity" ? "numeric" : k === "postalCode" ? "numeric" : undefined}
                   autoComplete={
-                    k === "addressLine"
-                      ? "street-address"
-                      : k === "postalCode"
-                        ? "postal-code"
-                        : k === "city"
-                          ? "address-level2"
-                          : k === "birthDate"
-                            ? "bday"
-                            : "off"
+                    k === "postalCode"
+                      ? "postal-code"
+                      : k === "city"
+                        ? "address-level2"
+                        : k === "birthDate"
+                          ? "bday"
+                          : "off"
                   }
                 />
               )}

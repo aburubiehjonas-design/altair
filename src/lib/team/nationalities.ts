@@ -173,3 +173,25 @@ for (const [country, nat] of NATIONALITIES) {
 export function canonicalNationality(v: string | null | undefined): string | null {
   return v ? (BY_KEY.get(key(v)) ?? null) : null;
 }
+
+/** Suggestions de pays pendant la frappe (19/12) : début du nom d'abord, puis le reste ; France et Espagne en tête. */
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+const COUNTRIES = NATIONALITIES.filter(([c]) => c !== "Apatride");
+const FIRST = ["France", "Espagne"];
+const ORDERED = [
+  ...FIRST.flatMap((f) => COUNTRIES.filter(([c]) => c === f)),
+  ...COUNTRIES.filter(([c]) => !FIRST.includes(c)),
+];
+
+export function countrySuggestions(q: string, mode: "country" | "nationality", limit = 8) {
+  const list = mode === "nationality" ? [...ORDERED, ...NATIONALITIES.filter(([c]) => c === "Apatride")] : ORDERED;
+  const k = fold(q);
+  if (!k) return list.slice(0, limit);
+  const starts = list.filter(([c, n]) => fold(c).startsWith(k) || (mode === "nationality" && fold(n).startsWith(k)));
+  const inside = list.filter(
+    ([c, n]) =>
+      !starts.some(([x]) => x === c) && (fold(c).includes(k) || (mode === "nationality" && fold(n).includes(k))),
+  );
+  return [...starts, ...inside].slice(0, limit);
+}

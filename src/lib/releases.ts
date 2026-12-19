@@ -31,6 +31,31 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.623.2",
+    date: "2026-12-19",
+    title: "RH : dirigeant non salarié et pays proposés",
+    highlights: [
+      {
+        text: "Nouveau salarié : « Dirigeant non salarié » (gérant, président…) sans DPAE, sans paie ni heures de contrat, présent au planning.",
+        href: "/equipe/nouveau",
+      },
+      { text: "Pays de naissance et nationalité : tapez les premières lettres, ALTAIR propose le pays." },
+      { text: "Le salarié qui complète sa fiche a aussi les propositions de commune et d'adresse." },
+    ],
+  },
+  {
+    version: "0.623.1",
+    date: "2026-12-19",
+    title: "Commander : les vraies photos sur téléphone",
+    highlights: [
+      {
+        text: "Dans l'application COMMANDE et sur le téléphone ou la tablette Achats du restaurant, les produits affichent enfin leur vraie photo au lieu d'un dessin.",
+        href: "/achats/catalogue",
+      },
+    ],
+    fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+  },
+  {
     version: "0.623.0",
     date: "2026-12-19",
     title: "Coulisses : tâches de nuit prêtes à tourner à part",

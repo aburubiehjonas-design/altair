@@ -4,7 +4,15 @@ import Link from "next/link";
 import { quickHireAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { CONTRACT_KINDS, FIXED_TERM, HCR_POLES, HCR_POSITIONS, hcrPosition, type ContractKind } from "@/lib/team/hr";
+import {
+  CONTRACT_KINDS,
+  DIRIGEANT_ROLES,
+  FIXED_TERM,
+  HCR_POLES,
+  HCR_POSITIONS,
+  hcrPosition,
+  type ContractKind,
+} from "@/lib/team/hr";
 import { minimumHourlyOn } from "@/lib/team/minimum-wage";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -28,6 +36,9 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
   const [email, setEmail] = useState("");
   const fe = s.fieldErrors;
   const fixed = FIXED_TERM.includes(kind as ContractKind);
+  // Dirigeant non salarié (demande du 19/12) : un mandat au lieu d'un poste HCR, ni heures ni taux exigés.
+  const boss = kind === "dirigeant";
+  const [position, setPosition] = useState("");
   const err = (k: string) => (fe[k] ? <p className="mt-1 text-xs text-danger">{fe[k]}</p> : null);
   const pickPosition = (v: string) => {
     const pos = hcrPosition(v);
@@ -76,22 +87,31 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
           <Select
             id="qh-pos"
             name="position"
-            defaultValue=""
-            onChange={(e) => pickPosition(e.target.value)}
+            value={position}
+            onChange={(e) => {
+              setPosition(e.target.value);
+              if (!boss) pickPosition(e.target.value);
+            }}
             aria-invalid={!!fe.position}
           >
             <option value="" disabled>
-              Choisir le poste
+              {boss ? "Choisir le mandat" : "Choisir le poste"}
             </option>
-            {HCR_POLES.map((pole) => (
-              <optgroup key={pole} label={pole}>
-                {HCR_POSITIONS.filter((x) => x.pole === pole).map((x) => (
-                  <option key={x.label} value={x.label}>
-                    {x.label}
+            {boss
+              ? DIRIGEANT_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
                   </option>
+                ))
+              : HCR_POLES.map((pole) => (
+                  <optgroup key={pole} label={pole}>
+                    {HCR_POSITIONS.filter((x) => x.pole === pole).map((x) => (
+                      <option key={x.label} value={x.label}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </optgroup>
-            ))}
           </Select>
           {err("position")}
         </div>
@@ -99,8 +119,16 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
           <Label htmlFor="qh-kind" required>
             Contrat
           </Label>
-          <Select id="qh-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {CONTRACT_KINDS.filter((k) => k.code !== "dirigeant").map((k) => (
+          <Select
+            id="qh-kind"
+            name="kind"
+            value={kind}
+            onChange={(e) => {
+              if ((e.target.value === "dirigeant") !== boss) setPosition("");
+              setKind(e.target.value);
+            }}
+          >
+            {CONTRACT_KINDS.map((k) => (
               <option key={k.code} value={k.code}>
                 {k.label}
               </option>
@@ -131,34 +159,43 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
             {err("endDate")}
           </div>
         )}
-        <div>
-          <Label htmlFor="qh-hours" required>
-            Heures par semaine
-          </Label>
-          <Input
-            id="qh-hours"
-            name="weeklyHours"
-            inputMode="decimal"
-            defaultValue="35"
-            aria-invalid={!!fe.weeklyHours}
-          />
-          {err("weeklyHours")}
-        </div>
-        <div>
-          <Label htmlFor="qh-rate" required>
-            Taux horaire brut (€)
-          </Label>
-          <Input
-            id="qh-rate"
-            name="hourlyRateGross"
-            inputMode="decimal"
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
-            placeholder="Minimum proposé selon le poste"
-            aria-invalid={!!fe.hourlyRateGross}
-          />
-          {err("hourlyRateGross")}
-        </div>
+        {boss ? (
+          <p className="text-sm text-muted sm:col-span-2" data-quick-boss>
+            Dirigeant non salarié : ni DPAE, ni paie, ni heures de contrat. Il apparaît au planning dans l&apos;équipe
+            Direction.
+          </p>
+        ) : (
+          <>
+            <div>
+              <Label htmlFor="qh-hours" required>
+                Heures par semaine
+              </Label>
+              <Input
+                id="qh-hours"
+                name="weeklyHours"
+                inputMode="decimal"
+                defaultValue="35"
+                aria-invalid={!!fe.weeklyHours}
+              />
+              {err("weeklyHours")}
+            </div>
+            <div>
+              <Label htmlFor="qh-rate" required>
+                Taux horaire brut (€)
+              </Label>
+              <Input
+                id="qh-rate"
+                name="hourlyRateGross"
+                inputMode="decimal"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+                placeholder="Minimum proposé selon le poste"
+                aria-invalid={!!fe.hourlyRateGross}
+              />
+              {err("hourlyRateGross")}
+            </div>
+          </>
+        )}
         <div className="sm:col-span-2">
           <Label htmlFor="qh-email">E-mail du salarié</Label>
           <Input
