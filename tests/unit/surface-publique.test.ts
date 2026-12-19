@@ -18,6 +18,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/health/route.ts": "état du service, sans donnée",
   "api/pwa/[code]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/social/image/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",
+  "api/social/video/[token]/route.ts":
+    "vidéo lue par Meta (v0.637) : jeton aléatoire, servie seulement si prête et liée à une publication programmée ou publiée",
   "api/wallet/apple/[code]/route.ts":
     "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "api/wallet/google/[code]/route.ts":
