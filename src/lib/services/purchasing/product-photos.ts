@@ -1,4 +1,5 @@
 import { isPhotoWord, photoQuery } from "@/lib/purchasing/product-images";
+import { logged } from "@/lib/fallback";
 
 /**
  * Vraie photo d'un produit (v0.203, demande du porteur : « image des vrais produits pas logo ») : la photo principale de
@@ -145,7 +146,7 @@ export async function findProductPhoto(
   const pending = inflight.get(word);
   if (pending) return pending;
   const job = (async () => {
-    const saved = store ? await store.get(word).catch(() => null) : null;
+    const saved = store ? await store.get(word).catch(logged("product-photos", null)) : null;
     if (saved && fresh(saved, now)) {
       remember(word, saved);
       return saved.photo;

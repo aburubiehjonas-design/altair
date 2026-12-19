@@ -15,8 +15,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class SupplierDeletionError extends Error {}
+export class SupplierDeletionError extends DomainError {}
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const MAX = 200;

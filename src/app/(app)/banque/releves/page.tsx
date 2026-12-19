@@ -11,7 +11,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { paidAction } from "../actions";
 import { TreasuryChart } from "../chart";
 import { pluriel } from "@/lib/format/pluriel";

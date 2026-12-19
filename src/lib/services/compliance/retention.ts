@@ -27,6 +27,7 @@ import {
 } from "@/lib/privacy/retention";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -379,7 +380,7 @@ export async function releaseHold(ctx: AccessContext, holdId: string, dbx: DB = 
       .delete(H)
       .where(and(eq(H.id, holdId), eq(H.organizationId, ctx.organizationId)))
       .returning();
-    if (!h) throw new RetentionError("Fiche gardée introuvable.");
+    if (!h) throw new RetentionError("Fiche gardée introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -454,4 +455,4 @@ export async function upcomingRecords(
   return rows.rows.sort((a, b) => a.label.localeCompare(b.label, "fr"));
 }
 
-export class RetentionError extends Error {}
+export class RetentionError extends DomainError {}

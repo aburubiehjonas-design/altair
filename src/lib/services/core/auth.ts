@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
+import { logged } from "@/lib/fallback";
 
 /**
  * Seuils de protection de la connexion. Valeurs par défaut ci-dessous ; le serveur peut les remplacer par variables
@@ -52,7 +53,7 @@ export function isTooCommon(pw: string): boolean {
 }
 
 export const hashPassword = (pw: string) => hash(pw, ARGON);
-export const verifyPassword = (h: string, pw: string) => verify(h, pw).catch(() => false);
+export const verifyPassword = (h: string, pw: string) => verify(h, pw).catch(logged("auth", false));
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -529,19 +530,50 @@ export async function logout(token: string, dbx: DB = defaultDb): Promise<void> 
   await dbx.delete(schema.sessions).where(eq(schema.sessions.id, hashToken(token)));
 }
 
+/**
+ * Seule écriture d'un nouveau compte dans `users` (audit d'architecture ARC-26, v0.620) : inscription, installation, membre
+ * invité, salarié, gérant de groupe, compte technique d'une tablette passent tous par ici (un test d'architecture l'impose).
+ * E-mail en minuscules sans espaces, nom sans espaces autour. Sans mot de passe ni empreinte : mot de passe aléatoire
+ * inconnu de tous (la personne choisit le sien par le lien d'invitation ou de réinitialisation).
+ * Interne : l'appelant a vérifié le droit et écrit son propre journal d'audit.
+ */
+export async function insertUser(
+  dbx: DB,
+  input: {
+    email: string;
+    displayName: string;
+    password?: string;
+    passwordHash?: string;
+    disabled?: boolean;
+    createdByOrganizationId?: string | null;
+    emailVerificationPending?: boolean;
+  },
+) {
+  const passwordHash =
+    input.passwordHash ?? (await hashPassword(input.password ?? randomBytes(32).toString("base64url")));
+  const [u] = await dbx
+    .insert(schema.users)
+    .values({
+      email: input.email.trim().toLowerCase(),
+      displayName: input.displayName.trim(),
+      passwordHash,
+      ...(input.disabled ? { disabledAt: new Date() } : {}),
+      ...(input.createdByOrganizationId !== undefined
+        ? { createdByOrganizationId: input.createdByOrganizationId }
+        : {}),
+      ...(input.emailVerificationPending !== undefined
+        ? { emailVerificationPending: input.emailVerificationPending }
+        : {}),
+    })
+    .returning();
+  return u!;
+}
+
 export async function createUser(
   input: { email: string; displayName: string; password: string },
   dbx: DB = defaultDb,
 ): Promise<string> {
   const policy = validatePasswordPolicy(input.password);
   if (policy) throw new Error(policy);
-  const [u] = await dbx
-    .insert(schema.users)
-    .values({
-      email: input.email.trim().toLowerCase(),
-      displayName: input.displayName.trim(),
-      passwordHash: await hashPassword(input.password),
-    })
-    .returning({ id: schema.users.id });
-  return u!.id;
+  return (await insertUser(dbx, input)).id;
 }

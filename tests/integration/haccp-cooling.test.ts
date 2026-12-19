@@ -15,7 +15,7 @@ import {
 } from "@/lib/services/haccp/haccp-cooling";
 import { finishProductTemperature, traceStats } from "@/lib/services/haccp/haccp-trace";
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
-import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-inspector-share";
+import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

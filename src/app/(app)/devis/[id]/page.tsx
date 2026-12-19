@@ -12,7 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { depositAction, duplicateAction, sendQuoteAction, statusAction } from "../actions";
-import { STATUS_TONE, frDay } from "../ui";
+import { STATUS_TONE, frDay } from "@/lib/quotes/affichage";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
 

@@ -4,7 +4,7 @@ import { PHOTO_MODES, PHOTO_MODE_LABEL, getPhotoMode, getQrEnabled } from "@/lib
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { setPhotoModeAction, setQrAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réglages de la borne" };

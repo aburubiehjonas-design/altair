@@ -1,4 +1,5 @@
 import { coreChecks } from "@/lib/services/platform/supervision";
+import { logged } from "@/lib/fallback";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
  * extérieure. Ne divulgue aucune information interne : seulement « ok » ou « degraded ».
  */
 export async function GET() {
-  const checks = await coreChecks().catch(() => null);
+  const checks = await coreChecks().catch(logged("api/health", null));
   const ok = !!checks && !checks.some((c) => c.status === "panne");
   return Response.json(
     { status: ok ? "ok" : "degraded" },

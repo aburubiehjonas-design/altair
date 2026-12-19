@@ -56,8 +56,9 @@ import { presenceSheet, presenceSheetPdf } from "@/lib/services/team/presence-sh
 import { personnelRegister } from "@/lib/services/team/team";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class RhInspectionError extends Error {}
+export class RhInspectionError extends DomainError {}
 
 const fr = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "");
 const todayOf = (now: Date) => now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -672,7 +673,7 @@ export async function listRhShares(ctx: AccessContext, establishmentId: string, 
 export async function revokeRhShare(ctx: AccessContext, establishmentId: string, shareId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^[0-9a-f-]{36}$/i.test(shareId)) throw new RhInspectionError("Lien introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(shareId)) throw new RhInspectionError("Lien introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(S)
@@ -687,7 +688,7 @@ export async function revokeRhShare(ctx: AccessContext, establishmentId: string,
         ),
       )
       .returning({ id: S.id });
-    if (!row) throw new RhInspectionError("Lien introuvable ou déjà coupé.");
+    if (!row) throw new RhInspectionError("Lien introuvable ou déjà coupé.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -31,8 +31,9 @@ import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class VisibilityError extends Error {}
+export class VisibilityError extends DomainError {}
 
 const addDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

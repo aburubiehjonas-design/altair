@@ -13,9 +13,10 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 /** Erreur lisible pour un restaurant qui saisit ses numéros client (v0.336). */
-export class CustomerRefError extends Error {}
+export class CustomerRefError extends DomainError {}
 
 type Meta = { ip: string | null };
 const uuid = z.string().uuid();
@@ -26,12 +27,13 @@ async function assertAdmin(userId: string, dbx: DB) {
   if (!(await isPlatformAdmin(userId, dbx))) throw new PlatformAccessError();
 }
 async function loadOrg(organizationId: string, dbx: DB) {
-  if (!uuid.safeParse(organizationId).success) throw new PlatformActionError("Client introuvable.");
+  if (!uuid.safeParse(organizationId).success)
+    throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const [o] = await dbx
     .select({ id: schema.organizations.id })
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, organizationId), isNull(schema.organizations.deletedAt)));
-  if (!o) throw new PlatformActionError("Client introuvable.");
+  if (!o) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
 }
 
 /** Tableau fournisseurs × établissements d'un client, avec les numéros saisis et le nombre de cases à remplir. */
@@ -192,12 +194,13 @@ export async function setSupplierCustomerRefs(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.manage");
-  if (!uuid.safeParse(supplierId).success) throw new CustomerRefError("Fournisseur introuvable.");
+  if (!uuid.safeParse(supplierId).success)
+    throw new CustomerRefError("Fournisseur introuvable.", { code: "introuvable" });
   const [sup] = await dbx
     .select({ id: schema.suppliers.id })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!sup) throw new CustomerRefError("Fournisseur introuvable.");
+  if (!sup) throw new CustomerRefError("Fournisseur introuvable.", { code: "introuvable" });
   for (const r of refs) await requireEstablishment(ctx, r.establishmentId, dbx);
   return saveRefs(
     dbx,

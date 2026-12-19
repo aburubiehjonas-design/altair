@@ -28,8 +28,9 @@ import { isDepositPending } from "@/lib/commercial/payments";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { likePattern } from "@/lib/services/core/search";
+import { DomainError } from "@/lib/errors";
 
-export class LeadError extends Error {}
+export class LeadError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -106,12 +107,12 @@ export const leadSchema = z.object({
 export type LeadInput = z.input<typeof leadSchema>;
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new LeadError("Demande introuvable.");
+  if (!isUuid(id)) throw new LeadError("Demande introuvable.", { code: "introuvable" });
   const [l] = await dbx
     .select()
     .from(schema.leads)
     .where(and(eq(schema.leads.id, id), eq(schema.leads.organizationId, ctx.organizationId)));
-  if (!l) throw new LeadError("Demande introuvable.");
+  if (!l) throw new LeadError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, l.establishmentId, dbx);
   return l;
 }
@@ -122,7 +123,7 @@ async function checkCustomer(ctx: AccessContext, customerId: string | null, dbx:
     .select({ id: schema.customers.id })
     .from(schema.customers)
     .where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-  if (!c) throw new LeadError("Client introuvable.");
+  if (!c) throw new LeadError("Client introuvable.", { code: "introuvable" });
 }
 
 async function log(
@@ -314,12 +315,12 @@ export async function addActivity(
 export async function attachQuote(ctx: AccessContext, leadId: string, quoteId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "quotes.manage");
   const l = await load(ctx, leadId, dbx);
-  if (!isUuid(quoteId)) throw new LeadError("Devis introuvable.");
+  if (!isUuid(quoteId)) throw new LeadError("Devis introuvable.", { code: "introuvable" });
   const [q] = await dbx
     .select()
     .from(schema.quotes)
     .where(and(eq(schema.quotes.id, quoteId), eq(schema.quotes.organizationId, ctx.organizationId)));
-  if (!q) throw new LeadError("Devis introuvable.");
+  if (!q) throw new LeadError("Devis introuvable.", { code: "introuvable" });
   if (q.establishmentId !== l.establishmentId)
     throw new LeadError("Le devis et la demande ne sont pas du même établissement.");
   await dbx.transaction(async (tx) => {

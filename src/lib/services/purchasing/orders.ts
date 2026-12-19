@@ -42,8 +42,9 @@ import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasi
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { DomainError } from "@/lib/errors";
 
-export class OrderError extends Error {}
+export class OrderError extends DomainError {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
 export class ApprovalRequiredError extends OrderError {}
 const costCenterField = z.enum(COST_CENTERS, { message: "Poste inconnu : cuisine, bar, salle ou entretien." });
@@ -87,7 +88,7 @@ async function loadOrder(ctx: AccessContext, id: string, dbx: DB) {
 }
 async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: OrderStatus[]) {
   const o = await loadOrder(ctx, id, dbx);
-  if (!o) throw new OrderError("Bon de commande introuvable.");
+  if (!o) throw new OrderError("Bon de commande introuvable.", { code: "introuvable" });
   if (!allowed.includes(o.status as OrderStatus))
     throw new OrderError(`Action impossible : commande ${ORDER_STATUS_LABELS[o.status as OrderStatus].toLowerCase()}.`);
   return o;
@@ -104,7 +105,7 @@ async function lockOrder(tx: Tx, ctx: AccessContext, id: string, allowed: OrderS
     .from(schema.purchaseOrders)
     .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)))
     .for("update");
-  if (!row) throw new OrderError("Bon de commande introuvable.");
+  if (!row) throw new OrderError("Bon de commande introuvable.", { code: "introuvable" });
   if (!allowed.includes(row.status as OrderStatus)) {
     throw new OrderError(
       `La commande vient d'être modifiée (${ORDER_STATUS_LABELS[row.status as OrderStatus].toLowerCase()}) : rechargez la page.`,
@@ -153,7 +154,7 @@ export async function createOrder(
         isNull(schema.suppliers.archivedAt),
       ),
     );
-  if (!sup) throw new OrderError("Fournisseur introuvable.");
+  if (!sup) throw new OrderError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.purchaseOrders)
@@ -1269,7 +1270,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
   const kept = srcLines.filter((r) => !r.item.archivedAt);
   if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     const created = await createOrder(
       ctx,
       {
@@ -1421,7 +1422,7 @@ export async function emailOrderToSupplier(
 ): Promise<OrderEmailResult> {
   assertPermission(ctx, "purchases.manage");
   const data = await getOrder(ctx, id, dbx);
-  if (!data) throw new OrderError("Bon de commande introuvable.");
+  if (!data) throw new OrderError("Bon de commande introuvable.", { code: "introuvable" });
   if (!["sent", "confirmed"].includes(data.order.status) || !data.order.number)
     throw new OrderError("Validez la commande avant de l'envoyer au fournisseur.");
   // Boîte « commandes » du fournisseur (une à cinq adresses), à défaut l'e-mail de sa fiche (v0.216).

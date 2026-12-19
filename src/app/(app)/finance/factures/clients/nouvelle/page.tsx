@@ -8,6 +8,7 @@ import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../../scope-data";
 import { newSaleAction } from "../actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Nouvelle facture client" };
 
@@ -35,7 +36,7 @@ export default async function NewSalePage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
-  const customers = est ? await pennylaneCustomers(s.ctx, est).catch(() => null) : null;
+  const customers = est ? await pennylaneCustomers(s.ctx, est).catch(logged("clients/nouvelle", null)) : null;
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const today = todayParis();
   return (

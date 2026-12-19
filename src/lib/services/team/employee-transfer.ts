@@ -62,12 +62,12 @@ async function groupSiblings(dbx: DB, establishmentId: string) {
 }
 
 async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new TeamError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -193,7 +193,7 @@ async function transferEmployeeUnscoped(
   const tctx = (await loadAccessContext(ctx.userId!, target.organizationId, dbx))!;
   const sensitive = hasPermission(ctx, "team.sensitive") && hasPermission(tctx, "team.sensitive");
   return dbx.transaction(async (tx) => {
-    const t = tx as unknown as DB;
+    const t = tx;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + target.organizationId}))`);
     const [m] = await tx
       .select({ n: max(schema.employees.registryNumber) })

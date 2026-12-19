@@ -7,7 +7,8 @@ import { LOGBOOK_CATEGORIES, logbookCategoryLabel } from "@/lib/ops/service";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker, fmtDateTime } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { LogbookDoneForm, LogbookForm } from "../forms";
 
 export const metadata: Metadata = { title: "Cahier de liaison" };

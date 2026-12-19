@@ -31,8 +31,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { listAccounts, listPlanItems, listRules } from "@/lib/services/finance/bank";
+import { DomainError } from "@/lib/errors";
 
-export class CashError extends Error {}
+export class CashError extends DomainError {}
 export const CASH_HORIZONS = [30, 60, 90] as const;
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 

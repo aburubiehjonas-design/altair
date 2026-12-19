@@ -10,6 +10,7 @@ import {
   syncMailAccount,
 } from "@/lib/services/core/mailbox";
 import { redirectTo } from "@/lib/http/redirect";
+import { logged } from "@/lib/fallback";
 
 const FLOW_COOKIE = "altair_google_oauth";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
         gmailFlow,
       );
       // Première lecture lancée tout de suite (sans attendre) ; le planificateur reprend ensuite toutes les 30 minutes.
-      void syncMailAccount(r.id).catch(() => null);
+      void syncMailAccount(r.id).catch(logged("google/retour", null));
       target = `/boite-mail/boites?relie=${encodeURIComponent(`Boîte ${r.email} reliée : lecture des 30 derniers jours en cours.`)}`;
     } catch (e) {
       const msg =

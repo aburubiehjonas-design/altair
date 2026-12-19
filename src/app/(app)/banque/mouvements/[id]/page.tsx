@@ -9,6 +9,7 @@ import { operationDetail } from "@/lib/services/finance/bank-operations";
 import { pennylaneAllCategories } from "@/lib/services/finance/pennylane-lists";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { categoryAction, matchAction, unmatchAction } from "./actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Opération" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -44,7 +45,7 @@ export default async function OperationPage({
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const want = d.out ? "out" : "in";
   const cats = write
-    ? (await pennylaneAllCategories(s.ctx, t.establishmentId).catch(() => null))?.filter(
+    ? (await pennylaneAllCategories(s.ctx, t.establishmentId).catch(logged("mouvements/[id]", null)))?.filter(
         (c) => c.direction === null || c.direction === want,
       )
     : null;

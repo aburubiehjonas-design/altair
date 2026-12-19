@@ -27,7 +27,7 @@ const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 
 export async function advanceAttestationPdf(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new PayrollDeductionError("Acompte introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
   const T = schema.payrollDeductions,
     E = schema.employees;
   const [r] = await dbx
@@ -36,7 +36,7 @@ export async function advanceAttestationPdf(ctx: AccessContext, id: string, dbx:
     .innerJoin(E, eq(E.id, T.employeeId))
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!r || r.d.kind !== "acompte" || r.d.status !== "accepte" || !r.d.paidOn)
-    throw new PayrollDeductionError("Acompte introuvable ou pas encore versé.");
+    throw new PayrollDeductionError("Acompte introuvable ou pas encore versé.", { code: "introuvable" });
   const { employer } = await loadEmployer(ctx, r.d.establishmentId, dbx);
   const name = `${r.e.firstName} ${r.e.lastName || r.e.birthName}`.trim();
   const month = `${MONTHS[Number(r.d.monthFrom.slice(5)) - 1]} ${r.d.monthFrom.slice(0, 4)}`;

@@ -8,7 +8,7 @@ import { receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
-import { fmtDateTime } from "../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôles à réception" };

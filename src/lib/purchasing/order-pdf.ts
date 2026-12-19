@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
+import { logged } from "@/lib/fallback";
 
 export interface OrderPdfLine {
   name: string;
@@ -80,7 +81,7 @@ let logoBytes: Promise<Uint8Array | null> | null = null;
 function altairLogo(): Promise<Uint8Array | null> {
   logoBytes ??= readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", "brand", "icon-192.png"))
     .then((b) => new Uint8Array(b))
-    .catch(() => null);
+    .catch(logged("order-pdf", null));
   return logoBytes;
 }
 
@@ -93,7 +94,7 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const png = await altairLogo();
-  const logo: PDFImage | null = png ? await doc.embedPng(png).catch(() => null) : null;
+  const logo: PDFImage | null = png ? await doc.embedPng(png).catch(logged("order-pdf", null)) : null;
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
     [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")]

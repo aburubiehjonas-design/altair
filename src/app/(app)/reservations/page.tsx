@@ -8,7 +8,7 @@ import { addDays, mondayOf, sourceLabel, statusLabel, statusTone } from "@/lib/r
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { QuickStatus } from "./quick-status";
 import { pluriel } from "@/lib/format/pluriel";
 

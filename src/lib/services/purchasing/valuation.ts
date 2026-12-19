@@ -7,8 +7,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
+import { DomainError } from "@/lib/errors";
 
-export class ValuationError extends Error {}
+export class ValuationError extends DomainError {}
 
 export async function getValuationMethod(ctx: AccessContext, dbx: DB = defaultDb): Promise<ValuationMethod> {
   const [o] = await dbx

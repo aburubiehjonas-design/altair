@@ -1,4 +1,6 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
+import type { ExtractTablesWithRelations } from "drizzle-orm";
+import type { PgDatabase } from "drizzle-orm/pg-core";
 import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
@@ -92,5 +94,9 @@ function lazy<T extends object>(resolve: () => T): T {
 
 export const pool = lazy(getPool);
 export const db = lazy(getDb);
-export type DB = Db;
+/**
+ * Base OU transaction (audit d'architecture ARC-12, v0.620) : les services reçoivent `dbx: DB` et peuvent être appelés
+ * dans la transaction d'un autre service sans conversion de type. Une transaction Drizzle est une PgDatabase.
+ */
+export type DB = PgDatabase<NodePgQueryResultHKT, typeof schema, ExtractTablesWithRelations<typeof schema>>;
 export { schema };

@@ -12,8 +12,9 @@ import { checkConform, weightVerdict } from "@/lib/quality/dish";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
+import { DomainError } from "@/lib/errors";
 
-export class QualityError extends Error {}
+export class QualityError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optInt = (min: number, max: number, msg: string) =>
   z
@@ -53,7 +54,7 @@ async function loadRecipe(ctx: AccessContext, recipeId: string, dbx: DB) {
     })
     .from(r)
     .where(and(eq(r.id, recipeId), eq(r.organizationId, ctx.organizationId), isNull(r.archivedAt)));
-  if (!row) throw new QualityError("Plat introuvable.");
+  if (!row) throw new QualityError("Plat introuvable.", { code: "introuvable" });
   return row;
 }
 
@@ -263,13 +264,13 @@ export async function setDishTarget(ctx: AccessContext, input: z.input<typeof di
 
 export async function readDishPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(id)) throw new QualityError("Photo introuvable.");
+  if (!isUuid(id)) throw new QualityError("Photo introuvable.", { code: "introuvable" });
   const q = schema.dishQualityChecks;
   const [r] = await dbx
     .select({ establishmentId: q.establishmentId, photo: q.photo, mime: q.photoMime })
     .from(q)
     .where(and(eq(q.id, id), eq(q.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new QualityError("Photo introuvable.");
+  if (!r || !r.photo || !r.mime) throw new QualityError("Photo introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return { data: r.photo, mime: r.mime };
 }

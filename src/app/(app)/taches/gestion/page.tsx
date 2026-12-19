@@ -7,7 +7,7 @@ import { establishmentTeams } from "@/lib/services/reservations/service-day";
 import { TASK_CATEGORIES, TASK_FREQUENCIES, WEEKDAYS, describeTaskRule, taskCategoryLabel } from "@/lib/ops/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ArchiveTaskButton } from "./archive-button";
 import { TaskForm, type TaskInitial } from "./task-form";
 import { pluriel } from "@/lib/format/pluriel";

@@ -17,6 +17,35 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.620.0",
+    date: "2026-12-19",
+    title: "Coulisses : règles plus sûres",
+    highlights: [
+      {
+        text: "Les paramètres de paie ne peuvent plus changer un mois déjà clôturé en finance : choisissez une date d'effet après ce mois.",
+      },
+      {
+        text: "Quand une donnée de secours remplace une information indisponible, l'incident est noté pour être corrigé.",
+      },
+      { text: "Rangement du code pour éviter les régressions lors des prochaines mises à jour." },
+    ],
+  },
+  {
+    version: "0.619.0",
+    date: "2026-12-19",
+    title: "Coulisses : garde-fous de mise en ligne",
+    highlights: [
+      {
+        text: "Chaque version mise en ligne est maintenant repérée précisément, pour revenir en arrière plus vite si besoin.",
+      },
+      {
+        text: "Un contrôle automatique vérifie à chaque mise à jour que chaque restaurant ne voit que ses propres données.",
+      },
+      { text: "Les téléchargements et exports ont maintenant la même double protection par restaurant que les pages." },
+      { text: "Les applications des stores sont construites à l'identique à chaque fois." },
+    ],
+  },
+  {
     version: "0.618.2",
     date: "2026-12-19",
     title: "Tablette HACCP : chacun signe ses relevés",

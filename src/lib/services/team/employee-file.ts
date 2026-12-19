@@ -17,8 +17,9 @@ import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-docu
 import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { DomainError } from "@/lib/errors";
 
-export class EmployeeFileError extends Error {}
+export class EmployeeFileError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -26,12 +27,12 @@ const hhmm = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 async function loadEmployee(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new EmployeeFileError("Salarié introuvable.");
+  if (!isUuid(id)) throw new EmployeeFileError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, id), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new EmployeeFileError("Salarié introuvable.");
+  if (!e) throw new EmployeeFileError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -453,13 +454,13 @@ export async function rectifyContract(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new EmployeeFileError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new EmployeeFileError("Contrat introuvable.", { code: "introuvable" });
   const C = schema.employeeContracts;
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
-  if (!c) throw new EmployeeFileError("Contrat introuvable.");
+  if (!c) throw new EmployeeFileError("Contrat introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, c.employeeId, dbx);
   const d = rectifySchema.parse(input);
   if (d.timeMeasure === "jours" && d.category !== "cadre")
@@ -610,7 +611,7 @@ export async function addCoverage(
             ),
           )
       : [];
-    if (!c) throw new EmployeeFileError("Contrat introuvable.");
+    if (!c) throw new EmployeeFileError("Contrat introuvable.", { code: "introuvable" });
   }
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -645,13 +646,13 @@ export async function addCoverage(
 
 export async function deleteCoverage(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const H = schema.employeeHealthCoverages;
   const [row] = await dbx
     .select()
     .from(H)
     .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)));
-  if (!row) throw new EmployeeFileError("Ligne introuvable.");
+  if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(H).where(eq(H.id, id));
@@ -749,13 +750,13 @@ export async function addTransport(
 
 export async function deleteTransport(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const T = schema.employeeTransportAllowances;
   const [row] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!row) throw new EmployeeFileError("Ligne introuvable.");
+  if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(T).where(eq(T.id, id));

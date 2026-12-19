@@ -17,11 +17,12 @@ import { assertPermission, hasPermission, type AccessContext, type Permission } 
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { countRecent, hashPassword, recordFailure } from "@/lib/services/core/auth";
+import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
+import { DomainError } from "@/lib/errors";
 
-export class TabletError extends Error {}
+export class TabletError extends DomainError {}
 
 export const TABLET_MODES = ["pointeuse", "haccp", "achats"] as const;
 export type TabletMode = (typeof TABLET_MODES)[number];
@@ -126,12 +127,12 @@ const createSchema = z.object({
 });
 
 async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new TabletError("Tablette introuvable.");
+  if (!isUuid(id)) throw new TabletError("Tablette introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select()
     .from(schema.tabletDevices)
     .where(and(eq(schema.tabletDevices.id, id), eq(schema.tabletDevices.organizationId, ctx.organizationId)));
-  if (!d) throw new TabletError("Tablette introuvable.");
+  if (!d) throw new TabletError("Tablette introuvable.", { code: "introuvable" });
   assertPermission(ctx, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return d;
@@ -497,16 +498,12 @@ async function haccpPersonUser(
         await dbx.update(schema.users).set({ displayName: label }).where(eq(schema.users.id, u.id));
       return { userId: u.id, label, name };
     }
-    const [created] = await dbx
-      .insert(schema.users)
-      .values({
-        email,
-        displayName: label,
-        passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-        disabledAt: new Date(),
-        createdByOrganizationId: d.organizationId,
-      })
-      .returning({ id: schema.users.id });
+    const created = await insertUser(dbx, {
+      email,
+      displayName: label,
+      disabled: true,
+      createdByOrganizationId: d.organizationId,
+    });
     await writeAudit(dbx, {
       organizationId: d.organizationId,
       userId: null,

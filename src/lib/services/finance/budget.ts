@@ -24,8 +24,9 @@ import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
 import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class BudgetError extends Error {}
+export class BudgetError extends DomainError {}
 
 const amount = (label: string) =>
   z

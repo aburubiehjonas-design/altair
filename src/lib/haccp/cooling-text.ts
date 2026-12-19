@@ -1,5 +1,5 @@
 /** Textes du registre de refroidissement rapide (historique, export Excel, dossier PDF, vue contrôleur). */
-import { fmtTime } from "./format";
+import { fmtTime } from "@/lib/format/date-heure";
 import { coolingMethodLabel, formatMinutes, sortCurve, type CurvePoint } from "./cooling";
 
 type CoolingFields = {

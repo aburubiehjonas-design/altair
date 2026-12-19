@@ -14,8 +14,9 @@ import { MAX_FILE_BYTES, frSize, isFileKind, titleFromFileName, type FileKind } 
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class MarketingFileError extends Error {}
+export class MarketingFileError extends DomainError {}
 
 const F = schema.marketingFiles;
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -147,12 +148,12 @@ export async function addMarketingFile(
 }
 
 async function loadFile(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MarketingFileError("Fichier introuvable.");
+  if (!isUuid(id)) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ id: F.id, establishmentId: F.establishmentId, kind: F.kind, title: F.title, fileDate: F.fileDate })
     .from(F)
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), isNull(F.archivedAt)));
-  if (!r) throw new MarketingFileError("Fichier introuvable.");
+  if (!r) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -230,7 +231,7 @@ export async function readMarketingFile(
     .select({ data: F.data, mime: F.mime, fileName: F.fileName })
     .from(F)
     .where(and(eq(F.id, cur.id), eq(F.organizationId, ctx.organizationId)));
-  if (!r) throw new MarketingFileError("Fichier introuvable.");
+  if (!r) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
   return { data: r.data, mime: r.mime, fileName: r.fileName, title: cur.title };
 }
 

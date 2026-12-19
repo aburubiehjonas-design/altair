@@ -33,8 +33,9 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { listEstablishments } from "@/lib/services/account/structure";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
 import { todayParis } from "@/lib/web/scope";
+import { DomainError } from "@/lib/errors";
 
-export class PrivacyError extends Error {}
+export class PrivacyError extends DomainError {}
 /** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
 export class PrivacyExportTooLargeError extends PrivacyError {}
 
@@ -132,14 +133,14 @@ export async function listPrivacyRequests(
 }
 
 async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new PrivacyError("Demande introuvable.");
+  if (!isUuid(id)) throw new PrivacyError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!r) throw new PrivacyError("Demande introuvable.");
+  if (!r) throw new PrivacyError("Demande introuvable.", { code: "introuvable" });
   if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
-  else if (ctx.establishmentIds !== null) throw new PrivacyError("Demande introuvable.");
+  else if (ctx.establishmentIds !== null) throw new PrivacyError("Demande introuvable.", { code: "introuvable" });
   return r;
 }
 
@@ -166,7 +167,7 @@ export async function createPrivacyRequest(
       })
       .from(schema.employees)
       .where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-    if (!e) throw new PrivacyError("Salarié introuvable.");
+    if (!e) throw new PrivacyError("Salarié introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, e.est, dbx);
     // Toujours l'établissement du salarié (le choix du formulaire est ignoré) : même périmètre que sa fiche et que son export.
     employeeId = e.id;
@@ -177,7 +178,7 @@ export async function createPrivacyRequest(
       .select({ id: schema.customers.id, firstName: schema.customers.firstName, lastName: schema.customers.lastName })
       .from(schema.customers)
       .where(and(eq(schema.customers.id, v.customerId), eq(schema.customers.organizationId, ctx.organizationId)));
-    if (!c) throw new PrivacyError("Client introuvable.");
+    if (!c) throw new PrivacyError("Client introuvable.", { code: "introuvable" });
     customerId = c.id;
     label ??= [c.firstName, c.lastName].filter(Boolean).join(" ");
   }
@@ -470,14 +471,14 @@ export async function exportEmployeeData(
 ): Promise<PersonalExport> {
   assertPermission(ctx, "privacy.manage");
   assertPermission(ctx, "team.sensitive");
-  if (!isUuid(employeeId)) throw new PrivacyError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new PrivacyError("Salarié introuvable.", { code: "introuvable" });
   const org = ctx.organizationId;
   const E = schema.employees;
   const [e] = await dbx
     .select()
     .from(E)
     .where(and(eq(E.id, employeeId), eq(E.organizationId, org)));
-  if (!e) throw new PrivacyError("Salarié introuvable.");
+  if (!e) throw new PrivacyError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   const requestId = await checkRequest(ctx, opts.requestId, { employeeId: e.id }, dbx);
   const mine = <T extends { organizationId: unknown; employeeId: unknown }>(t: T) =>
@@ -1184,13 +1185,13 @@ export async function exportCustomerData(
   assertPermission(ctx, "privacy.manage");
   assertPermission(ctx, "customers.manage");
   if (ctx.establishmentIds !== null) throw new PermissionDeniedError("establishment");
-  if (!isUuid(customerId)) throw new PrivacyError("Client introuvable.");
+  if (!isUuid(customerId)) throw new PrivacyError("Client introuvable.", { code: "introuvable" });
   const org = ctx.organizationId;
   const [c] = await dbx
     .select()
     .from(schema.customers)
     .where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, org)));
-  if (!c) throw new PrivacyError("Client introuvable.");
+  if (!c) throw new PrivacyError("Client introuvable.", { code: "introuvable" });
   const requestId = await checkRequest(ctx, opts.requestId, { customerId: c.id }, dbx);
   const entries: ZipEntry[] = [json("fiche.json", c)];
   const estName = new Map(
@@ -1479,7 +1480,7 @@ export async function privacyTemplate(
 ): Promise<{ slug: TemplateSlug; label: string; text: string }> {
   assertPermission(ctx, "privacy.view");
   const t = TEMPLATES.find((x) => x.slug === slugName);
-  if (!t) throw new PrivacyError("Modèle introuvable.");
+  if (!t) throw new PrivacyError("Modèle introuvable.", { code: "introuvable" });
   return { slug: t.slug, label: t.label, text: t.build(await facts(ctx, dbx)) };
 }
 

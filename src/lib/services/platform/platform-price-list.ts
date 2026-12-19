@@ -40,12 +40,13 @@ const unitPriceOf = (o: Pick<POffer, "priceHt" | "contentQuantity">) =>
   new D(o.priceHt).div(o.contentQuantity).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
 
 async function loadSupplier(dbx: DB | Tx, id: string) {
-  if (!z.string().uuid().safeParse(id).success) throw new PlatformActionError("Fournisseur introuvable dans la base.");
+  if (!z.string().uuid().safeParse(id).success)
+    throw new PlatformActionError("Fournisseur introuvable dans la base.", { code: "introuvable" });
   const [s] = await dbx
     .select()
     .from(schema.platformCatalogSuppliers)
     .where(and(eq(schema.platformCatalogSuppliers.id, id), isNull(schema.platformCatalogSuppliers.archivedAt)));
-  if (!s) throw new PlatformActionError("Fournisseur introuvable dans la base.");
+  if (!s) throw new PlatformActionError("Fournisseur introuvable dans la base.", { code: "introuvable" });
   return s;
 }
 
@@ -205,7 +206,8 @@ export async function applyCatalogPriceListUnscoped(
   return dbx.transaction(async (tx) => {
     const supplier = await loadSupplier(tx, supplierId);
     const accounts = await validAccounts(tx, data.organizationIds);
-    if (data.organizationIds.length && !accounts.length) throw new PlatformActionError("Établissement introuvable.");
+    if (data.organizationIds.length && !accounts.length)
+      throw new PlatformActionError("Établissement introuvable.", { code: "introuvable" });
     // Les établissements cochés utilisent ce fournisseur (coché pour un compte limité, plus masqué).
     for (const org of accounts) await linkSupplierToAccount(tx, supplier, org, userId);
     // 1. Produits inconnus : créés une seule fois (même nom + unité déjà dans la base = repris).
@@ -248,7 +250,8 @@ export async function applyCatalogPriceListUnscoped(
           )
       ).map((i) => [i.id, i]),
     );
-    if (items.size !== lines.length) throw new PlatformActionError("Produit introuvable dans la base.");
+    if (items.size !== lines.length)
+      throw new PlatformActionError("Produit introuvable dans la base.", { code: "introuvable" });
     // 2. Prix : même référence = mise à jour ; référence changée et un seul prix de ce fournisseur pour ce produit = repris.
     const offers = await tx
       .select()

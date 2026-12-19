@@ -324,12 +324,13 @@ async function propagateDelete(tx: Tx, item: CatalogRow, userId: string): Promis
 }
 
 async function loadItem(tx: Tx | DB, id: string) {
-  if (!z.string().uuid().safeParse(id).success) throw new PlatformActionError("Produit introuvable.");
+  if (!z.string().uuid().safeParse(id).success)
+    throw new PlatformActionError("Produit introuvable.", { code: "introuvable" });
   const [row] = await tx
     .select()
     .from(T())
     .where(and(eq(T().id, id), isNull(T().archivedAt)));
-  if (!row) throw new PlatformActionError("Produit introuvable ou supprimé.");
+  if (!row) throw new PlatformActionError("Produit introuvable ou supprimé.", { code: "introuvable" });
   return row;
 }
 

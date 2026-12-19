@@ -5,7 +5,7 @@ import { listNotifications, markNotificationsRead } from "@/lib/services/core/fe
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { clearNotificationsAction } from "./actions";
-import { frDateTime } from "../idees/ui";
+import { frDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Notifications" };
 

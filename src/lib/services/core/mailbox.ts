@@ -51,13 +51,15 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const A = schema.mailAccounts,
   M = schema.mailMessages,
   Dc = schema.mailDocuments;
 
-export class MailboxError extends Error {}
+export class MailboxError extends DomainError {}
 
 export const GMAIL_FLOW_COOKIE = "altair_gmail_oauth";
 export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE] as const;
@@ -91,12 +93,12 @@ async function visibleAccounts(ctx: AccessContext, dbx: DB | Tx) {
 }
 
 async function loadAccount(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new MailboxError("Boîte introuvable.");
+  if (!isUuid(id)) throw new MailboxError("Boîte introuvable.", { code: "introuvable" });
   const [a] = await dbx
     .select()
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
-  if (!a || !canSee(ctx, a)) throw new MailboxError("Boîte introuvable.");
+  if (!a || !canSee(ctx, a)) throw new MailboxError("Boîte introuvable.", { code: "introuvable" });
   return a;
 }
 
@@ -210,7 +212,7 @@ export async function finishGmailConnect(
       client_secret: cfg.clientSecret,
       code_verifier: flow.v,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("mailbox", null));
   const tok = tokenRes?.ok ? ((await tokenRes.json()) as Record<string, unknown>) : null;
   const accessToken = typeof tok?.access_token === "string" ? tok.access_token : null;
   if (!accessToken)
@@ -314,7 +316,7 @@ export async function mailAccessToken(
       client_id: cfg.clientId,
       client_secret: cfg.clientSecret,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("mailbox", null));
   if (!res) throw new GmailError("Google injoignable depuis le serveur ALTAIR (réseau).", "retryable");
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
@@ -508,7 +510,7 @@ export async function syncMailAccount(
     now = opts.now ?? new Date(),
     gmail = opts.gmail ?? defaultGmailFetcher;
   const [a] = await dbx.select().from(A).where(eq(A.id, accountId));
-  if (!a || a.status === "disabled") throw new MailboxError("Boîte introuvable.");
+  if (!a || a.status === "disabled") throw new MailboxError("Boîte introuvable.", { code: "introuvable" });
   const res: SyncResult = { messages: 0, documents: 0, invoices: 0 };
   try {
     const token = await mailAccessToken(a, dbx, opts.http ?? defaultHttp, now, opts.env);
@@ -816,7 +818,7 @@ export async function disconnectMailAccount(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token }).toString(),
-    }).catch(() => null);
+    }).catch(logged("mailbox", null));
   return dbx.transaction(async (tx) => {
     const [{ n: messages } = { n: 0 }] = await tx.select({ n: count() }).from(M).where(eq(M.accountId, a.id));
     await tx.delete(A).where(and(eq(A.id, a.id), eq(A.organizationId, ctx.organizationId)));
@@ -882,14 +884,14 @@ export async function listInbox(
 /** Un e-mail (marqué lu dans ALTAIR) et ses pièces gardées. */
 export async function getMailMessage(ctx: AccessContext, id: string, dbx: DB = defaultDb, now: Date = new Date()) {
   assertPermission(ctx, "mail.view");
-  if (!isUuid(id)) throw new MailboxError("E-mail introuvable.");
+  if (!isUuid(id)) throw new MailboxError("E-mail introuvable.", { code: "introuvable" });
   const [m] = await dbx
     .select()
     .from(M)
     .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
-  if (!m) throw new MailboxError("E-mail introuvable.");
+  if (!m) throw new MailboxError("E-mail introuvable.", { code: "introuvable" });
   const a = await loadAccount(ctx, m.accountId, dbx).catch(() => {
-    throw new MailboxError("E-mail introuvable.");
+    throw new MailboxError("E-mail introuvable.", { code: "introuvable" });
   });
   if (!m.readAt) await dbx.update(M).set({ readAt: now }).where(eq(M.id, m.id));
   const docs = await dbx
@@ -967,18 +969,18 @@ export async function listMailDocuments(
 }
 
 async function loadDoc(ctx: AccessContext, id: string, dbx: DB | Tx) {
-  if (!isUuid(id)) throw new MailboxError("Pièce introuvable.");
+  if (!isUuid(id)) throw new MailboxError("Pièce introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select({ doc: Dc, accountId: M.accountId, fromName: M.fromName, fromEmail: M.fromEmail })
     .from(Dc)
     .innerJoin(M, eq(M.id, Dc.messageId))
     .where(and(eq(Dc.id, id), eq(Dc.organizationId, ctx.organizationId)));
-  if (!d) throw new MailboxError("Pièce introuvable.");
+  if (!d) throw new MailboxError("Pièce introuvable.", { code: "introuvable" });
   await loadAccount(ctx, d.accountId, dbx).catch(() => {
-    throw new MailboxError("Pièce introuvable.");
+    throw new MailboxError("Pièce introuvable.", { code: "introuvable" });
   });
   if (d.doc.establishmentId && ctx.establishmentIds !== null && !ctx.establishmentIds.includes(d.doc.establishmentId))
-    throw new MailboxError("Pièce introuvable.");
+    throw new MailboxError("Pièce introuvable.", { code: "introuvable" });
   return d.doc;
 }
 

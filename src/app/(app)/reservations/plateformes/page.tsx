@@ -7,7 +7,7 @@ import { partnerLabel } from "@/lib/reservations/partners";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { partnerConnectionAction } from "../actions";
 import { PartnerFileForm } from "./file-form";
 import { pluriel } from "@/lib/format/pluriel";

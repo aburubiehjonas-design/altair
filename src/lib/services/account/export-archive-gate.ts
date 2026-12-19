@@ -4,6 +4,7 @@
  */
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { DomainError } from "@/lib/errors";
 
 /** Délai pendant lequel une archive téléchargée vaut pour une suppression ou une fermeture. */
 export const EXPORT_VALID_DAYS = 7;
@@ -35,7 +36,7 @@ export async function hasRecentExport(organizationId: string, dbx: DB = defaultD
   return (await recentExportAt(organizationId, dbx, now)) !== null;
 }
 
-export class ArchiveRequiredError extends Error {
+export class ArchiveRequiredError extends DomainError {
   constructor() {
     super(
       "Téléchargez d'abord l'archive complète de vos données (Administration › Mes données) : rien n'a été effacé.",

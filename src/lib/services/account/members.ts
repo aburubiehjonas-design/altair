@@ -32,7 +32,7 @@ import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hashPassword, hashToken } from "@/lib/services/core/auth";
+import { hashToken, insertUser } from "@/lib/services/core/auth";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { INVITE_DAYS } from "@/lib/services/team/employee-space";
 import {
@@ -41,8 +41,9 @@ import {
   createResetToken,
   hasMembershipOutside,
 } from "@/lib/services/account/password-reset";
+import { DomainError } from "@/lib/errors";
 
-export class MemberError extends Error {}
+export class MemberError extends DomainError {}
 
 const FOREIGN_ACCOUNT =
   "Ce compte a aussi accès à une autre organisation : pour sa sécurité, la personne passe elle-même par « mot de passe oublié » sur la page de connexion.";
@@ -347,7 +348,7 @@ export async function inviteMember(
       if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
       if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
       // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
-      if (await assertAttachable(tx as unknown as DB, u, ctx.organizationId, (msg) => new MemberError(msg))) {
+      if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
         await tx
           .update(schema.users)
           .set({ createdByOrganizationId: ctx.organizationId })
@@ -356,15 +357,7 @@ export async function inviteMember(
     }
     const created = !u;
     if (!u)
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email: d.email,
-          displayName: d.name,
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: ctx.organizationId,
-        })
-        .returning();
+      u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
     const user = u!;
     const [nm] = await tx
       .insert(schema.memberships)
@@ -382,7 +375,7 @@ export async function inviteMember(
         .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
     const invite: InviteResult =
       created || !user.lastLoginAt
-        ? { ...(await newInvite(tx as unknown as DB, ctx, user)), reason: null }
+        ? { ...(await newInvite(tx, ctx, user)), reason: null }
         : { token: null, expiresAt: null, emailed: false, reason: "existing" };
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -407,7 +400,7 @@ export async function inviteMember(
 }
 
 async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
-  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.");
+  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   const [m] = await dbx
     .select({
       m: schema.memberships,
@@ -418,7 +411,7 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
-  if (!m) throw new MemberError("Membre introuvable.");
+  if (!m) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
   assertCanHandle(ctx, m.m.role as Role);
   if (ctx.establishmentIds !== null) {
@@ -517,7 +510,7 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
     );
   if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   return dbx.transaction(async (tx) => {
-    const r = await newInvite(tx as unknown as DB, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
+    const r = await newInvite(tx, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -545,15 +538,8 @@ export async function memberResetLink(ctx: AccessContext, membershipId: string, 
       "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
     );
   return dbx.transaction(async (tx) => {
-    if (await hasMembershipOutside(tx as unknown as DB, m.m.userId, ctx.organizationId))
-      throw new MemberError(FOREIGN_ACCOUNT);
-    const r = await createResetToken(
-      tx as unknown as DB,
-      ctx.organizationId,
-      m.m.userId,
-      ctx.userId,
-      RESET_ADMIN_HOURS * 3_600_000,
-    );
+    if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
+    const r = await createResetToken(tx, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -605,7 +591,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner" || ctx.establishmentIds !== null)
     throw new MemberError("Seul le propriétaire transfère la direction.");
-  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.");
+  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [t] = await tx
       .select({
@@ -618,7 +604,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)))
       .for("update");
-    if (!t) throw new MemberError("Membre introuvable.");
+    if (!t) throw new MemberError("Membre introuvable.", { code: "introuvable" });
     if (t.m.userId === ctx.userId) throw new MemberError("Vous êtes déjà le propriétaire.");
     if (t.disabledAt || !t.lastLoginAt)
       throw new MemberError("Cette personne doit s'être connectée au moins une fois.");

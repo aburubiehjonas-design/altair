@@ -7,11 +7,12 @@
 import Papa from "papaparse";
 import { unzipSync, strFromU8 } from "fflate";
 import { D } from "@/lib/finance";
+import { DomainError } from "@/lib/errors";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
 
-export class PriceListError extends Error {}
+export class PriceListError extends DomainError {}
 
 export interface PriceListRow {
   /** Numéro de ligne dans le fichier (1 = première ligne). */

@@ -29,8 +29,9 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { DomainError } from "@/lib/errors";
 
-export class CampaignError extends Error {}
+export class CampaignError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 export const campaignSchema = z.object({
@@ -143,14 +144,14 @@ export async function segmentCounts(ctx: AccessContext, establishmentId: string,
 }
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new CampaignError("Campagne introuvable.");
+  if (!isUuid(id)) throw new CampaignError("Campagne introuvable.", { code: "introuvable" });
   const [row] = await dbx
     .select()
     .from(schema.marketingCampaigns)
     .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.organizationId, ctx.organizationId)));
-  if (!row) throw new CampaignError("Campagne introuvable.");
+  if (!row) throw new CampaignError("Campagne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, row.establishmentId, dbx).catch(() => {
-    throw new CampaignError("Campagne introuvable.");
+    throw new CampaignError("Campagne introuvable.", { code: "introuvable" });
   });
   return row;
 }
