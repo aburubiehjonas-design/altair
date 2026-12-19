@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-646). Lots 2 à 4 (v0.641 à 0.643) à suivre.
 - [x] Audit HACCP du 19/12, lot 2 (v0.612) : HX-02, HX-05, HX-08, HX-15, HX-22, HX-23, HX-24 (partiels : K-638).
 - [x] Audit HACCP du 19/12, lot 3 (v0.613) : HX-06, HX-07, HX-09, HX-13, HX-14 (restes : K-639).
 - [x] Audit HACCP du 19/12, lot 4 (v0.614) : HX-16, HX-17, HX-18, HX-20, HX-21, HX-27, HX-28 + UX A3 (restes HX-12, HX-19, HX-25, HX-26 : K-642).

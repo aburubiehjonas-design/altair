@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.640.0] — 19/12/2026 — Historique sans lenteur (audit performance, lot 1)
+
+### Amélioré (audit performance v0.610 du 19/12, lot 1 sur 4, carte de Jonas « Les 4 lots, un par un »)
+Mesuré en local sur une base synthétique de 3 ans (20 restaurants, 400 salariés, 2,9 M lignes de caisse, 808 k lignes de commande), 2 copies du serveur sur 2 cœurs comme en production, outil `loadtest/load-20.mjs` :
+- Rush ×2 (280 appareils) : clics de plus de 2 s 54 % → 14 % (2 passages sur 3 ; un 3e à 26 %, variation connue des tests à saturation), p95 8,2 s → 3,2-3,8 s, 0 erreur réelle. Temps passé dans la base pendant le rush : 437 s → 61 s.
+- **PERF-02** Totaux de caisse lus dans un index couvrant (`sales_entries_totals_idx`, colonnes INCLUDE, remplace `sales_entries_period_idx`) : une année d'un restaurant 2,2 s à froid → 27 ms. Migration `0270_perf_historique`. Choix d'un index plutôt qu'une table de totaux : aucune donnée recopiée, donc aucun total qui pourrait diverger de l'historique.
+- **PERF-21** Le Pré-bilan ne relit plus 5 fois les mêmes totaux (mémoire le temps d'un affichage, comme `payrollCostInputs`).
+- **PERF-01** Derniers prix reçus : lecture des 120 derniers jours d'abord, l'historique seulement pour les articles sans réception récente (`RECENT_PRICE_DAYS`). Résultat identique vérifié sur 7 680 articles × 4 dates de la base de 3 ans. 883 ms → 13-26 ms par appel en rush.
+- **PERF-03** « Jour ouvert ? » (HACCP, registres, visite blanche, détection de nuit) : la fenêtre de ±7 jours est dans la recherche (index établissement + date), plus le compte de tous les créneaux de l'établissement. 199 ms → < 2 ms.
+- **PERF-09** Tournée HACCP : dernier relevé de chaque équipement lu par l'index (une ligne par équipement) au lieu de trier tout l'historique des relevés ; relevés du jour comptés par l'index de l'organisation.
+- **PERF-10** Bandes d'heures (RH et Planning) : shifts et pointages rangés une fois par salarié et par jour (même calcul) : 0,76 s → 0,25 s.
+- Bénéfice et Pré-bilan : la recherche des semaines à heures supplémentaires ne relit plus toute l'année pour chacun des 12 mois, et la liste des jours par établissement n'est plus recopiée à chaque jour (coût n², `detectPayrollOverlap`). Bénéfice 1,7 s → 0,8 s, Pré-bilan 1,6 s → 0,6 s (seuls, base de 3 ans).
+- **PERF-18** PostgreSQL sans compilation JIT (`jit=off` dans `deploy/docker-compose.prod.yml`) : −87 ms sur une agrégation d'un an. Le conteneur de la base redémarre une fois à cette mise en ligne.
+- **PERF-08** (quantités reçues) : déjà totalisées en base ; 37 ms en moyenne pendant le rush (les 488 ms de l'audit venaient de l'attente des connexions). Rien changé.
+- Restes et nouveau goulot (processeur de l'application en rush) : K-646. Décision : ADR-344.
+
 ## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
 
 ### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)

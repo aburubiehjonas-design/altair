@@ -218,7 +218,10 @@ export function detectPayrollOverlap(
   const byEst = new Map<string, string[]>();
   for (const d of estimateDays) {
     if (d.date < period.from || d.date > period.to) continue;
-    byEst.set(d.establishmentId, [...(byEst.get(d.establishmentId) ?? []), d.date]);
+    // Ajout en place (audit performance 19/12/2026) : recopier la liste à chaque jour coûtait n² sur une année.
+    const l = byEst.get(d.establishmentId);
+    if (l) l.push(d.date);
+    else byEst.set(d.establishmentId, [d.date]);
   }
   const datesOf = (e: ExpenseForDedup) =>
     [...new Set((byEst.get(e.establishmentId) ?? []).filter((d) => d >= e.periodStart && d <= e.periodEnd))].sort();

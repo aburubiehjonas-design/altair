@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.640.0",
+    date: "2026-12-19",
+    title: "Plus rapide avec des années d'historique",
+    highlights: [
+      { text: "Bénéfice et Pré-bilan s'affichent deux fois plus vite.", href: "/finance/benefice" },
+      { text: "Commander, l'accueil HACCP et les bandes d'heures restent rapides même avec 3 ans de données." },
+      { text: "Aux heures de pointe, beaucoup moins d'attente quand tout le monde clique en même temps." },
+    ],
+  },
+  {
     version: "0.618.2",
     date: "2026-12-19",
     title: "Tablette HACCP : chacun signe ses relevés",

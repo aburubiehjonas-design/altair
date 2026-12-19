@@ -368,7 +368,10 @@ export async function openOnDay(dbx: DB, establishmentId: string, day: string): 
       onDay: sql<number>`count(*) filter (where ${sh.date} = ${day}::date)::int`,
     })
     .from(sh)
-    .where(eq(sh.establishmentId, establishmentId));
+    // Fenêtre bornée dans le WHERE (PERF-03) : l'index (établissement, date) lit ±7 jours au lieu de tout l'historique.
+    .where(
+      and(eq(sh.establishmentId, establishmentId), sql`${sh.date} between (${day}::date - 7) and (${day}::date + 7)`),
+    );
   return Number(r!.around) === 0 || Number(r!.onDay) > 0;
 }
 

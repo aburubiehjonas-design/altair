@@ -10,6 +10,7 @@ import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
 import { eachDay } from "./period";
+import { addDays } from "./recurrence";
 import type { ExpenseInput } from "./operating-result";
 import {
   detectPayrollOverlap,
@@ -298,8 +299,13 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     // jour travaillé. La semaine est lue en entier (jours de la période, jours hors période fournis) : une semaine coupée par
     // la fin du mois n'est majorée qu'une fois, dans le mois qui contient son dernier jour travaillé. Durée du contrat :
     // celle de ce dernier jour.
+    // PERF (audit performance 19/12/2026, lot 1) : seuls les jours à 6 jours ou moins de la période peuvent appartenir à
+    // une semaine dont le dernier jour travaillé tombe dans la période ; les autres semaines sont écartées plus bas de toute
+    // façon. Même résultat, sans recalculer toute l'année pour chacun des 12 mois du Bénéfice et du Pré-bilan.
+    const poolFrom = addDays(period.from, -6),
+      poolTo = addDays(period.to, 6);
     const weekPool = [...input.days, ...(input.contextDays ?? [])].filter(
-      (d) => d.establishmentId === est && d.minutes > 0,
+      (d) => d.establishmentId === est && d.minutes > 0 && d.date >= poolFrom && d.date <= poolTo,
     );
     const seen = new Set<string>();
     for (const d of weekPool) {

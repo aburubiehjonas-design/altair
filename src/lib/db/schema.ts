@@ -343,7 +343,9 @@ export const salesEntries = pgTable("sales_entries", {
   productCode: text("product_code"),
 }, (t) => [
   uniqueIndex("sales_entries_row_uq").on(t.establishmentId, t.rowHash),
-  index("sales_entries_period_idx").on(t.organizationId, t.establishmentId, t.businessDate),
+  // PERF-02 (audit performance 19/12/2026) : index couvrant (INCLUDE ajouté à la main dans la migration 0270) — les totaux
+  // de caisse se lisent dans l'index seul, sans relire chaque ligne de ticket.
+  index("sales_entries_totals_idx").on(t.organizationId, t.establishmentId, t.businessDate),
   index("sales_entries_ticket_idx").on(t.establishmentId, t.businessDate, t.ticketRef),
   check("sales_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
   check("sales_format_version_ck", sql`${t.formatVersion} IN (1, 2)`),
