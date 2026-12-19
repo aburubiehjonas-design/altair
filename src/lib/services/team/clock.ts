@@ -651,6 +651,74 @@ const offlineSchema = z.object({
 });
 
 /**
+ * Pointage gardé hors ligne puis envoyé : heure de l'appareil (bornée : pas dans le futur, pas plus ancien que
+ * OFFLINE_MAX_AGE_HOURS), période ouverte, doublon à 2 minutes près ignoré, enregistré « à valider ».
+ */
+async function recordOfflineEvent(
+  ctx: AccessContext,
+  e: { id: string },
+  establishmentId: string,
+  kind: ClockKind,
+  at: Date,
+  now: Date,
+  dbx: DB,
+  sign: { data: Buffer; mime: string } | null,
+  extra: Record<string, unknown>,
+) {
+  if (Number.isNaN(at.getTime())) throw new ClockError("Heure invalide");
+  if (at.getTime() > now.getTime() + 2 * 60_000)
+    throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de l'appareil.");
+  if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000)
+    throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
+  const day = await punchDay(ctx, establishmentId, e.id, at, kind, dbx);
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
+  const [dup] = await dbx
+    .select({ id: schema.clockEvents.id })
+    .from(schema.clockEvents)
+    .where(
+      and(
+        eq(schema.clockEvents.employeeId, e.id),
+        eq(schema.clockEvents.kind, kind),
+        // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
+        // secondes près. Même salarié, même type, à 2 minutes près = doublon.
+        gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
+        lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
+        ne(schema.clockEvents.status, "annule"),
+      ),
+    );
+  if (dup) return { id: dup.id, duplicate: true };
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.clockEvents)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        employeeId: e.id,
+        kind,
+        at,
+        day,
+        source: "hors_ligne",
+        status: "a_valider",
+        createdBy: ctx.userId,
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "clock.punch_offline",
+      entityType: "clock_event",
+      entityId: row!.id,
+      after: { employeeId: e.id, kind, at: at.toISOString(), signature: !!sign, ...extra },
+    });
+    if (sign)
+      await tx
+        .insert(schema.clockEventSignatures)
+        .values({ eventId: row!.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
+    return { id: row!.id, duplicate: false };
+  });
+}
+
+/**
  * Pointage fait pendant une coupure réseau : sans code PIN (rien n'est gardé sur l'appareil),
  * heure de l'appareil, enregistré « à valider » par un responsable.
  */
@@ -672,58 +740,7 @@ export async function punchOffline(
     (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
   )
     throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  const at = new Date(v.at);
-  if (at.getTime() > now.getTime() + 2 * 60_000)
-    throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de la tablette.");
-  if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000)
-    throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
-  const day = await punchDay(ctx, v.establishmentId, e.id, at, v.kind as ClockKind, dbx);
-  await assertPeriodOpen(dbx, ctx.organizationId, v.establishmentId, day, (m) => new ClockError(m));
-  const kind = v.kind;
-  const [dup] = await dbx
-    .select({ id: schema.clockEvents.id })
-    .from(schema.clockEvents)
-    .where(
-      and(
-        eq(schema.clockEvents.employeeId, e.id),
-        eq(schema.clockEvents.kind, kind),
-        // RH-06 : le serveur a pu enregistrer sans répondre ; la tablette renvoie alors le même pointage, à quelques
-        // secondes près. Même salarié, même type, à 2 minutes près = doublon.
-        gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
-        lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
-        ne(schema.clockEvents.status, "annule"),
-      ),
-    );
-  if (dup) return { id: dup.id, duplicate: true };
-  return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.clockEvents)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: v.establishmentId,
-        employeeId: e.id,
-        kind,
-        at,
-        day,
-        source: "hors_ligne",
-        status: "a_valider",
-        createdBy: ctx.userId,
-      })
-      .returning();
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "clock.punch_offline",
-      entityType: "clock_event",
-      entityId: row!.id,
-      after: { employeeId: e.id, kind, at: at.toISOString(), signature: !!sign },
-    });
-    if (sign)
-      await tx
-        .insert(schema.clockEventSignatures)
-        .values({ eventId: row!.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
-    return { id: row!.id, duplicate: false };
-  });
+  return recordOfflineEvent(ctx, e, v.establishmentId, v.kind as ClockKind, new Date(v.at), now, dbx, sign, {});
 }
 
 /* ───────────── Responsable : présences, corrections ───────────── */
@@ -1348,6 +1365,63 @@ export async function punchPhone(
   );
   await keepSignature(dbx, ctx.organizationId, r.id, sign);
   return r;
+}
+
+const phoneOfflineSchema = phonePunchSchema.extend({
+  at: z.string().datetime({ offset: true, message: "Heure invalide" }),
+});
+
+/**
+ * Audit performance PERF-17 (v0.643) : pointage du téléphone fait sans réseau, envoyé au retour du réseau. Mêmes
+ * contrôles que `punchPhone` (fiche du salarié, téléphone activé, zone avec la position prise au moment du geste,
+ * signature), mais heure du téléphone : enregistré « à valider » par un responsable, comme un pointage hors ligne de borne.
+ */
+export async function punchPhoneOffline(
+  ctx: AccessContext,
+  input: z.input<typeof phoneOfflineSchema>,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+  signature: Uint8Array | null = null,
+) {
+  assertPermission(ctx, "self.view");
+  const v = phoneOfflineSchema.parse(input);
+  const sign = punchSignature(signature);
+  if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+  const [e] = await dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.userId, ctx.userId),
+        eq(schema.employees.establishmentId, v.establishmentId),
+        isNull(schema.employees.archivedAt),
+      ),
+    );
+  if (!e)
+    throw new ClockError(
+      "Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.",
+    );
+  const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
+  if (!settings.phoneEnabled)
+    throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");
+  let geo: { distanceM: number; accuracyM: number } | null = null;
+  if (settings.zone) {
+    const verdict = checkGeofence(settings.zone, v.position);
+    if (!verdict.ok) throw new ClockError(verdict.message);
+    geo = { distanceM: verdict.distanceM, accuracyM: verdict.accuracyM };
+  }
+  return recordOfflineEvent(
+    { ...ctx, establishmentIds: [v.establishmentId] },
+    e,
+    v.establishmentId,
+    v.kind as ClockKind,
+    new Date(v.at),
+    now,
+    dbx,
+    sign,
+    { via: "telephone", ...(geo ? { distanceM: geo.distanceM } : {}) },
+  );
 }
 
 /* ───────────── Report automatique des heures pointées dans le planning ───────────── */

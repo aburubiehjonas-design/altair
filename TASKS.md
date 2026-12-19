@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit performance du 19/12, lot 4 (v0.643) : mesure réelle et mobile (PERF-14, 15, 16, 17 ; PERF-20 et restes K-675). À faire : publier une nouvelle version des applis iPhone pour PERF-16.
+- [x] Audit performance du 19/12, lot 3 (v0.642) : écrans lourds (PERF-07, 11, 12, 19, 22 ; restes K-648).
 - [x] Audit performance du 19/12, lot 3 (v0.642) : écrans lourds (PERF-07, 11, 12, 19, 22 ; restes K-674).
 - [x] Audit performance du 19/12, lot 2 (v0.641) : mémoire et mises en ligne (PERF-04, 05, 13, 23, 24 ; restes K-647).
 - [x] Audit performance du 19/12, lot 2 (v0.641) : mémoire et mises en ligne (PERF-04, 05, 13, 23, 24 ; restes K-673).

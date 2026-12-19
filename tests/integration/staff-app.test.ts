@@ -9,6 +9,7 @@ import {
   getPhoneSettings,
   myPhoneClock,
   punchPhone,
+  punchPhoneOffline,
   runClockAutoApply,
   setPhoneSettings,
 } from "@/lib/services/team/clock";
@@ -206,5 +207,30 @@ describe("pointage depuis le téléphone", () => {
         .set({ role: "owner" })
         .where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
     }
+  });
+});
+
+describe("pointage du téléphone sans réseau (PERF-17, v0.643)", () => {
+  it("heure du téléphone, « à valider », zone contrôlée, renvoi sans doublon, trop ancien ou futur refusé", async () => {
+    const at = "2026-11-25T10:00:00+01:00";
+    const now = new Date("2026-11-25T10:40:00+01:00");
+    const input = { establishmentId: est, kind: "in" as const, at, position: HERE };
+    await expect(punchPhoneOffline(_leoCtx, { ...input, position: FAR }, now, db, SIG)).rejects.toThrow(ClockError);
+    await expect(punchPhoneOffline(_leoCtx, input, now, db, null)).rejects.toThrow(/Signature obligatoire/);
+    await expect(
+      punchPhoneOffline(_leoCtx, { ...input, at: "2026-11-25T11:00:00+01:00" }, now, db, SIG),
+    ).rejects.toThrow(/futur/);
+    await expect(punchPhoneOffline(_leoCtx, input, new Date("2026-11-28T10:00:00+01:00"), db, SIG)).rejects.toThrow(
+      /trop ancien/,
+    );
+    const r = await punchPhoneOffline(_leoCtx, input, now, db, SIG);
+    expect(r.duplicate).toBe(false);
+    const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
+    expect(ev).toMatchObject({ employeeId: leo, source: "hors_ligne", status: "a_valider", kind: "in" });
+    expect(ev!.at.toISOString()).toBe("2026-11-25T09:00:00.000Z");
+    expect(await punchPhoneOffline(_leoCtx, input, now, db, SIG)).toEqual({ id: r.id, duplicate: true });
+    await expect(punchPhoneOffline(evaCtx, { ...input, establishmentId: est2 }, now, db, SIG)).rejects.toThrow(
+      /aucune fiche/,
+    );
   });
 });

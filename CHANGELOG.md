@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.643.0] — 19/12/2026 — Mesure réelle et mobile (audit performance, lot 4)
+
+### Amélioré (audit performance v0.610 du 19/12, lot 4 sur 4, carte de Jonas « Les 4 lots, un par un »)
+- **PERF-15 Vitesse réelle** : chaque écran (navigateur et applis des stores) envoie à ALTAIR même ses Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et ses erreurs (`VitalsReporter`, `/api/mesures` par `sendBeacon`), sans service extérieur ni personne identifiée : écran sans identifiants, plateforme et version de l'appli ; e-mails, numéros et identifiants masqués dans les erreurs ; 120 mesures par minute et par adresse ; gardées 30 jours. Nouvelle page Admin ALTAIR › Technique › **Vitesse réelle** : 75e centile par écran et plateforme sur 7 jours (vert sous les seuils « bons » de Google : LCP 2,5 s, INP 200 ms, CLS 0,1) et erreurs les plus fréquentes. Migration `0278_perf_mesures_reelles` (table `client_measures`, sans organisation).
+- **PERF-17 Pointage du téléphone sans réseau** : sans réseau (ou réponse perdue), le pointage (heure du téléphone, position, signature) est gardé sur le téléphone et envoyé au retour du réseau ; ALTAIR applique les mêmes contrôles (fiche, téléphone activé, zone) et l'enregistre « à valider » par le responsable, sans doublon (`punchPhoneOffline`, même règle que la borne hors ligne). Commander gardait déjà le panier sans réseau (A-17) ; l'envoi au fournisseur demande toujours le réseau (heure limite de commande).
+- **PERF-16 Appli iPhone hors ligne** : « App-Bound Domains » activés dans la construction des applis (`limitsNavigationsToAppBoundDomains`, `WKAppBoundDomains`) : le service worker marche dans l'appli iPhone (Mon planning et HACCP hors ligne comme sur Android). Effectif à la prochaine version des applis publiée sur l'App Store.
+- **PERF-14 Accueil public** : le code de la démonstration (28 Ko) n'est chargé qu'à son approche. Lighthouse téléphone (5 passes, local, processeur au calme) : 91, 90, 91, 93, 92 (médiane 91), LCP 2,3-2,4 s, CLS 0.
+- PERF-20 (CSS du site public séparé) : non fait, voir K-675. Décision : ADR-359.
+
 ## [0.642.0] — 19/12/2026 — Écrans lourds (audit performance, lot 3)
 
 ### Amélioré (audit performance v0.610 du 19/12, lot 3 sur 4, carte de Jonas « Les 4 lots, un par un »)

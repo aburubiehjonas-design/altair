@@ -7885,3 +7885,25 @@ export const groupBookingChanges = pgTable("group_booking_changes", {
   check("group_booking_changes_kind_ck", sql`${t.kind} IN ('creation', 'modification', 'annulation', 'reprise')`),
   check("group_booking_changes_origin_ck", sql`${t.origin} IN ('compte', 'pdf')`),
 ]);
+
+/**
+ * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et
+ * erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). Sans organisation
+ * ni personne : seulement la page (identifiants remplacés), la plateforme et la version de l'appli. Gardées 30 jours.
+ */
+export const clientMeasures = pgTable("client_measures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: createdAt(),
+  platform: text("platform").notNull(),
+  appVersion: text("app_version"),
+  route: text("route").notNull(),
+  metric: text("metric").notNull(),
+  value: numeric("value", { precision: 12, scale: 3, mode: "number" }),
+  message: text("message"),
+}, (t) => [
+  index("client_measures_time_idx").on(t.createdAt),
+  check("client_measures_platform_ck", sql`${t.platform} IN ('web', 'ios', 'android')`),
+  check("client_measures_metric_ck", sql`${t.metric} IN ('LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'error')`),
+  check("client_measures_route_ck", sql`length(${t.route}) <= 200`),
+  check("client_measures_message_ck", sql`${t.message} IS NULL OR length(${t.message}) <= 300`),
+]);

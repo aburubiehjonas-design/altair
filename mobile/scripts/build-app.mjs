@@ -81,7 +81,10 @@ writeFileSync(
       zoomEnabled: true,
       server: { url, errorPath: "offline.html", allowNavigation: hosts },
       android: { allowMixedContent: false, captureInput: true },
-      ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: false },
+      // Service worker dans l'appli iPhone (audit performance PERF-16, v0.643) : WKWebView ne l'active que pour des
+      // « App-Bound Domains » (WKAppBoundDomains d'Info.plist, ci-dessous). Mon planning et la saisie HACCP hors ligne
+      // marchent alors comme sur Android. Les autres sites s'ouvrent toujours dans Safari (allowNavigation).
+      ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: true },
       plugins: {
         SplashScreen: {
           launchShowDuration: 600,
@@ -245,6 +248,14 @@ if (wantIos) {
       ITSAppUsesNonExemptEncryption: false,
       ...(app.location ? { NSLocationWhenInUseUsageDescription: app.location } : {}),
     };
+    // PERF-16 : domaines de l'appli (10 au plus pour Apple), nécessaires au service worker de WKWebView.
+    const bound = `<key>WKAppBoundDomains</key>\n\t<array>${hosts
+      .slice(0, 10)
+      .map((h) => `\n\t\t<string>${xml(h)}</string>`)
+      .join("")}\n\t</array>`;
+    s = /<key>WKAppBoundDomains<\/key>\s*<array>[\s\S]*?<\/array>/.test(s)
+      ? s.replace(/<key>WKAppBoundDomains<\/key>\s*<array>[\s\S]*?<\/array>/, bound)
+      : s.replace(/<dict>/, `<dict>\n\t${bound}`);
     for (const [k, v] of Object.entries(add)) {
       const value = typeof v === "boolean" ? `<${v}/>` : `<string>${xml(v).replaceAll("\\'", "'")}</string>`;
       const re = new RegExp(`<key>${k}</key>\\s*<(string>[^<]*</string|true/|false/)>`);

@@ -1,5 +1,6 @@
 import { runDueSchedules } from "@/lib/services/steering/reports";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
+import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
@@ -529,6 +530,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const tp = await purgeOldTracePhotos(now);
         if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`);
+      },
+    },
+    // Mesures des vrais utilisateurs (PERF-15, v0.643) : gardées 30 jours.
+    {
+      name: "mesures de vitesse réelle",
+      run: async () => {
+        const cm = await purgeOldClientMeasures(now);
+        if (cm) info(`mesures de vitesse de plus de 30 jours effacées : ${cm}`);
       },
     },
     {
