@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.629.2",
+    date: "2026-12-19",
+    title: "Coulisses : base de données allégée",
+    highlights: [
+      {
+        text: "Cinq index en double et une table qui ne servait plus ont été retirés de la base. Rien ne change à l'écran.",
+      },
+    ],
+  },
+  {
     version: "0.629.1",
     date: "2026-12-19",
     title: "Ma fiche Google : une partie à la fois",

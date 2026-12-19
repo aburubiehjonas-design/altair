@@ -725,14 +725,6 @@ erDiagram
     uuid platform_offer_id FK
     numeric_19_4_ order_pack_size
   }
-  supplier_order_reminders {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    date day
-    integer suppliers
-    timestamptz created_at
-  }
   supplier_payment_notice_settings {
     uuid organization_id PK
     boolean enabled
@@ -820,7 +812,6 @@ erDiagram
   establishments ||--o{ stock_transfers : "from_establishment_id"
   establishments ||--o{ stock_transfers : "to_establishment_id"
   establishments ||--o{ supplier_customer_refs : "establishment_id"
-  establishments ||--o{ supplier_order_reminders : "establishment_id"
   establishments ||--o{ supplier_payment_notices : "establishment_id"
   inventories ||--o{ inventory_lines : "inventory_id"
   order_templates ||--o{ order_template_lines : "template_id"
@@ -871,7 +862,6 @@ erDiagram
   organizations ||--o{ supplier_logos : "organization_id"
   organizations ||--o{ supplier_offer_prices : "organization_id"
   organizations ||--o{ supplier_offers : "organization_id"
-  organizations ||--o{ supplier_order_reminders : "organization_id"
   organizations ||--o{ supplier_payment_notice_settings : "organization_id"
   organizations ||--o{ supplier_payment_notices : "organization_id"
   organizations ||--o{ suppliers : "organization_id"
