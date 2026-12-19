@@ -518,6 +518,18 @@ export const MODULES: readonly ModuleDef[] = [
       "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
   },
   {
+    slug: "marketing-aujourdhui",
+    label: "Aujourd'hui",
+    group: "Croissance",
+    icon: "LayoutDashboard",
+    phase: 8,
+    status: "in_development",
+    href: "/marketing-aujourdhui",
+    specSection: 24,
+    summary:
+      "Aujourd'hui (v0.634, Marketing, audit du 19/12 lot 1) : écran d'accueil de l'application MARKETING et du module. Avis à relire (réponses retenues, avis 1-2 ★ récents sans réponse), réponses publiées à corriger, note Google (toutes et 90 jours), avis de la semaine, vues de la fiche sur 28 jours, prochaines publications Instagram / Facebook et publications à valider, état des connexions Google et Meta ; gros boutons Publier une photo, Avis, Ma fiche. Lecture seule.",
+  },
+  {
     slug: "mes-fichiers",
     label: "Mes fichiers",
     group: "Croissance",

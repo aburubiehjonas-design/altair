@@ -164,7 +164,7 @@ export default async function GroupesPage({
         </div>
 
         <div className="min-w-0 space-y-4">
-          {/* Le compte du Club se relie dans Réglages › Connexions (v0.633.6, demande du porteur du 19/12/2026). */}
+          {/* Le compte du Club se relie dans Réglages › Connexions (v0.634.2, demande du porteur du 19/12/2026). */}
           <Card data-club-state={conn.connected ? "connected" : "absent"}>
             <p className="text-sm">
               {conn.connected ? (

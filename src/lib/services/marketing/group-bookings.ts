@@ -394,6 +394,25 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     .limit(50);
   if (r.unseen) await dbx.update(G).set({ unseen: false }).where(eq(G.id, id));
   const g = toPivot(r);
+  // Sans fiche : état de la lecture du compte du Club de l'établissement, pour dire pourquoi (jamais l'identifiant).
+  let clubRead: {
+    lastSyncAt: Date | null;
+    lastError: string | null;
+    reading: boolean;
+    pdfReason: string | null;
+  } | null = null;
+  if (!r.pdf && r.source === CLUB_PROVIDER) {
+    const c = await connectionOf(dbx, ctx.organizationId, r.establishmentId);
+    clubRead = c
+      ? {
+          lastSyncAt: c.lastSyncAt,
+          lastError: c.lastError,
+          reading: c.status === "connected" && c.autoSync && !!c.secretEnc,
+          pdfReason:
+            ((c.publicConfig as { pdfMissing?: Record<string, string> }).pdfMissing ?? {})[r.externalRef] ?? null,
+        }
+      : { lastSyncAt: null, lastError: null, reading: false, pdfReason: null };
+  }
   const hidden = ["pricePerPax", "childPrice", "vat10PerPax", "vat20PerPax", "divers10", "divers20", "totalTtc"];
   return {
     id: r.id,
@@ -401,6 +420,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     origin: r.origin as GroupOrigin,
     hasPdf: !!r.pdf,
     pdfName: r.pdfName,
+    clubRead,
     cancelledAt: r.cancelledAt,
     updatedAt: r.updatedAt,
     prices,
@@ -639,7 +659,12 @@ export async function syncClub(
     const read = await r.read(creds);
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
     s.skipped.push(...(read.skipped ?? []));
-    await dbx.update(IC).set({ status: "connected", lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+    // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.
+    const publicConfig = { ...(c.publicConfig as Record<string, unknown>), pdfMissing: read.pdfMissing ?? {} };
+    await dbx
+      .update(IC)
+      .set({ status: "connected", lastSyncAt: now, lastError: null, publicConfig })
+      .where(eq(IC.id, c.id));
     await recordSyncRun(dbx, c, {
       trigger,
       outcome: "success",

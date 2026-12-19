@@ -197,7 +197,7 @@ export const PART_HOME: Record<AccessPart, string> = {
   planning: "/mon-planning",
   pointeuse: "/pointeuse",
   commande: "/achats/accueil",
-  marketing: "/mes-fichiers",
+  marketing: "/marketing-aujourdhui",
   rh: "/equipe",
   espace: "/moi",
 };

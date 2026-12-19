@@ -848,7 +848,7 @@ export async function NetworkConnection({
   embedded?: boolean;
 }) {
   const { scope, est, filter: periodFilter } = await oneEstablishment(s, sp, path);
-  // Dans Connexions (v0.633.6) : le seul choix utile est l'établissement, sans période.
+  // Dans Connexions (v0.634.2) : le seul choix utile est l'établissement, sans période.
   const filter = embedded ? (
     <EstablishmentPicker action={path} establishments={scope.establishments} selected={est.id} />
   ) : (

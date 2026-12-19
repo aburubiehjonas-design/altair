@@ -6,7 +6,7 @@ import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-// Le compte du Club se relie dans Réglages › Connexions (v0.633.6) ; la liste des groupes reste dans Groupes.
+// Le compte du Club se relie dans Réglages › Connexions (v0.634.2) ; la liste des groupes reste dans Groupes.
 const PATHS = ["/groupes", "/administration/connexions"];
 const revalidate = () => PATHS.forEach((p) => revalidatePath(p));
 function fail(e: unknown): FormState {

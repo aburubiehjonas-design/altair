@@ -25,7 +25,7 @@ export async function clubStates(s: Session, establishments: Est[]) {
 }
 
 /**
- * Compte du Club des groupes, relié dans Réglages › Connexions (v0.633.6, demande du porteur du 19/12/2026 : tout se
+ * Compte du Club des groupes, relié dans Réglages › Connexions (v0.634.2, demande du porteur du 19/12/2026 : tout se
  * relie sur cette page, plus dans Groupes). Chaque établissement relie son propre compte du Club.
  */
 export function ClubConnectionView({ s, states }: { s: Session; states: Awaited<ReturnType<typeof clubStates>> }) {
