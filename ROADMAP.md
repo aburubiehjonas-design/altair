@@ -281,6 +281,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Audit Finance du 18/12 (v0.599 à v0.601)
+Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Suite : lot 2 « Écrire sans risque » (v0.600, confirmations, Ranger, anti double clic), lot 3 « Accès et simplicité » (v0.601).
+
 ## Audit RH & Planning du 18/12 (v0.596 à v0.598)
 Note 74/100. Lot 1 paie sans ambiguïté (v0.596), lot 2 preuves et droit du travail (v0.597), lot 3 une seule appli salarié et finitions (v0.598). Rapport : https://claude.ai/artifact/XCxnr7KnMH965JJhVQ5YcA
 ## Site vitrine : vitesse et finitions (v0.586)

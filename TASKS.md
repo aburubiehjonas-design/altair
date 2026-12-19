@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Finance lot 1 « Chiffres vrais » (v0.599) : FI-06, FI-09, FI-13, FI-17 (FI-05 dans la v0.572.1). Lots 2 (v0.600) et 3 (v0.601) à suivre.
 - [x] Audit RH & Planning du 18/12, lot 3 (v0.598) : Pointer et L'équipe dans Mon espace (RHP-07), code PIN retiré du serveur (RHP-11), changement d'heure (RHP-23), shift avant 5 h (RHP-24), finitions RHP-12, 17 à 20.
 - [x] Audit RH & Planning du 18/12, lot 2 (v0.597) : dossiers chiffrés (RHP-04), mot de passe à soi avant de signer (RHP-05), alertes contrat (RHP-08), CP non acquis (RHP-09), délai de prévenance (RHP-10), DPAE en essai par défaut (RHP-21), RHP-22.
 - [x] Audit RH & Planning du 18/12, lot 1 (v0.596) : heures du contrat à part dans l'export de paie (RHP-01), borne « Pas venu » (RHP-03), un seul endroit pour envoyer (RHP-06), écrans (RHP-13 à 16). Lots 2 (v0.597) et 3 (v0.598) à suivre.

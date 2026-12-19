@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.599.0] — 18/12/2026 — Finance : des chiffres vrais (audit Finance lot 1)
+
+### Corrigé (audit Finance du 18/12, carte de Jonas « Les 3 lots, un par un »)
+- **FI-06 · CA du comptable par mois entier** : le comptable donne un montant par mois. ALTAIR ne le répartit plus jour par jour : un mois ne compte que s'il est entièrement dans la période (vue jour, semaine, heure ou de date à date : « Donnée manquante » pour les mois coupés, avec un avertissement qui les nomme). Le mois en cours, pas encore fini, est « provisoire ». `booksSales` (`src/lib/services/steering/reporting.ts`), champ `revenueFromBooks` du résultat.
+- **Charges fixes** : sans caisse, la grille jour par jour est remplacée par « chiffre d'affaires du comptable, mois entier » ; sans aucun chiffre d'affaires, « Donnée manquante » au lieu de « Aucune vente » chaque jour ; textes « CA de caisse » corrigés.
+- **FI-17 · Mois anciens relus** : une fois par semaine, 15 mois de balance sont relus (corrections de clôture du comptable), sinon les 3 derniers (`booksMonthsToRead`, `src/lib/pennylane/trial-balance.ts`).
+- **FI-13 · Avoirs** : les avoirs fournisseurs pas encore utilisés apparaissent dans « À payer » (« Avoirs à déduire ») et le total « Bon à payer » montre le montant après avoirs (`supplierCredits`, `payables.ts`).
+- **FI-09 · Une société Pennylane, un établissement** : relier une société Pennylane déjà reliée à un autre établissement est refusé avec un message clair (ses factures et ce qui reste à payer seraient comptés deux fois). Une liaison en double déjà en base reste lue (le comptable et le CA ne sont comptés qu'une fois).
+- FI-05 (CA par établissement en vue « Tous ») corrigé dans la v0.572.1. Tests : `tests/unit/finance-chiffres-vrais.test.ts`, `tests/integration/finance-chiffres-vrais.test.ts`, `tests/integration/books-revenue.test.ts`. Pas de migration. Limites : K-628.
+
 ## [0.598.0] — 18/12/2026 — RH : une seule application salarié (audit RH du 18/12, lot 3)
 
 ### Corrigé (audit RH & Planning v0.571, lot 3)

@@ -62,3 +62,16 @@ describe("CA du comptable sans caisse", () => {
     expect(Money.of(r.revenueHt.value!).equals(Money.of("1000"))).toBe(true);
   });
 });
+
+describe("CA du comptable par mois entier (audit Finance FI-06, v0.599)", () => {
+  it("vue d'un jour : pas de CA du comptable, avertissement", async () => {
+    const r = await getOperatingResult(A.ctx, [withoutTill], { from: "2026-11-10", to: "2026-11-10" });
+    expect(r.revenueHt.value).toBeNull();
+    expect(r.operatingResult.warnings.join(" ")).toContain("mois entier seulement");
+  });
+  it("le résultat dit d'où vient le CA", async () => {
+    expect((await getOperatingResult(A.ctx, [withoutTill], NOV)).revenueFromBooks).toBe("all");
+    expect((await getOperatingResult(A.ctx, [withTill, withoutTill], NOV)).revenueFromBooks).toBe("some");
+    expect((await getOperatingResult(A.ctx, [withTill], NOV)).revenueFromBooks).toBeNull();
+  });
+});
