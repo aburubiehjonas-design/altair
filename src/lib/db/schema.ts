@@ -2612,10 +2612,21 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
   /** Vide : ouverte automatiquement par ALTAIR. */
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),
+  /**
+   * HX-01 (audit HACCP v0.610) : un salarié propose ce qui a été fait (mesure immédiate choisie + précision) ; seul un
+   * responsable HACCP (haccp.manage) clôt. Tant que l'écart est ouvert, la proposition peut être refaite ou refusée.
+   */
+  immediateAction: text("immediate_action"),
+  proposedAction: text("proposed_action"),
+  proposedAt: timestamp("proposed_at", { withTimezone: true }),
+  proposedBy: uuid("proposed_by").references(() => users.id),
+  /** Dernier refus du responsable (motif), effacé à la proposition suivante. */
+  refusalNote: text("refusal_note"),
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire')`),
+  check("haccp_corrective_actions_proposal_ck", sql`(${t.proposedAt} IS NULL) = (${t.proposedAction} IS NULL) AND (${t.proposedAt} IS NULL) = (${t.proposedBy} IS NULL)`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 
@@ -2786,6 +2797,8 @@ export const labVisits = pgTable("lab_visits", {
   /** en_attente, conforme, non_conforme. */
   result: text("result").notNull().default("en_attente"),
   resultNote: text("result_note"),
+  /** HX-04 (audit v0.610) : un résultat déjà rendu ne change qu'avec un motif (garde base), saisi par un responsable. */
+  resultCorrectionReason: text("result_correction_reason"),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),

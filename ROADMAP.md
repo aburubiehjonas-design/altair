@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.611)** : HACCP, audit lot 1 sur 5 : écarts validés par un responsable, « vu » refusé, livraison et labo non conformes ouvrent un écart, relances 2 h / 24 h / 72 h.
+
 **19/12/2026 (v0.609)** : Achats, plus de brouillon fantôme sur l'accueil (bons vides non comptés, « Finir la commande » dans À faire maintenant).
 
 **19/12/2026 (v0.607)** : sécurité lot 3 : newsletters seulement depuis la boîte du restaurant (test), clés rangées. Les 3 lots de l'audit sécurité du 18/12 sont faits.
