@@ -3,7 +3,8 @@ import { SubNav } from "@/components/shell/sub-nav";
 /**
  * Sous-menu « Google » du module Marketing (v0.280). Simplifié en v0.569 (demande du porteur, 18/12/2026) : « Mes notes
  * partout » et « Visible partout » retirés, l'analyse des notes rejoint « Avis », les réponses aux avis et la connexion
- * Google passent dans Réglages (Modules, Connexions).
+ * Google passent dans Réglages (Modules, Connexions). v0.608 (demande du porteur du 19/12/2026, « je n'ai plus la partie où
+ * je pouvais mettre mes réponses avis et mettre automatique ») : onglet « Réponses automatiques » vers cette page de Réglages.
  */
 export function GoogleSubNav() {
   return (
@@ -12,6 +13,7 @@ export function GoogleSubNav() {
       items={[
         { href: "/reputation/fiche", label: "Ma fiche" },
         { href: "/reputation", label: "Avis", exact: true },
+        { href: "/administration/modules/reponses-avis", label: "Réponses automatiques" },
         { href: "/reputation/lien", label: "Lien et QR code" },
         { href: "/reputation/actualites", label: "Actualités Google" },
         { href: "/reputation/photos", label: "Mes photos" },
