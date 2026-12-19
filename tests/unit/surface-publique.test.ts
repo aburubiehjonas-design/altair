@@ -15,6 +15,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/desabonnement/route.ts": "newsletter : jeton haché par destinataire, compteurs plafonnés (N-12)",
   "api/google-posts/image/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/haccp/etiquettes/brother/[token]/etiquette.pdf/route.ts": "fichier ou manifeste à jeton aléatoire",
+  "api/mesures/route.ts":
+    "mesures de vitesse anonymes des navigateurs : 16 Ko au plus, 120 par minute et par IP, aucune donnée lue en retour (204)",
   "api/health/route.ts": "état du service, sans donnée",
   "api/pwa/[code]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/social/image/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",

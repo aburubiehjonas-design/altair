@@ -5,6 +5,7 @@ import { themeInitScript } from "@/components/shell/theme-toggle";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { ToastHost } from "@/components/ui/toast";
+import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import "./globals.css";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
@@ -66,6 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <ConfirmHost />
         <ToastHost />
+        <VitalsReporter />
       </body>
     </html>
   );

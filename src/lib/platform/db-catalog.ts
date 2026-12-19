@@ -25,7 +25,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     hint: "Organisations, sociétés, établissements, membres, réglages",
     match: [
       /^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/,
-      /^platform_settings$/,
+      /^(platform_settings|client_measures)$/,
       /^(dashboard_layouts|notification|notifications)/,
       /^intercompany_flows$/,
     ],

@@ -1,9 +1,10 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
-import { phonePunchAction } from "../actions";
+import { phoneOfflineAction, phonePunchAction } from "../actions";
+import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
 const KIND_CLASS: Record<ClockKind, string> = {
@@ -14,6 +15,28 @@ const KIND_CLASS: Record<ClockKind, string> = {
 };
 
 type Pos = { lat: number; lng: number; accuracy: number };
+
+/**
+ * Audit performance PERF-17 (v0.643) : sans réseau, le pointage (heure du téléphone, position, signature) est gardé sur
+ * le téléphone puis envoyé au retour du réseau ; ALTAIR l'enregistre « à valider » par le responsable.
+ */
+type Kept = {
+  id: string;
+  establishmentId: string;
+  kind: ClockKind;
+  at: string;
+  position: Pos | null;
+  signature: string;
+};
+const KEPT = "altair.pointage.telephone.hors-ligne";
+const readKept = (): Kept[] => {
+  try {
+    const v = JSON.parse(readStored(KEPT) ?? "[]") as unknown;
+    return Array.isArray(v) ? (v as Kept[]) : [];
+  } catch {
+    return [];
+  }
+};
 
 /** Lit la position du téléphone (GPS précis, sans cache). Rien n'est envoyé si la zone n'est pas demandée. */
 function locate(): Promise<Pos | null> {
@@ -52,11 +75,49 @@ export function PhonePunch({
         position = await locate();
       }
       setStep("Enregistrement…");
-      const r = await phonePunchAction({ establishmentId, kind, position, signature });
+      const at = new Date().toISOString();
+      let r: { ok: boolean; message: string };
+      try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("hors ligne");
+        r = await phonePunchAction({ establishmentId, kind, position, signature });
+      } catch {
+        // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        writeStored(KEPT, JSON.stringify([...readKept(), { id, establishmentId, kind, at, position, signature }]));
+        r = {
+          ok: true,
+          message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
+        };
+      }
       setStep(null);
       setResult(r);
-      if (r.ok) router.refresh();
+      if (r.ok && navigator.onLine) router.refresh();
     });
+  const kept = useStored(KEPT);
+  const waiting = kept ? readKept().length : 0;
+  const flush = useCallback(async () => {
+    const list = readKept();
+    if (!list.length || !navigator.onLine) return;
+    try {
+      const r = await phoneOfflineAction(list);
+      const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
+      writeStored(KEPT, JSON.stringify(readKept().filter((x) => !gone.has(x.id))));
+      if (r.rejected.length)
+        setResult({ ok: false, message: `Pointage gardé hors ligne refusé : ${r.rejected[0]!.message}` });
+      else if (r.done.length) {
+        setResult({ ok: true, message: "Pointage gardé hors ligne envoyé : à valider par votre responsable." });
+        router.refresh();
+      }
+    } catch {
+      /* toujours sans réseau : on réessaiera */
+    }
+  }, [router]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés dès l'ouverture (système externe : réseau)
+    void flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [flush]);
   return (
     <div className="mt-4 grid gap-3" data-phone-punch>
       {zoneRadius !== null && (
@@ -64,6 +125,16 @@ export function PhonePunch({
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis
           n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.
+        </p>
+      )}
+      {waiting > 0 && (
+        <p
+          role="status"
+          className="rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-warning"
+          data-phone-kept={waiting}
+        >
+          {waiting > 1 ? `${waiting} pointages gardés` : "1 pointage gardé"} sur le téléphone : envoi au retour du
+          réseau.
         </p>
       )}
       {result && (

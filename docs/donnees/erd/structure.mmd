@@ -1,4 +1,14 @@
 erDiagram
+  client_measures {
+    uuid id PK
+    timestamptz created_at
+    text platform
+    text app_version
+    text route
+    text metric
+    numeric_12_3_ value
+    text message
+  }
   companies {
     uuid id PK
     uuid organization_id FK

@@ -10,6 +10,7 @@ type Tab =
   | "phototheque"
   | "developpeurs"
   | "securite"
+  | "vitesse"
   | "bdd"
   | "bdd-sources"
   | "bdd-journal"
@@ -37,6 +38,7 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
     pages: [
       ["developpeurs", "/plateforme/developpeurs", "Développeurs"],
       ["securite", "/plateforme/securite", "Sécurité"],
+      ["vitesse", "/plateforme/vitesse", "Vitesse réelle"],
       ["bdd", "/plateforme/base-de-donnees", "Base de données"],
       ["bdd-sources", "/plateforme/base-de-donnees/sources", "Sources"],
       ["bdd-journal", "/plateforme/base-de-donnees/qui-a-fait-quoi", "Qui a fait quoi"],

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.643)** : performance, lot 4 sur 4 : vitesse réelle mesurée chez les utilisateurs (Admin ALTAIR › Vitesse réelle), pointage du téléphone sans réseau, appli iPhone prête pour le hors ligne.
+
 **19/12/2026 (v0.642)** : performance, lot 3 sur 4 : écrans lourds allégés (planning, journal, photos de traçabilité, comparaison des établissements, pointeuse sans saut d'affichage).
 
 **19/12/2026 (v0.641)** : performance, lot 2 sur 4 : mises en ligne sans coupure (relais qui retient les pages pendant le redémarrage), export complet et feuilles de présence sans gonfler la mémoire.

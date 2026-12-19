@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
-import { DemoSandbox } from "@/components/site/demo";
+import { DemoSandboxLazy } from "@/components/site/demo-lazy";
 import { WhenVisible } from "@/components/site/when-visible";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
 import { storesSentence } from "@/lib/site/stores";
@@ -233,7 +233,7 @@ export default async function SiteHome() {
         />
         <div className="mt-14" data-reveal="scale">
           <WhenVisible minHeight={720}>
-            <DemoSandbox />
+            <DemoSandboxLazy />
           </WhenVisible>
         </div>
       </section>

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ClockError, punchPhone } from "@/lib/services/team/clock";
+import { ClockError, punchPhone, punchPhoneOffline } from "@/lib/services/team/clock";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 
 /* Pointage depuis le téléphone */
@@ -34,4 +34,49 @@ export async function phonePunchAction(input: {
     console.error("[pointage téléphone]", e);
     return { ok: false, message: "Erreur technique : rien n'a été enregistré. Pointez sur la borne." };
   }
+}
+
+/**
+ * Pointages du téléphone gardés sans réseau (PERF-17, v0.643), envoyés au retour du réseau : « à valider » par un
+ * responsable. Rend les pointages acceptés (doublons compris) et le motif de chaque refus.
+ */
+export async function phoneOfflineAction(
+  items: {
+    id: string;
+    establishmentId: string;
+    kind: ClockKind;
+    at: string;
+    position: { lat: number; lng: number; accuracy: number } | null;
+    signature: string;
+  }[],
+): Promise<{ done: string[]; rejected: { id: string; message: string }[] }> {
+  const s = await requirePage("self.view");
+  const done: string[] = [];
+  const rejected: { id: string; message: string }[] = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 20)) {
+    try {
+      const b64 =
+        typeof it.signature === "string" && it.signature.startsWith("data:image/png;base64,")
+          ? it.signature.slice(22)
+          : "";
+      const sign = b64 && b64.length <= 82_000 ? Buffer.from(b64, "base64") : null;
+      await punchPhoneOffline(
+        s.ctx,
+        { establishmentId: it.establishmentId, kind: it.kind, at: it.at, position: it.position },
+        new Date(),
+        undefined,
+        sign,
+      );
+      done.push(String(it.id));
+    } catch (e) {
+      if (e instanceof ClockError || e instanceof PermissionDeniedError || e instanceof ZodError)
+        rejected.push({ id: String(it.id), message: e instanceof ZodError ? "Pointage invalide." : e.message });
+      else throw e;
+    }
+  }
+  if (done.length) {
+    revalidatePath("/moi/pointer");
+    revalidatePath("/pointeuse", "layout");
+  }
+  return { done, rejected };
 }

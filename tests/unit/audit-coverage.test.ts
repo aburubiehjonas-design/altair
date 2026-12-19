@@ -18,6 +18,8 @@ const EXEMPT: Record<string, string> = {
     "fiches RappelConso publiques en cache ; les actions correctives ouvertes passent par haccp-corrective (journalisé)",
   "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
   "product-photos.ts": "cache en mémoire seulement",
+  "client-measures.ts":
+    "mesures de vitesse anonymes (route, métrique, valeur) et leur purge à 30 jours : aucune action d'une personne à tracer",
   "sync-journal.ts": "journal technique des synchronisations (integration_sync_runs), il est lui-même une trace",
   "sensitive-views.ts": "journal des consultations sensibles, il est lui-même une trace",
   "file-encryption.ts":

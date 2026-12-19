@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.643.0",
+    date: "2026-12-19",
+    title: "Pointer même sans réseau",
+    highlights: [
+      {
+        text: "Sur le téléphone, un pointage fait sans réseau est gardé puis envoyé tout seul, à valider par le responsable.",
+      },
+      { text: "ALTAIR mesure sa vitesse chez chacun pour repérer les écrans à accélérer, sans rien savoir de vous." },
+      { text: "La prochaine version de l'appli iPhone fonctionnera hors ligne comme sur Android." },
+    ],
+  },
+  {
     version: "0.642.0",
     date: "2026-12-19",
     title: "Écrans lourds plus légers",

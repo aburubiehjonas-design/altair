@@ -43,6 +43,8 @@ const NO_PERMISSION: Record<string, string> = {
   "signup.ts": "inscription publique d'un nouveau restaurant",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
+  "client-measures.ts":
+    "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
@@ -53,6 +55,8 @@ const NO_ORGANIZATION: Record<string, string> = {
     "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée",
   "product-photos.ts": "cache en mémoire des photos publiques",
+  "client-measures.ts":
+    "mesures de vitesse de la plateforme, sans organisation ni donnée d'un restaurant (route et métrique seulement)",
 };
 
 /** Écrans qui interrogent encore la base directement (à déplacer dans un service au lot 3). Ne rien ajouter ici. */

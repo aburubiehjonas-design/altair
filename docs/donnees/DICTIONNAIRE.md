@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-304 tables, 4053 colonnes, 1095 clés étrangères, 1383 index, 562 contrôles, 146 déclencheurs.
+305 tables, 4061 colonnes, 1095 clés étrangères, 1385 index, 566 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 18 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 43 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
@@ -513,6 +513,7 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
 | [dashboard_layouts](#t-dashboard_layouts) | Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés et leur ordre). | 5 | RLS par organisation |
@@ -531,6 +532,27 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
 | [organizations](#t-organizations) | — | 18 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 7 | commune |
+
+<a id="t-client_measures"></a>
+
+### client_measures
+
+Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `platform` | text | non |  |  |
+| `app_version` | text | oui |  |  |
+| `route` | text | non |  |  |
+| `metric` | text | non |  |  |
+| `value` | numeric(12,3) | oui |  |  |
+| `message` | text | oui |  | personnel |
+
+Index : `client_measures_pkey` (clé primaire) `btree (id)` ; `client_measures_time_idx` `btree (created_at)`.
+
+Contrôles : `client_measures_message_ck` `CHECK (((message IS NULL) OR (length(message) <= 300)))` ; `client_measures_metric_ck` `CHECK ((metric = ANY (ARRAY['LCP'::text, 'INP'::text, 'CLS'::text, 'FCP'::text, 'TTFB'::text, 'error'::text])))` ; `client_measures_platform_ck` `CHECK ((platform = ANY (ARRAY['web'::text, 'ios'::text, 'android'::text])))` ; `client_measures_route_ck` `CHECK ((length(route) <= 200))`.
 
 <a id="t-companies"></a>
 
