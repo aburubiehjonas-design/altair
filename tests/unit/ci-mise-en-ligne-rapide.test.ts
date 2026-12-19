@@ -41,6 +41,12 @@ describe("CI : mise en ligne rapide sans perdre la sécurité", () => {
     expect(job("e2e")).toContain('test "${{ needs.e2e-parcours.result }}" = success');
   });
 
+  it("verify = tout : tests, contrôles, couverture ET parcours e2e (contrôle requis sur main)", () => {
+    const verify = job("verify");
+    expect(verify).toMatch(/needs: \[deja-teste, tests, checks, coverage, e2e-parcours\]/);
+    expect(verify).toContain('test "${{ needs.e2e-parcours.result }}" = success');
+  });
+
   it("pas d'étiquette « latest » sur des images construites avant la fin des tests", () => {
     expect(job("images")).not.toMatch(/:latest/);
   });

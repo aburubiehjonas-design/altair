@@ -151,18 +151,19 @@ jobs:
       - run: pnpm build
 
   # Nom conservé : les fils et le déploiement attendent « verify ». Vert seulement si tous les morceaux et contrôles le sont.
-  # Sur main, vert aussi quand le même code a déjà tout passé sur sa branche (job « déjà testé ? »).
+  # Depuis la v0.610.2, verify attend aussi les parcours e2e : un seul contrôle « verify » vert = TOUT est vert (contrôle
+  # requis par la protection de main, fusion automatique possible). Sur main, vert aussi quand le même code a déjà tout passé sur sa branche (job « déjà testé ? »).
   verify:
-    needs: [deja-teste, tests, checks, coverage]
+    needs: [deja-teste, tests, checks, coverage, e2e-parcours]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Résultat
         run: |
-          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
+          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · e2e: ${{ needs.e2e-parcours.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
           if [ "${{ needs.deja-teste.result }}" = success ] && [ "${{ needs.deja-teste.outputs.ok }}" = true ]; then exit 0; fi
-          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success
+          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success && test "${{ needs.e2e-parcours.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs, un fichier par module dans tests/e2e/parcours/, tableau par module dans le résumé) sur l'application construite, base neuve et organisation de démonstration.
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
