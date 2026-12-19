@@ -1,12 +1,19 @@
 # Journal des modifications
 
-## [0.634.3] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
+## [0.634.7] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
 
 ### Changé (demande de Jonas du 19/12 : « Mon compte au propre et simple, des espaces ça sert à rien… minimaliste » et « Modules aussi bien présentés »)
 - **Mon compte** (`/profil`) : une colonne (max. 2xl) au lieu d'une grille de cartes à hauteurs inégales. En tête : pastille aux initiales, nom, e-mail, rôle et organisation. Groupes **Connexion** (e-mail et nom d'utilisateur, mot de passe, double authentification seulement là où elle existait, Mes notifications ; formulaires dépliés sur place), **Mon établissement** (Mes restaurants avec leurs noms, Équipe et accès, Modules ouverts, Connexions, Journal et données, chacun selon les droits ; absent du compte console ALTAIR) et **Sur mon téléphone** (installation, applications à télécharger).
 - **Réglages › Modules** (`/administration/modules`) : même présentation, un groupe par module avec sa couleur et une icône par réglage. Liens inchangés (dont Réponses aux avis).
 - Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
 - e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
+
+## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
+
+### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
+- **Réglages › Connexions** : une liste, une ligne par compte (icône, nom, usage en une ligne, état « Connecté », « À relier », « 1 sur 2 », « En erreur »). Google, Facebook et Instagram, Club des groupes s'ouvrent sur place (`<details>`) ; boîte Gmail d'envoi et Pennylane mènent à leur page de réglage. Textes de la partie Google raccourcis ; Facebook et Instagram : choix de l'établissement seul, sans période.
+- **Compte du Club des groupes** relié dans Connexions, établissement par établissement (`src/components/groups/club-connection-view.tsx`, mêmes actions et mêmes droits). La page **Groupes** n'a plus le formulaire : elle dit seulement si le compte est relié, avec un lien vers Connexions.
+- Aucune connexion existante touchée, pas de migration.
 
 ## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
 

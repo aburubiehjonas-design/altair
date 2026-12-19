@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.3",
+    version: "0.634.7",
     date: "2026-12-19",
     title: "Mon compte et Modules, plus simples",
     highlights: [
@@ -31,6 +31,21 @@ export const RELEASES = [
       {
         text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
         href: "/administration/modules",
+      },
+    ],
+  },
+  {
+    version: "0.634.2",
+    date: "2026-12-19",
+    title: "Connexions : tous les comptes au même endroit, plus simple",
+    highlights: [
+      {
+        text: "Réglages › Connexions montre une ligne par compte (Google, Facebook et Instagram, Club des groupes, boîte Gmail, Pennylane) avec son état. Un clic ouvre le détail pour relier, choisir la fiche ou délier.",
+        href: "/administration/connexions",
+      },
+      {
+        text: "Le compte du Club des groupes se relie maintenant ici, établissement par établissement. La page Groupes affiche seulement s'il est relié.",
+        href: "/groupes",
       },
     ],
   },

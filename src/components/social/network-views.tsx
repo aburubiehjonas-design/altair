@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
 import Link from "next/link";
@@ -846,7 +847,13 @@ export async function NetworkConnection({
   path?: string;
   embedded?: boolean;
 }) {
-  const { est, filter } = await oneEstablishment(s, sp, path);
+  const { scope, est, filter: periodFilter } = await oneEstablishment(s, sp, path);
+  // Dans Connexions (v0.634.2) : le seul choix utile est l'établissement, sans période.
+  const filter = embedded ? (
+    <EstablishmentPicker action={path} establishments={scope.establishments} selected={est.id} />
+  ) : (
+    periodFilter
+  );
   const connect = hasPermission(s.ctx, "connect.manage");
   const meta = await getMetaStatus(s.ctx, est.id);
   const msg = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
@@ -870,7 +877,7 @@ export async function NetworkConnection({
       )}
       <div className="grid grid-cols-1 items-start gap-4">
         <Card data-meta-connection>
-          <CardTitle>Facebook et Instagram</CardTitle>
+          {!embedded && <CardTitle>Facebook et Instagram</CardTitle>}
           {meta.state === "connected" && (
             <p className="mb-3 text-sm">
               <Badge tone="success">Relié</Badge> {meta.pageName}

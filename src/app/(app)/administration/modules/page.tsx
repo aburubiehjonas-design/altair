@@ -50,7 +50,7 @@ const iconFor = (href: string): LucideIcon =>
 
 /**
  * Réglages des modules (audit Réglages RG-09b, lot 2) : un raccourci vers les réglages de chaque module ouvert.
- * v0.634.3 (demande de Jonas du 19/12/2026, « propre et minimaliste ») : une colonne, un groupe par module avec sa couleur.
+ * v0.634.7 (demande de Jonas du 19/12/2026, « propre et minimaliste ») : une colonne, un groupe par module avec sa couleur.
  */
 export default async function ModuleSettingsPage() {
   const s = await requirePage("structure.view");
