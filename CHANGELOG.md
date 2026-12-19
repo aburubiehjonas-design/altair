@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.625.0] — 19/12/2026 — Audit UX, lot 1 « Plus d'impasse »
+
+### Corrigé (audit UX et design du 19/12, lot 1 choisi par Jonas)
+- **Rôle « RH et planning » bloqué (A1, P0)** : sans tableau de bord, ce rôle arrivait sur « Mon espace » (« Votre compte n'est relié à aucune fiche salarié ») et « Mes autres outils » renvoyait vers son propre espace ; Équipe et Planning n'étaient joignables qu'en tapant l'adresse. `landingFor` (`src/lib/shell/navigation.ts`) n'envoie plus vers `/moi` un compte qui a `team.view` : il arrive sur Équipe. `otherToolsHref` (`src/lib/team/my-space.ts`) renvoie vers `/equipe`. Test dans `tests/unit/navigation.test.ts`.
+- **Liens vers « Accès refusé » (A2)** : « Accès contrôleur » n'est plus proposé dans Tout le HACCP aux comptes qui ne gèrent pas le HACCP (tablette cuisine) ; « Envoyer à la comptable (Fin de mois) » n'apparaît plus dans le menu du planning pour qui ne lit pas la paie (chef).
+- **Applis iPhone et iPad en français (A5)** : la fiche App Store indiquait « Langue : anglais » (modèle Capacitor). `mobile/scripts/build-app.mjs` déclare le français (`CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `developmentRegion` du projet). Pris en compte à la prochaine publication des applis. Le nom du vendeur, le site et l'adresse d'assistance des fiches se changent dans App Store Connect et la Play Console (Jonas).
+- A3 (accueil et HACCP d'accord) et A4 (signe « − » du congélateur) sont confiés au fil HACCP, qui corrige ces écrans.
+- Aucune migration.
+
 ## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible
 
 ### Corrigé

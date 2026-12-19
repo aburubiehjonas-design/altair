@@ -247,6 +247,8 @@ if (wantIos) {
   edit("ios/App/App/Info.plist", (s) => {
     const add = {
       CFBundleDisplayName: app.shortName,
+      // Audit UX v0.625 (A5) : l'App Store affichait « Langue : anglais » (modèle Capacitor en anglais).
+      CFBundleDevelopmentRegion: "fr",
       NSCameraUsageDescription: app.camera,
       NSPhotoLibraryUsageDescription: "Choisir une photo déjà prise pour l'ajouter dans ALTAIR.",
       ITSAppUsesNonExemptEncryption: false,
@@ -259,10 +261,20 @@ if (wantIos) {
         ? s.replace(re, `<key>${k}</key>\n\t${value}`)
         : s.replace(/<dict>/, `<dict>\n\t<key>${k}</key>\n\t${value}`);
     }
+    // Langue déclarée de l'application : français seulement (lu par l'App Store pour la ligne « Langues »).
+    if (!s.includes("<key>CFBundleLocalizations</key>"))
+      s = s.replace(
+        /<dict>/,
+        "<dict>\n\t<key>CFBundleLocalizations</key>\n\t<array>\n\t\t<string>fr</string>\n\t</array>",
+      );
     return s;
   });
   edit("ios/App/App.xcodeproj/project.pbxproj", (s) =>
     s
+      .replace(/developmentRegion = [^;]+;/g, "developmentRegion = fr;")
+      .replace(/knownRegions = \(([^)]*)\);/g, (m, inner) =>
+        /\bfr\b/.test(inner) ? m : `knownRegions = (${inner.trimEnd()}\n\t\t\t\tfr,\n\t\t\t);`,
+      )
       .replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
       .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`)
       // Droit « aps-environment » (notifications) : fichier d'autorisations rattaché à la cible App.

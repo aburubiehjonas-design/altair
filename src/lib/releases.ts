@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.625.0",
+    date: "2026-12-19",
+    title: "Plus de page sans issue",
+    highlights: [
+      { text: "Un compte « RH et planning » arrive directement sur Équipe.", href: "/equipe" },
+      { text: "Les liens vers une page que votre rôle ne peut pas ouvrir ne sont plus proposés." },
+      { text: "Les applis iPhone et iPad sont déclarées en français sur l'App Store." },
+    ],
+  },
+  {
     version: "0.610.0",
     date: "2026-12-19",
     title: "Photo de profil Instagram visible",

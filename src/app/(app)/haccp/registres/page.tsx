@@ -23,7 +23,9 @@ export default async function HaccpRegistersPage({
 }) {
   const s = await requirePage("haccp.view");
   // Gestion des tablettes, heures et rappels : responsables HACCP seulement (v0.383 : ces liens étaient montrés à tous).
-  const manageOnly = new Set(["/haccp/appareils", "/haccp/heures"]);
+  // Audit UX v0.625 (A2) : « Accès contrôleur » aussi (page réservée aux responsables, la tablette cuisine tombait sur
+  // « Accès refusé »).
+  const manageOnly = new Set(["/haccp/appareils", "/haccp/heures", "/haccp/controleur"]);
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const allowed = HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter(
     (h) => (canManage || !manageOnly.has(h)) && !(s.tablet && h === "/haccp/dossier"),

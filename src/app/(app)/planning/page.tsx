@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/team/hour-bank";
 import {
@@ -645,14 +645,17 @@ export default async function PlanningPage({
                 </button>
               </div>
             </form>
-            {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. */}
-            <Link
-              href={`/rh/fin-de-mois?e=${est.id}&mois=${addDays(monday, 3).slice(0, 7)}`}
-              className="block rounded-lg px-2.5 py-1.5 font-medium hover:bg-surface-2"
-              data-month-close-link
-            >
-              Envoyer à la comptable (Fin de mois)
-            </Link>
+            {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. Audit UX v0.625 (A2) : seulement pour qui
+                peut lire la paie (le chef tombait sur « Accès refusé »). */}
+            {canReadPayroll(s.ctx) && (
+              <Link
+                href={`/rh/fin-de-mois?e=${est.id}&mois=${addDays(monday, 3).slice(0, 7)}`}
+                className="block rounded-lg px-2.5 py-1.5 font-medium hover:bg-surface-2"
+                data-month-close-link
+              >
+                Envoyer à la comptable (Fin de mois)
+              </Link>
+            )}
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
             <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">
               Horaires types
