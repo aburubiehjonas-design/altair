@@ -22,6 +22,7 @@ import {
 import { MAIL_PROVIDER, disconnectMail } from "@/lib/services/core/mail";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/assistant";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
+import { CASHPAD_PROVIDER, disconnectCashpad, runCashpadSync } from "@/lib/services/finance/cashpad";
 import { DomainError } from "@/lib/errors";
 
 export class ConnectError extends DomainError {}
@@ -30,10 +31,11 @@ const IC = schema.integrationConnections;
 const RUNS = schema.integrationSyncRuns;
 
 /** Connecteurs qu'ALTAIR sait réellement lire, établissement par établissement (synchronisation manuelle et automatique). */
-export const SYNCABLE_PROVIDERS = [PENNYLANE_PROVIDER] as const;
+export const SYNCABLE_PROVIDERS = [PENNYLANE_PROVIDER, CASHPAD_PROVIDER] as const;
 /** Connecteurs dont un accès peut être enregistré dans ALTAIR (donc déconnecté). */
 export const DISCONNECTABLE_PROVIDERS = [
   PENNYLANE_PROVIDER,
+  CASHPAD_PROVIDER,
   MAIL_PROVIDER,
   AI_PROVIDER,
   GOOGLE_ACCOUNT_PROVIDER,
@@ -41,6 +43,7 @@ export const DISCONNECTABLE_PROVIDERS = [
 /** Page où l'accès se saisit (jeton, mot de passe d'application, clé). */
 export const SETUP_HREF: Record<string, string> = {
   [PENNYLANE_PROVIDER]: "/banque/pennylane",
+  [CASHPAD_PROVIDER]: "/ventes/caisse",
   [MAIL_PROVIDER]: "/equipe/emails",
   [AI_PROVIDER]: "/intelligence/reglages",
   [GOOGLE_ACCOUNT_PROVIDER]: "/administration/connexions",
@@ -67,6 +70,21 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
     { from: "remaining_amount_with_tax", to: "Reste à payer ou à encaisser" },
     { from: "payment_status (paid, to_be_paid, partial…)", to: "Statut de paiement (payé, à payer, partiel, inconnu)" },
     { from: "supplier.name / customer.name", to: "Tiers" },
+  ],
+  [CASHPAD_PROVIDER]: [
+    {
+      from: "Clôture (sequential_id)",
+      to: "Lot de ventes « Caisse Cashpad »",
+      note: "Une clôture n'est lue qu'une fois ; un ticket déjà importé n'est jamais compté deux fois.",
+    },
+    { from: "Ticket (date, n°, serveur, table, couverts, mode de consommation)", to: "Ticket de vente" },
+    {
+      from: "Lignes (produit, code, quantité, prix, TVA)",
+      to: "Lignes de vente",
+      note: "Reliées aux fiches techniques : consommation théorique des stocks et coût matière.",
+    },
+    { from: "Paiements (moyen, montant)", to: "Paiements du ticket", note: "Gardés si leur somme égale le ticket." },
+    { from: "Journée en cours (live_data)", to: "Ventes › Caisse, en direct", note: "Affichée, jamais enregistrée." },
   ],
   [MAIL_PROVIDER]: [
     {
@@ -407,6 +425,10 @@ export async function disconnectConnector(
     if (!establishmentId) throw new ConnectError("Choisissez l'établissement à déconnecter.");
     return disconnectPennylane(ctx, establishmentId, dbx);
   }
+  if (provider === CASHPAD_PROVIDER) {
+    if (!establishmentId) throw new ConnectError("Choisissez l'établissement à déconnecter.");
+    return disconnectCashpad(ctx, establishmentId, dbx);
+  }
   if (provider === MAIL_PROVIDER) {
     await disconnectMail(ctx, dbx);
     return { recordsDeleted: 0, historyDeleted: 0 };
@@ -446,6 +468,12 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
     failed = 0;
   for (const c of due) {
     try {
+      if (c.provider === CASHPAD_PROVIDER) {
+        const r = await runCashpadSync(c, { userId: null, trigger: "auto" }, dbx, undefined, now);
+        if (r.error) failed++;
+        else ok++;
+        continue;
+      }
       const r = await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
       if (Object.values(r).some((k) => k && !k.error)) ok++;
       else failed++;

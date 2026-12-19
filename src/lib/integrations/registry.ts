@@ -85,19 +85,21 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     priority: 1,
     phase: 2,
     officialApi:
-      "Aucune API publique documentée trouvée. Intégrations tierces existantes (Pennylane, agrégateurs type Chift) : modalités et coûts non vérifiés.",
-    verification: "unknown",
+      "API « salesdata » v2 de Cashpad, sans documentation publique : clôtures (archives), contenu d'une clôture (tickets, lignes, paiements, TVA) et journée en cours (live_data). Accès délivrés par Cashpad, établissement par établissement.",
+    verification: "documented_unverified",
     verificationNote:
-      "Revérifié le 29/11/2026 (docs Chift et Zenchef) : pas de documentation d'API publique ; identifiants délivrés par le support Cashpad ou le revendeur ; d'après Chift, commandes clôturées et clôtures de journée seulement, par périodes de 3 jours. Aucune hypothèse retenue dans le code. 30/11/2026 (v0.136) : aucun changement d'état, aucun appel ; un export de caisse quelconque peut être importé avec une association de colonnes validée par l'utilisateur et mémorisée.",
+      "Relu le 19/12/2026. Pages d'aide Chift, Skello et Belorder : les accès (identifiant d'installation, adresse du serveur) se demandent au support Cashpad (support@cashpad.fr) ou au revendeur. Connecteur libre tap-cashpad (github.com/uptilab2/tap-cashpad, AGPL, aucun code repris) : serveur https://www6.cashpad.net/api/salesdata/v2/<installation>/, paramètres apiuser_email et apiuser_token, routes archives, archive_content et live_data. Codé en v0.633.9 (lecture seule), jamais appelé réellement : unité des montants (euros ou centimes) confirmée par le restaurant sur un vrai chiffre au premier test ; forme exacte des réponses à confirmer au premier appel réel (K-670).",
     source:
-      "docs.chift.eu (connectors/pos/cashpad), help.zenchef.com « Cashpad », page d'intégration Cashpad sur pennylane.com",
-    checkedOn: "2026-11-30",
-    auth: "Inconnue",
-    dataScope: "Souhaité : tickets, lignes, TVA, paiements, remises, annulations, couverts, clôtures.",
+      "github.com/uptilab2/tap-cashpad (code lu le 19/12/2026) ; docs.chift.eu (connecteur Cashpad), help.skello.io « How to connect Skello to Cashpad », belorder.zendesk.com « Activer votre caisse Cashpad »",
+    checkedOn: "2026-12-19",
+    auth: "Identifiant d'installation + e-mail de l'utilisateur API + clé API (chiffrée AES-256-GCM dans ALTAIR), par établissement",
+    dataScope:
+      "Clôtures : tickets, lignes (produit, quantité, prix, TVA), serveur, table, couverts, mode de consommation, paiements, annulations ; journée en cours (total, tickets, couverts, paiements).",
     fallback:
-      "Import CSV au format pivot ALTAIR v1 ou v2 enrichi, ou export de caisse tel quel avec association des colonnes mémorisée (opérationnel ; aucune hypothèse sur l'export natif Cashpad)",
+      "Import CSV au format pivot ALTAIR v1 ou v2 enrichi, ou export de caisse tel quel avec association des colonnes mémorisée (opérationnel)",
     fallbackHref: "/ventes",
     docsUrl: null,
+    accessRequired: true,
   },
   {
     provider: "gmail",

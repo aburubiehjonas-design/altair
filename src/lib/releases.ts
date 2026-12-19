@@ -17,6 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.633.9",
+    date: "2026-12-19",
+    title: "Caisse Cashpad reliée à ALTAIR",
+    highlights: [
+      {
+        text: "Nouvelle page Ventes › Caisse Cashpad : collez les accès que Cashpad vous donne pour chaque établissement (identifiant d'installation, e-mail, clé API). La clé est chiffrée.",
+        href: "/ventes/caisse",
+      },
+      {
+        text: "ALTAIR lit un vrai montant chez Cashpad et vous demande de choisir le même que dans votre caisse, une seule fois. Ensuite, chaque service clôturé arrive tout seul dans vos ventes, toutes les heures.",
+      },
+      {
+        text: "Ces ventes alimentent sans rien saisir le planning (masse salariale en % du chiffre d'affaires), les stocks (consommation théorique par fiche technique), les serveurs et la Finance.",
+      },
+      {
+        text: "La journée en cours s'affiche en direct : ventes, tickets, couverts, ticket moyen et encaissements par moyen de paiement.",
+      },
+      {
+        text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
+      },
+    ],
+  },
+  {
     version: "0.633.2",
     date: "2026-12-19",
     title: "Planning : dévalider un shift",

@@ -134,8 +134,12 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     "centre des connexions : santé, historique, synchronisation automatique, déconnexion avec effacement",
     async () => {
       const p = owner.page;
+      // Caisse Cashpad (v0.633.9) : accès par établissement saisis dans Ventes › Caisse, jamais « connecté » sans appel réel.
       await p.goto(BASE + "/connect/cashpad");
-      await p.getByText("Connexion directe non disponible").waitFor();
+      await p.locator('[data-connector-detail="cashpad"]').getByText("Accès requis").waitFor();
+      await p.getByRole("link", { name: "Connecter", exact: true }).first().click();
+      await p.locator("[data-cashpad-connection]").waitFor();
+      await p.locator("[data-cashpad-guide]").waitFor();
       await p.goto(BASE + "/banque/pennylane");
       await p.fill("#pl-token", "jeton_e2e_centre_connexions_0123456789");
       await p.getByRole("button", { name: "Connecter Pennylane" }).click();

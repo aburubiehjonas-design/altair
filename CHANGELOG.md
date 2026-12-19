@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.633.9] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
+
+### Ajouté (demande de Jonas du 19/12 : accès Cashpad de chaque établissement saisis par le client, chiffres reliés à tous les modules)
+- **Ventes › Caisse Cashpad** (`/ventes/caisse`) : accès par établissement (identifiant d'installation, e-mail de l'utilisateur API, clé API chiffrée AES-256-GCM, adresse du serveur facultative limitée aux noms `*.cashpad.net|fr|io` en https). Test réel aussitôt ; « En attente » tant que Cashpad n'a pas répondu (rien n'est simulé).
+- **Unité des montants confirmée par le restaurant** : ALTAIR montre un vrai total (dernière clôture ou journée en cours) lu de deux façons (euros / centimes) ; aucun import avant ce choix (`confirmCashpadUnit`).
+- **Lecture des clôtures** (`runCashpadSync`, `src/lib/services/finance/cashpad.ts`) : liste `archives` depuis le dernier numéro lu, contenu `archive_content` converti au format ALTAIR v2 (`src/lib/cashpad/convert.ts`) puis enregistré par le même chemin qu'un import de fichier (`importParsedSales`, extrait de `importSalesFile`) : contrôles TVA, doublons de ligne et de ticket, mois clôturé. Lot `source = "cashpad"`. Première lecture : 60 derniers jours ; 40 clôtures au plus par passage ; planificateur toutes les heures (`runAutoSyncs`).
+- Conversion : tickets annulés ignorés ; lignes gardées si leur total égale le ticket (montant de ligne ou prix unitaire × quantité), sinon un article par taux depuis le récapitulatif de TVA ; paiements gardés si leur somme égale le ticket ; taux 10 / 0,1 / 1000 ramenés au taux connu.
+- **Journée en cours** (`live_data`) affichée en `Figure` provisoires (ventes TTC/HT, tickets, couverts, ticket moyen, encaissements par moyen), jamais enregistrée.
+- Centre des connexions : Cashpad par établissement (synchronisation, lecture automatique, déconnexion : clé et historique effacés, ventes gardées). Bouton « Caisse Cashpad » en tête de Ventes.
+- Tests : `tests/unit/cashpad-convert.test.ts`, `tests/integration/cashpad.test.ts` (faux Cashpad, aucun réseau). Aucune migration (table `integration_connections` existante).
+
+### À vérifier au premier appel réel (K-670)
+- API sans documentation publique : routes et champs relevés dans le connecteur libre tap-cashpad (lu le 19/12/2026, aucun code repris) et les pages d'aide Chift, Skello, Belorder. `INTEGRATION_REGISTRY.md` et `registry.ts` mis à jour.
+
 ## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
 
 ### Ajouté (demande de Jonas du 19/12 : « la possibilité aussi de dévalider le shift »)
