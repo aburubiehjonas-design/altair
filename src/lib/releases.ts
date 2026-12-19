@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.619.0",
+    version: "0.618.1",
     date: "2026-12-19",
     title: "Commander : les vraies photos sur téléphone",
     highlights: [

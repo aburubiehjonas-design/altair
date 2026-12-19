@@ -52,7 +52,7 @@ export const TABLET_HOME: Record<TabletMode, string> = {
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = {
   pointeuse: [],
   haccp: ["/haccp"],
-  // « /produits/phototheque » (v0.619, bug porteur 19/12) : sans lui, le téléphone appairé recevait un refus pour chaque photo de la
+  // « /produits/phototheque » (v0.618.1, bug porteur 19/12) : sans lui, le téléphone appairé recevait un refus pour chaque photo de la
   // photothèque ALTAIR et n'affichait que l'illustration de secours.
   achats: ["/achats", "/fournisseurs", "/stocks", "/menus", "/produits/photo", "/produits/phototheque", "/media"],
 };
