@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.617.0] — 19/12/2026 — Cybersécurité, lot 2
+
+### Sécurité (audit cyber global v0.610, lot 2, carte de Jonas « Les 3 lots, un par un »)
+- **CY-04 Journal d'audit cloisonné** : sous le rôle `altair_tenant`, `audit_log` n'est plus lisible d'une organisation à l'autre (les valeurs avant/après d'une autre société restaient lisibles en cas de faille d'injection). Écriture permise pour l'organisation liée ou sans organisation (événements de compte). Migration `0265_cyber_journal_cloisonne` (politique RLS dédiée, la table reste exclue de `altair_enable_tenant_rls()`). Test dans `tests/integration/rls-isolation.test.ts`.
+- **CY-06 Sessions des applications plafonnées** : toujours 30 jours prolongés à l'usage (ADR-331), mais jamais plus de 90 jours après la connexion (`APP_SESSION_MAX_DAYS`, `appSessionExpiry`). La page Confidentialité dit maintenant la vérité (12 h dans un navigateur, 30 jours glissants et 90 jours au plus dans les applis). Test dans `tests/integration/app-session.test.ts`.
+- **CY-12 Android** : les applis se construisent avec `android:allowBackup="false"` (`mobile/scripts/build-app.mjs`) : le témoin de session ne part plus dans la sauvegarde du téléphone. Effet à la prochaine version publiée sur Google Play.
+- Restent pour plus tard (K-636) : colonnes secrètes de `users` sous le rôle de cloisonnement (CY-04), refus de permission rendus en 500 (CY-11), en-tête `x-middleware-rewrite` (CY-13, réglage Nginx), entrées malformées des actions serveur (CY-17).
+
 ## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
 
 ### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)

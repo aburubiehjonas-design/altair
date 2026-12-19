@@ -1842,6 +1842,13 @@
       "when": 1797661855432,
       "tag": "0264_retrait_responsable_achats",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1797661915432,
+      "tag": "0265_cyber_journal_cloisonne",
+      "breakpoints": true
     }
   ]
 }

@@ -474,7 +474,7 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
     }
   } else if (!row.session.impersonatorUserId && storeAppFromUserAgent(row.session.userAgent)) {
     // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
-    const want = new Date(Date.now() + APP_SESSION_DAYS * DAY_MS);
+    const want = appSessionExpiry(row.session.createdAt, new Date());
     if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {
       try {
         await dbx.update(schema.sessions).set({ expiresAt: want }).where(eq(schema.sessions.id, row.session.id));
@@ -485,6 +485,17 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
     }
   }
   return row;
+}
+
+/**
+ * Applications des stores (ADR-331) : 30 jours prolongés à l'usage, mais jamais plus de 90 jours après la connexion
+ * (audit cyber v0.610, CY-06) : un témoin volé ou un téléphone perdu ne garde pas l'accès indéfiniment.
+ */
+export const APP_SESSION_MAX_DAYS = 90;
+export function appSessionExpiry(createdAt: Date, now: Date): Date {
+  return new Date(
+    Math.min(createdAt.getTime() + APP_SESSION_MAX_DAYS * DAY_MS, now.getTime() + APP_SESSION_DAYS * DAY_MS),
+  );
 }
 
 /** Administrateur ALTAIR (audit admin AA-07, v0.602) : 1 h sans activité, 8 h au plus après la connexion. */

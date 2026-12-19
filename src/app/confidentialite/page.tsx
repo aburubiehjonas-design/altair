@@ -149,7 +149,10 @@ export default function PrivacyPage() {
       <section>
         <h2>5. Combien de temps</h2>
         <ul>
-          <li>Session de connexion : 12 heures. Tentatives de connexion refusées : environ 1 jour.</li>
+          <li>
+            Session de connexion : 12 heures dans un navigateur ; dans les applications ALTAIR, 30 jours prolongés à
+            l&apos;usage, 90 jours au plus après la connexion. Tentatives de connexion refusées : environ 1 jour.
+          </li>
           <li>Copies des e-mails envoyés par ALTAIR : 12 mois.</li>
           <li>
             Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).
