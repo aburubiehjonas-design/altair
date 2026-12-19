@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.639.1] — 19/12/2026 — Cashpad dans Réglages › Connexions
+
+### Ajouté (suite de la caisse Cashpad v0.635.2 : « c'est vraiment sur cette page qu'on lie tout »)
+- **Réglages › Connexions** : ligne « Caisse Cashpad » (module Ventes visible et droit `sales.view`), état par établissement (« Connecté » quand l'unité des montants est confirmée, « 1 sur 2 », « En erreur », « À relier »), lien vers Ventes › Caisse Cashpad où se saisissent les accès. Pas de migration.
+- Test e2e : la ligne apparaît « À relier » et mène à la page Caisse Cashpad.
+
 ## [0.639.0] — 19/12/2026 — Marketing : publicité en lecture (audit Marketing, lot 6)
 
 ### Ajouté (audit Marketing du 19/12, MKX-06 publicité)
