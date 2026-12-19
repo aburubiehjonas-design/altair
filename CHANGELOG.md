@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
+
+### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
+- **Réglages › Connexions** : une liste, une ligne par compte (icône, nom, usage en une ligne, état « Connecté », « À relier », « 1 sur 2 », « En erreur »). Google, Facebook et Instagram, Club des groupes s'ouvrent sur place (`<details>`) ; boîte Gmail d'envoi et Pennylane mènent à leur page de réglage. Textes de la partie Google raccourcis ; Facebook et Instagram : choix de l'établissement seul, sans période.
+- **Compte du Club des groupes** relié dans Connexions, établissement par établissement (`src/components/groups/club-connection-view.tsx`, mêmes actions et mêmes droits). La page **Groupes** n'a plus le formulaire : elle dit seulement si le compte est relié, avec un lien vers Connexions.
+- Aucune connexion existante touchée, pas de migration.
+
 ## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
 
 ### Ajouté (audit Marketing du 19/12, MKX-07 et MKX-17)
