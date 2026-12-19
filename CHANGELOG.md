@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.627.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
+
+### Ajouté (audit UX et design du 19/12, lot 3 choisi par Jonas)
+- **Bouton « + » au téléphone (C2)** : au centre de la barre du bas, il ouvre les gestes de terrain permis au compte : relevé de température, réception de livraison, panne avec photo, absence d'un salarié, commande. Chaque raccourci exige le droit de sa page (test) et disparaît si son module est fermé. `src/lib/shell/quick-actions.ts`. Avec ce bouton, la barre montre deux modules (celui de la page toujours présent). « Rupture de produit » n'a pas de page aujourd'hui : pas de raccourci.
+- **Notifications à deux niveaux (C3)** : hygiène (températures, sondes), sécurité du compte et pannes partent en priorité haute, avec son, « urgentes » (time-sensitive) sur iPhone ; résumés, rapports, avis, idées et messages d'ALTAIR partent sans son ni écran allumé (priorité normale Android, « passive » sur iPhone), rangés dans le centre de notifications. Le reste ne change pas. `pushLevel` (`src/lib/notify/native-push.ts`). Le droit iOS « Time Sensitive » n'est pas demandé (il faudrait l'activer chez Apple) : sans lui l'iPhone traite l'alerte comme une notification normale avec son.
+
+### Non fait, et pourquoi
+- **C1 (centre « Aujourd'hui » avec tâches cochées « Fait »)** : l'accueil « À faire » rassemble déjà les sources et filtre par rôle de module (v0.448), et le fil HACCP rend l'accueil cohérent avec le HACCP du jour (son lot 4). Une case « Fait » contredirait la règle de Jonas du 14/12 (« les tâches disparaissent seules quand c'est réglé, pas de case à cocher »).
+- Aucune migration. Tests : `tests/unit/audit-ux-lot3.test.ts`.
+
 ## [0.626.0] — 19/12/2026 — Audit UX, lot 2 « Un seul téléphone »
 
 ### Changé (audit UX et design du 19/12, lot 2 choisi par Jonas)

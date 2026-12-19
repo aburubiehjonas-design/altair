@@ -20,6 +20,7 @@ import { CategoryBar } from "@/components/shell/category-bar";
 import { SideTools } from "@/components/shell/side-tools";
 import { AltairMark } from "@/components/brand/logo";
 import { viewOf } from "@/lib/modules/packs";
+import { quickActionsFor } from "@/lib/shell/quick-actions";
 import { switchOrganizationAction } from "./actions";
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
@@ -451,6 +452,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
           categories={storeApp ? [] : categories}
           home={!storeApp && !limited ? "/" : null}
+          actions={!storeApp && !limited ? quickActionsFor(s.ctx, viewOf(s.org)) : []}
         />
       )}
     </div>

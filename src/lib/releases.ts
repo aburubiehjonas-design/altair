@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.627.0",
+    date: "2026-12-19",
+    title: "Un bouton « + » pour les gestes du quotidien",
+    highlights: [
+      { text: "Au téléphone, le bouton « + » ouvre en un geste : relevé, réception, panne, absence, commande." },
+      { text: "Les alertes d'hygiène sonnent ; les résumés et rapports arrivent en silence dans vos notifications." },
+    ],
+  },
+  {
     version: "0.626.0",
     date: "2026-12-19",
     title: "La même barre partout au téléphone",
