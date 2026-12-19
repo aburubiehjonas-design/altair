@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.629.0",
+    date: "2026-12-19",
+    title: "Le briefing du jour sur l'accueil",
+    highlights: [
+      {
+        text: "En haut de l'accueil : l'équipe prévue ce midi et ce soir, et les livraisons attendues aujourd'hui.",
+        href: "/",
+      },
+    ],
+  },
+  {
     version: "0.628.0",
     date: "2026-12-19",
     title: "Moins de texte au téléphone",

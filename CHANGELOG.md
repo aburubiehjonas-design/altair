@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
+
+### Ajouté (audit UX et design du 19/12, lot 5 choisi par Jonas)
+- **Briefing du service (F1)** : en tête de l'accueil « À faire », un encadré « Aujourd'hui » dit en deux lignes l'équipe prévue (shifts du midi, du soir, à pourvoir) et les livraisons attendues (fournisseurs du jour, commandes en retard depuis 14 jours au plus). Chaque ligne mène au planning ou aux réceptions. Une lecture impossible affiche « Donnée manquante », jamais 0 ; une ligne n'apparaît qu'avec le droit et le module ouvert. Lecture seule. `serviceBriefing` (`src/lib/services/steering/service-briefing.ts`), `splitServices` (`src/lib/home/briefing.ts`). Les tâches HACCP du jour restent dans « À faire » (fil HACCP).
+
+### Non fait, et pourquoi
+- **F2 Assistant sans clé** : la page Intelligence fait partie du côté Pilotage, masqué par Jonas ; à reprendre quand il le réactive.
+- **F3 Lecture d'étiquettes** et **G1 natif (vibrations, widgets, raccourcis)** : demandent de nouveaux modules dans les applications des stores, donc une nouvelle version et un nouvel examen Apple et Google. Le bouton retour d'Android est déjà géré par Capacitor (retour dans l'historique, sinon fermeture).
+- **F4** : les quantités proposées existent déjà dans Commander (stock et habitude, v0.551) ; le classement multi-sites dépend de la page Groupe, masquée avec le Pilotage.
+- Aucune migration. Test : `tests/unit/audit-ux-lot5.test.ts`.
+
 ## [0.628.0] — 19/12/2026 — Audit UX, lot 4 « Moins de texte »
 
 ### Changé (audit UX et design du 19/12, lot 4 choisi par Jonas)
