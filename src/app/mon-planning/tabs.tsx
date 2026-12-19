@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Clock3, FileText, LayoutGrid, Sun, UserRound } from "lucide-react";
+import { CalendarDays, Clock3, FileText, LayoutGrid, Sun, Timer, UserRound } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 /** Onglets de « Mon espace » (v0.276) : Espace salarié et Mon planning réunis en une seule application. */
 const TABS = [
-  { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
+  { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning", "/mon-planning/equipe"] },
+  // RHP-07 (v0.598) : le pointage au téléphone et le QR code de la borne sont dans Mon espace (plus d'espace /moi à part).
+  { href: "/mon-planning/pointer", label: "Pointer", icon: Timer, match: ["/mon-planning/pointer"] },
   // v0.395 : heures du mois, bande d'heures et congés en direct.
   { href: "/mon-planning/heures", label: "Heures", icon: Clock3, match: ["/mon-planning/heures"] },
   {
@@ -26,7 +28,7 @@ const TABS = [
 
 function isActive(path: string, t: (typeof TABS)[number]) {
   return t.href === "/mon-planning"
-    ? path === t.href || path.startsWith("/mon-planning/signer")
+    ? path === t.href || path.startsWith("/mon-planning/signer") || path.startsWith("/mon-planning/equipe")
     : t.match.some((m) => path === m || path.startsWith(`${m}/`));
 }
 

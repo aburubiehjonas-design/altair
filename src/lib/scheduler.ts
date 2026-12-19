@@ -515,12 +515,12 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (pu) info(`inscriptions non confirmées supprimées : ${pu}`);
       },
     },
-    // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
+    // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR retiré.
     {
       name: "sorties de salariés",
       run: async () => {
         const ex = await runEmployeeExits(todayParis(now));
-        if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`);
+        if (ex) info(`salariés sortis des effectifs (accès retiré) : ${ex}`);
       },
     },
     // DPAE envoyées par l'API (v0.338) : accusés de réception rangés seuls dans le dossier du salarié (lecture toutes les 10 minutes).

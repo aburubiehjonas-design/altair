@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.598.0",
+    date: "2026-12-18",
+    title: "Mon espace : pointer et voir l'équipe au même endroit",
+    highlights: [
+      {
+        text: "Les salariés pointent depuis l'onglet « Pointer » de Mon espace, et le QR code de la borne y mène aussi.",
+        href: "/mon-planning/pointer",
+      },
+      {
+        text: "Mon espace › Planning : le planning de toute l'équipe et la liste des collègues, sans changer d'application.",
+        href: "/mon-planning/equipe",
+      },
+      {
+        text: "Pointeuse : un pointage oublié saisi la nuit du changement d'heure demande « avant » ou « après » le changement.",
+        href: "/pointeuse",
+      },
+    ],
+  },
+  {
     version: "0.597.0",
     date: "2026-12-18",
     title: "RH : dossiers chiffrés et contrats vérifiés",

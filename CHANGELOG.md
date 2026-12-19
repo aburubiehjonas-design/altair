@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.598.0] — 18/12/2026 — RH : une seule application salarié (audit RH du 18/12, lot 3)
+
+### Corrigé (audit RH & Planning v0.571, lot 3)
+- **RHP-07 Une seule application salarié** : « Mon espace » gagne l'onglet **Pointer** (pointage au téléphone et QR code de la borne) et la page **L'équipe** (planning publié de l'équipe, jour ou semaine, et annuaire des collègues). Dans un navigateur, `/moi`, `/moi/pointer` (adresse du QR, lien gardé) et `/moi/equipe` mènent à Mon espace ; les applications PLANNING et POINTEUSE des stores, qui n'ouvrent pas Mon espace, gardent leurs pages. Écrans partagés dans `src/components/team/my-space/`.
+- **RHP-11 Code PIN retiré du serveur** : `punch()` exige toujours la signature (photo selon le réglage) ; `setPin`, `setPinPolicy`, `myPinStatus`, `setOwnPin`, `pinList`, `kioskRoster`, `verifyEmployeePin` et `pinProblem` supprimés ; plus de code PIN dans la démo ni dans l'étape d'intégration par défaut ; textes (sortie d'un salarié, fiche du module, droits) mis à jour. Les anciens codes restent effacés à la sortie et rendus dans l'export RGPD.
+- **RHP-12** : la date de retour du planning après un enregistrement est celle de Paris (plus la veille entre minuit et 2 h).
+- **RHP-17** : index alphabétique de la borne en cibles de 44 px.
+- **RHP-18** : lecture des contrats d'un salarié filtrée par organisation (shift).
+- **RHP-19** : plus de jointure sur les codes PIN dans l'émargement.
+- **RHP-20** : « Échange de shift (fonction retirée) » dans le journal des e-mails.
+- **RHP-23** : pointage oublié saisi la nuit du changement d'heure : une heure qui n'existe pas (mars) est refusée ; une heure vécue deux fois (octobre) demande « avant » ou « après » le changement (choix affiché seulement cette nuit-là).
+- **RHP-24** : alerte dans le planning pour un shift qui commence avant 5 h (la pointeuse le compte dans la nuit de la veille).
+- Aucune migration. ADR-335. K-627.
+
 ## [0.597.0] — 18/12/2026 — RH : preuves et droit (audit RH du 18/12, lot 2)
 
 ### Corrigé (audit RH & Planning v0.571, lot 2)
