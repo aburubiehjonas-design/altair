@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/team/hour-bank";
 import {
@@ -126,6 +126,8 @@ export async function loadPlanningView(
     .map(([id]) => id);
   const w = perf.week;
   const canManage = hasPermission(s.ctx, "team.manage");
+  // Audit UX v0.625 (A2) : « Fin de mois » seulement pour qui peut lire la paie (le chef tombait sur « Accès refusé »).
+  const canPayroll = canReadPayroll(s.ctx);
   // Filtre d'équipe (salle, cuisine…) : même vue, une équipe ou toutes.
   const teamFilter = typeof sp.equipe === "string" && w.teams.includes(sp.equipe) ? sp.equipe : null;
   const shownTeams = teamFilter ? [teamFilter] : w.teams;
@@ -221,6 +223,7 @@ export async function loadPlanningView(
     unsigned,
     w,
     canManage,
+    canPayroll,
     teamFilter,
     shownTeams,
     eq,

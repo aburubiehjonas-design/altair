@@ -87,7 +87,7 @@ export default async function NewReceptionPage({
       extras,
     };
     return (
-      <div className="max-w-xl lg:max-w-3xl">
+      <div className="max-w-xl md:max-w-3xl">
         <PageHeader
           eyebrow="ALTAIR HACCP"
           title="Corriger la réception"
@@ -108,7 +108,7 @@ export default async function NewReceptionPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   return (
-    <div className="max-w-xl lg:max-w-3xl">
+    <div className="max-w-xl md:max-w-3xl">
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Nouvelle réception"

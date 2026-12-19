@@ -69,6 +69,7 @@ export function PacksHome({
   longDay,
   manageOpen = false,
   central = true,
+  briefing = null,
 }: {
   ctx: AccessContext;
   firstName: string;
@@ -79,6 +80,8 @@ export function PacksHome({
   longDay: string;
   manageOpen?: boolean;
   central?: boolean;
+  /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
+  briefing?: React.ReactNode;
 }) {
   const mine = PACKS.filter((p) => packs.includes(p.code));
   const canManage = hasPermission(ctx, "structure.manage");
@@ -131,6 +134,7 @@ export function PacksHome({
           </nav>
         )}
       </div>
+      {briefing}
       {hiddenNotice && (
         <div className="mb-6">
           <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">
