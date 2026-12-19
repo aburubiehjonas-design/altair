@@ -13013,6 +13013,57 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "equipment_threshold_changes_org_idx": {
+          "name": "equipment_threshold_changes_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "equipment_threshold_changes_establishment_id_fkx": {
+          "name": "equipment_threshold_changes_establishment_id_fkx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "equipment_threshold_changes_changed_by_fkx": {
+          "name": "equipment_threshold_changes_changed_by_fkx",
+          "columns": [
+            {
+              "expression": "changed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -18262,6 +18313,21 @@
             },
             {
               "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "haccp_pms_versions_validated_by_fkx": {
+          "name": "haccp_pms_versions_validated_by_fkx",
+          "columns": [
+            {
+              "expression": "validated_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
