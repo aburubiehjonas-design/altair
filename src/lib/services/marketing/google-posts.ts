@@ -89,6 +89,7 @@ const S = schema.googlePostSettings,
   M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const newToken = () => randomBytes(24).toString("base64url");
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Message affiché tant que Google ne permet pas de publier (aucun essai consommé). */
 export const AWAITING_GOOGLE =
   "En attente d'accès Google : rien n'est publié tant que l'accès aux API Business Profile n'est pas accordé, le compte Google relié et la fiche choisie.";
@@ -774,6 +775,49 @@ export async function createGooglePost(
     });
     return r!.id;
   });
+}
+
+/**
+ * Actualité d'une campagne de groupe (v0.638) : créée en brouillon, l'établissement la relit, l'adapte et la valide
+ * (ou la refuse) comme tout brouillon ; rien ne part sans cette validation.
+ */
+export async function draftCampaignGooglePost(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { summary: string; scheduledAt: Date; campaignId: string },
+  dbx: DB | Tx = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "reviews.manage");
+  const content = await checkContent(
+    ctx,
+    establishmentId,
+    { topicType: "STANDARD", summary: input.summary },
+    dbx as DB,
+  );
+  const [r] = await dbx
+    .insert(P)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      source: "campagne",
+      sourceKey: input.campaignId,
+      generator: "humain",
+      ...content,
+      publicToken: newToken(),
+      scheduledFor: input.scheduledAt,
+      status: "brouillon",
+      createdBy: ctx.userId,
+    })
+    .returning({ id: P.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "google_post.campaign_draft",
+    entityType: "google_post",
+    entityId: r!.id,
+    after: { establishmentId, campaignId: input.campaignId, scheduledFor: input.scheduledAt.toISOString() },
+  });
+  return r!.id;
 }
 
 /** Modifier une actualité non publiée. Échec : repart planifiée (compteur remis à zéro) ; bloquée corrigée : brouillon, ou planifiée si déjà validée. */

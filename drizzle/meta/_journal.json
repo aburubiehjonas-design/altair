@@ -1912,6 +1912,13 @@
       "when": 1797711186575,
       "tag": "0274_reels_video",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797711487183,
+      "tag": "0275_campagnes_groupe",
+      "breakpoints": true
     }
   ]
 }

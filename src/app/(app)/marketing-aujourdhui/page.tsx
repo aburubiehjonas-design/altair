@@ -165,6 +165,16 @@ export default async function MarketingTodayPage({
         </Card>
       )}
 
+      {scope.establishments.length > 1 && (
+        <Link
+          href="/marketing-aujourdhui/campagnes"
+          className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+          data-today-campaigns
+        >
+          Campagnes du groupe : écrire une fois, chaque établissement valide
+        </Link>
+      )}
+
       {t.bookings && (
         <Card className="mb-4" data-today-bookings={t.bookings.total}>
           <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">

@@ -222,6 +222,28 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  group_campaign_sites {
+    uuid campaign_id FK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid google_post_id FK
+    uuid social_post_id FK
+    numeric_19_2_ budget
+    text note
+    timestamptz created_at
+  }
+  group_campaigns {
+    uuid id PK
+    uuid organization_id FK
+    text title
+    text google_text
+    text social_caption
+    text__ networks
+    uuid media_id FK
+    timestamptz scheduled_at
+    uuid created_by FK
+    timestamptz created_at
+  }
   lead_activities {
     uuid id PK
     uuid organization_id FK
@@ -825,6 +847,7 @@ erDiagram
   establishments ||--o{ google_post_settings : "establishment_id"
   establishments ||--o{ google_posts : "establishment_id"
   establishments ||--o{ group_bookings : "establishment_id"
+  establishments ||--o{ group_campaign_sites : "establishment_id"
   establishments ||--o{ leads : "establishment_id"
   establishments ||--o{ loyalty_cards : "establishment_id"
   establishments ||--o{ loyalty_events : "establishment_id"
@@ -859,12 +882,15 @@ erDiagram
   establishments ||--o{ whatsapp_settings : "establishment_id"
   floor_items ||--o{ reservation_tables : "table_id"
   floor_rooms ||--o{ floor_items : "room_id"
+  google_posts ||--o{ group_campaign_sites : "google_post_id"
   group_bookings ||--o{ group_booking_changes : "group_booking_id"
+  group_campaigns ||--o{ group_campaign_sites : "campaign_id"
   leads ||--o{ lead_activities : "lead_id"
   leads ||--o{ quotes : "lead_id"
   loyalty_cards ||--o{ loyalty_wallet_registrations : "card_id"
   marketing_campaigns ||--o{ campaign_recipients : "campaign_id"
   media_assets ||--o{ google_posts : "photo_media_id"
+  media_assets ||--o{ group_campaigns : "media_id"
   organizations ||--o{ booking_button_clicks : "organization_id"
   organizations ||--o{ booking_channels : "organization_id"
   organizations ||--o{ campaign_recipients : "organization_id"
@@ -875,6 +901,8 @@ erDiagram
   organizations ||--o{ google_posts : "organization_id"
   organizations ||--o{ group_booking_changes : "organization_id"
   organizations ||--o{ group_bookings : "organization_id"
+  organizations ||--o{ group_campaign_sites : "organization_id"
+  organizations ||--o{ group_campaigns : "organization_id"
   organizations ||--o{ lead_activities : "organization_id"
   organizations ||--o{ leads : "organization_id"
   organizations ||--o{ loyalty_cards : "organization_id"
@@ -922,6 +950,7 @@ erDiagram
   reservations ||--o{ reservation_waitlist : "reservation_id"
   reviews ||--o{ review_publications : "review_id"
   set_menus ||--o{ leads : "set_menu_id"
+  social_posts ||--o{ group_campaign_sites : "social_post_id"
   social_videos ||--o{ social_posts : "video_id"
   social_videos ||--o{ social_video_parts : "video_id"
   studio_visuals ||--o{ google_posts : "visual_id"
@@ -932,6 +961,7 @@ erDiagram
   users ||--o{ google_post_settings : "updated_by"
   users ||--o{ google_posts : "approved_by"
   users ||--o{ google_posts : "created_by"
+  users ||--o{ group_campaigns : "created_by"
   users ||--o{ lead_activities : "created_by"
   users ||--o{ leads : "created_by"
   users ||--o{ leads : "owner_user_id"

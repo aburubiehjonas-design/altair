@@ -1,0 +1,30 @@
+erDiagram
+  group_campaign_sites {
+    uuid campaign_id FK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid google_post_id FK
+    uuid social_post_id FK
+    numeric_12_2_ budget
+    text note
+  }
+  group_campaigns {
+    uuid id PK
+    uuid organization_id FK
+    text title
+    text google_text
+    text social_caption
+    text__ networks
+    uuid media_id FK
+    timestamptz scheduled_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  establishments ||--o{ group_campaign_sites : "establishment_id"
+  google_posts ||--o{ group_campaign_sites : "google_post_id"
+  group_campaigns ||--o{ group_campaign_sites : "campaign_id"
+  media_assets ||--o{ group_campaigns : "media_id"
+  organizations ||--o{ group_campaign_sites : "organization_id"
+  organizations ||--o{ group_campaigns : "organization_id"
+  social_posts ||--o{ group_campaign_sites : "social_post_id"
+  users ||--o{ group_campaigns : "created_by"

@@ -21,6 +21,7 @@ export const SOCIAL_SOURCES = {
   fermeture: "Fermeture exceptionnelle (automatique)",
   avis: "Avis client (automatique)",
   photo: "Ma photothèque (automatique)",
+  campagne: "Campagne du groupe (à valider)",
 } as const;
 export type SocialSource = keyof typeof SOCIAL_SOURCES;
 

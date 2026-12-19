@@ -26,6 +26,7 @@ export const GOOGLE_POST_SOURCES = {
   saison: "Moment de l'année",
   avis: "Avis client",
   photo: "Mes photos",
+  campagne: "Campagne du groupe",
 } as const;
 export type GooglePostSource = keyof typeof GOOGLE_POST_SOURCES;
 export const sourceLabel = (s: string) => (GOOGLE_POST_SOURCES as Record<string, string>)[s] ?? s;
