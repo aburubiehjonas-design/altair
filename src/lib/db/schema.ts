@@ -1429,6 +1429,11 @@ export const purchaseOrders = pgTable("purchase_orders", {
   /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.196) : adresse et heure de mise en file d'envoi. */
   emailedTo: text("emailed_to"),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
+  /**
+   * E-mails du bon dans la file d'envoi (audit Achats AC-02, v0.587) : l'état réel (en cours, parti, échec) se lit dans
+   * email_outbox au lieu de considérer la commande comme reçue par le fournisseur dès la mise en file.
+   */
+  emailOutboxIds: uuid("email_outbox_ids").array(),
   /** Poste qui commande (v0.401) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
   costCenter: text("cost_center"),
   /**

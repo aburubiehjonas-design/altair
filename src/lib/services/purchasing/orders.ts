@@ -34,7 +34,7 @@ import { stockLevels } from "@/lib/services/purchasing/products";
 import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
-import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { teamMailConfig, enqueueMailId, mailQuotaLeft, mailLimitReached } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
@@ -1326,7 +1326,7 @@ export function orderEmailText(
 
 export type OrderEmailResult =
   | { emailed: true; to: string; attached?: boolean }
-  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
+  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" | "limite_envoi" | "erreur" };
 
 /**
  * Envoie le bon validé au fournisseur (v0.196) : e-mail mis en file par la boîte d'envoi de l'organisation, à l'adresse de la
@@ -1348,7 +1348,12 @@ export async function emailOrderToSupplier(
   const to = orderMailboxes(data.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx);
-  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  // Boîte ALTAIR de secours au bout de sa limite (AC-02) : le dire, plutôt que « pas de boîte » ou « adresse invalide ».
+  if (!cfg)
+    return {
+      emailed: false,
+      reason: (await mailLimitReached(ctx.organizationId, dbx)) ? "limite_envoi" : "sans_boite",
+    };
   // Référence du fournisseur destinataire (mercuriale), à défaut celle de la fiche produit.
   const offers = await offerPricesFor(
     ctx,
@@ -1380,9 +1385,10 @@ export async function emailOrderToSupplier(
           })
           .returning({ id: schema.emailAttachments.id })
       : [];
-    const sent: string[] = [];
+    const sent: string[] = [],
+      outboxIds: string[] = [];
     for (const addr of to) {
-      const ok = await enqueueMail(
+      const outboxId = await enqueueMailId(
         tx,
         ctx.organizationId,
         {
@@ -1394,13 +1400,23 @@ export async function emailOrderToSupplier(
         },
         cfg,
       );
-      if (ok) sent.push(addr);
+      if (outboxId) {
+        sent.push(addr);
+        outboxIds.push(outboxId);
+      }
     }
-    if (!sent.length) return { emailed: false as const, reason: "adresse_invalide" as const };
+    if (!sent.length)
+      return {
+        emailed: false as const,
+        reason: (await mailQuotaLeft(ctx.organizationId, cfg, tx))
+          ? ("adresse_invalide" as const)
+          : ("limite_envoi" as const),
+      };
     const joined = sent.join(", ").slice(0, 300);
+    // Identifiants en file gardés sur la commande (AC-02) : son état réel (parti, échec) se lit ensuite dans la file d'envoi.
     await tx
       .update(schema.purchaseOrders)
-      .set({ emailedTo: joined, emailedAt: new Date(), updatedAt: new Date() })
+      .set({ emailedTo: joined, emailedAt: new Date(), emailOutboxIds: outboxIds, updatedAt: new Date() })
       .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

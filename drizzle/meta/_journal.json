@@ -1821,6 +1821,13 @@
       "when": 1797634192437,
       "tag": "0261_wallet_apple_mises_a_jour",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1797641508791,
+      "tag": "0262_achats_etat_email_commande",
+      "breakpoints": true
     }
   ]
 }

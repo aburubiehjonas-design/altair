@@ -1,5 +1,7 @@
 # Feuille de route
 
+**18/12/2026 (v0.587)** : Achats, audit lot 1 sur 3 : chaque commande dit si l'e-mail est vraiment parti ou s'il faut la transmettre soi-même (téléphone et bon à télécharger), et un bon refusé n'arrête plus le panier.
+
 **18/12/2026 (v0.584)** : Audit Marketing, lot 4 sur 4 : fidélité complète (carte Apple Wallet mise à jour à chaque tampon, bouton « Scanner une carte », clients d'accord WhatsApp à joindre).
 
 **18/12/2026 (v0.583)** : Audit Marketing, lot 3 sur 4 : rapide et léger (avis paginés par la base, export en une requête, limite Gmail sur toute la boîte, capacité exigée avant d'ouvrir la page de réservation, miniatures, jetons WhatsApp effacés).
@@ -7,6 +9,7 @@
 **18/12/2026 (v0.582)** : Audit Marketing, lot 2 sur 4 : rien de mort à l'écran (Studio retiré des options, beaux avis anonymisés, chiffres Avis traçables, menu et textes).
 
 **18/12/2026 (v0.581)** : Audit Marketing, lot 1 sur 4 : fiches clients sûres (réservation en ligne, preuve des accords par canal, double tampon, habitués de la carte gardés).
+
 **18/12/2026 (v0.577)** : Achats lot 3 sur 3 : livraisons du jour et en retard, écarts et commandes à valider sur le téléphone, inventaire express des 20 produits les plus chers. Audit Achats terminé.
 **18/12/2026 (v0.576)** : vitesse lot 3 sur 4 : sauvegarde de la base en 40 s au lieu de 4 min, trois fois plus légère ; photos d'étiquettes plafonnées.
 **18/12/2026 (v0.573)** : onglets de l'application plus rapides (0,33 s → 0,04-0,12 s par clic en local), Planning, Commander, ajout de shift et envoi de commande deux fois plus rapides au rush.

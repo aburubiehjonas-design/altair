@@ -28,14 +28,23 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
     revalidatePath("/achats", "layout");
     const n = results.length,
       w = results.filter((r) => r.pendingApproval).length,
-      ok = n - w;
-    const sent = ok ? `${ok} commande${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""}` : "";
-    const wait = w ? `${w} à valider (budget dépassé)` : "";
+      // Audit Achats AC-01 (18/12/2026) : « envoyée » seulement si l'e-mail est parti en file chez le fournisseur ;
+      // une commande validée sans e-mail est « à transmettre », un bon refusé reste en brouillon (AC-03).
+      mailed = results.filter((r) => r.number && r.mail?.emailed).length,
+      manual = results.filter((r) => r.number && !r.mail?.emailed).length,
+      failed = results.filter((r) => r.error).length;
+    const plural = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
+    const parts = [
+      mailed ? plural(mailed, "commande envoyée", "commandes envoyées") : "",
+      manual ? `${plural(manual, "commande", "commandes")} à transmettre vous-même` : "",
+      w ? `${w} à valider (budget dépassé)` : "",
+      failed ? `${plural(failed, "bon resté", "bons restés")} en brouillon` : "",
+    ].filter(Boolean);
     return {
       status: "success",
       results,
       message: payload.send
-        ? `${[sent, wait].filter(Boolean).join(" · ")}.`
+        ? `${parts.join(" · ")}.`
         : `${n} brouillon${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""}.`,
     };
   } catch (e) {
