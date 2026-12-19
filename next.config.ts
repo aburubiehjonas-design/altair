@@ -16,6 +16,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Audit cyber v0.610 (CY-01) : ALTAIR n'utilise pas `next/image` (voir src/components/ui/img.tsx).
+  // L'optimiseur d'images est coupé : /_next/image ne transforme plus aucune image, ce qui retire
+  // la surface de déni de service des avis Next.js de décembre 2026 (TIFF, PNG aux proportions extrêmes).
+  images: { unoptimized: true, localPatterns: [], remotePatterns: [] },
   reactStrictMode: true,
   serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf", "onnxruntime-node"],
   // Détourage des photos (v0.239) : bibliothèques natives d'onnxruntime chargées à l'exécution (sans les pilotes GPU).

@@ -20,7 +20,7 @@
 ### Déjà en place (constats de l'audit trop larges, vérifiés dans le code)
 - **E1 Saisir une fois** : l'établissement choisi est déjà mémorisé d'un module à l'autre (cookie, `scope-data.ts`) ; la réception HACCP propose déjà les commandes attendues (v0.262) ; le remplaçant proposé est fait au lot 2.
 - **E2 Bien démarrer** : la liste « Bien démarrer » de l'accueil coche déjà seule ses étapes d'après les données saisies (`getting-started.ts`).
-- **D1 Design system** : la règle de lint refuse déjà couleurs, tailles et rayons hors jetons (v0.518). La réduction des 48 nuances d'état à 12 et le passage des 639 boutons bruts au composant restent à faire en dehors des heures de travail des autres fils (beaucoup de fichiers communs) : K-635.
+- **D1 Design system** : la règle de lint refuse déjà couleurs, tailles et rayons hors jetons (v0.518). La réduction des 48 nuances d'état à 12 et le passage des 639 boutons bruts au composant restent à faire en dehors des heures de travail des autres fils (beaucoup de fichiers communs) : K-636.
 - Aucune migration.
 
 ## [0.627.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
@@ -49,6 +49,15 @@
 - **Liens vers « Accès refusé » (A2)** : « Accès contrôleur » n'est plus proposé dans Tout le HACCP aux comptes qui ne gèrent pas le HACCP (tablette cuisine) ; « Envoyer à la comptable (Fin de mois) » n'apparaît plus dans le menu du planning pour qui ne lit pas la paie (chef).
 - **Applis iPhone et iPad en français (A5)** : la fiche App Store indiquait « Langue : anglais » (modèle Capacitor). `mobile/scripts/build-app.mjs` déclare le français (`CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `developmentRegion` du projet). Pris en compte à la prochaine publication des applis. Le nom du vendeur, le site et l'adresse d'assistance des fiches se changent dans App Store Connect et la Play Console (Jonas).
 - A3 (accueil et HACCP d'accord) et A4 (signe « − » du congélateur) sont confiés au fil HACCP, qui corrige ces écrans.
+- Aucune migration.
+
+## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
+
+### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)
+- **CY-01 Next.js 16.4.6 → 16.5.3** (et `eslint-config-next`) : corrige les failles de l'avis de sécurité Next.js du 15/12/2026 (déni de service de l'optimiseur d'images TIFF et PNG, requêtes HEAD sur les routes en streaming, redirection d'action serveur, XSS au préchargement). L'optimiseur d'images est coupé (`images.unoptimized`, aucun motif local ni distant dans `next.config.ts`) : ALTAIR n'utilise pas `next/image` (`src/components/ui/img.tsx`).
+- **Plancher de version en CI** : `pnpm audit` ne connaissait pas encore ces failles. Nouveau test `tests/unit/versions-securite.test.ts` qui bloque la CI si `next` descend sous 16.5.2 ; à relever à chaque nouvel avis.
+- **CY-02 Salaires sur la fiche salarié** : le chef de cuisine et le contrôleur de gestion voyaient le brut horaire ou mensuel des collègues (onglet Contrats). `getEmployee` ne renvoie plus les montants qu'à ceux qui lisent la paie (`canReadPayroll` : direction, RH, responsable, comptable) ; les autres voient « Réservée à la direction, aux RH et à la paie ». Test dans `tests/integration/team.test.ts`.
+- **CY-03 Branche main protégée** (réglage GitHub, pas de code) : passage obligatoire par une PR avec le contrôle « verify » vert, sans approbation humaine obligatoire (les fils fusionnent eux-mêmes), poussée forcée et suppression interdites.
 - Aucune migration.
 
 ## [0.610.0] — 19/12/2026 — Photo de profil Instagram visible

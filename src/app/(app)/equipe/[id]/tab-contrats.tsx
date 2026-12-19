@@ -61,16 +61,18 @@ const longDay = (d: string) => {
 const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
 const num = (v: string) => String(Number(v)).replace(".", ",");
 const measure = (c: Contract) => (c.timeMeasure === "jours" ? "Jours (forfait)" : "Heures");
-const pay = (c: Contract) =>
-  c.monthlyGross
-    ? `${eur(c.monthlyGross)} brut par mois`
-    : c.hourlyRateGross
-      ? `${num(c.hourlyRateGross)} € brut de l'heure`
-      : "Donnée manquante";
+const pay = (c: Contract, canSeePay: boolean) =>
+  !canSeePay
+    ? "Réservée à la direction, aux RH et à la paie"
+    : c.monthlyGross
+      ? `${eur(c.monthlyGross)} brut par mois`
+      : c.hourlyRateGross
+        ? `${num(c.hourlyRateGross)} € brut de l'heure`
+        : "Donnée manquante";
 const iconBtn =
   "inline-flex h-8 items-center rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
 
-function contractRows(c: Contract, rootStart: string): [string, React.ReactNode][] {
+function contractRows(c: Contract, rootStart: string, canSeePay: boolean): [string, React.ReactNode][] {
   return [
     ["Type", contractKindLabel(c.kind)],
     ["Poste", c.position],
@@ -82,7 +84,10 @@ function contractRows(c: Contract, rootStart: string): [string, React.ReactNode]
           ? `${measure(c)} · ${num(c.weeklyHours)} h par semaine`
           : measure(c),
     ],
-    ["Rémunération", c.kind === "dirigeant" && !c.monthlyGross && !c.hourlyRateGross ? null : pay(c)],
+    [
+      "Rémunération",
+      canSeePay && c.kind === "dirigeant" && !c.monthlyGross && !c.hourlyRateGross ? null : pay(c, canSeePay),
+    ],
     ["Début du contrat", shortDay(rootStart)],
     ...(c.endDate
       ? [
@@ -102,6 +107,7 @@ export async function ContratsTab({
   current,
   chains,
   canManage,
+  canSeePay,
   sp,
   today,
 }: {
@@ -111,6 +117,8 @@ export async function ContratsTab({
   current: Contract | null;
   chains: ReturnType<typeof contractChains<Contract>>;
   canManage: boolean;
+  /** Audit cyber v0.610 (CY-02) : montants des contrats visibles seulement pour ceux qui lisent la paie. */
+  canSeePay: boolean;
   sp: Record<string, string | undefined>;
   today: string;
 }) {
@@ -221,7 +229,7 @@ export async function ContratsTab({
         }
       >
         {shown ? (
-          <KeyValues rows={contractRows(shown, rootOf(shown).startDate)} />
+          <KeyValues rows={contractRows(shown, rootOf(shown).startDate, canSeePay)} />
         ) : canManage ? (
           <div className="max-w-3xl" data-new-contract>
             <p className="mb-4 text-sm text-muted">
@@ -288,7 +296,7 @@ export async function ContratsTab({
                         </span>
                       </div>
                       <div className="ml-12">
-                        <KeyValues rows={contractRows(v, root.startDate)} />
+                        <KeyValues rows={contractRows(v, root.startDate, canSeePay)} />
                       </div>
                     </div>
                   );
@@ -502,7 +510,7 @@ export async function ContratsTab({
           {detail.endDate && <LockedField label="Date de fin" value={day(detail.endDate)} />}
           {detail.trialEndDate && <LockedField label="Fin de la période d'essai" value={day(detail.trialEndDate)} />}
           <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />
-          <LockedField label="Rémunération brute" value={pay(detail)} />
+          <LockedField label="Rémunération brute" value={pay(detail, canSeePay)} />
           {detail.partTimeSchedule && <LockedField label="Répartition par jour" value={detail.partTimeSchedule} />}
           {detail.kind === "stage" && (
             <LockedField
