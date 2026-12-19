@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 mesure)
+- **Liens « Réserver » suivis en plus** : Facebook (suit le canal d'Instagram), Actualités Google (suit la fiche Google), E-mails aux clients (suit le site). Chacun a son lien `/reserver/<jeton>/bouton/<emplacement>`, ses clics et l'origine de ses réservations (Réservations › Horaires › Liens suivis en plus). Une réservation venue du lien e-mails est marquée « E-mail ».
+- **UTM** : un lien qui mène à TheFork, OpenTable ou Zenchef reçoit `utm_source`, `utm_medium`, `utm_campaign` (paramètres déjà présents gardés) ; la plateforme peut s'en servir dans ses statistiques (non vérifié).
+- **Actualités Google** : le bouton « Réserver » proposé par défaut est le lien suivi « Actualités Google » (il mène au canal choisi, page ALTAIR ou plateforme, et compte les clics).
+- **D'où viennent les réservations (estimation)** : carte sur Aujourd'hui (30 jours) et partie du rapport du mois : réservations non annulées par origine et clics sur les liens suivis, avec l'avertissement « un client venu d'Instagram qui appelle compte en téléphone ». Droit Réservations.
+- Newsletter : la page de création rappelle le lien suivi « E-mails aux clients ».
+
+### Pas fait (dit honnêtement)
+- **Search Console** : pas d'accès (aucune connexion Google Search Console ni autorisation dans l'application Google d'ALTAIR) ; rien n'est simulé. À brancher quand Jonas fera la partie Google Cloud.
+
+### Technique
+- Migration `0266_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
+- Tests : `tests/unit/marketing-lot3.test.ts`, `tests/integration/booking-channels.test.ts`.
+
 ## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
 
 ### Ajouté (audit Marketing du 19/12, MKX-10, 12, 14 et 16)

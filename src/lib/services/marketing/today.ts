@@ -11,6 +11,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
 import { explainReviewTrend } from "@/lib/reputation/trend";
+import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import type { GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import {
   establishmentConnection,
@@ -126,6 +127,9 @@ export async function marketingToday(
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
+  // D'où viennent les réservations (v0.636, estimation) : 30 derniers jours, droit Réservations.
+  const bookings = await bookingAttribution(ctx, est.id, addDaysIso(today, -29), addDaysIso(today, 1), dbx);
+
   const alerts: TodayAlert[] = [];
   if (!googleOk)
     alerts.push({
@@ -158,6 +162,7 @@ export async function marketingToday(
     toReview: rv?.toReview ?? [],
     broken: rv?.broken ?? 0,
     trend,
+    bookings,
     views,
     viewsTrend: views !== null && viewsPrev ? Math.round(((views - viewsPrev) / viewsPrev) * 100) : null,
     posts: posts.map((p) => ({

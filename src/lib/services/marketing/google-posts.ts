@@ -192,7 +192,10 @@ const appUrlFromEnv = (env: NodeJS.ProcessEnv = process.env) =>
       ? `https://${env.ALTAIR_DOMAIN}`
       : null;
 
-/** Lien de réservation en ligne ALTAIR de l'établissement (bouton « Réserver » proposé par défaut), ou null. */
+/**
+ * Lien « Réserver » proposé par défaut aux actualités, ou null. Depuis v0.636 (audit Marketing lot 3) c'est le lien suivi
+ * « Actualités Google » : il mène au canal choisi pour la fiche Google (page ALTAIR, TheFork…) et ses clics sont comptés.
+ */
 async function bookingUrl(organizationId: string, establishmentId: string, dbx: DB) {
   const set = schema.reservationSettings;
   const [b] = await dbx
@@ -200,7 +203,7 @@ async function bookingUrl(organizationId: string, establishmentId: string, dbx: 
     .from(set)
     .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
   const origin = appUrlFromEnv();
-  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}` : null;
+  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}/bouton/actualites` : null;
 }
 
 export interface GoogleAccessState {
