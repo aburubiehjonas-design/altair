@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Mise en ligne encore plus rapide (v0.610.4) : cache Docker mode=min, accessibilité en 4e morceau e2e.
 - [x] Mise en ligne rapide (v0.610.2, demande de Jonas du 19/12) : job « déjà testé ? », images en parallèle, ADR-337.
 - [x] Achats : brouillon fantôme sur l'accueil (v0.609, demande de Jonas du 19/12).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
