@@ -17,6 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+<<<<<<< HEAD
     version: "0.618.0",
     date: "2026-12-19",
     title: "Sécurité : assistance tracée",
@@ -37,6 +38,17 @@ export const RELEASES = [
       {
         text: "Dans les applications ALTAIR, il faut se reconnecter au plus tard 90 jours après la dernière connexion.",
       },
+=======
+    version: "0.615.1",
+    date: "2026-12-19",
+    title: "Tablette HACCP : chacun signe ses relevés",
+    highlights: [
+      {
+        text: "Sur la tablette HACCP, touchez votre prénom (sans code) : vos relevés sont signés à votre nom.",
+        href: "/haccp",
+      },
+      { text: "« Changer » en haut de l'écran pour passer la main à un collègue." },
+>>>>>>> d5616cc (v0.615.1 : tablette HACCP, prénom obligatoire d'un appui (audit HACCP HX-10))
     ],
   },
   {

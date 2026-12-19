@@ -51,11 +51,55 @@ export function HaccpWhoBar({
             <input type="hidden" name="employeeId" value="" />
             <input type="hidden" name="back" value={back} />
             <button type="submit" className={cn(chip, "border-border text-muted")}>
-              Personne
+              Changer
             </button>
           </form>
         )}
       </div>
     </nav>
+  );
+}
+
+/**
+ * HX-10 (v0.615.1, choix de Jonas du 19/12) : sur la tablette HACCP, le prénom est obligatoire. Tant que personne n'est
+ * choisi, l'écran demande « Qui êtes-vous ? » à la place de la page : un appui sur son prénom, sans code. Les personnes
+ * prévues aujourd'hui d'abord.
+ */
+export function HaccpWhoGate({
+  people,
+  back,
+}: {
+  people: { id: string; name: string; today: boolean }[];
+  back: string;
+}) {
+  return (
+    <section
+      aria-labelledby="haccp-gate-title"
+      className="mx-auto max-w-2xl space-y-5 py-6 text-center"
+      data-haccp-gate
+    >
+      <h1 id="haccp-gate-title" className="text-2xl font-bold">
+        Qui êtes-vous ?
+      </h1>
+      <p className="text-muted">Touchez votre prénom. Vos relevés seront signés à votre nom.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {people.map((p) => (
+          <form key={p.id} action={chooseHaccpPersonAction}>
+            <input type="hidden" name="employeeId" value={p.id} />
+            <input type="hidden" name="back" value={back} />
+            <button
+              type="submit"
+              data-haccp-gate-person
+              className={cn(
+                "inline-flex min-h-16 w-full items-center justify-center rounded-2xl border px-4 text-lg font-semibold touch-manipulation",
+                p.today ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted",
+              )}
+            >
+              {p.name}
+            </button>
+          </form>
+        ))}
+      </div>
+    </section>
   );
 }

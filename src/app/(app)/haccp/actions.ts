@@ -110,7 +110,7 @@ export type OfflineBatch = {
 export async function syncOfflineReadingsAction(
   batch: OfflineBatch,
 ): Promise<{ ok: boolean; retry: boolean; message: string }> {
-  const s = await requirePage("haccp.record");
+  const s = await requirePage("haccp.record", { horsLigne: true });
   try {
     const r = await recordTemperatures(s.ctx, {
       establishmentId: String(batch?.establishmentId ?? ""),
@@ -140,7 +140,7 @@ export async function syncOfflineReadingsAction(
 export async function syncOfflineHaccpAction(
   item: OfflineAction,
 ): Promise<{ ok: boolean; retry: boolean; message: string }> {
-  const s = await requirePage("haccp.record");
+  const s = await requirePage("haccp.record", { horsLigne: true });
   try {
     const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
     const p = item?.payload;

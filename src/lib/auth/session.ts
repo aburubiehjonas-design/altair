@@ -20,6 +20,7 @@ import {
   loadTabletSession,
   tabletAllowedPath,
   tabletTokenOrder,
+  haccpPeople,
   type TabletMode,
   type TabletSession,
 } from "@/lib/services/account/tablets";
@@ -28,6 +29,7 @@ import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
+import { todayParis } from "@/lib/web/scope";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -288,7 +290,19 @@ const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH] as const;
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";
 
-export async function requirePage(permission?: Permission) {
+/**
+ * HX-10 (v0.615.1, choix de Jonas du 19/12) : sur une tablette HACCP, un enregistrement (action serveur avec un droit
+ * autre que « voir ») demande un prénom choisi. Sans prénom, retour à la page, qui affiche « Qui êtes-vous ? ».
+ * Les envois hors ligne (`horsLigne`) passent toujours : un relevé fait sans réseau n'est jamais perdu.
+ */
+async function needsTabletPerson(t: TabletSession | null, permission: Permission | undefined) {
+  if (!t || t.device.mode !== "haccp" || t.operator?.employeeId || !permission || permission.endsWith(".view"))
+    return false;
+  if (!(await headers()).get("next-action")) return false;
+  return (await haccpPeople(t, todayParis())).length > 0;
+}
+
+export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean }) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
   if (!s) {
@@ -333,6 +347,7 @@ export async function requirePage(permission?: Permission) {
   }
   if (permission && !hasPermission(s.ctx, permission))
     redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
+  if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) redirect(await requestPath());
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {
     const path = await requestPath();
