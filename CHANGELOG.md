@@ -43,6 +43,19 @@
 - Message des mois clos : « déverrouillez le mois (RH › Fin de mois ou Finance › Clôtures, avec un motif) ».
 - Non fait, volontairement : motif obligatoire à chaque modification d'un shift validé (choix de Jonas du 06/12 : modification directe ; le verrou protège les mois envoyés).
 - Aucune migration. Test : `tests/integration/rh-verrou-mois.test.ts` (exemple de l'audit : janvier à 18 €/h ne passe plus à 25 €/h une fois verrouillé).
+## [0.629.2] — 19/12/2026 — Architecture : suppressions validées (ARC-15, ARC-28)
+
+### Retiré (accord de Jonas du 19/12, carte « Oui, supprimer »)
+- Migration 0271 : `supplier_order_reminders` supprimée seulement si vide (sinon conservée, message au journal) ; plus lue depuis v0.588.
+- 5 index en double : `companies_org_idx`, `purchase_items_org_idx`, `recipes_org_idx`, `suppliers_org_idx` (retirés seulement si l'index unique `*_org_id_uq` de 0270 existe) et `purchase_order_lines_order_idx` (couvert par `purchase_order_lines_item_uq`).
+- `schema.ts`, `docs/regles/REGLES_DONNEES.md` et `docs/donnees/` à jour. Sauvegarde avant mise en ligne = copie.
+
+## [0.629.1] — 19/12/2026 — Ma fiche Google : une partie à la fois
+
+### Corrigé (demande de Jonas du 19/12)
+- **Ma fiche Google partie par partie** (`/referencement`) : description, téléphone, site web et horaires ont chacun leur formulaire et leur bouton « Enregistrer … sur Google ». Seule la partie enregistrée part chez Google (masque de mise à jour limité à ce champ, `saveGoogleSectionAction`) ; une partie inchangée n'envoie rien. Avant, un seul bouton renvoyait description, téléphone, site et horaires ensemble.
+- Le formulaire ALTAIR (mots-clés, quartier, liens…) n'envoie plus rien à Google et ne réécrit plus description, téléphone ni site quand une fiche Google est reliée (`saveSeoProfile` avec champs gardés, `saveSeoProfileField`).
+- Test `tests/integration/fiche-google-parties.test.ts` (Google simulé : description seule, horaires puis téléphone séparés, formulaire ALTAIR sans envoi, lecteur refusé). Pas de migration. Non essayé sur la vraie fiche.
 
 ## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
 

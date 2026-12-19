@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-299 tables, 4003 colonnes, 1077 clés étrangères, 1368 index, 552 contrôles, 146 déclencheurs.
+298 tables, 3997 colonnes, 1075 clés étrangères, 1360 index, 552 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -13,7 +13,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Structure](#structure) | 18 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 43 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
-| [Achats et stocks](#achats) | 57 | [erd/achats.mmd](erd/achats.mmd) |
+| [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 43 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
@@ -554,7 +554,7 @@ Rôle non décrit dans schema.ts.
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `companies_org_id_uq` (unique) `btree (organization_id, id)` ; `companies_org_idx` `btree (organization_id)` ; `companies_pkey` (clé primaire) `btree (id)`.
+Index : `companies_org_id_uq` (unique) `btree (organization_id, id)` ; `companies_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `companies_siren_ck` `CHECK (((siren IS NULL) OR (siren ~ '^[0-9]{9}$'::text)))`.
 
@@ -4114,7 +4114,6 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [supplier_logos](#t-supplier_logos) | Logo d'un fournisseur (v0.196), à part de sa fiche pour ne pas alourdir les listes : déposé par le restaurant (PNG, JPEG ou WebP, 300 Ko au plus). | 5 | RLS par organisation |
 | [supplier_offer_prices](#t-supplier_offer_prices) | Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la main, mercuriale importée ; reprise de l'existant à la migration). | 10 | RLS par organisation |
 | [supplier_offers](#t-supplier_offers) | Offre d'un fournisseur pour un produit : prix HT par unité d'offre et contenu (ex. | 20 | RLS par organisation |
-| [supplier_order_reminders](#t-supplier_order_reminders) | Rappel du matin « fournisseurs à commander aujourd'hui » (v0.171) : une ligne par établissement et par jour, pour ne prévenir qu'une fois. | 6 | RLS par organisation |
 | [supplier_payment_notice_settings](#t-supplier_payment_notice_settings) | Avis de paiement aux fournisseurs (v0.492, Jonas 16/12/2026) : interrupteur général du restaurant. | 6 | RLS par organisation |
 | [supplier_payment_notices](#t-supplier_payment_notices) | Journal des avis de paiement : une ligne par facture payée vue par ALTAIR (jamais deux : index unique par pièce), avec l'e-mail parti ou la raison pour laquelle rien n'est parti. | 17 | RLS par organisation |
 | [suppliers](#t-suppliers) | — | 34 | RLS par organisation |
@@ -4997,7 +4996,7 @@ Rôle non décrit dans schema.ts.
 
 Clés étrangères : `allergens_verified_by` → users(id), suppression mise à vide ; `default_supplier_id` → suppliers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, default_supplier_id` → suppliers(organization_id, id), suppression aucune action ; `platform_item_id` → platform_catalog_items(id), suppression mise à vide.
 
-Index : `purchase_items_allergens_verified_by_fkx` `btree (allergens_verified_by)` ; `purchase_items_default_supplier_id_fk_idx` `btree (default_supplier_id)` ; `purchase_items_org_barcode_uq` (unique) `btree (organization_id, barcode) WHERE (barcode IS NOT NULL)` ; `purchase_items_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_items_org_idx` `btree (organization_id)` ; `purchase_items_org_name_unit_uq` (unique) `btree (organization_id, lower(name), unit)` ; `purchase_items_pkey` (clé primaire) `btree (id)` ; `purchase_items_platform_idx` `btree (platform_item_id)`.
+Index : `purchase_items_allergens_verified_by_fkx` `btree (allergens_verified_by)` ; `purchase_items_default_supplier_id_fk_idx` `btree (default_supplier_id)` ; `purchase_items_org_barcode_uq` (unique) `btree (organization_id, barcode) WHERE (barcode IS NOT NULL)` ; `purchase_items_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_items_org_name_unit_uq` (unique) `btree (organization_id, lower(name), unit)` ; `purchase_items_pkey` (clé primaire) `btree (id)` ; `purchase_items_platform_idx` `btree (platform_item_id)`.
 
 Contrôles : `purchase_items_catalog_ck` `CHECK (((catalog_price_ht IS NULL) OR (catalog_price_ht >= (0)::numeric)))` ; `purchase_items_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'ml'::text, 'kg'::text, 'g'::text])))))` ; `purchase_items_opened_life_ck` `CHECK (((opened_shelf_life_days IS NULL) OR ((opened_shelf_life_days >= 1) AND (opened_shelf_life_days <= 60))))` ; `purchase_items_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `purchase_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `purchase_items_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
 
@@ -5054,7 +5053,7 @@ Rôle non décrit dans schema.ts.
 
 Clés étrangères : `item_id` → purchase_items(id), suppression refusée ; `order_id` → purchase_orders(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, order_id` → purchase_orders(organization_id, id), suppression en cascade.
 
-Index : `purchase_order_lines_item_id_fk_idx` `btree (item_id)` ; `purchase_order_lines_item_uq` (unique) `btree (order_id, item_id)` ; `purchase_order_lines_order_idx` `btree (order_id)` ; `purchase_order_lines_organization_id_fk_idx` `btree (organization_id)` ; `purchase_order_lines_pkey` (clé primaire) `btree (id)`.
+Index : `purchase_order_lines_item_id_fk_idx` `btree (item_id)` ; `purchase_order_lines_item_uq` (unique) `btree (order_id, item_id)` ; `purchase_order_lines_organization_id_fk_idx` `btree (organization_id)` ; `purchase_order_lines_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `purchase_order_lines_qty_ck` `CHECK (((quantity > (0)::numeric) AND (unit_price_ht >= (0)::numeric) AND ((received_quantity IS NULL) OR (received_quantity >= (0)::numeric))))`.
 
@@ -5247,7 +5246,7 @@ Fiche technique : recette d'un plat ou d'une boisson vendue.
 
 Clés étrangères : `category_id` → recipe_categories(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `recipes_category_idx` `btree (category_id)` ; `recipes_created_by_fkx` `btree (created_by)` ; `recipes_org_id_uq` (unique) `btree (organization_id, id)` ; `recipes_org_idx` `btree (organization_id)` ; `recipes_org_name_uq` (unique) `btree (organization_id, lower(name))` ; `recipes_pkey` (clé primaire) `btree (id)`.
+Index : `recipes_category_idx` `btree (category_id)` ; `recipes_created_by_fkx` `btree (created_by)` ; `recipes_org_id_uq` (unique) `btree (organization_id, id)` ; `recipes_org_name_uq` (unique) `btree (organization_id, lower(name))` ; `recipes_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `recipes_margin_ck` `CHECK (((target_margin_pct IS NULL) OR ((target_margin_pct >= (0)::numeric) AND (target_margin_pct < (100)::numeric))))` ; `recipes_portions_ck` `CHECK ((portions > (0)::numeric))` ; `recipes_quality_ck` `CHECK ((((portion_weight_g IS NULL) OR ((portion_weight_g >= 1) AND (portion_weight_g <= 20000))) AND ((quality_tolerance_pct IS NULL) OR ((quality_tolerance_pct >= 1) AND (quality_tolerance_pct <= 50)))))` ; `recipes_shelf_life_ck` `CHECK (((shelf_life_days IS NULL) OR ((shelf_life_days >= 1) AND (shelf_life_days <= 90))))` ; `recipes_yield_ck` `CHECK ((((yield_quantity IS NULL) AND (yield_unit IS NULL)) OR ((yield_quantity > (0)::numeric) AND (yield_unit IS NOT NULL))))` ; `recipes_yield_unit_ck` `CHECK (((yield_unit IS NULL) OR (yield_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text]))))`.
 
@@ -5530,25 +5529,6 @@ Index : `supplier_offers_active_uq` (unique) `btree (item_id, supplier_id, lower
 
 Contrôles : `supplier_offers_order_pack_ck` `CHECK (((order_pack_size IS NULL) OR (order_pack_size > (0)::numeric)))` ; `supplier_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offers_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))` ; `supplier_offers_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
 
-<a id="t-supplier_order_reminders"></a>
-
-### supplier_order_reminders
-
-Rappel du matin « fournisseurs à commander aujourd'hui » (v0.171) : une ligne par établissement et par jour, pour ne prévenir qu'une fois.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `day` | date | non |  |  |
-| `suppliers` | integer | non |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `supplier_order_reminders_organization_id_fk_idx` `btree (organization_id)` ; `supplier_order_reminders_pkey` (clé primaire) `btree (id)` ; `supplier_order_reminders_uq` (unique) `btree (establishment_id, day)`.
-
 <a id="t-supplier_payment_notice_settings"></a>
 
 ### supplier_payment_notice_settings
@@ -5645,7 +5625,7 @@ Rôle non décrit dans schema.ts.
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `platform_supplier_id` → platform_catalog_suppliers(id), suppression mise à vide.
 
-Index : `suppliers_created_by_fkx` `btree (created_by)` ; `suppliers_org_id_uq` (unique) `btree (organization_id, id)` ; `suppliers_org_idx` `btree (organization_id)` ; `suppliers_org_name_uq` (unique) `btree (organization_id, lower(name))` ; `suppliers_pkey` (clé primaire) `btree (id)` ; `suppliers_platform_idx` `btree (platform_supplier_id)`.
+Index : `suppliers_created_by_fkx` `btree (created_by)` ; `suppliers_org_id_uq` (unique) `btree (organization_id, id)` ; `suppliers_org_name_uq` (unique) `btree (organization_id, lower(name))` ; `suppliers_pkey` (clé primaire) `btree (id)` ; `suppliers_platform_idx` `btree (platform_supplier_id)`.
 
 Contrôles : `suppliers_cutoff_ck` `CHECK (((order_cutoff IS NULL) OR (order_cutoff ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `suppliers_delivery_days_ck` `CHECK ((delivery_days <@ ARRAY[1, 2, 3, 4, 5, 6, 7]))` ; `suppliers_fee_mode_ck` `CHECK ((delivery_fee_mode = ANY (ARRAY['none'::text, 'fixed'::text, 'tiers'::text, 'percent'::text])))` ; `suppliers_min_order_qty_ck` `CHECK ((((min_order_quantity IS NULL) AND (min_order_unit IS NULL)) OR ((min_order_quantity > (0)::numeric) AND (min_order_unit = ANY (ARRAY['bouteille'::text, 'L'::text])))))` ; `suppliers_siret_ck` `CHECK (((siret IS NULL) OR (siret ~ '^[0-9]{14}$'::text)))` ; `suppliers_terms_ck` `CHECK (((payment_terms_days IS NULL) OR ((payment_terms_days >= 0) AND (payment_terms_days <= 365))))`.
 

@@ -220,7 +220,7 @@ export const companies = pgTable("companies", {
   calendarSettings: jsonb("calendar_settings").$type<{ fiscalYearEndMonth: number | null; corporateTax: boolean | null; dsnDay: 5 | 15 | null }>(),
   taxSettings: jsonb("tax_settings").$type<{ reducedRateEligible: boolean; reducedRatePct: string; reducedThreshold: string; normalRatePct: string; sourceNote: string | null; updatedAt: string }>(),
   createdAt: createdAt(),
-}, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
+}, (t) => [check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
 
 /** Participations entre sociétés (ex. holding AJM → filiales). */
 export const companyHoldings = pgTable("company_holdings", {
@@ -754,7 +754,6 @@ export const suppliers = pgTable("suppliers", {
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
-  index("suppliers_org_idx").on(t.organizationId),
   index("suppliers_platform_idx").on(t.platformSupplierId),
   check("suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers', 'percent')`),
   check("suppliers_delivery_days_ck", sql`${t.deliveryDays} <@ ARRAY[1,2,3,4,5,6,7]`),
@@ -1017,7 +1016,6 @@ export const purchaseItems = pgTable("purchase_items", {
   platformItemId: uuid("platform_item_id").references(() => platformCatalogItems.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
-  index("purchase_items_org_idx").on(t.organizationId),
   index("purchase_items_platform_idx").on(t.platformItemId),
   check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
@@ -1202,7 +1200,6 @@ export const recipes = pgTable("recipes", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
-  index("recipes_org_idx").on(t.organizationId),
   index("recipes_category_idx").on(t.categoryId),
   check("recipes_shelf_life_ck", sql`${t.shelfLifeDays} IS NULL OR ${t.shelfLifeDays} BETWEEN 1 AND 90`),
   uniqueIndex("recipes_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
@@ -1539,7 +1536,6 @@ export const purchaseOrderLines = pgTable("purchase_order_lines", {
   receptionNote: text("reception_note"),
   createdAt: createdAt(),
 }, (t) => [
-  index("purchase_order_lines_order_idx").on(t.orderId),
   uniqueIndex("purchase_order_lines_item_uq").on(t.orderId, t.itemId),
   check("purchase_order_lines_qty_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0 AND (${t.receivedQuantity} IS NULL OR ${t.receivedQuantity} >= 0)`),
 ]);
@@ -7547,19 +7543,6 @@ export const staffMeals = pgTable("staff_meals", {
   check("staff_meals_amounts_ck", sql`${t.portions} > 0 AND ${t.portions} <= 20 AND ${t.amountPaid} >= 0 AND (${t.pricing} <> 'offert' OR ${t.amountPaid} = 0)`),
   check("staff_meals_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
 ]);
-
-/**
- * Rappel du matin « fournisseurs à commander aujourd'hui » (v0.171) : une ligne par établissement et par jour, pour ne
- * prévenir qu'une fois.
- */
-export const supplierOrderReminders = pgTable("supplier_order_reminders", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  day: date("day", { mode: "string" }).notNull(),
-  suppliers: integer("suppliers").notNull(),
-  createdAt: createdAt(),
-}, (t) => [uniqueIndex("supplier_order_reminders_uq").on(t.establishmentId, t.day)]);
 
 /**
  * Photos de produits trouvées sur Wikipédia (v0.234) : gardées en base, une fois pour toutes, au lieu d'être
