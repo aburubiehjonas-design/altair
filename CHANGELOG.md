@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
+
+### Ajouté (audit Marketing du 19/12, MKX-10, 12, 14 et 16)
+- **Horaires saisis une seule fois (MKX-12)** : Référencement › horaires de la fiche Google, case « Mettre les mêmes horaires sur la page Facebook » (cochée si la page est reliée) ; seuls les horaires partent sur Facebook, audit `social.page_hours_sync` (`syncFacebookHours`, `pageHoursFromWeek`). La page Facebook renvoie vers Référencement.
+- **Rapport du mois (MKX-14)** : Marketing › Aujourd'hui › Rapport du mois (`/marketing-aujourdhui/rapport`) : avis (nombre, comparaison, note, réponses, 1-2 ★), fiche Google (vues, appels, itinéraires, site, réservations ; « Donnée manquante » si Google n'a pas relevé le mois), Instagram et Facebook (parues, en échec), clients (nouvelles fiches, accords e-mail), chaque partie selon ses droits, imprimable. Envoi par e-mail le 1er du mois à partir de 8 h, seulement à la personne qui l'a demandé (bouton « Le recevoir chaque mois »), avec ses droits, un mois une fois ; jamais pour une organisation de démonstration.
+- **Avis par mois expliqués (MKX-16)** : carte « Avis par mois » sur Aujourd'hui (6 mois) qui compare les avis lus par ALTAIR au total annoncé par Google : lecture incomplète (comparaison pas fiable) ou complète (la baisse est réelle, sans cause inventée) (`src/lib/reputation/trend.ts`).
+
+### Corrigé
+- **Score de référencement contradictoire (MKX-10)** : téléphone, site, description et horaires présents sur la fiche Google reliée (dernière lecture) comptent dans le score, même s'ils ne sont pas recopiés dans la fiche Référencement.
+- **Compteurs de photos (MKX-12)** : l'idée « photos jamais publiées » comptait toute la médiathèque (photos de produits et fichiers compris, 484) ; elle compte maintenant les mêmes photos que « Mes photos » d'Instagram et Facebook. Une seule photothèque rappelée sur Mes photos et Mes fichiers.
+
+### Technique
+- Migration `0272_rapport_marketing_mensuel` (colonnes `reputation_settings.monthly_report_by`, `monthly_report_last`). Étape du planificateur « rapport marketing du mois ».
+- Tests : `tests/unit/marketing-lot2.test.ts`, `tests/integration/rapport-marketing.test.ts`, `tests/integration/social.test.ts`.
+
 ## [0.634.8] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
 
 ### Corrigé (demandes de Jonas du 19/12)

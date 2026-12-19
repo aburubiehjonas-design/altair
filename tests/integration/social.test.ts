@@ -36,6 +36,7 @@ import {
   saveFacebookPage,
   schedulePhotoPost,
   socialPhotoLibrary,
+  syncFacebookHours,
 } from "@/lib/services/marketing/social";
 import { createHash } from "node:crypto";
 import { createCanvas } from "@napi-rs/canvas";
@@ -698,6 +699,29 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.page_update")));
     expect(audit).toHaveLength(1);
+  });
+
+  it("horaires saisis une fois (v0.635, MKX-12) : les horaires Google partent sur la page Facebook, audités", async () => {
+    const week = {
+      MONDAY: [],
+      TUESDAY: [{ open: "12:00", close: "14:30" }],
+      WEDNESDAY: [],
+      THURSDAY: [],
+      FRIDAY: [],
+      SATURDAY: [],
+      SUNDAY: [],
+    };
+    await expect(syncFacebookHours(as("viewer"), est, week)).rejects.toThrow(PermissionDeniedError);
+    expect(await syncFacebookHours(A.ctx, est, week)).toEqual({ sent: true });
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.page_hours_sync")));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.after).toMatchObject({
+      hours: { tue_1_open: "12:00", tue_1_close: "14:30" },
+      source: "fiche Google",
+    });
   });
 
   it("photothèque : photo, carrousel, story ; JPEG servi à Meta, publié", async () => {

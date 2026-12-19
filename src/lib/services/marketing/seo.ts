@@ -336,6 +336,14 @@ export async function getSeo(
     reviewUrl: d.reviewUrl,
     recentReviews: d.recentReviews,
     repliedRecentReviews: d.repliedRecentReviews,
+    google: d.insights?.info
+      ? {
+          phone: d.insights.info.phone,
+          website: d.insights.info.website,
+          description: d.insights.info.description,
+          hasHours: hasHours(d.insights.info.week ?? null),
+        }
+      : null,
   });
   const sc = auditScore(checks);
   const [org] = await dbx
@@ -353,6 +361,7 @@ export async function getSeo(
       "Services de réservation",
       "Réputation (avis saisis ou importés)",
       "Annuaires cochés par l'équipe",
+      "Fiche Google reliée (dernière lecture)",
     ],
     isDemo: !!org?.isDemo,
     warnings: [

@@ -5035,10 +5035,17 @@ export const reputationSettings = pgTable("reputation_settings", {
   qrMode: text("qr_mode").notNull().default("equilibre"),
   /** Adresse publique /avis/<jeton> du QR « équilibré » ; créée dès qu'une 2e plateforme a son lien d'avis. */
   qrToken: text("qr_token"),
+  /**
+   * Rapport marketing du mois par e-mail (v0.635, audit MKX-14) : la personne qui l'a demandé (null = pas d'envoi), établi
+   * avec ses droits, envoyé le 1er du mois à 8 h ; `monthlyReportLast` = dernier mois envoyé (« AAAA-MM »), jamais deux fois.
+   */
+  monthlyReportBy: uuid("monthly_report_by").references(() => users.id, { onDelete: "set null" }),
+  monthlyReportLast: text("monthly_report_last"),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("reputation_settings_qr_token_uq").on(t.qrToken),
+  index("reputation_settings_monthly_report_by_idx").on(t.monthlyReportBy),
   check("reputation_settings_qr_mode_ck", sql`${t.qrMode} IN ('equilibre', 'google')`),
 ]);
 

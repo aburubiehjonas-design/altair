@@ -191,6 +191,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "media",
       "whatsapp",
       "feedback",
+      "marketing",
     ],
   },
   {

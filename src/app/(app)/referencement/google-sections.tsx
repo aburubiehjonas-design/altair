@@ -50,10 +50,13 @@ export function GoogleSections({
   fiche,
   establishmentId,
   attributes,
+  facebook = null,
 }: {
   fiche: FicheEdit;
   establishmentId: string;
   attributes: { defs: AttributeDef[]; values: AttributeValues } | { error: string } | null;
+  /** Page Facebook reliée (v0.635, MKX-12) : proposer d'y mettre les mêmes horaires. */
+  facebook?: { pageName: string | null } | null;
 }) {
   const form = (section: string, label: string) => ({
     action: saveGoogleSectionAction,
@@ -204,6 +207,16 @@ export function GoogleSections({
           </div>
           {!fiche.hasHours && (
             <p className="mt-2 text-xs text-warning">Aucun horaire sur votre fiche Google : ajoutez-les ici.</p>
+          )}
+          {facebook ? (
+            <label className="mt-3 flex min-h-11 items-center gap-2 text-sm lg:min-h-0" data-facebook-hours>
+              <input type="checkbox" name="facebookHours" value="1" defaultChecked className="size-4" />
+              Mettre les mêmes horaires sur la page Facebook{facebook.pageName ? ` « ${facebook.pageName} »` : ""}
+            </label>
+          ) : (
+            <p className="mt-2 text-xs text-muted">
+              Page Facebook non reliée : ses horaires se modifient sur Facebook.
+            </p>
           )}
         </ActionForm>
       </section>

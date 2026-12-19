@@ -71,6 +71,7 @@ import {
   type PageHours,
 } from "@/lib/social/meta";
 import { photoSubject } from "@/lib/google-posts/rules";
+import { DAYS, DAY_LABELS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -814,6 +815,65 @@ export async function saveFacebookPage(
     entityId: establishmentId,
     after: { about: v.about, phone: v.phone, website: v.website, email: v.email, hours: v.hours ?? null },
   });
+}
+
+/** Jours Google → préfixes des clés d'horaires de la page Facebook. */
+const FB_DAY: Record<Day, string> = {
+  MONDAY: "mon",
+  TUESDAY: "tue",
+  WEDNESDAY: "wed",
+  THURSDAY: "thu",
+  FRIDAY: "fri",
+  SATURDAY: "sat",
+  SUNDAY: "sun",
+};
+
+/** Horaires de la fiche Google → horaires de la page Facebook (deux plages par jour au plus, comme Facebook). */
+export function pageHoursFromWeek(week: WeekHours): PageHours {
+  const out: PageHours = {};
+  for (const d of DAYS) {
+    const slots = week[d] ?? [];
+    if (slots.length > 2) throw new SocialError(`${DAY_LABELS[d]} : Facebook n'accepte que deux plages par jour.`);
+    slots.forEach((sl, i) => {
+      if (!isHHMM(sl.open) || !isHHMM(sl.close)) throw new SocialError(`${DAY_LABELS[d]} : horaire invalide.`);
+      out[`${FB_DAY[d]}_${i + 1}_open`] = sl.open;
+      out[`${FB_DAY[d]}_${i + 1}_close`] = sl.close;
+    });
+  }
+  return out;
+}
+
+/**
+ * Horaires saisis une seule fois (v0.635, audit MKX-12) : les horaires envoyés à la fiche Google partent aussi sur la page
+ * Facebook reliée. Seuls les horaires sont envoyés (le reste de la page n'est pas touché). `sent: false` avec la raison
+ * quand Facebook n'est pas relié ; une erreur Facebook remonte en SocialError (Google reste à jour).
+ */
+export async function syncFacebookHours(
+  ctx: AccessContext,
+  establishmentId: string,
+  week: WeekHours,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+): Promise<{ sent: boolean; reason?: string }> {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!conn) return { sent: false, reason: "page Facebook non reliée" };
+  const hours = pageHoursFromWeek(week);
+  try {
+    await updatePageInfo(conn, { hours }, fetcher);
+  } catch (err) {
+    throw metaMessage(err);
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.page_hours_sync",
+    entityType: "integration",
+    entityId: establishmentId,
+    after: { hours, source: "fiche Google" },
+  });
+  return { sent: true };
 }
 
 /* ──────────────── Publications ──────────────── */

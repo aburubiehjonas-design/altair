@@ -1,0 +1,116 @@
+/**
+ * Rapport marketing du mois (v0.635, audit Marketing lot 2, MKX-14) : règles pures (mois, texte de l'e-mail).
+ * Chaque chiffre vient d'une donnée lue ; absent = « Donnée manquante », jamais 0 inventé. Rien n'est une promesse de
+ * classement Google : les vues sont celles que Google annonce pour la fiche.
+ */
+import { monthLabel } from "@/lib/reputation/trend";
+
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Mois précédent « AAAA-MM ». */
+export function previousMonth(month: string): string {
+  let y = Number(month.slice(0, 4)),
+    m = Number(month.slice(5, 7)) - 1;
+  if (m === 0) {
+    m = 12;
+    y -= 1;
+  }
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+/** Premier jour du mois et premier jour du mois suivant (« AAAA-MM-JJ »), pour une période [from, to[. */
+export function monthBounds(month: string): { from: string; to: string } {
+  const y = Number(month.slice(0, 4)),
+    m = Number(month.slice(5, 7));
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  return { from: `${month}-01`, to: `${next}-01` };
+}
+export const monthTitle = (month: string) => `${monthLabel(month)} ${month.slice(0, 4)}`;
+
+export interface MonthlyReport {
+  establishment: string;
+  month: string;
+  reviews: {
+    count: number;
+    previous: number;
+    average: string | null;
+    replied: number;
+    low: number;
+    /** null : Google pas relié, on ne sait pas si tous les avis sont lus. */
+    complete: boolean | null;
+  } | null;
+  fiche: { views: number; calls: number; directions: number; website: number; bookings: number } | null;
+  /** Fiche Google reliée mais mois absent du relevé Google. */
+  ficheMissing: boolean;
+  social: { published: number; failed: number } | null;
+  customers: { created: number; emailConsent: number } | null;
+}
+
+const MISSING = "Donnée manquante";
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+export function reportLines(r: MonthlyReport): { title: string; lines: string[] }[] {
+  const out: { title: string; lines: string[] }[] = [];
+  if (r.reviews) {
+    const v = r.reviews;
+    const diff = v.previous ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+    out.push({
+      title: "Avis",
+      lines: [
+        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : ""}`,
+        `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
+        `Réponses : ${v.replied} sur ${v.count}`,
+        `Avis 1 ou 2 étoiles : ${v.low}`,
+        v.complete === null
+          ? "Fiche Google non reliée : avis peut-être incomplets."
+          : v.complete
+            ? "Tous les avis annoncés par Google sont lus."
+            : "Lecture des avis Google pas encore complète : chiffres à confirmer.",
+      ],
+    });
+  }
+  out.push({
+    title: "Fiche Google",
+    lines: r.fiche
+      ? [
+          `Vues de la fiche : ${r.fiche.views}`,
+          `Appels : ${r.fiche.calls} · Itinéraires : ${r.fiche.directions} · Clics vers le site : ${r.fiche.website} · Réservations : ${r.fiche.bookings}`,
+        ]
+      : [
+          r.ficheMissing
+            ? `Vues de la fiche : ${MISSING} (mois pas encore relevé par Google)`
+            : "Fiche Google non reliée.",
+        ],
+  });
+  if (r.social)
+    out.push({
+      title: "Instagram et Facebook",
+      lines: [
+        `${plural(r.social.published, "publication parue", "publications parues")}`,
+        ...(r.social.failed ? [`${plural(r.social.failed, "publication en échec", "publications en échec")}`] : []),
+      ],
+    });
+  if (r.customers)
+    out.push({
+      title: "Clients",
+      lines: [
+        `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${r.customers.emailConsent} d'accord pour les e-mails`,
+      ],
+    });
+  return out;
+}
+
+export function reportMailText(
+  r: MonthlyReport,
+  link: string | null,
+  sender: string,
+): { subject: string; text: string } {
+  const body = reportLines(r)
+    .map((s) => `${s.title}\n${s.lines.map((l) => `- ${l}`).join("\n")}`)
+    .join("\n\n");
+  return {
+    subject: `Marketing de ${monthTitle(r.month)} · ${r.establishment}`,
+    text: `Bonjour,\n\nVoici le résumé marketing de ${monthTitle(r.month)} pour ${r.establishment}.\n\n${body}\n\n${
+      link ? `Le détail : ${link}\n\n` : ""
+    }Pour ne plus recevoir ce résumé : Marketing › Aujourd'hui › Rapport du mois.\n\n${sender}\n— Envoyé avec ALTAIR.`,
+  };
+}
