@@ -72,7 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (s.tablet) {
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
     const back = await requestPath();
-    // HX-10 (v0.618.1) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
+    // HX-10 (v0.618.2) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
     const needPerson = people.length > 0 && !s.tablet.operator?.employeeId;
     return (
       <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>

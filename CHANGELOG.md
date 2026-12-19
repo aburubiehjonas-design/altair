@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.618.1] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
+## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
 
 ### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)
 - Tablette ou téléphone HACCP appairé : tant que personne n'est choisi, la page affiche « Qui êtes-vous ? » (`HaccpWhoGate`, src/app/tablette/haccp-who-bar.tsx) : un appui sur son prénom, sans code, personnes prévues au planning du jour d'abord. Les relevés sont ensuite signés à son nom (compte technique « Prénom N. · Tablette », A-08). Le bouton « Personne » devient « Changer ».
