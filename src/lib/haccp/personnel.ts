@@ -7,6 +7,7 @@
  * Pensé pour le contrôleur (ce qu'il demande : l'attestation) et pour l'équipe qui utilise l'HACCP (des phrases courtes).
  */
 import { addMonths, daysBetween } from "@/lib/team/development";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Sources (HX-13, audit v0.610) : Code rural et de la pêche maritime, art. L233-4 et D233-12 ; arrêté du 12 février 2024
@@ -175,7 +176,34 @@ export function personnelHint(s: PersonnelStatus): string {
   if (s.staff === 0) return "Aucun salarié enregistré";
   if (s.missingTraining) return "Personne n'est formé à l'hygiène";
   if (s.renewals.some((r) => r.state === "rappel_depasse")) return "Recyclage à prévoir";
-  if (s.toSign.length) return `${s.toSign.length} signature(s) des règles à faire`;
-  if (s.withoutProof) return `${s.withoutProof} attestation(s) à photographier`;
-  return `${s.trained} formé(s), règles signées`;
+  if (s.toSign.length) return `${pluriel(s.toSign.length, "signature")} des règles à faire`;
+  if (s.withoutProof) return `${pluriel(s.withoutProof, "attestation")} à photographier`;
+  return `${pluriel(s.trained, "formé")}, règles signées`;
+}
+
+/* ── Accueil hygiène du nouvel arrivant (HX-33) ───────────────────────── */
+
+/**
+ * Le minimum à faire avec un nouveau salarié, le premier jour, en phrases courtes. La date de signature des règles sert
+ * de date d'accueil dans le tableau de l'équipe. La démonstration et la validation par le chef ne sont pas encore
+ * enregistrées (pas de champ en base) : elles restent un rappel.
+ */
+export type NewcomerStep = { title: string; text: string };
+export function newcomerSteps(obligationMet: boolean): NewcomerStep[] {
+  return [
+    {
+      title: "Signer les règles",
+      text: `Le salarié touche son nom, lit les ${HYGIENE_RULES.length} règles et signe : la date fait foi.`,
+    },
+    {
+      title: "Montrer les gestes",
+      text: "Lavage des mains, tenue, cheveux couverts : montrez-les-lui le premier jour.",
+    },
+    {
+      title: "Formation hygiène",
+      text: obligationMet
+        ? "Pas obligatoire pour ce salarié : une personne formée suffit dans l'établissement."
+        : "À prévoir : personne n'est formé ici (1 personne minimum).",
+    },
+  ];
 }
