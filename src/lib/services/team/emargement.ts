@@ -6,7 +6,7 @@
  *   heures réelles proposées puis validées. La validation écrit les heures réelles du shift (validateShift) :
  *   la préparation de la paie et la masse salariale prennent ces heures validées en priorité.
  */
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -84,7 +84,24 @@ export async function kioskBoard(
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
+          // Audit RH v0.638 : salariés de l'établissement, et ceux prêtés qui y ont un shift aujourd'hui.
+          or(
+            eq(schema.employees.establishmentId, establishmentId),
+            inArray(
+              schema.employees.id,
+              dbx
+                .select({ id: sql<string>`${schema.shifts.employeeId}` })
+                .from(schema.shifts)
+                .where(
+                  and(
+                    eq(schema.shifts.organizationId, ctx.organizationId),
+                    eq(schema.shifts.establishmentId, establishmentId),
+                    eq(schema.shifts.date, day),
+                    isNotNull(schema.shifts.employeeId),
+                  ),
+                ),
+            ),
+          ),
           isNull(schema.employees.archivedAt),
         ),
       ),

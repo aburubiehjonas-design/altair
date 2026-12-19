@@ -1,0 +1,31 @@
+import { routeSession } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { myCalendarShifts } from "@/lib/services/team/employee-space";
+import { shiftsToIcs } from "@/lib/team/my-calendar";
+import { todayParis } from "@/lib/web/scope";
+
+/**
+ * Mon planning en fichier .ics (v0.638) : la semaine en cours et les 4 suivantes, à ouvrir dans l'agenda du téléphone.
+ * Dans les applications des stores, le lien part dans le navigateur du téléphone par un lien signé (APP_FILE_ROUTES).
+ */
+export async function GET() {
+  const s = await routeSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  try {
+    const { home, shifts } = await myCalendarShifts(s.ctx, todayParis());
+    const body = shiftsToIcs(shifts, { stamp: new Date(), home });
+    return new Response(body, {
+      headers: {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": 'inline; filename="mon-planning.ics"',
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
+    return new Response(e instanceof Error ? e.message : "Erreur", {
+      status: 422,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+}

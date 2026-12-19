@@ -32,6 +32,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/menus\/importer\/modele$/,
   /^\/mes-fichiers\/[^/]+$/,
   /^\/moi\/document$/,
+  /^\/mon-planning\/agenda$/,
   /^\/planning\/(export-mois|pdf)$/,
   /^\/plateforme\/(base-de-donnees\/cube\/export|contrats\/trame)$/,
   /^\/pointeuse\/paie\/export$/,

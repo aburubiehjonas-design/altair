@@ -214,6 +214,57 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
   return { ...base, people, unassigned };
 }
 
+/** Ses shifts de la semaine dans les autres établissements (prêt), seulement là où la semaine est publiée pour son équipe. */
+async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentId: string }, monday: string, dbx: DB) {
+  const rows = await dbx
+    .select({ s: schema.shifts, place: schema.establishments.name })
+    .from(schema.shifts)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.shifts.establishmentId))
+    .where(
+      and(
+        eq(schema.shifts.organizationId, ctx.organizationId),
+        eq(schema.shifts.employeeId, me.id),
+        sql`${schema.shifts.establishmentId} <> ${me.establishmentId}`,
+        gte(schema.shifts.date, monday),
+        lte(schema.shifts.date, addDays(monday, 6)),
+      ),
+    );
+  if (!rows.length) return [];
+  const weeks = await dbx
+    .select()
+    .from(schema.planningWeeks)
+    .where(
+      and(
+        eq(schema.planningWeeks.organizationId, ctx.organizationId),
+        inArray(schema.planningWeeks.establishmentId, [...new Set(rows.map((r) => r.s.establishmentId))]),
+        eq(schema.planningWeeks.weekStart, monday),
+      ),
+    );
+  const open = (estId: string, team: string) => {
+    const w = weeks.find((x) => x.establishmentId === estId);
+    return !!w?.publishedAt && (!w.publishedTeams || w.publishedTeams.includes(team));
+  };
+  return rows
+    .filter((r) => open(r.s.establishmentId, r.s.team))
+    .map(({ s, place }) => ({
+      id: s.id,
+      date: s.date,
+      startTime: s.startTime.slice(0, 5),
+      endTime: s.endTime.slice(0, 5),
+      breakMinutes: s.breakMinutes,
+      team: s.team,
+      tag: s.tag,
+      note: s.note,
+      minutes: workedMinutes(s),
+      validated: !!s.validatedAt,
+      noShow: s.noShow,
+      actualStart: s.actualStart?.slice(0, 5) ?? null,
+      actualEnd: s.actualEnd?.slice(0, 5) ?? null,
+      realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
+      place: place as string | null,
+    }));
+}
+
 /**
  * Application « Mon planning » (v0.235) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
@@ -221,7 +272,12 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
   const w = await publishedWeek(ctx, anyDate, dbx);
   const mine = w.people.find((p) => p.isMe);
-  const shifts = mine?.shifts ?? [],
+  // Audit RH v0.638 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
+  // publié la semaine (sans eux, le salarié prêté ne voyait pas où il travaillait).
+  const away = await myAwayShifts(ctx, w.me, w.monday, dbx);
+  const shifts = [...(mine?.shifts ?? []).map((s) => ({ ...s, place: null as string | null })), ...away].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+    ),
     absences = mine?.absences ?? [];
   // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
@@ -236,7 +292,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
           eq(schema.planningNotices.weekStart, w.monday),
         ),
       );
-    const live = n ? changedDays(n.lines, weekLines(w.monday, shifts, absences)) : [];
+    const live = n ? changedDays(n.lines, weekLines(w.monday, mine?.shifts ?? [], absences)) : [];
     const days = [...new Set([...(n?.changedDays ?? []), ...live])].sort();
     if (days.length) myChange = { at: live.length && w.changedAt ? w.changedAt : n!.notifiedAt, days };
   }
@@ -244,13 +300,13 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     firstName: w.me.firstName,
     monday: w.monday,
     days: w.days,
-    published: w.published,
+    published: w.published || away.length > 0,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
     shifts,
     absences,
-    minutes: mine?.minutes ?? 0,
+    minutes: shifts.reduce((n, s) => n + s.minutes, 0),
   };
 }
 
@@ -1801,4 +1857,39 @@ export async function inviteLinkStatus(
     return { status: "active" };
   if (!(await inviteUsable(dbx, inv.inv))) return { status: "expired" };
   return { status: "ok", info: { name: inv.name, email: inv.email, organization: inv.org } };
+}
+
+/* ── Mon planning dans l'agenda du téléphone (v0.638) ─────────────────── */
+
+/** Semaines exportées : la semaine en cours et les 4 suivantes (seules les semaines publiées ont des shifts). */
+export const MY_CALENDAR_WEEKS = 5;
+
+/** Shifts publiés du salarié, de la semaine de `today` aux 4 suivantes, prêts pour le fichier .ics. */
+export async function myCalendarShifts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const me = await requireMe(ctx, dbx);
+  const [est] = await dbx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, me.establishmentId));
+  const monday = mondayOf(isoDate.parse(today));
+  const weeks = await Promise.all(
+    Array.from({ length: MY_CALENDAR_WEEKS }, (_, i) => myPlanningWeek(ctx, addDays(monday, 7 * i), dbx)),
+  );
+  return {
+    home: est?.name ?? "",
+    shifts: weeks.flatMap((w) =>
+      w.published
+        ? w.shifts.map((s) => ({
+            id: s.id,
+            date: s.date,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            team: s.team,
+            tag: s.tag,
+            place: s.place,
+          }))
+        : [],
+    ),
+  };
 }

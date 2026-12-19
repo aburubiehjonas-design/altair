@@ -681,6 +681,14 @@ function parisWall(day: string, hhmm: string, plusDays: number): number {
   const off = parisOffsetMin(new Date(t));
   return off === first ? t : guess - off * 60000;
 }
+/** Début et fin réels (instants UTC) d'un shift daté, heure de Paris ; une fin avant le début = le lendemain (v0.638). */
+export function shiftInstants(day: string, startTime: string, endTime: string): { start: Date; end: Date } {
+  const { end } = span({ startTime, endTime });
+  return {
+    start: new Date(parisWall(day, startTime, 0)),
+    end: new Date(parisWall(day, endTime, end >= 1440 ? 1 : 0)),
+  };
+}
 /**
  * Durée écoulée réelle d'un shift daté (audit ChatGPT PEO-18) : un shift de nuit qui traverse le changement d'heure dure une
  * heure de moins (fin mars) ou de plus (fin octobre) que ce que disent ses heures murales.

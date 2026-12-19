@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.638.0",
+    date: "2026-12-19",
+    title: "Appli salarié : mes shifts dans l'agenda du téléphone",
+    highlights: [
+      {
+        text: "Un lien sous la semaine ajoute vos shifts (semaine en cours et 4 suivantes) à l'agenda du téléphone, avec un rappel 1 h avant.",
+        href: "/mon-planning",
+      },
+      {
+        text: "Salarié prêté à un autre restaurant : il voit ce shift dans son planning et pointe à la borne de ce restaurant.",
+      },
+    ],
+  },
+  {
     version: "0.637.0",
     date: "2026-12-19",
     title: "Planning : plus d'alertes utiles, prêt entre restaurants",

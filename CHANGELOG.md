@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.638.0] — 19/12/2026 — RH lot 3 : applis salarié (agenda du téléphone, salarié prêté)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 3 choisi par Jonas)
+- **Mon planning dans l'agenda du téléphone** : lien « Ajouter mes shifts à l'agenda du téléphone » sous la semaine (Mon espace et appli PLANNING). Fichier `.ics` (`/mon-planning/agenda`, `src/lib/team/my-calendar.ts`) : semaine en cours et 4 suivantes, semaines publiées seulement, un événement par shift en UTC (changement d'heure compris, `shiftInstants`), UID = shift (réimporter met à jour au lieu de doubler), rappel 1 h avant, lieu = restaurant. Rien sur les collègues, ni taux, ni note de la direction. Dans les applis des stores, ouvert dans le navigateur du téléphone par lien signé (`APP_FILE_ROUTES`).
+- **Salarié prêté** (suite du lot 2) : ses shifts dans l'autre restaurant de la même société apparaissent dans Mon planning (« En prêt : Resto ») dès que ce restaurant publie la semaine, et comptent dans le total. La borne de ce restaurant le propose le jour de son shift et accepte son pointage (`kioskBoard`, `punch` : shift du jour ou de la veille dans cet établissement) ; sans shift, refusé comme avant.
+- **Stores** : `mobile/store/confidentialite.md`, données à déclarer (position au pointage, photo, jeton de notification) pour App Store Connect et Google Play.
+- **Notifications des applis** : le code d'envoi (Firebase pour Android, Apple pour iPhone) et le déploiement des clés sont en place depuis v0.414 ; il manque seulement les clés de Jonas (secrets GitHub `ALTAIR_FCM_SERVICE_ACCOUNT`, `ALTAIR_APNS_KEY_P8`, `ALTAIR_APNS_KEY_ID`, `APPLE_TEAM_ID` ; `ANDROID_GOOGLE_SERVICES_JSON` pour les applis Android).
+- Pas fait : pointage par téléphone d'un salarié prêté dans la zone de l'autre restaurant (K-643).
+- Aucune migration. Tests : `tests/unit/my-calendar.test.ts`, `tests/integration/rh-lot3-pret-agenda.test.ts`.
+
 ## [0.637.0] — 19/12/2026 — RH lot 2 : conformité, prêt entre restaurants, vitesse (audit RH approfondi)
 
 ### Ajouté et corrigé (audit RH approfondi du 19/12, lot 2 choisi par Jonas)
