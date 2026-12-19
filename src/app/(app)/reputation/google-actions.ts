@@ -8,7 +8,9 @@ import {
   AUTO_REPLY_DELAY_MINUTES,
   AutopublishError,
   LEVEL_KEYS,
+  NEVER_AUTO_LEVELS,
   cancelScheduledReply,
+  correctPublishedReplies,
   editScheduledReply,
   publishNow,
   replyToOldReviews,
@@ -106,44 +108,48 @@ const parisTime = (d: Date) =>
     .replace(":", " h ");
 
 /**
- * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et l'interrupteur « Automatique ».
- * Automatique = chaque nouvel avis Google reçoit la réponse de sa note, personnalisée, 1 h après son arrivée (v0.569, de 8 h à 22 h).
+ * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et une case « Publier toute seule » par note
+ * (v0.610.2, audit Marketing MKX-02 : une seule case publiait aussi les avis 1-2 ★). Les avis 1-2 ★ ne partent jamais seuls.
+ * Case cochée = chaque nouvel avis Google de cette note reçoit sa réponse personnalisée 1 h après son arrivée (8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   const establishmentId = str(f, "establishmentId");
-  const auto = f.get("auto") === "on";
+  const on = (k: string) => !(NEVER_AUTO_LEVELS as string[]).includes(k) && f.get(`auto_${k}`) === "on";
+  const was = (k: string) => f.get(`autoWas_${k}`) === "on";
+  const any = LEVEL_KEYS.some(on);
   try {
     await saveReplyTexts(s.ctx, establishmentId, Object.fromEntries(LEVEL_KEYS.map((k) => [k, str(f, `text_${k}`)])));
   } catch (e) {
     return fail(e);
   }
   refresh();
-  // Interrupteur seulement s'il change (ou pour remettre le délai d'1 h quand il reste actif).
-  if (auto || f.get("autoWas") === "on") {
+  // Cases seulement si l'une change (ou pour remettre le délai d'1 h quand une reste cochée).
+  if (any || LEVEL_KEYS.some(was)) {
     try {
       const levels = Object.fromEntries(
-        LEVEL_KEYS.map((k) => [k, { enabled: auto, delayMinutes: AUTO_REPLY_DELAY_MINUTES }]),
+        LEVEL_KEYS.map((k) => [k, { enabled: on(k), delayMinutes: AUTO_REPLY_DELAY_MINUTES }]),
       );
-      await saveAutopublish(s.ctx, establishmentId, { levels, confirmation: auto ? AUTOPUBLISH_CONFIRMATION : "" });
+      await saveAutopublish(s.ctx, establishmentId, { levels, confirmation: any ? AUTOPUBLISH_CONFIRMATION : "" });
     } catch (e) {
       const r = fail(e);
       return {
         status: "error",
-        message: `Réponses enregistrées, mais le mode automatique n'a pas pu changer : ${r.message}`,
+        message: `Réponses enregistrées, mais la publication toute seule n'a pas pu changer : ${r.message}`,
       };
     }
     refresh();
   }
+  const list = LEVEL_KEYS.filter(on).join(", ");
   return {
     status: "success",
-    message: auto
-      ? "Réponses enregistrées. Automatique : chaque nouvel avis reçoit sa réponse personnalisée 1 heure après son arrivée."
-      : "Réponses enregistrées.",
+    message: any
+      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${list} ★. Les avis 1-2 ★, sensibles ou dans une autre langue vous attendent.`
+      : "Réponses enregistrées. Rien n'est publié tout seul.",
   };
 }
 
-/** « Répondre à tous les anciens avis » (v0.329) : sans aperçu, à la demande de Jonas. */
+/** « Répondre à tous les anciens avis » (v0.329) : depuis la v0.610.2, après l'aperçu /reputation/anciens-avis. */
 export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   try {
@@ -152,7 +158,23 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
     const plural = r.scheduled > 1 ? "s" : "";
     return {
       status: "success",
-      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "bloquée")} : mot interdit ou trop longue.` : ""}`,
+      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Corriger ces réponses sur Google » (v0.610.2) : remplace les réponses publiées avec « @[Prénom] ». Envoi public. */
+export async function correctPublishedRepliesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try {
+    const r = await correctPublishedReplies(s.ctx, str(f, "establishmentId"));
+    refresh();
+    revalidatePath("/administration/modules/reponses-avis");
+    return {
+      status: "success",
+      message: `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).`,
     };
   } catch (e) {
     return fail(e);

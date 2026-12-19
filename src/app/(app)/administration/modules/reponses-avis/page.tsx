@@ -3,8 +3,13 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
-import { LEVEL_KEYS, getAutopublish } from "@/lib/services/marketing/review-autopublish";
-import { saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
+import {
+  LEVEL_KEYS,
+  NEVER_AUTO_LEVELS,
+  brokenPublishedReplies,
+  getAutopublish,
+} from "@/lib/services/marketing/review-autopublish";
+import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
@@ -13,7 +18,7 @@ import { Stars } from "@/app/(app)/reputation/ui";
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const EXAMPLE: Record<string, string> = {
-  "5": "Merci beaucoup {prenom} pour ces 5 étoiles ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
+  "5": "Merci beaucoup {prenom} pour votre avis ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
   "4": "Merci {prenom} pour votre avis ! Nous serons ravis de vous accueillir à nouveau à {etablissement}.",
   "3": "Merci {prenom} pour votre retour. Nous allons travailler sur vos remarques pour faire encore mieux.",
   "2": "Bonjour {prenom}, nous sommes désolés que votre visite n'ait pas été à la hauteur. Merci de nous avoir prévenus.",
@@ -22,7 +27,7 @@ const EXAMPLE: Record<string, string> = {
 
 /**
  * Réponses aux avis (v0.329 ; dans Réglages › Modules depuis la v0.569, délai d'1 h et phrase personnalisée), version simple : une réponse par note de 5 ★ à 1 ★, « Valider »,
- * et un interrupteur « Automatique ». Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
+ * et une case « Publier toute seule » par note (3 à 5 ★, v0.610.2). Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
  * (réglages déjà enregistrés conservés).
  */
 export default async function ReplyRulesPage({
@@ -43,9 +48,13 @@ export default async function ReplyRulesPage({
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const p = await getReputationPolicy(s.ctx, est.id);
   const auto = await getAutopublish(s.ctx, est.id);
+  const broken = await brokenPublishedReplies(s.ctx, est.id);
+  const fixable = broken.filter((b) => b.after && !b.pending);
   const isDemo = !!s.org?.isDemo || auto.isDemo;
   const ready = auto.googleConnected && !!auto.location && !isDemo;
-  const autoOn = ready && !auto.pausedReason && LEVEL_KEYS.some((k) => auto.levels[k].enabled);
+  const levelOn = (k: string) => ready && !auto.pausedReason && auto.levels[k as "5"].enabled;
+  const autoOn = LEVEL_KEYS.some(levelOn);
+  const manualOnly = (k: string) => (NEVER_AUTO_LEVELS as string[]).includes(k);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
@@ -80,10 +89,45 @@ export default async function ReplyRulesPage({
           <Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} />
         </div>
       )}
+      {broken.length > 0 && (
+        <Card className="mb-4" data-broken-replies={broken.length}>
+          <CardTitle hint="Ces réponses sont en ligne sur Google avec un marqueur qui n'a pas été remplacé. La correction remplace la réponse publiée (40 par minute, de 8 h à 22 h).">
+            {broken.length} réponse{broken.length > 1 ? "s" : ""} publiée{broken.length > 1 ? "s" : ""} à corriger
+          </CardTitle>
+          <ul className="space-y-3">
+            {broken.slice(0, 5).map((b) => (
+              <li key={b.reviewId} className="space-y-1 text-sm" data-broken={b.reviewId}>
+                <p className="flex items-center gap-2">
+                  <Stars n={b.rating} /> <span className="font-semibold">{b.author ?? "Client"}</span>
+                  <Link href={`/reputation/${b.reviewId}`} className="text-accent underline">
+                    Ouvrir
+                  </Link>
+                </p>
+                <p className="text-muted line-through">{b.before.slice(0, 160)}</p>
+                <p>{b.after ? b.after.slice(0, 160) : "À corriger directement sur Google (réponse à réécrire)."}</p>
+              </li>
+            ))}
+          </ul>
+          {manage && fixable.length > 0 && ready && (
+            <ActionForm
+              action={correctPublishedRepliesAction}
+              hidden={{ establishmentId: est.id }}
+              submit={`Corriger ${fixable.length > 1 ? `ces ${fixable.length} réponses` : "cette réponse"} sur Google`}
+              pending="Envoi en cours…"
+              confirm={`Remplacer sur Google ${fixable.length} réponse${fixable.length > 1 ? "s" : ""} publiée${fixable.length > 1 ? "s" : ""} par la version corrigée ?`}
+              className="mt-4"
+              buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+            />
+          )}
+        </Card>
+      )}
       {manage ? (
         <ActionForm
           action={saveReplyRulesAction}
-          hidden={{ establishmentId: est.id, autoWas: autoOn ? "on" : "" }}
+          hidden={{
+            establishmentId: est.id,
+            ...Object.fromEntries(LEVEL_KEYS.map((k) => [`autoWas_${k}`, levelOn(k) ? "on" : ""])),
+          }}
           submit="Valider"
           buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
         >
@@ -108,38 +152,49 @@ export default async function ReplyRulesPage({
                     className={area}
                     placeholder={EXAMPLE[k]}
                   />
+                  {manualOnly(k) ? (
+                    <p className="mt-1 text-sm text-muted" data-auto-level={k} data-manual>
+                      Jamais publiée toute seule : ALTAIR la prépare et vous prévient.
+                    </p>
+                  ) : (
+                    <label
+                      className={`mt-1 flex min-h-11 items-center gap-3 text-sm ${ready ? "" : "opacity-60"}`}
+                      data-auto-level={k}
+                    >
+                      <input
+                        type="checkbox"
+                        name={`auto_${k}`}
+                        defaultChecked={levelOn(k)}
+                        disabled={!ready}
+                        className="h-6 w-6 shrink-0"
+                      />
+                      Publier toute seule, 1 h après l&apos;avis
+                    </label>
+                  )}
+                  {auto.previews[k as "5"]?.hold.length ? (
+                    <p className="mt-1 text-sm text-danger" data-hold={k}>
+                      À corriger : {auto.previews[k as "5"].hold[0]}.
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </Card>
-          <Card>
-            <label className={`flex items-start gap-3 ${ready ? "" : "opacity-60"}`} data-auto-switch>
-              <input
-                type="checkbox"
-                name="auto"
-                role="switch"
-                defaultChecked={autoOn}
-                disabled={!ready}
-                className="mt-0.5 h-6 w-6 shrink-0"
-              />
-              <span>
-                <span className="block text-sm font-semibold">Automatique</span>
-                <span className="block text-sm text-muted">
-                  {ready ? (
-                    "Activé : chaque nouvel avis Google reçoit sa réponse personnalisée 1 heure après son arrivée (publication de 8 h à 22 h). Pendant cette heure, vous pouvez la modifier ou l'annuler depuis l'avis. Désactivé : rien n'est publié tout seul."
-                  ) : isDemo ? (
-                    "Organisation de démonstration : rien n'est publié sur Google."
-                  ) : (
-                    <>
-                      Reliez d&apos;abord votre fiche Google pour l&apos;activer.{" "}
-                      <Link href="/administration/connexions" className="text-accent underline">
-                        Réglages › Connexions
-                      </Link>
-                    </>
-                  )}
-                </span>
-              </span>
-            </label>
+          <Card data-auto-switch>
+            <p className="text-sm text-muted">
+              {ready ? (
+                "Publiée toute seule : de 8 h à 22 h, 1 heure après l'avis (le temps de la modifier ou de l'annuler depuis l'avis). Jamais pour un avis sensible (facturation, hygiène, allergie…), dans une autre langue, ou si la réponse garde un marqueur comme @[Prénom] : vous êtes prévenu et vous la validez."
+              ) : isDemo ? (
+                "Organisation de démonstration : rien n'est publié sur Google."
+              ) : (
+                <>
+                  Reliez d&apos;abord votre fiche Google pour publier toute seule.{" "}
+                  <Link href="/administration/connexions" className="text-accent underline">
+                    Réglages › Connexions
+                  </Link>
+                </>
+              )}
+            </p>
           </Card>
         </ActionForm>
       ) : (
@@ -152,7 +207,10 @@ export default async function ReplyRulesPage({
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm">Automatique : {autoOn ? "activé" : "désactivé"}</p>
+          <p className="mt-3 text-sm">
+            Publiée toute seule :{" "}
+            {autoOn ? `${LEVEL_KEYS.filter(levelOn).join(", ")} ★` : "aucune note"}
+          </p>
         </Card>
       )}
     </>

@@ -451,10 +451,10 @@ describe("publication automatique", () => {
     const r = await saveAutopublish(
       { ...A.ctx, role: "manager" },
       est1,
-      { levels: LEVELS({ 5: 1, 1: 48 }), confirmation: "publier automatiquement" },
+      { levels: LEVELS({ 5: 1, 3: 48, 1: 48 }), confirmation: "publier automatiquement" },
       ENABLED,
     );
-    expect(r.newlyEnabled.sort()).toEqual([1, 5]);
+    expect(r.newlyEnabled.sort()).toEqual([3, 5]); // 1 ★ : jamais publiée seule (v0.610.2)
     // Désactiver ne demande aucune confirmation.
     await saveAutopublish(A.ctx, est2, { levels: LEVELS({}) }, ENABLED);
   });
@@ -463,7 +463,7 @@ describe("publication automatique", () => {
     calls.length = 0;
     const n5 = gReview(LOC10, 5, at("2026-11-30T09:00:00Z"), { reviewer: { displayName: "Marie Dupont" } });
     const n4 = gReview(LOC10, 4, at("2026-11-30T09:00:00Z"));
-    const n1 = gReview(LOC10, 1, at("2026-11-30T09:05:00Z"));
+    const n1 = gReview(LOC10, 3, at("2026-11-30T09:05:00Z"));
     const old5 = gReview(LOC10, 5, at("2026-11-30T08:10:00Z")); // créé avant l'activation : jamais publié
     const now = at("2026-11-30T09:10:00Z");
     expect(await syncGoogleReviews(A.ctx, est1, now, db, fake)).toMatchObject({ added: 4, scheduled: 2, blocked: 0 });
@@ -546,7 +546,7 @@ describe("publication automatique", () => {
     await saveAutopublish(
       A.ctx,
       est1,
-      { levels: LEVELS({ 5: 0, 1: 48 }), confirmation: "" },
+      { levels: LEVELS({ 5: 0, 3: 48 }), confirmation: "" },
       at("2026-12-03T08:00:00Z"),
     );
     const s = gReview(LOC10, 5, at("2026-12-03T09:00:00Z"));
@@ -666,15 +666,15 @@ describe("publication automatique", () => {
     await saveAutopublish(
       A.ctx,
       est1,
-      { levels: LEVELS({ 5: 1, 1: 48 }), confirmation: "PUBLIER AUTOMATIQUEMENT" },
+      { levels: LEVELS({ 5: 1, 3: 48 }), confirmation: "PUBLIER AUTOMATIQUEMENT" },
       at("2026-12-10T10:30:00Z"),
     );
-    // x : modifié 5 ★ → 1 ★ puis synchronisé avant l'heure de publication.
+    // x : modifié 5 ★ → 3 ★ puis synchronisé avant l'heure de publication.
     const x = gReview(LOC10, 5, at("2026-12-10T11:00:00Z"));
     await syncGoogleReviews(A.ctx, est1, at("2026-12-10T11:01:00Z"), db, fake);
     const before = (await pubOf(x.reviewId))!;
     expect(before).toMatchObject({ status: "scheduled", rating: 5 });
-    x.starRating = "ONE";
+    x.starRating = "THREE";
     x.comment = "Finalement très déçu";
     x.updateTime = "2026-12-10T11:30:00Z";
     expect(await syncGoogleReviews(A.ctx, est1, at("2026-12-10T11:31:00Z"), db, fake)).toMatchObject({
@@ -682,12 +682,12 @@ describe("publication automatique", () => {
       scheduled: 1,
     });
     const after = (await pubOf(x.reviewId))!;
-    expect(after).toMatchObject({ status: "scheduled", rating: 1, scheduledFor: at("2026-12-12T11:31:00Z") });
+    expect(after).toMatchObject({ status: "scheduled", rating: 3, scheduledFor: at("2026-12-12T11:31:00Z") });
     expect(after.text).not.toBe(before.text);
     // y : modifié chez Google APRÈS la dernière synchronisation : la relecture avant publication l'arrête.
     const y = gReview(LOC10, 5, at("2026-12-10T11:40:00Z"));
     await syncGoogleReviews(A.ctx, est1, at("2026-12-10T11:41:00Z"), db, fake);
-    y.starRating = "ONE";
+    y.starRating = "THREE";
     y.updateTime = "2026-12-10T12:00:00Z";
     await publishDueReplies(A.ctx.organizationId, at("2026-12-10T12:45:00Z"), db, fake);
     expect(puts()).toBe(0);
@@ -700,11 +700,11 @@ describe("publication automatique", () => {
       updated: 1,
       scheduled: 1,
     });
-    expect(await pubOf(y.reviewId)).toMatchObject({ status: "scheduled", rating: 1, attempts: 0 });
+    expect(await pubOf(y.reviewId)).toMatchObject({ status: "scheduled", rating: 3, attempts: 0 });
     // Dans ALTAIR, une note qui ne correspond plus (course avec la synchronisation) : annulée, rien publié.
     const z = gReview(LOC10, 5, at("2026-12-10T12:55:00Z"));
     await syncGoogleReviews(A.ctx, est1, at("2026-12-10T12:56:00Z"), db, fake);
-    await db.update(schema.reviews).set({ rating: 1 }).where(eq(schema.reviews.externalId, z.reviewId));
+    await db.update(schema.reviews).set({ rating: 3 }).where(eq(schema.reviews.externalId, z.reviewId));
     await publishDueReplies(A.ctx.organizationId, at("2026-12-10T14:00:00Z"), db, fake);
     expect(puts()).toBe(0);
     expect(await pubOf(z.reviewId)).toMatchObject({

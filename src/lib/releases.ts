@@ -17,6 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.610.2",
+    date: "2026-12-19",
+    title: "Réponses aux avis plus sûres",
+    highlights: [
+      {
+        text: "Une case « Publier toute seule » par note (3, 4 et 5 ★). Les avis 1 et 2 ★ ne partent jamais seuls : la réponse est prête, vous la validez.",
+        href: "/administration/modules/reponses-avis",
+      },
+      { text: "Un avis sensible (facturation, hygiène, allergie…) ou écrit dans une autre langue vous attend avant toute réponse." },
+      {
+        text: "Les réponses publiées avec « @[Prénom] » sont listées et se corrigent sur Google en un bouton.",
+        href: "/administration/modules/reponses-avis",
+      },
+      { text: "« Répondre à tous les anciens avis » montre d'abord les réponses avant de les envoyer." },
+    ],
+  },
+  {
     version: "0.610.1",
     date: "2026-12-19",
     title: "Sécurité renforcée",
