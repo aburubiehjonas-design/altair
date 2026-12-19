@@ -291,7 +291,10 @@ export function ShiftKiosk({
   const planned = board.cards.filter((c) => c.planned.length);
   const others = board.cards.filter((c) => !c.planned.length);
   const shown = tab === "late" ? planned.filter((c) => c.status === "en_retard") : planned;
-  const notArrived = planned.filter((c) => c.status === "en_retard");
+  // En retard, ou shift déjà fini sans aucun pointage (AP-12) : la borne ne dit plus « tout le monde est arrivé ».
+  const notArrived = planned.filter(
+    (c) => c.status === "en_retard" || (c.missed && (c.status === "a_venir" || c.status === "absent")),
+  );
   const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
@@ -392,7 +395,10 @@ export function ShiftKiosk({
                     {c.initials}
                   </span>
                   <p className="text-sm text-fg">
-                    <span className="font-semibold">{c.name}</span> n&apos;a pas enregistré son arrivée
+                    <span className="font-semibold">{c.name}</span>{" "}
+                    {c.missed && c.status !== "en_retard"
+                      ? `n'a pas pointé pour le service de ${c.missed.replace(":", " h ")}`
+                      : "n'a pas enregistré son arrivée"}
                   </p>
                 </li>
               ))}

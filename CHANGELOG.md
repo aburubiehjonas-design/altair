@@ -12,6 +12,39 @@
 - Nom du restaurant pilote retiré des commentaires du code public (N-13).
 - Aucune migration. K-625, ADR-333.
 
+## [0.591.0] — 19/12/2026 — Applis : rester connecté et prévenu
+
+### Corrigé (audit des applis du 18/12, lot 2 sur 3)
+- **Session de 30 jours dans les applis (AP-05, choix de Jonas)** : une connexion depuis une application des stores (`AltairApp/…`) dure 30 jours et se prolonge à chaque usage (au plus une écriture par jour, `getSession`) ; navigateur inchangé (12 h, `SESSION_TTL_HOURS`) ; jamais pour une session d'assistance. Le témoin de session d'une appli dure 400 jours, la date en base fait foi.
+- **Wi-Fi partagé du restaurant (AP-05)** : quand l'adresse IP est bloquée par les erreurs d'autres personnes, un appareil déjà utilisé par le compte (témoin « appareil ») se connecte encore ; un appareil inconnu reste bloqué.
+- **Notifications dans Mon espace (AP-04)** : l'appli PLANNING propose et enregistre enfin les notifications (pont `AppPushBridge` monté dans `/mon-planning`).
+- **Accès « Pointeuse » (AP-08)** : plus l'onglet ni la page « Semaine » (heures de toute l'équipe) sans le droit `team.view` ; il garde la borne et les présents du jour.
+- **Borne (AP-12)** : un shift déjà fini sans aucun pointage est signalé (« n'a pas pointé pour le service de 11 h 00 ») même quand un autre shift est encore à venir ; plus de « Tout le monde attendu est arrivé » à tort.
+- **Déconnexion de l'appareil (AP-18)** : le bouton rouge se maintient 2 secondes au doigt, sans code ; au clavier, activation directe.
+- Aucune migration. ADR-331, K-617.
+
+## [0.590.0] — 19/12/2026 — Applis : fichiers et documents qui s'ouvrent
+
+### Corrigé (audit des applis du 18/12, lot 1 sur 3, choix de Jonas « Lots 1 à 3, un par un »)
+- **Fichiers dans les applis (AP-01, AP-02)** : la vue web des applications (Capacitor 9) ne sait ni enregistrer un fichier ni passer la session à Safari. Dans une application des stores, un lien vers un fichier ALTAIR (PDF, export Excel, fiche de paie, document, registre : liste `APP_FILE_ROUTES` dans `src/lib/pwa/app-files.ts`, un test vérifie qu'aucune route qui renvoie un fichier n'est oubliée) ouvre le navigateur du téléphone par un lien signé de 5 minutes (`/ouvrir/<jeton>`, HMAC dérivé de `ALTAIR_ENCRYPTION_KEY`). Le jeton fixe la personne, l'organisation, l'adresse exacte du fichier et le restaurant choisi ; la route ouvre une session de 2 minutes au nom de la personne, rejoue la page du fichier avec ses droits du moment, renvoie seulement le fichier (jamais une page) puis ferme la session. Refusé sur une tablette partagée et pendant une assistance. Formulaires d'export (GET) et « Aperçu » des documents salariés compris ; étiquettes Brother ouvertes par leur lien signé existant.
+- **POINTEUSE, « Planning seul » (AP-09)** : plus de cloche ni de « Mon compte / Aide » qui menaient à une page refusée.
+- **HACCP en lecture seule (AP-10)** : la tâche du moment, les tuiles Températures et Livraisons, le suivi par jour et l'onglet « Relevés » mènent aux pages de consultation au lieu de « Accès refusé ».
+- **Tâches du jour (AP-11)** : la tuile n'apparaît plus tant que le module Tâches est masqué.
+- **Fiche POINTEUSE des stores (AP-16)** : photo de contrôle de temps en temps, plus « photo obligatoire » ; à recopier dans les consoles. Fiche MARKETING déjà réécrite par l'audit Marketing (v0.584).
+- **COMMANDE (AP-17)** : « Fournisseurs et prix » n'est plus coupé sur téléphone.
+- Aucune migration. ADR-330, K-616.
+## [0.589.0] — 19/12/2026 — Achats : stock juste et terrain sans réseau
+
+### Corrigé (audit Achats du 18/12, lot 3 sur 3 : AC-08, AC-09, AC-16 à AC-21)
+- **Inventaire sans réseau (AC-08)** : un envoi du comptage qui échoue alors que le téléphone se croit en ligne (Wi-Fi sans Internet, cave, chambre froide) garde le comptage sur l'appareil au lieu de la page d'erreur, puis le renvoie tout seul (nouvel essai toutes les 30 s et au retour du réseau). La page d'un inventaire ouverte une fois se rouvre sans réseau (service worker, comme Mon planning ; copie effacée à la connexion).
+- **Rotation et consommation (AC-09)** : les réceptions de commande sans facture reliée comptent dans les achats entre deux inventaires, au prix livré (une facture issue d'une réception n'est pas comptée deux fois). La rotation du stock d'un restaurant n'est plus « non calculable » faute de facture.
+- **Pertes (AC-16)** : refusées dans un mois clos (déclaration et annulation) ; déclarables en cl, ml ou L d'une bouteille, en g d'une barquette, ou au colis (« carton de 6 »), ramenées exactement à l'unité de stock (`src/lib/purchasing/loss-units.ts`).
+- **Franco en bouteilles (AC-17, règle validée)** : une bouteille fait 1,5 L au plus ; un fût, un BIB ou un jerrican ne compte pas ; les colis sont déjà convertis en bouteilles.
+- **TVA proposée (AC-18)** : bière et vin sans alcool, désalcoolisés ou « 0,0 % » à 5,5 %.
+- **Lectures sans contrôle de droits (AC-19)** : `lastPrices`, `stockLots`, `purchasedQuantities` et `purchaseControlFor` renommées `…Unchecked`, comme la règle du projet.
+- **Volume (AC-20, AC-21)** : test d'intégration à 30 fournisseurs et 600 produits fictifs (deux offres chacun) : Commander et l'inventaire doivent tenir sous 3 s et les données de Commander sous 1 Mo, sinon la CI échoue. Commander garde tout le catalogue d'un coup (recherche instantanée), voir K-593.
+- Sans migration. K-593.
+
 ## [0.588.0] — 19/12/2026 — Achats : plus d'impasse ni de message trompeur
 
 ### Corrigé (audit Achats du 18/12, lot 2 sur 3 : AC-04 à AC-07, AC-10 à AC-15)
@@ -176,7 +209,7 @@
 - **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
 - **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
 - **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
-- Aucune migration. K-625, ADR-333.
+- Aucune migration. K-591, ADR-324.
 
 ## [0.572.1] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
 

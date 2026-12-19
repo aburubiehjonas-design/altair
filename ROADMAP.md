@@ -2,6 +2,9 @@
 
 **18/12/2026 (v0.593)** : sécurité des données lot 1 : toutes les pièces des salariés chiffrées, export complet lisible, FEC réservé à la direction et au comptable, pages publiques relues par un test.
 
+**18/12/2026 (v0.591)** : Audit des applis lot 2 sur 3 : 30 jours connecté dans les applis, notifications dans PLANNING, service manqué signalé à la borne, déconnexion de la borne en appui maintenu.
+**18/12/2026 (v0.590)** : Audit des applis lot 1 sur 3 : fichiers, PDF et fiches de paie ouverts dans le navigateur du téléphone depuis les applis, HACCP en lecture seule sans impasse, textes des fiches store justes.
+**18/12/2026 (v0.589)** : Achats, audit lot 3 sur 3 : inventaire qui tient sans réseau, rotation avec les réceptions, pertes en cl ou au colis, franco en bouteilles, test au vrai volume. Audit Achats terminé.
 **18/12/2026 (v0.588)** : Achats, audit lot 2 sur 3 : plus d'impasse ni de message trompeur (autre établissement, dates de commande, avoirs sans Gmail, « Fiches techniques », liens et textes).
 **18/12/2026 (v0.587)** : Achats, audit lot 1 sur 3 : chaque commande dit si l'e-mail est vraiment parti ou s'il faut la transmettre soi-même (téléphone et bon à télécharger), et un bon refusé n'arrête plus le panier.
 

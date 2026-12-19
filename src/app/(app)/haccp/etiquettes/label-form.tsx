@@ -1,4 +1,5 @@
 "use client";
+import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -76,6 +77,12 @@ const fromItems = (k: KitchenLabelKind) => k === "ouverture" || k === "decongela
 export function launchPrint(p: PrinterSettings, links: { pdf: string; direct?: string | null; format: LabelFormat }) {
   if (p.mode === "brother" && links.direct) {
     window.location.href = smoothPrintUrl(links.direct, links.format, p.roll);
+    return;
+  }
+  // Application des stores (AP-01, v0.590) : sa vue web n'imprime pas un PDF ; le lien signé de l'étiquette s'ouvre dans
+  // le navigateur du téléphone (Imprimer, AirPrint), même sur une tablette appairée sans compte.
+  if (links.direct && /\bAltairApp\//.test(navigator.userAgent)) {
+    window.location.href = inPhoneBrowser(links.direct);
     return;
   }
   try {

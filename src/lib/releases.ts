@@ -27,6 +27,60 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.591.0",
+    date: "2026-12-19",
+    title: "Applis : rester connecté et prévenu",
+    highlights: [
+      { text: "Dans les applis, vous restez connecté 30 jours, et chaque ouverture repart pour 30 jours." },
+      {
+        text: "L'appli PLANNING peut maintenant vous envoyer des notifications, par exemple quand votre planning change.",
+      },
+      { text: "La borne signale aussi un salarié qui a manqué le service du midi, même s'il travaille le soir." },
+    ],
+    fixes: [
+      "Wi-Fi du restaurant : un téléphone déjà utilisé se connecte même si d'autres ont fait des erreurs de mot de passe.",
+      "Pour déconnecter une tablette ou la borne, il faut maintenir le bouton rouge 2 secondes.",
+      "L'accès « Pointeuse » ne montre plus les heures de toute l'équipe sur la semaine.",
+    ],
+  },
+  {
+    version: "0.590.0",
+    date: "2026-12-19",
+    title: "Applis : les fichiers s'ouvrent",
+    highlights: [
+      {
+        text: "Dans les applis, une fiche de paie, un PDF ou un export s'ouvre dans le navigateur du téléphone, prêt à être enregistré ou partagé.",
+      },
+      {
+        text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique.",
+      },
+    ],
+    fixes: [
+      "POINTEUSE : plus de cloche ni de menu qui menaient à une page refusée pour un salarié « planning seul ».",
+      "COMMANDE : « Fournisseurs et prix » n'est plus coupé sur téléphone.",
+    ],
+  },
+  {
+    version: "0.589.0",
+    date: "2026-12-19",
+    title: "Achats : stock juste, même sans réseau",
+    highlights: [
+      {
+        text: "Un inventaire compté dans une cave ou une chambre froide sans Internet reste sur le téléphone et part tout seul au retour du réseau.",
+        href: "/stocks/inventaires",
+      },
+      {
+        text: "Une perte se déclare en cl d'une bouteille ou au colis, jamais dans un mois clos.",
+        href: "/stocks/pertes",
+      },
+      { text: "La rotation du stock compte vos réceptions de commande, même sans facture.", href: "/stocks/ecarts" },
+    ],
+    fixes: [
+      "Franco en bouteilles : un fût ne compte plus pour une bouteille.",
+      "Bière et vin sans alcool proposés à 5,5 % de TVA.",
+    ],
+  },
+  {
     version: "0.588.0",
     date: "2026-12-19",
     title: "Achats : plus d'impasse ni de message trompeur",

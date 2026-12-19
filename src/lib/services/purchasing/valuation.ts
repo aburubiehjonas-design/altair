@@ -45,8 +45,9 @@ export async function setValuationMethod(ctx: AccessContext, method: string, dbx
  * Entrées en stock d'un établissement dans ]since ; asOf] : réceptions de commandes (prix livré)
  * et factures saisies hors commande (une facture issue d'une réception ne compte pas deux fois), entrées par transfert.
  * Les avoirs ne sont pas des entrées.
+ * Ne vérifie aucun droit (AC-19, audit Achats du 18/12/2026) : l'appelant contrôle la permission et le périmètre.
  */
-export async function stockLots(
+export async function stockLotsUnchecked(
   ctx: AccessContext,
   establishmentId: string,
   since: string | null,

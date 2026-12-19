@@ -1,0 +1,77 @@
+/**
+ * Fichiers dans les applications des stores (v0.590, audit des applis du 18/12/2026, AP-01 et AP-02).
+ *
+ * La vue web des applications (Capacitor 9) ne sait pas enregistrer un fichier : aucun gestionnaire de téléchargement
+ * sur Android, aucun sur iPhone. Un lien « nouvel onglet » part dans Safari, qui n'a pas la session. Dans une application,
+ * un lien vers un fichier ALTAIR (PDF, export Excel, document) est donc ouvert dans le navigateur du téléphone par un lien
+ * signé de quelques minutes (src/lib/pwa/app-file-link.ts, route /ouvrir/<jeton>), qui sait l'afficher, l'enregistrer et
+ * le partager. Règles pures, sans serveur : lues aussi par la page.
+ */
+
+/** Débuts d'adresse des pages qui renvoient un fichier (route.ts avec Content-Disposition) ; un test vérifie la liste. */
+export const APP_FILE_ROUTES: readonly RegExp[] = [
+  /^\/achats\/commandes\/[^/]+\/bon-de-livraison$/,
+  /^\/achats\/mercuriales\/export$/,
+  /^\/administration\/(donnees|journal)\/export$/,
+  /^\/boite-mail\/piece\/[^/]+$/,
+  /^\/clients\/export$/,
+  /^\/conformite\/(affichages\/pdf|calendrier\/ics|duerp\/pdf|rgpd\/export|rgpd\/modeles\/[^/]+|sos\/[^/]+\/dossier)$/,
+  /^\/devis\/[^/]+\/pdf$/,
+  /^\/documents\/([^/]+\/fichier|export)$/,
+  /^\/equipe\/[^/]+\/document$/,
+  /^\/equipe\/(conges\/export|importer\/modele|registre)$/,
+  /^\/equipe\/signatures\/[^/]+$/,
+  /^\/fichiers\/[^/]+$/,
+  /^\/finance\/factures\/[^/]+\/fichier$/,
+  /^\/fournisseurs\/exporter$/,
+  /^\/groupes\/[^/]+\/pdf$/,
+  /^\/haccp\/(dossier\/pdf|etiquettes\/pdf|historique\/export|pms\/pdf|receptions\/export|temperatures\/export)$/,
+  /^\/haccp\/(laboratoire\/document|nuisibles\/document|nuisibles\/plan|personnel\/attestation)\/[^/]+$/,
+  /^\/maintenance\/document\/[^/]+\/[^/]+$/,
+  /^\/marketing\/[^/]+\/sms$/,
+  /^\/menus\/importer\/modele$/,
+  /^\/mes-fichiers\/[^/]+$/,
+  /^\/moi\/document$/,
+  /^\/planning\/(export-mois|pdf)$/,
+  /^\/plateforme\/(base-de-donnees\/cube\/export|contrats\/trame)$/,
+  /^\/pointeuse\/paie\/export$/,
+  /^\/rapports\/(export\/[^/]+|fermeture\/pdf|pdf)$/,
+  /^\/reputation\/lien\/carte-pdf$/,
+  /^\/rh\/acomptes\/[^/]+\/attestation$/,
+  /^\/rh\/(affichages\/pdf|controle\/dossier|fin-de-mois\/variables|presence\/pdf)$/,
+  /^\/rh\/bulletins\/[^/]+\/page\/[^/]+$/,
+  /^\/signer\/document$/,
+  /^\/stocks\/export$/,
+  /^\/ventes\/modele$/,
+  /^\/whatsapp\/contacts$/,
+];
+
+/** Chemin (avec ou sans requête) d'un fichier ALTAIR à ouvrir hors de la vue web ? */
+export function isAppFileRoute(href: string): boolean {
+  const p = href.split(/[?#]/)[0] || "/";
+  return APP_FILE_ROUTES.some((r) => r.test(p));
+}
+
+/**
+ * Adresse « www. » de la même origine : absente de la liste des adresses de l'application (`allowNavigation`), elle
+ * s'ouvre dans le navigateur du téléphone et pas dans la vue web. Développement (localhost, IP) : inchangée.
+ */
+export function browserOrigin(origin: string): string {
+  try {
+    const u = new URL(origin);
+    if (u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || u.hostname.startsWith("www.")) return u.origin;
+    return `${u.protocol}//www.${u.host}`;
+  } catch {
+    return origin;
+  }
+}
+
+/** Même adresse, ouverte dans le navigateur du téléphone (voir browserOrigin). */
+export function inPhoneBrowser(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${browserOrigin(u.origin)}${u.pathname}${u.search}`;
+  } catch {
+    return url;
+  }
+}

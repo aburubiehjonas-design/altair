@@ -19,9 +19,9 @@ import {
   type RisePoint,
 } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { lastPrices } from "@/lib/services/purchasing/stock";
-import { purchasedQuantities } from "@/lib/services/purchasing/products";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { listEstablishments } from "@/lib/services/account/structure";
 
 export interface PriceRiseRow {
@@ -194,9 +194,9 @@ export async function measureRisesUnchecked(
   if (!items.length) return [];
   const ids = items.map((i) => i.id);
   const [current, reference, qty, isDemo] = await Promise.all([
-    lastPrices(ctx, establishmentIds, today, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
-    lastPrices(ctx, establishmentIds, start, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
-    purchasedQuantities(ctx, establishmentIds, addDays(today, -365), today, dbx),
+    lastPricesUnchecked(ctx, establishmentIds, today, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
+    lastPricesUnchecked(ctx, establishmentIds, start, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true }),
+    purchasedQuantitiesUnchecked(ctx, establishmentIds, addDays(today, -365), today, dbx),
     opts.isDemo ?? orgIsDemo(ctx, dbx),
   ]);
   const withPrice = items.filter((i) => current.has(i.id));
@@ -247,7 +247,7 @@ export async function measureRisesUnchecked(
 export async function priceRises(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const controls = await purchaseControlFor(ctx, establishmentIds, dbx);
+  const controls = await purchaseControlForUnchecked(ctx, establishmentIds, dbx);
   const isDemo = await orgIsDemo(ctx, dbx);
   const out: (PriceRiseRow & { establishmentId: string })[] = [];
   for (const id of establishmentIds)
@@ -265,7 +265,7 @@ export async function organizationPriceRises(
 ) {
   assertPermission(ctx, "purchases.view");
   const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const controls = await purchaseControlFor(ctx, [], dbx);
+  const controls = await purchaseControlForUnchecked(ctx, [], dbx);
   const rows = await measureRisesUnchecked(ctx, ests, today, controls.org, opts, dbx);
   return { rows, control: controls.org, byItem: new Map(rows.map((r) => [r.item.id, r])) };
 }

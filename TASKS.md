@@ -3,6 +3,9 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit sécurité du 18/12, lot 1 (v0.593) : toutes les pièces salariés chiffrées, export ZIP lisible, FEC réservé, vrais 404, compteurs newsletter plafonnés, test des pages publiques. Restent lot 2 (serveur) et lot 3 (choix de Jonas).
+- [x] Audit des applis lot 2 (v0.591) : AP-04, 05, 08, 12, 18. Reste : lot 3 (nouvelle version des 5 applis).
+- [x] Audit des applis lot 1 (v0.590) : AP-01, 02, 09, 10, 11, 16, 17. Reste : Jonas recopie les textes POINTEUSE et MARKETING dans les consoles ; lots 2 (session, notifications Mon espace) et 3 (nouvelle version des applis).
+- [x] Audit Achats du 18/12, lot 3 (v0.589) : inventaire sans réseau, rotation avec les réceptions, pertes en cl et colis et mois clos, franco en bouteilles, TVA sans alcool, lectures « Unchecked », test de volume (AC-08, AC-09, AC-16 à AC-21). Audit Achats terminé.
 - [x] Audit Achats du 18/12, lot 2 (v0.588) : refus clair entre établissements, dates de commande contrôlées, avoirs par la boîte ALTAIR, premier inventaire, « Fiches techniques », liens et textes (AC-04 à AC-07, AC-10 à AC-15).
 - [x] Audit Achats du 18/12, lot 1 (v0.587) : état réel de l'e-mail de commande, « À transmettre » avec téléphone et bon, panier qui continue après un bon refusé (AC-01 à AC-03). Restent les lots 2 (v0.588) et 3 (v0.589).
 - [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. 
