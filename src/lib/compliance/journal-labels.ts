@@ -199,6 +199,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
     prefixes: [
       "sales",
       "pennylane",
+      "cashpad",
       "bank",
       "bank_account",
       "bank_rule",
@@ -417,6 +418,7 @@ const SUBJECT: Record<string, string> = {
   budget: "Budget",
   calendar: "Calendrier",
   campaign: "Campagne",
+  cashpad: "Caisse Cashpad",
   cash_count: "Comptage de caisse",
   cash_plan: "Plan de trésorerie",
   cash_withdrawal: "Retrait d'espèces",
@@ -594,6 +596,7 @@ const VERB: Record<string, string> = {
   closed: "clôture",
   comment: "commentaire",
   complete: "terminé",
+  amount_unit: "unité des montants",
   configure: "réglage",
   confirm: "confirmation",
   connect: "connexion",
