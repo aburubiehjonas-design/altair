@@ -99,12 +99,12 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByText("Détail par catégorie").waitFor();
     await shot(p, "05-resultat");
     await p.goto(BASE + "/connect");
-    await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
+    await p.locator('[data-connector="cashpad"]').getByText("Accès requis").first().waitFor();
     await shot(p, "06-connect");
     // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
     await p.locator('[data-connect-filter] [data-family="caisse"]').click();
     await p.waitForURL(BASE + "/connect?categorie=caisse");
-    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "access_required");
     assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
     await p.locator('[data-connect-filter] [data-family="banque"]').click();
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
