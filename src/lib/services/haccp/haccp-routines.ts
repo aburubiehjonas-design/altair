@@ -10,6 +10,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   CLEANING_FREQUENCIES,
+  SERVICE_SPLIT,
   checklistDue,
   OIL_CHECK_KINDS,
   cleaningDue,
@@ -677,6 +678,48 @@ export async function recordCleaning(
     rows.some((r) => r.zone.establishmentId !== data.establishmentId || r.task.archivedAt || r.zone.archivedAt)
   )
     throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.");
+  // HX-16 (audit HACCP v0.610) : la validation en un geste reste, mais un poste déjà validé aujourd'hui ne se revalide
+  // pas (pas de « tout cocher » qui gonfle le registre). Seul « après chaque service » accepte un 2e passage, le soir
+  // (à partir de SERVICE_SPLIT) quand le 1er a été fait avant. Une heure dans le futur est déjà refusée (offlineTime).
+  // Qui et quand restent tracés poste par poste : une ligne et une entrée de journal par poste.
+  const at = doneAt ?? now;
+  const day = parisDay(at),
+    hhmm = parisHHMM(at);
+  const R = schema.cleaningRecords;
+  const sameDay = await dbx
+    .select({
+      taskId: R.taskId,
+      clientRef: R.clientRef,
+      hhmm: sql<string>`to_char(${R.doneAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI')`,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.taskId, ids),
+        isNull(R.cancelledAt),
+        parisDayIs(R.doneAt, day),
+      ),
+    );
+  const freq = new Map(rows.map((r) => [r.task.id, r.task.frequency]));
+  const replay = sameDay.some((r) => clientRef && r.clientRef === clientRef);
+  const alreadyDone = new Set(
+    ids.filter((id) => {
+      const passes = sameDay.filter((r) => r.taskId === id && !(clientRef && r.clientRef === clientRef));
+      if (!passes.length) return false;
+      const eveningPass =
+        freq.get(id) === "service" && hhmm >= SERVICE_SPLIT && passes.length === 1 && passes[0]!.hhmm < SERVICE_SPLIT;
+      return !eveningPass;
+    }),
+  );
+  const todo = ids.filter((id) => !alreadyDone.has(id));
+  if (!todo.length) {
+    // Renvoi d'un envoi déjà reçu (réponse perdue, file hors ligne) : rien de plus, sans erreur.
+    if (replay || input.offline) return 0;
+    throw new HaccpError(
+      ids.length > 1 ? "Ces postes sont déjà validés aujourd'hui." : "Ce poste est déjà validé aujourd'hui.",
+    );
+  }
   const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
   const proofs = new Map<string, { data: Buffer; mime: string }>();
   for (const [taskId, bytes] of Object.entries(photos)) {
@@ -689,14 +732,15 @@ export async function recordCleaning(
     const inserted = await tx
       .insert(schema.cleaningRecords)
       .values(
-        ids.map((taskId) => ({
+        todo.map((taskId) => ({
           organizationId: ctx.organizationId,
           establishmentId: data.establishmentId,
           taskId,
           comment: data.comment,
           recordedBy: ctx.userId,
           clientRef,
-          ...(doneAt ? { doneAt } : {}),
+          // Heure de référence du contrôle « déjà fait aujourd'hui » (HX-16) : la même que celle enregistrée.
+          doneAt: at,
         })),
       )
       .onConflictDoNothing()
