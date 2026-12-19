@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.636.0",
+    date: "2026-12-19",
+    title: "RH : un mois envoyé ne bouge plus",
+    highlights: [
+      {
+        text: "Nouveau bouton « Verrouiller le mois » dans RH › Fin de mois : plus aucune modification de shift, pointage, absence, contrat ou taux de charges dans ce mois.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Déverrouiller demande un motif, gardé au journal." },
+      { text: "Une fiche salarié avec des heures validées ne peut plus être supprimée : sortez-le des effectifs." },
+    ],
+  },
+  {
     version: "0.629.0",
     date: "2026-12-19",
     title: "Le briefing du jour sur l'accueil",

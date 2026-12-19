@@ -1143,8 +1143,14 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
     count(schema.planningSignatures),
     publishedShifts(),
   ]);
+  // Audit RH v0.636 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
+  const [{ n: worked } = { n: 0 }] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.shifts)
+    .where(and(eq(schema.shifts.employeeId, id), isNotNull(schema.shifts.validatedAt)));
   const out: string[] = [];
   if (contracts) out.push(`${contracts} contrat(s) (registre du personnel)`);
+  if (worked) out.push(`${worked} shift(s) validé(s) (heures faites)`);
   if (clocks) out.push(`${clocks} pointage(s)`);
   if (files) out.push(`${files} document(s)`);
   if (signatures) out.push(`${signatures} signature(s) électronique(s)`);

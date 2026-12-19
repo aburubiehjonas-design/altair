@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.636.0] — 19/12/2026 — RH : verrou du mois sans le pack Finance (audit RH lot 1)
+
+### Corrigé (audit RH approfondi du 19/12, RHA-P0-2, lot 1 choisi par Jonas : « Les 4 lots, un par un »)
+- **Mois RH verrouillable sans Finance** : `src/lib/services/team/rh-lock.ts` (`lockRhMonth`, `unlockRhMonth`, `rhMonthLock`) écrit la même clôture que Finance › Clôtures (`period_closes`, instantané `{ source: "rh" }`). Tous les gardes existants (shifts, pointages, absences, contrats, transferts, planning automatique) refusent alors une écriture datée dans ce mois. Droits : `clock.manage` + `team.sensitive` (direction, RH). Mois terminé seulement ; déverrouiller exige un motif (5 caractères), journal `period.reopen`. Un mois clôturé dans Finance ne se déverrouille pas depuis RH sans `budget.manage`.
+- **RH › Fin de mois** : bandeau « 🔒 verrouillé le … par … » ou « ouvert », bouton « Verrouiller le mois » (confirmation) et « Déverrouiller » avec motif.
+- **Paramètres de paie** (`savePayrollParameters`, `deletePayrollParameterVersion`) : refusés si un mois verrouillé tombe entre la date d'effet et la veille de la version suivante. Une version datée après le mois verrouillé reste possible.
+- **Suppression d'une fiche** : bloquée dès qu'un shift validé existe (heures faites = donnée de paie) ; avant, les shifts validés partaient avec la fiche.
+- Finance › Clôtures : un verrou posé depuis RH n'affiche pas d'écart (pas d'instantané Finance).
+- Message des mois clos : « déverrouillez le mois (RH › Fin de mois ou Finance › Clôtures, avec un motif) ».
+- Non fait, volontairement : motif obligatoire à chaque modification d'un shift validé (choix de Jonas du 06/12 : modification directe ; le verrou protège les mois envoyés).
+- Aucune migration. Test : `tests/integration/rh-verrou-mois.test.ts` (exemple de l'audit : janvier à 18 €/h ne passe plus à 25 €/h une fois verrouillé).
+
 ## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
 
 ### Ajouté (audit UX et design du 19/12, lot 5 choisi par Jonas)
@@ -219,6 +231,7 @@
 - **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
 - Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
 - Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
+
 ## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
 
 ### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)
