@@ -11,7 +11,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { lastPrices } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
 import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -238,7 +238,7 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
         throw new CreditRequestError(
           `Ligne ${i + 1} : « ${l.label} » est suivi en ${units.get(l.itemId!)}, indiquez la quantité dans cette unité pour la retirer du stock.`,
         );
-    prices = await lastPrices(ctx, [data.establishmentId], data.requestDate, ids, dbx);
+    prices = await lastPricesUnchecked(ctx, [data.establishmentId], data.requestDate, ids, dbx);
   }
   const year = data.requestDate.slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {

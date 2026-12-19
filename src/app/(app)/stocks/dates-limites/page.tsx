@@ -230,7 +230,10 @@ export default async function ExpiryPage({
               Ajouter un lot
             </CardTitle>
             {!items.length ? (
-              <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState>
+              <EmptyState title="Aucun produit">
+                Aucun produit dans votre catalogue Achats pour l&apos;instant : ils apparaissent ici dès qu&apos;ils
+                sont dans Commander.
+              </EmptyState>
             ) : (
               <ActionForm
                 action={addExpiryLotAction}

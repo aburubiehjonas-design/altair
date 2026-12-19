@@ -10,7 +10,7 @@ export default async function ImportRecipesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Importer des fiches techniques"
         description="Vos fiches sont déjà faites dans Excel ou un autre logiciel ? Déposez le fichier : chaque ingrédient est relié à vos produits, le coût se calcule seul."
       />

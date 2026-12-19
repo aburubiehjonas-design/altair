@@ -47,3 +47,19 @@ describe("Franco en euros, bouteilles ou litres (v0.429)", () => {
     expect(francoAmount("eur", "200")).toMatch(/^200,00\s€ HT$/);
   });
 });
+
+// Audit Achats du 18/12/2026, AC-17 (v0.589) : une bouteille du franco fait 1,5 L au plus.
+describe("Franco en bouteilles : fûts exclus, 1,5 L au plus", () => {
+  it("un fût ou un BIB ne compte pas, un magnum compte, un colis est déjà converti en bouteilles", () => {
+    expect(lineFrancoQuantity("bouteille", { unit: "fût", netQuantity: "30", netUnit: "L" }, "2")).toBeNull();
+    expect(lineFrancoQuantity("bouteille", { unit: "pièce", netQuantity: "5", netUnit: "L" }, "1")).toBeNull();
+    expect(
+      lineFrancoQuantity("bouteille", { unit: "bouteille", netQuantity: "150", netUnit: "cl" }, "6")?.toString(),
+    ).toBe("6");
+    expect(lineFrancoQuantity("bouteille", { unit: "bouteille", netQuantity: "3", netUnit: "L" }, "2")).toBeNull();
+    // 2 colis de 12 bouteilles = 24 bouteilles en unité de stock.
+    expect(
+      lineFrancoQuantity("bouteille", { unit: "bouteille", netQuantity: "75", netUnit: "cl" }, "24")?.toString(),
+    ).toBe("24");
+  });
+});

@@ -1,5 +1,26 @@
 # Feuille de route
 
+**18/12/2026 (v0.593)** : sécurité des données lot 1 : toutes les pièces des salariés chiffrées, export complet lisible, FEC réservé à la direction et au comptable, pages publiques relues par un test.
+
+**18/12/2026 (v0.592)** : Audit des applis lot 3 sur 3 : nouvelle version des 5 applis (position pour pointer, version et mise à jour, retour en glissant, zoom, tirer pour actualiser), essais sur émulateur pour les 5.
+**18/12/2026 (v0.591)** : Audit des applis lot 2 sur 3 : 30 jours connecté dans les applis, notifications dans PLANNING, service manqué signalé à la borne, déconnexion de la borne en appui maintenu.
+**18/12/2026 (v0.590)** : Audit des applis lot 1 sur 3 : fichiers, PDF et fiches de paie ouverts dans le navigateur du téléphone depuis les applis, HACCP en lecture seule sans impasse, textes des fiches store justes.
+**18/12/2026 (v0.589)** : Achats, audit lot 3 sur 3 : inventaire qui tient sans réseau, rotation avec les réceptions, pertes en cl ou au colis, franco en bouteilles, test au vrai volume. Audit Achats terminé.
+**18/12/2026 (v0.588)** : Achats, audit lot 2 sur 3 : plus d'impasse ni de message trompeur (autre établissement, dates de commande, avoirs sans Gmail, « Fiches techniques », liens et textes).
+**18/12/2026 (v0.587)** : Achats, audit lot 1 sur 3 : chaque commande dit si l'e-mail est vraiment parti ou s'il faut la transmettre soi-même (téléphone et bon à télécharger), et un bon refusé n'arrête plus le panier.
+
+**18/12/2026 (v0.584)** : Audit Marketing, lot 4 sur 4 : fidélité complète (carte Apple Wallet mise à jour à chaque tampon, bouton « Scanner une carte », clients d'accord WhatsApp à joindre).
+
+**18/12/2026 (v0.583)** : Audit Marketing, lot 3 sur 4 : rapide et léger (avis paginés par la base, export en une requête, limite Gmail sur toute la boîte, capacité exigée avant d'ouvrir la page de réservation, miniatures, jetons WhatsApp effacés).
+
+**18/12/2026 (v0.582)** : Audit Marketing, lot 2 sur 4 : rien de mort à l'écran (Studio retiré des options, beaux avis anonymisés, chiffres Avis traçables, menu et textes).
+
+**18/12/2026 (v0.581)** : Audit Marketing, lot 1 sur 4 : fiches clients sûres (réservation en ligne, preuve des accords par canal, double tampon, habitués de la carte gardés).
+
+**18/12/2026 (v0.577)** : Achats lot 3 sur 3 : livraisons du jour et en retard, écarts et commandes à valider sur le téléphone, inventaire express des 20 produits les plus chers. Audit Achats terminé.
+**18/12/2026 (v0.576)** : vitesse lot 3 sur 4 : sauvegarde de la base en 40 s au lieu de 4 min, trois fois plus légère ; photos d'étiquettes plafonnées.
+**18/12/2026 (v0.573)** : onglets de l'application plus rapides (0,33 s → 0,04-0,12 s par clic en local), Planning, Commander, ajout de shift et envoi de commande deux fois plus rapides au rush.
+**18/12/2026 (v0.572)** : copie de sauvegarde hors serveur possible sur Backblaze B2 (gratuit jusqu'à 10 Go, sans moyen de paiement).
 **18/12/2026 (v0.568)** : Finance › Charges fixes, bail, énergie, eau lus dans Pennylane (saisie simple en secours) et le résultat de chaque mois avec le CA jour par jour.
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
 **17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
@@ -261,10 +282,18 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
 ## Audit Finance du 18/12 (v0.599 à v0.601)
-Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Lot 2 « Écrire sans risque » (v0.600) : confirmation avant chaque écriture, Ranger respecte la ventilation, anti double clic. Lot 3 « Accès et simplicité » (v0.601) : droit Comptabilité, deux résultats en tête, jeton en lecture seule par défaut, relecture de la seule liste changée. Reste : essai réel des écritures avec Jonas (FI-04), mesure à 20 restaurants (FI-19).
+Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Lot 2 « Écrire sans risque » (v0.600) : confirmation avant chaque écriture, Ranger respecte la ventilation, anti double clic. Lot 3 « Accès et simplicité » (v0.601) : écritures réservées à direction et comptable, menu Finance en 3 parties, jeton Pennylane en lecture seule par défaut, relecture ciblée. Reste : essai réel des écritures avec Jonas (FI-04), mesure à 20 restaurants (K-630).
+
+## Audit RH & Planning du 18/12 (v0.596 à v0.598)
+Note 74/100. Lot 1 paie sans ambiguïté (v0.596), lot 2 preuves et droit du travail (v0.597), lot 3 une seule appli salarié et finitions (v0.598). Rapport : https://claude.ai/artifact/XCxnr7KnMH965JJhVQ5YcA
+## Site vitrine : vitesse et finitions (v0.586)
+Lot 2 de l'audit du site vitrine : images en plusieurs largeurs, démonstration chargée à l'approche, titres et descriptions Google raccourcis, image de partage JPEG, page 404, accessibilité. Lighthouse téléphone de l'accueil 79 → 88. Reste à Jonas : SV-03, SV-09, SV-12 (K-605).
+
+## Site vitrine : textes exacts (v0.585)
+Audit du site vitrine du 18/12 (77/100), lot 1 : module Finance présenté, sauvegardes, CGU « jamais payant », Marketing à jour, Wallet dans la confidentialité. Lot 2 « Vitesse et finitions » : v0.586.
 
 ## Marketing, avis et réglages simplifiés (v0.569)
-Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). Suite : lot C (cartes de fidélité et Wallet).
+Avis plus courts (5 derniers, analyse à côté de la répartition), réponses publiées 1 h après l'avis et personnalisées, Réglages › Connexions, statistiques des réseaux réunies, notifications dans Mon compte. v0.570 : newsletter avec ouvertures, clics et réservations après un clic, mesurés seulement chez les clients qui l'acceptent (CNIL). v0.571 : cartes de fidélité ALTAIR (QR d'inscription, tampons, statistiques, Apple Wallet et Google Wallet).
 
 ## Site vitrine plus rapide (v0.566)
 Introduction animée retirée, plus rien de visible n'attend le script, effets allégés sur téléphone. Reste possible : feuille de style dédiée au site public (K-585).

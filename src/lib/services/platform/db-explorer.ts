@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
   DB_DOMAINS,
   MONEY_COLUMN,
@@ -21,11 +22,25 @@ import {
   classifyColumn,
   domainOf,
   previewCell,
+  previewShowsValue,
   type ColumnClass,
   type DomainKey,
 } from "@/lib/platform/db-catalog";
 
 export class DbExplorerError extends Error {}
+
+/**
+ * Auteur d'un événement, sans nom de personne (audit admin AA-06, v0.580) : le fondateur ne suit pas les équipes des
+ * restaurants. Rôle dans l'organisation de l'événement, « Équipe ALTAIR » pour l'administrateur, null hors compte (système).
+ */
+const WHO_ROLE = sql`CASE WHEN u.id IS NULL THEN NULL WHEN u.platform_admin THEN 'altair' ELSE coalesce(
+  (SELECT m.role::text FROM memberships m WHERE m.user_id = u.id AND m.organization_id = l.organization_id LIMIT 1), 'compte') END`;
+export function whoLabel(code: string | null): string | null {
+  if (!code) return null;
+  if (code === "altair") return "Équipe ALTAIR";
+  if (code === "compte") return "Un compte";
+  return (ROLE_LABEL as Record<string, string>)[code] ?? "Un compte";
+}
 
 /** Garde : super-administrateur actif de la plateforme, relu en base à chaque appel. */
 export async function assertDbAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
@@ -242,8 +257,9 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
     const cls = columns.map((c) => ({ ...c, cls: classifyColumn(table, c.c, c.ty) }));
     const pick = cls.map((c) => {
       const id = sql.identifier(c.c);
-      if (c.cls !== "normal") return sql`(${id} IS NOT NULL) AS ${id}`;
       if (c.ty === "bytea") return sql`octet_length(${id}) AS ${id}`;
+      // Liste blanche (AA-01) : tout ce qui n'est pas sûr ne quitte jamais la base, seulement « rempli ou vide ».
+      if (!previewShowsValue(table, c.c, c.ty)) return sql`(${id} IS NOT NULL) AS ${id}`;
       if (["text", "character varying", "jsonb", "json", "ARRAY", "USER-DEFINED"].includes(c.ty))
         return sql`left(${id}::text, 120) AS ${id}`;
       return id;
@@ -266,7 +282,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
     }>(
       tx,
       sql`
-      SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, u.display_name AS who, o.name AS org, l.source
+      SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who, o.name AS org, l.source
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
       WHERE l.entity_type IN (${sql.join(
         types.map((x) => sql`${x}`),
@@ -304,13 +320,14 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       preview: preview.map((r) =>
         cls.map((c) => {
           const v = r[c.c];
+          if (c.ty === "bytea") return v == null ? "—" : `[binaire ${v} o]`;
           if (c.cls === "secret") return v ? "[secret]" : "—";
           if (c.cls === "personnel") return v ? "••••" : "—";
-          if (c.ty === "bytea") return v == null ? "—" : `[binaire ${v} o]`;
+          if (!previewShowsValue(table, c.c, c.ty)) return v ? "[texte]" : "—";
           return previewCell(table, c.c, v, c.ty);
         }),
       ),
-      events,
+      events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
     };
   });
   if (!data) throw new DbExplorerError("Table inconnue.");
@@ -425,7 +442,7 @@ export async function dbActivity(
     }>(
       tx,
       sql`
-      SELECT l.id, l.action, l.entity_type AS "entityType", l.entity_id AS "entityId", l.created_at AS at, u.display_name AS who,
+      SELECT l.id, l.action, l.entity_type AS "entityType", l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who,
         o.name AS org, l.organization_id AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
@@ -442,7 +459,7 @@ export async function dbActivity(
       ORDER BY c.organization_id, c.checked_at DESC`,
     );
     return {
-      events,
+      events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
       orgs,
       chains: {
         total: chains.length,

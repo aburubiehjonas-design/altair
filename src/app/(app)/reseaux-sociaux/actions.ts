@@ -22,6 +22,7 @@ import {
   updatePost,
 } from "@/lib/services/marketing/social";
 import type { FormState } from "@/components/ui/action-form";
+import { parseHashtags, withHashtags } from "@/lib/social/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -45,14 +46,26 @@ const done = (message: string): FormState => {
 export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");
   try {
+    const id = str(f, "establishmentId");
+    const networks = f.getAll("networks").map(String);
+    const kind = str(f, "kind");
+    const tags = str(f, "hashtags");
     await schedulePhotoPost(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
+      establishmentId: id,
       mediaIds: f.getAll("mediaIds").map(String),
-      kind: str(f, "kind"),
-      networks: f.getAll("networks").map(String),
-      caption: str(f, "caption"),
+      kind,
+      networks,
+      caption: kind === "story" ? str(f, "caption") : withHashtags(str(f, "caption"), parseHashtags(tags)),
       scheduledAt: str(f, "scheduledAt"),
     });
+    // Plus de bloc « Automatique » (Jonas, 18/12) : réseaux et hashtags choisis ici sont gardés pour la prochaine fois.
+    const cur = await getSocialSettings(s.ctx, id);
+    const nextTags = f.has("hashtags") ? parseHashtags(tags).join(" ") || null : cur.hashtags;
+    if (
+      networks.length > 0 &&
+      (networks.slice().sort().join() !== cur.networks.slice().sort().join() || nextTags !== (cur.hashtags ?? null))
+    )
+      await saveSocialSettings(s.ctx, id, { ...cur, networks, hashtags: nextTags ?? "" });
   } catch (e) {
     return fail(e);
   }
@@ -167,40 +180,6 @@ export async function attachImageAction(id: string, f: FormData): Promise<{ ok: 
   }
   refresh();
   return { ok: true, message: null };
-}
-
-export async function saveSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("marketing.manage");
-  try {
-    await saveSocialSettings(s.ctx, str(f, "establishmentId"), {
-      networks: f.getAll("networks").map(String),
-      requireApproval: on(f, "requireApproval"),
-      autoMenu: on(f, "autoMenu"),
-      menuTime: str(f, "menuTime"),
-      autoEvents: on(f, "autoEvents"),
-      eventTime: str(f, "eventTime"),
-      closureDaysBefore: str(f, "closureDaysBefore"),
-      autoReviews: on(f, "autoReviews"),
-      reviewMinRating: str(f, "reviewMinRating"),
-      reviewTime: str(f, "reviewTime"),
-      hashtags: str(f, "hashtags"),
-      maxPostsPerDay: str(f, "maxPostsPerDay") || "2",
-      repeatDays: str(f, "repeatDays") || "14",
-      autoBestTimes: on(f, "autoBestTimes"),
-      ...(f.has("photosPerWeek")
-        ? { autoPhotos: on(f, "autoPhotos"), photosPerWeek: str(f, "photosPerWeek"), photoTime: str(f, "photoTime") }
-        : await keepPhotos(s.ctx, str(f, "establishmentId"))),
-    });
-  } catch (e) {
-    return fail(e);
-  }
-  return done("Réglages enregistrés.");
-}
-
-/** Les réglages de Ma photothèque ne sont pas sur ce formulaire : ils sont gardés. */
-async function keepPhotos(ctx: Parameters<typeof getSocialSettings>[0], id: string) {
-  const c = await getSocialSettings(ctx, id);
-  return { autoPhotos: c.autoPhotos, photosPerWeek: c.photosPerWeek, photoTime: c.photoTime };
 }
 
 export async function connectMetaAction(_p: FormState, f: FormData): Promise<FormState> {

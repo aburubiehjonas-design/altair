@@ -124,6 +124,14 @@ describe("newsletter : ouvertures, clics et réservations, avec accord séparé 
     )[0]!;
     expect(row.opens).toBe(2);
     expect(row.clicks).toBe(1);
+    // Audit sécurité N-12 : un lien appelé en boucle ne gonfle pas les compteurs au-delà du plafond ; l'adresse reste rendue.
+    for (let i = 0; i < 60; i++) await recordOpen(track);
+    for (let i = 0; i < 60; i++) expect(await recordClick(track, 0)).toBe("https://resto.example/reserver");
+    const capped = (
+      await db.select().from(schema.campaignRecipients).where(eq(schema.campaignRecipients.customerId, ids.Ana!))
+    )[0]!;
+    expect(capped.opens).toBe(50);
+    expect(capped.clicks).toBe(50);
 
     // Retrait de la seule mesure depuis la page de désabonnement : plus rien n'est noté, l'accord e-mail reste.
     const unsub = /desabonnement#jeton=([\w-]+)/.exec(ana.text)![1]!;
@@ -137,7 +145,7 @@ describe("newsletter : ouvertures, clics et réservations, avec accord séparé 
     const after = (
       await db.select().from(schema.campaignRecipients).where(eq(schema.campaignRecipients.customerId, ids.Ana!))
     )[0]!;
-    expect(after.opens).toBe(2);
-    expect(after.clicks).toBe(1);
+    expect(after.opens).toBe(50);
+    expect(after.clicks).toBe(50);
   });
 });

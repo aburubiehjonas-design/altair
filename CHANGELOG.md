@@ -7,7 +7,7 @@
 - **FI-10 · Deux résultats en tête** : sous Mon argent, seulement Mon argent (estimation) et Chiffres du comptable (officiel), plus « Détail » qui ouvre Bénéfice, Résultat, Masse salariale et Commissions. Une phrase sur Mon argent explique l'écart entre les deux.
 - **FI-11 · Jeton en lecture seule par défaut** : le guide du jeton Pennylane met tout en « Lecture seule » ; l'écriture (payée, rapprocher, déposer, relier) devient une option expliquée.
 - **FI-12 · Relecture légère** : un changement Pennylane ne relit plus que la liste concernée (factures fournisseurs, factures client ou opérations et soldes), les autres gardent leur dernier résultat.
-- Tests : `tests/unit/finance-acces-simplicite.test.ts`, `tests/integration/pennylane-changes.test.ts`, `tests/unit/pennylane-diagnostic.test.ts`. Pas de migration. Limites : K-612.
+- Tests : `tests/unit/finance-acces-simplicite.test.ts`, `tests/integration/pennylane-changes.test.ts`, `tests/unit/pennylane-diagnostic.test.ts`. Pas de migration. Limites : K-630.
 
 ## [0.600.0] — 18/12/2026 — Finance : écrire dans Pennylane sans risque (audit Finance lot 2)
 
@@ -16,7 +16,7 @@
 - **FI-07 · Ranger une facture ventilée** : si le comptable a réparti une facture sur plusieurs catégories, « Ranger » demande une confirmation avant de la remettre sur une seule (`replaceSplit`).
 - **FI-08 · Double clic** : le contrôle « déjà envoyée ? » et l'inscription de la tentative se font sous un verrou par clé (`pg_advisory_xact_lock`) ; la facture fournisseur porte la clé dans Pennylane (`external_reference = altair-…`).
 - **FI-14** : un libellé vidé l'est aussi dans ALTAIR. **FI-15** : « Défaire » le dernier paiement retire la marque « rapprochée ». **FI-16** : une facture client garde les montants rendus par Pennylane (arrondi de TVA sur le total). **FI-18** : après un import refusé, le fichier déjà déposé chez Pennylane est réutilisé au nouvel essai (jamais celui d'une facture créée).
-- Tests : `tests/integration/finance-ecrire-sans-risque.test.ts`. Pas de migration. FI-04 (essai sur le vrai Pennylane) : à faire avec Jonas, geste par geste. Limites : K-611.
+- Tests : `tests/integration/finance-ecrire-sans-risque.test.ts`. Pas de migration. FI-04 (essai sur le vrai Pennylane) : à faire avec Jonas, geste par geste. Limites : K-629.
 
 ## [0.599.0] — 18/12/2026 — Finance : des chiffres vrais (audit Finance lot 1)
 
@@ -26,18 +26,295 @@
 - **FI-17 · Mois anciens relus** : une fois par semaine, 15 mois de balance sont relus (corrections de clôture du comptable), sinon les 3 derniers (`booksMonthsToRead`, `src/lib/pennylane/trial-balance.ts`).
 - **FI-13 · Avoirs** : les avoirs fournisseurs pas encore utilisés apparaissent dans « À payer » (« Avoirs à déduire ») et le total « Bon à payer » montre le montant après avoirs (`supplierCredits`, `payables.ts`).
 - **FI-09 · Une société Pennylane, un établissement** : relier une société Pennylane déjà reliée à un autre établissement est refusé avec un message clair (ses factures et ce qui reste à payer seraient comptés deux fois). Une liaison en double déjà en base reste lue (le comptable et le CA ne sont comptés qu'une fois).
-- FI-05 (CA par établissement en vue « Tous ») corrigé dans la v0.579. Tests : `tests/unit/finance-chiffres-vrais.test.ts`, `tests/integration/finance-chiffres-vrais.test.ts`, `tests/integration/books-revenue.test.ts`. Pas de migration. Limites : K-610.
+- FI-05 (CA par établissement en vue « Tous ») corrigé dans la v0.572.1. Tests : `tests/unit/finance-chiffres-vrais.test.ts`, `tests/integration/finance-chiffres-vrais.test.ts`, `tests/integration/books-revenue.test.ts`. Pas de migration. Limites : K-628.
 
-## [0.579.0] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
+## [0.598.0] — 18/12/2026 — RH : une seule application salarié (audit RH du 18/12, lot 3)
+
+### Corrigé (audit RH & Planning v0.571, lot 3)
+- **RHP-07 Une seule application salarié** : « Mon espace » gagne l'onglet **Pointer** (pointage au téléphone et QR code de la borne) et la page **L'équipe** (planning publié de l'équipe, jour ou semaine, et annuaire des collègues). Dans un navigateur, `/moi`, `/moi/pointer` (adresse du QR, lien gardé) et `/moi/equipe` mènent à Mon espace ; les applications PLANNING et POINTEUSE des stores, qui n'ouvrent pas Mon espace, gardent leurs pages. Écrans partagés dans `src/components/team/my-space/`.
+- **RHP-11 Code PIN retiré du serveur** : `punch()` exige toujours la signature (photo selon le réglage) ; `setPin`, `setPinPolicy`, `myPinStatus`, `setOwnPin`, `pinList`, `kioskRoster`, `verifyEmployeePin` et `pinProblem` supprimés ; plus de code PIN dans la démo ni dans l'étape d'intégration par défaut ; textes (sortie d'un salarié, fiche du module, droits) mis à jour. Les anciens codes restent effacés à la sortie et rendus dans l'export RGPD.
+- **RHP-12** : la date de retour du planning après un enregistrement est celle de Paris (plus la veille entre minuit et 2 h).
+- **RHP-17** : index alphabétique de la borne en cibles de 44 px.
+- **RHP-18** : lecture des contrats d'un salarié filtrée par organisation (shift).
+- **RHP-19** : plus de jointure sur les codes PIN dans l'émargement.
+- **RHP-20** : « Échange de shift (fonction retirée) » dans le journal des e-mails.
+- **RHP-23** : pointage oublié saisi la nuit du changement d'heure : une heure qui n'existe pas (mars) est refusée ; une heure vécue deux fois (octobre) demande « avant » ou « après » le changement (choix affiché seulement cette nuit-là).
+- **RHP-24** : alerte dans le planning pour un shift qui commence avant 5 h (la pointeuse le compte dans la nuit de la veille).
+- Aucune migration. ADR-335. K-627.
+
+## [0.597.0] — 18/12/2026 — RH : preuves et droit (audit RH du 18/12, lot 2)
+
+### Corrigé (audit RH & Planning v0.571, lot 2)
+- **RHP-04 Dossiers chiffrés** : en plus du chiffrement de toutes les pièces du dossier (N-06, v0.593), le PDF déposé des bulletins avant distribution et les PDF envoyés en signature (d'origine et signé) sont chiffrés dans la base ; ceux d'avant sont rechiffrés par le planificateur (`sealLegacySignaturePdfs`), empreintes inchangées. Le n° de titre de séjour reste réservé aux rôles « données sensibles » (ADR-095).
+- **RHP-05 Signature** : un mot de passe fixé par le responsable (accès ou « Nouveau mot de passe ») doit être remplacé par le salarié avant de signer d'un clic un planning ou un contrat (`users.password_must_change`) ; bandeau « Choisissez votre propre mot de passe » dans Mon espace. Le code reçu par e-mail reste possible.
+- **RHP-08 Contrats** : alerte non bloquante sur la fiche (onglet Contrats) pour un CDD de plus de 18 mois, une période d'essai au-delà du maximum (CDI 2/3/4 mois selon le statut, CDD 1 jour par semaine), un temps partiel sous 24 h (`src/lib/team/contract-checks.ts`).
+- **RHP-09 Congés payés** : absence injustifiée, mise à pied, grève et congé parental ne donnent plus de CP (comme le sans solde) ; accident du travail, maladie professionnelle, maternité restent assimilés (`CP_NOT_ACCRUING`, à valider par le cabinet).
+- **RHP-10 Délai de prévenance** : alerte dans le planning quand l'horaire d'un salarié à temps partiel est changé après publication moins de 7 jours avant (3 avec son accord), sans bloquer.
+- **RHP-21 DPAE** : sans réglage, le code envoie en essai ; seul `DPAE_URSSAF_TEST=non` (posé par le déploiement quand le secret `DPAE_URSSAF_MODE` vaut « reel ») envoie pour de vrai.
+- **RHP-22** : `PAID_ABSENCE_KINDS` devient `CONTRACT_EXEMPT_ABSENCE_KINDS` (la liste contient aussi des absences non payées).
+- Migration 0263_rh_mot_de_passe_salarie. ADR-334. K-626.
+
+## [0.596.0] — 18/12/2026 — RH : paie sans ambiguïté (audit RH du 18/12, lot 1)
+
+### Corrigé (audit RH & Planning v0.571, choix de Jonas « Les 3 lots, un par un »)
+- **RHP-01 Heures du contrat à part** : les colonnes « Sup. +10/+20/+50 % » de la Fin de mois (Excel), de la Préparation de la paie et du CSV ne contiennent plus que les heures au-delà de la durée du contrat. Les heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel, vont dans « Majorées du contrat (déjà dans le salaire) » (dernière colonne du CSV pour ne pas décaler un import). Avant : un 39 h qui faisait 39 h envoyait 16 h ou 20 h « Sup. +10 % » par mois. `splitBeyondContract` (`src/lib/team/payroll.ts`), `PayrollRow.contractOt`.
+- **RHP-03 Borne** : un shift passé sans aucun pointage (service du matin manqué un jour de coupure) donne « Pas venu » au lieu de « À venir », compté dans l'onglet « Pas pointé » (ex-« En retard ») et dans la liste « n'a pas enregistré son arrivée », comme l'Émargement.
+- **RHP-06 Un seul endroit pour envoyer** : Pointeuse › « Détail de la paie » (ex-« Paie du mois ») renvoie à RH › Fin de mois pour l'envoi ; le menu « ⋯ » du planning propose « Envoyer à la comptable (Fin de mois) » ; l'export du planning s'appelle « Planning du mois (tableau) ».
+- **RHP-13 à 16** : planning au téléphone, le prénom reste lisible ; ligne salarié « Prévu · Fait · écart · Cumul » au lieu de barres ; recherche « Chercher un salarié » ; sous-onglet « Vérifier et envoyer » (plus « Fin de mois » deux fois) ; colonnes vides masquées à l'écran dans les variables du mois.
+- Aucune migration. K-610.
+## [0.593.0] — 18/12/2026 — Sécurité des données, lot 1
+
+### Corrigé (audit sécurité du 18/12, lot 1 choisi par Jonas)
+- **Toutes les pièces des salariés chiffrées (N-06)** : contrats, bulletins, attestations, « Autre »… sont chiffrés dans la base comme les pièces d'identité et de santé (AES-256-GCM, `ALTAIR_ENCRYPTION_KEY`) ; les pièces déjà déposées sont chiffrées par le planificateur, 50 à chaque passage. Le changement de clé (`scripts/rotate-encryption-key.ts`) rechiffre aussi ces pièces.
+- **Export « Tout télécharger » lisible (N-19)** : les pièces chiffrées (identité, santé depuis v0.558) sortaient chiffrées, donc illisibles, dans l'archive ZIP ; elles sont maintenant rendues en clair au propriétaire.
+- **Export FEC et grand livre réservés (N-09)** : il faut le droit « Documents restreints (banque, impôts) » (direction, comptable) ; un responsable ou un compte « lecture » voit la page avec « Réservé à la direction et au comptable ».
+- **Vraies pages 404 (N-10)** : un numéro de carte de fidélité ou un lien d'inscription inconnu répond 404 (même message qu'avant).
+- **Compteurs de newsletter plafonnés (N-12)** : 50 ouvertures et 50 clics au plus par destinataire, le lien continue de fonctionner.
+- **Pages publiques relues (N-08)** : nouveau test `tests/unit/surface-publique.test.ts`, toute page ou route ouverte sans compte doit être listée avec la raison qui la rend sûre.
+- Nom du restaurant pilote retiré des commentaires du code public (N-13).
+- Aucune migration. K-625, ADR-333.
+
+## [0.592.0] — 19/12/2026 — Nouvelle version des 5 applis
+
+### Corrigé (audit des applis du 18/12, lot 3 sur 3 : nouvelle version à publier sur l'App Store et Google Play)
+- **Position pour pointer (AP-03)** : POINTEUSE et PLANNING déclarent la position (Android `ACCESS_FINE/COARSE_LOCATION`, iPhone `NSLocationWhenInUseUsageDescription`, texte `location` de `store-apps.json`) ; avant, la vue web refusait toute demande et le pointage limité au restaurant échouait. Les 3 autres applis ne demandent rien.
+- **Version dans l'empreinte (AP-07)** : `AltairApp/<code> AltairAppVersion/<x.y.z>` ; `minAppVersion` (store-apps.json, vide pour l'instant) fait afficher « Mettre à jour » avec le lien App Store ou Google Play à une appli plus ancienne (ou sans version). À régler sur 0.592.0 une fois la nouvelle version disponible dans les deux stores.
+- **iPhone : glisser depuis le bord pour revenir (AP-14)** : sous-classe `AltairBridgeViewController` créée par `CapacitorView.swift` (`allowsBackForwardNavigationGestures`).
+- **Zoom à deux doigts (AP-15)** : `zoomEnabled` dans la configuration Capacitor (le site le bloque toujours sur une tablette appairée).
+- **Tirer pour actualiser (AP-19)** : en haut d'une page d'une appli des stores (jamais depuis un champ, une fenêtre, une zone qui défile ou la borne).
+- **Essais (AP-13)** : émulateur Android pour les 5 applis sur Android 15 (API 35), POINTEUSE aussi sur Android 10 (API 29) ; droit de position vérifié dans le manifeste.
+- Aucune migration. ADR-332, K-618.
+
+## [0.591.0] — 19/12/2026 — Applis : rester connecté et prévenu
+
+### Corrigé (audit des applis du 18/12, lot 2 sur 3)
+- **Session de 30 jours dans les applis (AP-05, choix de Jonas)** : une connexion depuis une application des stores (`AltairApp/…`) dure 30 jours et se prolonge à chaque usage (au plus une écriture par jour, `getSession`) ; navigateur inchangé (12 h, `SESSION_TTL_HOURS`) ; jamais pour une session d'assistance. Le témoin de session d'une appli dure 400 jours, la date en base fait foi.
+- **Wi-Fi partagé du restaurant (AP-05)** : quand l'adresse IP est bloquée par les erreurs d'autres personnes, un appareil déjà utilisé par le compte (témoin « appareil ») se connecte encore ; un appareil inconnu reste bloqué.
+- **Notifications dans Mon espace (AP-04)** : l'appli PLANNING propose et enregistre enfin les notifications (pont `AppPushBridge` monté dans `/mon-planning`).
+- **Accès « Pointeuse » (AP-08)** : plus l'onglet ni la page « Semaine » (heures de toute l'équipe) sans le droit `team.view` ; il garde la borne et les présents du jour.
+- **Borne (AP-12)** : un shift déjà fini sans aucun pointage est signalé (« n'a pas pointé pour le service de 11 h 00 ») même quand un autre shift est encore à venir ; plus de « Tout le monde attendu est arrivé » à tort.
+- **Déconnexion de l'appareil (AP-18)** : le bouton rouge se maintient 2 secondes au doigt, sans code ; au clavier, activation directe.
+- Aucune migration. ADR-331, K-617.
+
+## [0.590.0] — 19/12/2026 — Applis : fichiers et documents qui s'ouvrent
+
+### Corrigé (audit des applis du 18/12, lot 1 sur 3, choix de Jonas « Lots 1 à 3, un par un »)
+- **Fichiers dans les applis (AP-01, AP-02)** : la vue web des applications (Capacitor 9) ne sait ni enregistrer un fichier ni passer la session à Safari. Dans une application des stores, un lien vers un fichier ALTAIR (PDF, export Excel, fiche de paie, document, registre : liste `APP_FILE_ROUTES` dans `src/lib/pwa/app-files.ts`, un test vérifie qu'aucune route qui renvoie un fichier n'est oubliée) ouvre le navigateur du téléphone par un lien signé de 5 minutes (`/ouvrir/<jeton>`, HMAC dérivé de `ALTAIR_ENCRYPTION_KEY`). Le jeton fixe la personne, l'organisation, l'adresse exacte du fichier et le restaurant choisi ; la route ouvre une session de 2 minutes au nom de la personne, rejoue la page du fichier avec ses droits du moment, renvoie seulement le fichier (jamais une page) puis ferme la session. Refusé sur une tablette partagée et pendant une assistance. Formulaires d'export (GET) et « Aperçu » des documents salariés compris ; étiquettes Brother ouvertes par leur lien signé existant.
+- **POINTEUSE, « Planning seul » (AP-09)** : plus de cloche ni de « Mon compte / Aide » qui menaient à une page refusée.
+- **HACCP en lecture seule (AP-10)** : la tâche du moment, les tuiles Températures et Livraisons, le suivi par jour et l'onglet « Relevés » mènent aux pages de consultation au lieu de « Accès refusé ».
+- **Tâches du jour (AP-11)** : la tuile n'apparaît plus tant que le module Tâches est masqué.
+- **Fiche POINTEUSE des stores (AP-16)** : photo de contrôle de temps en temps, plus « photo obligatoire » ; à recopier dans les consoles. Fiche MARKETING déjà réécrite par l'audit Marketing (v0.584).
+- **COMMANDE (AP-17)** : « Fournisseurs et prix » n'est plus coupé sur téléphone.
+- Aucune migration. ADR-330, K-616.
+## [0.589.0] — 19/12/2026 — Achats : stock juste et terrain sans réseau
+
+### Corrigé (audit Achats du 18/12, lot 3 sur 3 : AC-08, AC-09, AC-16 à AC-21)
+- **Inventaire sans réseau (AC-08)** : un envoi du comptage qui échoue alors que le téléphone se croit en ligne (Wi-Fi sans Internet, cave, chambre froide) garde le comptage sur l'appareil au lieu de la page d'erreur, puis le renvoie tout seul (nouvel essai toutes les 30 s et au retour du réseau). La page d'un inventaire ouverte une fois se rouvre sans réseau (service worker, comme Mon planning ; copie effacée à la connexion).
+- **Rotation et consommation (AC-09)** : les réceptions de commande sans facture reliée comptent dans les achats entre deux inventaires, au prix livré (une facture issue d'une réception n'est pas comptée deux fois). La rotation du stock d'un restaurant n'est plus « non calculable » faute de facture.
+- **Pertes (AC-16)** : refusées dans un mois clos (déclaration et annulation) ; déclarables en cl, ml ou L d'une bouteille, en g d'une barquette, ou au colis (« carton de 6 »), ramenées exactement à l'unité de stock (`src/lib/purchasing/loss-units.ts`).
+- **Franco en bouteilles (AC-17, règle validée)** : une bouteille fait 1,5 L au plus ; un fût, un BIB ou un jerrican ne compte pas ; les colis sont déjà convertis en bouteilles.
+- **TVA proposée (AC-18)** : bière et vin sans alcool, désalcoolisés ou « 0,0 % » à 5,5 %.
+- **Lectures sans contrôle de droits (AC-19)** : `lastPrices`, `stockLots`, `purchasedQuantities` et `purchaseControlFor` renommées `…Unchecked`, comme la règle du projet.
+- **Volume (AC-20, AC-21)** : test d'intégration à 30 fournisseurs et 600 produits fictifs (deux offres chacun) : Commander et l'inventaire doivent tenir sous 3 s et les données de Commander sous 1 Mo, sinon la CI échoue. Commander garde tout le catalogue d'un coup (recherche instantanée), voir K-593.
+- Sans migration. K-593.
+
+## [0.588.0] — 19/12/2026 — Achats : plus d'impasse ni de message trompeur
+
+### Corrigé (audit Achats du 18/12, lot 2 sur 3 : AC-04 à AC-07, AC-10 à AC-15)
+- **Autre établissement (AC-04)** : un gérant qui ouvre une commande, un bon ou un inventaire d'un établissement qui n'est pas le sien voit « Ce bon de commande appartient à un autre établissement » et un retour vers sa liste, au lieu de la page d'erreur ; le PDF répond 403 au lieu de 500 (`OtherEstablishment`, `unlessOtherEstablishment`).
+- **Dates de commande (AC-05)** : création, brouillon et envoi d'une commande faite à la main refusent une date passée ou un jour où le fournisseur ne livre pas (jours, délai, heure limite), avec la première date possible, comme le panier (`assertDeliveryDate`). Champs date avec minimum aujourd'hui.
+- **Avoirs et demandes de prix (AC-06)** : envoyés par la boîte ALTAIR quand le restaurant n'a pas relié sa boîte, comme les commandes (`teamMailConfig`).
+- **Premier inventaire (AC-07)** : le message « prix d'achat inconnu » ne demande plus une facture que le restaurant ne peut pas saisir ; il explique d'où vient le prix et comment valider tout de suite.
+- **Un seul nom, « Fiches techniques » (AC-10)** : menu (au lieu de « Recettes ») et sur-titre des 10 pages (au lieu de « ALTAIR Menus »).
+- **Liens (AC-11, AC-12)** : /stocks/produits mène à Mercuriales (Produits et stock pour l'administration), /achats/factures à Avoirs (Factures et avoirs pour l'administration) ; lien de Nouveautés corrigé ; module Stocks, page d'erreur, brouillons d'automatisation et alerte de surstock ne pointent plus vers des pages réservées.
+- **Rappel « à commander » supprimé du code (AC-13)** : `runOrderReminders` et `ORDER_REMINDER_HOUR` retirés (décision de Jonas du 15/12) ; table `supplier_order_reminders` gardée, inutilisée.
+- **Textes (AC-14, AC-15)** : « Inventaire › Dates limites » au lieu de « Stocks › … », plus de « l'onglet Stock » ; prix de réception toujours à 2 décimales (4,60 €) ; page « Réglages Achats » (au lieu de « Seuils d'achat ») ; un seul retour « Commandes » au téléphone.
+- Sans migration. K-592.
+
+## [0.587.0] — 19/12/2026 — Achats : le fournisseur reçoit vraiment la commande
+
+### Corrigé (audit Achats du 18/12, lot 1 sur 3 : AC-01, AC-02, AC-03)
+- **Plus de commande « envoyée » qui n'est jamais partie (AC-01)** : après le panier, chaque bon dit ce qui s'est vraiment passé : « E-mail en route », « À transmettre » (fournisseur sans e-mail, boîte d'envoi absente ou à sa limite), « À valider », « Restée en brouillon ». Un bon à transmettre montre la raison, le bouton « Appeler » (téléphone de la fiche fournisseur) et le bon de commande à télécharger. Le message du haut compte séparément les bons partis par e-mail et ceux à transmettre soi-même.
+- **État réel de l'e-mail (AC-02)** : `purchase_orders.email_outbox_ids` garde les e-mails mis en file ; la commande lit la file d'envoi (`src/lib/purchasing/order-mail-state.ts`) : « E-mail en cours d'envoi » (avec l'erreur et le prochain essai), « E-mail parti » (heure et adresse), « E-mail non parti » (tous les essais échoués), « À transmettre ». Badge dans la liste des commandes et sur la fiche, encadré avec « Appeler » et « E-mail depuis ma messagerie », et une ligne « Transmettre à … » dans « À faire maintenant » de l'accueil Achats tant que le fournisseur n'a pas confirmé (14 derniers jours). La boîte ALTAIR de secours au bout de sa limite est dite « limite d'envoi atteinte », plus « pas d'adresse » ni « adresse invalide » (`mailLimitReached`).
+- **Panier qui s'arrête au milieu (AC-03, ACH-15)** : un bon refusé à l'envoi (budget, franco, panne) reste en brouillon avec son message ; les bons des autres fournisseurs partent quand même, sans renvoyer deux fois le premier.
+- Migration 0262_achats_etat_email_commande (colonne seule). K-599.
+
+## [0.586.0] — 19/12/2026 — Site vitrine : vitesse et finitions (audit SV, lot 2)
+
+### Amélioré (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-07 · Images** : chaque capture existe en largeurs réduites (640/960, 480/800, 280 px, `scripts/site-variantes.mjs`, sharp de Next) ; `srcset` + `sizes` dans les cadres ordinateur, tablette, téléphone et l'explorateur. Un téléphone télécharge environ quatre fois moins d'image.
+- **SV-08 · Accueil sur téléphone** : la démonstration interactive ne se monte qu'à l'approche de l'écran (`WhenVisible`). Lighthouse téléphone (local, devtools) : 79 → 88, temps de blocage 590 → 320 ms ; ordinateur 91 → 96.
+- **SV-11** : un bouton de moins dans le haut de l'accueil (« Découvrir ALTAIR »).
+- **SV-13 · Google** : titres ≤ 65 caractères et descriptions ≤ 160 sur les modules, guides, alternatives et pages principales (`seoDescription` des modules) ; un test l'impose.
+- **SV-15, SV-16 · Accessibilité** : ordre des titres de l'accueil et de la démonstration ; tableaux défilants atteignables au clavier. Lighthouse accessibilité 100 sur l'accueil téléphone.
+- **SV-17** : captures `/site/` mises en cache 30 jours.
+- **SV-21** : page 404 titrée « Page introuvable » et non indexée.
+- **SV-22** : image de partage JPEG 1200 × 630 par module (`-og.jpg`), lue par tous les réseaux.
+- **SV-23** : liens du pied de page plus faciles à toucher (36 px).
+- **SV-09 · Mentions légales** : numéro de TVA intracommunautaire d'AJM (FR56980376040, clé vérifiée par un test) et e-mail de contact contact@klencio.com au lieu du Gmail (donnés par Jonas le 18/12).
+- **SV-03** : texte de la fiche store MARKETING à jour (`mobile/store/marketing.md`) ; Jonas le colle dans Play Console et App Store Connect.
+- Sans changement, documenté : SV-19 (en-têtes doublés par Nginx, côté serveur), SV-20 (plan des pages restaurants vide mais valide).
+
+## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
+
+### Corrigé (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-01 · Finance** : nouvelle page `/decouvrir/modules/finance` (captures réelles de l'organisation de démonstration : Mon argent, Bénéfice), Finance dans l'accueil, l'Écosystème (« Achats → Finance »), le menu, l'inscription, les métiers (responsable financier, comptable), la FAQ, le comparateur et les données structurées. « Caisse et comptabilité · Bientôt » devient « Caisse · Bientôt ». Un test vérifie que chaque pack ouvert a sa page.
+- **SV-02 · Sauvegardes** : la page Sécurité annonce les sept derniers jours conservés (script `deploy/backup.sh`) au lieu de quatorze ; un test relie les deux.
+- **SV-04 · CGU** : « option payante » retirée, remplacée par « ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée ». Version des textes juridiques : 18/12/2026.
+- **SV-05 · Marketing** : la page du module présente aussi les réservations Google, Instagram et Facebook, la newsletter avec accord de mesure et la carte de fidélité Wallet.
+- **SV-06 · Confidentialité** : cartes de fidélité Google Wallet (prénom, nom du restaurant, tampons) et Apple Wallet (fichier gardé par le client).
+- **SV-10 · Prix** : l'accueil ne dit plus « publié par l'éditeur » ; un prix relevé sur un comparateur est marqué « Comparateur ».
+- **SV-14** : description et adresse canonique des pages CGU, Confidentialité, Mentions légales, Sous-traitance et Connexion.
+
+## [0.584.0] — 18/12/2026 — Audit Marketing, lot 4 : fidélité complète
+
+### Corrigé (audit Marketing du 18/12, lot 4)
+- **MK-08 — Apple Wallet à jour** : la carte Apple Wallet se met à jour toute seule à chaque tampon ou récompense. Service web Apple (`/api/wallet/apple/ws/v1/…` : inscription et désinscription du téléphone, cartes changées, carte à jour, journal) avec un jeton par carte, puis notification APNs (HTTP/2, certificat de la carte, contenu vide) ; les téléphones refusés par Apple sont oubliés. Une carte ajoutée avant la v0.584 se met à jour après un nouvel ajout depuis sa page.
+- **MK-09 — Scanner une carte** : bouton « Scanner une carte » dans Clients › Fidélité (appareil photo du téléphone ou de la tablette, dans ALTAIR ou l'application MARKETING) qui ouvre la carte du client, prête à tamponner ; `/carte` fait partie de l'application MARKETING.
+- **MK-14 — WhatsApp** : liste des clients d'accord (un par numéro) et fichier de contacts `.vcf` à importer dans le téléphone du restaurant, pour que la liste de diffusion WhatsApp Business les atteigne ; téléchargement journalisé, réservé aux personnes qui voient les clients.
+- Migration 0261_wallet_apple_mises_a_jour (`loyalty_wallet_registrations`, `loyalty_cards.pass_updated_at`, `apple_auth_token`). K-615, ADR-327.
+
+## [0.583.0] — 18/12/2026 — Audit Marketing, lot 3 : rapide et léger
+
+### Corrigé (audit Marketing du 18/12, lot 3)
+- **MK-10 — Avis** : la page Avis ne charge plus tous les avis du restaurant : chiffres calculés sur des colonnes légères, page d'avis tirée par la base (filtre, limite, décalage), texte lu seulement pour la page affichée et les thèmes des 12 derniers mois. Plus de plafond silencieux à 300 avis : tous les avis sont atteignables page par page.
+- **MK-11 — Export clients** : une seule requête pour toutes les fiches (avant : 200 pages de 50 au plus, coupées sans prévenir).
+- **MK-13 — Newsletter et Gmail** : la limite de 450 par jour compte toute la file d'e-mails de la boîte du restaurant sur 24 h (confirmations de réservation, bons de commande…), pas seulement les campagnes ; une réserve reste pour les e-mails de service. Le message dit combien sont déjà partis.
+- **MK-17 — Réservations** : la page de réservation ne s'ouvre plus tant qu'un service actif n'a pas de capacité (risque de surbooking par le bouton Google) ; « Créer Midi et Soir » demande les couverts par service.
+- **MK-27 — QR d'avis** : une même connexion compte au plus 3 scans par heure (le client est toujours renvoyé vers la plateforme).
+- **MK-12 — Mes fichiers** : miniature WebP (480 px) créée au dépôt, ou au premier affichage pour les fichiers déjà déposés ; la liste ne charge plus les fichiers d'origine (jusqu'à 25 Mo chacun).
+- **MK-15 — WhatsApp** : les identifiants Meta de l'ancien envoi payant (retiré en v0.477) et l'historique des envois sont effacés de la base.
+- MK-28 (cibles tactiles de Référencement) : déjà couvert par la règle 44 px au doigt (UX-12) ; la mesure de l'audit était faite à la souris.
+- Démonstration : les services Midi et Soir de la brasserie ont une capacité (60 couverts), désormais obligatoire pour ouvrir la réservation en ligne.
+- Migration 0260_audit_marketing_lot3. K-614.
+
+## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
+
+### Corrigé (audit Marketing du 18/12, lot 2)
+- **MK-05 — Studio** : les options « Image / Visuel du Studio » (actualité Google), « Menu du jour (Studio) » et « Événements (Studio) » (actualités automatiques) et « Menu du jour » (Instagram / Facebook automatique) sont retirées ; elles menaient à un module masqué. Les publications partent d'une photo de Mes photos (choix de Jonas du 17/12).
+- **Instagram / Facebook — bloc « Automatique » retiré** (Jonas, 18/12 : « ça sert à rien, mettre direct dans le module pour poster ») : plus de menu du jour, événements, fermetures, beaux avis ni réglages automatiques. L'écran « Programmer » garde le choix Instagram / Facebook et reçoit un champ « Hashtags » ajoutés à la fin de la légende ; réseaux et hashtags choisis sont gardés pour la prochaine fois. Le moteur ne prépare plus que les photos de « Publier seul » (Mes photos) ; d'anciens réglages cochés en base sont ignorés.
+- **MK-06 — Beaux avis sur Instagram / Facebook** : couvert par le retrait ci-dessus (plus aucun avis repris seul) ; l'extrait anonymisé reste pour les actualités Google.
+- **MK-19 — Chiffres de la page Avis** : note moyenne, note des 90 jours, taux de réponse et avis négatifs en attente sont des chiffres traçables (source « avis enregistrés dans ALTAIR » avec les plateformes, formule, période).
+- **MK-20 — Registres** : Google Business Profile note le bouton « Réserver » posé le 15/12 ; Studio, Réseaux sociaux, Instagram et Facebook décrits tels qu'ils sont (Studio masqué, examen Meta pas encore envoyé).
+- **MK-21 — Menu** : « Réservations » et « Clients » au lieu de libellés coupés.
+- **MK-22 / MK-30 — Réservations** : titre « Réservations » (la liste montre Google, le site et le téléphone), filtre « Venues de Google », heure sur une seule ligne.
+- **MK-23 — Fidélité** : texte juste (tampons par la carte et réservations honorées) ; sur-titre « Marketing · Clients » sur les pages Clients.
+- **MK-24 — Connexion Google** : « Ce qu'ALTAIR lit et écrit » en mots simples, détails techniques repliés.
+- **MK-29 — Démonstration** : le bandeau ne dit plus que tous les comptes sont reliés.
+- **CI** : le parcours e2e ne franchit plus minuit à Paris (données de démo datées du jour de Paris, vérifiées après minuit : 07 et 09 rouges le 18/12 à 23 h 58, déploiement de la v0.581 sauté). De 23 h 20 à minuit, la CI attend minuit passé avant de créer les données.
+- **Accessibilité** : les tableaux à défilement horizontal de Finance › Résultat se parcourent au clavier (contrôle axe-core rouge la nuit du 18/12).
+- Pas de migration. K-613, ADR-326.
+
+## [0.581.0] — 18/12/2026 — Audit Marketing, lot 1 : fiches clients sûres
+
+### Corrigé (audit Marketing du 18/12, lot 1 choisi par Jonas)
+- **MK-02 — Réservation en ligne** : une réservation faite par le client (page publique, bouton Google ou Instagram) ne reprend une fiche que si le téléphone et l'e-mail tapés sont tous les deux les siens, et n'y ajoute plus rien. Avant, le téléphone d'un client suivi d'un autre e-mail inscrivait cet e-mail sur sa fiche, puis l'accord e-mail. Sinon une fiche séparée est créée, à fusionner par l'équipe (doublons proposés sur la fiche).
+- **MK-25 — Doublons** : l'e-mail est retrouvé sans tenir compte des majuscules à la saisie d'une réservation ; les fiches anonymisées ne sont jamais reprises.
+- **MK-16 — Preuve des accords** : date et origine gardées pour chaque canal (e-mail, SMS, WhatsApp), affichées sur la fiche client et dans l'export ; un désabonnement e-mail ne touche plus la preuve de l'accord WhatsApp. Reprise des accords en cours depuis la dernière date connue.
+- **MK-26 — Double scan** : deux scans de la même carte au même instant ne donnent qu'un tampon (mise à jour conditionnelle).
+- **MK-07 — Conservation** : un tampon ou une récompense de fidélité compte comme une visite ; un habitué qui vient sans réserver n'est plus anonymisé au bout de 36 mois.
+- MK-01 (carte de fidélité rendue à qui tape le téléphone d'un client) corrigé dans la discussion « Simplifier Marketing, avis et réglages ».
+- Migration 0259_preuve_accords_par_canal. K-612, ADR-325.
+
+## [0.580.0] — 18/12/2026 — Administration ALTAIR : plus rien de personnel des restaurants
+
+### Changé (audit du compte administrateur du 18/12, lot 1 « Confidentialité », choix de Jonas)
+- **Base de données › aperçu des lignes en liste blanche (AA-01)** : la base ne renvoie plus que les nombres, dates, oui/non, identifiants, valeurs codées (statut, type, unité, source…) et le nom des choses (fournisseur, produit, établissement). Tout autre texte ou JSON (avis et nom du client, corps d'e-mail, e-mails ALTAIR Mail, résumé d'entretien, libellé bancaire, note de planning, conversation…) n'apparaît que « [texte] » ou « — » : la valeur ne quitte jamais la base. `previewShowsValue` (`src/lib/platform/db-catalog.ts`).
+- **« Qui a fait quoi » sans nom (AA-06)** : la page et le bas de chaque fiche de table indiquent le rôle de l'auteur dans son compte (Propriétaire, Gérant…, « Équipe ALTAIR »), jamais le nom d'un salarié.
+- **Console invisible des autres comptes (AA-11)** : le titre d'onglet des pages `/plateforme` (`platformMetadata`) n'est donné qu'au super-administrateur ; un autre compte lit « Page introuvable », comme le contenu. Le code de réponse reste 200 comme partout sur le site (S-14, rendu en flux de Next.js).
+- Pas de migration.
+
+## [0.578.0] — 18/12/2026 — DPAE : chaque société relie son propre espace urssaf.fr
+
+### Ajouté (choix de Jonas du 18/12 : « ALTAIR apporte le bouton, chaque société déclare elle-même », option « Mot de passe gardé chiffré »)
+- **Envoi des DPAE à l'URSSAF** dans Administration › établissement › Employeur (et Équipe › Mentions employeur) : SIRET, nom, prénom et mot de passe de l'abonné urssaf.fr de la société. Mot de passe chiffré (secret-box) dans `integration_connections` (fournisseur `urssaf_dpae`, par établissement employeur), jamais réaffiché ni journalisé ; champ vide = mot de passe gardé ; bouton « Effacer ces identifiants ».
+- **Essai par défaut** (indicateur 1 : l'URSSAF contrôle sans enregistrer) ; la société passe elle-même en « Réel » (indicateur 120).
+- « Envoyer la DPAE » et la lecture des accusés (planificateur) utilisent les identifiants de la société du salarié ; repli sur ceux du serveur (DPAE_URSSAF_*, v0.565) si la société n'a rien saisi. Service `src/lib/services/team/dpae-login.ts` (team.manage, établissement vérifié, audit `dpae.login.save` / `dpae.login.delete` sans secret).
+- Aucune migration. K-611.
+
+## [0.577.0] — 18/12/2026 — Achats : notifications de livraison et inventaire express (lot 3 de l'audit Achats)
+
+### Ajouté (audit Achats A-19 et A-21, carte de Jonas du 18/12 « Oui, lancer le lot 3 »)
+- **Sujet de notifications « Achats »** (cloche et téléphone activés d'office, e-mail au choix) : `livraison_du_jour`, `livraison_en_retard`, `ecart_fournisseur` (rangé jusqu'ici dans « Tests et messages »), `commande_a_valider`, `commande_validee`, `commande_refusee`.
+- **Livraisons** (`src/lib/services/purchasing/delivery-alerts.ts`, étape « livraisons achats » du planificateur) : à partir de 7 h (Paris), une notification par établissement pour les commandes envoyées ou confirmées attendues aujourd'hui, puis le lendemain (jusqu'à 3 jours) pour celles pas reçues ; une seule fois par commande (`purchase_orders.delivery_due_alert_at`, `delivery_late_alert_at`, réservées avant l'envoi). Jamais pour une démonstration. Aucun rappel de commande (Jonas, 15/12).
+- **Validations** : demande de validation → personnes qui peuvent valider dans l'établissement ; validation ou refus (avec le motif) → la personne qui a passé la commande.
+- **Inventaire express de la semaine** (`/stocks/inventaires/express`, A-21) : les 20 produits les plus lourds (valeur du stock attendu, sinon valeur achetée), comptés puis comparés au stock attendu, écarts en quantité et en euros (« Donnée manquante » si non chiffrable). Table `express_counts`, lignes figées, audit `express_count.create`. Pas un inventaire validé : stock, valorisation et coût matière inchangés. Ligne « Inventaire express » dans « À faire maintenant » de l'accueil Achats tant qu'il n'est pas fait (après une première commande), bouton sur la page Inventaires.
+- **Mes notifications** : chaque appareil indique un refus d'envoi plus récent que le dernier envoi réussi, ou une clé Firebase / Apple absente du serveur.
+- Vérifié : les notifications HACCP en retard (H-13) et oubli de pointage (R-19) passent déjà par le téléphone (sujets « Hygiène » et « Planning »).
+- Migration 0258_achats_livraisons_inventaire_express. K-598.
+## [0.576.0] — 18/12/2026 — Vitesse lot 3 : sauvegardes rapides, photos d'étiquettes plafonnées
+
+### Amélioré (test de charge 20 restaurants × 20 salariés, base d'un an ; Jonas, carte « Les 4 lots, un par un »)
+- Sauvegarde (`deploy/backup.sh`) : `pg_dump -Fc --compress=zstd:3` au lieu de gzip 6. Mesuré sur une base de 3,9 Go : 40 s au lieu de 4 min 26 d'un cœur plein, 0,8 Go au lieu de 2,4 Go (gzip recompressait pour rien les photos JPEG, pendant le service quand une mise en ligne tombe en journée). Repli automatique sur gzip 1 si le pg_dump du conteneur ne connaît pas zstd. Restauration inchangée (pg_restore du même conteneur). Copie hors serveur non modifiée.
+- Photos d'étiquettes (traçabilité) : 1,5 Mo au plus côté serveur au lieu de 5 Mo (`MAX_PHOTO_BYTES`, `haccp-trace.ts`) ; l'application les réduit déjà à 1 200 px (130 à 450 Ko). Une photo non réduite pesait 10 fois plus pendant ses 6 mois de conservation. Test dans `tests/integration/haccp-trace.test.ts`. ADR-324. Sans migration.
+## [0.575.0] — 18/12/2026 — Instagram retrouvé seul après la liaison
+
+### Corrigé (Jonas, 18/12 : page « Profil » Instagram vide)
+- Quand le compte Instagram professionnel est rattaché à la page Facebook **après** la liaison Meta, ALTAIR le retrouve seul (nouvelle recherche au plus toutes les 5 minutes, à l'affichage du Profil ou à la publication), sans « Relier de nouveau ». Audit `social.meta_instagram_found`.
+- La page Instagram › Profil n'est plus blanche quand aucun compte Instagram n'est rattaché : elle explique où le rattacher dans Facebook.
+
+## [0.574.0] — 18/12/2026 — Finance : importer un relevé depuis la Trésorerie
+
+### Ajouté (Jonas, 15/12 et 18/12 : « si j'ai pas accès Pennylane avoir l'option importer les relevés bancaires »)
+- **Finance › Trésorerie** : pour un établissement sans Pennylane connecté, bouton « Importer un relevé » à côté de « Connecter Pennylane » (vers `/banque/import`, réservé à `bank.manage`). Le solde se calcule alors sur les relevés importés, comme avant. Avec Pennylane connecté, le bouton n'apparaît pas.
+- Aucune migration.
+
+## [0.573.2] — 18/12/2026 — Correctif : groupes du Club « à valider » et scanner de carte de fidélité
+
+### Corrigé (signalé par Jonas le 18/12)
+- **Marketing › Groupes** : une fiche validée (« OK ») sur le site du Club restait comptée « à valider sous 48 h » dans ALTAIR. L'indicateur n'était pas suivi d'une lecture à l'autre : sans autre changement, la nouvelle lecture ne le mettait pas à jour. Il suit maintenant toujours la dernière lecture (sans ligne d'historique). Les fiches déjà en base se corrigent à la lecture suivante (15 minutes).
+- **Fidélité › Scanner une carte** (avancé du lot 4 Marketing, MK-09 ; Jonas, 18/12 : « je suis sur l'application MARKETING mais j'ai pas pour scanner ») : bouton « Scanner une carte » dans « Tamponner une carte » (Clients › Fidélité), qui lit le QR de la carte du client avec l'appareil photo du téléphone ou de la tablette et remplit son numéro. Le lecteur de QR des tablettes passe dans `src/components/scan/qr-scanner.tsx`. L'application MARKETING permet aussi les pages `/carte` (carte du client ouverte au comptoir).
+- Aucune migration.
+
+## [0.573.1] — 18/12/2026 — Mes notifications : enregistrement visible
+
+### Corrigé (retour de Jonas)
+- **Réglages › Mon compte › Mes notifications** : il n'y avait pas de bouton d'enregistrement, et rien ne montrait que le choix était gardé. Chaque case est toujours enregistrée tout de suite, mais affiche maintenant « Enregistrement… » puis « Enregistré ». Une phrase sous le titre l'explique.
+- **Google Wallet** : un espace ou un retour à la ligne copiés avec `GOOGLE_WALLET_ISSUER_ID` décalaient la lecture du compte de service, et le serveur ignorait Google Wallet. L'ID (et le Pass Type ID Apple) est maintenant nettoyé avant l'envoi, et le journal de déploiement dit lequel des deux secrets ne va pas.
+
+## [0.573.0] — 18/12/2026 — Onglets de l'application plus rapides
+
+### Amélioré (Jonas, 18/12 : « que tout s'ouvre plus vite, le moins de latence entre chaque ouverture d'onglet »)
+- **Changement d'onglet** : l'écran « Chargement… » (logo et barre, `loading.tsx` de l'application et de l'Admin ALTAIR) est retiré. React garde un écran d'attente affiché au moins 300 ms : une page prête en 30 ms s'ouvrait donc en 330 ms. L'ancienne page reste maintenant en place jusqu'à ce que la nouvelle soit prête, et une fine barre bleue en haut de l'écran montre que le clic est pris en compte (seulement si l'ouverture dépasse 120 ms). Mesuré en local, connecté : 0,32-0,44 s par clic → 0,04-0,12 s pour la plupart des onglets.
+- **Moins de travail pour le serveur** : sans écran d'attente, chaque page affichée ne déclenche plus 10 à 20 préchargements des liens du menu (chacun recalculait l'en-tête et le menu du compte).
+- **Planning** : les 12 lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre) ; les signatures de la semaine sont lues en 2 requêtes au lieu de 2 par salarié.
+- **Ajouter, déplacer, supprimer un shift** : le planning n'est plus recalculé deux fois (l'action renvoie déjà la page à jour ; le rafraîchissement ajouté ensuite par le navigateur est retiré).
+- **Commander et envoyer une commande** : le stock n'est plus relu une seconde fois pour les quantités proposées ; prix, quantités proposées et habitudes de commande sont lus ensemble (catalogue 140 → 100 ms).
+- **Mon argent** : le taux d'impôt de l'an passé (comparaison) est gardé 10 minutes au lieu de relire toute une année à chaque ouverture ; les lectures partent ensemble (≈ 0,31 → 0,26 s en local).
+- **Test de charge** (local, 3 restaurants vieillis d'un an, rush ×10, appli sur 2 cœurs comme le serveur, même charge avant/après) : p95 Planning 2,9 → 1,1 s, Commander 2,3 → 1,0 s, envoyer la commande 2,6 → 1,3 s, ajouter un shift 1,7 → 1,0 s, toutes requêtes 1,1 → 0,7 s.
+- Aucune migration. K-591, ADR-324.
+
+## [0.572.1] — 18/12/2026 — Pennylane : vos vraies données, chiffres justes
 
 ### Corrigé (premier essai avec de vraies données Pennylane, 18/12/2026 ; accord permanent)
 - **Reste à payer à l'envers** : Pennylane donne le reste à payer d'une facture fournisseur en négatif. ALTAIR le prenait tel quel, la trésorerie ajoutait donc les factures à payer au lieu de les retirer (solde prévu bien au-dessus du solde en banque). Le reste prend maintenant le signe du montant (un avoir reste négatif) ; corrigé à la prochaine lecture.
 - **Trésorerie** : « Fournisseurs à payer sous 30 j » et « Clients à encaisser sous 30 j » (la page Pennylane montre tout le reste à payer, sans limite de date : les deux montants ne comptent pas la même chose).
 - **Page Pennylane** : « factures absentes d'ALTAIR » retiré (Pennylane est la source des factures, ce n'est pas un écart) ; la carte « Écarts avec ALTAIR » ne s'affiche que s'il y a un vrai désaccord.
-- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0258). La dernière lecture ne reste plus figée au jour du jeton.
+- **Relecture automatique** : activée d'office dès que le jeton est enregistré (chaque jour), et pour les connexions déjà en place (migration 0257). La dernière lecture ne reste plus figée au jour du jeton.
 
 ### Ajouté
 - **Chiffre d'affaires du comptable** : sans fichier de caisse, le chiffre d'affaires HT vient des comptes 70 de la balance Pennylane (`GET /trial_balance` mois par mois : 36 mois la première fois, puis les 3 derniers à chaque lecture), réparti au prorata des jours. Mon argent, Charges fixes et le bénéfice estimé l'utilisent, avec la mention « saisi par le comptable » ; ni TTC, ni détail par jour. Établissement par établissement : dans la vue « Tous », celui qui n'a pas de caisse ajoute son CA du comptable à la caisse des autres (audit Finance du 18/12) ; une vente de caisse sur la période reprend la main pour son établissement. Tests : `tests/unit/pennylane-vraies-donnees.test.ts`, `tests/integration/books-revenue.test.ts`. Limites : K-597.
+
+## [0.572.0] — 18/12/2026 — Copie de sauvegarde sur Backblaze B2
+
+### Changé (Jonas, 18/12 : Backblaze B2 plutôt que Cloudflare R2, qui demande un moyen de paiement)
+- **Copie hors serveur (OPS-03)** : `deploy/deploy.sh` reconnaît une adresse Backblaze B2 (`https://s3.<région>.backblazeb2.com`) et règle `BACKUP_REMOTE_REGION` sur cette région (signature S3), au lieu de la laisser vide. Mêmes 4 secrets GitHub `BACKUP_R2_*` ; un autre stockage compatible S3 remet la région à vide. Cloudflare R2 inchangé.
+- Côté Backblaze : bucket privé avec la règle « Keep only the last version », sinon les copies effacées après 14 jours restent stockées en versions cachées.
+- Aucune migration. ADR-319 complété.
+
+## [0.571.1] — 18/12/2026 — Carte de fidélité protégée
+
+### Corrigé (audit Marketing MK-01)
+- **Inscription par le QR** : taper l'e-mail ou le téléphone d'un client déjà connu ne montre plus jamais sa carte (avant : on recevait sa carte, ses tampons et sa récompense). Le lien de la carte part à l'adresse e-mail de la fiche, sinon le client la demande à l'équipe ; même message dans les deux cas. L'accord e-mail d'une fiche existante n'est plus modifié depuis cette page. E-mail du lien effacé du journal une fois envoyé. Sans migration.
+
+## [0.571.0] — 18/12/2026 — Cartes de fidélité ALTAIR et Wallet
+
+### Ajouté (liste de Jonas du 18/12, lot C)
+- **Cartes de fidélité faites par ALTAIR** (`loyalty_cards`) : une carte par client et par établissement, tampons = visites du programme existant (récompense toutes les N). Inscription libre par le QR du restaurant (`/fidelite/[code]`, fiche client retrouvée par e-mail ou téléphone, sinon créée ; accord e-mail facultatif ; 5 inscriptions par connexion en 10 min ; champ piège) ; carte du client `/carte/[numéro]` avec tampons, récompense à prendre et QR.
+- **Tamponner en scannant** : le personnel connecté (droit clientèle) qui ouvre la carte voit « Ajouter un tampon » et « Remettre la récompense » ; aussi par numéro dans Clients › Fidélité, et « Créer sa carte » sur la fiche client. Pas deux tampons en moins de 2 h ; pas de tampon si la visite du jour est déjà comptée par une réservation honorée.
+- **Statistiques** (Clients › Fidélité) : cartes (dont ce mois-ci), actives sur 90 jours, revenues au moins 2 fois, tampons et récompenses du mois, cartes ajoutées à un Wallet.
+- **Apple Wallet et Google Wallet** : `.pkpass` signé (PKCS #7, `node-forge`) et lien « Ajouter à Google Wallet » (JWT RS256), carte Google mise à jour à chaque tampon. Boutons affichés seulement quand les identifiants du porteur sont dans les secrets GitHub (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`, écrits dans `.env` au déploiement).
+- Migration 0256_cartes_fidelite. K-590, ADR-323.
 
 ## [0.570.0] — 18/12/2026 — Newsletter : ouvertures, clics et réservations, aux normes CNIL
 

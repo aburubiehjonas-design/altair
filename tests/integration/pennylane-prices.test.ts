@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, lastPrices, saveRecipe } from "@/lib/services/purchasing/stock";
+import { getRecipe, lastPricesUnchecked, saveRecipe } from "@/lib/services/purchasing/stock";
 import { priceHistory } from "@/lib/services/purchasing/purchases";
 import { savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
 import {
@@ -138,7 +138,7 @@ afterAll(async () => {
 describe("Prix des articles et coût des fiches depuis les factures Pennylane", () => {
   it("la synchronisation relie les lignes et le coût de la fiche suit la facture", async () => {
     await syncPennylane(A.ctx, est, db, fake);
-    const p = await lastPrices(A.ctx, [est], null, [ent, pdt, poivre]);
+    const p = await lastPricesUnchecked(A.ctx, [est], null, [ent, pdt, poivre]);
     expect(p.get(ent)).toMatchObject({ price: "5.000000", source: "pennylane", supplier: "Boucherie Martin" });
     expect(p.get(pdt)).toMatchObject({ price: "0.950000", source: "pennylane" }); // 2 colis de 10 kg pour 19 €
     // « piece » n'est pas convertible en grammes : le poivre reste sans prix (donnée manquante), pas de prix inventé.
@@ -171,7 +171,7 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
       unit: "kg",
       category: "food",
     });
-    expect((await lastPrices(A.ctx, [est], null, [c.itemId])).get(c.itemId)).toMatchObject({
+    expect((await lastPricesUnchecked(A.ctx, [est], null, [c.itemId])).get(c.itemId)).toMatchObject({
       price: "3.500000",
       source: "pennylane",
     });
@@ -181,7 +181,7 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
     invoices[2]!.lines[0] = { ...line("Poivre 500 g", "1", "colis", "19.00", "19.00"), product_reference: "POI-500" };
     await db.update(schema.pennylaneRecords).set({ lines: null }).where(eq(schema.pennylaneRecords.number, "EP-3"));
     await syncPennylane(A.ctx, est, db, fake);
-    expect((await lastPrices(A.ctx, [est], null, [poivre])).get(poivre)).toMatchObject({
+    expect((await lastPricesUnchecked(A.ctx, [est], null, [poivre])).get(poivre)).toMatchObject({
       price: "0.038000",
       source: "pennylane",
     });
@@ -200,11 +200,11 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
       lines: [line("ENTRECOTE BOEUF", "5", "kg", "5.50", "27.50")],
     });
     await syncPennylane(A.ctx, est, db, fake);
-    expect((await lastPrices(A.ctx, [est], null, [ent])).get(ent)).toMatchObject({
+    expect((await lastPricesUnchecked(A.ctx, [est], null, [ent])).get(ent)).toMatchObject({
       price: "5.500000",
       supplier: "Boucherie Martin",
     });
-    expect((await lastPrices(A.ctx, [est], daysAgo(2), [ent])).get(ent)).toMatchObject({ price: "5.000000" }); // prix à une date passée
+    expect((await lastPricesUnchecked(A.ctx, [est], daysAgo(2), [ent])).get(ent)).toMatchObject({ price: "5.000000" }); // prix à une date passée
     const r = (await getRecipe(A.ctx, recipe))!;
     expect(r.cost.totalCost!.toFixed()).toBe("2.04"); // 0,3 × 5,50 + 0,2375 + 0,152
     const h = (await priceHistory(A.ctx, ent))!;
@@ -214,7 +214,7 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
     ]);
     expect(h.points[1]!.changePct).toBe("10.0");
     await expect(pennylanePriceReview(B.ctx, est)).rejects.toThrow();
-    expect((await lastPrices(B.ctx, [est], null, [ent])).size).toBe(0);
+    expect((await lastPricesUnchecked(B.ctx, [est], null, [ent])).size).toBe(0);
     const audit = await db
       .select()
       .from(schema.auditLog)

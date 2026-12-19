@@ -7,6 +7,7 @@
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { openFileData } from "@/lib/team/file-crypt";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -37,7 +38,8 @@ export const nextAttempt = (attempts: number, now: Date) =>
  * demande (lien valable 1 heure), y compris en mode « log ». Jamais renvoyé depuis la page : la personne refait une demande.
  */
 export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
-export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
+// Lien de carte de fidélité (v0.571) : il ouvre la carte, effacé du journal une fois envoyé.
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien"];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
 const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
 
@@ -223,6 +225,30 @@ async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new
       ),
     );
   return (r?.hour ?? 0) < limit.hour && (r?.day ?? 0) < limit.day;
+}
+
+/**
+ * Il reste de la place dans la limite d'envoi de cette boîte (audit Achats AC-02, v0.587) : toujours vrai pour la boîte du
+ * restaurant, compteurs heure et jour pour la boîte ALTAIR de secours. Permet de dire « limite d'envoi atteinte » au lieu
+ * d'« adresse invalide » quand enqueueMail refuse.
+ */
+export async function mailQuotaLeft(
+  organizationId: string,
+  cfg: MailConfig,
+  dbx: DB | Tx = defaultDb,
+): Promise<boolean> {
+  return cfg.via !== "plateforme" || fallbackQuotaLeft(organizationId, dbx);
+}
+
+/**
+ * Pas de boîte d'envoi parce que la boîte ALTAIR de secours a atteint la limite du restaurant (AC-02, audit Achats du
+ * 18/12/2026) : teamMailConfig renvoie alors null, comme pour « aucune boîte ». À distinguer pour le dire à l'écran.
+ */
+export async function mailLimitReached(organizationId: string, dbx: DB | Tx = defaultDb): Promise<boolean> {
+  if (await activeMailConfig(organizationId, dbx)) return false;
+  const p = await platformMail();
+  if (!p || !p.isTest || p.organizationId === organizationId) return false;
+  return !(await fallbackQuotaLeft(organizationId, dbx));
 }
 
 /** Boîte de la plateforme utilisable en secours (avec son mot de passe chiffré), ou null. */
@@ -614,7 +640,7 @@ export async function deliverOutbox(
               ? [
                   {
                     filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"),
-                    content: Buffer.from(doc.pdf),
+                    content: openFileData(doc.pdf),
                     contentType: "application/pdf",
                   },
                 ]

@@ -40,6 +40,25 @@ export function splitWeek(workedMin: number, contractMin: number | null): WeekSp
   };
 }
 
+/**
+ * Audit RH du 18/12 (RHP-01, v0.596) : la même semaine, sans les heures majorées prévues au contrat. Un CDI 39 h paie déjà la
+ * 36e à la 39e heure dans son salaire mensuel (169 h) : seules les heures au-delà de la durée du contrat (au moins 35 h) sont
+ * de vraies heures supplémentaires à ajouter au bulletin. Les complémentaires d'un temps partiel sont toujours au-delà.
+ * `contractMin` null (extra) : seuil à 35 h.
+ */
+export function splitBeyondContract(workedMin: number, contractMin: number | null): WeekSplit {
+  const all = splitWeek(workedMin, contractMin);
+  const w = Math.max(0, Math.round(workedMin));
+  const t = Math.max(LEGAL_WEEK_MIN, contractMin ?? 0);
+  const band = (from: number, to: number) => Math.max(0, Math.min(w, to) - Math.max(from, t));
+  return {
+    ...all,
+    ot10: band(35 * 60, 39 * 60),
+    ot20: band(39 * 60, 43 * 60),
+    ot50: Math.max(0, w - Math.max(43 * 60, t)),
+  };
+}
+
 export const addSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
   complementary: a.complementary + b.complementary,
   comp10: a.comp10 + b.comp10,
@@ -48,7 +67,7 @@ export const addSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
   ot20: a.ot20 + b.ot20,
   ot50: a.ot50 + b.ot50,
 });
-const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
+export const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
   complementary: a.complementary - b.complementary,
   comp10: a.comp10 - b.comp10,
   comp25: a.comp25 - b.comp25,
@@ -90,6 +109,7 @@ export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, 
 export function splitWeekAcross(
   days: readonly { date: string; establishmentId: string; minutes: number }[],
   contractMin: number | null,
+  split: (workedMin: number, contractMin: number | null) => WeekSplit = splitWeek,
 ): Map<string, WeekSplit> {
   const out = new Map<string, WeekSplit>();
   const byDate = new Map<string, Map<string, number>>();
@@ -103,7 +123,7 @@ export function splitWeekAcross(
   for (const date of [...byDate.keys()].sort()) {
     const g = [...byDate.get(date)!.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const total = g.reduce((t, [, m]) => t + m, 0);
-    const part = subSplits(splitWeek(cum + total, contractMin), splitWeek(cum, contractMin));
+    const part = subSplits(split(cum + total, contractMin), split(cum, contractMin));
     cum += total;
     if (g.length === 1 || total === 0) {
       const [e] = g[0]!;

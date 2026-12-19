@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { pool, db, schema } from "@/lib/db/pool";
@@ -288,8 +289,10 @@ describe("Signature électronique", () => {
     expect(row!.events.map((e) => e.event)).toEqual(
       expect.arrayContaining(["envoi", "renvoi", "ouverture", "code_envoye", "code_errone", "signature"]),
     );
-    const original = await PDFDocument.load(row!.documentPdf),
-      signed = await PDFDocument.load(row!.signedPdf!);
+    // RHP-04 (v0.597) : contrat chiffré en base, relu en clair.
+    expect(isSealedFile(row!.documentPdf) && isSealedFile(row!.signedPdf!)).toBe(true);
+    const original = await PDFDocument.load(openFileData(row!.documentPdf)),
+      signed = await PDFDocument.load(openFileData(row!.signedPdf!));
     expect(signed.getPageCount()).toBe(original.getPageCount() + 1);
     expect(row!.signedSha256).not.toBe(row!.documentSha256);
     const files = await myFiles(empCtx);
@@ -303,7 +306,7 @@ describe("Signature électronique", () => {
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
     // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = confidentiel), comme par /fichiers/[id].
     const pdf = await signaturePdfForManager(A.ctx, reqId, { ip: "203.0.113.4" });
-    expect(Buffer.from(pdf.bytes).equals(Buffer.from(row!.signedPdf!))).toBe(true);
+    expect(Buffer.from(pdf.bytes).equals(openFileData(row!.signedPdf!))).toBe(true);
     const [dl] = await db
       .select()
       .from(schema.fileDownloads)

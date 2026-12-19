@@ -5,6 +5,7 @@
  */
 import type { Pool } from "pg";
 import { needsReseal, open, seal } from "./secret-box";
+import { FILE_SEAL_MAGIC, isSealedFile } from "@/lib/team/file-crypt";
 
 export interface RotationReport {
   columns: string[];
@@ -46,5 +47,40 @@ export async function resealAll(pool: Pool, opts: { dryRun?: boolean } = {}): Pr
       if (u.rowCount) report.resealed++;
     }
   }
+  await resealEmployeeFiles(pool, report, opts);
   return report;
+}
+
+/** Pièces des salariés chiffrées (A-06, N-06) : même rechiffrement, une pièce à la fois (fichiers lourds). */
+async function resealEmployeeFiles(pool: Pool, report: RotationReport, opts: { dryRun?: boolean }) {
+  const magic = FILE_SEAL_MAGIC.toString("utf8");
+  report.columns.push("employee_files.data");
+  const { rows: ids } = await pool.query<{ id: string }>(
+    `SELECT id::text AS id FROM employee_files WHERE substring(data from 1 for $1) = convert_to($2, 'UTF8') ORDER BY id`,
+    [FILE_SEAL_MAGIC.length, magic],
+  );
+  for (const { id } of ids) {
+    const { rows } = await pool.query<{ data: Buffer }>(`SELECT data FROM employee_files WHERE id::text = $1`, [id]);
+    const data = rows[0]?.data;
+    if (!data || !isSealedFile(data)) continue;
+    const sealed = data.subarray(FILE_SEAL_MAGIC.length).toString("utf8");
+    if (!needsReseal(sealed)) continue;
+    let next: Buffer;
+    try {
+      next = Buffer.concat([FILE_SEAL_MAGIC, Buffer.from(seal(open(sealed)), "utf8")]);
+    } catch {
+      report.failed.push({ table: "employee_files", column: "data", id });
+      continue;
+    }
+    if (opts.dryRun) {
+      report.resealed++;
+      continue;
+    }
+    const u = await pool.query(`UPDATE employee_files SET data = $1 WHERE id::text = $2 AND data = $3`, [
+      next,
+      id,
+      data,
+    ]);
+    if (u.rowCount) report.resealed++;
+  }
 }

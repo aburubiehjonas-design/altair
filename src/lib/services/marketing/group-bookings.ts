@@ -192,7 +192,9 @@ export async function applyClubGroups(
       const g = withSheet(read, before, sheets.get(read.externalRef) ?? null);
       const plan = planGroup(before, g);
       if (plan.kind === "unchanged") {
-        await tx.update(G).set({ lastSeenAt: now }).where(eq(G.id, ex!.id));
+        // « À valider » suit toujours la dernière lecture, même sans autre changement : une fiche validée (« OK ») sur le
+        // site du Club ne doit plus être comptée « à valider sous 48 h » (bug signalé le 18/12).
+        await tx.update(G).set({ lastSeenAt: now, toValidate: g.toValidate }).where(eq(G.id, ex!.id));
         out.unchanged++;
         return;
       }

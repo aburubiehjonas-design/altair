@@ -44,7 +44,7 @@ beforeAll(async () => {
   A = await makeTenant("Groupes");
   const co = await createCompany(A.ctx, { legalName: "Groupes SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie" })).id;
-  await createDefaultServices(A.ctx, est);
+  await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });
 });
 afterAll(async () => {
   await pool.end();

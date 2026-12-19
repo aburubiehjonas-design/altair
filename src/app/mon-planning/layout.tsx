@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
@@ -7,10 +8,18 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/team/signatures";
+import { mustChangePassword } from "@/lib/services/team/own-password";
+import Link from "next/link";
 import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
+import { StoreAppFiles } from "@/components/shell/store-app-files";
+import { AppPushBridge } from "@/components/shell/app-push";
+import { StoreAppUpdate } from "@/components/shell/store-app-update";
+import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -31,6 +40,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           .length
       : 0;
   const other = ctx ? otherToolsHref(ctx) : null;
+  // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
+  const ownPassword = ctx && s ? await mustChangePassword(s.user.id).catch(() => false) : false;
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
@@ -64,7 +77,24 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <div className="ml-auto">{logout}</div>
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
+          <Suspense fallback={null}>
+            <NavProgress />
+          </Suspense>
           <OfflinePlanning />
+          {storeApp && <StoreAppUpdate />}
+          {storeApp && <PullToRefresh />}
+          {ctx && storeApp && <AppPushBridge />}
+          <StoreAppFiles />
+          {ownPassword ? (
+            <Link
+              href="/mon-planning/moi#mot-de-passe"
+              data-own-password
+              className="mb-4 block rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg"
+            >
+              <strong>Choisissez votre propre mot de passe.</strong> Celui donné par votre responsable ne permet pas de
+              signer vos plannings et documents. Moi › Mot de passe.
+            </Link>
+          ) : null}
           {children}
         </main>
       </div>

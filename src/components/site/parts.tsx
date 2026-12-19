@@ -3,6 +3,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
+import { shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
 
@@ -17,10 +18,13 @@ export function Browser({ shot, eager = false, className = "" }: { shot: Shot; e
       </div>
       <Img
         src={shot.src}
+        srcSet={shotSrcSet(shot.src)}
+        sizes="(max-width: 1120px) 94vw, 1080px"
         alt={shot.alt}
         width={1600}
         height={1000}
         loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
         decoding="async"
       />
     </figure>
@@ -30,7 +34,16 @@ export function Tablet({ shot, className = "" }: { shot: Shot; className?: strin
   return (
     <figure className={`st-tablet ${className}`}>
       <div>
-        <Img src={shot.src} alt={shot.alt} width={1200} height={900} loading="lazy" decoding="async" />
+        <Img
+          src={shot.src}
+          srcSet={shotSrcSet(shot.src)}
+          sizes="(max-width: 1120px) 36vw, 400px"
+          alt={shot.alt}
+          width={1200}
+          height={900}
+          loading="lazy"
+          decoding="async"
+        />
       </div>
     </figure>
   );
@@ -39,7 +52,16 @@ export function Phone({ shot, className = "" }: { shot: Shot; className?: string
   return (
     <figure className={`st-phone ${className}`}>
       <div>
-        <Img src={shot.src} alt={shot.alt} width={560} height={1212} loading="lazy" decoding="async" />
+        <Img
+          src={shot.src}
+          srcSet={shotSrcSet(shot.src)}
+          sizes="(max-width: 1120px) 24vw, 260px"
+          alt={shot.alt}
+          width={560}
+          height={1212}
+          loading="lazy"
+          decoding="async"
+        />
       </div>
     </figure>
   );

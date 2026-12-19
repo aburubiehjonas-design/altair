@@ -121,8 +121,12 @@ export const ABSENCE_KINDS = [
   { code: "mise_a_pied", label: "Mise à pied", short: "Mise à pied" },
   { code: "greve", label: "Grève", short: "Grève" },
 ] as const;
-/** Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et l'absence injustifiée ; ni la récupération bande d'heures, v0.241). */
-export const PAID_ABSENCE_KINDS = new Set([
+/**
+ * Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et
+ * l'absence injustifiée ; ni la récupération bande d'heures, v0.241). Payées ou non (sans solde, grève, mise à pied en font
+ * partie) : la liste dit seulement que ces heures ne sont pas dues (audit RH RHP-22, v0.597, ancien nom PAID_ABSENCE_KINDS).
+ */
+export const CONTRACT_EXEMPT_ABSENCE_KINDS = new Set([
   "conge_paye",
   "maladie",
   "evenement_familial",
@@ -197,6 +201,18 @@ export interface PlannedAbsence {
   part: string;
 }
 /** `rule` : la bulle « ? » qui explique la règle en une phrase avec sa source (src/lib/help/rules.ts, AUTONOMIE-005). */
+/**
+ * Délai de prévenance (audit RH RHP-10, v0.597) : un horaire de salarié à temps partiel changé après la publication,
+ * moins de 7 jours avant le jour concerné (3 jours avec accord, art. L3123-24 et L3123-31, à valider par le cabinet).
+ * Rend le nombre de jours de prévenance laissés, ou null s'il n'y a rien à signaler. Non bloquant.
+ */
+export function shortNoticeDays(shiftDate: string, changedAt: Date, publishedAt: Date | null): number | null {
+  if (!publishedAt || changedAt <= publishedAt) return null;
+  const changedDay = changedAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const left = Math.round((Date.parse(`${shiftDate}T12:00:00Z`) - Date.parse(`${changedDay}T12:00:00Z`)) / 86_400_000);
+  return left >= 0 && left < 7 ? left : null;
+}
+
 export interface ComplianceAlert {
   employeeId: string;
   date: string | null;

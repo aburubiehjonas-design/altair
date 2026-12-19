@@ -63,6 +63,7 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       day: str(f, "day"),
       time: str(f, "time"),
       reason: str(f, "reason"),
+      dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
     return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.`;
   });
@@ -226,6 +227,7 @@ export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormSta
     );
     revalidatePath("/pointeuse", "layout");
     revalidatePath("/moi/pointer");
+    revalidatePath("/mon-planning/pointer");
     return {
       status: "success",
       message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.`,

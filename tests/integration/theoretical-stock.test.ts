@@ -379,7 +379,7 @@ describe("Rotation et alerte de surstock (FIN-STOCK-007)", () => {
     const alerts = (await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "surstock");
     expect(alerts.map((a) => a.title)).toEqual(["Farine : surstock (84 jours de couverture)"]);
     expect(alerts[0]!.detail).toMatch(/seuil 60 jours.*valeur immobilisée 18,90.€ HT · estimation de gestion/);
-    expect(alerts[0]!.href).toBe(`/stocks/rotation?e=${est}`);
+    expect(alerts[0]!.href).toBe(`/stocks/ecarts?e=${est}`);
     // Seuil produit plus haut : plus d'alerte pour ce produit.
     await saveStockSettings(A.ctx, est, [{ itemId: farine, overstockDays: "200" }]);
     expect((await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "surstock")).toEqual([]);

@@ -20,6 +20,7 @@ const EXEMPT: Record<string, string> = {
   "sensitive-views.ts": "journal des consultations sensibles, il est lui-même une trace",
   "file-encryption.ts":
     "chiffrement en place des anciennes pièces (A-06) : même contenu, seul le stockage change ; le planificateur trace le lot",
+  "delivery-alerts.ts": "marque « notification envoyée » sur la commande, pour ne pas renvoyer deux fois",
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
   "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
   "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",

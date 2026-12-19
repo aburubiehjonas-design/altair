@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -110,7 +111,7 @@ describe("Bulletins en un seul dépôt", () => {
       visibleToEmployee: true,
       mime: "application/pdf",
     });
-    expect((await PDFDocument.load(files[0]!.data)).getPageCount()).toBe(1);
+    expect((await PDFDocument.load(openFileData(files[0]!.data))).getPageCount()).toBe(1);
     // PDF d'origine effacé, deuxième distribution refusée.
     const [b] = await db.select().from(schema.payslipBatches).where(eq(schema.payslipBatches.id, r.id));
     expect(b).toMatchObject({ status: "distribue", data: null, distributedCount: 2 });
@@ -149,7 +150,7 @@ describe("Bulletins en un seul dépôt", () => {
       .select()
       .from(schema.employeeFiles)
       .where(and(eq(schema.employeeFiles.employeeId, lou), eq(schema.employeeFiles.period, "2026-10")));
-    expect((await PDFDocument.load(louFile!.data)).getPageCount()).toBe(2);
+    expect((await PDFDocument.load(openFileData(louFile!.data))).getPageCount()).toBe(2);
   });
 
   it("annulation efface le PDF ; suivi du mois : déposé, manquant", async () => {

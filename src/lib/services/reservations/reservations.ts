@@ -164,7 +164,16 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
 }
 
 /** Services proposés au démarrage : midi et soir, tous les jours (à ajuster). */
-export async function createDefaultServices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+/**
+ * Services Midi et Soir tous les jours. `serviceCapacity` : couverts possibles par service, demandés à la création depuis
+ * Marketing › Réservations (audit Marketing MK-17, v0.583) ; sans capacité, la page de réservation ne peut pas s'ouvrir.
+ */
+export async function createDefaultServices(
+  ctx: AccessContext,
+  establishmentId: string,
+  opts: { serviceCapacity?: number | null } = {},
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "reservations.settings");
   if ((await listServices(ctx, establishmentId, dbx)).length) throw new ReservationError("Des services existent déjà.");
   const all = [1, 2, 3, 4, 5, 6, 7];
@@ -175,6 +184,7 @@ export async function createDefaultServices(ctx: AccessContext, establishmentId:
       establishmentId,
       name: "Midi",
       weekdays: all,
+      serviceCapacity: opts.serviceCapacity ?? null,
       firstTime: "12:00",
       lastTime: "14:00",
       slotMinutes: 30,
@@ -189,6 +199,7 @@ export async function createDefaultServices(ctx: AccessContext, establishmentId:
       establishmentId,
       name: "Soir",
       weekdays: all,
+      serviceCapacity: opts.serviceCapacity ?? null,
       firstTime: "19:00",
       lastTime: "22:00",
       slotMinutes: 30,
@@ -640,6 +651,11 @@ export const reservationSchema = z.object({
   /** Accepter malgré une capacité dépassée ou un service fermé (décision de la personne qui réserve). */
   force: z.boolean().default(false),
   sendEmail: z.boolean().default(false),
+  /**
+   * Réservation faite par le client lui-même (page publique, bouton Google ou Instagram) : la fiche existante n'est reprise
+   * que si chaque coordonnée tapée est déjà la sienne, et rien n'y est ajouté (audit Marketing MK-02, v0.581).
+   */
+  publicBooking: z.boolean().default(false),
   /** Référence chez la plateforme d'origine (import TheFork, OpenTable, Google) ; jamais saisie à la main. */
   externalRef: z
     .string()
@@ -651,25 +667,37 @@ export const reservationSchema = z.object({
 });
 export type ReservationInput = z.input<typeof reservationSchema>;
 
-/** Retrouve la fiche client par téléphone ou e-mail, sinon la crée ; complète les coordonnées manquantes. */
+/**
+ * Retrouve la fiche client par téléphone ou e-mail (e-mail sans tenir compte des majuscules), sinon la crée ; complète les
+ * coordonnées manquantes. `strict` (réservation publique) : la fiche n'est reprise que si le téléphone et l'e-mail tapés
+ * sont tous les deux les siens, et elle n'est jamais complétée. Sinon une fiche séparée est créée, à fusionner par
+ * l'équipe : un inconnu qui tape le téléphone d'un client ne peut ni y écrire son e-mail ni s'y rattacher (MK-02).
+ */
 async function upsertCustomer(
   tx: Tx,
   organizationId: string,
   c: { name: string; firstName: string | null; phone: string | null; email: string | null },
+  strict = false,
 ) {
   const cu = schema.customers;
   if (!c.phone && !c.email) return null;
-  const [found] = await tx
+  const email = c.email?.trim().toLowerCase() || null;
+  const candidates = await tx
     .select()
     .from(cu)
     .where(
       and(
         eq(cu.organizationId, organizationId),
-        or(c.phone ? eq(cu.phone, c.phone) : undefined, c.email ? eq(cu.email, c.email) : undefined),
+        isNull(cu.anonymizedAt),
+        or(c.phone ? eq(cu.phone, c.phone) : undefined, email ? sql`lower(${cu.email}) = ${email}` : undefined),
       ),
     )
     .orderBy(asc(cu.createdAt))
-    .limit(1);
+    .limit(strict ? 20 : 1);
+  const found = strict
+    ? candidates.find((f) => (!c.phone || f.phone === c.phone) && (!email || (f.email ?? "").toLowerCase() === email))
+    : candidates[0];
+  if (found && strict) return found.id;
   if (found) {
     const patch: Partial<typeof found> = {};
     if (!found.phone && c.phone) patch.phone = c.phone;
@@ -824,12 +852,12 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
       // Places restantes relues sous verrou : deux demandes simultanées ne peuvent pas dépasser la capacité.
       await lockServiceDay(tx, d.establishmentId, d.day);
       const slot = await checkSlot(ctx, d, null, tx as unknown as DB);
-      const customerId = await upsertCustomer(tx, ctx.organizationId, {
-        name: d.name,
-        firstName: d.firstName,
-        phone,
-        email: d.email,
-      });
+      const customerId = await upsertCustomer(
+        tx,
+        ctx.organizationId,
+        { name: d.name, firstName: d.firstName, phone, email: d.email },
+        d.publicBooking,
+      );
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const [row] = await tx
         .insert(schema.reservations)

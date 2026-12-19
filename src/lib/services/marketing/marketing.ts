@@ -4,7 +4,7 @@
  * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -426,13 +426,22 @@ export async function sendCampaign(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,
     );
   const cr = schema.campaignRecipients;
+  // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
+  // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
+  const ob = schema.emailOutbox;
   const [{ n: sentToday } = { n: 0 }] = await dbx
     .select({ n: sql<number>`count(*)::int` })
-    .from(cr)
-    .where(and(eq(cr.organizationId, ctx.organizationId), gte(cr.createdAt, sql`now() - interval '24 hours'`)));
+    .from(ob)
+    .where(
+      and(
+        eq(ob.organizationId, ctx.organizationId),
+        isNull(ob.via),
+        gte(ob.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    );
   if (sentToday + list.length > MAX_MARKETING_PER_DAY)
     throw new CampaignError(
-      `Limite d'envoi de Gmail : ${MAX_MARKETING_PER_DAY - sentToday} destinataire(s) possible(s) d'ici demain, ${list.length} prévus.`,
+      `Limite d'envoi de Gmail : ${Math.max(0, MAX_MARKETING_PER_DAY - sentToday)} destinataire(s) possible(s) d'ici demain (${sentToday} e-mail(s) déjà partis en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
     );
   const [est] = await dbx
     .select({ name: schema.establishments.name })
@@ -528,6 +537,8 @@ export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB
         consentEmail: false,
         consentEmailTracking: false,
         consentTrackingAt: now,
+        consentEmailAt: now,
+        consentEmailSource: "desabonnement",
         consentAt: now,
         consentSource: "desabonnement",
         updatedAt: now,
@@ -594,6 +605,12 @@ export async function stopTracking(token: string, now: Date = new Date(), dbx: D
 const stillMeasured = (cr: typeof schema.campaignRecipients) =>
   sql`exists (select 1 from ${schema.customers} cu where cu.id = ${cr.customerId} and cu.consent_email_tracking)`;
 
+/**
+ * Plafond des compteurs d'un destinataire (audit sécurité N-12) : un lien appelé en boucle ne gonfle plus les chiffres
+ * (l'adresse est toujours renvoyée, seule l'écriture s'arrête).
+ */
+const MAX_COUNT = 50;
+
 /** Pixel d'ouverture : première ouverture datée, nombre d'ouvertures. Rien n'est noté sans accord en cours. */
 export async function recordOpen(trackToken: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<void> {
   if (!trackToken || trackToken.length > 100) return;
@@ -601,7 +618,7 @@ export async function recordOpen(trackToken: string, now: Date = new Date(), dbx
   await dbx
     .update(cr)
     .set({ openedAt: sql`coalesce(${cr.openedAt}, ${now})`, opens: sql`${cr.opens} + 1` })
-    .where(and(eq(cr.trackTokenHash, hashToken(trackToken)), stillMeasured(cr)));
+    .where(and(eq(cr.trackTokenHash, hashToken(trackToken)), stillMeasured(cr), lt(cr.opens, MAX_COUNT)));
 }
 
 /**
@@ -632,7 +649,7 @@ export async function recordClick(
       clicks: sql`${cr.clicks} + 1`,
       openedAt: sql`coalesce(${cr.openedAt}, ${now})`,
     })
-    .where(and(eq(cr.id, row.id), stillMeasured(cr)));
+    .where(and(eq(cr.id, row.id), stillMeasured(cr), lt(cr.clicks, MAX_COUNT)));
   return url;
 }
 

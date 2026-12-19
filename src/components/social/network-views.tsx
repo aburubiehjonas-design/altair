@@ -62,7 +62,6 @@ import {
   disconnectMetaAction,
   saveFacebookPageAction,
   savePhotoAutoAction,
-  saveSettingsAction,
   schedulePhotoAction,
 } from "@/app/(app)/reseaux-sociaux/actions";
 import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
@@ -449,14 +448,19 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
                 <Label htmlFor="caption" required>
                   Légende
                 </Label>
-                <textarea
-                  id="caption"
-                  name="caption"
-                  required
-                  maxLength={2200}
-                  defaultValue={settings.hashtags ? `\n\n${settings.hashtags}` : ""}
-                  className={area}
-                />
+                <textarea id="caption" name="caption" required maxLength={2200} className={area} />
+                <div className="mt-3">
+                  <Label htmlFor="hashtags">Hashtags</Label>
+                  <Input
+                    id="hashtags"
+                    name="hashtags"
+                    defaultValue={settings.hashtags ?? ""}
+                    placeholder="#bistrot #paris11"
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    Ajoutés à la fin de la légende, gardés pour la prochaine fois.
+                  </p>
+                </div>
               </div>
             )}
           </Card>
@@ -842,12 +846,10 @@ export async function NetworkConnection({
   embedded?: boolean;
 }) {
   const { est, filter } = await oneEstablishment(s, sp, path);
-  const manage = hasPermission(s.ctx, "marketing.manage");
   const connect = hasPermission(s.ctx, "connect.manage");
-  const [st, meta] = await Promise.all([getSocialSettings(s.ctx, est.id), getMetaStatus(s.ctx, est.id)]);
+  const meta = await getMetaStatus(s.ctx, est.id);
   const msg = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
   const linkHref = `/connect/oauth/meta?etablissement=${est.id}&retour=${encodeURIComponent(path)}`;
-  const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm";
   return (
     <>
       {embedded ? (
@@ -865,7 +867,7 @@ export async function NetworkConnection({
           <Alert tone="danger" title={msg("meta_erreur")!} />
         </div>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4">
         <Card data-meta-connection>
           <CardTitle>Facebook et Instagram</CardTitle>
           {meta.state === "connected" && (
@@ -952,126 +954,6 @@ export async function NetworkConnection({
               className="space-y-0"
             />
           )}
-        </Card>
-        <Card>
-          <CardTitle>Automatique</CardTitle>
-          <ActionForm
-            action={saveSettingsAction}
-            hidden={{ establishmentId: est.id }}
-            submit="Enregistrer"
-            className="space-y-2"
-          >
-            <fieldset disabled={!manage} className="space-y-2">
-              <label className={row}>
-                <input type="checkbox" name="autoMenu" defaultChecked={st.autoMenu} className={box} />
-                <span className="flex-1">Menu du jour, à</span>
-                <Input
-                  aria-label="Heure du menu du jour"
-                  type="time"
-                  name="menuTime"
-                  defaultValue={st.menuTime}
-                  className="w-32"
-                />
-              </label>
-              <label className={row}>
-                <input type="checkbox" name="autoEvents" defaultChecked={st.autoEvents} className={box} />
-                <span className="flex-1">Événements et fermetures, à</span>
-                <Input
-                  aria-label="Heure des événements"
-                  type="time"
-                  name="eventTime"
-                  defaultValue={st.eventTime}
-                  className="w-32"
-                />
-                <Input
-                  aria-label="Jours avant la fermeture"
-                  type="number"
-                  min={0}
-                  max={14}
-                  name="closureDaysBefore"
-                  defaultValue={st.closureDaysBefore}
-                  className="w-20"
-                />
-                <span>j avant</span>
-              </label>
-              <label className={row}>
-                <input type="checkbox" name="autoReviews" defaultChecked={st.autoReviews} className={box} />
-                <span className="flex-1">Beaux avis</span>
-                <Select
-                  aria-label="Note minimale"
-                  name="reviewMinRating"
-                  defaultValue={String(st.reviewMinRating)}
-                  className="w-24"
-                >
-                  <option value="5">5 ★</option>
-                  <option value="4">4 ★</option>
-                </Select>
-                <Input
-                  aria-label="Heure des avis"
-                  type="time"
-                  name="reviewTime"
-                  defaultValue={st.reviewTime}
-                  className="w-32"
-                />
-              </label>
-              <div className="flex flex-wrap gap-4">
-                {SOCIAL_NETWORKS.map((n) => (
-                  <label key={n.code} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="networks"
-                      value={n.code}
-                      defaultChecked={st.networks.includes(n.code)}
-                      className={box}
-                    />
-                    {n.label}
-                  </label>
-                ))}
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="requireApproval" defaultChecked={st.requireApproval} className={box} />
-                Valider avant de publier
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="autoBestTimes" defaultChecked={st.autoBestTimes} className={box} />
-                Meilleur horaire du jour
-              </label>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span>Au plus</span>
-                <Input
-                  aria-label="Publications par jour au plus"
-                  type="number"
-                  min={1}
-                  max={5}
-                  name="maxPostsPerDay"
-                  defaultValue={st.maxPostsPerDay}
-                  className="w-20"
-                />
-                <span>par jour, même sujet tous les</span>
-                <Input
-                  aria-label="Jours entre deux publications du même sujet"
-                  type="number"
-                  min={0}
-                  max={90}
-                  name="repeatDays"
-                  defaultValue={st.repeatDays}
-                  className="w-20"
-                />
-                <span>j</span>
-              </div>
-              <div>
-                <Label htmlFor="hashtags">Hashtags</Label>
-                <Input id="hashtags" name="hashtags" defaultValue={st.hashtags ?? ""} placeholder="#bistrot #paris11" />
-              </div>
-            </fieldset>
-          </ActionForm>
-          <p className="mt-2 text-xs text-muted">
-            Photos seules :{" "}
-            <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
-              Mes photos
-            </Link>
-            .
-          </p>
         </Card>
       </div>
     </>

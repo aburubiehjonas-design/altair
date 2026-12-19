@@ -6,7 +6,7 @@
  *   (chaîne décimale, part de la pièce), `category_group` {`id`}, `analytical_code`, `ledger_account` ;
  * - les transactions de GET /transactions embarquent `categories` (mêmes champs sans `ledger_account`) ; les factures
  *   fournisseurs ne donnent qu'une URL (`categories.url`), d'où une lecture par facture.
- * Aucun appel réel n'a encore été fait (jeton du Soleil d'Or à venir) : lecture tolérante, pièce brute conservée.
+ * Aucun appel réel n'a encore été fait (jeton du restaurant pilote à venir) : lecture tolérante, pièce brute conservée.
  */
 import { D, Money, allocate, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/finance";
 

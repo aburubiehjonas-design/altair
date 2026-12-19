@@ -104,6 +104,8 @@ describe("préparation de la paie", () => {
       absences: { conge_paye: 2 },
     });
     expect(e.split).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
+    // RHP-01 : contrat 35 h → aucune heure majorée « du contrat », tout est au-delà.
+    expect(e.contractOt).toMatchObject({ ot10: 0, ot20: 0, ot50: 0 });
     const m = p.rows.find((r) => r.employee.id === max)!;
     // 7 h 30 pointées + 3 × 7 h prévues = 28 h 30 ; contrat 24 h → 4 h 30 complémentaires.
     expect(m).toMatchObject({
