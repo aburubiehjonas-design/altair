@@ -1,186 +1,253 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardCheck, Smartphone, Tablet, Timer } from "lucide-react";
+import QRCode from "qrcode";
+import { ArrowUpRight, KeyRound, QrCode, Tablet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { STORE_APPS, type StoreAppDef } from "@/lib/pwa/store-apps";
+import { STORES } from "@/lib/site/stores";
+import { storeAppIcon } from "@/components/site/stores";
 import { InstallSteps } from "@/components/shell/install-hint";
+import { Img } from "@/components/ui/img";
 import { Card, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "Installer ALTAIR : téléphones et tablettes" };
+export const metadata: Metadata = { title: "Les applications ALTAIR" };
 
-function Step({ n, children }: { n: number; children: React.ReactNode }) {
+/**
+ * Aide › Applications (refaite en v0.634.9 à la demande de Jonas du 19/12/2026 : « vu que j'ai les applications sur
+ * Play Store et App Store, mieux présenter et plus simple »).
+ * Une carte par application des boutiques (`store-apps.json`) : à quoi elle sert, comment on s'y connecte, ses deux
+ * boutons (adresses de `src/lib/site/stores.ts`, fiches vérifiées le 19/12/2026) et, sur ordinateur, un QR code
+ * à scanner avec le téléphone (`/appli/<code>` ouvre la bonne boutique). L'installation par le navigateur reste en dessous.
+ */
+
+/** Pour qui, et comment se connecter (appairage par code : POINTEUSE, COMMANDE, HACCP ; compte seul : PLANNING, MARKETING). */
+const USAGE: Record<string, { pour: string; connexion: "compte" | "appareil" }> = {
+  planning: { pour: "Le téléphone de chaque salarié et du responsable", connexion: "compte" },
+  pointeuse: { pour: "La tablette à l'entrée du personnel", connexion: "appareil" },
+  haccp: { pour: "La tablette de la cuisine", connexion: "appareil" },
+  commande: { pour: "Le téléphone ou la tablette de qui commande", connexion: "appareil" },
+  marketing: { pour: "Le téléphone du gérant", connexion: "compte" },
+};
+
+const ORDER = ["planning", "pointeuse", "haccp", "commande", "marketing"];
+
+function siteUrl(): string | null {
   return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
-      >
-        {n}
-      </span>
-      <div className="min-w-0 flex-1 text-sm">{children}</div>
-    </li>
+    process.env.APP_URL?.replace(/\/$/, "") ||
+    (process.env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(process.env.ALTAIR_DOMAIN)
+      ? `https://${process.env.ALTAIR_DOMAIN}`
+      : null)
   );
 }
 
-/** Guide pas à pas (v0.154) : l'application salarié sur chaque téléphone, la borne de pointage et la tablette HACCP. */
-export default async function InstallGuidePage() {
+function StoreButtons({ app }: { app: StoreAppDef }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {STORES.map((s) =>
+        s.appUrl ? (
+          <a
+            key={s.id}
+            href={s.appUrl(app.bundleId)}
+            target="_blank"
+            rel="noopener"
+            data-store-app={`${s.id}:${app.code}`}
+            className="inline-flex h-11 items-center gap-2 rounded-btn bg-fg px-3.5 text-white shadow-xs hover:brightness-125"
+          >
+            <span className="text-left leading-none">
+              <span className="block text-xs font-medium opacity-75">{s.devices}</span>
+              <span className="mt-0.5 block text-sm font-semibold">{s.name}</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden />
+          </a>
+        ) : (
+          <span key={s.id} className="inline-flex h-11 items-center px-1 text-sm text-muted">
+            {s.name} · bientôt
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+export default async function AppsPage() {
   const s = await requirePage();
-  const manager = hasPermission(s.ctx, "clock.manage") || hasPermission(s.ctx, "haccp.manage");
   const team = hasPermission(s.ctx, "team.manage");
+  const devicePages = [
+    { perm: "clock.manage", href: "/pointeuse/appareils", label: "Pointeuse" },
+    { perm: "haccp.manage", href: "/haccp/appareils", label: "HACCP" },
+    { perm: "purchases.manage", href: "/achats/appareils", label: "Achats" },
+  ] as const;
+  const myDevicePages = devicePages.filter((d) => hasPermission(s.ctx, d.perm));
+  const base = siteUrl();
+  const apps = ORDER.map((c) => STORE_APPS.find((a) => a.code === c)).filter((a): a is StoreAppDef => !!a);
+  const qrs = new Map<string, string>();
+  if (base)
+    for (const a of apps) qrs.set(a.code, await QRCode.toString(`${base}/appli/${a.code}`, { type: "svg", margin: 1 }));
+
   return (
     <>
       <PageHeader
         eyebrow="Aide"
-        title="Installer ALTAIR sur les téléphones et les tablettes"
-        description="ALTAIR s'installe depuis le navigateur, sans passer par l'App Store ni le Play Store : une icône sur l'écran d'accueil, plein écran, notifications. Rien à payer en plus."
+        title="Les applications ALTAIR"
+        description={`${apps.length} applications gratuites, une par métier, sur l'App Store et Google Play. Téléchargez, connectez-vous, c'est prêt.`}
       />
-      <div className="grid max-w-5xl gap-4">
-        <Card data-guide="telephone">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
-            <Smartphone className="h-5 w-5 text-accent" aria-hidden />
-            1. L&apos;application « Mon planning » sur le téléphone de chaque salarié
-          </h2>
-          <p className="mb-4 text-sm text-muted">
-            Le salarié voit son planning de la semaine et ses documents (contrat, fiches de paie), et il peut envoyer un
-            document (arrêt maladie…). Rien d&apos;autre : ni collègues, ni messages.
-          </p>
-          <ol className="space-y-3">
-            <Step n={1}>
-              {team ? (
-                <>
-                  Le responsable ouvre l&apos;accès :{" "}
-                  <Link href="/equipe" className="text-accent underline underline-offset-2">
-                    Équipe
-                  </Link>
-                  , fiche du salarié, onglet « Accès à ALTAIR », case « Mon planning », et il choisit le mot de passe du
-                  salarié (12 caractères au moins).{" "}
-                </>
-              ) : (
-                <>Votre responsable ouvre votre accès depuis votre fiche salarié et vous donne votre mot de passe. </>
-              )}
-              Le salarié se connecte avec son e-mail et ce mot de passe.
-            </Step>
-            <Step n={2}>
-              Sur son téléphone, il ouvre <span className="font-mono">altair.paris/mon-planning</span> et se connecte.
-            </Step>
-            <Step n={3}>
-              <span className="font-medium">
-                Ajouter l&apos;icône « Mon planning » sur l&apos;écran d&apos;accueil :
-              </span>
-              <div className="mt-2">
-                <InstallSteps />
-              </div>
-            </Step>
-            <Step n={4}>
-              Mot de passe oublié : le responsable en choisit un nouveau sur la fiche du salarié (« Changer le mot de
-              passe »).
-            </Step>
-          </ol>
-        </Card>
+      <div className="grid max-w-6xl gap-6">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Applications à télécharger">
+          {apps.map((a) => {
+            const u = USAGE[a.code];
+            const qr = qrs.get(a.code);
+            return (
+              <li key={a.code} data-store-card={a.code}>
+                <Card className="flex h-full flex-col gap-4">
+                  <div className="flex items-start gap-3">
+                    <Img
+                      src={storeAppIcon(a.code)}
+                      alt=""
+                      width={56}
+                      height={56}
+                      className="h-14 w-14 shrink-0 rounded-2xl shadow-pop"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-body font-semibold leading-snug text-fg">ALTAIR {a.shortName}</h2>
+                      {u && <p className="mt-0.5 text-meta text-muted">{u.pour}</p>}
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted">{a.summary}</p>
+                  {u && (
+                    <p className="inline-flex items-center gap-1.5 text-meta text-fg">
+                      {u.connexion === "appareil" ? (
+                        <>
+                          <QrCode className="h-4 w-4 text-accent" aria-hidden /> Compte ou code de l&apos;appareil
+                        </>
+                      ) : (
+                        <>
+                          <KeyRound className="h-4 w-4 text-accent" aria-hidden /> Connexion avec un compte
+                        </>
+                      )}
+                    </p>
+                  )}
+                  <div className="mt-auto flex items-end justify-between gap-3">
+                    <StoreButtons app={a} />
+                    {qr && (
+                      <figure className="hidden shrink-0 text-center lg:block" data-store-qr={a.code}>
+                        <div
+                          className="h-20 w-20 rounded-lg border border-border bg-white p-1 [&_svg]:h-full [&_svg]:w-full"
+                          dangerouslySetInnerHTML={{ __html: qr }}
+                        />
+                        <figcaption className="mt-1 text-xs leading-tight text-muted">
+                          Scanner avec
+                          <br />
+                          le téléphone
+                        </figcaption>
+                      </figure>
+                    )}
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
 
-        <Card data-guide="borne">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
-            <Timer className="h-5 w-5 text-accent" aria-hidden />
-            2. La borne de pointage (tablette à l&apos;entrée du personnel)
-          </h2>
-          <p className="mb-4 text-sm text-muted">
-            Chaque salarié touche la carte de son shift du jour, « Commencer mon shift » ou « Terminer mon shift », puis
-            il signe au doigt, avec une photo de temps en temps selon votre réglage : pas de code à retenir. Sans
-            réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code
-            de la borne avec son téléphone.
-          </p>
-          <ol className="space-y-3">
-            <Step n={1}>
-              {manager ? (
-                <>
-                  Ajouter les salariés dans{" "}
-                  <Link href="/equipe" className="text-accent underline underline-offset-2">
-                    Équipe
-                  </Link>{" "}
-                  :{" "}
-                </>
-              ) : null}
-              chacun a sa carte sur la borne, sans code à retenir.
-            </Step>
-            <Step n={2}>
-              {manager ? (
-                <>
-                  <Link href="/pointeuse/appareils" className="text-accent underline underline-offset-2">
-                    Pointeuse › Tablettes et téléphones
-                  </Link>
-                  , « Ajouter un appareil ».{" "}
-                </>
-              ) : (
-                <>Le responsable ajoute la tablette dans Pointeuse › Tablettes et téléphones. </>
-              )}
-              Un code de 8 caractères et un QR code s&apos;affichent (valables 15 minutes).
-            </Step>
-            <Step n={3}>
-              Sur la tablette, ouvrir <span className="font-mono">altair.paris/tablette</span> (ou scanner le QR code
-              avec l&apos;appareil photo) et taper le code. Aucun compte n&apos;est ouvert sur la tablette.
-            </Step>
-            <Step n={4}>
-              Ajouter l&apos;icône sur l&apos;écran d&apos;accueil de la tablette (iPad : Safari, Partager, « Sur
-              l&apos;écran d&apos;accueil » ; Android : Chrome, menu ⋮, « Installer l&apos;application ») : elle
-              s&apos;ouvre en plein écran.
-            </Step>
-            <Step n={5}>
-              <span className="font-medium">Verrouiller la tablette sur ALTAIR :</span> iPad : Réglages, Accessibilité,
-              « Accès guidé », puis triple clic sur le bouton latéral dans ALTAIR. Android : Réglages, Sécurité, «
-              Épinglage d&apos;application », puis épingler ALTAIR. Désactiver la mise en veille automatique et laisser
-              la tablette sur secteur.
-            </Step>
-            <Step n={6}>
-              La borne fait signer à chaque pointage. La photo se règle dans Pointeuse › Réglages : jamais, au hasard
-              (conseillé par la CNIL) ou à chaque fois. La photo (aucune reconnaissance faciale) et la signature sont
-              visibles du responsable seulement et effacées après 31 jours. Informez l&apos;équipe avant (note de
-              service).
-            </Step>
-          </ol>
-        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card data-guide="compte">
+            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+              <KeyRound className="h-5 w-5 text-accent" aria-hidden />
+              Se connecter avec un compte
+            </h2>
+            <ol className="list-decimal space-y-2 pl-5 text-sm">
+              <li>
+                {team ? (
+                  <>
+                    Ouvrez l&apos;accès du salarié :{" "}
+                    <Link href="/equipe" className="text-accent underline underline-offset-2">
+                      Équipe
+                    </Link>
+                    , sa fiche, « Accès à ALTAIR ». Choisissez son mot de passe.
+                  </>
+                ) : (
+                  <>Votre responsable ouvre votre accès et vous donne votre mot de passe.</>
+                )}
+              </li>
+              <li>Dans l&apos;appli, l&apos;e-mail et le mot de passe. C&apos;est tout.</li>
+              <li className="text-muted">
+                Mot de passe oublié : le responsable en choisit un nouveau sur la fiche (« Changer le mot de passe »).
+              </li>
+            </ol>
+          </Card>
 
-        <Card data-guide="haccp">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
-            <ClipboardCheck className="h-5 w-5 text-accent" aria-hidden />
-            3. La tablette HACCP (en cuisine)
-          </h2>
-          <p className="mb-4 text-sm text-muted">
-            La tablette n&apos;ouvre que l&apos;HACCP de l&apos;établissement, directement, sans code ni salarié :
-            relevés de température, réceptions, nettoyage, listes de contrôle, huiles, traçabilité. Chaque relevé porte
-            le nom de la tablette.
-          </p>
-          <ol className="space-y-3">
-            <Step n={1}>
-              {manager ? (
-                <>
-                  <Link href="/haccp/appareils" className="text-accent underline underline-offset-2">
-                    HACCP › Tablettes et téléphones
-                  </Link>
-                  , « Ajouter un appareil ».{" "}
-                </>
-              ) : (
-                <>Le responsable ajoute la tablette dans HACCP › Tablettes et téléphones. </>
-              )}
-              Puis, sur la tablette, comme la borne : <span className="font-mono">altair.paris/tablette</span> (ou le QR
-              code), le code, l&apos;icône, l&apos;accès guidé.
-            </Step>
-            <Step n={2}>
-              La tablette s&apos;ouvre ensuite toute seule sur l&apos;HACCP. Pour une tablette Achats (commandes,
-              réceptions, inventaire), même chose depuis Achats › Tablettes et téléphones.
-            </Step>
-          </ol>
-        </Card>
+          <Card data-guide="appareil">
+            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+              <QrCode className="h-5 w-5 text-accent" aria-hidden />
+              Lier une tablette du restaurant
+            </h2>
+            <p className="mb-3 text-meta text-muted">Pointeuse, HACCP et Commande : sans compte ni salarié.</p>
+            <ol className="list-decimal space-y-2 pl-5 text-sm">
+              <li>
+                {myDevicePages.length > 0 ? (
+                  <>
+                    {myDevicePages.map((d, i) => (
+                      <span key={d.href}>
+                        {i > 0 ? " ou " : ""}
+                        <Link href={d.href} className="text-accent underline underline-offset-2">
+                          {d.label}
+                        </Link>
+                      </span>
+                    ))}{" "}
+                    › Tablettes et téléphones › « Ajouter un appareil ».
+                  </>
+                ) : (
+                  <>Le responsable ajoute l&apos;appareil dans le module › Tablettes et téléphones.</>
+                )}{" "}
+                Un code et un QR code s&apos;affichent (15 minutes).
+              </li>
+              <li>Dans l&apos;appli, « Appairer avec un QR code ou un code ».</li>
+              <li>L&apos;appli s&apos;ouvre ensuite toute seule sur le restaurant.</li>
+            </ol>
+          </Card>
+        </div>
 
-        <Card>
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
+        <Card data-guide="tablette">
+          <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
             <Tablet className="h-5 w-5 text-accent" aria-hidden />
-            Tablette perdue, volée ou remplacée
+            Bons réflexes pour une tablette
           </h2>
-          <p className="text-sm text-muted">
-            Dans Tablettes : « Retirer » coupe l&apos;accès tout de suite ; « Réappairer » donne un nouveau code pour la
-            tablette de remplacement (l&apos;ancienne est déconnectée).
-          </p>
+          <ul className="grid gap-2 text-sm sm:grid-cols-2">
+            <li>
+              <span className="font-medium">La garder sur ALTAIR :</span> iPad, Réglages › Accessibilité › « Accès guidé
+              ». Android, Réglages › Sécurité › « Épinglage d&apos;application ».
+            </li>
+            <li>
+              <span className="font-medium">Toujours allumée :</span> sur secteur, mise en veille automatique coupée.
+            </li>
+            <li>
+              <span className="font-medium">Perdue ou remplacée :</span> dans Tablettes et téléphones, « Retirer » coupe
+              l&apos;accès, « Réappairer » donne un nouveau code.
+            </li>
+            <li>
+              <span className="font-medium">Photos de la pointeuse :</span> réglées dans Pointeuse › Réglages, vues du
+              responsable seulement, effacées après 31 jours.
+            </li>
+          </ul>
         </Card>
+
+        <details
+          className="group rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-6"
+          data-guide="navigateur"
+        >
+          <summary className="cursor-pointer text-sm font-semibold text-fg">
+            Sans les boutiques : depuis le navigateur
+          </summary>
+          <div className="mt-3 space-y-3 text-sm text-muted">
+            <p>
+              ALTAIR marche aussi dans le navigateur du téléphone : <span className="font-mono">altair.paris</span> (ou{" "}
+              <span className="font-mono">altair.paris/mon-planning</span> pour un salarié,{" "}
+              <span className="font-mono">altair.paris/tablette</span> pour une tablette). Pour l&apos;icône sur
+              l&apos;écran d&apos;accueil :
+            </p>
+            <InstallSteps />
+          </div>
+        </details>
       </div>
     </>
   );
