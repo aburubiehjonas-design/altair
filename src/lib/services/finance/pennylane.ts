@@ -12,7 +12,9 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { Money, type Figure } from "@/lib/finance";
 import {
   DATE_FILTERED_KINDS,
+  PAID_PAYMENT_STATUSES,
   PENNYLANE_KINDS,
+  awaitsProcessing,
   PennylaneError,
   sinceFilter,
   mapLines,
@@ -626,6 +628,32 @@ export async function runPennylaneSync(
   }
 }
 
+/**
+ * Factures déjà gardées dont la pièce Pennylane dit « réglée » (PAID_PAYMENT_STATUSES) mais encore rangées à payer :
+ * passées « payée », sans toucher au reste de la pièce. Renvoie le nombre de factures corrigées.
+ */
+export async function settleStoredPaid(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  const R = schema.pennylaneRecords;
+  const fixed = await dbx
+    .update(R)
+    .set({ paymentStatus: "paid" })
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        inArray(R.kind, ["supplier_invoice", "customer_invoice"]),
+        inArray(R.paymentStatus, ["unpaid", "partial"]),
+        inArray(sql<string>`${R.raw}->>'payment_status'`, [...PAID_PAYMENT_STATUSES]),
+      ),
+    )
+    .returning({ id: R.id });
+  return fixed.length;
+}
+
 /** Lectures en cours (un seul processus serveur : un verrou en mémoire suffit). */
 const RUNNING_SYNCS = new Set<string>();
 
@@ -703,6 +731,9 @@ async function runPennylaneSyncLocked(
       }
     }
   }
+  // Pièces anciennes que la lecture partielle (F-18, 400 derniers jours) ne relit plus : leur état « payée » est recalculé
+  // depuis la pièce gardée, pour que « payée hors Pennylane » et « paiement trouvé » ne restent jamais à payer (19/12/2026).
+  if (!fatal) await settleStoredPaid(c.organizationId, establishmentId, dbx);
   let categorySync: LineSync | null = null;
   let fileSync: LineSync | null = null;
   let supplierNames = cfg0.supplierNames ?? {};
@@ -1051,7 +1082,14 @@ export async function pennylaneOverview(
     return {
       key,
       label,
-      value: has ? total(rows, (r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial") : null,
+      value: has
+        ? total(
+            rows,
+            (r) =>
+              (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") &&
+              !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw)),
+          )
+        : null,
       unit: "EUR",
       status: has ? "real_unvalidated" : "missing",
       reliability: has ? "medium" : "none",

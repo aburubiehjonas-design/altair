@@ -14,6 +14,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
+import { awaitsProcessing } from "@/lib/pennylane/client";
 import { occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
 import {
   classifyTransaction,
@@ -116,7 +117,10 @@ export async function saveCashSettings(
 /* ───────── Données ───────── */
 
 type Rec = typeof schema.pennylaneRecords.$inferSelect;
-const isDue = (r: Rec) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial";
+/** À payer ou à encaisser ; une facture fournisseur « à traiter » dans Pennylane n'entre pas dans la prévision (19/12/2026). */
+const isDue = (r: Rec) =>
+  (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") &&
+  !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw));
 const left = (r: Rec) => r.remaining ?? r.amount ?? "0";
 const isCard = (m: string) => /(cb|carte|card|visa|master|amex|tpe|contact)/i.test(m);
 const isCash = (m: string) => /(esp|cash|liquide)/i.test(m);
