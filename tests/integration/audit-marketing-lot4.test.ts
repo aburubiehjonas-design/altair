@@ -38,7 +38,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>, est: string, code: string, serial
 const saved: Record<string, string | undefined> = {};
 
 function testP12() {
-  const keys = forge.pki.rsa.generateKeyPair(1024);
+  const keys = forge.pki.rsa.generateKeyPair(2048);
   const cert = forge.pki.createCertificate();
   cert.publicKey = keys.publicKey;
   cert.serialNumber = "01";
