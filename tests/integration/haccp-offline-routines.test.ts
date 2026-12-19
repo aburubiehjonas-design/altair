@@ -51,8 +51,13 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
   });
   it("HACCP-08 : envoi en ligne avec identifiant d'appareil, renvoi sans doublon", async () => {
     const clientRef = "8e1c7a52-3b5f-4c1d-9a7e-2f4b6c8d0e13";
-    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], clientRef }, db, {}, now)).toBe(1);
-    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], clientRef }, db, {}, now)).toBe(0);
+    // HX-16 (v0.614) : la hotte est déjà validée aujourd'hui (test précédent) ; un poste encore à faire.
+    const zone = (
+      await db.select().from(schema.cleaningZones).where(eq(schema.cleaningZones.establishmentId, est))
+    )[0]!;
+    const sol = (await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Sol", frequency: "jour" })).id;
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [sol], clientRef }, db, {}, now)).toBe(1);
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [sol], clientRef }, db, {}, now)).toBe(0);
   });
   it("heure future ou de plus de 72 h refusée, autre restaurant refusé", async () => {
     await expect(

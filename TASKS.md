@@ -4,6 +4,7 @@
 
 - [x] Audit HACCP du 19/12, lot 2 (v0.612) : HX-02, HX-05, HX-08, HX-15, HX-22, HX-23, HX-24 (partiels : K-638).
 - [x] Audit HACCP du 19/12, lot 3 (v0.613) : HX-06, HX-07, HX-09, HX-13, HX-14 (restes : K-639).
+- [x] Audit HACCP du 19/12, lot 4 (v0.614) : HX-16, HX-17, HX-18, HX-20, HX-21, HX-27, HX-28 + UX A3 (restes HX-12, HX-19, HX-25, HX-26 : K-642).
 - [x] Audit HACCP du 19/12, lot 1 (v0.611) : HX-01, HX-03, HX-04, HX-11. Lots 2 à 5 (v0.612 à 0.615) à suivre ; HX-10 attend Jonas (K-637).
 - [x] Codage des lots plus rapide (v0.611.3) : pnpm prep, test:touche, renumeroter, section CLAUDE.md.
 - [x] Mise en ligne encore plus rapide (v0.610.4) : cache Docker mode=min, accessibilité en 4e morceau e2e.

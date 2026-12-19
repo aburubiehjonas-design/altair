@@ -3197,9 +3197,12 @@ export const oilChecks = pgTable("oil_checks", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** HX-18 (v0.614) : identifiant créé sur l'appareil pour un contrôle saisi sans réseau (un renvoi ne compte jamais deux fois). */
+  clientRef: uuid("client_ref"),
   createdAt: createdAt(),
 }, (t) => [
   index("oil_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  uniqueIndex("oil_checks_client_ref_uq").on(t.organizationId, t.clientRef).where(sql`${t.clientRef} IS NOT NULL`),
   check("oil_checks_kind_ck", sql`${t.kind} IN ('controle', 'filtrage', 'changement')`),
   check("oil_checks_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
 ]);

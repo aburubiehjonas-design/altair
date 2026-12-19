@@ -282,12 +282,20 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const allergensChanged =
     !sameSet(data.allergens, before.allergens) || !sameSet(data.allergenTraces, before.allergenTraces);
-  const keepVerification = !!before.allergensVerifiedAt && !allergensChanged && allergensVerified !== false;
-  const verification = keepVerification
-    ? { allergensVerifiedAt: before.allergensVerifiedAt, allergensVerifiedBy: before.allergensVerifiedBy }
-    : allergensVerified
-      ? { allergensVerifiedAt: new Date(), allergensVerifiedBy: ctx.userId }
-      : { allergensVerifiedAt: null, allergensVerifiedBy: null };
+  // HX-17 (audit HACCP v0.610) : un nouveau fournisseur principal = un autre produit, peut-être une autre recette.
+  // La vérification repart à zéro, même si la case reste cochée dans le formulaire (elle était pré-cochée) :
+  // il faut revérifier l'étiquette du nouveau fournisseur et cocher à nouveau.
+  const supplierChanged =
+    !!data.defaultSupplierId && !!before.allergensVerifiedAt && data.defaultSupplierId !== before.defaultSupplierId;
+  const keepVerification =
+    !!before.allergensVerifiedAt && !allergensChanged && !supplierChanged && allergensVerified !== false;
+  const verification = supplierChanged
+    ? { allergensVerifiedAt: null, allergensVerifiedBy: null }
+    : keepVerification
+      ? { allergensVerifiedAt: before.allergensVerifiedAt, allergensVerifiedBy: before.allergensVerifiedBy }
+      : allergensVerified
+        ? { allergensVerifiedAt: new Date(), allergensVerifiedBy: ctx.userId }
+        : { allergensVerifiedAt: null, allergensVerifiedBy: null };
   const priceChanged =
     (data.catalogPriceHt ?? null) !== null &&
     (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));
@@ -343,6 +351,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
         entityId: id,
         before,
         after: row,
+        ...(supplierChanged ? { reason: "Nouveau fournisseur principal : allergènes à revérifier" } : {}),
       });
       return row!;
     });

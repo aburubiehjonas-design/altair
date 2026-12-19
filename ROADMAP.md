@@ -1,5 +1,6 @@
 # Feuille de route
 
+**19/12/2026 (v0.614)** : HACCP, audit lot 4 sur 5 : accueil sans faux « Rien à faire », rouge seulement en retard, vue de groupe, huiles hors ligne, allergènes revérifiés au changement de fournisseur, page Sondes factuelle.
 **19/12/2026 (v0.613)** : HACCP, audit lot 3 sur 5 : diagrammes et CCP par famille de production, rappel de lot jusqu'aux préparations, page Alerte sanitaire (rappel fournisseur, TIAC), textes officiels à jour.
 **19/12/2026 (v0.612)** : HACCP, audit lot 2 sur 5 : antidatage limité à 12 h et visible, PMS validé seulement complet et versionné, dossier avec jours incomplets, lots DLC inviolables, archive PDF avant suppression d'établissement.
 **19/12/2026 (v0.611)** : HACCP, audit lot 1 sur 5 : écarts validés par un responsable, « vu » refusé, livraison et labo non conformes ouvrent un écart, relances 2 h / 24 h / 72 h.

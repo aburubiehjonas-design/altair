@@ -239,8 +239,10 @@ const HACCP_ACTION: Record<NowTask["kind"], string> = {
 };
 
 /**
- * Tâches HACCP du jour, regroupées par type : « en retard » = urgent (sécurité des aliments), « maintenant » = cette semaine.
- * Celles de plus tard dans la journée n'apparaissent pas encore. Une tâche seule garde son détail et son lien.
+ * Tâches HACCP du jour, regroupées par type : « en retard » = urgent (rouge, sécurité des aliments) ; tout le reste dû
+ * aujourd'hui = « cette semaine » (ambre), avec son heure limite. UX-A3 (audit v0.610) : les tâches dues plus tard dans la
+ * journée apparaissent aussi, sinon l'accueil disait « Rien à faire » avec 16 tâches HACCP à faire avant 15 h.
+ * Une tâche seule garde son détail et son lien.
  */
 export function fromHaccpNow(
   tasks: readonly NowTask[],
@@ -248,9 +250,10 @@ export function fromHaccpNow(
   opts: { establishment?: string | null; homeHref: string },
 ): TodoTask[] {
   const out: TodoTask[] = [];
-  for (const state of ["en_retard", "maintenant"] as const) {
+  for (const state of ["en_retard", "a_faire"] as const) {
     const kinds = new Map<NowTask["kind"], NowTask[]>();
-    for (const t of tasks) if (t.state === state) kinds.set(t.kind, [...(kinds.get(t.kind) ?? []), t]);
+    for (const t of tasks)
+      if ((t.state === "en_retard") === (state === "en_retard")) kinds.set(t.kind, [...(kinds.get(t.kind) ?? []), t]);
     for (const [kind, list] of kinds) {
       const one = list.length === 1 ? list[0]! : null;
       const label = HACCP_LABEL[kind];
@@ -273,7 +276,9 @@ export function fromHaccpNow(
         title: one
           ? `${label[0]}${late ? " en retard" : ""}`
           : `${list.length} ${label[1].toLowerCase()}${late ? " en retard" : ""}`,
-        detail: [what, due ? `prévu à ${due}` : null, opts.establishment].filter(Boolean).join(" · "),
+        detail: [what, due ? (late ? `prévu à ${due}` : `avant ${due}`) : null, opts.establishment]
+          .filter(Boolean)
+          .join(" · "),
         date: today,
         amount: null,
         minutes: HACCP_MINUTES[kind] * list.length,

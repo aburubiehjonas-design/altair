@@ -1,0 +1,2 @@
+ALTER TABLE "oil_checks" ADD COLUMN "client_ref" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "oil_checks_client_ref_uq" ON "oil_checks" USING btree ("organization_id","client_ref") WHERE "oil_checks"."client_ref" IS NOT NULL;
