@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.636.1] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
+
+### Changé (demande de Jonas du 19/12 : « Mon compte au propre et simple, des espaces ça sert à rien… minimaliste » et « Modules aussi bien présentés »)
+- **Mon compte** (`/profil`) : une colonne (max. 2xl) au lieu d'une grille de cartes à hauteurs inégales. En tête : pastille aux initiales, nom, e-mail, rôle et organisation. Groupes **Connexion** (e-mail et nom d'utilisateur, mot de passe, double authentification seulement là où elle existait, Mes notifications ; formulaires dépliés sur place), **Mon établissement** (Mes restaurants avec leurs noms, Équipe et accès, Modules ouverts, Connexions, Journal et données, chacun selon les droits ; absent du compte console ALTAIR) et **Sur mon téléphone** (installation, applications à télécharger).
+- **Réglages › Modules** (`/administration/modules`) : même présentation, un groupe par module avec sa couleur et une icône par réglage. Liens inchangés (dont Réponses aux avis).
+- Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
+- e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
+
 ## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
 
 ### Ajouté (audit Marketing du 19/12, MKX-06 mesure)

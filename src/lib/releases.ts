@@ -17,6 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.636.1",
+    date: "2026-12-19",
+    title: "Mon compte et Modules, plus simples",
+    highlights: [
+      {
+        text: "Mon compte tient sur une colonne : votre nom et votre rôle en haut, puis Connexion, Mon établissement et Sur mon téléphone. E-mail et mot de passe s'ouvrent sur place, plus de cartes à moitié vides.",
+        href: "/profil",
+      },
+      {
+        text: "Mon compte mène aussi à tout ce qu'a votre établissement : restaurants, équipe et accès, modules ouverts, connexions, journal.",
+      },
+      {
+        text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
+        href: "/administration/modules",
+      },
+    ],
+  },
+  {
     version: "0.636.0",
     date: "2026-12-19",
     title: "Marketing : savoir d'où viennent vos clients",
