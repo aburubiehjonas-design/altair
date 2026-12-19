@@ -2,8 +2,9 @@
  * Refroidissement rapide (v0.325) : courbe mesurée, sortie de la zone de danger, conformité.
  * Fonctions pures, sans base de données. Températures en Decimal (jamais de flottant).
  *
- * Règle de référence (arrêté du 21 décembre 2009, annexe IV, et GBPH restaurateur) : un plat cuisiné refroidi passe de
- * +63 °C à moins de +10 °C en moins de 2 heures. L'établissement peut être plus strict (T° cible plus basse, délai plus court),
+ * Règle de référence : un plat cuisiné refroidi passe de +63 °C à moins de +10 °C en moins de 2 heures. Obligation en
+ * restauration collective (arrêté du 21 décembre 2009, annexe IV) ; en restauration commerciale, repère du guide de bonnes
+ * pratiques d'hygiène, sauf autre délai validé par l'analyse des dangers (HX-14, audit v0.610). L'établissement peut être plus strict (T° cible plus basse, délai plus court),
  * jamais moins : les réglages sont bornés ici et en base.
  *
  * « Explicite, pas supposée » : la sortie de la zone de danger est l'heure de la PREMIÈRE MESURE réellement prise sous la
@@ -23,6 +24,9 @@ export const coolingMethodLabel = (c: string | null | undefined) =>
 
 /** Valeurs réglementaires maximales (les réglages d'un établissement ne peuvent pas les dépasser). */
 export const COOLING_LIMIT = { startTemp: "63", targetTemp: "10", maxMinutes: 120 } as const;
+/** Portée de la règle 63 → 10 °C en 2 h (HX-14) : obligation en collective, repère en commerciale. */
+export const COOLING_RULE_SCOPE =
+  "repère du guide de bonnes pratiques ; obligatoire en restauration collective (arrêté du 21/12/2009, annexe IV)";
 
 export type CurvePoint = {
   at: Date;

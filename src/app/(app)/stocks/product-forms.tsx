@@ -261,7 +261,8 @@ export function ProductForm({
             J&apos;ai vérifié les allergènes sur l&apos;étiquette ou la fiche technique du fournisseur.
             <span className="block text-xs text-muted">
               Sans cette vérification, un produit sans allergène coché est affiché « à vérifier » et la page publique
-              invite le client à demander au personnel.
+              invite le client à demander au personnel. Un changement de fournisseur principal remet le produit « à
+              vérifier ».
             </span>
           </span>
         </label>

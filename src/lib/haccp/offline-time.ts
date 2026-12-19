@@ -1,19 +1,58 @@
 import { z } from "zod";
 import { HaccpError } from "@/lib/haccp/errors";
 
-/** H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil, 72 h au plus). */
+/**
+ * H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil).
+ * HX-02 (v0.612) : l'heure déclarée ne recule plus de 72 h sans trace. 12 h au plus pour tous ; au-delà (72 h au plus),
+ * seul un responsable HACCP (haccp.manage) peut l'envoyer. L'heure de réception (serveur) est gardée à côté et affichée
+ * dès que l'écart dépasse 15 minutes (« saisi en retard »).
+ */
 export type OfflineMark = { at: string; clientRef: string };
-const OFFLINE_MAX_HOURS = 72;
+export const OFFLINE_MAX_HOURS = 12;
+export const OFFLINE_MAX_HOURS_MANAGER = 72;
+/** Écart heure déclarée / heure de réception au-delà duquel l'enregistrement est marqué « saisi en retard ». */
+export const LATE_ENTRY_MINUTES = 15;
+/** Écart au-delà duquel les responsables HACCP sont prévenus. */
+export const LATE_ALERT_MINUTES = 60;
+
 const offlineSchema = z.object({
   at: z.string().datetime({ offset: true, message: "Heure hors ligne invalide" }),
   clientRef: z.string().uuid("Enregistrement hors ligne invalide"),
 });
-export function offlineTime(o: OfflineMark, now: Date): Date {
-  const v = offlineSchema.parse(o);
-  const at = new Date(v.at);
+
+/** Contrôle d'une heure déclarée par l'appareil : pas dans le futur, 12 h au plus (72 h pour un responsable). */
+export function checkDeclaredTime(at: Date, now: Date, canManage = false): Date {
+  if (Number.isNaN(at.getTime())) throw new HaccpError("Heure hors ligne invalide.");
   if (at.getTime() > now.getTime() + 5 * 60_000)
     throw new HaccpError("Heure dans le futur : vérifiez l'heure de l'appareil.");
-  if (at.getTime() < now.getTime() - OFFLINE_MAX_HOURS * 3600_000)
-    throw new HaccpError(`Saisie hors ligne trop ancienne (plus de ${OFFLINE_MAX_HOURS} h) : refaites-la.`);
+  const max = canManage ? OFFLINE_MAX_HOURS_MANAGER : OFFLINE_MAX_HOURS;
+  if (at.getTime() < now.getTime() - max * 3600_000)
+    throw new HaccpError(
+      canManage
+        ? `Saisie hors ligne trop ancienne (plus de ${max} h) : refaites-la.`
+        : `Saisie hors ligne trop ancienne (plus de ${max} h) : refaites-la, ou demandez à un responsable HACCP.`,
+    );
   return at;
+}
+
+export function offlineTime(o: OfflineMark, now: Date, canManage = false): Date {
+  const v = offlineSchema.parse(o);
+  return checkDeclaredTime(new Date(v.at), now, canManage);
+}
+
+/** Minutes entre l'heure déclarée et l'heure de réception (0 si reçu à l'heure ou avant). */
+export function lateMinutes(declaredAt: Date | string, receivedAt: Date | string): number {
+  const d = new Date(receivedAt).getTime() - new Date(declaredAt).getTime();
+  return d > 0 ? Math.floor(d / 60_000) : 0;
+}
+
+const fmt = (d: Date | string) =>
+  new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const delay = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
+
+/** Mention « saisi en retard » (écran, PDF, CSV), ou null si l'écart est de 15 minutes au plus. */
+export function lateEntryText(declaredAt: Date | string, receivedAt: Date | string): string | null {
+  const m = lateMinutes(declaredAt, receivedAt);
+  if (m <= LATE_ENTRY_MINUTES) return null;
+  return `saisi en retard : reçu le ${fmt(receivedAt)} (${delay(m)} après l'heure indiquée)`;
 }

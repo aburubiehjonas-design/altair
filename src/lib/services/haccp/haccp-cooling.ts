@@ -10,7 +10,7 @@ import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
@@ -312,11 +312,11 @@ async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
 export const OFFLINE_NOTE = "saisi hors ligne";
 
 /**
- * HACCP-09 : heure d'une mesure faite sans réseau (heure de l'appareil, 72 h au plus, pas dans le futur), jamais avant
+ * HACCP-09 : heure d'une mesure faite sans réseau (heure de l'appareil, 12 h au plus, 72 h pour un responsable, pas dans le futur), jamais avant
  * le début du refroidissement.
  */
-function offlineCoolingTime(r: { startAt: Date }, o: OfflineMark, now: Date): Date {
-  const at = offlineTime(o, now);
+function offlineCoolingTime(r: { startAt: Date }, o: OfflineMark, now: Date, canManage = false): Date {
+  const at = offlineTime(o, now, canManage);
   if (at.getTime() < new Date(r.startAt).getTime())
     throw new HaccpError("Heure de mesure avant le début du refroidissement : vérifiez l'heure de l'appareil.");
   return at;
@@ -343,7 +343,7 @@ export async function addCoolingPoint(
   }
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
-  const at = input.offline ? offlineCoolingTime(r, input.offline, now) : now;
+  const at = input.offline ? offlineCoolingTime(r, input.offline, now, hasPermission(ctx, "haccp.manage")) : now;
   const typed = input.note?.trim().slice(0, 160) || null;
   const note = input.offline ? [typed, OFFLINE_NOTE].filter(Boolean).join(" · ") : typed;
   return dbx.transaction(async (tx) => {
@@ -426,7 +426,7 @@ export async function finishCooling(
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
   const pts = (await pointsOf(ctx.organizationId, [r.id], dbx)).get(r.id) ?? [];
-  const endAt = input.offline ? offlineCoolingTime(r, input.offline, now) : now;
+  const endAt = input.offline ? offlineCoolingTime(r, input.offline, now, hasPermission(ctx, "haccp.manage")) : now;
   const lastPoint = pts.filter((p) => !p.point.cancelledAt).at(-1);
   if (lastPoint && endAt.getTime() < new Date(lastPoint.point.measuredAt).getTime())
     throw new HaccpError("Heure de fin avant la dernière mesure : vérifiez l'heure de l'appareil.");

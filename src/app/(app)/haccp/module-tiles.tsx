@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { dailyStatus, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
 import { cn } from "@/components/ui/cn";
+import type { NowKind, NowTask } from "@/lib/haccp/now";
 
 /**
  * Tuiles HACCP en couleurs (v0.193) : un coup d'œil suffit pour savoir où on en est.
@@ -122,6 +123,30 @@ const STATUS: Record<TileStatus, { card: string; bar: string; pill: string; icon
   },
 };
 
+/** Module de la tuile pour chaque type de tâche de « À faire maintenant ». */
+const NOW_MODULE: Record<NowKind, DailyModule> = {
+  releve: "temperatures",
+  nettoyage: "nettoyage",
+  liste: "checklists",
+  reception: "receptions",
+};
+
+/** Modules qui ont au moins une tâche dont l'heure limite est passée (src/lib/haccp/now.ts). */
+export function lateModules(tasks: readonly Pick<NowTask, "kind" | "state">[]): Set<DailyModule> {
+  return new Set(tasks.filter((t) => t.state === "en_retard").map((t) => NOW_MODULE[t.kind]));
+}
+
+/**
+ * Couleur affichée d'une tuile (HX-21 + UX-A3, audit v0.610) : le rouge est réservé au retard. Tant que l'heure limite
+ * n'est pas passée, une tuile « à faire » est ambre, même si rien n'est encore fait. Sans information de retard
+ * (`late` absent), on garde l'ancien comportement.
+ */
+export function tileTone(status: TileStatus, late: boolean | undefined): TileStatus {
+  if (late === undefined) return status;
+  if (status === "rien" || status === "partiel") return late ? "rien" : "partiel";
+  return status;
+}
+
 /** Texte de la pastille d'état : court, lisible de loin. */
 export function statusLabel(st: TileStatus, done: number, expected: number | null, unit: string): string {
   if (st === "ferme") return "Fermé aujourd'hui";
@@ -154,12 +179,15 @@ export function ModuleTiles({
   large = false,
   hide,
   canRecord = true,
+  late,
 }: {
   grid: DailyGrid;
   query: string;
   large?: boolean;
   hide?: Set<DailyModule>;
   canRecord?: boolean;
+  /** Modules en retard (lateModules) : rouge seulement pour eux, ambre pour le reste à faire. */
+  late?: Set<DailyModule>;
 }) {
   const cells = todayCells(grid);
   const tiles = MODULE_TILES.filter((t) => !hide?.has(t.module));
@@ -170,7 +198,8 @@ export function ModuleTiles({
     >
       {tiles.map((t) => {
         const c = cells.get(t.module) ?? { done: 0, expected: null, status: "info" as TileStatus };
-        const st = STATUS[c.status];
+        const tone = tileTone(c.status, late ? late.has(t.module) : undefined);
+        const st = STATUS[tone];
         const pct = c.expected ? Math.min(100, Math.round((c.done / c.expected) * 100)) : c.done ? 100 : 0;
         return (
           <Link
@@ -178,6 +207,7 @@ export function ModuleTiles({
             href={`${canRecord ? t.path : (t.readPath ?? t.path)}${query}`}
             data-module-tile={t.module}
             data-status={c.status}
+            data-tone={tone}
             className={cn(
               "lift relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-xs touch-manipulation",
               large ? "min-h-40" : "min-h-32",

@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { oldReviewsPreview } from "@/lib/services/marketing/review-autopublish";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { replyToOldReviewsAction } from "../google-actions";
+import { Stars } from "../ui";
+
+export const metadata: Metadata = { title: "Anciens avis : aperçu" };
+const SHOWN = 30;
+
+/**
+ * Aperçu avant « Répondre à tous les anciens avis » (v0.611.4, audit Marketing MKX-01) : on voit ce qui partira,
+ * et ce qui attendra une personne (avis 1-2 ★, sensibles, dans une autre langue, marqueur non remplacé).
+ */
+export default async function OldReviewsPreviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("reviews.manage");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  const raw = typeof sp.c === "string" ? sp.c : "";
+  const est =
+    scope.establishments.find((e) => e.id === raw) ??
+    scope.establishments.find((e) => e.id === scope.selection) ??
+    (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
+  if (!est) return <EmptyState title="Choisissez un établissement" />;
+  const p = await oldReviewsPreview(s.ctx, est.id);
+  const sample = [...p.items.filter((i) => i.hold), ...p.items.filter((i) => !i.hold)].slice(0, SHOWN);
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Avis · ${est.name}`}
+        title="Anciens avis sans réponse"
+        description="Relisez ce qui partira sur Google. Les avis à relire ne partent pas : vous les validez un par un."
+        actions={
+          <Link href="/reputation" className="text-sm text-accent underline">
+            Retour aux avis
+          </Link>
+        }
+      />
+      {p.total === 0 ? (
+        <EmptyState title="Aucun ancien avis sans réponse" />
+      ) : (
+        <>
+          <Card className="mb-4" data-old-preview>
+            <p className="text-sm">
+              <strong className="num">{p.ready}</strong> réponse{p.ready > 1 ? "s" : ""} prête
+              {p.ready > 1 ? "s" : ""} · <strong className="num">{p.held}</strong> à relire
+              {p.total > p.examined ? ` (sur les ${p.examined} plus récents ; ${p.total} au total)` : ""}
+            </p>
+            {p.ready > 0 && (
+              <ActionForm
+                action={replyToOldReviewsAction}
+                hidden={{ establishmentId: est.id }}
+                submit={`Publier les ${p.ready} réponse${p.ready > 1 ? "s" : ""} prête${p.ready > 1 ? "s" : ""}`}
+                pending="Envoi en cours…"
+                confirm={`Publier sur Google ${p.ready} réponse${p.ready > 1 ? "s" : ""} ? Les ${p.held} avis à relire attendront.`}
+                className="mt-3"
+                buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+              />
+            )}
+          </Card>
+          <Card className="p-0">
+            <ul className="divide-y divide-border">
+              {sample.map((i) => (
+                <li key={i.reviewId} className="space-y-2 p-4" data-preview-item={i.hold ? "hold" : "ready"}>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <Stars n={i.rating} />
+                    <span className="font-semibold">{i.author ?? "Client"}</span>
+                    {i.hold ? <Badge tone="warning">{i.hold}</Badge> : <Badge tone="success">Prête</Badge>}
+                  </div>
+                  {i.review && <p className="line-clamp-3 text-sm text-muted">« {i.review} »</p>}
+                  <p className="whitespace-pre-line rounded-btn bg-surface-2 p-3 text-sm">{i.reply}</p>
+                  <Link href={`/reputation/${i.reviewId}`} className="text-sm text-accent underline">
+                    Ouvrir l&apos;avis
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          {p.examined > SHOWN && (
+            <p className="mt-3 text-sm text-muted">{SHOWN} premiers affichés (les avis à relire d&apos;abord).</p>
+          )}
+        </>
+      )}
+    </>
+  );
+}

@@ -4,7 +4,8 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
+import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
+import { parseFamilyAnswers } from "@/lib/haccp/ccp";
 
 export type PmsFormState = { status: "idle" | "success" | "error"; message: string | null };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -45,10 +46,42 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
     return {
       status: "success",
       message: r.missing
-        ? `Plan validé. Il reste ${r.missing} donnée${r.missing > 1 ? "s" : ""} manquante${r.missing > 1 ? "s" : ""} à compléter.`
-        : "Plan validé.",
+        ? `Plan validé (version ${r.version}). Il reste ${r.missing} donnée${r.missing > 1 ? "s" : ""} manquante${r.missing > 1 ? "s" : ""} à compléter.`
+        : `Plan validé (version ${r.version}).`,
     };
   } catch (e) {
     return fail(e);
   }
+}
+
+/** HX-06 : familles de production retenues (cases cochées ; aucune = déduites des réglages). */
+export async function savePmsFamiliesAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  const s = await requirePage("haccp.manage");
+  try {
+    await savePmsFamilies(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      families: f.getAll("family").map(String),
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/haccp/pms");
+  return { status: "success", message: "Familles enregistrées." };
+}
+
+/** HX-06 : réponses à l'arbre de décision CCP d'une famille (case cochée = oui). */
+export async function savePmsCcpAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  const s = await requirePage("haccp.manage");
+  try {
+    const family = str(f, "family");
+    await savePmsCcpAnswers(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      family,
+      answers: parseFamilyAnswers(family, (n) => f.get(n) === "on"),
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/haccp/pms");
+  return { status: "success", message: "Réponses enregistrées : le plan est à jour." };
 }

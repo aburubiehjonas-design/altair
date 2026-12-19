@@ -17,6 +17,7 @@ import {
 } from "@/lib/services/haccp/haccp-sensors";
 import {
   closeCorrectiveAction,
+  decideCorrectiveAction,
   listCorrectiveActions,
   openCorrectiveCount,
   reportCorrectiveAction,
@@ -191,16 +192,28 @@ describe("sondes connectées", () => {
 });
 
 describe("registre des actions correctives", () => {
-  it("la cuisine clôt avec l'action menée ; un lecteur ne peut pas ; une autre organisation non plus ; un nouvel écart rouvre", async () => {
+  it("la cuisine propose l'action, un responsable valide ; un lecteur ne peut pas ; une autre organisation non plus ; un nouvel écart rouvre", async () => {
     const [a] = await listCorrectiveActions(A.ctx, [est]);
-    await expect(closeCorrectiveAction(cuisine, a!.action.id, "ok")).rejects.toThrow(/action menée/);
-    await expect(closeCorrectiveAction(viewer, a!.action.id, "Porte réglée")).rejects.toThrow(PermissionDeniedError);
-    await expect(closeCorrectiveAction(B.ctx, a!.action.id, "Porte réglée")).rejects.toThrow(/introuvable/);
-    await closeCorrectiveAction(cuisine, a!.action.id, "Porte mal fermée, produits contrôlés à cœur et gardés");
-    await expect(closeCorrectiveAction(cuisine, a!.action.id, "encore")).rejects.toThrow(/déjà close/);
+    await expect(closeCorrectiveAction(cuisine, a!.action.id, "ok")).rejects.toThrow(/quelques mots/);
+    await expect(closeCorrectiveAction(viewer, a!.action.id, "Porte réglée et fermée")).rejects.toThrow(
+      PermissionDeniedError,
+    );
+    await expect(closeCorrectiveAction(B.ctx, a!.action.id, "Porte réglée et fermée")).rejects.toThrow(/introuvable/);
+    // HX-01 : un salarié propose, l'écart reste ouvert « à valider ».
+    expect(
+      await closeCorrectiveAction(cuisine, a!.action.id, {
+        immediateAction: "deplaces",
+        actionTaken: "Produits mis dans la chambre froide, porte réglée",
+      }),
+    ).toEqual({ closed: false });
+    const [pending] = await listCorrectiveActions(A.ctx, [est]);
+    expect(pending!.action.proposedAt).not.toBeNull();
+    await decideCorrectiveAction(A.ctx, a!.action.id, "valider");
+    await expect(closeCorrectiveAction(cuisine, a!.action.id, "Porte réglée à nouveau")).rejects.toThrow(/déjà close/);
     expect(await listCorrectiveActions(A.ctx, [est])).toHaveLength(0);
     const closed = await listCorrectiveActions(A.ctx, [est], { status: "closes" });
     expect(closed[0]!.closedByName).toBe("Auto");
+    expect(closed[0]!.action.actionTaken).toContain("Produits mis dans un autre froid");
     const [sensor] = await db
       .select()
       .from(schema.temperatureSensors)
@@ -215,7 +228,10 @@ describe("registre des actions correctives", () => {
       .set({ isDemo: false })
       .where(eq(schema.organizations.id, A.ctx.organizationId));
     expect(again.correctiveActionId).not.toBe(a!.action.id);
-    await closeCorrectiveAction(cuisine, again.correctiveActionId!, "Groupe froid redémarré, produits contrôlés");
+    await closeCorrectiveAction(A.ctx, again.correctiveActionId!, {
+      immediateAction: "jetes",
+      actionTaken: "Groupe froid redémarré, produits jetés",
+    });
   });
   it("un écart signalé reste au registre, sans alerte vers la page retirée (v0.249)", async () => {
     await reportCorrectiveAction(cuisine, { establishmentId: est, title: "Colis de viande ouvert à la réception" });
@@ -408,7 +424,7 @@ describe("traçabilité reliée au stock", () => {
         establishmentId: est,
         supplierName: "Marée",
         decision: "refuse",
-        correctiveAction: "Refusé",
+        correctiveAction: "Livraison refusée, reprise par le livreur",
         lines: [
           {
             itemId: item,

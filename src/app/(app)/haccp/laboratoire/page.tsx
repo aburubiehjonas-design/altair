@@ -149,10 +149,10 @@ export default async function LabPage({
                   {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé : {v.cancelReason}</p>}
                   {!v.cancelledAt && (canRecord || canManage) && (
                     <div className="mt-3 flex flex-wrap items-start gap-3">
-                      {canRecord && (
+                      {(v.result === "en_attente" ? canRecord : canManage) && (
                         <details>
                           <summary className="cursor-pointer text-meta font-medium text-accent">
-                            {v.result === "en_attente" ? "Noter le résultat" : "Modifier le résultat"}
+                            {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
                           </summary>
                           <ActionForm
                             action={setLabResultAction}
@@ -176,6 +176,17 @@ export default async function LabPage({
                               aria-label="Commentaire du résultat"
                               placeholder="Ex. listeria absente, flore totale conforme"
                             />
+                            {v.result !== "en_attente" && (
+                              <input
+                                name="correctionReason"
+                                required
+                                minLength={10}
+                                maxLength={500}
+                                className={area}
+                                aria-label="Motif de la correction"
+                                placeholder="Motif de la correction (obligatoire)"
+                              />
+                            )}
                           </ActionForm>
                         </details>
                       )}

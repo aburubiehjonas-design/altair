@@ -267,7 +267,10 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
         .locator('[data-phone-result="error"]')
         .getByText(/1,1 km de l'établissement/)
         .waitFor();
-      // Sur place : accepté.
+      // Sur place : accepté. Pas à moins d'une minute de l'arrivée pointée au parcours 04 (refus « moins d'une minute »),
+      // ce qui arrive quand les parcours tournent en morceaux parallèles (v0.610.2).
+      const wait = (state.lastPunchAt ?? 0) + 62_000 - Date.now();
+      if (wait > 0) await m.waitForTimeout(wait);
       await ctx.setGeolocation({ latitude: 48.8567, longitude: 2.3523, accuracy: 12 });
       await spot.getByRole("button", { name: kind }).click();
       await spot

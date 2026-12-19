@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { notifyStored, useStored } from "@/lib/react/use-stored";
 import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
+import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
   OFFLINE_KEY,
@@ -35,16 +36,6 @@ export type RoundRow = {
   lastConform: boolean | null;
   sensor?: RoundSensor | null;
 };
-
-export const CORRECTIVE_ACTIONS = [
-  "Porte mal fermée : refermée, contrôle refait 30 min après",
-  "Produits transférés dans un autre équipement",
-  "Thermostat réglé, contrôle refait 30 min après",
-  "Dégivrage en cours, contrôle refait après",
-  "Produits contrôlés : à cœur conformes, conservés",
-  "Produits jetés (température trop élevée trop longtemps)",
-  "Technicien appelé",
-];
 
 /** Valeur affichée seulement (aide à la saisie) : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));

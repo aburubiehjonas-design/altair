@@ -3,6 +3,7 @@
  * température depuis v0.172. Chaque enregistrement est gardé sur l'appareil (localStorage) avec son heure réelle et un
  * identifiant créé sur l'appareil, puis envoyé au retour du réseau : jamais perdu, jamais compté deux fois.
  * Fonctions pures (stockage passé en paramètre), testées. Les photos ne sont pas gardées hors ligne (trop lourdes).
+ * HX-18 (v0.614) : contrôles d'huile aussi.
  */
 export const OFFLINE_ACTIONS_KEY = "altair:haccp:actions-hors-ligne:v1";
 export const OFFLINE_CHANGED_EVENT = "altair:haccp-hors-ligne";
@@ -23,12 +24,22 @@ export type OfflineCooling = {
   finish: boolean;
   correctiveAction: string;
 };
+/** HX-18 (v0.614) : contrôle d'huile de friteuse fait sans réseau. */
+export type OfflineOil = {
+  kind: "huile";
+  equipmentId: string;
+  checkKind: string;
+  temperature: string;
+  polarPct: string;
+  correctiveAction: string;
+  comment: string;
+};
 export type OfflineAction = {
   id: string;
   establishmentId: string;
   at: string;
   label: string;
-  payload: OfflineCleaning | OfflineChecklist | OfflineCooling;
+  payload: OfflineCleaning | OfflineChecklist | OfflineCooling | OfflineOil;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -40,7 +51,10 @@ const valid = (a: unknown): a is OfflineAction => {
     typeof x.id === "string" &&
     typeof x.at === "string" &&
     !!x.payload &&
-    (x.payload.kind === "nettoyage" || x.payload.kind === "liste" || x.payload.kind === "refroidissement")
+    (x.payload.kind === "nettoyage" ||
+      x.payload.kind === "liste" ||
+      x.payload.kind === "refroidissement" ||
+      x.payload.kind === "huile")
   );
 };
 
@@ -128,6 +142,36 @@ export function coolingFromForm(
       note: String(f.get("note") ?? "").trim(),
       finish,
       correctiveAction: String(f.get("correctiveAction") ?? "").trim(),
+    },
+  };
+}
+
+/** Formulaire de contrôle d'huile (equipmentId, kind, temperature, polarPct, correctiveAction, comment) → action gardée. */
+export function oilFromForm(
+  f: FormData,
+  establishmentId: string,
+  fryerName: string,
+  uuid: () => string,
+  now: Date,
+): OfflineAction | null {
+  const equipmentId = String(f.get("equipmentId") ?? "");
+  const checkKind = String(f.get("kind") ?? "");
+  if (!equipmentId || !checkKind) return null;
+  const temperature = String(f.get("temperature") ?? "").trim();
+  const polarPct = String(f.get("polarPct") ?? "").trim();
+  return {
+    id: uuid(),
+    establishmentId,
+    at: now.toISOString(),
+    label: `Huile : ${fryerName}${temperature ? ` ${temperature.replace(".", ",")} °C` : ""}${polarPct ? ` ${polarPct.replace(".", ",")} %` : ""}`,
+    payload: {
+      kind: "huile",
+      equipmentId,
+      checkKind,
+      temperature,
+      polarPct,
+      correctiveAction: String(f.get("correctiveAction") ?? "").trim(),
+      comment: String(f.get("comment") ?? "").trim(),
     },
   };
 }

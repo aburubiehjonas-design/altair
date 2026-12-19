@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { listHaccpArchives } from "@/lib/services/haccp/haccp-archive";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -20,6 +22,8 @@ export default async function DossierPage({
   const today = todayParis();
   const estId = scope.selection ?? scope.establishments[0]?.id ?? null;
   const sealed = estId ? await listSealedExports(s.ctx, estId) : [];
+  // HX-22 : registres des établissements supprimés (lecture seule).
+  const archives = s.ctx.establishmentIds === null ? (await listHaccpArchives(s.ctx)).length : 0;
   const input = "h-12 w-full rounded-btn border border-border px-3 text-base text-fg";
   return (
     <>
@@ -28,6 +32,13 @@ export default async function DossierPage({
         title="Dossier HACCP"
         description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, allergènes de la carte, nuisibles et actions correctives."
       />
+      {archives > 0 && (
+        <p className="mb-4 text-sm">
+          <Link href="/haccp/archives" className="font-semibold text-accent underline underline-offset-2">
+            Archives des établissements supprimés ({archives})
+          </Link>
+        </p>
+      )}
       {!scope.establishments.length ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (

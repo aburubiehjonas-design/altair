@@ -1842,6 +1842,34 @@
       "when": 1797661855432,
       "tag": "0264_retrait_responsable_achats",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1797678337391,
+      "tag": "0265_haccp_ecarts_maitrises",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1797679332822,
+      "tag": "0266_haccp_registres_incontestables",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1797683577361,
+      "tag": "0267_haccp_methode_crises",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1797684132987,
+      "tag": "0268_haccp_huiles_hors_ligne",
+      "breakpoints": true
     }
   ]
 }
