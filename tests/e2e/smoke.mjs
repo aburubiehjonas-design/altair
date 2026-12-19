@@ -5,7 +5,7 @@
  * Les scénarios sont rangés par module dans tests/e2e/parcours/ (lot 6 de l'audit du code, v0.488) et passent dans
  * l'ordre des fichiers : certains réutilisent ce qu'un module précédent a créé (fournisseur, salarié), voir `state`.
  * - Relance ciblée : `E2E_ONLY=06-haccp,11-droits pnpm test:e2e` (préfixe ou nom de fichier ; les modules dont il dépend
- *   sont ajoutés tout seuls).
+ *   sont ajoutés tout seuls). `E2E_SKIP=03-achats,04-equipe` retire des modules (morceaux parallèles de la CI).
  * - Rapport : un tableau par module dans la console et dans le résumé de la CI (GITHUB_STEP_SUMMARY), et un fichier
  *   JUnit (E2E_JUNIT=chemin) lisible par les outils de CI.
  * - SCREENSHOTS=dossier enregistre les captures (et celles des échecs).
@@ -28,9 +28,10 @@ const modules = selectModules(
     .map((f) => f.replace(/\.mjs$/, ""))
     .sort(),
   process.env.E2E_ONLY,
+  process.env.E2E_SKIP,
 );
 if (!modules.length) {
-  console.error(`Aucun module ne correspond à E2E_ONLY=${process.env.E2E_ONLY}`);
+  console.error(`Aucun module ne correspond à E2E_ONLY=${process.env.E2E_ONLY} E2E_SKIP=${process.env.E2E_SKIP}`);
   process.exit(2);
 }
 

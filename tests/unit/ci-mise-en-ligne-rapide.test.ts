@@ -29,7 +29,16 @@ describe("CI : mise en ligne rapide sans perdre la sécurité", () => {
   });
 
   it("tests, contrôles et e2e tournent dès que le code n'est pas déjà testé", () => {
-    for (const name of ["tests", "checks", "e2e"]) expect(job(name)).toContain("needs.deja-teste.outputs.ok != 'true'");
+    for (const name of ["tests", "checks", "e2e-parcours"])
+      expect(job(name)).toContain("needs.deja-teste.outputs.ok != 'true'");
+  });
+
+  it("e2e en morceaux : le dernier prend tout le reste, « e2e » exige les morceaux verts", () => {
+    const parcours = job("e2e-parcours");
+    expect(parcours).toMatch(/- part: 3\n\s+skip: /);
+    expect(parcours).not.toMatch(/- part: 3\n\s+only: /);
+    expect(parcours).toContain('E2E_SKIP="${{ matrix.skip }}"');
+    expect(job("e2e")).toContain('test "${{ needs.e2e-parcours.result }}" = success');
   });
 
   it("pas d'étiquette « latest » sur des images construites avant la fin des tests", () => {
