@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.620.0",
+  "version": "0.623.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -23,6 +23,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migrate:test": "tsx scripts/migrate.ts --test",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
+    "db:dictionnaire": "tsx scripts/dictionnaire-donnees.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",
     "db:reset-password": "tsx scripts/reset-password.ts",
     "db:disable-2fa": "tsx scripts/disable-2fa.ts",

@@ -12,7 +12,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { getRecipe } from "@/lib/services/purchasing/stock";
+import { getRecipe } from "@/lib/services/purchasing/recipes";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 export class StaffMealError extends DomainError {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { COURSES, getRecipe } from "@/lib/services/purchasing/stock";
+import { COURSES, getRecipe } from "@/lib/services/purchasing/recipes";
 import { D, PORTION_UNIT, convertQuantity, formatQuantity, grossQuantity } from "@/lib/finance";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Badge, Button, Input, PageHeader } from "@/components/ui/primitives";

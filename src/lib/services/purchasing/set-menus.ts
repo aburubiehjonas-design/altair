@@ -18,7 +18,7 @@ import {
 } from "@/lib/set-menus/costing";
 import { writeAudit } from "@/lib/services/core/audit";
 import { getLead } from "@/lib/services/marketing/commercial";
-import { listRecipes } from "@/lib/services/purchasing/stock";
+import { listRecipes } from "@/lib/services/purchasing/recipes";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

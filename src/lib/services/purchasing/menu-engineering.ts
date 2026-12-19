@@ -24,7 +24,7 @@ import {
   listRecipes,
   recipeCostItemsAtUnchecked,
   recipeCostItemsUnchecked,
-} from "@/lib/services/purchasing/stock";
+} from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
 
 export class MenuEngineeringError extends DomainError {}

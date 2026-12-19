@@ -1,0 +1,147 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { absencesOfMonth, cpMonthly, rhWatch } from "@/lib/services/team/rh-overview";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/**
+ * Suivi RH, cas limites (audit d'architecture ARC-24, v0.622) : établissement vide, entrée et sortie du mois, embauche à
+ * venir sans DPAE, absentéisme en demi-journées, heures prévues de la semaine, données sensibles masquées selon le rôle.
+ * Données fictives.
+ */
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, empty: string, nina: string, omar: string, zoe: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const TODAY = "2026-12-10";
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Cas RH");
+  B = await makeTenant("Voisin RH");
+  const co = await createCompany(A.ctx, { legalName: "Cas RH SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Cas RH Paris" })).id;
+  empty = (await createEstablishment(A.ctx, { companyId: co.id, name: "Cas RH Vide" })).id;
+  // Nina : entrée le 1er décembre (entrée du mois), titre de séjour qui expire bientôt.
+  nina = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Nina",
+      birthName: "Essai",
+      workPermitExpiry: "2027-01-05",
+      contract: { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13", startDate: "2026-12-01" },
+    })
+  ).id;
+  // Omar : CDD qui finit le 8 décembre (sortie du mois).
+  omar = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Omar",
+      birthName: "Fictif",
+      contract: {
+        kind: "cdd",
+        position: "Plongeur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+        startDate: "2026-10-01",
+        endDate: "2026-12-08",
+        cddReason: "accroissement",
+      },
+    })
+  ).id;
+  // Zoé : embauche le 20 décembre, DPAE pas encore faite.
+  zoe = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Avenir",
+      contract: { kind: "cdi", position: "Barman", weeklyHours: "35", hourlyRateGross: "13", startDate: "2026-12-20" },
+    })
+  ).id;
+  // Arrêt maladie de Nina : une journée et une demi-journée (3 demi-journées).
+  await db.insert(schema.planningAbsences).values([
+    {
+      organizationId: A.org.id,
+      employeeId: nina,
+      date: "2026-12-02",
+      kind: "maladie",
+      part: "journee",
+      createdBy: A.ctx.userId,
+    },
+    {
+      organizationId: A.org.id,
+      employeeId: nina,
+      date: "2026-12-03",
+      kind: "maladie",
+      part: "matin",
+      createdBy: A.ctx.userId,
+    },
+    {
+      organizationId: A.org.id,
+      employeeId: nina,
+      date: "2026-12-04",
+      kind: "conge_paye",
+      part: "journee",
+      createdBy: A.ctx.userId,
+    },
+  ]);
+  // Semaine du lundi 7 décembre : 2 shifts de 4 h pour Nina.
+  for (const d of ["2026-12-07", "2026-12-08"])
+    await createShift(A.ctx, { establishmentId: est, employeeId: nina, date: d, startTime: "10:00", endTime: "14:00" });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("suivi RH : cas limites", () => {
+  it("établissement sans salarié : aucune alerte, absentéisme « Donnée manquante » (null), listes vides", async () => {
+    const w = await rhWatch(A.ctx, empty, TODAY);
+    expect(w.items).toEqual([]);
+    expect(w.kpis).toEqual({ inContract: 0, entries: 0, exits: 0, absenteeism: null, plannedWeekMinutes: 0 });
+    expect((await cpMonthly(A.ctx, empty, "2026-12", TODAY)).lines).toEqual([]);
+    expect((await absencesOfMonth(A.ctx, empty, "2026-12")).lines).toEqual([]);
+  });
+
+  it("entrées, sorties, embauche à venir sans DPAE, heures prévues de la semaine", async () => {
+    const w = await rhWatch(A.ctx, est, TODAY);
+    // Entrées du mois entier : Nina (1er) et Zoé (20, à venir).
+    expect(w.kpis.entries).toBe(2);
+    expect(w.kpis.exits).toBe(1);
+    // Nina seule est sous contrat le 10/12 (Omar est sorti, Zoé arrive le 20).
+    expect(w.kpis.inContract).toBe(1);
+    expect(w.kpis.plannedWeekMinutes).toBe(8 * 60);
+    expect(w.kpis.absenteeism).not.toBeNull();
+    const keys = w.items.map((i) => i.key);
+    expect(keys.some((k) => k.includes(zoe))).toBe(true);
+    expect(keys.some((k) => k.includes(omar))).toBe(false);
+  });
+
+  it("absences du mois par type, demi-journée comptée 0,5 jour (en demi-journées : 1 journée = 2)", async () => {
+    const abs = await absencesOfMonth(A.ctx, est, "2026-12");
+    const n = abs.lines.find((l) => l.id === nina)!;
+    expect(n.byKind.maladie).toBe(3);
+    expect(n.total).toBe(5);
+    expect(abs.lines.find((l) => l.id === omar)).toBeUndefined();
+  });
+
+  it("titre de séjour visible pour le propriétaire, masqué pour un manager", async () => {
+    const owner = await rhWatch(A.ctx, est, TODAY);
+    const manager = await rhWatch(as("manager"), est, TODAY);
+    const permitKey = (items: { key: string }[]) =>
+      items.some((i) => i.key.includes(nina) && /titre|permit|sejour/i.test(i.key));
+    expect(permitKey(owner.items)).toBe(true);
+    expect(permitKey(manager.items)).toBe(false);
+  });
+
+  it("droits et isolation : rôle sans accès RH refusé, autre organisation refusée", async () => {
+    await expect(rhWatch(as("purchasing"), est, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(cpMonthly(as("purchasing"), est, "2026-12", TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(absencesOfMonth(as("purchasing"), est, "2026-12")).rejects.toThrow(PermissionDeniedError);
+    await expect(rhWatch(B.ctx, est, TODAY)).rejects.toThrow();
+  });
+});

@@ -1,0 +1,267 @@
+erDiagram
+  account_invites {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text token_hash
+    timestamptz expires_at
+    timestamptz used_at
+    uuid created_by FK
+    timestamptz created_at
+    text purpose
+  }
+  audit_chain_checks {
+    uuid id PK
+    uuid organization_id FK
+    timestamptz checked_at
+    boolean ok
+    integer lines
+    bigint last_seq
+    text last_hash
+    bigint broken_seq
+    text reason
+    integer duration_ms
+  }
+  audit_log {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text action
+    text entity_type
+    text entity_id
+    jsonb before
+    jsonb after
+    text ip
+    timestamptz created_at
+    text chain_key
+    bigint chain_seq
+    text prev_hash
+    text row_hash
+    uuid establishment_id
+    text reason
+    text source
+    text user_agent
+    timestamptz ip_erased_at
+    text content_hash
+  }
+  auth_throttle {
+    uuid id PK
+    text ip
+    text kind
+    timestamptz created_at
+  }
+  clock_pins {
+    uuid employee_id PK
+    uuid organization_id FK
+    text pin_hash
+    integer failed_attempts
+    timestamptz locked_until
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  db_guard_runs {
+    uuid id PK
+    timestamptz checked_at
+    boolean ok
+    jsonb problems
+    jsonb warnings
+    integer tables
+    bigint bytes
+    integer duration_ms
+  }
+  db_table_stats {
+    uuid id PK
+    date day
+    text table_name
+    bigint bytes
+    bigint rows
+    timestamptz created_at
+  }
+  file_downloads {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text source
+    uuid entity_id
+    text file_name
+    text sha256
+    text sensitivity
+    text disposition
+    text ip
+    timestamptz created_at
+  }
+  known_devices {
+    uuid id PK
+    uuid user_id FK
+    text token_hash
+    text label
+    text last_ip
+    timestamptz first_seen_at
+    timestamptz last_seen_at
+    timestamptz alerted_at
+  }
+  mfa_challenges {
+    text id PK
+    uuid user_id FK
+    timestamptz expires_at
+    integer attempts
+    text ip
+    text user_agent
+    timestamptz created_at
+  }
+  privacy_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text subject_kind
+    uuid employee_id FK
+    uuid customer_id FK
+    text subject_label
+    text request_type
+    text channel
+    date received_on
+    date target_on
+    text status
+    date responded_on
+    uuid handled_by FK
+    text outcome
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  push_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text endpoint
+    text p256dh
+    text auth
+    text label
+    timestamptz last_success_at
+    timestamptz created_at
+  }
+  recovery_codes {
+    uuid id PK
+    uuid user_id FK
+    text code_hash
+    timestamptz used_at
+    timestamptz created_at
+  }
+  retention_holds {
+    uuid id PK
+    uuid organization_id FK
+    text rule_key
+    uuid entity_id
+    text reason
+    uuid created_by FK
+    timestamptz created_at
+  }
+  retention_states {
+    uuid id PK
+    uuid organization_id FK
+    text rule_key
+    timestamptz first_notice_at
+    timestamptz last_notice_at
+    integer last_notice_count
+    timestamptz last_run_at
+    integer last_applied
+    timestamptz created_at
+  }
+  sensitive_views {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text area
+    text path
+    timestamptz viewed_at
+  }
+  sessions {
+    text id PK
+    uuid user_id FK
+    uuid organization_id FK
+    timestamptz expires_at
+    text ip
+    text user_agent
+    timestamptz created_at
+    uuid impersonator_user_id FK
+  }
+  tablet_devices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text mode
+    text name
+    boolean photo_on_punch
+    text pairing_code_hash
+    timestamptz pairing_expires_at
+    text token_hash
+    timestamptz paired_at
+    timestamptz last_seen_at
+    uuid operator_employee_id FK
+    text operator_token_hash
+    timestamptz operator_until
+    timestamptz revoked_at
+    uuid created_by FK
+    timestamptz created_at
+    boolean signature_on_punch
+    uuid service_user_id FK
+  }
+  users {
+    uuid id PK
+    text email
+    text display_name
+    text password_hash
+    text totp_secret_enc
+    integer failed_login_count
+    timestamptz locked_until
+    timestamptz disabled_at
+    timestamptz last_login_at
+    timestamptz created_at
+    timestamptz totp_enabled_at
+    integer totp_last_step
+    timestamptz password_changed_at
+    text seen_release
+    uuid created_by_organization_id FK
+    boolean email_verification_pending
+    boolean platform_admin
+    text notification_phone
+    boolean platform_purchasing
+    text username
+    boolean password_must_change
+  }
+  customers ||--o{ privacy_requests : "customer_id"
+  employees ||--o{ clock_pins : "employee_id"
+  employees ||--o{ privacy_requests : "employee_id"
+  employees ||--o{ tablet_devices : "operator_employee_id"
+  establishments ||--o{ privacy_requests : "establishment_id"
+  establishments ||--o{ tablet_devices : "establishment_id"
+  organizations ||--o{ account_invites : "organization_id"
+  organizations ||--o{ audit_chain_checks : "organization_id"
+  organizations ||--o{ audit_log : "organization_id"
+  organizations ||--o{ clock_pins : "organization_id"
+  organizations ||--o{ file_downloads : "organization_id"
+  organizations ||--o{ privacy_requests : "organization_id"
+  organizations ||--o{ push_subscriptions : "organization_id"
+  organizations ||--o{ retention_holds : "organization_id"
+  organizations ||--o{ retention_states : "organization_id"
+  organizations ||--o{ sensitive_views : "organization_id"
+  organizations ||--o{ sessions : "organization_id"
+  organizations ||--o{ tablet_devices : "organization_id"
+  organizations ||--o{ users : "created_by_organization_id"
+  users ||--o{ account_invites : "created_by"
+  users ||--o{ account_invites : "user_id"
+  users ||--o{ audit_log : "user_id"
+  users ||--o{ clock_pins : "updated_by"
+  users ||--o{ file_downloads : "user_id"
+  users ||--o{ known_devices : "user_id"
+  users ||--o{ mfa_challenges : "user_id"
+  users ||--o{ privacy_requests : "created_by"
+  users ||--o{ privacy_requests : "handled_by"
+  users ||--o{ push_subscriptions : "user_id"
+  users ||--o{ recovery_codes : "user_id"
+  users ||--o{ retention_holds : "created_by"
+  users ||--o{ sensitive_views : "user_id"
+  users ||--o{ sessions : "impersonator_user_id"
+  users ||--o{ sessions : "user_id"
+  users ||--o{ tablet_devices : "created_by"
+  users ||--o{ tablet_devices : "service_user_id"

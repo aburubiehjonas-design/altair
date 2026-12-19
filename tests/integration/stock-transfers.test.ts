@@ -6,10 +6,10 @@ import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchas
 import {
   createInventory,
   lastPricesUnchecked,
-  recipeItemOptions,
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
+import { recipeItemOptions } from "@/lib/services/purchasing/recipes";
 import { createProduct, productMovements, stockLevels } from "@/lib/services/purchasing/products";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {

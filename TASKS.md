@@ -2,8 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit d'architecture du 19/12, lot 3 « découpage » (v0.621) : planning, fiche salarié, bon de commande et centre d'alertes découpés (ARC-03), fiches techniques dans `recipes.ts` et carte des modules (ARC-23). ARC-06, ARC-31, ARC-27, ARC-13 reportés (K-640).
+- [x] Audit d'architecture du 19/12, lot 6 « tâches de nuit à part » (v0.623) : conteneur worker prêt, interrupteur `./worker.sh on|off`, non activé en production (K-643).
 - [x] Audit d'architecture du 19/12, lot 2 « règles et couplage » (v0.620) : paramètres de paie et mois clôturés (ARC-32), type DB (ARC-12), outils partagés (ARC-09), 0 cycle d'imports (ARC-08), insertUser (ARC-26), replis tracés (ARC-11), DomainError (ARC-10).
-- [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.624).
+- [x] Audit d'architecture du 19/12, lot 5 « tests et documentation » (v0.622) : dictionnaire des données généré et vérifié, 16 fiches modules, tests des cas limites. Couverture e2e non mesurable pour l'instant (K-639).
+- [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.623).
 - [x] Audit HACCP du 19/12, lot 2 (v0.612) : HX-02, HX-05, HX-08, HX-15, HX-22, HX-23, HX-24 (partiels : K-638).
 - [x] Audit HACCP du 19/12, lot 3 (v0.613) : HX-06, HX-07, HX-09, HX-13, HX-14 (restes : K-639).
 - [x] Audit HACCP du 19/12, lot 4 (v0.614) : HX-16, HX-17, HX-18, HX-20, HX-21, HX-27, HX-28 + UX A3 (restes HX-12, HX-19, HX-25, HX-26 : K-642).

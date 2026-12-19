@@ -10,7 +10,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
-import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/stock";
+import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

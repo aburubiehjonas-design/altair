@@ -17,6 +17,39 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.623.0",
+    date: "2026-12-19",
+    title: "Coulisses : tâches de nuit prêtes à tourner à part",
+    highlights: [
+      {
+        text: "Les tâches automatiques (rappels, synchronisations, rapports) pourront tourner à part du site, pour qu'il reste rapide même pendant ces traitements.",
+      },
+    ],
+  },
+  {
+    version: "0.622.0",
+    date: "2026-12-19",
+    title: "Coulisses : documentation et tests",
+    highlights: [
+      {
+        text: "La description de toutes les données d'ALTAIR est maintenant produite automatiquement et toujours à jour.",
+      },
+      {
+        text: "Chaque module a sa fiche, et de nouveaux tests vérifient les cas rares (contrats, suivi RH, commandes).",
+      },
+    ],
+  },
+  {
+    version: "0.621.0",
+    date: "2026-12-19",
+    title: "Coulisses : code mieux rangé",
+    highlights: [
+      {
+        text: "Le planning, la fiche salarié, le bon de commande et le centre d'alertes sont rangés en plus petits morceaux : rien ne change à l'écran, les prochaines corrections seront plus sûres.",
+      },
+    ],
+  },
+  {
     version: "0.620.0",
     date: "2026-12-19",
     title: "Coulisses : règles plus sûres",

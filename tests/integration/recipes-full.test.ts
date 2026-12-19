@@ -8,7 +8,7 @@ import {
   getRecipe,
   saveRecipe,
   subRecipeOptions,
-} from "@/lib/services/purchasing/stock";
+} from "@/lib/services/purchasing/recipes";
 import { suggestedPrice } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -58,7 +58,7 @@ describe("Allergènes des produits", () => {
   it("garde les codes connus et retire des traces ce qui est déjà « contient »", async () => {
     const opts = await subRecipeOptions(A.ctx);
     expect(opts).toEqual([]);
-    const f = (await import("@/lib/services/purchasing/stock")).recipeItemOptions;
+    const f = (await import("@/lib/services/purchasing/recipes")).recipeItemOptions;
     const items = await f(A.ctx);
     expect(items.find((i) => i.id === farine)).toMatchObject({
       allergens: ["gluten"],

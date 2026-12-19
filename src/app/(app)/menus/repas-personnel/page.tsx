@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { listRecipes } from "@/lib/services/purchasing/stock";
+import { listRecipes } from "@/lib/services/purchasing/recipes";
 import {
   listStaffMeals,
   mealBeneficiaryChoices,
