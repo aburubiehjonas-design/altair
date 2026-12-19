@@ -55,6 +55,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   maintenance: ["maintenance.view"],
   marketing: ["marketing.view"],
   "mes-fichiers": ["marketing.view"],
+  "marketing-aujourdhui": ["marketing.view"],
   studio: ["marketing.view"],
   "reseaux-sociaux": ["marketing.view"],
   instagram: ["marketing.view"],
@@ -258,10 +259,10 @@ export function landingFor(
   if (can("self.view") && !can("team.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
-  // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Mes fichiers ».
+  // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Aujourd'hui » (v0.634).
   return (
     nav.tabs.find((h) => h !== "/") ??
-    (can("marketing.view") && open("/mes-fichiers") ? "/mes-fichiers" : null) ??
+    (can("marketing.view") && open("/marketing-aujourdhui") ? "/marketing-aujourdhui" : null) ??
     nav.personal[0] ??
     "/profil"
   );

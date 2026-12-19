@@ -8,7 +8,7 @@ export function CopyButton({ text, label = "Copier" }: { text: string; label?: s
     <button
       type="button"
       aria-label={`${label} : ${text.slice(0, 40)}`}
-      className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border px-2 text-xs hover:border-accent lg:h-7"
+      className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border px-2 text-xs hover:border-accent lg:h-7"
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => setDone(true));
       }}

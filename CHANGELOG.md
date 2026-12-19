@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 et MKX-17)
+- **Marketing › Aujourd'hui** (`/marketing-aujourdhui`, `src/lib/services/marketing/today.ts`) : page d'accueil de l'application MARKETING et du module. Alertes (fiche Google non reliée, réponses publiées avec « @[Prénom] », Instagram / Facebook non reliés ou en erreur), trois gros boutons (Publier une photo, Avis, Ma fiche Google), avis à relire (réponses retenues et avis 1-2 ★ du mois sans réponse), note Google (toutes et 90 jours), avis de la semaine, vues de la fiche sur 28 jours (« Donnée manquante » sans relevé Google), prochaines publications et publications à valider. Chaque partie suit son droit (Avis, Marketing).
+- **Application MARKETING** : s'ouvre sur Aujourd'hui (au lieu de Mes fichiers), barre du bas Aujourd'hui · Avis · Instagram · Fichiers ; Réglages › Connexions et Réponses aux avis s'ouvrent maintenant dans l'application (avant : « Cette page appartient à un autre module »). Aucune nouvelle version des stores nécessaire (page de départ lue par le serveur).
+
+### Changé
+- Cibles tactiles d'au moins 44 px au téléphone (Apple, 44 pt) : filtres en pastilles, boutons Copier, pagination des avis et du référencement, choix du nombre d'avis par page, lignes d'avis du panneau. Mesure locale (390 px, écran tactile) : Avis 0 cible trop petite sur 32 (31 sur 43 avant), Référencement 14 sur 297, toutes des liens dans le texte (112 sur 142 avant), Connexions, Mes fichiers et Aujourd'hui 0.
+- Accès salarié « Marketing » et compte Marketing seul : arrivée sur Aujourd'hui.
+- Aucune migration. Tests : `tests/integration/marketing-aujourdhui.test.ts`, `tests/unit/access-parts.test.ts`, `tests/unit/redirect.test.ts`.
+
 ## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
 
 ### Ajouté (demande de Jonas du 19/12 : « changer tout ce qu'il y a sur une fiche Google depuis ALTAIR »)
