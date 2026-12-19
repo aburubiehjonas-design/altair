@@ -1,17 +1,15 @@
 /**
- * Fiche Google partie par partie (v0.623.3, demande de Jonas du 19/12 : « quand je modifie que la description ça ne modifie
+ * Fiche Google partie par partie (v0.629.1, demande de Jonas du 19/12 : « quand je modifie que la description ça ne modifie
  * pas que ça ») : chaque bouton n'envoie à Google que sa partie, même si d'autres parties diffèrent ; le formulaire ALTAIR
  * ne touche plus Google ni la description, le téléphone ou le site. Faux Google injecté, aucun appel réseau.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
-import { getGoogleFicheEdit, saveGoogleFiche } from "@/lib/services/marketing/google-fiche-edit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { saveGoogleSectionAction, saveSeoAction } from "@/app/(app)/referencement/actions";
 
@@ -33,7 +31,6 @@ const location: Record<string, unknown> = {
   },
 };
 const patches: { mask: string; body: Record<string, unknown> }[] = [];
-let refuse = false;
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
   headers: { get: () => null },
@@ -57,7 +54,6 @@ const fake: GoogleFetcher = async (url, init) => {
   if (u.pathname === "/v1/locations/10") {
     if (init.method === "GET") return res(200, location);
     if (init.method === "PATCH") {
-      if (refuse) return res(400, { error: { status: "INVALID_ARGUMENT", message: "Invalid phone" } });
       const body = JSON.parse(init.body!) as Record<string, unknown>;
       patches.push({ mask: u.searchParams.get("updateMask") ?? "", body });
       Object.assign(location, body);
@@ -79,7 +75,7 @@ const http: HttpFetcher = async (url, init) => {
   };
 };
 const T0 = new Date("2026-12-10T16:00:00Z");
-let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string, est2: string;
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string;
 
 beforeAll(async () => {
   vi.stubGlobal("fetch", () => {
@@ -87,10 +83,8 @@ beforeAll(async () => {
   });
   await resetTestDatabase();
   A = await makeTenant("FicheGoogle");
-  B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Fiche SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
-  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans fiche" })).id;
   const { url, cookie } = beginGoogleConnect(A.ctx, T0);
   await finishGoogleConnect(
     A.ctx,
