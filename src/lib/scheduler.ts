@@ -39,6 +39,7 @@ import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
@@ -434,6 +435,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pn = await runSupplierPaymentNotices(now);
         if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`);
+      },
+    },
+    // Rapport marketing du mois (v0.635, MKX-14) : le 1er à partir de 8 h, mois écoulé, seulement aux personnes qui l'ont demandé.
+    {
+      name: "rapport marketing du mois",
+      module: "marketing-aujourdhui",
+      run: async () => {
+        const r = await runMonthlyMarketingReports(todayParis(now), parisHHMM(now), publicAppUrl());
+        if (r.sent || r.skipped) info(`rapports marketing du mois : ${r.sent} envoyé(s), ${r.skipped} ignoré(s)`);
       },
     },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.

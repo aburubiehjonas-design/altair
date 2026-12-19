@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-298 tables, 3997 colonnes, 1075 clés étrangères, 1360 index, 552 contrôles, 146 déclencheurs.
+298 tables, 3999 colonnes, 1076 clés étrangères, 1361 index, 552 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -6701,7 +6701,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [partner_booking_imports](#t-partner_booking_imports) | Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client. | 14 | RLS par organisation |
 | [quotes](#t-quotes) | Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. | 40 | RLS par organisation |
 | [reputation_policies](#t-reputation_policies) | Règles de réponse aux avis (v0.90, ADR-100) : action par note (1 à 5 ★), ton, langue, mots interdits, alerte par e-mail, responsable désigné. | 11 | RLS par organisation |
-| [reputation_settings](#t-reputation_settings) | Lien « laisser un avis » de l'établissement (QR code à poser en salle) et signature des réponses. | 11 | RLS par organisation |
+| [reputation_settings](#t-reputation_settings) | Lien « laisser un avis » de l'établissement (QR code à poser en salle) et signature des réponses. | 13 | RLS par organisation |
 | [reservation_exceptions](#t-reservation_exceptions) | Exception du calendrier : fermeture (jour entier ou un service) ou capacité différente ce jour-là. | 10 | RLS par organisation |
 | [reservation_services](#t-reservation_services) | Service de réservation (Midi, Soir, Brunch…) : jours d'ouverture, première et dernière heure d'arrivée, pas des créneaux, couverts acceptés par créneau et par service, durée d'occupation d'une table. | 14 | RLS par organisation |
 | [reservation_settings](#t-reservation_settings) | Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). | 17 | RLS par organisation |
@@ -7465,10 +7465,12 @@ Lien « laisser un avis » de l'établissement (QR code à poser en salle) et si
 | `card_logo` | bytea | oui |  |  |
 | `qr_mode` | text | non | `'equilibre'::text` |  |
 | `qr_token` | text | oui |  | secret |
+| `monthly_report_by` | uuid | oui |  |  |
+| `monthly_report_last` | text | oui |  |  |
 
-Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `monthly_report_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
 
-Index : `reputation_settings_organization_id_fk_idx` `btree (organization_id)` ; `reputation_settings_pkey` (clé primaire) `btree (establishment_id)` ; `reputation_settings_qr_token_uq` (unique) `btree (qr_token)` ; `reputation_settings_updated_by_fkx` `btree (updated_by)`.
+Index : `reputation_settings_monthly_report_by_idx` `btree (monthly_report_by)` ; `reputation_settings_organization_id_fk_idx` `btree (organization_id)` ; `reputation_settings_pkey` (clé primaire) `btree (establishment_id)` ; `reputation_settings_qr_token_uq` (unique) `btree (qr_token)` ; `reputation_settings_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `reputation_settings_qr_mode_ck` `CHECK ((qr_mode = ANY (ARRAY['equilibre'::text, 'google'::text])))`.
 

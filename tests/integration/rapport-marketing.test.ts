@@ -1,0 +1,117 @@
+/** Rapport marketing du mois (v0.635, audit Marketing lot 2, MKX-14) : chiffres lus, envoi à la personne qui le demande, une fois. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  marketingMonthlyReport,
+  monthlyReportSetting,
+  runMonthlyMarketingReports,
+  setMonthlyReport,
+} from "@/lib/services/marketing/monthly-report";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+async function review(rating: number, reviewedOn: string, replied = false) {
+  await db.insert(schema.reviews).values({
+    organizationId: A.ctx.organizationId,
+    establishmentId: est,
+    source: "google",
+    reviewedOn,
+    rating,
+    author: "Client",
+    text: "Avis",
+    fingerprint: `fp-${Math.random()}`,
+    createdBy: A.userId,
+    ...(replied ? { replyText: "Merci", repliedAt: new Date() } : {}),
+  });
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Mois");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Mois SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Mois" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("rapport marketing du mois", () => {
+  it("avis du mois, comparaison, Google non relié dit, isolation", async () => {
+    await review(5, "2026-11-03", true);
+    await review(4, "2026-11-20");
+    await review(1, "2026-11-25", true);
+    await review(5, "2026-10-02");
+    await review(5, "2026-12-01");
+    const r = await marketingMonthlyReport(A.ctx, est, "2026-11");
+    expect(r.reviews).toMatchObject({ count: 3, previous: 1, replied: 2, low: 1, average: "3.3", complete: null });
+    expect(r.fiche).toBeNull();
+    expect(r.ficheMissing).toBe(false);
+    expect(r.social).toEqual({ published: 0, failed: 0 });
+    await expect(marketingMonthlyReport(B.ctx, est, "2026-11")).rejects.toThrow();
+    await expect(marketingMonthlyReport(A.ctx, est, "2026-13")).rejects.toThrow("Mois invalide");
+  });
+
+  it("envoi : seulement sur demande, à la personne, un mois une fois, droit marketing.manage pour activer", async () => {
+    await expect(setMonthlyReport(as("viewer"), est, true)).rejects.toThrow(PermissionDeniedError);
+    const mails = () =>
+      db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId));
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "comptoir@example.com", senderName: "Le Mois", appUrl: "http://localhost:3000" },
+    });
+    // Pas demandé : rien ne part.
+    expect(await runMonthlyMarketingReports("2026-12-01", "09:00", "http://localhost:3000")).toEqual({
+      sent: 0,
+      skipped: 0,
+    });
+    await setMonthlyReport(A.ctx, est, true);
+    expect(await monthlyReportSetting(A.ctx, est)).toMatchObject({ by: A.userId, mine: true, last: null });
+    // Le 1er avant 8 h : pas encore.
+    expect((await runMonthlyMarketingReports("2026-12-01", "07:45", null)).sent).toBe(0);
+    expect((await runMonthlyMarketingReports("2026-12-01", "08:00", "http://localhost:3000")).sent).toBe(1);
+    expect((await runMonthlyMarketingReports("2026-12-02", "08:00", "http://localhost:3000")).sent).toBe(0);
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.toEmail).toMatch(/^mois-\d+@test\.local$/);
+    expect(sent[0]!.subject).toBe("Marketing de novembre 2026 · Le Mois");
+    expect(sent[0]!.text).toContain("3 avis reçus");
+    expect(sent[0]!.text).toContain("/marketing-aujourdhui/rapport?");
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          eq(schema.auditLog.action, "marketing.monthly_report_sent"),
+        ),
+      );
+    expect(audit).toHaveLength(1);
+    await setMonthlyReport(A.ctx, est, false);
+    expect((await monthlyReportSetting(A.ctx, est)).by).toBeNull();
+    expect((await runMonthlyMarketingReports("2027-01-01", "09:00", null)).sent).toBe(0);
+  });
+
+  it("organisation de démonstration : jamais d'envoi", async () => {
+    await db
+      .update(schema.organizations)
+      .set({ isDemo: true })
+      .where(eq(schema.organizations.id, A.ctx.organizationId));
+    await setMonthlyReport(A.ctx, est, true);
+    const r = await runMonthlyMarketingReports("2027-01-01", "09:00", null);
+    expect(r).toEqual({ sent: 0, skipped: 1 });
+    await db
+      .update(schema.organizations)
+      .set({ isDemo: false })
+      .where(eq(schema.organizations.id, A.ctx.organizationId));
+  });
+});

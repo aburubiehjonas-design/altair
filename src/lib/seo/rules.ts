@@ -190,6 +190,11 @@ export interface AuditContext {
   reviewUrl: string | null;
   recentReviews: number;
   repliedRecentReviews: number;
+  /**
+   * Fiche Google reliée, telle que lue à la dernière synchronisation (v0.635, audit MKX-10) : un téléphone, un site, une
+   * description ou des horaires présents sur Google comptent même s'ils ne sont pas recopiés dans la fiche Référencement.
+   */
+  google?: { phone: string | null; website: string | null; description: string | null; hasHours: boolean } | null;
 }
 export interface AuditCheck {
   code: string;
@@ -203,7 +208,8 @@ export interface AuditCheck {
 /** Contrôle de visibilité : critères pondérés (poids entiers), chacun avec un conseil concret. */
 export function auditChecks(a: AuditContext): AuditCheck[] {
   const i = a.input;
-  const desc = i.description?.trim() ?? "";
+  const g = a.google ?? null;
+  const desc = (i.description?.trim() || g?.description?.trim()) ?? "";
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
   return [
@@ -218,14 +224,14 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "phone",
       label: "Téléphone public",
-      ok: !!i.phone,
+      ok: !!i.phone || !!g?.phone,
       weight: 2,
       advice: "Ajoutez le numéro que les clients appellent.",
     },
     {
       code: "website",
       label: "Site internet",
-      ok: !!i.website,
+      ok: !!i.website || !!g?.website,
       weight: 2,
       advice: "Indiquez votre site (ou votre page de réservation).",
     },
@@ -257,9 +263,10 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "hours",
       label: "Horaires connus",
-      ok: i.hours.length > 0,
+      ok: i.hours.length > 0 || !!g?.hasHours,
       weight: 2,
-      advice: "Les horaires sont repris des services de réservation : créez-les dans Réservations › Horaires.",
+      advice:
+        "Les horaires sont repris des services de réservation ou de votre fiche Google : créez-les dans Réservations › Horaires.",
       href: "/reservations/horaires",
     },
     { code: "menu", label: "Carte en ligne", ok: !!i.menuUrl, weight: 1, advice: "Ajoutez le lien vers votre carte." },

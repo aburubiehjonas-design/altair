@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, MapPin, MessageSquareText } from "lucide-react";
+import { monthLabel } from "@/lib/reputation/trend";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { marketingToday } from "@/lib/services/marketing/today";
@@ -135,6 +136,32 @@ export default async function MarketingTodayPage({
             </Card>
           </div>
         </>
+      )}
+
+      {t.trend && (
+        <Card
+          className="mb-4"
+          data-today-trend={t.trend.complete === null ? "inconnu" : t.trend.complete ? "complet" : "incomplet"}
+        >
+          <CardTitle hint="Avis Google par mois de dépôt, 6 derniers mois (le mois en cours n'est pas fini).">
+            Avis par mois
+          </CardTitle>
+          <ul className="mt-2 grid grid-cols-6 gap-1 text-center text-xs">
+            {t.trend.months.map((m) => (
+              <li key={m.month}>
+                <span className="block text-base font-semibold tabular-nums">{m.n}</span>
+                <span className="text-muted">{monthLabel(m.month).slice(0, 4)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-muted">{t.trend.message}</p>
+          <Link
+            href={`/marketing-aujourdhui/rapport?${e}`}
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium underline lg:min-h-0"
+          >
+            Rapport du mois
+          </Link>
+        </Card>
       )}
 
       {t.social && (
