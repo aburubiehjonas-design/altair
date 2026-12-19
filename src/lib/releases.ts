@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.623.0",
+    version: "0.629.0",
     date: "2026-12-19",
     title: "Le briefing du jour sur l'accueil",
     highlights: [
@@ -28,7 +28,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.622.0",
+    version: "0.628.0",
     date: "2026-12-19",
     title: "Moins de texte au téléphone",
     highlights: [
@@ -37,7 +37,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.621.0",
+    version: "0.627.0",
     date: "2026-12-19",
     title: "Un bouton « + » pour les gestes du quotidien",
     highlights: [
@@ -46,7 +46,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.620.0",
+    version: "0.626.0",
     date: "2026-12-19",
     title: "La même barre partout au téléphone",
     highlights: [
@@ -59,13 +59,25 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.619.0",
+    version: "0.625.0",
     date: "2026-12-19",
     title: "Plus de page sans issue",
     highlights: [
       { text: "Un compte « RH et planning » arrive directement sur Équipe.", href: "/equipe" },
       { text: "Les liens vers une page que votre rôle ne peut pas ouvrir ne sont plus proposés." },
       { text: "Les applis iPhone et iPad sont déclarées en français sur l'App Store." },
+    ],
+  },
+  {
+    version: "0.615.0",
+    date: "2026-12-19",
+    title: "HACCP : finitions",
+    highlights: [
+      { text: "Congélateur : le signe « − » est déjà là. Tapez 19, ALTAIR enregistre −19 °C.", href: "/haccp/releves" },
+      { text: "Les heures ne se coupent plus en fin de ligne (« 15 h 00 »)." },
+      { text: "« Tout le HACCP » est plus court sur téléphone.", href: "/haccp/registres" },
+      { text: "Le QR des PDF scellés renvoie toujours vers altair.paris." },
+      { text: "Personnel : une carte « Nouveau salarié » rappelle les 3 gestes d'accueil.", href: "/haccp/personnel" },
     ],
   },
   {

@@ -225,7 +225,11 @@ function useOfflineQueue(establishmentId: string) {
         if (r.ok) sent += b.entries.length;
         else setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.message}` });
       }
-      if (sent) setNotice({ tone: "success", text: `${pluriel(sent, "relevé saisi")} hors ligne envoyé(s).` });
+      if (sent)
+        setNotice({
+          tone: "success",
+          text: `${pluriel(sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
+        });
     } finally {
       busy.current = false;
       notifyStored();
@@ -389,7 +393,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
             setDigits(d);
           }}
           ariaLabel={`Température ${r.name}`}
-          placeholder="3,5"
+          defaultNeg={negative}
           invalid={out}
           buttonClassName="h-14 w-14 shrink-0 rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
           inputClassName="h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg"

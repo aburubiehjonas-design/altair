@@ -247,7 +247,7 @@ if (wantIos) {
   edit("ios/App/App/Info.plist", (s) => {
     const add = {
       CFBundleDisplayName: app.shortName,
-      // Audit UX v0.619 (A5) : l'App Store affichait « Langue : anglais » (modèle Capacitor en anglais).
+      // Audit UX v0.625 (A5) : l'App Store affichait « Langue : anglais » (modèle Capacitor en anglais).
       CFBundleDevelopmentRegion: "fr",
       NSCameraUsageDescription: app.camera,
       NSPhotoLibraryUsageDescription: "Choisir une photo déjà prise pour l'ajouter dans ALTAIR.",

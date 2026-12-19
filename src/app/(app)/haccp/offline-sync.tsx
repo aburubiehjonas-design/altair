@@ -86,7 +86,7 @@ export function HaccpOfflineSync() {
         );
         if (r.ok) sent++;
       }
-      if (sent) setNote(`${pluriel(sent, "saisie faite")} sans réseau envoyée(s).`);
+      if (sent) setNote(`${pluriel(sent, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`);
     } finally {
       busy.current = false;
       setQueue(readActions(store()));

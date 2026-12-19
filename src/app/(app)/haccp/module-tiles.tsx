@@ -15,6 +15,7 @@ import {
 import { dailyStatus, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
 import { cn } from "@/components/ui/cn";
 import type { NowKind, NowTask } from "@/lib/haccp/now";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Tuiles HACCP en couleurs (v0.193) : un coup d'œil suffit pour savoir où on en est.
@@ -41,7 +42,7 @@ export const MODULE_TILES: {
     title: "Températures",
     path: "/haccp/releves",
     readPath: "/haccp/temperatures",
-    unit: "relevé(s)",
+    unit: "relevé",
     icon: Thermometer,
     chip: HACCP_CHIP,
   },
@@ -50,7 +51,7 @@ export const MODULE_TILES: {
     title: "Livraisons",
     path: "/haccp/receptions/nouvelle",
     readPath: "/haccp/receptions",
-    unit: "livraison(s) contrôlée(s)",
+    unit: "livraison contrôlée",
     icon: Truck,
     chip: HACCP_CHIP,
   },
@@ -58,7 +59,7 @@ export const MODULE_TILES: {
     module: "nettoyage",
     title: "Nettoyage",
     path: "/haccp/nettoyage",
-    unit: "poste(s)",
+    unit: "poste",
     icon: Sparkles,
     chip: HACCP_CHIP,
   },
@@ -66,7 +67,7 @@ export const MODULE_TILES: {
     module: "tracabilite",
     title: "Traçabilité",
     path: "/haccp/tracabilite",
-    unit: "étiquette(s)",
+    unit: "étiquette",
     icon: Camera,
     chip: HACCP_CHIP,
   },
@@ -74,11 +75,11 @@ export const MODULE_TILES: {
     module: "checklists",
     title: "Contrôles",
     path: "/haccp/checklists",
-    unit: "liste(s)",
+    unit: "liste",
     icon: ListChecks,
     chip: HACCP_CHIP,
   },
-  { module: "huiles", title: "Huiles", path: "/haccp/huiles", unit: "contrôle(s)", icon: Droplets, chip: HACCP_CHIP },
+  { module: "huiles", title: "Huiles", path: "/haccp/huiles", unit: "contrôle", icon: Droplets, chip: HACCP_CHIP },
 ];
 
 /**
@@ -154,7 +155,7 @@ export function statusLabel(st: TileStatus, done: number, expected: number | nul
   const what = unit.startsWith("livraison") ? " livraisons" : " faits";
   if (st === "partiel") return `${Math.min(done, expected ?? done)}/${expected}${what}`;
   if (st === "rien") return `À faire · 0/${expected}`;
-  return done ? `${done} ${unit} aujourd'hui` : "Rien de prévu";
+  return done ? `${pluriel(done, unit)} aujourd'hui` : "Rien de prévu";
 }
 
 /** État d'aujourd'hui d'un module, d'après la grille jour par jour (dernière colonne = aujourd'hui). */
