@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -21,13 +22,14 @@ export default async function LotSearchPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const q = typeof sp.q === "string" ? sp.q : "";
   const r = await searchLot(s.ctx, scope.establishmentIds, q);
-  const total = r.receptions.length + r.labels.length + r.lots.length;
+  const canAlert = hasPermission(s.ctx, "haccp.record");
+  const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length;
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Retrouver un lot"
-        description="Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées et le lot à date limite du stock, de tous vos établissements accessibles."
+        description="Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées, les préparations faites avec le lot et le stock, de tous vos établissements accessibles."
       />
       <form method="get" action="/haccp/tracabilite/lot" className="mb-6 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -60,6 +62,64 @@ export default async function LotSearchPage({
         </EmptyState>
       ) : (
         <div className="space-y-6">
+          <Card data-testid="lot-sites">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">
+                <strong>{pluriel(r.sites.length, "site concerné", "sites concernés")} :</strong> {r.sites.join(", ")}
+              </p>
+              {canAlert && (
+                <Link
+                  href={`/haccp/alerte?lot=${encodeURIComponent(r.query)}`}
+                  className="inline-flex h-11 items-center rounded-btn bg-danger px-4 text-sm font-semibold text-white"
+                >
+                  Lancer un rappel
+                </Link>
+              )}
+            </div>
+          </Card>
+          {r.preparations.length > 0 && (
+            <Card>
+              <CardTitle hint="Étiquettes cuisine">{pluriel(r.preparations.length, "préparation")}</CardTitle>
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Faite le</th>
+                      <th>Préparation</th>
+                      <th>Lot</th>
+                      <th>DLC</th>
+                      <th>Lien avec le lot</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.preparations.map((x) => (
+                      <tr key={x.id}>
+                        <td className="whitespace-nowrap text-sm">
+                          {fmtDateTime(new Date(x.producedAt))}
+                          <p className="text-xs text-muted">{x.establishmentName}</p>
+                        </td>
+                        <td>{x.productLabel}</td>
+                        <td className="font-mono text-xs">{x.lotNumber}</td>
+                        <td>{fr(x.dlc)}</td>
+                        <td className="text-sm">
+                          {x.link === "lot" ? (
+                            <Badge tone="danger">lot noté sur l&apos;étiquette</Badge>
+                          ) : (
+                            <>
+                              <Badge tone="warning">à vérifier</Badge>{" "}
+                              {x.link === "ingredient"
+                                ? `contient « ${x.via} », faite pendant la vie du lot`
+                                : "production notée sur la photo d'étiquette"}
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
           {r.receptions.length > 0 && (
             <Card>
               <CardTitle hint="Contrôles à réception">{pluriel(r.receptions.length, "livraison")}</CardTitle>

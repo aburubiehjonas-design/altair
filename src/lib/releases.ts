@@ -17,6 +17,28 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.613.0",
+    date: "2026-12-19",
+    title: "HACCP : méthode HACCP et alertes sanitaires",
+    highlights: [
+      {
+        text: "Plan sanitaire : chaque famille de production a son diagramme. 4 cases oui/non disent si une étape est un point critique.",
+        href: "/haccp/pms",
+      },
+      {
+        text: "« Retrouver un lot » trouve aussi les préparations faites avec ce lot et les sites concernés.",
+        href: "/haccp/tracabilite",
+      },
+      {
+        text: "Nouvelle page « Alerte sanitaire » : rappel d'un fournisseur ou suspicion d'intoxication, avec qui prévenir.",
+        href: "/haccp/alerte",
+      },
+      {
+        text: "Textes officiels à jour : formation hygiène (arrêté du 12 février 2024), refroidissement rapide obligatoire en restauration collective.",
+      },
+    ],
+  },
+  {
     version: "0.612.0",
     date: "2026-12-19",
     title: "HACCP : des registres incontestables",

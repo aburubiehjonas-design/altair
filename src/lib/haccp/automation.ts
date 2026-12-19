@@ -134,6 +134,8 @@ export const CORRECTIVE_SOURCES = [
   { code: "thermometre", label: "Thermomètre non fiable (eau glacée)" },
   { code: "reception", label: "Livraison non conforme" },
   { code: "laboratoire", label: "Analyse du laboratoire non conforme" },
+  { code: "rappel_fournisseur", label: "Rappel ou retrait demandé par un fournisseur" },
+  { code: "tiac", label: "Suspicion d'intoxication alimentaire (TIAC)" },
 ] as const;
 export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;

@@ -19,7 +19,8 @@ import {
   formatRange,
   formatTemperature,
 } from "./rules";
-import { COOLING_LIMIT, coolingMethodLabel } from "./cooling";
+import { COOLING_LIMIT, COOLING_RULE_SCOPE, coolingMethodLabel } from "./cooling";
+import { buildDiagram, CCP_QUESTIONS, deduceFamilies, resolveFamilies } from "./ccp";
 
 export type PmsStatus = "renseigne" | "a_valider" | "manquant";
 export const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
@@ -102,6 +103,8 @@ export type PmsInput = {
   /** Enregistrements des 30 derniers jours (annulés exclus). */
   records: { label: string; total: number; nonConform: number | null }[];
   corrective: { total: number; open: number };
+  /** HX-06 : familles de production choisies (null = déduites des réglages) et réponses à l'arbre de décision CCP. */
+  method?: { families: string[] | null; answers: Record<string, boolean[]> | null } | null;
   today: string;
 };
 
@@ -218,7 +221,7 @@ export function buildPms(input: PmsInput): {
       },
       {
         kind: "verify",
-        text: "Formation : en restauration commerciale, au moins une personne de l'établissement justifie d'une formation en hygiène alimentaire adaptée (décret n° 2011-731 du 24 juin 2011, arrêté du 5 octobre 2011). Attestation à conserver avec ce plan.",
+        text: "Formation : en restauration commerciale, au moins une personne de l'établissement justifie d'une formation en hygiène alimentaire adaptée (Code rural, art. L233-4 et D233-12 ; arrêté du 12 février 2024, formation de 14 h). Attestation à conserver avec ce plan.",
       },
       {
         kind: "team",
@@ -460,7 +463,7 @@ export function buildPms(input: PmsInput): {
         "Refroidissement rapide",
         "Multiplication des spores (ex. Clostridium perfringens)",
         "Cellule ou bain glacé, petites quantités",
-        `De ${formatTemperature(COOLING_LIMIT.startTemp)} à moins de ${formatTemperature(COOLING_LIMIT.targetTemp)} en moins de ${COOLING_LIMIT.maxMinutes / 60} h (arrêté du 21 décembre 2009)`,
+        `De ${formatTemperature(COOLING_LIMIT.startTemp)} à moins de ${formatTemperature(COOLING_LIMIT.targetTemp)} en moins de ${COOLING_LIMIT.maxMinutes / 60} h (${COOLING_RULE_SCOPE})`,
         "Refroidissement, courbe mesurée",
         "Produit jeté si le délai est dépassé",
       ],
@@ -522,6 +525,39 @@ export function buildPms(input: PmsInput): {
         href: "/haccp/refroidissement",
         action: "Régler une méthode",
       });
+    // HX-06 : diagramme de fabrication par famille de production et classement de chaque étape (arbre de décision).
+    const fam = resolveFamilies(
+      input.method?.families ?? null,
+      deduceFamilies({
+        equipmentKinds: input.equipment.map((x) => x.kind),
+        coolingMethods: input.coolingMethods.length,
+      }),
+    );
+    b.push({
+      kind: "text",
+      text: `Familles de production${fam.deduced ? " (déduites des réglages)" : ""} et points critiques. Dangers : B biologique, C chimique, P physique, A allergène. Arbre de décision : Q1 ${CCP_QUESTIONS[0]} Q2 ${CCP_QUESTIONS[1]} Q3 ${CCP_QUESTIONS[2]} Q4 ${CCP_QUESTIONS[3]} Q1 non ou Q3 non : BPH ; Q2 oui ou Q4 non : CCP ; Q4 oui : PRPo.`,
+    });
+    const yn = (a: boolean[]) => a.map((v, i) => `Q${i + 1} ${v ? "oui" : "non"}`).join(", ");
+    for (const code of fam.codes) {
+      const d = buildDiagram(code, input.method?.answers)!;
+      const diagram = `Diagramme « ${d.label} » : ${d.steps.map((s) => s.label).join(" → ")}.`;
+      b.push(
+        d.confirmed
+          ? { kind: "text", text: diagram }
+          : { kind: "verify", text: `${diagram} Réponses types proposées par ALTAIR, à confirmer.` },
+      );
+      b.push({
+        kind: "table",
+        columns: ["Étape", "Dangers", "Arbre", "Classement", "Limite, surveillance, action"],
+        rows: d.steps.map((s) => [
+          s.label,
+          s.dangers,
+          yn(s.answers),
+          `${s.cls} : ${s.why}`,
+          s.cls === "BPH" ? "Bonnes pratiques (section 2)" : `${s.limit} · ${s.monitoring} · ${s.action}`,
+        ]),
+      });
+    }
     b.push({
       kind: "team",
       text: "Les limites sont rappelées à l'écran au moment de la saisie : une valeur hors limite ouvre une action corrective à remplir sur place.",
