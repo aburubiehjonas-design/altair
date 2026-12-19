@@ -10,7 +10,7 @@
 - HX-16 : `recordCleaning` refuse de revalider le même jour un poste déjà validé (sauf 2e passage du soir ≥ 17 h pour « après chaque service ») ; renvoi (même clientRef) ou file hors ligne : 0 sans erreur ; le poste est enregistré à l'heure de référence (`doneAt` explicite).
 - HX-18 : contrôles d'huile dans la file hors ligne (`OfflineOil`, `oilFromForm`, sync dans `syncOfflineHaccpAction`, repli dans `OilForm`) ; `recordOilCheck` accepte `offline` (heure de l'appareil, refus futur / > 72 h) et ne crée jamais de doublon (migration 0268 : `oil_checks.client_ref` + index unique partiel).
 - HX-20 : `haccpGroupBoard` (src/lib/services/haccp/haccp-group.ts), 4 requêtes groupées quel que soit le nombre de sites ; page /haccp/groupe (lecture seule) ; lien depuis Suivi par jour (≥ 2 établissements) et entrée dans les sections HACCP. 50 sites : 7 ms mesurés en test (base locale).
-- Migration `0268_haccp_huiles_hors_ligne`. Reste : voir K-640.
+- Migration `0268_haccp_huiles_hors_ligne`. Reste : voir K-642.
 
 ## [0.613.0] — 19/12/2026 — HACCP : méthode HACCP et crises (audit HACCP, lot 3)
 
