@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.628.0",
+    date: "2026-12-19",
+    title: "Moins de texte au téléphone",
+    highlights: [
+      { text: "Au téléphone, la phrase d'explication en haut des pages tient en deux lignes." },
+      { text: "Le site ALTAIR n'a plus de texte trop petit." },
+    ],
+  },
+  {
     version: "0.627.0",
     date: "2026-12-19",
     title: "Un bouton « + » pour les gestes du quotidien",

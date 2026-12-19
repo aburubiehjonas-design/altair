@@ -148,7 +148,9 @@ export default async function SiteHome() {
           </div>
           <div className="mt-16 rounded-sheet border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-display text-xl font-bold tracking-[-0.02em]">Et ce n&apos;est que le début</p>
+              <p className="font-display text-xl font-bold tracking-[-0.02em]">
+                Et ce n&apos;est que le début <span className="st-soon ml-1 align-middle">Bientôt</span>
+              </p>
               <Link href="/decouvrir/ecosysteme" className="st-link">
                 Voir tout l&apos;écosystème
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -161,7 +163,6 @@ export default async function SiteHome() {
                   className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2 text-sm font-medium"
                 >
                   {c.name}
-                  <span className="st-soon">Bientôt</span>
                 </li>
               ))}
             </ul>

@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.628.0] — 19/12/2026 — Audit UX, lot 4 « Moins de texte »
+
+### Changé (audit UX et design du 19/12, lot 4 choisi par Jonas)
+- **Site public (D3)** : plus aucun texte sous 12 px (« Bientôt », appareils des boutiques, barre d'adresse des captures) ; « Bientôt » n'est plus répété sur chaque module à venir, une seule pastille à côté de « Et ce n'est que le début ».
+- **Moins de texte au téléphone (D2)** : la phrase d'en-tête des pages tient en deux lignes au plus sous 640 px (HACCP garde son réglage : aucune phrase au téléphone).
+
+### Déjà en place (constats de l'audit trop larges, vérifiés dans le code)
+- **E1 Saisir une fois** : l'établissement choisi est déjà mémorisé d'un module à l'autre (cookie, `scope-data.ts`) ; la réception HACCP propose déjà les commandes attendues (v0.262) ; le remplaçant proposé est fait au lot 2.
+- **E2 Bien démarrer** : la liste « Bien démarrer » de l'accueil coche déjà seule ses étapes d'après les données saisies (`getting-started.ts`).
+- **D1 Design system** : la règle de lint refuse déjà couleurs, tailles et rayons hors jetons (v0.518). La réduction des 48 nuances d'état à 12 et le passage des 639 boutons bruts au composant restent à faire en dehors des heures de travail des autres fils (beaucoup de fichiers communs) : K-635.
+- Aucune migration.
+
 ## [0.627.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
 
 ### Ajouté (audit UX et design du 19/12, lot 3 choisi par Jonas)
