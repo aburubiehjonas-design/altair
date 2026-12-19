@@ -4,12 +4,7 @@ import { Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import Link from "next/link";
-import {
-  listCatalog,
-  listCatalogManagers,
-  listCatalogSuppliers,
-  platformPurchasingRole,
-} from "@/lib/services/platform/platform-catalog";
+import { listCatalog, listCatalogSuppliers, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { D } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
@@ -35,7 +30,6 @@ import {
   deleteCatalogItemAction,
   importCatalogAction,
   setCatalogItemHiddenAction,
-  setCatalogManagerAction,
   updateCatalogItemAction,
 } from "./actions";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -165,9 +159,8 @@ export default async function PlatformPurchasingPage({
   const role = await platformPurchasingRole(s.user.id);
   if (!role || !BASE_ACHATS_ACTIVE) notFound();
   const sp = await searchParams;
-  const [{ items, subscribers, restaurantsPerItem }, managers, base, chosenIcons] = await Promise.all([
+  const [{ items, subscribers, restaurantsPerItem }, base, chosenIcons] = await Promise.all([
     listCatalog(s.user.id),
-    role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]),
     listCatalogSuppliers(s.user.id, undefined, sp.compte ?? null),
     listFamilyIcons(),
   ]);
@@ -604,47 +597,6 @@ export default async function PlatformPurchasingPage({
           ))}
           {pager("bas")}
         </div>
-      )}
-      {role === "admin" && (
-        <Card className="mt-8" data-catalog-managers>
-          <CardTitle hint="Ils gèrent cette base et rien d'autre de l'administration ALTAIR">
-            Responsables des achats
-          </CardTitle>
-          {managers.length ? (
-            <ul className="mb-4 divide-y divide-border">
-              {managers.map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span>
-                    <span className="font-medium">{m.name}</span> <span className="text-muted">{m.email}</span>
-                  </span>
-                  <ActionForm
-                    action={setCatalogManagerAction}
-                    submit="Retirer"
-                    hidden={{ email: m.email, on: "0" }}
-                    buttonClass="text-xs font-medium text-danger hover:underline"
-                    className="space-y-0"
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mb-4 text-sm text-muted">Aucun pour l&apos;instant.</p>
-          )}
-          <ActionForm
-            action={setCatalogManagerAction}
-            submit="Donner l'accès"
-            hidden={{ on: "1" }}
-            reset
-            className="max-w-md"
-          >
-            <div>
-              <Label htmlFor="cm-email" required>
-                E-mail de son compte ALTAIR
-              </Label>
-              <Input id="cm-email" name="email" type="email" required placeholder="achats@exemple.fr" />
-            </div>
-          </ActionForm>
-        </Card>
       )}
     </>
   );

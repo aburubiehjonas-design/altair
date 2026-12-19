@@ -24,6 +24,7 @@ import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-ref
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "./admin-code";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
 async function admin() {
@@ -63,7 +64,12 @@ export async function suspendOrganizationAction(_p: FormState, f: FormData): Pro
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
   try {
-    await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), {
+      ...a.meta,
+      reason: String(f.get("reason") ?? ""),
+      notify: f.get("notify") === "1",
+      onMailQueued: deliverAfterResponse,
+    });
   } catch (e) {
     return fail(e);
   }

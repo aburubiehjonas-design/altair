@@ -1835,6 +1835,13 @@
       "when": 1797654361375,
       "tag": "0263_rh_mot_de_passe_salarie",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1797661855432,
+      "tag": "0264_retrait_responsable_achats",
+      "breakpoints": true
     }
   ]
 }

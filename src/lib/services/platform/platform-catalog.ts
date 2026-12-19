@@ -1,7 +1,7 @@
 /**
  * Base Achats commune (v0.226, « centrale d'achat » demandée par le porteur le 06/12/2026) : la liste de produits de départ
  * que reçoit chaque nouvel abonné Achats, gérée depuis l'administration ALTAIR (/plateforme/achats) par un super-administrateur
- * ou un « responsable des achats » de la plateforme (users.platform_purchasing, aucun autre accès de l'administration).
+ * (le « responsable des achats » de la plateforme, users.platform_purchasing, est retiré en v0.603).
  *
  * Règles (ADR-226) :
  * - Produits (nom, unité, catégorie, famille, colis) ; depuis v0.227 aussi fournisseurs et prix (platform-catalog-suppliers.ts, ADR-227).
@@ -23,7 +23,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { D } from "@/lib/finance";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
-import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
+import { PlatformActionError } from "@/lib/services/platform/platform";
 import {
   CATALOG_CATEGORIES,
   assertCatalogManager,
@@ -806,50 +806,6 @@ export async function importCatalogUnscoped(
   });
 }
 
-/** Responsables des achats de la plateforme (réservé au super-administrateur). */
-export async function listCatalogManagersUnscoped(adminUserId: string, dbx: DB = defaultDb) {
-  if ((await platformPurchasingRole(adminUserId, dbx)) !== "admin") throw new PlatformAccessError();
-  return dbx
-    .select({ id: schema.users.id, email: schema.users.email, name: schema.users.displayName })
-    .from(schema.users)
-    .where(and(eq(schema.users.platformPurchasing, true), isNull(schema.users.disabledAt)))
-    .orderBy(asc(schema.users.email));
-}
-
-export async function setCatalogManagerUnscoped(
-  adminUserId: string,
-  email: string,
-  on: boolean,
-  meta: Meta = { ip: null },
-  dbx: DB = defaultDb,
-) {
-  if ((await platformPurchasingRole(adminUserId, dbx)) !== "admin") throw new PlatformAccessError();
-  const e = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new PlatformActionError("Adresse e-mail invalide.");
-  return dbx.transaction(async (tx) => {
-    const [u] = await tx
-      .select({ id: schema.users.id, admin: schema.users.platformAdmin })
-      .from(schema.users)
-      .where(and(sql`lower(${schema.users.email}) = ${e}`, isNull(schema.users.disabledAt)))
-      .limit(1);
-    if (!u)
-      throw new PlatformActionError(
-        "Aucun compte actif avec cette adresse : la personne crée d'abord son compte ALTAIR.",
-      );
-    await tx.update(schema.users).set({ platformPurchasing: on }).where(eq(schema.users.id, u.id));
-    await writeAudit(tx, {
-      organizationId: null,
-      userId: adminUserId,
-      action: on ? "platform.purchasing_grant" : "platform.purchasing_revoke",
-      entityType: "user",
-      entityId: u.id,
-      ip: meta.ip,
-      after: { email: e },
-    });
-    return u.id;
-  });
-}
-
 /** Points d'entrée : la base est commune à tous les restaurants, ces traitements traversent volontairement les organisations. */
 export const listCatalog = (...a: Parameters<typeof listCatalogUnscoped>) =>
   withoutTenant(() => listCatalogUnscoped(...a));
@@ -865,10 +821,6 @@ export const deleteCatalogItem = (...a: Parameters<typeof deleteCatalogItemUnsco
   withoutTenant(() => deleteCatalogItemUnscoped(...a));
 export const importCatalog = (...a: Parameters<typeof importCatalogUnscoped>) =>
   withoutTenant(() => importCatalogUnscoped(...a));
-export const listCatalogManagers = (...a: Parameters<typeof listCatalogManagersUnscoped>) =>
-  withoutTenant(() => listCatalogManagersUnscoped(...a));
-export const setCatalogManager = (...a: Parameters<typeof setCatalogManagerUnscoped>) =>
-  withoutTenant(() => setCatalogManagerUnscoped(...a));
 export const listCatalogSuppliers = (...a: Parameters<typeof listCatalogSuppliersUnscoped>) =>
   withoutTenant(() => listCatalogSuppliersUnscoped(...a));
 export const createCatalogSupplier = (...a: Parameters<typeof createCatalogSupplierUnscoped>) =>

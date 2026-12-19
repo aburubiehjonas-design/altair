@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.603.0",
+    date: "2026-12-18",
+    title: "Assistance ALTAIR plus discrète",
+    highlights: [
+      {
+        text: "Quand l'équipe ALTAIR vous aide sur votre compte, le n° de sécurité sociale, l'IBAN, le titre de séjour et la santé de vos salariés restent masqués ; s'il faut les voir, c'est écrit dans votre journal.",
+      },
+      {
+        text: "Si votre accès est suspendu, le propriétaire reçoit un e-mail qui l'explique.",
+      },
+    ],
+  },
+  {
     version: "0.602.0",
     date: "2026-12-18",
     title: "Gestes sensibles de l'équipe ALTAIR mieux protégés",

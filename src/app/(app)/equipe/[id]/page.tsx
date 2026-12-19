@@ -420,7 +420,7 @@ export default async function EmployeePage({
               <CardTitle
                 hint="Chiffrées sur le serveur"
                 action={
-                  data.canSeeSensitive && (data.socialSecurity || data.iban) ? (
+                  (data.canSeeSensitive && (data.socialSecurity || data.iban)) || data.assistanceMasked ? (
                     sp.voir === "1" ? (
                       <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">
                         Masquer
@@ -435,6 +435,12 @@ export default async function EmployeePage({
               >
                 Sécurité sociale et banque
               </CardTitle>
+              {data.assistanceMasked && (
+                <p className="mb-2 text-xs text-muted" data-assistance-masque>
+                  Assistance ALTAIR : NIR, IBAN, titre de séjour et santé sont masqués. « Afficher en clair » est
+                  inscrit au journal du restaurant.
+                </p>
+              )}
               <dl>
                 <Row label="N° de sécurité sociale">
                   {data.socialSecurity && <span className="num">{data.socialSecurity}</span>}
@@ -456,7 +462,9 @@ export default async function EmployeePage({
             <Card>
               <CardTitle>Santé et urgence</CardTitle>
               <dl>
-                <Row label="Handicap (RQTH)">{e.disability ? "Oui" : "Non"}</Row>
+                <Row label="Handicap (RQTH)">
+                  {data.assistanceMasked ? "Masqué pendant l'assistance" : e.disability ? "Oui" : "Non"}
+                </Row>
                 <Row label="Suivi médical">{e.reinforcedMedical ? "Renforcé" : "Simple"}</Row>
                 {data.canSeeSensitive && (
                   <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>

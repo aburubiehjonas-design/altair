@@ -8,19 +8,23 @@ export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Meta = { ip: string | null };
 export const CATALOG_CATEGORIES = ["food", "beverage", "cleaning_maintenance", "other"] as const;
 
-/** Qui peut gérer la base : super-administrateur ou responsable des achats de la plateforme, compte actif. Relu en base. */
+/**
+ * Qui peut gérer la base : le super-administrateur seulement, compte actif, relu en base. Le « responsable des achats de la
+ * plateforme » (users.platform_purchasing) est retiré en v0.603 (audit admin AA-09) : plus aucun droit d'administration en dehors
+ * du super-administrateur.
+ */
 export async function platformPurchasingRole(
   userId: string | null | undefined,
   dbx: DB = defaultDb,
-): Promise<"admin" | "purchasing" | null> {
+): Promise<"admin" | null> {
   if (!userId || !z.string().uuid().safeParse(userId).success) return null;
   const [u] = await dbx
-    .select({ admin: schema.users.platformAdmin, buyer: schema.users.platformPurchasing, off: schema.users.disabledAt })
+    .select({ admin: schema.users.platformAdmin, off: schema.users.disabledAt })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
   if (!u || u.off) return null;
-  return u.admin ? "admin" : u.buyer ? "purchasing" : null;
+  return u.admin ? "admin" : null;
 }
 export async function assertCatalogManager(userId: string, dbx: DB) {
   const r = await platformPurchasingRole(userId, dbx);
