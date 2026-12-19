@@ -287,7 +287,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const res = await p.goto(BASE + "/profil");
     assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
     // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
-    // Mon compte en une colonne (v0.633.2, demande de Jonas du 19/12) : identité en tête, puis lignes qui s'ouvrent sur place.
+    // Mon compte en une colonne (v0.633.7, demande de Jonas du 19/12) : identité en tête, puis lignes qui s'ouvrent sur place.
     await p.locator("[data-identity]").waitFor();
     await p.locator("[data-password-card] summary").click();
     await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
