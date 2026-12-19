@@ -15,6 +15,8 @@ import {
   teamMailConfig,
 } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCampaign, sendCampaign, sendTest } from "@/lib/services/marketing/marketing";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Boîte ALTAIR en secours (v0.323) : un restaurant sans Gmail relié envoie ses e-mails d'équipe depuis la boîte de la plateforme.
@@ -52,6 +54,23 @@ afterAll(async () => {
 });
 
 describe("boîte ALTAIR en secours", () => {
+  it("newsletter : jamais par la boîte ALTAIR, seulement par la boîte du restaurant (audit sécurité N-04, choix de Jonas 19/12)", async () => {
+    expect((await teamMailConfig(R.org.id))?.via).toBe("plateforme");
+    const co = await createCompany(R.ctx, { legalName: "Bistrot SAS" });
+    const est = (await createEstablishment(R.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+    const c = await createCampaign(R.ctx, {
+      establishmentId: est,
+      title: "Hiver",
+      segment: "accord",
+      subject: "Carte d'hiver",
+      body: "Bonjour {prénom}",
+    });
+    await expect(sendCampaign(R.ctx, c.id, "2026-12-19")).rejects.toThrow(/Boîte d'envoi non configurée/);
+    await expect(sendTest(R.ctx, c.id, "test@example.com")).rejects.toThrow(/Boîte d'envoi non configurée/);
+    const rows = await rowsOf(R.org.id);
+    expect(rows.filter((r) => r.kind === "campagne" || r.kind === "campagne_test")).toEqual([]);
+  });
+
   it("sans Gmail relié : e-mail au nom du restaurant via ALTAIR, envoyé par la boîte de la plateforme", async () => {
     expect(await activeMailConfig(R.org.id)).toBeNull();
     const cfg = await withTenant(R.org.id, () => teamMailConfig(R.org.id));
