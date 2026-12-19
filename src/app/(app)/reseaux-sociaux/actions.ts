@@ -19,9 +19,11 @@ import {
   saveMetaConnection,
   saveSocialSettings,
   schedulePhotoPost,
+  scheduleVideoPost,
   updatePost,
 } from "@/lib/services/marketing/social";
 import type { FormState } from "@/components/ui/action-form";
+import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -41,6 +43,77 @@ const done = (message: string): FormState => {
   refresh();
   return { status: "success", message };
 };
+
+type VideoStep =
+  | { ok: true; id?: string; parts?: number; partBytes?: number; seconds?: number | null }
+  | { ok: false; message: string };
+const videoFail = (e: unknown): VideoStep => {
+  if (e instanceof VideoError || e instanceof SocialError || e instanceof PermissionDeniedError)
+    return { ok: false, message: e.message };
+  console.error("[vidéo]", e);
+  return { ok: false, message: "Erreur technique pendant l'envoi de la vidéo." };
+};
+
+/** Vidéo (v0.637) : début d'envoi par morceaux. */
+export async function startVideoAction(
+  establishmentId: string,
+  fileName: string,
+  mime: string,
+  size: number,
+): Promise<VideoStep> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const r = await startVideoUpload(s.ctx, establishmentId, { fileName, mime, size });
+    return { ok: true, id: r.id, parts: r.parts, partBytes: r.partBytes };
+  } catch (e) {
+    return videoFail(e);
+  }
+}
+
+/** Un morceau de 4 Mo (FormData : id, idx, part). */
+export async function putVideoPartAction(f: FormData): Promise<VideoStep> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const part = f.get("part");
+    if (!(part instanceof Blob)) return { ok: false, message: "Morceau manquant." };
+    await putVideoPart(s.ctx, str(f, "id"), Number(str(f, "idx")), new Uint8Array(await part.arrayBuffer()));
+    return { ok: true };
+  } catch (e) {
+    return videoFail(e);
+  }
+}
+
+/** Fin d'envoi : vérification de la vidéo. */
+export async function finishVideoAction(id: string): Promise<VideoStep> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const r = await finishVideoUpload(s.ctx, id);
+    return { ok: true, id: r.id, seconds: r.seconds };
+  } catch (e) {
+    return videoFail(e);
+  }
+}
+
+/** Programme la vidéo envoyée (reel Instagram et / ou vidéo Facebook). */
+export async function scheduleVideoAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  try {
+    if (!str(f, "videoId")) return { status: "error", message: "Envoyez d'abord la vidéo." };
+    await scheduleVideoPost(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      videoId: str(f, "videoId"),
+      networks: f.getAll("networks").map(String),
+      caption: withHashtags(str(f, "caption"), parseHashtags(str(f, "hashtags"))),
+      scheduledAt: str(f, "scheduledAt"),
+    });
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  redirect(
+    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
+  );
+}
 
 /** Publication à partir de photos de la photothèque : photo, carrousel ou story. */
 export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
