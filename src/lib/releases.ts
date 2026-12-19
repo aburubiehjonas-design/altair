@@ -29,6 +29,29 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.608.0",
+    date: "2026-12-19",
+    title: "Réponses automatiques aux avis retrouvées",
+    highlights: [
+      {
+        text: "Marketing › Google a de nouveau un onglet « Réponses automatiques » : une réponse par note et l'interrupteur « Automatique ».",
+        href: "/administration/modules/reponses-avis",
+      },
+      { text: "Un bouton « Réponses automatiques » est aussi en haut de la page Avis." },
+    ],
+  },
+  {
+    version: "0.607.0",
+    date: "2026-12-19",
+    title: "Newsletters toujours depuis la boîte du restaurant",
+    highlights: [
+      {
+        text: "Une newsletter part uniquement depuis la boîte Gmail reliée par le restaurant, jamais depuis celle d'ALTAIR.",
+        href: "/equipe/emails",
+      },
+    ],
+  },
+  {
     version: "0.606.0",
     date: "2026-12-19",
     title: "Serveur à jour et mieux fermé",

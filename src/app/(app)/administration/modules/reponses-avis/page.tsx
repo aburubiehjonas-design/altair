@@ -55,6 +55,11 @@ export default async function ReplyRulesPage({
         eyebrow={`Réglages · Modules · ${est.name}`}
         title="Réponses aux avis"
         description="Une réponse par note. ALTAIR l'adapte à chaque avis (prénom, ce que le client a aimé ou regretté) et la publie sur Google 1 heure après l'arrivée de l'avis."
+        actions={
+          <Link href="/reputation" className="text-sm text-accent underline">
+            Voir les avis
+          </Link>
+        }
       />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">

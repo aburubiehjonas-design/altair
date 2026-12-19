@@ -7,6 +7,19 @@
 - **Brouillon introuvable** : la tuile ouvre le catalogue, où les brouillons ne se voient pas. Chaque vrai brouillon a maintenant sa ligne « Finir la commande <fournisseur> » dans « À faire maintenant », avec un lien direct vers le bon (3 au plus). Les bons vides restent visibles dans l'onglet Brouillons de l'historique.
 - Sans migration. Test : `tests/integration/achats-brouillons-accueil.test.ts`.
 
+## [0.608.0] — 19/12/2026 — Réponses automatiques aux avis faciles à retrouver
+
+### Changé (demande de Jonas du 19/12 : « je n'ai plus la partie où je pouvais mettre mes réponses avis et mettre automatique »)
+- La page des réponses aux avis (une réponse par note + interrupteur « Automatique ») était seulement dans Réglages › Modules depuis la v0.569. Elle est de nouveau dans Marketing › Google : onglet « Réponses automatiques » du sous-menu et bouton sur la page Avis ; la page renvoie aux avis (« Voir les avis »).
+- Aucune migration.
+
+## [0.607.0] — 19/12/2026 — Sécurité des données, lot 3
+
+### Vérifié et verrouillé (audit sécurité du 18/12, lot 3, choix de Jonas)
+- **Newsletters depuis la boîte du restaurant seulement (N-04)** : Jonas a choisi « Seulement sa propre boîte ». Le code le faisait déjà (campagnes et e-mails de test passent par `activeMailConfig`, jamais par la boîte ALTAIR de secours) : le constat de l'audit était trop large. Nouveau test dans `tests/integration/mail-platform-fallback.test.ts` pour que cela ne change pas.
+- **Clé Apple Wallet (N-14) et clé de chiffrement (N-15)** : rangées par Jonas dans son gestionnaire de mots de passe, fichier `pass.pem` effacé de son PC (19/12). La clé de chiffrement reste aussi dans la sauvegarde chiffrée (K-577), seule façon de relire une sauvegarde si le serveur est perdu.
+- Aucune migration.
+
 ## [0.606.0] — 19/12/2026 — Sécurité des données, lot 2 (serveur)
 
 ### Changé (audit sécurité du 18/12, lot 2 choisi par Jonas ; appliqué sur le serveur le 19/12 depuis son PC, carte « Oui, tout appliquer »)

@@ -80,7 +80,19 @@ export default async function ReputationPage({
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
-      <PageHeader eyebrow="Marketing · Google" title="Avis" />
+      <PageHeader
+        eyebrow="Marketing · Google"
+        title="Avis"
+        actions={
+          <Link
+            href="/administration/modules/reponses-avis"
+            className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
+            data-reply-rules-link
+          >
+            Réponses automatiques
+          </Link>
+        }
+      />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
         <FigureCard figure={figs.average} compact />
         <div className="flex flex-col gap-1.5">

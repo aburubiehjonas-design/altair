@@ -2,6 +2,8 @@
 
 **19/12/2026 (v0.609)** : Achats, plus de brouillon fantôme sur l'accueil (bons vides non comptés, « Finir la commande » dans À faire maintenant).
 
+**19/12/2026 (v0.607)** : sécurité lot 3 : newsletters seulement depuis la boîte du restaurant (test), clés rangées. Les 3 lots de l'audit sécurité du 18/12 sont faits.
+
 **19/12/2026 (v0.606)** : sécurité lot 2 : serveur à jour et durci (X11 coupé, en-têtes uniques), clé d'administration protégée par phrase de passe.
 
 **18/12/2026 (v0.593)** : sécurité des données lot 1 : toutes les pièces des salariés chiffrées, export complet lisible, FEC réservé à la direction et au comptable, pages publiques relues par un test.
