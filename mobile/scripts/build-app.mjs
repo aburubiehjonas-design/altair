@@ -185,6 +185,15 @@ if (wantAndroid && app.location)
   );
 
 if (wantAndroid) {
+  // Audit cyber v0.610 (CY-12) : pas de sauvegarde Android de l'appli (Google Drive, transfert vers un nouveau téléphone) :
+  // le témoin de session de la vue web ne doit pas suivre une sauvegarde ou être restauré sur un autre appareil.
+  edit("android/app/src/main/AndroidManifest.xml", (s) =>
+    s.includes('android:allowBackup="false"')
+      ? s
+      : s.includes("android:allowBackup=")
+        ? s.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"')
+        : s.replace(/<application\b/, '<application android:allowBackup="false"'),
+  );
   edit("android/app/src/main/AndroidManifest.xml", (s) =>
     s.includes("android.permission.CAMERA")
       ? s

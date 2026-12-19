@@ -26,6 +26,24 @@
 
 ### Changé
 - **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
+## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
+
+### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)
+- **CY-09 Motif d'assistance obligatoire** : sur la fiche d'un client (Admin ALTAIR), « Se connecter » demande un motif de 5 caractères au moins, écrit au journal du restaurant. Le sélecteur de restaurants du menu écrit « Ouvert depuis le sélecteur de restaurants ». Toujours aucun e-mail au client (choix de Jonas du 06/12). Tests dans `tests/integration/platform-admin.test.ts`.
+- **CY-16 Tableau de bord sécurité** : Admin ALTAIR › Technique › Sécurité (`/plateforme/securite`) : connexions et codes à 6 chiffres refusés (1 h, 24 h), 11 événements sensibles des 7 derniers jours avec un repère « À regarder », 10 dernières assistances avec leur motif, version de Next.js. Lecture seule, super-administrateur seulement. Test `tests/integration/securite-plateforme.test.ts`.
+- **CY-07 Documents RGPD** : liste complète des sous-traitants ultérieurs sur `/sous-traitance` (Backblaze, Firebase et Apple pour les notifications, Google Wallet, surveillance sans donnée personnelle) ; nouveaux modèles `docs/rgpd/` (registre des traitements art. 30.2, analyse d'impact du pointage avec photo et position, procédure de violation de données 72 h) à relire par Jonas.
+- **CY-05 Copies hors serveur non effaçables** : réglage à faire par Jonas dans Backblaze (verrouillage d'objet de 14 jours sur le bucket) ; `deploy/backup.sh` le supporte déjà (le nettoyage distant n'est pas bloquant).
+- Restent pour plus tard (K-645) : chiffrement des allergies et du numéro de titre de travail (CY-08), antivirus sur les fichiers déposés (CY-14).
+- Aucune migration dans ce lot (la migration 0265 est celle du lot 2).
+
+## [0.617.0] — 19/12/2026 — Cybersécurité, lot 2
+
+### Sécurité (audit cyber global v0.610, lot 2, carte de Jonas « Les 3 lots, un par un »)
+- **CY-04 Journal d'audit cloisonné** : sous le rôle `altair_tenant`, `audit_log` n'est plus lisible d'une organisation à l'autre (les valeurs avant/après d'une autre société restaient lisibles en cas de faille d'injection). Écriture permise pour l'organisation liée ou sans organisation (événements de compte). Migration `0269_cyber_journal_cloisonne` (politique RLS dédiée, la table reste exclue de `altair_enable_tenant_rls()`). Test dans `tests/integration/rls-isolation.test.ts`.
+- **CY-06 Sessions des applications plafonnées** : toujours 30 jours prolongés à l'usage (ADR-331), mais jamais plus de 90 jours après la connexion (`APP_SESSION_MAX_DAYS`, `appSessionExpiry`). La page Confidentialité dit maintenant la vérité (12 h dans un navigateur, 30 jours glissants et 90 jours au plus dans les applis). Test dans `tests/integration/app-session.test.ts`.
+- **CY-12 Android** : les applis se construisent avec `android:allowBackup="false"` (`mobile/scripts/build-app.mjs`) : le témoin de session ne part plus dans la sauvegarde du téléphone. Effet à la prochaine version publiée sur Google Play.
+- Restent pour plus tard (K-644) : colonnes secrètes de `users` sous le rôle de cloisonnement (CY-04), refus de permission rendus en 500 (CY-11), en-tête `x-middleware-rewrite` (CY-13, réglage Nginx), entrées malformées des actions serveur (CY-17).
+
 ## [0.615.0] — 19/12/2026 — HACCP : finitions (audit HACCP, lot 5)
 
 ### Corrigé (audit HACCP du 19/12, lot 5 sur 5, + point A4 de l'audit UX)

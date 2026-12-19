@@ -31,7 +31,10 @@ import { validRestaurantStyle } from "@/lib/etablissement/style";
 import { cleanAssistanceReason, pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-/** `reason` : motif facultatif de l'assistance (AD-14), écrit au journal du client, jamais envoyé au client. */
+/**
+ * `reason` : motif de l'assistance (AD-14), écrit au journal du client (page Journal), jamais envoyé par e-mail.
+ * Obligatoire pour ouvrir une assistance depuis l'audit cyber v0.610 (CY-09).
+ */
 type Meta = { ip: string | null; userAgent?: string | null; reason?: string | null };
 
 /** Durée d'une session d'assistance. */
@@ -242,6 +245,11 @@ async function startAssistanceUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   if (userId && !idSchema.safeParse(userId).success)
     throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
+  const motif = cleanAssistanceReason(meta.reason);
+  if (!motif || motif.length < 5)
+    throw new PlatformActionError(
+      "Indiquez le motif de l'assistance (5 caractères au moins) : il est écrit au journal du client.",
+    );
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId);
     if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
@@ -270,7 +278,7 @@ async function startAssistanceUnscoped(
       after: {
         role: target.role,
         expiresAt: expiresAt.toISOString(),
-        ...(cleanAssistanceReason(meta.reason) ? { motif: cleanAssistanceReason(meta.reason) } : {}),
+        motif,
       },
       ip: meta.ip,
       source: "assistance",

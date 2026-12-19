@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
   APP_SESSION_DAYS,
+  APP_SESSION_MAX_DAYS,
+  appSessionExpiry,
   THROTTLE_MAX_FAILURES,
   createUser,
   getSession,
@@ -48,6 +50,21 @@ describe("Session des applications des stores", () => {
     expect(Math.round((a!.session.expiresAt.getTime() - Date.now()) / DAY)).toBe(APP_SESSION_DAYS);
     const w = await getSession(web.token);
     expect(w!.session.expiresAt.getTime()).toBe(soon.getTime());
+  });
+
+  it("jamais plus de 90 jours après la connexion (audit cyber CY-06)", async () => {
+    await createUser({ email: "plafond@test.local", displayName: "Plafond", password: PW });
+    const app = await login("plafond@test.local", PW, { ip: "10.9.3.1", userAgent: APP_UA });
+    if (app.ok !== true) throw new Error("connexion refusée");
+    // Connexion faite il y a 85 jours, session qui expire dans 2 jours : prolongée jusqu'au 90e jour seulement.
+    const created = new Date(Date.now() - 85 * DAY);
+    await db
+      .update(schema.sessions)
+      .set({ createdAt: created, expiresAt: new Date(Date.now() + 2 * DAY) })
+      .where(eq(schema.sessions.id, hashToken(app.token)));
+    const a = await getSession(app.token);
+    expect(a!.session.expiresAt.getTime()).toBe(created.getTime() + APP_SESSION_MAX_DAYS * DAY);
+    expect(appSessionExpiry(new Date(0), new Date(200 * DAY)).getTime()).toBe(APP_SESSION_MAX_DAYS * DAY);
   });
 
   it("Wi-Fi bloqué par les erreurs des autres : un appareil connu du compte passe, un inconnu non", async () => {
