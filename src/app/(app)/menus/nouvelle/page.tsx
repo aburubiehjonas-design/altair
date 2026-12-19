@@ -12,7 +12,7 @@ export default async function NewRecipePage() {
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Nouvelle fiche technique"
         description="Indiquez les quantités pour la recette entière et le nombre de portions qu'elle produit. Une préparation (fond, sauce, pâte) peut ensuite servir d'ingrédient à d'autres fiches."
       />

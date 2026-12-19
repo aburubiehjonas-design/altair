@@ -54,7 +54,10 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
 export async function servicesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reservations.settings");
   try {
-    await createDefaultServices(s.ctx, str(f, "establishmentId"));
+    const cap = Number.parseInt(str(f, "serviceCapacity"), 10);
+    if (!Number.isInteger(cap) || cap < 1 || cap > 5000)
+      return { status: "error", message: "Indiquez le nombre de couverts par service (1 à 5 000)." };
+    await createDefaultServices(s.ctx, str(f, "establishmentId"), { serviceCapacity: cap });
   } catch (e) {
     return fail(e);
   }

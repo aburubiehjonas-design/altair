@@ -163,7 +163,7 @@ describe("menus prédéfinis", () => {
   });
 
   it("formulaire public : menus de groupe et d'événement à venir, choix contrôlé", async () => {
-    await createDefaultServices(A.ctx, est);
+    await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });
     const token = (
       await saveOnlineSettings(A.ctx, {
         establishmentId: est,

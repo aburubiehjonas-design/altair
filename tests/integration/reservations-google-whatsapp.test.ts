@@ -110,7 +110,7 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Resa SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans fiche" })).id;
-  await createDefaultServices(A.ctx, est);
+  await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });
   token = (
     await saveOnlineSettings(A.ctx, {
       establishmentId: est,

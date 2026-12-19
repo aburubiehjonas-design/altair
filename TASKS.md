@@ -3,6 +3,17 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit sécurité du 18/12, lot 1 (v0.593) : toutes les pièces salariés chiffrées, export ZIP lisible, FEC réservé, vrais 404, compteurs newsletter plafonnés, test des pages publiques. Restent lot 2 (serveur) et lot 3 (choix de Jonas).
+- [x] Audit Achats du 18/12, lot 2 (v0.588) : refus clair entre établissements, dates de commande contrôlées, avoirs par la boîte ALTAIR, premier inventaire, « Fiches techniques », liens et textes (AC-04 à AC-07, AC-10 à AC-15).
+- [x] Audit Achats du 18/12, lot 1 (v0.587) : état réel de l'e-mail de commande, « À transmettre » avec téléphone et bon, panier qui continue après un bon refusé (AC-01 à AC-03). Restent les lots 2 (v0.588) et 3 (v0.589).
+- [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. 
+- [x] Audit du site vitrine, lot 2 « Vitesse et finitions » (v0.586) : SV-07, 08, 11, 13, 15, 16, 17, 21, 22, 23 (SV-19, SV-20 documentés sans changement). Pour Jonas : SV-03, 09, 12 (K-605).
+- [x] Audit Marketing lot 4 (v0.584) : MK-08, 09, 14. Reste hors code : examen Meta (MK-03), premier vrai appel Google (MK-04), accord Club (MK-18), essai Apple Wallet sur un vrai iPhone.
+- [x] Audit Marketing lot 3 (v0.583) : MK-10 à 13, 15, 17, 27 (MK-28 déjà couvert).
+- [x] Audit Marketing lot 2 (v0.582) : MK-05, 06, 19 à 24, 29, 30.
+- [x] Audit Marketing lot 1 (v0.581) : MK-02, 07, 16, 25, 26 (MK-01 fait par la discussion « Simplifier Marketing »). Lots 2 à 4 : v0.582 à v0.584.
+- [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
+- [x] Onglets plus rapides : écran « Chargement… » remplacé par une fine barre, Planning et Commander allégés, shift et commande plus rapides au rush (v0.573).
+- [x] Pennylane avec les vraies données (v0.572.1) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.
 - [x] Copie hors serveur sur Backblaze B2 (v0.572) ; reste : Jonas crée le bucket et les 4 secrets, vérifier la première copie.
 - [x] Marketing simplifié lot A (v0.569) : avis courts, réponses 1 h personnalisées, Réglages › Connexions, stats réseaux réunies, notifications dans Mon compte, retraits demandés.
 - [x] Marketing lot C : cartes de fidélité (QR d'inscription, tampons en scannant, statistiques, Apple Wallet et Google Wallet) (v0.571). Reste : identifiants Wallet du porteur, mise à jour automatique Apple (K-589).
@@ -52,7 +63,8 @@
 - [x] Achats v0.472 : rappels « Commander <fournisseur> » retirés (À faire, accueil Achats, notification du matin) ; audit A-20 « Tout est commandé » abandonné (plus de rappel de commande).
 - [x] Vitesse lot 1 « Finance rapide » (test de charge 20 restaurants × 20 salariés, base de 12 mois) : contrôle des commandes / Factures / À payer en lectures groupées, À payer 50 par échéance (v0.468).
 - [x] Vitesse lot 2 « Pages qui ne vieillissent pas » : Planning, Commandes (100 récentes), Réceptions (> 60 jours signalées), accueil Achats, stock en continu, derniers prix, masse salariale lue une fois (v0.476).
-- [ ] Vitesse lots 3 et 4 : serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
+- [x] Vitesse lot 3 « Serveur et sauvegardes » : sauvegarde zstd (40 s au lieu de 4 min 26, 3 fois plus légère), photos d'étiquettes 1,5 Mo au plus côté serveur (v0.576).
+- [ ] Vitesse lot 4 : nouveau test de charge sur une base d'un an.
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
 - [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).

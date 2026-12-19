@@ -27,3 +27,27 @@ export function announcement(o: { text: string; bookingUrl?: string | null }): s
   const t = o.text.trim().slice(0, WA_TEXT_MAX);
   return o.bookingUrl ? `${t}\n\nRéserver : ${o.bookingUrl}` : t;
 }
+
+/** Échappement d'une valeur de carte de visite (vCard 3.0, RFC 2426). */
+const vEsc = (v: string) => v.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, " ");
+
+/**
+ * Contacts d'accord en vCard 3.0 (audit Marketing MK-14, v0.584) : à importer dans le téléphone du restaurant pour que la
+ * liste de diffusion de WhatsApp Business les atteigne. Règle pure.
+ */
+export function contactsVcf(rows: readonly { firstName: string | null; lastName: string; number: string }[]): string {
+  return rows
+    .map((r) => {
+      const full = [r.firstName, r.lastName].filter(Boolean).join(" ").trim() || `+${r.number}`;
+      return [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `N:${vEsc(r.lastName)};${vEsc(r.firstName ?? "")};;;`,
+        `FN:${vEsc(full)}`,
+        `TEL;TYPE=CELL:+${r.number}`,
+        "END:VCARD",
+      ].join("\r\n");
+    })
+    .join("\r\n")
+    .concat(rows.length ? "\r\n" : "");
+}

@@ -22,6 +22,13 @@ const PUBLIC_SURFACE: Record<string, string> = {
     "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "api/wallet/google/[code]/route.ts":
     "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
+  "api/wallet/apple/ws/v1/devices/[device]/registrations/[passType]/[serial]/route.ts":
+    "service web Apple Wallet : inscription refusée sans le jeton propre à la carte (en-tête Authorization)",
+  "api/wallet/apple/ws/v1/devices/[device]/registrations/[passType]/route.ts":
+    "service web Apple Wallet : identifiant d'appareil aléatoire d'Apple, ne rend que des numéros de série",
+  "api/wallet/apple/ws/v1/log/route.ts": "service web Apple Wallet : messages tronqués écrits dans le journal",
+  "api/wallet/apple/ws/v1/passes/[passType]/[serial]/route.ts":
+    "service web Apple Wallet : carte rendue seulement avec son jeton (en-tête Authorization)",
   "assistance/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "avis/[jeton]/route.ts": "QR d'avis : jeton du restaurant",
   "bienvenue/actions.ts": "connexion, inscription ou lien signé à usage unique",

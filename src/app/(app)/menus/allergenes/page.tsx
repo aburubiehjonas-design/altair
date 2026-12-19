@@ -41,7 +41,7 @@ export default async function AllergenMatrixPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Matrice des allergènes"
         description="Les 14 allergènes à déclaration obligatoire pour chaque plat vendu, calculés depuis vos fiches techniques (produits et sous-recettes). Une recette ou un produit changé met la matrice à jour aussitôt : imprimez-la datée pour la salle et le contrôle, ou posez le QR sur les tables."
         actions={

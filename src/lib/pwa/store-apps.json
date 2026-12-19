@@ -45,12 +45,13 @@
         "/groupes",
         "/clients",
         "/whatsapp",
-        "/connect/google_account"
+        "/connect/google_account",
+        "/carte"
       ],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
       "camera": "Prendre en photo un plat ou la salle pour un post ou une actualité Google.",
-      "summary": "Menus et affiches rangés, avis et fiche Google, réseaux sociaux."
+      "summary": "Avis et fiche Google, réseaux sociaux, newsletter, fidélité et fichiers."
     },
     {
       "code": "pointeuse",

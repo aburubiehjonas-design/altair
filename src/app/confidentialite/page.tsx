@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST } from "@/lib/site/legal";
 
-export const metadata: Metadata = { title: "Politique de confidentialité" };
+export const metadata: Metadata = {
+  title: "Politique de confidentialité",
+  description:
+    "Quelles données ALTAIR traite, pourquoi, où elles vont, combien de temps elles sont gardées, et vos droits.",
+  alternates: { canonical: "/confidentialite" },
+};
 
 /** Politique de confidentialité (RGPD art. 13 ; v0.412, audit REG-002 et REG-013). */
 export default function PrivacyPage() {
@@ -87,6 +92,11 @@ export default function PrivacyPage() {
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
             Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant
             ajoute sa propre clé.
+          </li>
+          <li>
+            <strong>Cartes de fidélité</strong> : si un client ajoute sa carte à Google Wallet, Google reçoit son
+            prénom, le nom du restaurant et son nombre de tampons. Une carte Apple Wallet est un fichier remis au client
+            et gardé sur son téléphone ; ALTAIR ne transmet rien d&apos;autre à Apple.
           </li>
           <li>
             Google peut traiter des données aux États-Unis : ce transfert repose sur le cadre de protection des données

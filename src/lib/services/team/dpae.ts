@@ -25,8 +25,6 @@ import {
   authenticate,
   deposit,
   downloadReturn,
-  dpaeCredentials,
-  dpaeTransportStatus,
   listReturns,
   parseDpaeAr,
   type DpaeTransportStatus,
@@ -34,6 +32,7 @@ import {
 import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, type DpaeXmlInput } from "@/lib/team/dpae-xml";
 import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "@/lib/services/team/hr-documents";
+import { dpaeLinkFor } from "@/lib/services/team/dpae-login";
 import { recordDpae } from "@/lib/services/team/team";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -148,7 +147,7 @@ export async function dpaeOverview(ctx: AccessContext, contractId: string, dbx: 
     notApplicable: DPAE_NOT_APPLICABLE[c.kind] ?? null,
     missing,
     blocking: dpaeBlocking(missing),
-    transport: dpaeTransportStatus(),
+    transport: (await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx)).transport,
     prepared: strip(pick("dpae_preparee")),
     receipt: strip(pick("dpae")),
     xmlMissing,
@@ -233,7 +232,7 @@ export async function declareDpae(
   const person = personOf(e, "clair");
   const blocking = dpaeBlocking(dpaeMissing(employer, person, c as DpaeContract));
   if (blocking.length) throw new DpaeError(`Informations manquantes : ${blocking.join(" ; ")}.`);
-  const transport = dpaeTransportStatus();
+  const { transport } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
   const bytes = await renderPdf(dpaeDoc(employer, person, c as DpaeContract, new Date()), {
     title: `DPAE · ${e.firstName} ${e.lastName}`,
     author: employer.companyName,
@@ -367,10 +366,8 @@ export async function sendDpae(
   let c = loaded.c;
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   if (c.dpaeStatus === "enregistree") throw new DpaeError("La DPAE de ce contrat est déjà enregistrée.");
-  const transport = dpaeTransportStatus();
-  const creds = dpaeCredentials();
-  if (transport.mode !== "api" || !creds)
-    throw new DpaeError("Envoi par l'API de l'URSSAF pas encore relié sur le serveur.");
+  const { transport, creds } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
+  if (transport.mode !== "api" || !creds) throw new DpaeError(transport.reason);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
@@ -492,7 +489,7 @@ export async function collectDpaeReceipt(
   const { c, e } = await loadContract(ctx, contractId, dbx);
   const last = await lastSendOf(dbx, ctx.organizationId, c.id);
   if (!last?.fluxId || !last.accepted || last.result !== "en_attente") return null;
-  const creds = dpaeCredentials();
+  const { creds } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
   if (!creds) return null;
   let returns, token;
   try {
@@ -614,7 +611,7 @@ export async function runDpaeReceipts(
   dbx: DB = defaultDb,
   fetchFn?: typeof fetch,
 ): Promise<{ checked: number; filed: number }> {
-  if (now.getUTCMinutes() % 10 !== 0 || !dpaeCredentials()) return { checked: 0, filed: 0 };
+  if (now.getUTCMinutes() % 10 !== 0) return { checked: 0, filed: 0 };
   const A = schema.auditLog;
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const sends = await dbx

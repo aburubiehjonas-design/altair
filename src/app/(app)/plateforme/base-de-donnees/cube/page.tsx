@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -15,8 +14,9 @@ import {
 import { Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs } from "../../tabs";
 import { READ_ONLY_NOTE } from "../format";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Cube de données" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Cube de données");
 export const dynamic = "force-dynamic";
 
 type Sp = { sujet?: string; lignes?: string; colonnes?: string; mesure?: string; mois?: string; org?: string };
