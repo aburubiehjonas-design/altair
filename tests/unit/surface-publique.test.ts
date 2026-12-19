@@ -80,6 +80,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "mot-de-passe-oublie/page.tsx": "connexion, inscription ou lien signé à usage unique",
   "nuisibles/[jeton]/actions.ts": "lien partagé par le restaurant (jeton)",
   "nuisibles/[jeton]/page.tsx": "lien partagé par le restaurant (jeton)",
+  "ouvrir/[token]/route.ts":
+    "fichier ouvert depuis une appli : jeton HMAC de 5 min, chemin de fichier connu, droits de la personne rejoués",
   "reinitialiser/actions.ts": "connexion, inscription ou lien signé à usage unique",
   "reinitialiser/page.tsx": "connexion, inscription ou lien signé à usage unique",
   "reserver/[jeton]/actions.ts": "réservation en ligne : jeton du restaurant ou de la réservation",
