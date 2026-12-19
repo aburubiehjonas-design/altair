@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.633.2] — 19/12/2026 — Aide › Applications refaite autour des boutiques
+
+### Changé (demande de Jonas du 19/12 : « refaire cet espace, vu que j'ai les applications sur Play Store et App Store, mieux présenter et plus simple »)
+- **`/aide/applications`** : n'explique plus l'installation par le navigateur en premier. Une carte par application des boutiques (PLANNING, POINTEUSE, HACCP, COMMANDE, MARKETING) : icône de la boutique, pour qui, à quoi elle sert, mode de connexion, boutons « App Store » / « Google Play » vers les vraies fiches (les 10 fiches ouvertes et vérifiées le 19/12/2026, éditeur KLENCIO) et, sur ordinateur, un QR code « Scanner avec le téléphone ».
+- Connexion en deux encadrés : compte (accès ouvert dans Équipe) ou appareil du restaurant (« Ajouter un appareil » dans Pointeuse / HACCP / Achats › Tablettes et téléphones, puis « Appairer avec un QR code ou un code » dans l'appli). Conseils tablette regroupés ; installation par le navigateur repliée en bas.
+
+### Ajouté
+- **`/appli/<code>`** (public, sans base) : iPhone / iPad → App Store, Android → Google Play, ordinateur ou code inconnu → `/decouvrir#applications`. `storeForUserAgent` et `storeUrlFor` dans `src/lib/site/stores.ts`. Ajouté à la surface publique relue (`tests/unit/surface-publique.test.ts`).
+- Tests : `tests/unit/site-stores.test.ts`. Pas de migration.
+
 ## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
 
 ### Ajouté (demande de Jonas du 19/12 : « changer tout ce qu'il y a sur une fiche Google depuis ALTAIR »)

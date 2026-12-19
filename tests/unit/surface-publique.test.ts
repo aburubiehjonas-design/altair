@@ -29,6 +29,7 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/wallet/apple/ws/v1/log/route.ts": "service web Apple Wallet : messages tronqués écrits dans le journal",
   "api/wallet/apple/ws/v1/passes/[passType]/[serial]/route.ts":
     "service web Apple Wallet : carte rendue seulement avec son jeton (en-tête Authorization)",
+  "appli/[code]/route.ts": "lien de téléchargement des applis : renvoie vers une boutique, sans donnée ni base",
   "assistance/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "avis/[jeton]/route.ts": "QR d'avis : jeton du restaurant",
   "bienvenue/actions.ts": "connexion, inscription ou lien signé à usage unique",
