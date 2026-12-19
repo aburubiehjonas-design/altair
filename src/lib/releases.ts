@@ -29,6 +29,43 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.634.0",
+    date: "2026-12-19",
+    title: "Marketing : une page Aujourd'hui",
+    highlights: [
+      {
+        text: "Nouvelle page Aujourd'hui : avis à relire, note Google, vues de la fiche, prochaines publications et alertes, sur un seul écran.",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "L'application MARKETING s'ouvre sur cette page ; barre du bas Aujourd'hui, Avis, Instagram, Fichiers." },
+      { text: "Connexions et réponses aux avis s'ouvrent maintenant dans l'application." },
+      { text: "Boutons plus grands au téléphone sur les avis et le référencement." },
+    ],
+  },
+  {
+    version: "0.633.3",
+    date: "2026-12-19",
+    title: "Groupes du Club : pourquoi une fiche manque",
+    highlights: [
+      {
+        text: "Quand la fiche PDF d'un groupe du Club manque, sa page dit pourquoi : fiche pas encore déposée par le Club, ou refusée, avec l'heure de la dernière lecture.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.633.2",
+    date: "2026-12-19",
+    title: "Planning : dévalider un shift",
+    highlights: [
+      {
+        text: "Dans la petite fenêtre d'un shift validé, nouveau bouton « Dévalider » : la validation est annulée et le planning reprend les heures pointées. C'est noté au journal.",
+        href: "/planning",
+      },
+      { text: "Impossible sur un mois verrouillé ou clôturé : déverrouillez-le d'abord (RH › Fin de mois)." },
+    ],
+  },
+  {
     version: "0.633.1",
     date: "2026-12-19",
     title: "Ma fiche Google : tout se modifie depuis ALTAIR",

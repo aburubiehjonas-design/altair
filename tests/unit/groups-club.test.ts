@@ -16,6 +16,7 @@ import {
   CLUB_API,
   assertAllowedClubUrl,
   clubTime,
+  CLUB_PDF_ABSENT,
   clubPdfBytes,
   liveClubReader,
   mapClubReservation,
@@ -254,6 +255,11 @@ describe("lecture du compte du Club (faux serveur, réponses fictives)", () => {
     ).read({ login: "a", password: "b" });
     expect(ko.pdfs).toEqual([]);
     expect(ko.skipped).toEqual([{ ref: "9001", reason: "Fiche PDF refusée par le Club (code 500)" }]);
+    expect(ko.pdfMissing).toEqual({
+      "9001": "Fiche PDF refusée par le Club (code 500)",
+      "9004": CLUB_PDF_ABSENT,
+    });
+    expect(r.pdfMissing).toEqual({ "9004": CLUB_PDF_ABSENT });
   });
   it("octets de la fiche : brut, précédé d'octets, ou en base64 dans un JSON", () => {
     const pdf = new TextEncoder().encode("%PDF-1.7 fiche");

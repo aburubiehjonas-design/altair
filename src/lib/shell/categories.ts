@@ -86,6 +86,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
     label: "Marketing",
     icon: "Megaphone",
     modules: [
+      "marketing-aujourdhui",
       "mes-fichiers",
       "reservations-google",
       "groupes",

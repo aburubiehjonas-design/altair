@@ -40,7 +40,7 @@ export function FilterChips({
             href={t.href}
             aria-current={on ? "true" : undefined}
             className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation",
+              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-9",
               on
                 ? "border-accent/40 bg-accent-soft font-semibold text-accent"
                 : "border-border bg-surface font-medium text-fg/80 hover:bg-surface-2 hover:text-fg",
