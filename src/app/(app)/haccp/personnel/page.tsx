@@ -4,7 +4,7 @@ import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react"
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
-import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, trainingObligationMet } from "@/lib/haccp/personnel";
+import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
 import { frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -166,6 +166,18 @@ export default async function HaccpPersonnelPage({
             </Card>
           )}
 
+          {/* HX-33 : accueil hygiène d'un nouveau salarié, le minimum en 3 gestes. */}
+          <Card data-newcomer>
+            <CardTitle>Nouveau salarié</CardTitle>
+            <ol className="list-decimal space-y-1 pl-5 text-sm">
+              {newcomerSteps(met).map((x) => (
+                <li key={x.title}>
+                  <span className="font-medium">{x.title} :</span> <span className="text-muted">{x.text}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+
           <Card>
             <CardTitle>Équipe</CardTitle>
             {!board.rows.length ? (
@@ -179,7 +191,7 @@ export default async function HaccpPersonnelPage({
                       <th>Formation</th>
                       <th>Attestation</th>
                       <th>Rappel</th>
-                      <th>Règles</th>
+                      <th>Accueil (règles signées)</th>
                     </tr>
                   </thead>
                   <tbody>

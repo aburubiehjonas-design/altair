@@ -12,6 +12,7 @@ export function TemperatureInput({
   id,
   ariaLabel,
   placeholder,
+  defaultNeg,
   invalid,
   required,
   buttonClassName,
@@ -23,6 +24,8 @@ export function TemperatureInput({
   id?: string;
   ariaLabel?: string;
   placeholder?: string;
+  /** Plage négative (congélateur) : le « − » reste acquis tant qu'on ne touche pas ±, même si le champ est effacé ou retapé (UX-A4). */
+  defaultNeg?: boolean;
   invalid?: boolean;
   required?: boolean;
   buttonClassName: string;
@@ -52,9 +55,8 @@ export function TemperatureInput({
         value={`${neg ? "−" : ""}${digits}`}
         placeholder={placeholder}
         onChange={(e) => {
-          const v = e.target.value.trim();
-          // Le « − » seul, remplacé par les premiers chiffres (sélection, saisie automatique), reste négatif.
-          onChange(/^[-−]/.test(v) || (neg && digits === ""), v.replace(/[^\d,.]/g, ""));
+          const next = typedTemperature(e.target.value, { neg, digits }, defaultNeg);
+          onChange(next.neg, next.digits);
         }}
         className={`${inputClassName} ${invalid ? "border-danger" : "border-border"}`}
         data-temp-input
@@ -66,3 +68,20 @@ export function TemperatureInput({
 /** Valeur envoyée au serveur : signe ASCII, vide sans chiffre. */
 export const signedTemperature = (neg: boolean, digits: string) =>
   digits.trim() ? `${neg ? "-" : ""}${digits.trim()}` : "";
+
+/**
+ * État après une frappe dans le champ. Le « − » seul, remplacé par les premiers chiffres (sélection, saisie
+ * automatique), reste négatif. Sur une plage négative (`defaultNeg`), le signe n'est jamais perdu par la frappe :
+ * seul le bouton ± le retire, donc taper « 19 » sur un congélateur donne −19 (UX-A4).
+ */
+export function typedTemperature(
+  raw: string,
+  prev: { neg: boolean; digits: string },
+  defaultNeg = false,
+): { neg: boolean; digits: string } {
+  const v = raw.trim();
+  return {
+    neg: /^[-−]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
+    digits: v.replace(/[^\d,.]/g, ""),
+  };
+}

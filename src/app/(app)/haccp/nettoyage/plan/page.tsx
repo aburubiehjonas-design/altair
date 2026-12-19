@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { heure } from "@/lib/haccp/now";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -203,7 +204,7 @@ export default async function CleaningPlanPage({
                             <p className="text-xs text-muted">
                               {cleaningFrequencyLabel(t.frequency)}
                               {t.method ? ` · ${t.method}` : ""}
-                              {t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}
+                              {t.dueBy ? ` · avant ${heure(t.dueBy)}` : ""}
                             </p>
                           </div>
                           {!zone.archivedAt && (

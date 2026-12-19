@@ -46,6 +46,18 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.615.0",
+    date: "2026-12-19",
+    title: "HACCP : finitions",
+    highlights: [
+      { text: "Congélateur : le signe « − » est déjà là. Tapez 19, ALTAIR enregistre −19 °C.", href: "/haccp/releves" },
+      { text: "Les heures ne se coupent plus en fin de ligne (« 15 h 00 »)." },
+      { text: "« Tout le HACCP » est plus court sur téléphone.", href: "/haccp/registres" },
+      { text: "Le QR des PDF scellés renvoie toujours vers altair.paris." },
+      { text: "Personnel : une carte « Nouveau salarié » rappelle les 3 gestes d'accueil.", href: "/haccp/personnel" },
+    ],
+  },
+  {
     version: "0.614.0",
     date: "2026-12-19",
     title: "HACCP : accueil plus juste et vue de groupe",
