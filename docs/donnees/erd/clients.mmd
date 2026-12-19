@@ -442,6 +442,8 @@ erDiagram
     bytea card_logo
     text qr_mode
     text qr_token
+    uuid monthly_report_by FK
+    text monthly_report_last
   }
   reservation_exceptions {
     uuid id PK
@@ -914,6 +916,7 @@ erDiagram
   users ||--o{ quotes : "created_by"
   users ||--o{ reputation_policies : "escalate_to"
   users ||--o{ reputation_policies : "updated_by"
+  users ||--o{ reputation_settings : "monthly_report_by"
   users ||--o{ reputation_settings : "updated_by"
   users ||--o{ reservation_exceptions : "created_by"
   users ||--o{ reservation_settings : "online_by"

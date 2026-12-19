@@ -807,6 +807,13 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                       </label>
                     ))}
                   </div>
+                  <p className="mt-1.5 text-xs text-muted">
+                    Plus simple : saisissez vos horaires une seule fois dans{" "}
+                    <a href="/referencement" className="underline">
+                      Référencement
+                    </a>{" "}
+                    ; ils partent sur Google et sur cette page.
+                  </p>
                 </fieldset>
               </fieldset>
             </ActionForm>

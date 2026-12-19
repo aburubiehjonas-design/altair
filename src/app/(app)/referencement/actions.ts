@@ -27,12 +27,18 @@ import {
   saveGoogleFiche,
   searchGoogleCategories,
 } from "@/lib/services/marketing/google-fiche-edit";
+import { SocialError, syncFacebookHours } from "@/lib/services/marketing/social";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof SeoError || e instanceof PermissionDeniedError || e instanceof GoogleError)
+  if (
+    e instanceof SeoError ||
+    e instanceof PermissionDeniedError ||
+    e instanceof GoogleError ||
+    e instanceof SocialError
+  )
     return { status: "error", message: e.message };
   console.error("[referencement]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
@@ -120,14 +126,35 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
     const r = await saveGoogleFiche(s.ctx, est, changes);
     revalidatePath("/referencement");
     revalidatePath("/reputation/fiche");
+    // Horaires saisis une seule fois (v0.635, MKX-12) : mêmes horaires sur la page Facebook reliée, si la case est cochée.
+    const fbNote =
+      section === "hours" && changes.hours && str(f, "facebookHours") === "1"
+        ? await facebookHours(s.ctx, est, changes.hours)
+        : "";
     return {
-      status: "success",
-      message: r.sent.length
-        ? `Seulement ${GOOGLE_SECTIONS[section]} envoyé${PLURAL.includes(section) ? "s" : ""} à Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
-        : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`,
+      status: fbNote.startsWith(" Mais") ? "error" : "success",
+      message:
+        (r.sent.length
+          ? `Seulement ${GOOGLE_SECTIONS[section]} envoyé${PLURAL.includes(section) ? "s" : ""} à Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
+          : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`) + fbNote,
     };
   } catch (e) {
     return fail(e);
+  }
+}
+
+/** Horaires recopiés sur la page Facebook reliée ; texte ajouté au message (« Mais … » = refus de Facebook). */
+async function facebookHours(
+  ctx: Parameters<typeof syncFacebookHours>[0],
+  est: string,
+  hours: Parameters<typeof syncFacebookHours>[2],
+): Promise<string> {
+  try {
+    const fb = await syncFacebookHours(ctx, est, hours);
+    revalidatePath("/facebook/page");
+    return fb.sent ? " Horaires mis aussi sur la page Facebook." : ` Facebook non mis à jour : ${fb.reason}.`;
+  } catch (e) {
+    return ` Mais Facebook a refusé les horaires : ${fail(e).message ?? "erreur"}`;
   }
 }
 
@@ -239,12 +266,27 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
       hours,
     });
     revalidatePath("/reputation/fiche");
-    return {
-      status: "success",
-      message: r.sent.length
-        ? "Fiche enregistrée et envoyée à votre fiche Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle."
-        : "Fiche enregistrée. Rien n'avait changé par rapport à votre fiche Google.",
-    };
+    const base = r.sent.length
+      ? "Fiche enregistrée et envoyée à votre fiche Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle."
+      : "Fiche enregistrée. Rien n'avait changé par rapport à votre fiche Google.";
+    if (str(f, "facebookHours") !== "1" || !hours) return { status: "success", message: base };
+    // Horaires saisis une seule fois (v0.635, MKX-12) : mêmes horaires sur la page Facebook reliée.
+    try {
+      const fb = await syncFacebookHours(s.ctx, str(f, "establishmentId"), hours);
+      revalidatePath("/facebook/page");
+      return {
+        status: "success",
+        message: fb.sent
+          ? `${base} Horaires mis aussi sur la page Facebook.`
+          : `${base} Facebook non mis à jour : ${fb.reason}.`,
+      };
+    } catch (e) {
+      const m = fail(e);
+      return {
+        status: "error",
+        message: `${base} Mais Facebook a refusé les horaires : ${m.status === "error" ? m.message : "erreur"}`,
+      };
+    }
   } catch (e) {
     const m = fail(e);
     return {

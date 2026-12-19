@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.12",
+    version: "0.635.1",
     date: "2026-12-19",
     title: "Mon compte et Modules, plus simples",
     highlights: [
@@ -32,6 +32,23 @@ export const RELEASES = [
         text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
         href: "/administration/modules",
       },
+    ],
+  },
+  {
+    version: "0.635.0",
+    date: "2026-12-19",
+    title: "Marketing : une seule saisie, des chiffres justes",
+    highlights: [
+      {
+        text: "Horaires saisis une fois dans Référencement : ils partent sur Google et, si vous le cochez, sur votre page Facebook.",
+        href: "/referencement",
+      },
+      {
+        text: "Rapport du mois : avis, fiche Google, réseaux et clients sur une page, et par e-mail le 1er du mois si vous le demandez.",
+        href: "/marketing-aujourdhui/rapport",
+      },
+      { text: "Avis par mois : ALTAIR dit si tous vos avis Google sont lus, donc si une baisse est réelle." },
+      { text: "Le score de référencement tient compte de votre fiche Google ; un seul compteur de photos." },
     ],
   },
   {

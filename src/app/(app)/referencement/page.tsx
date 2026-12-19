@@ -25,6 +25,7 @@ import {
 import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
 import { GoogleSections } from "./google-sections";
+import { getMetaStatus } from "@/lib/services/marketing/social";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
@@ -109,6 +110,9 @@ export default async function SeoPage({
   const gg = await getGoogleFicheEdit(s.ctx, est.id);
   const gf = gg.linked ? gg.fiche : null;
   const ga = gf && hasPermission(s.ctx, "marketing.manage") ? await getGoogleAttributes(s.ctx, est.id) : null;
+  // Horaires saisis une fois (v0.635, MKX-12) : la page Facebook reliée reçoit les mêmes horaires que Google.
+  const meta = gf ? await getMetaStatus(s.ctx, est.id) : null;
+  const fbLinked = meta?.state === "connected" && !!meta.pageId;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
   const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
@@ -255,7 +259,14 @@ export default async function SeoPage({
                 </p>
               </div>
             )}
-            {manage && gf && <GoogleSections fiche={gf} establishmentId={est.id} attributes={ga} />}
+            {manage && gf && (
+              <GoogleSections
+                fiche={gf}
+                establishmentId={est.id}
+                attributes={ga}
+                facebook={fbLinked ? { pageName: meta?.pageName ?? null } : null}
+              />
+            )}
             {manage ? (
               <ActionForm
                 action={saveSeoAction}
