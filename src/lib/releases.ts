@@ -31,6 +31,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.634.6",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
+      },
+    ],
+  },
+  {
     version: "0.634.2",
     date: "2026-12-19",
     title: "Connexions : tous les comptes au même endroit, plus simple",
