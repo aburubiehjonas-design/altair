@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.609.0] — 19/12/2026 — Achats : plus de brouillon fantôme sur l'accueil
+
+### Corrigé (demande de Jonas du 19/12 : « pourquoi 1 brouillon, j'ai rien »)
+- **Brouillon fantôme** : la tuile Commander comptait tous les bons au statut brouillon, y compris un bon ouvert puis abandonné sans aucun produit (« Nouvelle commande » puis retour). Elle ne compte plus que les brouillons qui ont au moins un produit (`draftsToFinish`, `src/lib/services/purchasing/orders.ts`), hors bons d'une commande groupée.
+- **Brouillon introuvable** : la tuile ouvre le catalogue, où les brouillons ne se voient pas. Chaque vrai brouillon a maintenant sa ligne « Finir la commande <fournisseur> » dans « À faire maintenant », avec un lien direct vers le bon (3 au plus). Les bons vides restent visibles dans l'onglet Brouillons de l'historique.
+- Sans migration. Test : `tests/integration/achats-brouillons-accueil.test.ts`.
+
 ## [0.606.0] — 19/12/2026 — Sécurité des données, lot 2 (serveur)
 
 ### Changé (audit sécurité du 18/12, lot 2 choisi par Jonas ; appliqué sur le serveur le 19/12 depuis son PC, carte « Oui, tout appliquer »)

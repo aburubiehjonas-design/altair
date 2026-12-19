@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : brouillon fantôme sur l'accueil (v0.609, demande de Jonas du 19/12).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Écrire sans risque » (v0.600) : FI-02, FI-07, FI-08, FI-14, FI-15, FI-16, FI-18 ; FI-04 essai réel avec Jonas à faire.
 - [x] Audit Finance lot 1 « Chiffres vrais » (v0.599) : FI-06, FI-09, FI-13, FI-17 (FI-05 dans la v0.572.1). Lots 2 (v0.600) et 3 (v0.601) à suivre.

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.609.0",
+    date: "2026-12-19",
+    title: "Achats : plus de brouillon fantôme",
+    highlights: [
+      { text: "L'accueil Achats ne compte plus une commande ouverte puis laissée vide." },
+      {
+        text: "Une commande pas encore envoyée apparaît dans « À faire maintenant », avec un lien pour la finir.",
+        href: "/achats/accueil",
+      },
+    ],
+  },
+  {
     version: "0.606.0",
     date: "2026-12-19",
     title: "Serveur à jour et mieux fermé",

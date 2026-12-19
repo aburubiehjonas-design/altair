@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { orderCounts } from "@/lib/services/purchasing/orders";
+import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders";
 import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
@@ -60,11 +60,13 @@ export default async function PurchasingHome({
   ]);
   // Budgets par poste et commandes à valider (v0.401).
   const canApprove = hasPermission(s.ctx, "purchases.approve");
-  const [toApprove, boards, transmit] = await Promise.all([
+  const [toApprove, boards, transmit, unfinished] = await Promise.all([
     pendingApprovals(s.ctx, scope.establishmentIds),
     Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e))),
     // Commandes validées qui ne sont pas parties chez le fournisseur (audit Achats AC-01, AC-02, v0.587).
     ordersToTransmit(s.ctx, scope.establishmentIds),
+    // Brouillons avec au moins un produit (Jonas 19/12/2026) : un bon vide abandonné n'est plus compté.
+    draftsToFinish(s.ctx, scope.establishmentIds),
   ]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   // « À faire maintenant » (audit Achats A-02) : livraisons du jour et en retard. Plus de rappel « Commander <fournisseur> »
@@ -97,6 +99,16 @@ export default async function PurchasingHome({
           .join(" · "),
         ...(o.state === "en_retard" ? { tone: "danger" as const } : {}),
       })),
+    // Brouillon pas envoyé : lien direct vers le bon (la tuile Commander ouvre le catalogue, où il ne se voit pas).
+    ...unfinished.slice(0, 3).map((o) => ({
+      key: `d-${o.id}`,
+      href: `/achats/commandes/${o.id}`,
+      icon: ShoppingCart,
+      title: `Finir la commande ${o.supplierName}`,
+      hint: ["brouillon pas envoyé", multi ? (estName.get(o.establishmentId) ?? null) : null]
+        .filter(Boolean)
+        .join(" · "),
+    })),
   ].slice(0, 8);
   // Inventaire express de la semaine (audit Achats A-21) : tant qu'il n'est pas fait, une ligne par établissement (3 au plus),
   // seulement une fois que des commandes sont passées (sinon il n'y a rien à compter).
@@ -154,8 +166,8 @@ export default async function PurchasingHome({
           {
             href: "/achats/catalogue",
             title: "Commander",
-            value: counts.draft ? String(counts.draft) : "",
-            hint: counts.draft ? (counts.draft > 1 ? "brouillons" : "brouillon") : "",
+            value: unfinished.length ? String(unfinished.length) : "",
+            hint: unfinished.length ? (unfinished.length > 1 ? "brouillons à finir" : "brouillon à finir") : "",
             icon: ShoppingCart,
           },
         ]
