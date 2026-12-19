@@ -103,6 +103,55 @@ export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> 
   return out;
 }
 
+/**
+ * HX-23 (v0.612) : gardes des registres. Le rôle propriétaire de la base (planificateur, migrations) peut désactiver un
+ * déclencheur ; les pages, elles, passent sous `altair_tenant` qui n'est pas propriétaire et ne le peut pas. Ce contrôle,
+ * lancé à chaque passe du planificateur, signale tout déclencheur de garde ALTAIR désactivé et tout registre sans garde.
+ */
+export const GUARDED_REGISTRIES = [
+  "audit_log",
+  "temperature_readings",
+  "reception_controls",
+  "cleaning_records",
+  "checklist_runs",
+  "oil_checks",
+  "product_temperatures",
+  "trace_labels",
+  "thermometer_checks",
+  "haccp_corrective_actions",
+  "stock_expiry_lots",
+  "haccp_pms_versions",
+  "haccp_establishment_archives",
+  "equipment_threshold_changes",
+] as const;
+
+export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string[]> {
+  const trig = await rows<{ t: string; name: string; enabled: string; fn: string; type: number }>(
+    dbx,
+    sql`
+    SELECT c.relname AS t, g.tgname AS name, g.tgenabled::text AS enabled, f.proname AS fn, g.tgtype::int AS type
+    FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_proc f ON f.oid = g.tgfoid
+    WHERE c.relnamespace = 'public'::regnamespace AND NOT g.tgisinternal AND f.proname LIKE 'altair\_%'`,
+  );
+  const out: string[] = [];
+  for (const g of trig) if (g.enabled === "D") out.push(`${g.t} : garde « ${g.name} » désactivée`);
+  // tgtype : 8 = DELETE, 16 = UPDATE (déclencheur par ligne ou par instruction).
+  for (const t of GUARDED_REGISTRIES) {
+    const mine = trig.filter((g) => g.t === t && g.enabled !== "D" && g.fn !== "altair_forbid_truncate");
+    if (!mine.some((g) => (g.type & 8) !== 0) && !mine.some((g) => (g.type & 16) !== 0))
+      out.push(`${t} : aucune garde active contre la modification ou la suppression`);
+  }
+  return out;
+}
+
+/** Étape du planificateur : lève une erreur (signal de vie en échec, porteur prévenu) si une garde manque. */
+export async function runRegistryGuardCheck(dbx: DB = defaultDb): Promise<number> {
+  const problems = await withoutTenant(() => registryGuardProblems(dbx));
+  if (problems.length)
+    throw new Error(`Gardes des registres : ${problems.length} problème(s) : ${problems.slice(0, 5).join(" ; ")}`);
+  return GUARDED_REGISTRIES.length;
+}
+
 /** Croissance anormale sur 7 jours, d'après les mesures quotidiennes. */
 export function growthWarnings(today: { t: string; bytes: number }[], weekAgo: Map<string, number>): string[] {
   const out: string[] = [];
@@ -133,7 +182,7 @@ export async function runDbGuard(
       if (last && last.ok && now.getTime() - last.at.getTime() < 20 * 3_600_000) return null;
     }
     const t0 = Date.now();
-    const problems = await isolationProblems(dbx);
+    const problems = [...(await isolationProblems(dbx)), ...(await registryGuardProblems(dbx))];
     const warnings: string[] = [];
     const timeout = poolLimits(env).statement_timeout;
     if (!(timeout >= 1000 && timeout <= 120_000)) warnings.push(`délai des requêtes hors bornes (${timeout} ms)`);

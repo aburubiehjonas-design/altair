@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.612.0] — 19/12/2026 — HACCP : registres qu'on ne peut pas contester (audit HACCP, lot 2)
+
+### Corrigé (audit HACCP du 19/12, lot 2 sur 5)
+- HX-02 : saisie hors ligne limitée à 12 h (72 h avec haccp.manage) pour relevés, nettoyage, listes de contrôle, refroidissements (`src/lib/haccp/offline-time.ts`) ; heure de réception serveur gardée (`created_at`) à côté de l'heure déclarée ; mention « saisi en retard » au-delà de 15 min (registre des températures, PDF du dossier, CSV : colonnes « Reçu le », « Saisi en retard ») ; notification `releve_saisi_en_retard` aux responsables au-delà d'1 h. Dédoublonnage clientRef inchangé.
+- HX-05 : `validatePms` refuse un plan avec section « Donnée manquante » (tout en une transaction : rien n'est écrit en cas de refus) ; nouvelle table `haccp_pms_versions` (ajout seul, copie figée JSON + empreinte, numéro de version) ; liste « Versions validées » sur /haccp/pms et PDF d'une version (/haccp/pms/version?v=…) ; bouton « Valider » masqué tant que le plan est incomplet.
+- HX-08 : `registerCompleteness` (`src/lib/services/haccp/haccp-completeness.ts`) ; le dossier PDF ajoute « Registres attendus et faits » (attendus, faits, en retard, manquants), jours fermés exclus (même règle `openOnDay`), « N jours incomplets : dates » et tableau des jours incomplets avec l'action corrective liée.
+- HX-15 : `stock_expiry_lots` en ajout seul (déclencheur `altair_expiry_lot_guard` : seule la clôture change ; réouverture seulement par annulation de la perte ; pas de suppression hors purge ; TRUNCATE interdit) ; clé `item_id` passée de CASCADE à NO ACTION (un produit avec lots ne s'efface plus).
+- HX-22 : avant la suppression d'un établissement ou d'une société, le dossier HACCP est figé en PDF par tranches de 6 mois (tranches vides ignorées) dans `haccp_establishment_archives` (ajout seul, SHA-256) ; page /haccp/archives (lecture seule, réservée à l'accès à tous les établissements) ; si l'archive échoue, rien n'est effacé.
+- HX-23 : contrôle `registryGuardProblems` (déclencheur de garde ALTAIR désactivé, registre sans garde) à chaque passe du planificateur (étape « gardes des registres » : échec = signal de vie en échec) et dans la garde de nuit ; test : `ALTER TABLE … DISABLE TRIGGER` refusé sous le rôle des pages (`altair_tenant`).
+- HX-24 : motif obligatoire au changement de plage (table `equipment_threshold_changes`, ajout seul), historique sur la fiche ; colonne `equipment.food_category` ; libellés « repères » et texte corrigé (l'arrêté fixe des maximums par denrée).
+- Migration `drizzle/0266_haccp_registres_incontestables.sql`.
+- Reste : voir K-638.
+
 ## [0.611.0] — 19/12/2026 — HACCP : écarts validés par un responsable (audit HACCP, lot 1)
 
 ### Corrigé (audit HACCP du 19/12, lot 1 sur 5, choix de Jonas « Les 5 lots, un par un »)

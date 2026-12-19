@@ -208,6 +208,8 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
     tempMin: str(f, "tempMin"),
     tempMax: str(f, "tempMax"),
     readingsPerDay: str(f, "readingsPerDay") || "2",
+    foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
+    thresholdReason: str(f, "thresholdReason"),
   };
   try {
     await saveEquipment(s.ctx, id, input);

@@ -42,7 +42,7 @@ import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
-import { runDbGuard } from "@/lib/services/platform/db-guard";
+import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import {
@@ -362,6 +362,13 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     },
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, une fois par nuit (à partir de 4 h).
     // Un cloisonnement abîmé fait échouer l'étape : le signal de vie extérieur passe en échec et prévient le porteur.
+    // HX-23 (v0.612) : une garde « ajout seul » désactivée fait échouer la passe (signal de vie en échec, porteur prévenu).
+    {
+      name: "gardes des registres",
+      run: async () => {
+        await runRegistryGuardCheck();
+      },
+    },
     {
       name: "garde de la base",
       run: async () => {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { haccpPms } from "@/lib/services/haccp/haccp-pms";
+import { haccpPms, listPmsVersions } from "@/lib/services/haccp/haccp-pms";
 import { PMS_STATUS_LABEL, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
@@ -102,6 +102,7 @@ export default async function PmsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const plan = est ? await haccpPms(s.ctx, est.id) : null;
+  const versions = est ? await listPmsVersions(s.ctx, est.id) : [];
   return (
     <>
       <PageHeader
@@ -153,7 +154,7 @@ export default async function PmsPage({
                 >
                   PDF
                 </a>
-                {canManage && (
+                {canManage && plan.counts.manquant === 0 && (
                   <PmsValidateButton
                     establishmentId={est.id}
                     label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
@@ -161,6 +162,9 @@ export default async function PmsPage({
                 )}
               </div>
             </div>
+            {canManage && plan.counts.manquant > 0 && (
+              <p className="mt-3 text-sm text-danger">Complétez les sections « Donnée manquante » pour valider.</p>
+            )}
             {plan.todo.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2" data-testid="pms-todo">
                 {plan.todo.map((t, i) => (
@@ -208,6 +212,28 @@ export default async function PmsPage({
               <div className="border-t border-border px-5 py-4">
                 <PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} />
               </div>
+            </details>
+          )}
+          {versions.length > 0 && (
+            <details id="versions" className="rounded-2xl border border-border bg-surface shadow-xs">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 text-base font-semibold">
+                Versions validées ({versions.length})
+              </summary>
+              <ul className="divide-y divide-border border-t border-border" data-testid="pms-versions">
+                {versions.map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                    <span>
+                      Version {v.version} · {v.validatedByName}, {dt(v.validatedAt)}
+                    </span>
+                    <a
+                      href={`/haccp/pms/version?v=${v.id}`}
+                      className="font-semibold text-accent underline underline-offset-2"
+                    >
+                      PDF
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </details>
           )}
           <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>

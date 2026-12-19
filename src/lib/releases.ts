@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.612.0",
+    date: "2026-12-19",
+    title: "HACCP : des registres incontestables",
+    highlights: [
+      {
+        text: "Un relevé saisi sans réseau ne peut plus être daté de plus de 12 h en arrière. S'il arrive en retard, c'est écrit.",
+        href: "/haccp/temperatures",
+      },
+      {
+        text: "Le plan de maîtrise sanitaire se valide seulement quand il est complet. Chaque version validée est gardée.",
+        href: "/haccp/pms",
+      },
+      {
+        text: "Le dossier pour le contrôleur montre ce qui était attendu, ce qui a été fait et les jours incomplets.",
+        href: "/haccp/dossier",
+      },
+      { text: "Changer la plage d'un frigo demande un motif, gardé dans son historique." },
+      { text: "Supprimer un établissement garde ses registres HACCP en PDF (HACCP › Archives)." },
+    ],
+  },
+  {
     version: "0.611.0",
     date: "2026-12-19",
     title: "HACCP : écarts validés par un responsable",

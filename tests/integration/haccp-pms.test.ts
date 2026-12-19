@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -8,6 +8,30 @@ import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
 import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+// HX-05 (v0.612) : validation refusée tant qu'une section manque. Pour tester la suite (empreinte, « à revalider »),
+// le plan peut être rendu complet le temps d'un test (sections manquantes passées « à valider »).
+const pmsState = vi.hoisted(() => ({ complete: false }));
+vi.mock("@/lib/haccp/pms", async (orig) => {
+  const m = await orig<typeof import("@/lib/haccp/pms")>();
+  return {
+    ...m,
+    buildPms: (input: Parameters<typeof m.buildPms>[0]) => {
+      const r = m.buildPms(input);
+      if (!pmsState.complete) return r;
+      const sections = r.sections.map((s) => ({
+        ...s,
+        status: s.status === "manquant" ? ("a_valider" as const) : s.status,
+        blocks: s.blocks.filter((b) => b.kind !== "missing"),
+      }));
+      return {
+        sections,
+        todo: [],
+        counts: { ...r.counts, a_valider: r.counts.a_valider + r.counts.manquant, manquant: 0 },
+      };
+    },
+  };
+});
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -80,6 +104,8 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
   });
 
   it("validation : à jour tant que les réglages ne changent pas, « à revalider » ensuite", async () => {
+    await expect(validatePms(A.ctx, est, "Jonas Test")).rejects.toThrow(/Plan incomplet/);
+    pmsState.complete = true;
     await validatePms(A.ctx, est, "Jonas Test");
     let p = await haccpPms(A.ctx, est);
     expect(p.validation).toMatchObject({ by: "Jonas Test", upToDate: true });
@@ -92,6 +118,7 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
     p = await haccpPms(A.ctx, est);
     expect(p.validation?.upToDate).toBe(false);
     await expect(validatePms(cook, est, "x")).rejects.toBeInstanceOf(PermissionDeniedError);
+    pmsState.complete = false;
   });
 
   it("PDF et isolement : un autre restaurant ne lit ni ne règle ce plan", async () => {
@@ -131,9 +158,17 @@ describe("validation sans responsable (v0.390)", () => {
   it("celui qui valide devient le responsable, et le plan reste « validé »", async () => {
     const co = await createCompany(A.ctx, { legalName: "Plan Deux SAS" });
     const e2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Café du Plan" })).id;
-    await validatePms(A.ctx, e2, "Gérante Test");
-    const p = await haccpPms(A.ctx, e2);
-    expect(p.settings.responsibleName).toBe("Gérante Test");
-    expect(p.validation?.upToDate).toBe(true);
+    // Plan incomplet : refusé, et rien n'est écrit (pas même le responsable).
+    await expect(validatePms(A.ctx, e2, "Gérante Test")).rejects.toThrow(/Plan incomplet/);
+    expect((await haccpPms(A.ctx, e2)).settings.responsibleName).toBeNull();
+    pmsState.complete = true;
+    try {
+      await validatePms(A.ctx, e2, "Gérante Test");
+      const p = await haccpPms(A.ctx, e2);
+      expect(p.settings.responsibleName).toBe("Gérante Test");
+      expect(p.validation?.upToDate).toBe(true);
+    } finally {
+      pmsState.complete = false;
+    }
   });
 });

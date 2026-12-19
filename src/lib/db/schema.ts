@@ -1341,7 +1341,8 @@ export const stockExpiryLots = pgTable("stock_expiry_lots", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  /** HX-15 (v0.612) : un produit qui a des lots ne s'efface pas (lots = registre DLC, ajout seul, seule la clôture change). */
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "no action" }),
   /** dlc (date limite de consommation) ou ddm (date de durabilité minimale, ex-DLUO). */
   kind: text("kind").notNull(),
   expiresOn: date("expires_on", { mode: "string" }).notNull(),
@@ -2506,6 +2507,8 @@ export const equipment = pgTable("equipment", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   /** Nombre de relevés attendus par jour (1 à 4). */
   readingsPerDay: integer("readings_per_day").notNull().default(2),
+  /** HX-24 (v0.612) : denrée la plus sensible stockée (code RECEPTION_CATEGORIES) : la plage est un repère réglé sur elle. */
+  foodCategory: text("food_category"),
   /** Fiche maintenance (étape 4). */
   brand: text("brand"),
   model: text("model"),
@@ -2858,6 +2861,68 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
   uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
   index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
   check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier', 'pms')`),
+]);
+
+/**
+ * HX-24 (v0.612) : historique des changements de plage d'un équipement, avec le motif (obligatoire). Ajout seul.
+ */
+export const equipmentThresholdChanges = pgTable("equipment_threshold_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  oldMin: numeric("old_min", { precision: 5, scale: 1 }),
+  oldMax: numeric("old_max", { precision: 5, scale: 1 }),
+  newMin: numeric("new_min", { precision: 5, scale: 1 }),
+  newMax: numeric("new_max", { precision: 5, scale: 1 }),
+  reason: text("reason").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("equipment_threshold_changes_eq_idx").on(t.equipmentId, t.createdAt),
+  check("equipment_threshold_changes_reason_ck", sql`length(trim(${t.reason})) >= 3`),
+]);
+
+/**
+ * HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte).
+ * Ajout seul : une validation ne remplace jamais la précédente.
+ */
+export const haccpPmsVersions = pgTable("haccp_pms_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  version: integer("version").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  /** Plan tel que validé : nom de l'établissement, réglages, sections (texte, tableaux), compteurs. */
+  content: jsonb("content").notNull(),
+  validatedBy: uuid("validated_by").notNull().references(() => users.id),
+  validatedByName: text("validated_by_name").notNull(),
+  validatedAt: timestamp("validated_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("haccp_pms_versions_uq").on(t.establishmentId, t.version),
+  index("haccp_pms_versions_org_idx").on(t.organizationId, t.establishmentId),
+]);
+
+/**
+ * HX-22 (v0.612) : registres HACCP d'un établissement supprimé, gardés en lecture seule (dossiers PDF figés faits juste
+ * avant l'effacement). Pas de clé vers l'établissement (il n'existe plus) ; ajout seul.
+ */
+export const haccpEstablishmentArchives = pgTable("haccp_establishment_archives", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Établissement d'origine (effacé) : simple identifiant, sans clé étrangère. */
+  sourceEstablishmentId: uuid("source_establishment_id").notNull(),
+  establishmentName: text("establishment_name").notNull(),
+  periodFrom: date("period_from", { mode: "string" }).notNull(),
+  periodTo: date("period_to", { mode: "string" }).notNull(),
+  pdf: bytea("pdf").notNull(),
+  sha256: text("sha256").notNull(),
+  /** Auteur de la suppression (identifiant seul : l'archive ne bloque jamais l'effacement d'un compte). */
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("haccp_establishment_archives_org_idx").on(t.organizationId, t.createdAt),
 ]);
 
 /**
