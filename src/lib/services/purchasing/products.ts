@@ -1,4 +1,6 @@
 import { productVatField } from "@/lib/purchasing/product-vat";
+import { lossQuantityInStock } from "@/lib/purchasing/loss-units";
+import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { familyKey } from "@/lib/purchasing/product-images";
 /**
@@ -19,9 +21,7 @@ import {
   EXPENSE_CATEGORIES,
   Money,
   addDays,
-  compatibleUnits,
   isMeasureUnit,
-  convertQuantity,
   valueStock,
   type DataStatus,
   type Figure,
@@ -32,8 +32,8 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
-import { lastPrices, type PriceSource } from "@/lib/services/purchasing/stock";
-import { getValuationMethod, stockLots } from "@/lib/services/purchasing/valuation";
+import { lastPricesUnchecked, type PriceSource } from "@/lib/services/purchasing/stock";
+import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
@@ -786,7 +786,7 @@ async function purchaseMovementRows(
  * FIN-PURCH-005) : factures hors commande − avoirs + réceptions, en unité de stock ; transferts exclus. `first` = date du
  * premier achat connu (toutes dates ≤ toIncl). Ne vérifie aucun droit.
  */
-export async function purchasedQuantities(
+export async function purchasedQuantitiesUnchecked(
   ctx: AccessContext,
   establishmentIds: string[],
   sinceExcl: string,
@@ -944,7 +944,7 @@ export async function stockLevels(
         )
     ).map((s) => [s.itemId, s]),
   );
-  const prices = await lastPrices(
+  const prices = await lastPricesUnchecked(
     ctx,
     [establishmentId],
     asOf,
@@ -955,7 +955,7 @@ export async function stockLevels(
   const lots =
     method === "dernier_prix"
       ? new Map()
-      : await stockLots(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
+      : await stockLotsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
   const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = await stockMovementsUnchecked(
     ctx,
     establishmentId,
@@ -1121,11 +1121,17 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new ProductError("Produit introuvable.");
-  if (!compatibleUnits(item.unit).includes(data.unit))
-    throw new ProductError(`« ${item.name} » est suivi en ${item.unit} : unité ${data.unit} impossible.`);
-  const quantity = convertQuantity(data.quantity, data.unit, item.unit).toDecimalPlaces(4, D.ROUND_HALF_UP);
+  // AC-16 (audit Achats du 18/12/2026) : pas de perte dans un mois clos ; « 4 cl » d'une bouteille ou « 1 colis » acceptés.
+  await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.lossDate, (m) => new ProductError(m));
+  let inStock: D;
+  try {
+    inStock = lossQuantityInStock(data.quantity, data.unit, item);
+  } catch (e) {
+    throw new ProductError((e as Error).message);
+  }
+  const quantity = inStock.toDecimalPlaces(4, D.ROUND_HALF_UP);
   if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
-  const price = (await lastPrices(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
+  const price = (await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -1169,6 +1175,7 @@ export async function cancelLoss(ctx: AccessContext, id: string, reason: string,
   if (!loss) throw new ProductError("Perte introuvable.");
   await requireEstablishment(ctx, loss.establishmentId, dbx);
   if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
+  await assertStockPeriodOpen(dbx, ctx.organizationId, loss.establishmentId, loss.lossDate, (m) => new ProductError(m));
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.stockLosses)

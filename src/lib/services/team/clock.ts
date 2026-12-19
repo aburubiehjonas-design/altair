@@ -1,5 +1,5 @@
 /**
- * Pointeuse (module « Pointeuse », phase 4) : borne partagée où chaque salarié pointe avec son code PIN,
+ * Pointeuse (module « Pointeuse », phase 4) : borne partagée où chaque salarié pointe en signant (code PIN retiré, v0.598),
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
@@ -12,14 +12,12 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import {
   CLOCK_KINDS,
   OFFLINE_MAX_AGE_HOURS,
-  PIN_LOCK_MINUTES,
-  PIN_MAX_FAILURES,
   allowedNext,
   buildSessions,
   compareWithPlan,
+  parisCandidates,
   parisHHMM,
   planGaps,
-  pinProblem,
   plannedMinutes,
   serviceDay,
   punchDayCandidates,
@@ -28,7 +26,6 @@ import {
   workedMinutes,
   type ClockKind,
 } from "@/lib/team/clock";
-import { hashPassword, verifyPassword } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -61,179 +58,6 @@ async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
   if (!e) throw new ClockError("Salarié introuvable.");
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
-}
-
-/* ───────────── Codes PIN ───────────── */
-
-export async function setPin(ctx: AccessContext, employeeId: string, pin: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
-  const e = await loadEmployee(ctx, employeeId, dbx);
-  if (e.archivedAt) throw new ClockError("Ce salarié est sorti des effectifs.");
-  const p = pin.trim();
-  const problem = pinProblem(p);
-  if (problem) throw new ClockError(problem);
-  const pinHash = await hashPassword(p);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(schema.clockPins)
-      .values({ employeeId, organizationId: ctx.organizationId, pinHash, updatedBy: ctx.userId })
-      .onConflictDoUpdate({
-        target: schema.clockPins.employeeId,
-        set: { pinHash, failedAttempts: 0, lockedUntil: null, updatedBy: ctx.userId, updatedAt: new Date() },
-      });
-    // Le code lui-même n'est jamais journalisé.
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "clock.pin_set",
-      entityType: "employee",
-      entityId: employeeId,
-    });
-  });
-}
-
-/* Qui choisit le code (v0.160) : le responsable seul, ou aussi le salarié depuis son profil. */
-
-export async function getPinPolicy(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  return { byEmployee: (await qrSettings(ctx.organizationId, establishmentId, dbx))?.pinByEmployee ?? false };
-}
-
-export async function setPinPolicy(
-  ctx: AccessContext,
-  establishmentId: string,
-  byEmployee: boolean,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "clock.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const t = schema.clockQrSettings;
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(t)
-      .values({
-        establishmentId,
-        organizationId: ctx.organizationId,
-        secret: randomBytes(32).toString("base64url"),
-        pinByEmployee: byEmployee,
-        updatedBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: t.establishmentId,
-        set: { pinByEmployee: byEmployee, updatedBy: ctx.userId, updatedAt: new Date() },
-        where: eq(t.organizationId, ctx.organizationId),
-      });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "clock.pin_policy",
-      entityType: "establishment",
-      entityId: establishmentId,
-      after: { byEmployee },
-    });
-  });
-}
-
-/** Un salarié connecté (espace salarié ou accès HACCP) voit l'état de son propre code. */
-function assertSelfPin(ctx: AccessContext) {
-  if (!hasPermission(ctx, "self.view") && !hasPermission(ctx, "haccp.record")) assertPermission(ctx, "self.view");
-}
-
-/** Fiches salarié du compte connecté : a-t-il un code, peut-il le choisir lui-même. */
-export async function myPinStatus(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertSelfPin(ctx);
-  const rows = await dbx
-    .select({
-      id: schema.employees.id,
-      est: schema.establishments.name,
-      estId: schema.employees.establishmentId,
-      pin: schema.clockPins.employeeId,
-      byEmployee: schema.clockQrSettings.pinByEmployee,
-    })
-    .from(schema.employees)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
-    .leftJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
-    .leftJoin(schema.clockQrSettings, eq(schema.clockQrSettings.establishmentId, schema.employees.establishmentId))
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.userId, ctx.userId),
-        isNull(schema.employees.archivedAt),
-      ),
-    )
-    .orderBy(asc(schema.establishments.name));
-  return rows.map((r) => ({ employeeId: r.id, establishment: r.est, hasPin: !!r.pin, canChoose: !!r.byEmployee }));
-}
-
-/** Le salarié choisit son propre code, si le responsable l'a permis pour son établissement. Le code n'est jamais journalisé. */
-export async function setOwnPin(ctx: AccessContext, employeeId: string, pin: string, dbx: DB = defaultDb) {
-  assertSelfPin(ctx);
-  if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.id, employeeId),
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.userId, ctx.userId),
-      ),
-    );
-  if (!e || e.archivedAt) throw new ClockError("Salarié introuvable.");
-  if (!(await qrSettings(ctx.organizationId, e.establishmentId, dbx))?.pinByEmployee)
-    throw new ClockError("Votre responsable fixe lui-même les codes : demandez-lui de changer le vôtre.");
-  const p = pin.trim();
-  const problem = pinProblem(p);
-  if (problem) throw new ClockError(problem);
-  const pinHash = await hashPassword(p);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(schema.clockPins)
-      .values({ employeeId, organizationId: ctx.organizationId, pinHash, updatedBy: ctx.userId })
-      .onConflictDoUpdate({
-        target: schema.clockPins.employeeId,
-        set: { pinHash, failedAttempts: 0, lockedUntil: null, updatedBy: ctx.userId, updatedAt: new Date() },
-      });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "clock.pin_self_set",
-      entityType: "employee",
-      entityId: employeeId,
-    });
-  });
-}
-
-/** Salariés actifs d'un établissement et état de leur code (jamais le code). */
-export async function pinList(
-  ctx: AccessContext,
-  establishmentId: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "clock.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await dbx
-    .select({ e: schema.employees, p: schema.clockPins })
-    .from(schema.employees)
-    .leftJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.establishmentId, establishmentId),
-        isNull(schema.employees.archivedAt),
-      ),
-    )
-    .orderBy(asc(schema.employees.team), asc(schema.employees.firstName));
-  return rows.map(({ e, p }) => ({
-    id: e.id,
-    name: fullName(e),
-    team: e.team,
-    hasPin: !!p,
-    locked: !!p?.lockedUntil && p.lockedUntil > now,
-    updatedAt: p?.updatedAt ?? null,
-  }));
 }
 
 /* ───────────── Borne ───────────── */
@@ -271,73 +95,10 @@ async function punchDay(
   });
 }
 
-/** Liste de la borne : prénom et état de chacun (aucune donnée personnelle). */
-export async function kioskRoster(
-  ctx: AccessContext,
-  establishmentId: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "clock.kiosk");
-  const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const day = serviceDay(now);
-  const people = await dbx
-    .select({
-      id: schema.employees.id,
-      firstName: schema.employees.firstName,
-      lastName: schema.employees.lastName,
-      birthName: schema.employees.birthName,
-      team: schema.employees.team,
-    })
-    .from(schema.employees)
-    .innerJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.establishmentId, establishmentId),
-        isNull(schema.employees.archivedAt),
-      ),
-    )
-    .orderBy(asc(schema.employees.team), asc(schema.employees.firstName));
-  const ev = await dayEvents(ctx, establishmentId, [day], dbx);
-  const shifts = await dbx
-    .select({ employeeId: schema.shifts.employeeId, startTime: schema.shifts.startTime })
-    .from(schema.shifts)
-    .where(
-      and(
-        eq(schema.shifts.organizationId, ctx.organizationId),
-        eq(schema.shifts.establishmentId, establishmentId),
-        eq(schema.shifts.date, day),
-      ),
-    );
-  return {
-    establishment: { id: est.id, name: est.name },
-    day,
-    people: people.map((p) => {
-      const mine = ev.filter((e) => e.employeeId === p.id);
-      const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
-      const planned = shifts
-        .filter((s) => s.employeeId === p.id)
-        .map((s) => s.startTime)
-        .sort();
-      return {
-        id: p.id,
-        label: `${p.firstName} ${(p.lastName || p.birthName).charAt(0)}.`,
-        team: p.team,
-        state: stateAfter(last),
-        next: allowedNext(last),
-        since: mine.length ? parisHHMM(mine[mine.length - 1]!.at) : null,
-        plannedAt: planned[0] ?? null,
-      };
-    }),
-  };
-}
-
 const punchSchema = z.object({
   establishmentId: z.string().uuid("Établissement invalide"),
   employeeId: z.string().uuid("Salarié invalide"),
   kind: kindSchema,
-  pin: z.string().optional(),
 });
 type PunchSource = "borne" | "qr" | "telephone";
 const PUNCH_AUDIT: Record<PunchSource, string> = {
@@ -352,7 +113,6 @@ async function record(
   kind: ClockKind,
   now: Date,
   dbx: DB,
-  resetPin = false,
   source: PunchSource = "borne",
   geo: { distanceM: number; accuracyM: number } | null = null,
   mealTaken: boolean | null = null,
@@ -370,8 +130,6 @@ async function record(
       throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
     if (last && now.getTime() - mine[mine.length - 1]!.at.getTime() < 60_000)
       throw new ClockError("Pointage déjà enregistré il y a moins d'une minute.");
-    if (resetPin)
-      await tx.update(schema.clockPins).set({ failedAttempts: 0 }).where(eq(schema.clockPins.employeeId, e.id));
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
@@ -407,68 +165,7 @@ async function record(
   });
 }
 
-/**
- * Vérifie le code PIN d'un salarié (borne, tablette HACCP) : l'essai est compté de façon atomique avant la vérification,
- * 5 erreurs bloquent 5 minutes. Pas de contrôle de droit ici : l'appelant l'a fait.
- */
-export async function verifyEmployeePin(
-  ctx: AccessContext,
-  employeeId: string,
-  code: string,
-  now: Date,
-  dbx: DB = defaultDb,
-) {
-  const t = schema.clockPins;
-  const lockedMessage = (until: Date) =>
-    `Trop d'erreurs : réessayez dans ${Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60000))} min ou voyez votre responsable.`;
-  // L'essai est réservé (compté) de façon atomique AVANT la vérification du code : des appuis simultanés
-  // ne peuvent pas tous lire le même compteur, et le 5e essai pose le blocage avant même la vérification.
-  const lockUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60000);
-  const reachesLimit = sql`${t.failedAttempts} + 1 >= ${PIN_MAX_FAILURES}`;
-  const [row] = await dbx
-    .update(t)
-    .set({
-      failedAttempts: sql`CASE WHEN ${reachesLimit} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
-      lockedUntil: sql`CASE WHEN ${reachesLimit} THEN ${lockUntil.toISOString()}::timestamptz ELSE ${t.lockedUntil} END`,
-    })
-    .where(
-      and(
-        eq(t.employeeId, employeeId),
-        eq(t.organizationId, ctx.organizationId),
-        or(isNull(t.lockedUntil), lte(t.lockedUntil, now)),
-      ),
-    )
-    .returning({ pinHash: t.pinHash, lockedUntil: t.lockedUntil });
-  if (!row) {
-    const [cur] = await dbx
-      .select({ lockedUntil: t.lockedUntil })
-      .from(t)
-      .where(and(eq(t.employeeId, employeeId), eq(t.organizationId, ctx.organizationId)));
-    if (!cur) throw new ClockError("Pas de code PIN : demandez-le à votre responsable.");
-    throw new ClockError(lockedMessage(cur.lockedUntil && cur.lockedUntil > now ? cur.lockedUntil : lockUntil));
-  }
-  const lockedNow = !!row.lockedUntil && row.lockedUntil > now;
-  if (!(await verifyPassword(row.pinHash, code.trim()))) {
-    if (lockedNow)
-      await writeAudit(dbx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "clock.pin_locked",
-        entityType: "employee",
-        entityId: employeeId,
-      });
-    throw new ClockError(
-      lockedNow ? `Code incorrect. Pointage bloqué ${PIN_LOCK_MINUTES} minutes.` : "Code incorrect.",
-    );
-  }
-  // Bon code : le compteur repart de zéro (et un blocage posé par cet essai même est levé).
-  await dbx
-    .update(t)
-    .set({ failedAttempts: 0, lockedUntil: null })
-    .where(and(eq(t.employeeId, employeeId), eq(t.organizationId, ctx.organizationId)));
-}
-
-/** Pointage à la borne : code PIN vérifié, heure du serveur. */
+/** Pointage à la borne : signature obligatoire (photo selon le réglage), heure du serveur. Plus de code PIN (RHP-11, v0.598). */
 export async function punch(
   ctx: AccessContext,
   input: z.input<typeof punchSchema>,
@@ -490,13 +187,11 @@ export async function punch(
   // A-28 (v0.560) : en mode « hasard », le serveur refait le tirage ; une photo tirée mais absente (caméra en panne,
   // tablette modifiée) n'empêche pas de pointer mais reste écrite dans le journal du pointage.
   let photoMissing = false;
-  if (v.pin === undefined) {
-    if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
-    const mode = await readPhotoMode(ctx.organizationId, v.establishmentId, dbx);
-    if (!shot && mode === "toujours") throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
-    if (!shot && mode === "hasard")
-      photoMissing = await photoDrawn(ctx.organizationId, v.establishmentId, e.id, v.kind, dbx);
-  } else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
+  if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+  const mode = await readPhotoMode(ctx.organizationId, v.establishmentId, dbx);
+  if (!shot && mode === "toujours") throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
+  if (!shot && mode === "hasard")
+    photoMissing = await photoDrawn(ctx.organizationId, v.establishmentId, e.id, v.kind, dbx);
   const r = await record(
     ctx,
     e,
@@ -504,7 +199,6 @@ export async function punch(
     v.kind,
     now,
     dbx,
-    false,
     "borne",
     null,
     v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null,
@@ -708,7 +402,7 @@ export async function kioskPhotoNeeded(
   dbx: DB = defaultDb,
 ): Promise<boolean> {
   assertPermission(ctx, "clock.kiosk");
-  const v = punchSchema.omit({ pin: true }).parse(input);
+  const v = punchSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
@@ -915,7 +609,6 @@ export async function punchQr(
     v.kind,
     now,
     dbx,
-    false,
     "qr",
   );
   await keepSignature(dbx, ctx.organizationId, r.id, sign);
@@ -1220,20 +913,23 @@ const manualSchema = z.object({
   day: isoDate,
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure au format HH:MM"),
   reason: z.string().trim().min(3, "Motif obligatoire (3 caractères au moins)").max(300),
+  /** Nuit du passage à l'heure d'hiver : la 1re (été, avant) ou la 2e (hiver, après) fois. */
+  dst: z.enum(["ete", "hiver"]).optional(),
 });
 
-/** Heure de Paris d'une journée de service : avant 5 h, c'est le lendemain calendaire. */
-function parisInstant(day: string, hhmm: string): Date {
-  const [h] = hhmm.split(":").map(Number) as [number];
-  const base = new Date(`${day}T12:00:00Z`);
-  if (h < 5) base.setUTCDate(base.getUTCDate() + 1);
-  const date = base.toISOString().slice(0, 10);
-  // Décalage de Paris pour cette date (heure d'hiver +1, d'été +2).
-  for (const off of [1, 2]) {
-    const guess = new Date(`${date}T${hhmm}:00${off === 1 ? "+01:00" : "+02:00"}`);
-    if (parisHHMM(guess) === hhmm) return guess;
-  }
-  return new Date(`${date}T${hhmm}:00+01:00`);
+/**
+ * Heure de Paris d'une journée de service (avant 5 h, le lendemain calendaire). RHP-23 (v0.598) : la nuit du changement
+ * d'heure, une heure qui n'existe pas est refusée, et une heure vécue deux fois demande de dire laquelle.
+ */
+function parisInstant(day: string, hhmm: string, dst?: "ete" | "hiver"): Date {
+  const c = parisCandidates(day, hhmm);
+  if (!c.length)
+    throw new ClockError(`${hhmm} n'existe pas cette nuit-là (passage à l'heure d'été : de 2 h on passe à 3 h).`);
+  if (c.length === 2 && !dst)
+    throw new ClockError(
+      `Heure ambiguë : cette nuit-là, ${hhmm} a lieu deux fois (changement d'heure). Précisez « avant » ou « après » le changement.`,
+    );
+  return c.length === 2 && dst === "hiver" ? c[1]! : c[0]!;
 }
 
 /** Pointage oublié, saisi par un responsable avec un motif. */
@@ -1246,7 +942,7 @@ export async function addManualEvent(
   assertPermission(ctx, "clock.manage");
   const v = manualSchema.parse(input);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
-  const at = parisInstant(v.day, v.time);
+  const at = parisInstant(v.day, v.time, v.dst);
   if (at > now) throw new ClockError("Un pointage ne se saisit pas à l'avance.");
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, e.establishmentId, v.day, (m) => new ClockError(m));
@@ -1620,7 +1316,6 @@ export async function punchPhone(
     v.kind,
     now,
     dbx,
-    false,
     "telephone",
     geo,
   );

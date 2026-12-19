@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { DemoSandbox } from "@/components/site/demo";
+import { WhenVisible } from "@/components/site/when-visible";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
 import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
@@ -20,9 +21,9 @@ import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: { absolute: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats" },
+  title: { absolute: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats" },
   description:
-    "ALTAIR est un logiciel de gestion de restaurant gratuit, à vie : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
+    "Logiciel de restaurant gratuit à vie : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
   alternates: { canonical: "/" },
 };
 
@@ -55,8 +56,9 @@ export default async function SiteHome() {
             <span className="st-grad">0&nbsp;€. À vie.</span>
           </h1>
           <p className="st-lead mx-auto mt-7 max-w-2xl">
-            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats et la communication
-            de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour toujours.
+            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, la communication et
+            les finances de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour
+            toujours.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">
@@ -73,10 +75,7 @@ export default async function SiteHome() {
             data-reveal
             style={delay(400)}
           >
-            <a href="#ecosysteme" className="st-link !text-white/80 hover:!text-white">
-              Découvrir ALTAIR
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </a>
+            {/* SV-11 (v0.586) : deux liens secondaires au lieu de trois (« Découvrir ALTAIR » doublait les fonctionnalités). */}
             <Link href="/decouvrir/ecosysteme" className="st-link !text-white/80 hover:!text-white">
               Explorer les fonctionnalités
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -137,7 +136,7 @@ export default async function SiteHome() {
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-accent-soft text-accent">
                 <x.icon className="h-5 w-5" aria-hidden />
               </span>
-              <h3 className="mt-5 font-display text-xl font-bold tracking-[-0.02em]">{x.t}</h3>
+              <h2 className="mt-5 font-display text-xl font-bold tracking-[-0.02em]">{x.t}</h2>
               <p className="mt-2 text-body leading-relaxed text-muted">{x.d}</p>
             </li>
           ))}
@@ -256,7 +255,9 @@ export default async function SiteHome() {
           lead="Relevez une température, posez un shift, passez une commande. Sans compte, avec des données fictives."
         />
         <div className="mt-14" data-reveal="scale">
-          <DemoSandbox />
+          <WhenVisible minHeight={720}>
+            <DemoSandbox />
+          </WhenVisible>
         </div>
       </section>
 

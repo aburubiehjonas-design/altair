@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { imageLooksWhole } from "@/lib/social/rules";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { MAX_FILE_BYTES, frSize, isFileKind, titleFromFileName, type FileKind } from "@/lib/fichiers/rules";
@@ -71,6 +72,24 @@ const addSchema = z.object({
     .refine((v) => v === null || DATE_RE.test(v), "Date invalide"),
 });
 
+/** Largeur maximale des miniatures de la liste (audit Marketing MK-12). */
+export const THUMB_WIDTH = 480;
+
+/** Miniature WebP d'une image (480 px de large au plus) ; null pour un PDF ou une image illisible. */
+export async function makeThumb(data: Uint8Array, mime: string): Promise<Buffer | null> {
+  if (!mime.startsWith("image/") || !imageLooksWhole(data)) return null;
+  try {
+    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImage(Buffer.from(data));
+    const k = Math.min(1, THUMB_WIDTH / img.width);
+    const c = createCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return Buffer.from(await c.encode("webp", 75));
+  } catch {
+    return null;
+  }
+}
+
 /** Range un fichier déposé (PDF, JPEG, PNG ou WebP, 25 Mo au plus). Rend son identifiant. */
 export async function addMarketingFile(
   ctx: AccessContext,
@@ -94,6 +113,7 @@ export async function addMarketingFile(
   if (!mime) throw new MarketingFileError("Format non pris en charge : PDF, JPEG, PNG ou WebP.");
   const title = v.title || titleFromFileName(v.fileName);
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+  const thumb = await makeThumb(input.bytes, mime);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(F)
@@ -107,6 +127,7 @@ export async function addMarketingFile(
         size: input.bytes.length,
         sha256,
         data: Buffer.from(input.bytes),
+        thumb,
         fileDate: v.fileDate,
         createdBy: ctx.userId,
         updatedBy: ctx.userId,
@@ -211,4 +232,34 @@ export async function readMarketingFile(
     .where(and(eq(F.id, cur.id), eq(F.organizationId, ctx.organizationId)));
   if (!r) throw new MarketingFileError("Fichier introuvable.");
   return { data: r.data, mime: r.mime, fileName: r.fileName, title: cur.title };
+}
+
+/**
+ * Miniature d'une image pour la liste (audit Marketing MK-12) : créée et gardée au premier affichage pour les fichiers
+ * déposés avant la v0.583. null pour un PDF : la liste montre alors une icône.
+ */
+export async function readMarketingThumb(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+): Promise<{ data: Uint8Array; mime: string } | null> {
+  assertPermission(ctx, "marketing.view");
+  const cur = await loadFile(ctx, id, dbx);
+  const [r] = await dbx
+    .select({ thumb: F.thumb, mime: F.mime })
+    .from(F)
+    .where(and(eq(F.id, cur.id), eq(F.organizationId, ctx.organizationId)));
+  if (!r || !r.mime.startsWith("image/")) return null;
+  if (r.thumb) return { data: r.thumb, mime: "image/webp" };
+  const [full] = await dbx
+    .select({ data: F.data })
+    .from(F)
+    .where(and(eq(F.id, cur.id), eq(F.organizationId, ctx.organizationId)));
+  const made = full ? await makeThumb(full.data, r.mime) : null;
+  if (!made) return null;
+  await dbx
+    .update(F)
+    .set({ thumb: made })
+    .where(and(eq(F.id, cur.id), eq(F.organizationId, ctx.organizationId)));
+  return { data: made, mime: "image/webp" };
 }

@@ -103,7 +103,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       {manage && <ImageRenderer items={pending} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardTitle hint={p.imageFormat ? `${formatOf(p.imageFormat).label}, dessinée depuis le Studio` : undefined}>
+          <CardTitle hint={p.imageFormat ? `${formatOf(p.imageFormat).label}, dessinée par ALTAIR` : undefined}>
             Image
           </CardTitle>
           {p.hasImage ? (

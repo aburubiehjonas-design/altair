@@ -5,6 +5,8 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { namePackSize } from "@/lib/purchasing/pack-count";
+import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
+import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
@@ -31,14 +33,15 @@ import { insertReceptionLotsUnchecked, receptionExpirySchema } from "@/lib/servi
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { stockLevels } from "@/lib/services/purchasing/products";
-import { purchaseControlFor } from "@/lib/services/purchasing/purchase-settings";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
-import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { teamMailConfig, enqueueMailId, mailQuotaLeft, mailLimitReached } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 export class OrderError extends Error {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
@@ -475,6 +478,41 @@ async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB
   return c;
 }
 
+/**
+ * Notifications de validation (lot 3 de l'audit Achats, A-19) : « commande à valider » aux personnes qui peuvent valider dans
+ * l'établissement, puis « commande validée / refusée » à la personne qui l'a passée. Cloche et téléphone selon les préférences.
+ */
+async function notifyApproval(
+  ctx: AccessContext,
+  o: typeof schema.purchaseOrders.$inferSelect,
+  kind: "commande_a_valider" | "commande_validee" | "commande_refusee",
+  to: string[],
+  detail: string | null,
+  dbx: DB,
+) {
+  const ids = to.filter((u) => u !== ctx.userId);
+  if (!ids.length) return;
+  const [sup] = await dbx
+    .select({ name: schema.suppliers.name })
+    .from(schema.suppliers)
+    .where(eq(schema.suppliers.id, o.supplierId));
+  const name = sup?.name ?? "fournisseur";
+  const total = `${Money.of(o.totalHt).toFixed().replace(".", ",")} € HT`;
+  const title =
+    kind === "commande_a_valider"
+      ? `Commande à valider : ${name} (${total})`
+      : kind === "commande_validee"
+        ? `Commande ${name} validée et envoyée`
+        : `Commande ${name} refusée`;
+  await dispatchNotification(dbx, ctx.organizationId, ids, {
+    category: "achats",
+    kind,
+    title,
+    body: detail,
+    href: `/achats/commandes/${o.id}`,
+  });
+}
+
 /** Met une commande en attente de validation (brouillon marqué « à valider »). Sans effet si elle l'est déjà. */
 export async function requestApproval(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -502,6 +540,8 @@ export async function requestApproval(ctx: AccessContext, id: string, reason: st
       after: { costCenter: o.costCenter, totalHt: o.totalHt, reason },
     });
   });
+  const approvers = await membersWith(dbx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
+  await notifyApproval(ctx, o, "commande_a_valider", approvers, reason, dbx);
 }
 
 /**
@@ -542,6 +582,8 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
   });
+  if (o.approvalRequestedBy)
+    await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
   return number;
 }
 
@@ -574,6 +616,8 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
       after: { reason: why },
     });
   });
+  if (o.approvalRequestedBy)
+    await notifyApproval(ctx, o, "commande_refusee", [o.approvalRequestedBy], `Motif : ${why.slice(0, 300)}`, dbx);
 }
 
 export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -1133,6 +1177,51 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
  * d'une commande précédente, au prix de l'offre active du fournisseur, sinon aux derniers prix connus (sinon au prix de la
  * commande d'origine). Produits archivés ignorés.
  */
+/**
+ * Date de livraison d'une commande faite à la main (AC-05, audit Achats du 18/12/2026, v0.588) : comme au panier (v0.260),
+ * jamais une date passée ni un jour où le fournisseur ne peut pas livrer (jours de livraison, délai, heure limite).
+ * Appelée par les formulaires (création, envoi, « Commander à nouveau ») ; le service garde les dates libres pour l'historique.
+ */
+export async function assertDeliveryDate(
+  ctx: AccessContext,
+  supplierId: string,
+  date: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "purchases.view");
+  const d = isoDate.parse(date);
+  const today = todayParis(now);
+  if (d < today) throw new OrderError("La date de livraison est passée : choisissez aujourd'hui ou plus tard.");
+  const [s] = await dbx
+    .select({
+      name: schema.suppliers.name,
+      deliveryDays: schema.suppliers.deliveryDays,
+      cutoff: schema.suppliers.orderCutoff,
+      leadTimeDays: schema.suppliers.leadTimeDays,
+    })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!s || !hasRhythm(s)) return;
+  const hhmm = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
+  if (isDeliverable(d, today, hhmm, s)) return;
+  const first = earliestDelivery(today, hhmm, s);
+  const fr = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+  throw new OrderError(
+    `${s.name} ne peut pas livrer le ${fr(d)}${first ? ` : première livraison possible le ${fr(first)}` : ""}.`,
+  );
+}
+
 export async function reorderOrder(ctx: AccessContext, sourceId: string, expectedDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const src = await mustLoad(ctx, sourceId, dbx, ["sent", "confirmed", "received", "cancelled"]);
@@ -1284,7 +1373,7 @@ export function orderEmailText(
 
 export type OrderEmailResult =
   | { emailed: true; to: string; attached?: boolean }
-  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
+  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" | "limite_envoi" | "erreur" };
 
 /**
  * Envoie le bon validé au fournisseur (v0.196) : e-mail mis en file par la boîte d'envoi de l'organisation, à l'adresse de la
@@ -1306,7 +1395,12 @@ export async function emailOrderToSupplier(
   const to = orderMailboxes(data.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx);
-  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  // Boîte ALTAIR de secours au bout de sa limite (AC-02) : le dire, plutôt que « pas de boîte » ou « adresse invalide ».
+  if (!cfg)
+    return {
+      emailed: false,
+      reason: (await mailLimitReached(ctx.organizationId, dbx)) ? "limite_envoi" : "sans_boite",
+    };
   // Référence du fournisseur destinataire (mercuriale), à défaut celle de la fiche produit.
   const offers = await offerPricesFor(
     ctx,
@@ -1338,9 +1432,10 @@ export async function emailOrderToSupplier(
           })
           .returning({ id: schema.emailAttachments.id })
       : [];
-    const sent: string[] = [];
+    const sent: string[] = [],
+      outboxIds: string[] = [];
     for (const addr of to) {
-      const ok = await enqueueMail(
+      const outboxId = await enqueueMailId(
         tx,
         ctx.organizationId,
         {
@@ -1352,13 +1447,23 @@ export async function emailOrderToSupplier(
         },
         cfg,
       );
-      if (ok) sent.push(addr);
+      if (outboxId) {
+        sent.push(addr);
+        outboxIds.push(outboxId);
+      }
     }
-    if (!sent.length) return { emailed: false as const, reason: "adresse_invalide" as const };
+    if (!sent.length)
+      return {
+        emailed: false as const,
+        reason: (await mailQuotaLeft(ctx.organizationId, cfg, tx))
+          ? ("adresse_invalide" as const)
+          : ("limite_envoi" as const),
+      };
     const joined = sent.join(", ").slice(0, 300);
+    // Identifiants en file gardés sur la commande (AC-02) : son état réel (parti, échec) se lit ensuite dans la file d'envoi.
     await tx
       .update(schema.purchaseOrders)
-      .set({ emailedTo: joined, emailedAt: new Date(), updatedAt: new Date() })
+      .set({ emailedTo: joined, emailedAt: new Date(), emailOutboxIds: outboxIds, updatedAt: new Date() })
       .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1514,7 +1619,7 @@ type Order = typeof schema.purchaseOrders.$inferSelect;
 
 /** Contrôle commandé / reçu / facturé d'une commande reçue. Ne vérifie aucun droit : l'appelant a chargé la commande dans son périmètre. */
 export async function receptionControlUnchecked(ctx: AccessContext, o: Order, dbx: DB = defaultDb) {
-  const control = (await purchaseControlFor(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!;
+  const control = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!;
   const lines = await dbx
     .select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
     .from(schema.purchaseOrderLines)

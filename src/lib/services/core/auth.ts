@@ -1,4 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -233,6 +234,18 @@ export async function recordFailure(ip: string | null, kind: ThrottleKind, dbx: 
     await dbx.delete(schema.authThrottle).where(sql`${schema.authThrottle.createdAt} < now() - interval '1 day'`);
 }
 
+/**
+ * Durée d'une session (AP-05, audit applis v0.571, choix de Jonas du 18/12) : 30 jours dans une application des stores,
+ * prolongés à chaque usage (au plus une écriture par jour) ; 12 heures ailleurs (`SESSION_TTL_HOURS`).
+ */
+export const APP_SESSION_DAYS = 30;
+const DAY_MS = 86_400_000;
+export function sessionTtlMs(userAgent: string | null | undefined): number {
+  return storeAppFromUserAgent(userAgent)
+    ? APP_SESSION_DAYS * DAY_MS
+    : Number(process.env.SESSION_TTL_HOURS ?? 12) * 3_600_000;
+}
+
 export async function createSession(userId: string, meta: Meta, dbx: DB = defaultDb) {
   const [firstMembership] = await dbx
     .select()
@@ -241,8 +254,7 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
     .orderBy(schema.memberships.createdAt)
     .limit(1);
   const token = randomBytes(32).toString("base64url");
-  const ttlHours = Number(process.env.SESSION_TTL_HOURS ?? 12);
-  const expiresAt = new Date(Date.now() + ttlHours * 3_600_000);
+  const expiresAt = new Date(Date.now() + sessionTtlMs(meta.userAgent));
   await dbx.insert(schema.sessions).values({
     id: hashToken(token),
     userId,
@@ -267,6 +279,30 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
 }
 
 /**
+ * Session de quelques instants pour un fichier ouvert dans le navigateur du téléphone depuis une application des stores
+ * (route /ouvrir/<jeton>, v0.590) : créée par le serveur pour lire ce seul fichier avec les droits de la personne, jamais
+ * donnée au navigateur, effacée dès la réponse lue (2 minutes au plus). Pas de journal « connexion » : la lecture du
+ * fichier est journalisée par sa propre route.
+ */
+export async function createFileReadSession(
+  userId: string,
+  organizationId: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await dbx.insert(schema.sessions).values({
+    id: hashToken(token),
+    userId,
+    organizationId,
+    expiresAt: new Date(Date.now() + 2 * 60_000),
+    ip: meta.ip,
+    userAgent: "ALTAIR, fichier ouvert depuis une application",
+  });
+  return token;
+}
+
+/**
  * Clé de verrouillage d'un couple (adresse saisie, adresse IP) : un tiers ne peut pas verrouiller un compte depuis une
  * autre connexion, et une adresse inconnue se comporte exactement comme une adresse existante.
  */
@@ -275,7 +311,7 @@ function accountKey(normalizedEmail: string, ip: string | null): string {
 }
 
 export async function login(email: string, password: string, meta: Meta, dbx: DB = defaultDb): Promise<LoginResult> {
-  if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
+  const throttled = await isThrottled(meta.ip, dbx);
   const normalized = email.trim().toLowerCase();
   const key = accountKey(normalized, meta.ip);
   // Identifiant : l'e-mail, ou le nom d'utilisateur choisi dans Mon compte (v0.303). Un nom d'utilisateur ne contient jamais « @ ».
@@ -288,6 +324,10 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
         : sql`lower(${schema.users.username}) = ${normalized}`,
     )
     .limit(1);
+  // Wi-Fi partagé du restaurant (AP-05, audit applis v0.571) : quand l'adresse IP est bloquée par les échecs d'autres
+  // personnes, un appareil déjà utilisé par ce compte (témoin « appareil ») passe encore ; un inconnu reste bloqué.
+  if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx))))
+    return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
   // Le mot de passe est toujours vérifié (empreinte factice si l'adresse est inconnue) : même travail, même durée,
   // et aucun état du compte (désactivé, verrouillé) n'est annoncé avant un mot de passe correct.
   dummyHash ??= hashPassword("altair-dummy-password-0");
@@ -415,6 +455,18 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
     .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
     .limit(1);
   if (!row || row.user.disabledAt) return null;
+  // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
+  if (!row.session.impersonatorUserId && storeAppFromUserAgent(row.session.userAgent)) {
+    const want = new Date(Date.now() + APP_SESSION_DAYS * DAY_MS);
+    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {
+      try {
+        await dbx.update(schema.sessions).set({ expiresAt: want }).where(eq(schema.sessions.id, row.session.id));
+        row.session.expiresAt = want;
+      } catch (e) {
+        console.error("[session] prolongation", e);
+      }
+    }
+  }
   return row;
 }
 

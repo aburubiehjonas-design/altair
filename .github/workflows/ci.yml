@@ -190,6 +190,17 @@ jobs:
         env:
           ALTAIR_APP_DB_USER: altair_app
           ALTAIR_APP_DB_PASSWORD: ci_only_app_password_0123456789
+      # Les données de démo sont datées du jour de Paris. Un parcours qui franchit minuit (Paris) cherche « aujourd'hui »
+      # un autre jour que celui des données (e2e 07 et 09 rouges le 18/12 à 23 h 58) : de 23 h 20 à minuit, on attend
+      # minuit passé avant de créer les données (40 minutes au plus).
+      - name: Pas de parcours à cheval sur minuit (heure de Paris)
+        run: |
+          now=$(TZ=Europe/Paris date +%H%M)
+          if [ "$now" -ge 2320 ]; then
+            wait=$(( $(TZ=Europe/Paris date -d 'tomorrow 00:00:30' +%s) - $(date +%s) ))
+            echo "Il est ${now:0:2} h ${now:2:2} à Paris : attente de ${wait} s pour passer minuit."
+            sleep "$wait"
+          fi
       - run: pnpm db:seed-demo
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -317,12 +328,23 @@ jobs:
           DPAE_URSSAF_PRENOM: ${{ secrets.DPAE_URSSAF_PRENOM }}
           DPAE_URSSAF_MOTDEPASSE: ${{ secrets.DPAE_URSSAF_MOTDEPASSE }}
           DPAE_URSSAF_MODE: ${{ secrets.DPAE_URSSAF_MODE }}
+          # Cartes de fidélité dans les Wallet (v0.571), facultatives : Apple (Pass Type ID, certificat .p12 en base64, son mot
+          # de passe, certificat Apple WWDR en PEM ; l'équipe reprend APPLE_TEAM_ID) et Google (émetteur, compte de service JSON).
+          APPLE_WALLET_PASS_TYPE_ID: ${{ secrets.APPLE_WALLET_PASS_TYPE_ID }}
+          APPLE_WALLET_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_WALLET_P12: ${{ secrets.APPLE_WALLET_P12 }}
+          APPLE_WALLET_P12_PASSWORD: ${{ secrets.APPLE_WALLET_P12_PASSWORD }}
+          APPLE_WALLET_WWDR: ${{ secrets.APPLE_WALLET_WWDR }}
+          GOOGLE_WALLET_ISSUER_ID: ${{ secrets.GOOGLE_WALLET_ISSUER_ID }}
+          GOOGLE_WALLET_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_WALLET_SERVICE_ACCOUNT }}
         run: |
           # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis application Google, deux lignes vides
           # gardées à la place de l'ancienne application Canva retirée (audit APP-12, l'ordre des lignes ne change pas), notifications des stores, clé Healthchecks, application Meta, copie hors serveur et DPAE, facultatives) :
           # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
           b64() { [ -n "$1" ] && printf '%s' "$1" | base64 -w0 || true; }
-          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "" "" \
+          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "" "" \
             "$(b64 "$FCM_SERVICE_ACCOUNT")" "$(b64 "$APNS_KEY_P8")" "$APNS_KEY_ID" "$(if [ -n "$APNS_KEY_P8" ]; then printf '%s' "$APNS_TEAM_ID"; fi)" "$HEALTHCHECKS_PING_KEY" "$META_APP_ID" "$META_APP_SECRET" "$BACKUP_R2_ENDPOINT" "$BACKUP_R2_BUCKET" "$BACKUP_R2_ACCESS_KEY" "$BACKUP_R2_SECRET_KEY" \
-            "$DPAE_URSSAF_SIRET" "$(b64 "$DPAE_URSSAF_NOM")" "$(b64 "$DPAE_URSSAF_PRENOM")" "$(b64 "$DPAE_URSSAF_MOTDEPASSE")" "$DPAE_URSSAF_MODE" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
+            "$DPAE_URSSAF_SIRET" "$(b64 "$DPAE_URSSAF_NOM")" "$(b64 "$DPAE_URSSAF_PRENOM")" "$(b64 "$DPAE_URSSAF_MOTDEPASSE")" "$DPAE_URSSAF_MODE" \
+            "$(printf '%s' "$APPLE_WALLET_PASS_TYPE_ID" | tr -d ' \t\r\n')" "$(if [ -n "$APPLE_WALLET_P12" ]; then printf '%s' "$APPLE_WALLET_TEAM_ID"; fi)" "$(printf '%s' "$APPLE_WALLET_P12" | tr -d ' \r\n')" "$(b64 "$APPLE_WALLET_P12_PASSWORD")" "$(b64 "$APPLE_WALLET_WWDR")" \
+            "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/watchdog.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"

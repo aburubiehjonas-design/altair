@@ -43,7 +43,398 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.579.0",
+    version: "0.598.0",
+    date: "2026-12-18",
+    title: "Mon espace : pointer et voir l'équipe au même endroit",
+    highlights: [
+      {
+        text: "Les salariés pointent depuis l'onglet « Pointer » de Mon espace, et le QR code de la borne y mène aussi.",
+        href: "/mon-planning/pointer",
+      },
+      {
+        text: "Mon espace › Planning : le planning de toute l'équipe et la liste des collègues, sans changer d'application.",
+        href: "/mon-planning/equipe",
+      },
+      {
+        text: "Pointeuse : un pointage oublié saisi la nuit du changement d'heure demande « avant » ou « après » le changement.",
+        href: "/pointeuse",
+      },
+    ],
+  },
+  {
+    version: "0.597.0",
+    date: "2026-12-18",
+    title: "RH : dossiers chiffrés et contrats vérifiés",
+    highlights: [
+      {
+        text: "Bulletins de paie, contrats et DPAE sont chiffrés dans la base, comme les pièces d'identité.",
+        href: "/equipe",
+      },
+      {
+        text: "Fiche salarié : une alerte signale un CDD de plus de 18 mois, une période d'essai trop longue ou un temps partiel sous 24 h.",
+        href: "/equipe",
+      },
+      {
+        text: "Un salarié choisit son propre mot de passe avant de signer, et le planning signale un horaire changé trop tard pour un temps partiel.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.596.0",
+    date: "2026-12-18",
+    title: "Paie : les heures du contrat à part",
+    highlights: [
+      {
+        text: "Fin de mois : les heures sup envoyées à la comptable sont seulement celles au-delà du contrat. Les heures majorées d'un 39 h, déjà dans son salaire, ont leur propre colonne.",
+        href: "/rh/fin-de-mois",
+      },
+      {
+        text: "Borne : un salarié qui a manqué son service du matin apparaît « Pas venu », même s'il revient le soir.",
+        href: "/pointeuse/borne",
+      },
+      {
+        text: "Planning : « Prévu » et « Fait » écrits sous chaque nom, et le prénom reste lisible au téléphone.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.593.0",
+    date: "2026-12-18",
+    title: "Documents des salariés mieux protégés",
+    highlights: [
+      { text: "Tous les documents des salariés sont chiffrés, plus seulement les pièces d'identité et de santé." },
+      { text: "L'export « Tout télécharger » rend les pièces d'identité lisibles.", href: "/administration/donnees" },
+      { text: "Les exports FEC et grand livre sont réservés à la direction et au comptable." },
+    ],
+  },
+  {
+    version: "0.592.0",
+    date: "2026-12-19",
+    title: "Nouvelle version des applis",
+    highlights: [
+      { text: "POINTEUSE et PLANNING peuvent vérifier que vous êtes au restaurant au moment de pointer au téléphone." },
+      { text: "Sur iPhone, glissez depuis le bord gauche pour revenir en arrière ; partout, zoomez à deux doigts." },
+      { text: "Tirez la page vers le bas pour l'actualiser." },
+    ],
+    fixes: ["Une ancienne version de l'appli pourra proposer sa mise à jour."],
+  },
+  {
+    version: "0.591.0",
+    date: "2026-12-19",
+    title: "Applis : rester connecté et prévenu",
+    highlights: [
+      { text: "Dans les applis, vous restez connecté 30 jours, et chaque ouverture repart pour 30 jours." },
+      {
+        text: "L'appli PLANNING peut maintenant vous envoyer des notifications, par exemple quand votre planning change.",
+      },
+      { text: "La borne signale aussi un salarié qui a manqué le service du midi, même s'il travaille le soir." },
+    ],
+    fixes: [
+      "Wi-Fi du restaurant : un téléphone déjà utilisé se connecte même si d'autres ont fait des erreurs de mot de passe.",
+      "Pour déconnecter une tablette ou la borne, il faut maintenir le bouton rouge 2 secondes.",
+      "L'accès « Pointeuse » ne montre plus les heures de toute l'équipe sur la semaine.",
+    ],
+  },
+  {
+    version: "0.590.0",
+    date: "2026-12-19",
+    title: "Applis : les fichiers s'ouvrent",
+    highlights: [
+      {
+        text: "Dans les applis, une fiche de paie, un PDF ou un export s'ouvre dans le navigateur du téléphone, prêt à être enregistré ou partagé.",
+      },
+      {
+        text: "En HACCP, un accès en lecture seule ne tombe plus sur « Accès refusé » : les tuiles mènent à l'historique.",
+      },
+    ],
+    fixes: [
+      "POINTEUSE : plus de cloche ni de menu qui menaient à une page refusée pour un salarié « planning seul ».",
+      "COMMANDE : « Fournisseurs et prix » n'est plus coupé sur téléphone.",
+    ],
+  },
+  {
+    version: "0.589.0",
+    date: "2026-12-19",
+    title: "Achats : stock juste, même sans réseau",
+    highlights: [
+      {
+        text: "Un inventaire compté dans une cave ou une chambre froide sans Internet reste sur le téléphone et part tout seul au retour du réseau.",
+        href: "/stocks/inventaires",
+      },
+      {
+        text: "Une perte se déclare en cl d'une bouteille ou au colis, jamais dans un mois clos.",
+        href: "/stocks/pertes",
+      },
+      { text: "La rotation du stock compte vos réceptions de commande, même sans facture.", href: "/stocks/ecarts" },
+    ],
+    fixes: [
+      "Franco en bouteilles : un fût ne compte plus pour une bouteille.",
+      "Bière et vin sans alcool proposés à 5,5 % de TVA.",
+    ],
+  },
+  {
+    version: "0.588.0",
+    date: "2026-12-19",
+    title: "Achats : plus d'impasse ni de message trompeur",
+    highlights: [
+      {
+        text: "Une commande ne peut plus être datée d'hier ni d'un jour où le fournisseur ne livre pas.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Les demandes d'avoir partent aussi sans boîte e-mail reliée, comme les commandes.",
+        href: "/achats/avoirs",
+      },
+      { text: "Un seul nom, « Fiches techniques », partout dans le menu.", href: "/menus" },
+    ],
+    fixes: [
+      "Une commande d'un autre établissement affiche un refus clair au lieu d'une erreur.",
+      "Le premier inventaire explique comment valider même sans prix d'achat connu.",
+      "Liens et textes qui menaient à des pages réservées corrigés ; prix de réception à 2 décimales.",
+    ],
+  },
+  {
+    version: "0.587.0",
+    date: "2026-12-19",
+    title: "Achats : chaque commande arrive vraiment au fournisseur",
+    highlights: [
+      {
+        text: "Après le panier, chaque commande dit si l'e-mail est parti ou s'il faut la transmettre vous-même, avec le téléphone du fournisseur et le bon à télécharger.",
+        href: "/achats/commandes",
+      },
+      {
+        text: "Une commande dont l'e-mail n'est pas parti apparaît dans « À faire maintenant » jusqu'à ce que le fournisseur confirme.",
+        href: "/achats/accueil",
+      },
+      { text: "Si une commande du panier est refusée, les autres partent quand même." },
+    ],
+  },
+  {
+    version: "0.586.0",
+    date: "2026-12-19",
+    title: "Site ALTAIR plus rapide",
+    highlights: [
+      { text: "Les pages du site s'affichent plus vite sur téléphone, avec des images plus légères." },
+      { text: "Les titres sur Google et les aperçus partagés sur les réseaux sont plus nets." },
+    ],
+  },
+  {
+    version: "0.585.0",
+    date: "2026-12-18",
+    title: "Site ALTAIR : des textes exacts",
+    highlights: [
+      { text: "Le site présente maintenant le module Finance, avec Pennylane." },
+      {
+        text: "Les pages Marketing, Sécurité, Conditions d'utilisation et Confidentialité disent exactement ce que fait ALTAIR.",
+      },
+    ],
+  },
+  {
+    version: "0.584.0",
+    date: "2026-12-18",
+    title: "Fidélité complète",
+    highlights: [
+      {
+        text: "La carte de fidélité dans Apple Wallet se met à jour toute seule à chaque tampon.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "« Scanner une carte » : l'appareil photo de votre téléphone ou de votre tablette ouvre la carte du client, prête à tamponner.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "WhatsApp : la liste de vos clients d'accord et leurs contacts à importer, pour les joindre depuis WhatsApp Business.",
+        href: "/whatsapp",
+      },
+    ],
+  },
+  {
+    version: "0.583.0",
+    date: "2026-12-18",
+    title: "Marketing plus rapide",
+    highlights: [
+      {
+        text: "La page Avis s'ouvre vite même avec des centaines d'avis, et vos plus anciens avis restent accessibles page par page.",
+        href: "/reputation",
+      },
+      {
+        text: "Une newsletter n'empêche plus vos confirmations de réservation de partir : la limite de Gmail compte tous les e-mails de la journée.",
+        href: "/marketing",
+      },
+      {
+        text: "Avant d'ouvrir votre page de réservation, indiquez combien de couverts chaque service peut prendre : plus de surbooking par Google.",
+        href: "/reservations-google",
+      },
+      {
+        text: "Mes fichiers affiche des vignettes légères : la liste s'ouvre vite, même en 4G.",
+        href: "/mes-fichiers",
+      },
+    ],
+  },
+  {
+    version: "0.582.0",
+    date: "2026-12-18",
+    title: "Marketing : plus rien qui mène nulle part",
+    highlights: [
+      {
+        text: "Instagram et Facebook : le bloc « Automatique » est retiré. Vous publiez depuis « Programmer », où vous choisissez les réseaux et les hashtags (gardés pour la prochaine fois).",
+        href: "/instagram/programmer",
+      },
+      {
+        text: "Les chiffres de la page Avis disent d'où ils viennent : cliquez pour voir la source et la période.",
+        href: "/reputation",
+      },
+      {
+        text: "Réservations : toutes vos réservations à venir, avec un filtre « Venues de Google ». Le menu dit « Réservations » et « Clients », sans mots coupés.",
+        href: "/reservations-google",
+      },
+    ],
+  },
+  {
+    version: "0.581.0",
+    date: "2026-12-18",
+    title: "Fiches clients plus sûres",
+    highlights: [
+      {
+        text: "Quelqu'un qui réserve avec le téléphone d'un de vos clients n'écrit plus rien sur sa fiche : une fiche à part est créée.",
+        href: "/clients",
+      },
+      {
+        text: "La fiche client garde la date et l'origine de chaque accord (e-mail, SMS, WhatsApp).",
+        href: "/clients",
+      },
+      {
+        text: "Une carte de fidélité scannée deux fois d'affilée ne compte qu'un tampon, et vos habitués ne sont plus effacés au bout de 3 ans.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.580.0",
+    date: "2026-12-18",
+    title: "Administration ALTAIR plus discrète",
+    highlights: [
+      {
+        text: "L'équipe ALTAIR ne voit plus aucun texte de votre compte (avis, e-mails, notes) dans ses outils techniques, ni le nom de vos salariés : seulement des chiffres et des rôles.",
+      },
+    ],
+  },
+  {
+    version: "0.578.0",
+    date: "2026-12-18",
+    title: "DPAE : chaque société relie son espace urssaf.fr",
+    highlights: [
+      {
+        text: "Dans la fiche de l'établissement, onglet Employeur : saisissez une fois les identifiants de votre espace urssaf.fr, puis « Envoyer la DPAE » part en un clic depuis la fiche du salarié.",
+        href: "/equipe/employeur",
+      },
+      {
+        text: "Le mot de passe est gardé chiffré et n'est jamais réaffiché. Les envois commencent en essai : passez en « Réel » quand l'essai est concluant.",
+      },
+    ],
+  },
+  {
+    version: "0.577.0",
+    date: "2026-12-18",
+    title: "Achats : livraisons sur le téléphone et inventaire express",
+    highlights: [
+      {
+        text: "Le téléphone prévient le matin des livraisons attendues dans la journée, puis le lendemain si une livraison n'est pas arrivée (une seule fois par commande).",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Écart lu sur un bon de livraison, commande à valider, commande validée ou refusée : notification sur le téléphone, réglable dans « Achats ».",
+        href: "/notifications/preferences",
+      },
+      {
+        text: "Inventaire express de la semaine : les 20 produits qui pèsent le plus, comptés en 5 minutes, avec les écarts en euros. Il ne change pas le stock.",
+        href: "/stocks/inventaires/express",
+      },
+      {
+        text: "Mes notifications : chaque téléphone affiche si le dernier envoi a été refusé, pour savoir s'il reçoit vraiment.",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
+    version: "0.576.0",
+    date: "2026-12-18",
+    title: "Sauvegardes plus rapides et plus légères",
+    highlights: [
+      {
+        text: "La sauvegarde de la base prend 40 secondes au lieu de 4 minutes et pèse trois fois moins : le site reste fluide pendant une mise à jour, même avec un an d'historique et 20 restaurants.",
+      },
+      {
+        text: "Photos d'étiquettes en traçabilité : 1,5 Mo au plus. L'application les réduit toute seule, rien ne change pour vous.",
+        href: "/haccp/tracabilite",
+      },
+    ],
+  },
+  {
+    version: "0.575.0",
+    date: "2026-12-18",
+    title: "Instagram retrouvé tout seul",
+    highlights: [
+      {
+        text: "Instagram rattaché à votre page Facebook après la liaison : ALTAIR le retrouve seul en quelques minutes, sans tout relier de nouveau.",
+        href: "/instagram/profil",
+      },
+    ],
+    fixes: [
+      "La page Profil d'Instagram explique quoi faire quand aucun compte Instagram n'est rattaché, au lieu de rester vide.",
+    ],
+  },
+  {
+    version: "0.574.0",
+    date: "2026-12-18",
+    title: "Importer un relevé depuis la Trésorerie",
+    highlights: [
+      {
+        text: "Sans Pennylane, un bouton « Importer un relevé » apparaît sur la Trésorerie : le solde se calcule sur vos relevés bancaires.",
+        href: "/banque",
+      },
+    ],
+  },
+  {
+    version: "0.573.2",
+    date: "2026-12-18",
+    title: "Scanner une carte de fidélité, groupes du Club justes",
+    highlights: [
+      {
+        text: "Clients › Fidélité : « Scanner une carte » lit le QR de la carte du client avec l'appareil photo, aussi dans l'application MARKETING.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Une fiche de groupe validée avec « OK » sur le site du Club n'est plus comptée « à valider sous 48 h » dans ALTAIR.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.573.1",
+    date: "2026-12-18",
+    title: "Notifications enregistrées sous vos yeux",
+    highlights: [
+      {
+        text: "Mes notifications : chaque case cochée s'enregistre tout de suite et affiche « Enregistré ».",
+        href: "/notifications/preferences",
+      },
+    ],
+  },
+  {
+    version: "0.573.0",
+    date: "2026-12-18",
+    title: "Onglets plus rapides",
+    highlights: [
+      { text: "Les onglets s'ouvrent presque instantanément : plus d'écran « Chargement… » entre deux pages." },
+      { text: "Une fine barre en haut de l'écran montre qu'une page plus longue est en train de s'ouvrir." },
+      { text: "Planning et Commander s'affichent plus vite, même en plein service.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.572.1",
     date: "2026-12-18",
     title: "Pennylane : vos vraies données, chiffres justes",
     highlights: [
@@ -53,6 +444,40 @@ export const RELEASES = [
         href: "/finance/mon-argent",
       },
       { text: "Pennylane est relu tout seul chaque jour, sans rien cocher.", href: "/banque/pennylane" },
+    ],
+  },
+  {
+    version: "0.572.0",
+    date: "2026-12-18",
+    title: "Sauvegarde hors serveur sur Backblaze",
+    highlights: [
+      { text: "La copie de sauvegarde de chaque nuit peut partir sur Backblaze B2, gratuit et sans carte bancaire." },
+    ],
+  },
+  {
+    version: "0.571.1",
+    date: "2026-12-18",
+    title: "Carte de fidélité protégée",
+    highlights: [
+      {
+        text: "Un client déjà connu reçoit le lien de sa carte par e-mail : personne d'autre ne peut l'ouvrir en tapant son téléphone.",
+        href: "/clients/fidelite",
+      },
+    ],
+  },
+  {
+    version: "0.571.0",
+    date: "2026-12-18",
+    title: "Cartes de fidélité",
+    highlights: [
+      {
+        text: "Vos clients s'inscrivent en scannant un QR au comptoir et gardent leur carte de fidélité sur leur téléphone.",
+        href: "/clients/fidelite",
+      },
+      {
+        text: "Un tampon en scannant leur carte, la récompense au bout de N tampons, et les chiffres du programme.",
+        href: "/clients/fidelite",
+      },
     ],
   },
   {
@@ -1431,7 +1856,7 @@ export const RELEASES = [
     highlights: [
       {
         text: "L'unité de stock d'un produit se change toujours, même s'il a déjà été commandé ou compté, même en kg ou en L. Les quantités et prix déjà enregistrés gardent leur nombre : la fiche le rappelle avant d'enregistrer.",
-        href: "/stocks/produits",
+        href: "/achats/mercuriales",
       },
       { text: "Nouvelles unités de stock : BIB, caisse et pack.", href: "/stocks/produits/nouveau" },
     ],

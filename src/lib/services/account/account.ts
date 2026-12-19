@@ -83,7 +83,13 @@ export async function changePassword(
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.users)
-      .set({ passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null })
+      .set({
+        passwordHash,
+        passwordChangedAt: new Date(),
+        passwordMustChange: false,
+        failedLoginCount: 0,
+        lockedUntil: null,
+      })
       .where(eq(schema.users.id, userId));
     await tx
       .delete(schema.sessions)

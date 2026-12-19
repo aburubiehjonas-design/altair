@@ -26,7 +26,10 @@ export const segmentLabel = (c: string) => {
 /** Segment connu : un des segments fixes, ou une étiquette de fiche (`tag:…`). */
 export const isSegment = (c: string) => SEGMENTS.some((s) => s.code === c) || /^tag:\S.{0,29}$/u.test(c);
 
-/** Gmail limite un compte ordinaire à environ 500 destinataires par jour : marge gardée pour les autres e-mails d'ALTAIR. */
+/**
+ * Gmail limite un compte ordinaire à environ 500 destinataires par jour. Une campagne ne part que si tous les e-mails de la
+ * boîte sur 24 h plus ses destinataires restent sous 450 : 50 gardés pour les e-mails de service (MK-13, v0.583).
+ */
 export const MAX_PER_CAMPAIGN = 400;
 export const MAX_MARKETING_PER_DAY = 450;
 export const INACTIVE_DAYS = 90;

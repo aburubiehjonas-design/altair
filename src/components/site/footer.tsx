@@ -46,10 +46,13 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
           {cols.map((c) => (
             <div key={c.title}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-0.5">
                 {c.links.map((l) => (
                   <li key={l.href}>
-                    <Link href={l.href} className="text-sm text-white/75 hover:text-white">
+                    <Link
+                      href={l.href}
+                      className="inline-flex min-h-9 items-center text-sm text-white/75 hover:text-white"
+                    >
                       {l.label}
                     </Link>
                   </li>

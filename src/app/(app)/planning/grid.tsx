@@ -234,13 +234,13 @@ export function PlanningToast() {
 }
 
 function useRun() {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) =>
     start(async () => {
       const r = await p;
       toast(r);
-      if (r.ok) router.refresh();
+      // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
+      // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
       after?.(r);
     });
   return { pending, run };
@@ -1799,7 +1799,7 @@ export function EmployeeSearch() {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Rechercher un collaborateur"
+        placeholder="Chercher un salarié"
         aria-label="Rechercher un collaborateur"
         className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
       />

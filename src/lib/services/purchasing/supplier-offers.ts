@@ -25,9 +25,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { packCountFromName } from "@/lib/purchasing/pack-count";
-import { orgFamily, purchasedQuantities } from "@/lib/services/purchasing/products";
+import { orgFamily, purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
-import { lastPrices } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 
 export class SupplierOfferError extends Error {}
@@ -852,8 +852,8 @@ async function compareItems(
   const t = today();
   const [paid, qty, isDemo] = await Promise.all([
     // Dernier prix payé : factures et réceptions seulement (ni catalogue, ni transfert).
-    lastPrices(ctx, ests, t, ids, dbx, { excludeTransfers: true }),
-    purchasedQuantities(ctx, ests, addDays(t, -365), t, dbx),
+    lastPricesUnchecked(ctx, ests, t, ids, dbx, { excludeTransfers: true }),
+    purchasedQuantitiesUnchecked(ctx, ests, addDays(t, -365), t, dbx),
     orgIsDemo(ctx, dbx),
   ]);
   return items.map((item) => {

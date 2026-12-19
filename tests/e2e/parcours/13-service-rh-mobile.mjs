@@ -247,13 +247,15 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
       // v0.271 : « Mes autres outils » ramène dans ALTAIR (pointage, service…) avec sa barre d'onglets.
       await m.goto(BASE + "/mon-planning/moi");
       await m.getByRole("link", { name: "Mes autres outils" }).waitFor();
+      // Audit RH RHP-07 (v0.598) : une seule application salarié ; l'ancien /moi/pointer ouvre Mon espace › Pointer.
       await m.goto(BASE + "/moi/pointer");
-      const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-      for (const t of ["Planning", "Pointer", "Service", "Profil"])
+      await m.waitForURL(/\/mon-planning\/pointer$/);
+      const tabs = m.getByRole("navigation", { name: "Application salarié" });
+      for (const t of ["Planning", "Pointer", "Heures", "Absences", "Documents", "Moi"])
         await tabs.getByRole("link", { name: t, exact: true }).waitFor();
       assert.equal(await tabs.getByRole("link", { name: "Messages" }).count(), 0, "plus d'onglet Messages");
       await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
-      await m.waitForURL(/\/moi\/pointer$/);
+      await m.waitForURL(/\/mon-planning\/pointer$/);
       const spot = m.locator("[data-phone-spot]").first();
       await spot.getByText(/zone de 150 m/).waitFor();
       const button = spot.locator("[data-phone-punch] > button").first(); // pas « Effacer » de la signature
@@ -295,6 +297,8 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     const box = g.page.getByLabel("Bulletins de paie et documents : E-mail");
     assert.equal(await box.isChecked(), false);
     await box.check();
+    // v0.604 (retour de Jonas : « pas de bouton sauvegarder ») : l'enregistrement immédiat se voit.
+    await g.page.locator("[data-pref-saved]").first().waitFor();
     await g.page.waitForLoadState("networkidle");
     await g.page.locator('button:has-text("M\'envoyer un essai")').click();
     await g.page.getByText(/Essai envoyé : cloche/).waitFor();

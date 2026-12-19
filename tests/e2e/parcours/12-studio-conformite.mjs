@@ -72,7 +72,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
   );
 
   await step(
-    "réseaux sociaux : une publication part d'une photo (plus du Studio), en attente d'accès Meta, réglages automatiques",
+    "réseaux sociaux : une publication part d'une photo (plus du Studio), en attente d'accès Meta, plus de bloc Automatique",
     async () => {
       const g = await loginAs("demo.direction@altair.local");
       await g.page.waitForURL(BASE + "/");
@@ -86,10 +86,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       // v0.569 : connexions et réglages des réseaux dans Réglages › Connexions ; statistiques réunies.
       await g.page.waitForURL(/\/administration\/connexions/);
       await g.page.locator('[data-meta-state="awaiting"]').waitFor();
-      const auto = g.page.locator("form").filter({ has: g.page.locator('input[name="autoMenu"]') });
-      await auto.locator('input[name="autoMenu"]').check();
-      await auto.getByRole("button", { name: "Enregistrer", exact: true }).click();
-      await g.page.getByText("Réglages enregistrés.").waitFor();
+      // v0.582 (Jonas, 18/12) : plus de bloc « Automatique » ; réseaux et hashtags se choisissent dans « Programmer ».
+      assert.equal(await g.page.locator('input[name="autoEvents"], input[name="autoReviews"]').count(), 0);
       await g.page.goto(BASE + "/facebook/statistiques");
       await g.page.waitForURL(/\/reseaux-sociaux\/statistiques/);
       await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();

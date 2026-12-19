@@ -87,7 +87,6 @@ const S = schema.googlePostSettings,
   M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const newToken = () => randomBytes(24).toString("base64url");
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Message affiché tant que Google ne permet pas de publier (aucun essai consommé). */
 export const AWAITING_GOOGLE =
   "En attente d'accès Google : rien n'est publié tant que l'accès aux API Business Profile n'est pas accordé, le compte Google relié et la fiche choisie.";
@@ -156,8 +155,9 @@ export const DEFAULT_SETTINGS = {
   perWeek: 2,
   postTime: "10:00",
   leadHours: 48,
-  srcMenu: true,
-  srcEvents: true,
+  // Menu du jour et événements venaient des visuels du Studio, masqué depuis le 17/12 (audit Marketing MK-05).
+  srcMenu: false,
+  srcEvents: false,
   srcHours: true,
   srcBestSellers: true,
   srcSeasonal: true,
@@ -1010,68 +1010,6 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
     });
   });
   return { generator: d.generator, blocked: bad };
-}
-
-/** Image de l'actualité dessinée depuis un visuel du Studio (même établissement) ; null retire l'image. */
-export async function attachGooglePostImage(
-  ctx: AccessContext,
-  id: string,
-  visualId: string | null,
-  now = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "reviews.manage");
-  const p = await getPostRow(ctx, id, dbx);
-  if (!EDITABLE.includes(p.status as GooglePostStatus))
-    throw new GooglePostError("Cette actualité n'est plus modifiable.");
-  if (!visualId) {
-    await dbx
-      .update(P)
-      .set({ visualId: null, photoMediaId: null, image: null, imageMime: null, updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google_post.image",
-      entityType: "google_post",
-      entityId: p.id,
-      after: { visualId: null },
-    });
-    return;
-  }
-  if (!isUuid(visualId)) throw new GooglePostError("Visuel introuvable.");
-  const [v] = await dbx
-    .select({
-      id: V.id,
-      establishmentId: V.establishmentId,
-      template: V.template,
-      format: V.format,
-      content: V.content,
-      photo: V.photo,
-    })
-    .from(V)
-    .where(and(eq(V.id, visualId), eq(V.organizationId, ctx.organizationId)));
-  if (!v || v.establishmentId !== p.establishmentId)
-    throw new GooglePostError("Visuel introuvable pour cet établissement.");
-  if (!isTemplate(v.template)) throw new GooglePostError("Modèle de visuel invalide.");
-  const png = await renderImage(ctx.organizationId, p.establishmentId, v, dbx);
-  if (!png)
-    throw new GooglePostError(
-      "Le dessin des images n'est pas disponible sur ce serveur : l'actualité partira sans image.",
-    );
-  if (png.length > MAX_IMAGE_BYTES) throw new GooglePostError("Image trop lourde (5 Mo au plus).");
-  await dbx
-    .update(P)
-    .set({ visualId: v.id, photoMediaId: null, image: png, imageMime: "image/png", updatedAt: now })
-    .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google_post.image",
-    entityType: "google_post",
-    entityId: p.id,
-    after: { visualId: v.id, bytes: png.length, format: v.format },
-  });
 }
 
 async function renderImage(

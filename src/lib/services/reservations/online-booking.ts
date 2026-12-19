@@ -87,6 +87,27 @@ export async function saveOnlineSettings(
       .select()
       .from(t)
       .where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)));
+    // Audit Marketing MK-17 (v0.583) : une page ouverte sans capacité accepterait toutes les réservations du bouton Google.
+    // Pour ouvrir la page, chaque service actif doit avoir une capacité (par créneau ou par service).
+    if (d.enabled && !cur?.onlineEnabled) {
+      const rs = schema.reservationServices;
+      const active = await tx
+        .select({ name: rs.name, slot: rs.slotCapacity, service: rs.serviceCapacity })
+        .from(rs)
+        .where(
+          and(
+            eq(rs.organizationId, ctx.organizationId),
+            eq(rs.establishmentId, d.establishmentId),
+            eq(rs.active, true),
+          ),
+        );
+      if (!active.length) throw new ReservationError("Réglez au moins un service avant d'ouvrir la page.");
+      const open = active.filter((x) => x.slot === null && x.service === null).map((x) => x.name);
+      if (open.length)
+        throw new ReservationError(
+          `Indiquez le nombre de couverts possibles pour ${open.join(", ")} (Modifier les horaires) avant d'ouvrir la page : sinon toutes les réservations seraient acceptées.`,
+        );
+    }
     const token = !cur?.onlineToken || opts.newLink ? randomBytes(18).toString("base64url") : cur.onlineToken;
     const values = {
       onlineEnabled: d.enabled,
@@ -329,6 +350,7 @@ export async function publicBook(
           ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})`
           : "Réservation en ligne",
       sendEmail: status === "confirmee" && !!d.email,
+      publicBooking: true,
     },
     dbx,
   );
@@ -353,8 +375,12 @@ export async function publicBook(
     await dbx
       .update(schema.customers)
       .set({
-        ...(email ? { consentEmail: true } : {}),
-        ...(whatsapp ? { consentWhatsapp: true } : {}),
+        ...(email
+          ? { consentEmail: true, consentEmailAt: now, consentEmailSource: "reservation_en_ligne" as const }
+          : {}),
+        ...(whatsapp
+          ? { consentWhatsapp: true, consentWhatsappAt: now, consentWhatsappSource: "reservation_en_ligne" as const }
+          : {}),
         ...(tracking ? { consentEmailTracking: true, consentTrackingAt: now } : {}),
         consentAt: now,
         consentSource: "reservation_en_ligne",

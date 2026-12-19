@@ -3,19 +3,20 @@
  * comme le NIR et l'IBAN). AES-256-GCM avec ALTAIR_ENCRYPTION_KEY (src/lib/auth/secret-box.ts). Le contenu chiffré commence
  * par un repère : un fichier d'avant (en clair) se relit tel quel. Sans clé sur le serveur, le fichier est rangé en clair
  * (environnement de test), jamais perdu.
+ * Audit sécurité N-06 (v0.593) : TOUTES les pièces des salariés sont chiffrées (contrats, bulletins, « Autre »…), plus
+ * seulement identité et santé : une pièce mal rangée ne reste plus en clair.
  */
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 
 const MAGIC = Buffer.from("ALTAIR-CHIFFRE-1:", "utf8");
-/** Catégories chiffrées : identité (pièce d'identité, titre de séjour) et santé (arrêt maladie, justificatif médical). */
-export const ENCRYPTED_FILE_CATEGORIES: ReadonlySet<string> = new Set(["identite", "sante"]);
+export const FILE_SEAL_MAGIC = MAGIC;
 
 export const isSealedFile = (data: Uint8Array) =>
   data.length > MAGIC.length && Buffer.from(data.subarray(0, MAGIC.length)).equals(MAGIC);
 
-/** Contenu à écrire dans employee_files.data pour cette catégorie. */
-export function sealFileData(category: string, bytes: Uint8Array): Buffer {
-  if (!ENCRYPTED_FILE_CATEGORIES.has(category) || !encryptionAvailable()) return Buffer.from(bytes);
+/** Contenu à écrire dans employee_files.data (toutes catégories ; en clair seulement sans clé sur le serveur). */
+export function sealFileData(bytes: Uint8Array): Buffer {
+  if (!encryptionAvailable() || isSealedFile(bytes)) return Buffer.from(bytes);
   return Buffer.concat([MAGIC, Buffer.from(seal(Buffer.from(bytes).toString("base64")), "utf8")]);
 }
 

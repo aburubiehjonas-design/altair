@@ -33,7 +33,7 @@ const TABS: {
   compliance?: boolean;
 }[] = [
   { key: "surveiller", href: "/rh", label: "À faire" },
-  { key: "fin", href: "/rh/fin-de-mois", label: "Fin de mois", clock: true },
+  { key: "fin", href: "/rh/fin-de-mois", label: "Vérifier et envoyer", clock: true },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "controle", href: "/rh/controle", label: "Contrôle URSSAF" },
   { key: "affichages", href: "/rh/affichages", label: "Affichage obligatoire" },

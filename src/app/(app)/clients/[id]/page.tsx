@@ -1,3 +1,4 @@
+import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,12 +24,14 @@ import {
   adjustLoyaltyAction,
   anonymizeAction,
   consentAction,
+  createCardAction,
   mergeCustomerAction,
   redeemRewardAction,
   updateCustomerAction,
 } from "../actions";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
 import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
+import { formatCode } from "@/lib/services/marketing/loyalty-cards";
 import { CustomerFields } from "../customer-fields";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
@@ -114,7 +117,7 @@ export default async function CustomerPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Clientèle"
+        eyebrow="Marketing · Clients"
         title={name}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -289,6 +292,24 @@ export default async function CustomerPage({
               <p className="mb-3 text-sm" data-loyalty-summary>
                 {loyaltySummary(l.state, l.program.visitsPerReward)}
               </p>
+              {l.card ? (
+                <Link
+                  href={`/carte/${l.card}`}
+                  className="mb-3 inline-block text-sm text-accent hover:underline"
+                  data-customer-card
+                >
+                  Voir sa carte de fidélité ({formatCode(l.card)})
+                </Link>
+              ) : (
+                canManage && (
+                  <ActionForm
+                    action={createCardAction}
+                    hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }}
+                    submit="Créer sa carte de fidélité"
+                    buttonClass={`${btn} mb-3 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                  />
+                )
+              )}
               {canManage && l.program.active && l.state.available > 0 && (
                 <ActionForm
                   action={redeemRewardAction}
@@ -371,14 +392,17 @@ export default async function CustomerPage({
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> ·
               WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b> · Mesure des ouvertures :{" "}
               <b data-consent-tracking>{c.consentEmailTracking ? "acceptée" : "non"}</b>
-              {c.consentAt && (
-                <span className="block text-xs text-muted">
-                  Mis à jour le {fmtDateTime(c.consentAt)}
-                  {c.consentSource
-                    ? ` · ${c.consentSource === "retrait" ? "retrait de l'accord" : consentSourceLabel(c.consentSource)}`
-                    : ""}
-                </span>
-              )}
+              {(["email", "sms", "whatsapp"] as const).map((ch) => {
+                const pr = channelProof(c, ch);
+                return pr.at ? (
+                  <span key={ch} className="block text-xs text-muted" data-consent-proof={ch}>
+                    {ch === "email" ? "E-mail" : ch === "sms" ? "SMS" : "WhatsApp"} : changé le {fmtDateTime(pr.at)}
+                    {pr.source
+                      ? ` · ${pr.source === "retrait" ? "retrait de l'accord" : consentSourceLabel(pr.source)}`
+                      : ""}
+                  </span>
+                ) : null;
+              })}
             </p>
             {canManage && (
               <ActionForm

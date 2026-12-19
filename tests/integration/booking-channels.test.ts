@@ -33,7 +33,7 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Bouton SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
-  await createDefaultServices(A.ctx, est);
+  await createDefaultServices(A.ctx, est, { serviceCapacity: 500 });
   const soir = (await listServices(A.ctx, est)).find((x) => x.name === "Soir")!;
   await saveService(A.ctx, soir.id, {
     establishmentId: est,

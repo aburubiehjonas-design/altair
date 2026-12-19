@@ -13,6 +13,7 @@ import {
   ScrollText,
   ShieldCheck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ export const SITE_ICONS: Record<string, LucideIcon> = {
   PackageSearch,
   Megaphone,
   Building2,
+  Wallet,
   Lock,
   KeyRound,
   Users,

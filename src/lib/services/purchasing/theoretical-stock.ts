@@ -34,8 +34,8 @@ import {
   coverageFigure,
   THEORETICAL_MENTION,
 } from "@/lib/services/purchasing/sales-recipes";
-import { consumptionBetween, lastPrices } from "@/lib/services/purchasing/stock";
-import { getValuationMethod, stockLots } from "@/lib/services/purchasing/valuation";
+import { consumptionBetween, lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
 
 export class TheoreticalStockError extends Error {}
 
@@ -174,8 +174,10 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const missingCost = items.filter((i) => !bLines.get(i.id)?.line.unitCost).map((i) => i.id);
   const [lots, prices] = missingCost.length
     ? await Promise.all([
-        method === "dernier_prix" ? new Map() : stockLots(ctx, est, a.inv.countDate, b.inv.countDate, missingCost, dbx),
-        lastPrices(ctx, [est], b.inv.countDate, missingCost, dbx),
+        method === "dernier_prix"
+          ? new Map()
+          : stockLotsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, missingCost, dbx),
+        lastPricesUnchecked(ctx, [est], b.inv.countDate, missingCost, dbx),
       ])
     : [new Map(), new Map()];
 

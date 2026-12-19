@@ -22,3 +22,13 @@ export const fileSensitivity = (category: string): Sensitivity => FILE_SENSITIVI
 /** Accès de la direction (team.view déjà vérifié) à un fichier de cette catégorie. */
 export const managerCanReadFile = (role: PermissionSubject, category: string) =>
   fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");
+
+/** Catégorie du dossier où range un document signé (contrat, avenant, solde de tout compte, relevé d'heures). */
+export const signatureFileCategory = (kind: string) =>
+  kind === "contrat" || kind === "avenant"
+    ? "contrat"
+    : kind === "solde_tout_compte"
+      ? "fin_contrat"
+      : kind === "releve_heures"
+        ? "releve_heures"
+        : "autre";

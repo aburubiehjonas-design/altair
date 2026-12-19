@@ -14,7 +14,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { savePurchaseControlAction } from "../actions";
 
-export const metadata: Metadata = { title: "Seuils d'achat" };
+export const metadata: Metadata = { title: "Réglages Achats" };
 
 function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
   return (
@@ -89,7 +89,7 @@ export default async function PurchaseSettingsPage() {
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
-        title="Seuils d'achat"
+        title="Réglages Achats"
         description={`Un seul réglage pour les alertes de hausse, la mercuriale, l'historique des prix et le contrôle des réceptions. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception nulle (tout écart est signalé). Laissez un champ vide pour hériter.`}
       />
       <div className="space-y-6">

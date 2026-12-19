@@ -58,7 +58,7 @@ export function dpaeCredentials(env: Record<string, string | undefined> = proces
 
 /**
  * Mode d'envoi (v0.338, demande de Jonas du 11/12/2026 : « seulement le bouton d'envoyer la DPAE ») :
- * identifiants posés sur le serveur = envoi par l'API. DPAE_URSSAF_TEST=oui force l'indicateur de test (1) pour un essai :
+ * identifiants posés sur le serveur = envoi par l'API. Sans DPAE_URSSAF_TEST=non, l'indicateur de test (1) part (essai) :
  * l'URSSAF contrôle sans rien enregistrer. Chaque envoi réel part d'un clic confirmé sur « Envoyer la DPAE ».
  */
 export function dpaeTransportStatus(env: Record<string, string | undefined> = process.env): DpaeTransportStatus {
@@ -68,7 +68,9 @@ export function dpaeTransportStatus(env: Record<string, string | undefined> = pr
       reason:
         "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants de l'abonné urssaf.fr à poser).",
     };
-  const test = env.DPAE_URSSAF_TEST === "oui";
+  // RHP-21 (v0.597) : essai par défaut dans le code aussi ; seul DPAE_URSSAF_TEST=non (posé par deploy.sh quand le secret
+  // DPAE_URSSAF_MODE vaut « reel ») envoie pour de vrai.
+  const test = env.DPAE_URSSAF_TEST !== "non";
   return {
     mode: "api",
     test,

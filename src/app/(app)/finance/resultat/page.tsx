@@ -332,7 +332,7 @@ export default async function ResultPage({
           <CardTitle hint="Charges « salaires et cotisations » saisies sur des jours où ALTAIR estime aussi la masse salariale. Par défaut, la charge saisie fait foi et remplace l'estimation de ces jours ; une charge prévisionnelle ne compte que pour les semaines sans heures estimées injectées. Rien n'est supprimé, chaque décision est tracée.">
             Charges de personnel remplacées ou exclues
           </CardTitle>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
             <table className={tableClass}>
               <thead>
                 <tr>
@@ -417,7 +417,7 @@ export default async function ResultPage({
       )}
       <Card className="mt-6">
         <CardTitle hint="Montants HT proratisés à la période sélectionnée.">Détail par catégorie</CardTitle>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
           <table className={tableClass}>
             <thead>
               <tr>
@@ -479,7 +479,7 @@ export default async function ResultPage({
           <CardTitle hint="Charges « achats alimentaires » ou « boissons » recoupant des factures d'achat de la même catégorie. Rien n'est supprimé : une charge suspecte est exclue du résultat estimé tant que vous ne l'avez pas gardée ; les charges gardées restent listées avec le badge « Conservée ».">
             Charges suspectes de double comptage
           </CardTitle>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
             <table className={tableClass}>
               <thead>
                 <tr>
@@ -586,7 +586,12 @@ export default async function ResultPage({
               {sales.vatByRate.length === 0 ? (
                 <p className="text-sm text-muted">Donnée manquante : aucune vente importée sur la période.</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div
+                  className="overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Tableau (défilement horizontal)"
+                >
                   <table className={tableClass}>
                     <thead>
                       <tr>
@@ -626,7 +631,12 @@ export default async function ResultPage({
                   {sales.paymentCoverage.warnings[0] ?? "aucun mode de paiement dans les ventes importées."}
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <div
+                  className="overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Tableau (défilement horizontal)"
+                >
                   <table className={tableClass}>
                     <thead>
                       <tr>

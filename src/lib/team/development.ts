@@ -109,7 +109,8 @@ export const AUTO_CHECKS = [
   { code: "dpae", label: "DPAE enregistrée sur le contrat" },
   { code: "contrat_signe", label: "Contrat signé (signature électronique ou contrat déposé)" },
   { code: "compte", label: "Espace salarié ouvert (compte ALTAIR relié)" },
-  { code: "code_pin", label: "Code de pointage créé" },
+  // Ancien code PIN (retiré, RHP-11 v0.598) : gardé pour les listes d'intégration déjà faites avec cette étape.
+  { code: "code_pin", label: "Code de pointage créé (ancienne étape)" },
   { code: "visite", label: "Visite d'information et de prévention renseignée" },
   { code: "formation_hygiene", label: "Formation hygiène alimentaire enregistrée" },
 ] as const;
@@ -130,7 +131,6 @@ export const DEFAULT_ONBOARDING: readonly {
   { label: "DPAE déclarée avant l'arrivée", dayOffset: -1, team: null, autoCheck: "dpae" },
   { label: "Contrat de travail signé", dayOffset: 0, team: null, autoCheck: "contrat_signe" },
   { label: "Espace salarié ouvert (planning, bulletins, demandes)", dayOffset: 0, team: null, autoCheck: "compte" },
-  { label: "Code de pointage remis", dayOffset: 0, team: null, autoCheck: "code_pin" },
   { label: "Tenue, casier et clés remis", dayOffset: 0, team: null, autoCheck: null },
   { label: "Visite des locaux, présentation à l'équipe", dayOffset: 0, team: null, autoCheck: null },
   { label: "Règles d'hygiène, plan de nettoyage et HACCP expliqués", dayOffset: 1, team: null, autoCheck: null },

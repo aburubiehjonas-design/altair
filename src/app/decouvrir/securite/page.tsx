@@ -7,7 +7,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = {
   title: "Sécurité, confidentialité et fiabilité d'ALTAIR",
   description:
-    "Données cloisonnées par organisation, mots de passe hachés, rôles par module, journal d'audit, historique inaltérable, sauvegardes quotidiennes : ce qui protège réellement vos données dans ALTAIR.",
+    "Données cloisonnées, mots de passe hachés, rôles par module, journal d'audit, sauvegardes chaque nuit : ce qui protège réellement vos données dans ALTAIR.",
   alternates: { canonical: "/decouvrir/securite" },
 };
 

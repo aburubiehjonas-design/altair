@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { orderPdf } from "@/lib/services/purchasing/orders";
 import { contentDisposition } from "@/lib/purchasing/order-pdf-link";
 
@@ -12,7 +12,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!hasPermission(s.ctx, "purchases.view")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Commande introuvable", { status: 404 });
-  const out = await orderPdf(s.ctx, id, s.org?.name ?? "ALTAIR");
+  // Commande d'un autre établissement (AC-04) : 403 clair, plus une erreur serveur 500.
+  const out = await orderPdf(s.ctx, id, s.org?.name ?? "ALTAIR").catch((e) => {
+    if (e instanceof PermissionDeniedError) return "refuse" as const;
+    throw e;
+  });
+  if (out === "refuse") return new Response("Accès refusé à cet établissement", { status: 403 });
   if (!out) return new Response("Commande introuvable", { status: 404 });
   const dl = new URL(req.url).searchParams.get("dl") === "1";
   await logGeneratedDownload(s.ctx, {

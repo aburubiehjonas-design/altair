@@ -29,6 +29,8 @@ export const MODULE_TILES: {
   module: DailyModule;
   title: string;
   path: string;
+  /** Page de consultation pour un accès en lecture seule (AP-10) : la page de saisie lui serait refusée. */
+  readPath?: string;
   unit: string;
   icon: LucideIcon;
   chip: string;
@@ -37,6 +39,7 @@ export const MODULE_TILES: {
     module: "temperatures",
     title: "Températures",
     path: "/haccp/releves",
+    readPath: "/haccp/temperatures",
     unit: "relevé(s)",
     icon: Thermometer,
     chip: HACCP_CHIP,
@@ -45,6 +48,7 @@ export const MODULE_TILES: {
     module: "receptions",
     title: "Livraisons",
     path: "/haccp/receptions/nouvelle",
+    readPath: "/haccp/receptions",
     unit: "livraison(s) contrôlée(s)",
     icon: Truck,
     chip: HACCP_CHIP,
@@ -149,11 +153,13 @@ export function ModuleTiles({
   query,
   large = false,
   hide,
+  canRecord = true,
 }: {
   grid: DailyGrid;
   query: string;
   large?: boolean;
   hide?: Set<DailyModule>;
+  canRecord?: boolean;
 }) {
   const cells = todayCells(grid);
   const tiles = MODULE_TILES.filter((t) => !hide?.has(t.module));
@@ -169,7 +175,7 @@ export function ModuleTiles({
         return (
           <Link
             key={t.module}
-            href={`${t.path}${query}`}
+            href={`${canRecord ? t.path : (t.readPath ?? t.path)}${query}`}
             data-module-tile={t.module}
             data-status={c.status}
             className={cn(

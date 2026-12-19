@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shotOg } from "@/lib/site/shots";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${g.metaTitle} · ALTAIR`,
       description: g.metaDescription,
       url: guidePath(g.slug),
-      images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }],
+      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
     },
   };
 }

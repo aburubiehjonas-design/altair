@@ -15,7 +15,7 @@ import {
 } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
-import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
+import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
@@ -39,7 +39,7 @@ export function NewOrderForm({
 }: {
   establishments: { id: string; name: string }[];
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
-  defaults: { establishmentId: string; supplierId: string; expectedDate: string };
+  defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
   const [s, a, p] = useActionState(createOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -83,7 +83,14 @@ export function NewOrderForm({
           <Label htmlFor="o-date" required>
             Livraison souhaitée le
           </Label>
-          <Input id="o-date" type="date" name="expectedDate" defaultValue={defaults.expectedDate} required />
+          <Input
+            id="o-date"
+            type="date"
+            name="expectedDate"
+            defaultValue={defaults.expectedDate}
+            min={defaults.today}
+            required
+          />
         </div>
         <div>
           <Label htmlFor="o-comment">Commentaire pour le fournisseur</Label>
@@ -134,7 +141,10 @@ export function OrderEditor({
   initial,
   supplier,
   group,
+  today,
 }: {
+  /** Jour de Paris : pas de date de livraison passée (AC-05). */
+  today?: string;
   orderId: string;
   catalog: CatalogRow[];
   others: CatalogRow[];
@@ -246,6 +256,7 @@ export function OrderEditor({
           <Input
             id="e-date"
             type="date"
+            min={today}
             value={head.expectedDate}
             onChange={(e) => setHead({ ...head, expectedDate: e.target.value })}
           />
@@ -665,7 +676,7 @@ export function ReceptionForm({
                   <span className="block font-semibold">{l.name}</span>
                   <span className="num block text-xs text-muted">
                     Commandé {fmtQ(l.quantity)} {l.unit}
-                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {fmtQ(l.unitPriceHt)} € HT
+                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {formatUnitPrice(l.unitPriceHt)} HT
                     {l.size && ` le ${l.unit}`}
                     {(gap || priceGap) && (
                       <>
@@ -788,7 +799,7 @@ export function ReceptionForm({
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <div className="rounded-2xl border border-border p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-muted">Prix commandé HT</p>
-                    <p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.unitPriceHt)} €</p>
+                    <p className="num mt-1.5 text-xl font-extrabold">{formatUnitPrice(l.unitPriceHt)}</p>
                   </div>
                   <label
                     className={`rounded-2xl border p-3 ${diffP?.gt(0) ? "border-danger bg-danger/8" : "border-border"}`}
@@ -816,8 +827,8 @@ export function ReceptionForm({
                   >
                     {diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}
                     {diffP.gt(0)
-                      ? `${fmtQ(diffP.toString())} € de plus par ${l.unit} : ajouté à la demande d'avoir`
-                      : `${fmtQ(diffP.abs().toString())} € de moins par ${l.unit}`}
+                      ? `${formatUnitPrice(diffP.toString())} de plus par ${l.unit} : ajouté à la demande d'avoir`
+                      : `${formatUnitPrice(diffP.abs().toString())} de moins par ${l.unit}`}
                   </p>
                 )}
                 {haccp && l.temp && (
@@ -965,7 +976,7 @@ export function ReceptionForm({
       <p className="text-xs text-muted">
         Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception
         entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent
-        l&apos;alerte de péremption (Stocks › Dates limites).
+        l&apos;alerte de péremption (Inventaire › Dates limites).
       </p>
       <Result s={s} />
     </form>

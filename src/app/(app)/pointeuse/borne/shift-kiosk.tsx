@@ -290,8 +290,11 @@ export function ShiftKiosk({
 
   const planned = board.cards.filter((c) => c.planned.length);
   const others = board.cards.filter((c) => !c.planned.length);
-  const shown = tab === "late" ? planned.filter((c) => c.status === "en_retard") : planned;
-  const notArrived = planned.filter((c) => c.status === "en_retard");
+  // RHP-03 (v0.596) + AP-12 : « Pas venu » (shift passé sans pointage, même avec un shift plus tard) compte avec les retards.
+  const missing = (c: { status: string; missed?: string | null }) =>
+    c.status === "en_retard" || c.status === "absent" || (!!c.missed && c.status === "a_venir");
+  const shown = tab === "late" ? planned.filter(missing) : planned;
+  const notArrived = planned.filter(missing);
   const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
@@ -392,7 +395,12 @@ export function ShiftKiosk({
                     {c.initials}
                   </span>
                   <p className="text-sm text-fg">
-                    <span className="font-semibold">{c.name}</span> n&apos;a pas enregistré son arrivée
+                    <span className="font-semibold">{c.name}</span>{" "}
+                    {c.missed && c.status !== "en_retard"
+                      ? `n'a pas pointé pour le service de ${c.missed.replace(":", " h ")}`
+                      : c.status === "absent"
+                        ? "n'est pas venu à un shift déjà passé"
+                        : "n'a pas enregistré son arrivée"}
                   </p>
                 </li>
               ))}
@@ -459,7 +467,7 @@ export function ShiftKiosk({
           {(
             [
               ["all", `Tous les shifts`],
-              ["late", `En retard (${board.late})`],
+              ["late", `Pas pointé (${board.late})`],
             ] as const
           ).map(([k, l]) => (
             <button
@@ -503,7 +511,7 @@ export function ShiftKiosk({
               type="button"
               disabled={!letters.has(l)}
               onClick={() => jump(l)}
-              className="w-6 text-xs font-semibold leading-none text-fg disabled:text-muted/50"
+              className="flex min-h-[1.75rem] w-11 items-center justify-center text-sm font-semibold leading-none text-fg disabled:text-muted/50"
             >
               {l}
             </button>

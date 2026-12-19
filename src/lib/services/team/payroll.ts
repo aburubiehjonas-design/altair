@@ -15,8 +15,10 @@ import {
   addSplits,
   mondaysOfMonth,
   splitWeek,
+  splitBeyondContract,
   splitWeekAcross,
   splitWithRest,
+  subSplits,
   type WeekSplit,
 } from "@/lib/team/payroll";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -38,6 +40,11 @@ export type PayrollRow = {
   /** Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). */
   days: { validated: number; clock: number; planned: number };
   split: WeekSplit;
+  /**
+   * Part de `split` prévue au contrat et déjà payée dans le salaire mensuel (39 h : 36e à 39e heure, RHP-01, v0.596).
+   * Les vraies heures supplémentaires à ajouter au bulletin sont `split − contractOt`.
+   */
+  contractOt: WeekSplit;
   /** Heures sup converties en repos (réglage des congés) : hors des colonnes payées (RH-02). */
   restMin: number;
   /** Repos équivalent majoré de ces heures (PEO-09). */
@@ -231,6 +238,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         plannedMin: 0,
         days: { validated: 0, clock: 0, planned: 0 },
         split: EMPTY_SPLIT,
+        contractOt: EMPTY_SPLIT,
         restMin: 0,
         restCreditMin: 0,
         elsewhereMin: 0,
@@ -302,10 +310,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             .filter((x) => x.establishmentId !== establishmentId)
             .reduce((t, x) => t + x.minutes, 0);
           const here = week > elsewhere || (week === elsewhere && p.establishmentId === establishmentId);
-          if (here) row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
+          if (here) {
+            const s = splitWeek(contractMin, contractMin);
+            row.split = addSplits(row.split, s);
+            row.contractOt = addSplits(row.contractOt, { ...s, complementary: 0, comp10: 0, comp25: 0 });
+          }
         } else {
-          const ws =
-            splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT;
+          const cm = wc?.kind === "extra" ? null : contractMin;
+          const ws = splitWeekAcross(parts, cm).get(establishmentId) ?? EMPTY_SPLIT;
+          // RHP-01 : part prévue au contrat = tout − ce qui dépasse la durée du contrat.
+          const beyond = splitWeekAcross(parts, cm, splitBeyondContract).get(establishmentId) ?? EMPTY_SPLIT;
+          row.contractOt = addSplits(row.contractOt, subSplits(ws, beyond));
           // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
           if (overtimeAsRest && wc && wc.kind !== "extra") {
             const r = splitWithRest(ws, contractMin);

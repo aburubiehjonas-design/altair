@@ -440,7 +440,8 @@ describe("mots interdits et transmission manuelle", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.entityId, r.id), eq(schema.auditLog.action, "review.assign")));
     expect(audit).toHaveLength(2);
-    expect(audit[1]!.before).toMatchObject({ assignedTo: u.owner });
+    // Ordre des lignes du journal non garanti (même instant) : la seconde transmission garde l'ancien destinataire.
+    expect(audit.map((a) => (a.before as { assignedTo?: string } | null)?.assignedTo)).toContain(u.owner);
   });
 });
 

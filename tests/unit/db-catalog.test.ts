@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classifyColumn, domainOf, previewCell, SAFE_TABLE } from "@/lib/platform/db-catalog";
-import { auditTypesFor } from "@/lib/services/platform/db-explorer";
+import { classifyColumn, domainOf, previewCell, previewShowsValue, SAFE_TABLE } from "@/lib/platform/db-catalog";
+import { auditTypesFor, whoLabel } from "@/lib/services/platform/db-explorer";
 
 /** Lot 4 Base de données (v0.491) : catalogue des colonnes, masquage de l'aperçu. */
 describe("catalogue de la base", () => {
@@ -35,6 +35,46 @@ describe("catalogue de la base", () => {
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");
     expect(previewCell("suppliers", "name", "x".repeat(200), "text")).toHaveLength(80);
     expect(previewCell("x", "y", null)).toBe("—");
+  });
+
+  it("aperçu en liste blanche : aucun texte libre d'un restaurant n'est lu (audit admin AA-01, v0.580)", () => {
+    // Colonnes trouvées visibles par l'audit du 18/12/2026 : textes libres pouvant contenir une personne.
+    const libres: [string, string, string][] = [
+      ["reviews", "author", "text"],
+      ["reviews", "text", "text"],
+      ["reviews", "reply_text", "text"],
+      ["email_outbox", "text", "text"],
+      ["email_outbox", "subject", "text"],
+      ["mail_messages", "body_text", "text"],
+      ["mail_messages", "to_text", "text"],
+      ["employee_reviews", "summary", "text"],
+      ["employee_contracts", "replaced_person", "text"],
+      ["bank_transactions", "label", "text"],
+      ["planning_day_notes", "text", "text"],
+      ["ai_messages", "content", "text"],
+      ["pennylane_records", "raw", "jsonb"],
+      ["delivery_note_scans", "extracted", "jsonb"],
+      ["price_request_suppliers", "answered_name", "text"],
+      ["register_entries", "observations", "text"],
+      ["feedback_pulses", "answer", "text"],
+    ];
+    for (const [t, c, ty] of libres) {
+      expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
+      expect(previewCell(t, c, "Claire Martin", ty)).toBe("[texte]");
+    }
+    expect(previewShowsValue("reviews", "source", "text")).toBe(true);
+    expect(previewShowsValue("purchase_orders", "status", "text")).toBe(true);
+    expect(previewShowsValue("suppliers", "name", "text")).toBe(true);
+    expect(previewShowsValue("purchase_orders", "total_ht", "numeric")).toBe(true);
+    expect(previewShowsValue("shifts", "start_date", "date")).toBe(true);
+    expect(previewCell("reviews", "author", false, "text")).toBe("—");
+  });
+
+  it("« Qui a fait quoi » donne le rôle, jamais le nom (AA-06)", () => {
+    expect(whoLabel(null)).toBeNull();
+    expect(whoLabel("altair")).toBe("Équipe ALTAIR");
+    expect(whoLabel("owner")).toMatch(/Propriétaire/);
+    expect(whoLabel("inconnu")).toBe("Un compte");
   });
 
   it("n'accepte qu'un nom de table simple", () => {

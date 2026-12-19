@@ -10,7 +10,7 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import {
   CreditRequestError,
@@ -126,7 +126,7 @@ export async function emailCreditRequest(
   if (r.req.status !== "open") throw new CreditRequestError("Cette demande a déjà été envoyée ou soldée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
-  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   const mail = creditRequestEmailText(r, orgName);
   const note = r.order ? await latestDeliveryNote(ctx.organizationId, r.order.id, dbx) : null;
@@ -208,7 +208,7 @@ export async function remindCreditRequest(
   if (r.req.status !== "sent") throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
-  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   const mail = creditRequestEmailText(r, orgName);
   const since = (r.req.lastRemindedAt ?? r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {

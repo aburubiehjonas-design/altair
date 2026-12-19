@@ -341,13 +341,12 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 /* Boutons et titres de carte : la voix du logo (Outfit). */
 :where(button, .btn, h3) { font-family: var(--font-display); }
 
-/* Écran de chargement : l'aigle respire doucement, la barre glisse (coupés si « réduire les animations »). */
-@keyframes breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.94); opacity: 0.82; } }
-@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Changement d'onglet (v0.572) : fine barre en haut, visible seulement si la page tarde plus de 120 ms. */
+@keyframes nav-progress { from { transform: scaleX(0); } to { transform: scaleX(0.85); } }
+.nav-progress { animation: fade-in 1ms linear 120ms backwards; }
+.nav-progress > div { transform: scaleX(0.6); }
 @media (prefers-reduced-motion: no-preference) {
-  .logo-breathe { animation: breathe 1.6s ease-in-out infinite; }
-  .loading-bar { animation: slide 1.2s var(--ease-out-soft) infinite; }
-  .loading-delay { animation: fade-in 200ms ease-out 250ms backwards; }
+  .nav-progress > div { animation: nav-progress 4s cubic-bezier(0.1, 0.7, 0.3, 1) 120ms both; }
 }
 
 /* Impression : toujours sur fond blanc, quel que soit le thème. */

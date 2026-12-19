@@ -169,22 +169,42 @@ export default async function PlanningPage({
         : monday;
   // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
-  const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([
-    weekPerformance(s.ctx, est.id, monday),
+  // v0.572 : toutes les lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre).
+  const perfP = weekPerformance(s.ctx, est.id, monday);
+  const clockedP = clockedTimesForWeek(s.ctx, est.id, monday);
+  const [
+    perf,
+    templates,
+    clocked,
+    balances,
+    strip,
+    favoriteAbsences,
+    hourBank,
+    sigs,
+    realStrip,
+    weather,
+    groups,
+    leave,
+  ] = await Promise.all([
+    perfP,
     listShiftTemplates(s.ctx, est.id),
-    clockedTimesForWeek(s.ctx, est.id, monday),
+    clockedP,
     cumulativeBalances(s.ctx, est.id, monday),
     planningCostStrip(s.ctx, est.id, monday),
     planningFavoriteAbsences(s.ctx, est.id),
-  ]);
-  const [hourBank, sigs, realStrip, weather] = await Promise.all([
     hourBankEnabled(s.ctx, est.id),
     weekSignatures(s.ctx, est.id, monday),
-    planningRealStrip(s.ctx, est.id, monday, { today, clocked }),
+    clockedP.then((c) => planningRealStrip(s.ctx, est.id, monday, { today, clocked: c })),
     weatherForEstablishment(s.ctx, est.id, monday, addDays(monday, 6)),
+    /** Couverts de groupe (Club des restaurants) sous chaque jour : demandé explicitement par le porteur le 15/12/2026. */
+    groupCoversForPlanning(s.ctx, est.id, monday, addDays(monday, 6)),
+    perfP.then((p) =>
+      leaveBalancesFor(
+        s.ctx,
+        p.week.rows.map((r) => r.employee.id),
+      ),
+    ),
   ]);
-  /** Couverts de groupe (Club des restaurants) sous chaque jour : demandé explicitement par le porteur le 15/12/2026. */
-  const groups = await groupCoversForPlanning(s.ctx, est.id, monday, addDays(monday, 6));
   const Groups = ({ date, className }: { date: string; className?: string }) => (
     <DayGroupsBadge
       covers={groups.byDay.get(date)}
@@ -217,10 +237,6 @@ export default async function PlanningPage({
     .filter(([, v]) => v.status === "envoye" || v.status === "a_resigner")
     .map(([id]) => id);
   const w = perf.week;
-  const leave = await leaveBalancesFor(
-    s.ctx,
-    w.rows.map((r) => r.employee.id),
-  );
   const canManage = hasPermission(s.ctx, "team.manage");
   // Filtre d'équipe (salle, cuisine…) : même vue, une équipe ou toutes.
   const teamFilter = typeof sp.equipe === "string" && w.teams.includes(sp.equipe) ? sp.equipe : null;
@@ -604,7 +620,7 @@ export default async function PlanningPage({
             >
               <input type="hidden" name="e" value={est.id} />
               <label className="block text-xs text-muted" htmlFor="export-mois">
-                Export du mois pour la comptable
+                Planning du mois (tableau)
               </label>
               <div className="flex gap-1.5">
                 <input
@@ -629,6 +645,14 @@ export default async function PlanningPage({
                 </button>
               </div>
             </form>
+            {/* RHP-06 (v0.596) : un seul endroit pour envoyer à la comptable. */}
+            <Link
+              href={`/rh/fin-de-mois?e=${est.id}&mois=${addDays(monday, 3).slice(0, 7)}`}
+              className="block rounded-lg px-2.5 py-1.5 font-medium hover:bg-surface-2"
+              data-month-close-link
+            >
+              Envoyer à la comptable (Fin de mois)
+            </Link>
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
             <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">
               Horaires types
@@ -848,7 +872,7 @@ export default async function PlanningPage({
                   </span>
                   <Hint
                     className="ml-1.5"
-                    text="Sous chaque nom : heures planifiées | heures réalisées (validées, sinon pointées) | écart avec le contrat. « Bande » ou « Cpt » : écart cumulé depuis le 1er janvier ; « RC » : repos compensateur ; triangle : alertes de la semaine."
+                    text="Sous chaque nom : « Prévu » : heures planifiées ; « Fait » : heures réalisées (validées, sinon pointées) ; puis l'écart avec le contrat. « Bande » ou « Cumul » : écart cumulé depuis le 1er janvier ; « RC » : repos compensateur ; triangle : alertes de la semaine."
                   />
                 </th>
                 {w.days.map((d, i) => (
@@ -1055,15 +1079,12 @@ export default async function PlanningPage({
                       data-employee-counters
                     >
                       <span title="Heures planifiées cette semaine">
-                        <span className="sr-only">Planifiées : </span>
-                        {fmtHours(r.minutes)}
+                        {/* RHP-14 (v0.596) : un mot court plutôt que des barres à deviner. */}
+                        Prévu {fmtHours(r.minutes)}
                       </span>
-                      <span aria-hidden>|</span>
-                      <span title="Heures réalisées (validées, sinon pointées)">
-                        <span className="sr-only">Réalisées : </span>
-                        {fmtHours(worked)}
-                      </span>
-                      <span aria-hidden>|</span>
+                      <span aria-hidden>·</span>
+                      <span title="Heures réalisées (validées, sinon pointées)">Fait {fmtHours(worked)}</span>
+                      <span aria-hidden>·</span>
                       {r.diffMinutes !== null ? (
                         <span
                           title={`Écart avec le contrat (${fmtHours(r.contractMinutes!)} par semaine)`}
@@ -1095,7 +1116,7 @@ export default async function PlanningPage({
                           title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`}
                           data-cumul
                         >
-                          Cpt {signed(b.minutes)}
+                          Cumul {signed(b.minutes)}
                         </span>
                       ) : null}
                       {rc?.enabled && (
@@ -1389,7 +1410,8 @@ export default async function PlanningPage({
                         className="flex flex-wrap items-center gap-2 px-3 py-2"
                         data-phone-row={r.employee.id}
                       >
-                        <span className="min-w-0 flex-1 truncate text-sm">
+                        {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
+                        <span className="min-w-[7rem] flex-1 truncate text-sm">
                           {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
                           {alert && (
                             <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
