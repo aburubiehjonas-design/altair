@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.618.1",
+    date: "2026-12-19",
+    title: "RH : dirigeant non salarié et pays proposés",
+    highlights: [
+      {
+        text: "Nouveau salarié : « Dirigeant non salarié » (gérant, président…) sans DPAE, sans paie ni heures de contrat, présent au planning.",
+        href: "/equipe/nouveau",
+      },
+      { text: "Pays de naissance et nationalité : tapez les premières lettres, ALTAIR propose le pays." },
+      { text: "Le salarié qui complète sa fiche a aussi les propositions de commune et d'adresse." },
+    ],
+  },
+  {
     version: "0.618.0",
     date: "2026-12-19",
     title: "Sécurité : assistance tracée",

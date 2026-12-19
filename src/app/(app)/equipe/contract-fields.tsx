@@ -11,6 +11,7 @@ import {
   HCR_LEVELS,
   HCR_POLES,
   HCR_POSITIONS,
+  DIRIGEANT_ROLES,
   HCR_STEPS,
   MEAL_BENEFITS,
   hcrPosition,
@@ -27,14 +28,37 @@ export function PositionSelect({
   value,
   onChange,
   invalid,
+  dirigeant = false,
 }: {
   id: string;
   name: string;
   value: string;
   onChange: (v: string) => void;
   invalid?: boolean;
+  /** Dirigeant non salarié : mandats (gérant, président…) au lieu des postes HCR. */
+  dirigeant?: boolean;
 }) {
-  const legacy = value && !hcrPosition(value) ? value : null;
+  const roles: readonly string[] = DIRIGEANT_ROLES;
+  const legacy = value && !hcrPosition(value) && !(dirigeant && roles.includes(value)) ? value : null;
+  if (dirigeant)
+    return (
+      <Select
+        id={id}
+        name={name}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={invalid}
+        data-position-select="dirigeant"
+      >
+        <option value="">Choisir le mandat…</option>
+        {legacy && <option value={legacy}>{legacy} (actuel)</option>}
+        {roles.map((r) => (
+          <option key={r} value={r}>
+            {r}
+          </option>
+        ))}
+      </Select>
+    );
   return (
     <Select
       id={id}
@@ -187,7 +211,18 @@ export function ContractFields({
         <Label htmlFor={`${prefix}k-kind`} required>
           Type de contrat
         </Label>
-        <Select id={`${prefix}k-kind`} name={prefix + "kind"} value={kind} onChange={(e) => setKind(e.target.value)}>
+        <Select
+          id={`${prefix}k-kind`}
+          name={prefix + "kind"}
+          value={kind}
+          onChange={(e) => {
+            const next = e.target.value;
+            // Dirigeant ⇄ salarié : le poste de l'autre liste ne convient plus.
+            if ((next === "dirigeant") !== (kind === "dirigeant"))
+              setCls({ ...cls, position: "", level: "", step: "" });
+            setKind(next);
+          }}
+        >
           {CONTRACT_KINDS.map((k) => (
             <option key={k.code} value={k.code}>
               {k.label}
@@ -205,6 +240,7 @@ export function ContractFields({
           value={cls.position}
           onChange={pickPosition}
           invalid={!!err("position")}
+          dirigeant={kind === "dirigeant"}
         />
         {err("position") && <p className="mt-1 text-xs text-danger">{err("position")}</p>}
       </div>

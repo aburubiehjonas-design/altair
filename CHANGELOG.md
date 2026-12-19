@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.618.1] — 19/12/2026 — RH : dirigeant non salarié, pays proposés pendant la frappe
+
+### Ajouté (demandes de Jonas du 19/12)
+- **Dirigeant non salarié dans « Nouveau salarié »** : le type de contrat existait (pas de DPAE, de congés ni de contrôle du minimum) mais l'embauche rapide le cachait. Il y est proposé ; le poste devient un mandat (`DIRIGEANT_ROLES` : Gérant, Co-gérant, Président, Directeur général), heures et taux ne sont plus demandés, l'équipe est « Direction » (présent au planning). Même liste de mandats dans la fiche complète et les avenants (`PositionSelect`).
+- **Pays de naissance et nationalité** : champ avec propositions pendant la frappe (`src/components/ui/country-field.tsx`, `countrySuggestions`) : « ban » → Bangladesh, sans accents ni majuscules, France et Espagne en tête. La nationalité reste enregistrée au féminin (« bangladaise »). La commune de naissance remplit toujours « France ».
+- **Mon espace › compléter sa fiche** : commune de naissance et adresse proposées pendant la frappe (même source IGN/BAN, action `lookupMyAddressAction`, droit `self.view`), nationalité avec propositions.
+- Aucune migration. Tests : `tests/unit/country-suggestions.test.ts`, `tests/integration/dirigeant-non-salarie.test.ts`.
+
 ## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
 
 ### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)

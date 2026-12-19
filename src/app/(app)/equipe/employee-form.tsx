@@ -2,10 +2,10 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { NATIONALITIES, canonicalNationality } from "@/lib/team/nationalities";
 import { ContractFields } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { AddressField } from "./address-field";
+import { CountryField } from "@/components/ui/country-field";
 import { WorkPermitsField } from "./work-permits-field";
 import { employeeWorkPermits, type WorkPermit } from "@/lib/team/work-permits";
 
@@ -159,26 +159,28 @@ export function EmployeeForm({
           maxLength: 3,
           placeholder: "75, 2A, 971 ; 99 si né à l'étranger",
         })}
-        {field("birthCountry", "Pays de naissance")}
+        <div>
+          <Label htmlFor="e-birthCountry">Pays de naissance</Label>
+          <CountryField
+            id="e-birthCountry"
+            name="birthCountry"
+            mode="country"
+            defaultValue={v("birthCountry")}
+            invalid={!!fe.birthCountry}
+          />
+          {fe.birthCountry && <p className="mt-1 text-xs text-danger">{fe.birthCountry}</p>}
+        </div>
         {/* v0.283 : nationalité choisie dans la liste des pays (plus de saisie libre). */}
         <div>
           <Label htmlFor="e-nationality">Nationalité</Label>
-          <Select
+          {/* 19/12 : propositions pendant la frappe (« ban » → Bangladesh), nationalité gardée au féminin. */}
+          <CountryField
             id="e-nationality"
             name="nationality"
-            defaultValue={canonicalNationality(v("nationality")) ?? v("nationality")}
-            aria-invalid={!!fe.nationality}
-          >
-            <option value="">Choisir le pays</option>
-            {v("nationality") && !canonicalNationality(v("nationality")) && (
-              <option value={v("nationality")}>{v("nationality")} (à corriger)</option>
-            )}
-            {NATIONALITIES.map(([country, nat]) => (
-              <option key={country} value={nat}>
-                {country} ({nat})
-              </option>
-            ))}
-          </Select>
+            mode="nationality"
+            defaultValue={v("nationality")}
+            invalid={!!fe.nationality}
+          />
           {fe.nationality && <p className="mt-1 text-xs text-danger">{fe.nationality}</p>}
         </div>
         <div>
