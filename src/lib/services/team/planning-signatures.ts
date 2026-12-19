@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -324,6 +325,7 @@ export async function signMyPeriod(
   const e = await me(ctx, dbx);
   const b = periodBounds(period, start);
   if (b.start !== start) throw new PlanningSignatureError("Période invalide.");
+  if (await mustChangePassword(ctx.userId, dbx)) throw new PlanningSignatureError(OWN_PASSWORD_REQUIRED);
   const R = schema.planningSignatureRequests;
   const [req] = await dbx
     .select({ id: R.id })

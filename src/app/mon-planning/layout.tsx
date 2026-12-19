@@ -8,6 +8,8 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/team/signatures";
+import { mustChangePassword } from "@/lib/services/team/own-password";
+import Link from "next/link";
 import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
@@ -40,6 +42,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const other = ctx ? otherToolsHref(ctx) : null;
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
+  const ownPassword = ctx && s ? await mustChangePassword(s.user.id).catch(() => false) : false;
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
@@ -81,6 +85,16 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
           <StoreAppFiles />
+          {ownPassword ? (
+            <Link
+              href="/mon-planning/moi#mot-de-passe"
+              data-own-password
+              className="mb-4 block rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg"
+            >
+              <strong>Choisissez votre propre mot de passe.</strong> Celui donné par votre responsable ne permet pas de
+              signer vos plannings et documents. Moi › Mot de passe.
+            </Link>
+          ) : null}
           {children}
         </main>
       </div>

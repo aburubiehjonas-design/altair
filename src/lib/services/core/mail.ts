@@ -7,6 +7,7 @@
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { openFileData } from "@/lib/team/file-crypt";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -639,7 +640,7 @@ export async function deliverOutbox(
               ? [
                   {
                     filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"),
-                    content: Buffer.from(doc.pdf),
+                    content: openFileData(doc.pdf),
                     contentType: "application/pdf",
                   },
                 ]

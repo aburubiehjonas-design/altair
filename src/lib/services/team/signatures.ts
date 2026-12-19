@@ -7,13 +7,12 @@
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { sealFileData } from "@/lib/team/file-crypt";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { fileSensitivity } from "@/lib/team/file-rules";
+import { fileSensitivity, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import {
@@ -29,6 +28,8 @@ import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
+import { openFileData, sealFileData } from "@/lib/team/file-crypt";
+import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 
 export class SignatureError extends Error {}
 
@@ -159,7 +160,7 @@ export async function requestSignature(
         contractId,
         title: doc.info.title,
         fileName: doc.fileName,
-        documentPdf: Buffer.from(doc.bytes),
+        documentPdf: sealFileData(doc.bytes),
         documentSha256: sha256(doc.bytes),
         signerEmail: email,
         employerName: `${doc.info.companyName}, représentée par ${doc.info.representative}`,
@@ -436,14 +437,7 @@ export async function runSignatureReminders(
 }
 
 /** Catégorie du fichier salarié qui reçoit l'exemplaire signé (et donc son niveau de sensibilité, ADR-096). */
-export const signatureFileCategory = (kind: string) =>
-  kind === "contrat" || kind === "avenant"
-    ? "contrat"
-    : kind === "solde_tout_compte"
-      ? "fin_contrat"
-      : kind === "releve_heures"
-        ? "releve_heures"
-        : "autre";
+export { signatureFileCategory };
 
 /**
  * PDF pour la direction : le document signé s'il existe, sinon le document envoyé. Mêmes octets que le fichier salarié
@@ -459,7 +453,7 @@ export async function signaturePdfForManager(
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
   const signed = r.status === "signe" && r.signedPdf;
-  const bytes = signed ? r.signedPdf! : r.documentPdf;
+  const bytes = openFileData(signed ? r.signedPdf! : r.documentPdf);
   const fileName = signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName;
   const sensitivity = fileSensitivity(signatureFileCategory(r.kind));
   if (sensitivity !== "normal") {
@@ -566,10 +560,10 @@ export async function signatureView(loc: Locator, meta: Meta, dbx: DB = defaultD
 export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defaultDb) {
   const r = await resolve(loc, dbx);
   if (r.status === "signe" && r.signedPdf)
-    return { bytes: new Uint8Array(r.signedPdf), fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf") };
+    return { bytes: new Uint8Array(openFileData(r.signedPdf)), fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf") };
   assertOpen(r);
   await addEvent(r, "lecture", meta, dbx, true);
-  return { bytes: new Uint8Array(r.documentPdf), fileName: r.fileName };
+  return { bytes: new Uint8Array(openFileData(r.documentPdf)), fileName: r.fileName };
 }
 
 /** Envoie un code à 6 chiffres à l'adresse du signataire (15 minutes, 5 codes au plus, un par minute). */
@@ -691,7 +685,7 @@ async function finalizeSignature(
 ) {
   const signedAt = new Date();
   const events = [...r.events, event("signature", meta)];
-  const sealed = await sealSignedPdf(new Uint8Array(r.documentPdf), {
+  const sealed = await sealSignedPdf(new Uint8Array(openFileData(r.documentPdf)), {
     requestId: r.id,
     title: r.title,
     originalSha256: r.documentSha256,
@@ -713,7 +707,7 @@ async function finalizeSignature(
         status: "signe",
         signedAt,
         signedName: typedName,
-        signedPdf: Buffer.from(sealed),
+        signedPdf: sealFileData(sealed),
         signedSha256: signedSha,
         codeHash: null,
         events,
@@ -802,6 +796,7 @@ export async function signWithMySignature(ctx: AccessContext, id: string, meta: 
   const loc: Locator = { ctx, id };
   const r = await resolve(loc, dbx);
   assertOpen(r);
+  if (await mustChangePassword(ctx.userId, dbx)) throw new SignatureError(OWN_PASSWORD_REQUIRED);
   const [mine] = await dbx
     .select({ png: schema.employeeSignatures.png })
     .from(schema.employeeSignatures)

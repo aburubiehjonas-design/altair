@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.597.0",
+    date: "2026-12-18",
+    title: "RH : dossiers chiffrés et contrats vérifiés",
+    highlights: [
+      {
+        text: "Bulletins de paie, contrats et DPAE sont chiffrés dans la base, comme les pièces d'identité.",
+        href: "/equipe",
+      },
+      {
+        text: "Fiche salarié : une alerte signale un CDD de plus de 18 mois, une période d'essai trop longue ou un temps partiel sous 24 h.",
+        href: "/equipe",
+      },
+      {
+        text: "Un salarié choisit son propre mot de passe avant de signer, et le planning signale un horaire changé trop tard pour un temps partiel.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
     version: "0.596.0",
     date: "2026-12-18",
     title: "Paie : les heures du contrat à part",

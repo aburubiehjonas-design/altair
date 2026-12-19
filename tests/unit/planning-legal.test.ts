@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  shortNoticeDays,
   ageOn,
   checkEmployeeWeek,
   elapsedSpanMinutes,
@@ -191,5 +192,19 @@ describe("changement d'heure (audit ChatGPT PEO-18)", () => {
   it("heures réelles validées : temps écoulé quand la date est connue, heures murales sinon", () => {
     expect(realWorkedMinutes({ ...v, date: "2026-10-24", startTime: "23:00", endTime: "07:00" })).toBe(9 * 60);
     expect(realWorkedMinutes({ ...v, startTime: "23:00", endTime: "07:00" })).toBe(8 * 60);
+  });
+});
+
+describe("délai de prévenance du temps partiel (RHP-10)", () => {
+  const pub = new Date("2026-12-10T09:00:00Z");
+  it("changé après publication moins de 7 jours avant : signalé", () => {
+    expect(shortNoticeDays("2026-12-18", new Date("2026-12-14T10:00:00Z"), pub)).toBe(4);
+    expect(shortNoticeDays("2026-12-14", new Date("2026-12-14T10:00:00Z"), pub)).toBe(0);
+  });
+  it("avant publication, assez tôt, ou jour passé : rien", () => {
+    expect(shortNoticeDays("2026-12-18", new Date("2026-12-09T10:00:00Z"), pub)).toBeNull();
+    expect(shortNoticeDays("2026-12-25", new Date("2026-12-14T10:00:00Z"), pub)).toBeNull();
+    expect(shortNoticeDays("2026-12-12", new Date("2026-12-14T10:00:00Z"), pub)).toBeNull();
+    expect(shortNoticeDays("2026-12-18", new Date("2026-12-14T10:00:00Z"), null)).toBeNull();
   });
 });

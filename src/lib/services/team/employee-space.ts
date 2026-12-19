@@ -1344,6 +1344,7 @@ export async function grantEmployeeAccess(
         .set({
           passwordHash: await hashPassword(pw),
           passwordChangedAt: new Date(),
+          passwordMustChange: true,
           failedLoginCount: 0,
           lockedUntil: null,
         })
@@ -1483,6 +1484,8 @@ export async function setEmployeePassword(
       .set({
         passwordHash: await hashPassword(password),
         passwordChangedAt: new Date(),
+        // RHP-05 (v0.597) : le responsable connaît ce mot de passe ; le salarié en choisit un à lui avant de signer.
+        passwordMustChange: true,
         failedLoginCount: 0,
         lockedUntil: null,
       })
@@ -1753,7 +1756,10 @@ export async function acceptInvite(
       )
       .returning({ id: schema.accountInvites.id });
     if (!used.length) throw new SpaceError("Ce lien a déjà été utilisé.");
-    await tx.update(schema.users).set({ passwordHash, passwordChangedAt: new Date() }).where(eq(schema.users.id, u.id));
+    await tx
+      .update(schema.users)
+      .set({ passwordHash, passwordChangedAt: new Date(), passwordMustChange: false })
+      .where(eq(schema.users.id, u.id));
     await writeAudit(tx, {
       organizationId: inv.organizationId,
       userId: u.id,

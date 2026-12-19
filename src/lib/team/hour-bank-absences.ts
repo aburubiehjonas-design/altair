@@ -1,5 +1,5 @@
 /**
- * Absences payées dans la bande d'heures (RH-03, v0.542). Un congé ou un arrêt est posé sur tous les jours du calendrier
+ * Absences qui dispensent des heures dans la bande d'heures (RH-03, v0.542). Un congé ou un arrêt est posé sur tous les jours du calendrier
  * et remplace les repos hebdomadaires : chaque jour ne vaut 1/5 de la semaine du contrat que dans la limite de 5 jours
  * par semaine, jamais le dimanche. Une semaine complète de congé vaut donc exactement la semaine du contrat.
  */
