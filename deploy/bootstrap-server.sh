@@ -36,6 +36,9 @@ install -d -m 700 -o altair -g altair /opt/altair/backups
 if ! $SHARED; then
 # SSH : clés uniquement, pas de root. Vérifier qu'une clé fonctionne pour « altair » AVANT de fermer la session.
 sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/; s/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+# Pas de transfert X11 (audit sécurité 18/12, lot 2) : réglage à part, gardé par les mises à jour d'OpenSSH.
+echo 'X11Forwarding no' > /etc/ssh/sshd_config.d/10-altair-durci.conf
+sshd -t
 systemctl reload ssh || systemctl reload sshd
 fi
 

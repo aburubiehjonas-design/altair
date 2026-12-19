@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.606.0",
+    date: "2026-12-19",
+    title: "Serveur à jour et mieux fermé",
+    highlights: [
+      { text: "Le serveur d'ALTAIR a reçu ses mises à jour et ferme une option SSH inutile." },
+      { text: "Les en-têtes de sécurité ne sont plus envoyés en double." },
+    ],
+  },
+  {
     version: "0.605.0",
     date: "2026-12-18",
     title: "Conditions d'utilisation plus claires",
