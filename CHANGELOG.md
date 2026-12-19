@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.610.3] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
+## [0.610.5] — 19/12/2026 — Documents RH réservés à la direction, la RH et la comptable
 
 ### Corrigé (audit RH approfondi du 19/12, RHA-P0-1, correctif urgent hors lots)
 - **Documents sensibles lisibles par chef, manager et contrôleur** : `FILE_SENSITIVITY` (`src/lib/team/file-rules.ts`) passe bulletin, identité, contrat, DPAE (préparée et accusé) et fin de contrat de « confidentiel » à « restreint » : lecture, liste et doublons réservés à `team.sensitive` (direction, RH, comptable). Le relevé d'heures reste confidentiel.
@@ -9,6 +9,14 @@
 - **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
 - Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
 - Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
+## [0.610.4] — 19/12/2026 — Mise en ligne encore plus rapide
+
+### Changé (demande de Jonas du 19/12 : « diviser encore les temps », en restant sur les machines gratuites de GitHub)
+- **Images** : cache Docker en `mode=min`. Mesuré le 19/12 : l'image était envoyée en 16 s, puis le job passait encore 1 min 45 à exporter vers le cache des couches refaites à chaque commit (node_modules, construction). Seules les couches de l'image finale (dont apt) restent en cache. Gain attendu : ~1,5 à 2 min par mise en ligne.
+- **Parcours e2e** : accessibilité dans un 4e morceau à part (1 min 30 retirée du morceau le plus long).
+- Mesuré sur la v0.610.2 (première fusion avec la voie rapide) : tests non refaits sur main, « déjà testé » trouvé en 7 s.
+- Aucune migration. Garde-fous inchangés (verify = tout, deploy attend code testé + images, deploy.sh).
+
 ## [0.610.2] — 19/12/2026 — Mise en ligne plus rapide, même sécurité
 
 ### Changé (demande de Jonas du 19/12 : « accélérer un maximum la finition des lots et la mise en ligne », « SÛR ET RAPIDE »)

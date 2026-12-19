@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.610.3",
+    version: "0.610.5",
     date: "2026-12-19",
     title: "Documents des salariés mieux protégés",
     highlights: [
@@ -26,6 +26,14 @@ export const RELEASES = [
       },
       { text: "La mention RQTH et le suivi médical renforcé sont masqués aux chefs, managers et contrôleurs." },
       { text: "Un manager peut toujours ranger un contrat ou une DPAE dans le dossier, sans pouvoir le relire." },
+    ],
+  },
+  {
+    version: "0.610.4",
+    date: "2026-12-19",
+    title: "Mises à jour encore plus rapides",
+    highlights: [
+      { text: "Les améliorations arrivent en ligne encore 2 à 3 minutes plus tôt, avec les mêmes contrôles." },
     ],
   },
   {

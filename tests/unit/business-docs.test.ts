@@ -68,7 +68,7 @@ describe("documents : sensibilité (v0.87)", () => {
     expect(FILE_SENSITIVITY.sante).toBe("restreint");
     expect(managerCanReadFile("manager", "sante")).toBe(false);
     expect(managerCanReadFile("director", "sante")).toBe(true);
-    // Audit RH v0.610.3 : bulletins, identité, contrats et DPAE aussi réservés à team.sensitive.
+    // Audit RH v0.610.5 : bulletins, identité, contrats et DPAE aussi réservés à team.sensitive.
     expect(managerCanReadFile("manager", "bulletin")).toBe(false);
     expect(managerCanReadFile("manager", "identite")).toBe(false);
     expect(managerCanReadFile("manager", "attestation")).toBe(true);

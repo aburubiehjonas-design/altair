@@ -1,5 +1,7 @@
 # Feuille de route
 
+**19/12/2026 (v0.610.4)** : mise en ligne encore plus rapide (cache des images allégé, accessibilité testée à part).
+
 **19/12/2026 (v0.610.2)** : mise en ligne plus rapide (~8 min au lieu de ~18-23) : tests non refaits sur main quand le code est identique à la branche déjà testée, images construites en parallèle ; mêmes contrôles de sécurité.
 
 **19/12/2026 (v0.609)** : Achats, plus de brouillon fantôme sur l'accueil (bons vides non comptés, « Finir la commande » dans À faire maintenant).

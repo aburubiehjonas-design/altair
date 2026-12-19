@@ -2,7 +2,7 @@
  * Fichiers du salarié (lot 12, v0.87) : niveau de sensibilité par catégorie, fonctions pures (ADR-096).
  * « restreint » : la direction doit avoir team.sensitive (santé, en cohérence avec ADR-095).
  * « confidentiel » : accès inchangé, téléchargements tracés. Le salarié garde l'accès à ses propres fichiers visibles.
- * Audit RH v0.610 (RHA-P0-1, v0.610.3) : bulletins, pièces d'identité, contrats, DPAE et fins de contrat contiennent salaire,
+ * Audit RH v0.610 (RHA-P0-1, v0.610.5) : bulletins, pièces d'identité, contrats, DPAE et fins de contrat contiennent salaire,
  * NIR ou adresse : « restreint » aussi (direction, RH, comptable). Chef, manager et contrôleur ne les voient plus.
  */
 import { hasPermission, type PermissionSubject } from "@/lib/auth/permissions";
