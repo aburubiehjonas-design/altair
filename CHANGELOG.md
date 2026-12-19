@@ -13,7 +13,7 @@
 - **Search Console** : pas d'accès (aucune connexion Google Search Console ni autorisation dans l'application Google d'ALTAIR) ; rien n'est simulé. À brancher quand Jonas fera la partie Google Cloud.
 
 ### Technique
-- Migration `0266_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
+- Migration `0273_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
 - Tests : `tests/unit/marketing-lot3.test.ts`, `tests/integration/booking-channels.test.ts`.
 
 ## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
