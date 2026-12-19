@@ -27,7 +27,7 @@ import { EmptyRows, Menu, Modal, Section, softTable } from "./fiche-parts";
 import { pluriel } from "@/lib/format/pluriel";
 
 const small =
-  "inline-flex h-8 items-center rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "inline-flex h-8 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const fr = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 export async function DocumentsTab({

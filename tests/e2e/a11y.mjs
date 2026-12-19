@@ -127,8 +127,9 @@ async function measure(page) {
 }
 
 async function audit(page, url, scheme) {
+  let res;
   try {
-    await page.goto(BASE + url);
+    res = await page.goto(BASE + url);
   } catch (e) {
     // Lien vers un fichier (ex. /equipe/registre, registre du personnel en CSV) trouvé par le contrôle de nuit : ce n'est pas
     // une page, rien à mesurer (avant : tout le contrôle s'arrêtait sur « Download is starting », depuis le 16/12).
@@ -137,6 +138,11 @@ async function audit(page, url, scheme) {
       return;
     }
     throw e;
+  }
+  // Route de fichier (PDF, ZIP, tableur) ouverte sans ses paramètres : réponse texte, pas une page à mesurer.
+  if (res && !(res.headers()["content-type"] ?? "").includes("text/html")) {
+    report.push(`↓ [${scheme}] ${url} (pas une page : ${res.headers()["content-type"] ?? "?"}, ignoré)`);
+    return;
   }
   await page.waitForLoadState("networkidle").catch(() => {});
   const m = await measure(page);
