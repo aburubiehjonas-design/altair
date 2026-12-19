@@ -1884,6 +1884,13 @@
       "when": 1797693651180,
       "tag": "0270_architecture_donnees",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1797697906620,
+      "tag": "0271_architecture_suppressions",
+      "breakpoints": true
     }
   ]
 }
