@@ -20,6 +20,7 @@ import {
   getCreditRequest,
   suggestionsFromOrder,
 } from "@/lib/services/finance/credit-requests";
+import { logged } from "@/lib/fallback";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
@@ -102,7 +103,8 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   );
   // Photo du bon de livraison jointe comme preuve (photo seulement ; un BL en PDF part en pièce jointe de l'e-mail).
   const note = await latestDeliveryNote(ctx.organizationId, o.id, dbx);
-  if (note?.mime.startsWith("image/")) await addCreditPhoto(ctx, req.id, note.bytes, dbx).catch(() => null);
+  if (note?.mime.startsWith("image/"))
+    await addCreditPhoto(ctx, req.id, note.bytes, dbx).catch(logged("credit-auto", null));
   return req;
 }
 

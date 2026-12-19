@@ -21,6 +21,7 @@ import {
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
+import { logged } from "@/lib/fallback";
 
 type Meta = { ip: string | null; userAgent: string | null };
 export const RECOVERY_CODE_COUNT = 10;
@@ -313,7 +314,7 @@ export async function completeMfaLogin(
     )
     .returning();
   if (!ch) return { ok: false, reason: "expired" };
-  const u = await loadUser(ch.userId, dbx).catch(() => null);
+  const u = await loadUser(ch.userId, dbx).catch(logged("account", null));
   if (!u?.totpEnabledAt || !u.totpSecretEnc || !mfaAvailableFor(u.platformAdmin))
     return { ok: false, reason: "expired" };
 
@@ -445,7 +446,7 @@ export async function confirmAdminCode(
 ): Promise<void> {
   const trimmed = code.replace(/\s+/g, "");
   if (await isThrottled(meta.ip, dbx)) throw new AccountError("Trop d'essais : réessayez dans quelques minutes.");
-  const u = await loadUser(userId, dbx).catch(() => null);
+  const u = await loadUser(userId, dbx).catch(logged("account", null));
   if (!u?.platformAdmin || !u.totpEnabledAt || !u.totpSecretEnc)
     throw new AccountError("Code de l'application d'authentification indisponible pour ce compte.");
   const step = /^\d{6}$/.test(trimmed)

@@ -10,6 +10,7 @@ import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { BookingForm } from "../booking-form";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Nouvelle réservation" };
 
@@ -31,7 +32,7 @@ export default async function NewReservationPage({
     typeof sp.client === "string" && hasPermission(s.ctx, "customers.view")
       ? await getCustomer(s.ctx, sp.client, today)
           .then((g) => g.customer)
-          .catch(() => null)
+          .catch(logged("reservations/nouvelle", null))
       : null;
   const known = client && !client.anonymizedAt ? client : null;
   const bounds = Object.fromEntries(services.map((x) => [x.id, { firstTime: x.firstTime, lastTime: x.lastTime }]));

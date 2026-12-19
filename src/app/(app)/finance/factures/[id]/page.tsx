@@ -19,6 +19,7 @@ import {
   unmatchAction,
   validateAction,
 } from "./actions";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Facture" };
 
@@ -94,7 +95,7 @@ export default async function InvoicePage({
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const file = `/finance/factures/${r.id}/fichier`;
   const hidden = <input type="hidden" name="id" value={r.id} />;
-  const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(() => null) : null;
+  const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(logged("factures/[id]", null)) : null;
   const acc = d.accountingStatus ? (ACCOUNTING[d.accountingStatus] ?? null) : null;
 
   return (

@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
+import { logged } from "@/lib/fallback";
 
 /**
  * Seuils de protection de la connexion. Valeurs par défaut ci-dessous ; le serveur peut les remplacer par variables
@@ -52,7 +53,7 @@ export function isTooCommon(pw: string): boolean {
 }
 
 export const hashPassword = (pw: string) => hash(pw, ARGON);
-export const verifyPassword = (h: string, pw: string) => verify(h, pw).catch(() => false);
+export const verifyPassword = (h: string, pw: string) => verify(h, pw).catch(logged("auth", false));
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

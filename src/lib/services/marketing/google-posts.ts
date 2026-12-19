@@ -78,6 +78,7 @@ import {
   safeError,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
+import { logged } from "@/lib/fallback";
 
 export class GooglePostError extends Error {}
 export { AUTOPUBLISH_CONFIRMATION };
@@ -1078,7 +1079,7 @@ async function estInfo(
     .from(E)
     .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
   // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
-  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(() => null);
+  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
   const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
   const keywords = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
   return {

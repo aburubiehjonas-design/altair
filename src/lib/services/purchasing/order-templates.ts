@@ -14,6 +14,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { createOrder, orderCatalog, saveOrderDraft, otherOrderableItems } from "@/lib/services/purchasing/orders";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { logged } from "@/lib/fallback";
 
 export class OrderTemplateError extends Error {}
 
@@ -360,7 +361,7 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .update(T)
         .set({ lastPreparedOn: day })
         .where(eq(T.id, t.id))
-        .catch(() => undefined);
+        .catch(logged("order-templates", undefined));
     }
   }
   return { prepared };

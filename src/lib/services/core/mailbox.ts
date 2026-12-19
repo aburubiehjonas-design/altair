@@ -51,6 +51,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { logged } from "@/lib/fallback";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const A = schema.mailAccounts,
@@ -210,7 +211,7 @@ export async function finishGmailConnect(
       client_secret: cfg.clientSecret,
       code_verifier: flow.v,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("mailbox", null));
   const tok = tokenRes?.ok ? ((await tokenRes.json()) as Record<string, unknown>) : null;
   const accessToken = typeof tok?.access_token === "string" ? tok.access_token : null;
   if (!accessToken)
@@ -314,7 +315,7 @@ export async function mailAccessToken(
       client_id: cfg.clientId,
       client_secret: cfg.clientSecret,
     }).toString(),
-  }).catch(() => null);
+  }).catch(logged("mailbox", null));
   if (!res) throw new GmailError("Google injoignable depuis le serveur ALTAIR (réseau).", "retryable");
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
@@ -816,7 +817,7 @@ export async function disconnectMailAccount(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token }).toString(),
-    }).catch(() => null);
+    }).catch(logged("mailbox", null));
   return dbx.transaction(async (tx) => {
     const [{ n: messages } = { n: 0 }] = await tx.select({ n: count() }).from(M).where(eq(M.accountId, a.id));
     await tx.delete(A).where(and(eq(A.id, a.id), eq(A.organizationId, ctx.organizationId)));

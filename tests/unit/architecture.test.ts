@@ -218,6 +218,19 @@ describe("architecture", () => {
     expect(writers).toEqual([]);
   });
 
+  it("les services n'avalent pas un échec sans trace (ARC-11)", () => {
+    // `.catch(logged("scope", repli))` (src/lib/fallback.ts) garde le repli et écrit l'échec au journal.
+    // Seule exception : un corps JSON facultatif (`res.json().catch(() => null)`).
+    const silent = walk(SERVICES).flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split("\n")
+        .map((l, i) => [f, i + 1, l] as const)
+        .filter(([, , l]) => /\.catch\(\(\) => (null|\[\]|false|undefined)\)/.test(l) && !/\.json\(\)\.catch/.test(l))
+        .map(([file, n]) => `${file}:${n}`),
+    );
+    expect(silent).toEqual([]);
+  });
+
   it("chaque exception ESLint écrit sa raison après « -- »", () => {
     const code = [...walk("src"), ...walk("tests"), ...walk("scripts")];
     const bare = code

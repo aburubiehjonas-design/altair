@@ -15,6 +15,7 @@ import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/str
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
 
@@ -44,11 +45,11 @@ export default async function EstablishmentPage({
   const canTeam = hasPermission(s.ctx, "team.manage");
   const [signatory, employer, dpaeLogin] = canTeam
     ? await Promise.all([
-        employerSignatureInfo(s.ctx, e.id).catch(() => null),
+        employerSignatureInfo(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
         getEmployer(s.ctx, e.id)
           .then((x) => x.employer)
-          .catch(() => null),
-        getDpaeLogin(s.ctx, e.id).catch(() => null),
+          .catch(logged("etablissements/[id]", null)),
+        getDpaeLogin(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
       ])
     : [null, null, null];
   const mayDelete = await canDeleteStructure(s.ctx);
