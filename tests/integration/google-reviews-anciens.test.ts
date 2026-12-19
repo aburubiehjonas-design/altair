@@ -17,6 +17,10 @@ import { saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
 import {
   AUTOPUBLISH_CONFIRMATION,
   BULK_PER_MINUTE,
+  brokenPublishedReplies,
+  correctPublishedReplies,
+  editScheduledReply,
+  oldReviewsPreview,
   oldReviewsState,
   publishDueReplies,
   replyToOldReviews,
@@ -203,26 +207,35 @@ describe("répondre à tous les anciens avis", () => {
     expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ ready: true, unanswered: 90, pending: 0, published: 0 });
 
     const r = await replyToOldReviews(A.ctx, est1, T0);
-    expect(r).toMatchObject({ scheduled: 90, blocked: 0, until: later(2) });
+    // Le 1 ★ attend une personne (v0.611.4) : préparé, jamais publié seul.
+    expect(r).toMatchObject({ scheduled: 89, blocked: 1, until: later(2) });
     const pubs = await db.select().from(P).where(isNotNull(P.requestedBy));
     expect(pubs).toHaveLength(90);
     expect(pubs.every((p) => p.requestedBy === A.ctx.userId)).toBe(true);
-    expect(pubs.filter((p) => p.scheduledFor!.getTime() === T0.getTime())).toHaveLength(BULK_PER_MINUTE);
+    expect(pubs.filter((p) => p.scheduledFor?.getTime() === T0.getTime())).toHaveLength(BULK_PER_MINUTE);
     const v1 = (await db.select().from(schema.reviews).where(eq(schema.reviews.externalId, one)))[0]!;
-    expect(pubs.find((p) => p.reviewId === v1.id)!.text).toBe("Toutes nos excuses Paul.");
+    expect(pubs.find((p) => p.reviewId === v1.id)).toMatchObject({
+      text: "Toutes nos excuses Paul.",
+      status: "blocked",
+      lastError: expect.stringMatching(/1 ou 2 ★/),
+    });
     expect(pubs.some((p) => p.text === "Merci, à bientôt à Le Soleil.")).toBe(true);
     // Deuxième appui : rien de nouveau.
     await expect(replyToOldReviews(A.ctx, est1, T0)).rejects.toThrow(/Aucun ancien avis/);
 
     // Publication : 40 à la première passe, puis 40, puis 10 ; publication automatique des nouveaux avis désactivée.
     expect(await publishDueReplies(A.ctx.organizationId, T0, db, fake)).toMatchObject({ published: 40 });
-    expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 50, published: 40 });
+    expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 49, published: 40, blocked: 1 });
     expect(await publishDueReplies(A.ctx.organizationId, later(1), db, fake)).toMatchObject({ published: 40 });
-    expect(await publishDueReplies(A.ctx.organizationId, later(2), db, fake)).toMatchObject({ published: 10 });
-    expect(puts).toHaveLength(90);
-    expect(new Set(puts.map((p) => p.name)).size).toBe(90);
-    expect(puts.find((p) => p.name === one)!.comment).toBe("Toutes nos excuses Paul.");
-    expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 0, published: 90 });
+    expect(await publishDueReplies(A.ctx.organizationId, later(2), db, fake)).toMatchObject({ published: 9 });
+    expect(puts).toHaveLength(89);
+    expect(new Set(puts.map((p) => p.name)).size).toBe(89);
+    expect(puts.find((p) => p.name === one)).toBeUndefined();
+    expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 0, published: 89 });
+    // La personne relit le 1 ★ et le publie.
+    await editScheduledReply(A.ctx, v1.id, "Toutes nos excuses Paul, nous vous rappelons.", later(3));
+    expect(await publishDueReplies(A.ctx.organizationId, later(3), db, fake)).toMatchObject({ published: 1 });
+    expect(puts.find((p) => p.name === one)!.comment).toBe("Toutes nos excuses Paul, nous vous rappelons.");
     const audit = await db
       .select()
       .from(schema.auditLog)
@@ -269,5 +282,54 @@ describe("répondre à tous les anciens avis", () => {
     expect(await syncGoogleReviews(A.ctx, est1, t, db, fake)).toMatchObject({ added: 1, scheduled: 1 });
     expect(await publishDueReplies(A.ctx.organizationId, t, db, fake)).toMatchObject({ published: 1 });
     expect(puts.at(-1)).toEqual({ name: id, comment: "Merci Léa pour vos 5 étoiles !" });
+  });
+
+  it("v0.611.4 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {
+    const en = add(3, new Date("2026-07-01T10:00:00Z"), "John Smith");
+    store.find((r) => r.reviewId === en)!.comment = "The food was fine but the service was very slow and we waited";
+    const bill = add(3, new Date("2026-07-02T10:00:00Z"), "Marc Petit");
+    store.find((r) => r.reviewId === bill)!.comment = "Correct mais surfacturé sur l'addition, attention";
+    const two = add(2, new Date("2026-07-03T10:00:00Z"), "Zoé Blanc");
+    const fine = add(4, new Date("2026-07-04T10:00:00Z"), "Ana Lopez");
+    // Lus comme modifiés récemment (la synchronisation reprend depuis la dernière modification vue).
+    for (const id of [en, bill, two, fine]) store.find((r) => r.reviewId === id)!.updateTime = "2026-12-12T09:50:00Z";
+    const t = new Date("2026-12-12T10:00:00Z");
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    const p = await oldReviewsPreview(A.ctx, est1);
+    expect(p).toMatchObject({ total: 4, ready: 1, held: 3 });
+    const why = (ext: string) =>
+      p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
+    expect(why(en)).toMatch(/anglais/);
+    expect(why(bill)).toMatch(/facturation/);
+    expect(why(two)).toMatch(/1 ou 2 ★/);
+    expect(why(fine)).toBeNull();
+    // Rien n'est publié par l'aperçu.
+    expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 4 });
+  });
+
+  it("v0.611.4 : modèle avec @[Prénom] ou une autre note refusé ; réponses publiées avec @[Prénom] corrigées sur Google", async () => {
+    await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "5": "Bonjour @[Prénom], merci !" })).rejects.toThrow(
+      /@\[Prénom\]/,
+    );
+    await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "2": "Merci de nous attribuer 3 étoiles." })).rejects.toThrow(
+      /3 étoiles/,
+    );
+    // Réponse publiée avant la v0.611.4 avec le marqueur, lue sur Google.
+    const bad = add(5, new Date("2026-06-01T10:00:00Z"), "Inès Roy", "Bonjour @[Prénom], merci pour votre visite !");
+    store.find((r) => r.reviewId === bad)!.updateTime = "2026-12-12T10:50:00Z";
+    const t = new Date("2026-12-12T11:00:00Z");
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    const list = await brokenPublishedReplies(A.ctx, est1);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ after: "Bonjour Inès, merci pour votre visite !", pending: false });
+    await expect(correctPublishedReplies({ ...A.ctx, role: "viewer" }, est1, t)).rejects.toThrow(PermissionDeniedError);
+    expect(await correctPublishedReplies(A.ctx, est1, t)).toMatchObject({ scheduled: 1 });
+    expect(await publishDueReplies(A.ctx.organizationId, t, db, fake)).toMatchObject({ published: 1 });
+    expect(puts.at(-1)).toEqual({ name: bad, comment: "Bonjour Inès, merci pour votre visite !" });
+    const v = (await db.select().from(schema.reviews).where(eq(schema.reviews.externalId, bad)))[0]!;
+    expect(v.replyText).toBe("Bonjour Inès, merci pour votre visite !");
+    expect(await brokenPublishedReplies(A.ctx, est1)).toHaveLength(0);
+    // Une réponse sans marqueur n'est jamais écrasée par une correction.
+    await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
   });
 });

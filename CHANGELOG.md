@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
+
+### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)
+- **« Bonjour @[Prénom] » publié sur Google (MKX-01)** : le contrôle des modèles ne connaissait que les marqueurs entre accolades. Un marqueur resté tel quel (`@[…]`, `[Nom]`, `{{…}}`, `{…}`) est refusé à l'enregistrement du modèle, à la préparation, à la modification et revérifié juste avant l'envoi (`src/lib/reputation/reply-safety.ts`).
+- **Réponses déjà publiées avec le marqueur** : Réglages › Modules › Réponses aux avis les liste avec la version corrigée (prénom du client, ou marqueur retiré ; réponse refaite si elle cite une autre note). « Corriger ces réponses sur Google » les remplace (40 par minute, de 8 h à 22 h). Seule exception à « jamais d'écrasement » : la réponse lue chez Google doit encore contenir le marqueur, et la correction est demandée par une personne. Envoi public : seulement sur son geste.
+- **Une case « Automatique » pour toutes les notes (MKX-02)** : une case « Publier toute seule » par note, pour 3, 4 et 5 ★. Les avis 1 et 2 ★ ne partent jamais seuls : ALTAIR prépare la réponse, prévient, et une personne la valide (« J'ai relu : publier »). Les réglages enregistrés avant gardent 3-5 ★ ; 1-2 ★ sont coupés. Une réponse 1-2 ★ déjà prévue est retenue.
+- **Modèle qui cite une autre note** (« merci pour vos 3 étoiles » sur un avis 2 ★) : refusé à l'enregistrement et jamais publié seul.
+- **Réponse en français à un avis en anglais (MKX-03)** : sans modèle, ALTAIR répond dans la langue de l'avis ; avec un modèle dans une autre langue, la réponse attend une personne.
+- **Plaintes sensibles (MKX-04)** : avis 1 à 3 ★ qui parlent de facturation, d'hygiène ou d'intoxication, d'allergie, de malaise, de conflit ou de plainte : jamais de réponse automatique, alerte « Avis à relire ».
+- **« Répondre à tous les anciens avis » sans aperçu** : le bouton ouvre d'abord `/reputation/anciens-avis` (réponses prêtes et à relire, avec la raison), puis « Publier les N réponses prêtes ».
+- Aucune migration. Tests : `tests/unit/reponses-sures.test.ts`, `tests/integration/google-reviews-anciens.test.ts`, `tests/integration/google-reviews.test.ts`.
+
 ## [0.611.3] — 19/12/2026 — Codage des lots plus rapide
 
 ### Ajouté (demande de Jonas du 19/12 : « améliorer le temps du codage »)
