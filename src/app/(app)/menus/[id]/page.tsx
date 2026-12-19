@@ -109,7 +109,7 @@ export default async function RecipePage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title={r.name}
         description={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
         actions={

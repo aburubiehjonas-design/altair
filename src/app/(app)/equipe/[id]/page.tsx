@@ -30,6 +30,7 @@ import { DocumentsTab } from "./tab-documents";
 import { EmployeeForm } from "../employee-form";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
+import { contractWarnings } from "@/lib/team/contract-checks";
 import { ArchiveEmployeeForm, DeleteEmployeeForm, PlanningHiddenForm } from "../contract-forms";
 import { DevelopmentCard } from "@/components/team/development-card";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
@@ -106,6 +107,8 @@ export default async function EmployeePage({
     current && !e.archivedAt
       ? belowSmic(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
       : null;
+  // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
+  const contractAlerts = current && !e.archivedAt ? contractWarnings(current) : [];
   const canManage = hasPermission(s.ctx, "team.manage");
   const [ests, teams] =
     canManage && tab === "informations" && sp.modifier === "1"
@@ -739,6 +742,18 @@ export default async function EmployeePage({
             Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le{" "}
             {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source} ; les minima de la
             grille HCR ne sont pas contrôlés.
+          </Alert>
+        </div>
+      )}
+      {tab === "contrats" && contractAlerts.length > 0 && (
+        <div className="mb-4" data-contract-warnings>
+          <Alert tone="warning" title="À vérifier sur le contrat en cours">
+            <ul className="list-disc space-y-1 pl-5">
+              {contractAlerts.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+            <p className="mt-2">Rien n&apos;est bloqué : faites valider par votre expert-comptable ou votre avocat.</p>
           </Alert>
         </div>
       )}

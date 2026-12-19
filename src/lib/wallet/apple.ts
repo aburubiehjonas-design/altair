@@ -13,8 +13,19 @@ import { stampsLabel, type WalletCard } from "./card";
 
 const NAVY = "rgb(12,57,116)";
 
-export function passJson(card: WalletCard, cfg: Pick<AppleWalletConfig, "passTypeId" | "teamId">) {
+/**
+ * Service web Apple (audit Marketing MK-08, v0.584) : adresse de base et jeton de la carte. Sans eux, la carte reste
+ * figée au jour de son ajout (comportement v0.571).
+ */
+export type PassUpdates = { webServiceURL: string; authenticationToken: string };
+
+export function passJson(
+  card: WalletCard,
+  cfg: Pick<AppleWalletConfig, "passTypeId" | "teamId">,
+  updates?: PassUpdates | null,
+) {
   return {
+    ...(updates ? { webServiceURL: updates.webServiceURL, authenticationToken: updates.authenticationToken } : {}),
     formatVersion: 1,
     passTypeIdentifier: cfg.passTypeId,
     teamIdentifier: cfg.teamId,
@@ -83,10 +94,14 @@ async function brandIcon() {
 }
 
 /** Fichiers de la carte (sans signature), et leur manifeste. */
-export async function passFiles(card: WalletCard, cfg: Pick<AppleWalletConfig, "passTypeId" | "teamId">) {
+export async function passFiles(
+  card: WalletCard,
+  cfg: Pick<AppleWalletConfig, "passTypeId" | "teamId">,
+  updates?: PassUpdates | null,
+) {
   const png = await brandIcon();
   const files: Record<string, Buffer> = {
-    "pass.json": Buffer.from(JSON.stringify(passJson(card, cfg))),
+    "pass.json": Buffer.from(JSON.stringify(passJson(card, cfg, updates))),
     "icon.png": png,
     "icon@2x.png": png,
     "logo.png": png,
@@ -101,8 +116,12 @@ export async function passFiles(card: WalletCard, cfg: Pick<AppleWalletConfig, "
 }
 
 /** Le fichier .pkpass complet. */
-export async function buildPkpass(card: WalletCard, cfg: AppleWalletConfig): Promise<Buffer> {
-  const { files, manifest } = await passFiles(card, cfg);
+export async function buildPkpass(
+  card: WalletCard,
+  cfg: AppleWalletConfig,
+  updates?: PassUpdates | null,
+): Promise<Buffer> {
+  const { files, manifest } = await passFiles(card, cfg, updates);
   const all: Record<string, Uint8Array> = {
     ...Object.fromEntries(Object.entries(files).map(([n, b]) => [n, new Uint8Array(b)])),
     "manifest.json": new Uint8Array(manifest),

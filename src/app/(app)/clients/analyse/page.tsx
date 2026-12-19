@@ -34,7 +34,7 @@ export default async function CustomerAnalysisPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Clientèle"
+        eyebrow="Marketing · Clients"
         title="Analyse de la clientèle"
         description={`Sur les ${a.days} derniers jours (${fmt(a.period.from)} → ${fmt(a.period.to)}), calculée automatiquement sur les réservations rattachées aux fiches clients${f.identified ? " et croisée avec les ventes importées" : ""}. Aucune saisie.`}
       />

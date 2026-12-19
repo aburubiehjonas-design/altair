@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lossUnits } from "@/lib/purchasing/loss-units";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -70,7 +71,7 @@ export default async function LossesPage({
           <ModalButton label="Nouvelle déclaration" title="Nouvelle déclaration" id="nouvelle-declaration">
             <LossForm
               establishments={scope.establishments}
-              items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))}
+              items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, units: lossUnits(i) }))}
               reasons={LOSS_REASONS.map((r) => ({ code: r.code, label: reasonLabel(r.code) }))}
               defaults={{
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,

@@ -25,6 +25,7 @@ import {
   emargementStatus,
   initials,
   kioskStatus,
+  missedShift,
   matchesPlan,
   offPlan,
   realDuration,
@@ -50,10 +51,11 @@ export type KioskCard = {
   name: string;
   initials: string;
   team: string;
-  hasPin: boolean;
   planned: { start: string; end: string; breakMinutes: number }[];
   clocked: { in: string | null; out: string | null; breakMinutes: number | null };
   status: KioskStatus;
+  /** Début d'un shift du jour déjà fini sans aucun pointage (AP-12), sinon null. */
+  missed: string | null;
   next: ClockKind[];
   mealTaken: boolean | null;
 };
@@ -76,10 +78,8 @@ export async function kioskBoard(
         lastName: schema.employees.lastName,
         birthName: schema.employees.birthName,
         team: schema.employees.team,
-        pin: schema.clockPins.employeeId,
       })
       .from(schema.employees)
-      .leftJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
@@ -130,7 +130,6 @@ export async function kioskBoard(
       name: nameOf(p),
       initials: initials(p.firstName, p.lastName || p.birthName),
       team: p.team,
-      hasPin: !!p.pin,
       planned: mine.map((s) => ({ start: s.startTime, end: s.endTime, breakMinutes: s.breakMinutes })),
       clocked: {
         in: firstIn ? parisHHMM(firstIn.at) : null,
@@ -138,6 +137,11 @@ export async function kioskBoard(
         breakMinutes: closed.length ? closed.reduce((t, s) => t + s.breakMinutes, 0) : null,
       },
       status: kioskStatus({
+        shifts: mine.map(toPlanned),
+        last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
+        now,
+      }),
+      missed: missedShift({
         shifts: mine.map(toPlanned),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
@@ -153,7 +157,8 @@ export async function kioskBoard(
     syncedAt: now.toISOString(),
     cards,
     photoMode: await readPhotoMode(ctx.organizationId, establishmentId, dbx),
-    late: cards.filter((c) => c.status === "en_retard").length,
+    // RHP-03 (v0.596) : retards et shifts passés sans pointage, comptés ensemble.
+    late: cards.filter((c) => c.planned.length && (c.status === "en_retard" || c.status === "absent")).length,
   };
 }
 

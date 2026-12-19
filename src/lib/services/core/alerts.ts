@@ -499,7 +499,7 @@ export async function listAlerts(
                 severity: "warning",
                 title: `${r.row.item.name} : surstock (${fr(r.days!)} jours de couverture)`,
                 detail: `${e.name} · seuil ${r.threshold} jours, au rythme des ventes × fiches sur ${rot.days} jours (ventes importées jusqu'au ${rot.period.to.split("-").reverse().join("/")})${value} · estimation de gestion`,
-                href: `/stocks/rotation?e=${e.id}`,
+                href: `/stocks/ecarts?e=${e.id}`, // AC-12 : page ouverte aux restaurants
                 date: null,
               }
             : {
@@ -507,7 +507,7 @@ export async function listAlerts(
                 severity: "warning",
                 title: `${r.row.item.name} : stock dormant`,
                 detail: `${e.name} · aucune consommation théorique sur ${rot.days} jours (seuil ${r.threshold} jours)${value} · estimation de gestion`,
-                href: `/stocks/rotation?e=${e.id}`,
+                href: `/stocks/ecarts?e=${e.id}`, // AC-12 : page ouverte aux restaurants
                 date: null,
               },
         );

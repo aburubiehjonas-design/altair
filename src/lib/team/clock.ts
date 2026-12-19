@@ -26,38 +26,8 @@ export const CLOCK_SOURCE_LABEL: Record<string, string> = {
 export const SERVICE_DAY_CUTOFF_HOUR = 5;
 /** Tolérance avant de signaler un retard ou un départ anticipé. */
 export const LATE_TOLERANCE_MINUTES = 5;
-/** Codes PIN : 4 à 6 chiffres ; verrouillage après plusieurs erreurs. */
-export const PIN_MAX_FAILURES = 5;
-export const PIN_LOCK_MINUTES = 5;
 /** Un pointage hors ligne de plus de 24 h n'est plus accepté. */
 export const OFFLINE_MAX_AGE_HOURS = 24;
-
-const TRIVIAL_PINS = new Set([
-  "0000",
-  "1111",
-  "2222",
-  "3333",
-  "4444",
-  "5555",
-  "6666",
-  "7777",
-  "8888",
-  "9999",
-  "1234",
-  "4321",
-  "12345",
-  "123456",
-  "000000",
-  "111111",
-  "654321",
-]);
-
-/** Message d'erreur si le code ne convient pas, sinon null. */
-export function pinProblem(pin: string): string | null {
-  if (!/^\d{4,6}$/.test(pin)) return "Le code doit compter 4 à 6 chiffres.";
-  if (TRIVIAL_PINS.has(pin)) return "Code trop simple : évitez 1234, 0000 et les suites.";
-  return null;
-}
 
 // Créé une seule fois : un Intl.DateTimeFormat coûte cher à construire et la page Planning l'appelait des centaines de fois.
 const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
@@ -361,3 +331,20 @@ export const punchDayCandidates = (at: Date): string[] => {
   const cal = parisDate(at);
   return [dayBefore(cal), cal];
 };
+
+/**
+ * Instants possibles d'une heure de Paris saisie pour une journée de service (avant 5 h : le lendemain calendaire).
+ * La nuit du passage à l'heure d'hiver, 02:00 à 02:59 existe deux fois (été puis hiver) ; la nuit du passage à l'heure
+ * d'été, 02:00 à 02:59 n'existe pas (aucun instant). Audit RH RHP-23 (v0.598).
+ */
+export function parisCandidates(day: string, hhmm: string): Date[] {
+  const [h] = hhmm.split(":").map(Number) as [number];
+  const base = new Date(`${day}T12:00:00Z`);
+  if (h < SERVICE_DAY_CUTOFF_HOUR) base.setUTCDate(base.getUTCDate() + 1);
+  const date = base.toISOString().slice(0, 10);
+  return ["+02:00", "+01:00"].map((off) => new Date(`${date}T${hhmm}:00${off}`)).filter((d) => parisHHMM(d) === hhmm);
+}
+
+/** La journée de service contient-elle le passage à l'heure d'hiver (heure de 2 h vécue deux fois) ? */
+export const hasRepeatedHour = (day: string) =>
+  ["02:00", "02:30", "02:59"].some((t) => parisCandidates(day, t).length === 2);

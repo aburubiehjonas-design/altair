@@ -7,16 +7,23 @@
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
-import { PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
+import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { PENNYLANE_PROVIDER, runPennylaneSync } from "@/lib/services/finance/pennylane";
 
 const CHANGE_FEEDS = ["supplier_invoices", "customer_invoices", "transactions"] as const;
+/** Audit Finance FI-12 (v0.601) : listes à relire pour chaque journal changé (une opération change aussi le solde). */
+const FEED_KINDS: Record<(typeof CHANGE_FEEDS)[number], PennylaneKind[]> = {
+  supplier_invoices: ["supplier_invoice"],
+  customer_invoices: ["customer_invoice"],
+  transactions: ["transaction", "bank_account"],
+};
 export const CHANGES_EVERY_MS = 5 * 60_000;
 
 /** Lit les changements d'une connexion ; rend le nombre de pièces changées et le nouveau repère. */
 async function readChanges(token: string, since: string, fetcher?: Fetcher) {
   let changed = 0;
   let last = since;
+  const kinds = new Set<PennylaneKind>();
   for (const feed of CHANGE_FEEDS) {
     const body = (await pennylaneGet(token, `/changelogs/${feed}`, { start_date: since, limit: "1000" }, fetcher)) as {
       items?: unknown;
@@ -27,10 +34,12 @@ async function readChanges(token: string, since: string, fetcher?: Fetcher) {
     const fresh = items.filter(
       (i) => typeof i.processed_at === "string" && Date.parse(i.processed_at) > Date.parse(since),
     ) as { processed_at: string }[];
-    changed += fresh.length + (body?.has_more ? 1 : 0);
+    const n = fresh.length + (body?.has_more ? 1 : 0);
+    changed += n;
+    if (n) for (const k of FEED_KINDS[feed]) kinds.add(k);
     for (const i of fresh) if (Date.parse(i.processed_at) > Date.parse(last)) last = i.processed_at;
   }
-  return { changed, last };
+  return { changed, last, kinds: [...kinds] };
 }
 
 /** Passe du planificateur : relit Pennylane pour chaque connexion où quelque chose a changé. */
@@ -59,7 +68,16 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         const r = await readChanges(open(c.secretEnc!), since, fetcher);
         next = r.last;
         if (r.changed) {
-          const res = await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
+          // FI-12 : seules les listes qui ont changé sont relues (pas tout Pennylane à chaque changement).
+          const res = await runPennylaneSync(
+            c,
+            { userId: null, trigger: "auto" },
+            dbx,
+            fetcher,
+            now,
+            undefined,
+            r.kinds,
+          );
           // Audit ChatGPT OPS-11 (v0.563) : le repère n'avance qu'après une lecture réussie (une liste en erreur, ou une
           // lecture déjà en cours, laisse le repère en place : les changements seront relus au prochain passage).
           const parts = Object.values(res);

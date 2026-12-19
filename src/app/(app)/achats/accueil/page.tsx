@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   LayoutDashboard,
+  Send,
   ShoppingCart,
   Store,
   Truck,
@@ -16,6 +17,7 @@ import {
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { orderCounts } from "@/lib/services/purchasing/orders";
+import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
@@ -58,9 +60,11 @@ export default async function PurchasingHome({
   ]);
   // Budgets par poste et commandes à valider (v0.401).
   const canApprove = hasPermission(s.ctx, "purchases.approve");
-  const [toApprove, boards] = await Promise.all([
+  const [toApprove, boards, transmit] = await Promise.all([
     pendingApprovals(s.ctx, scope.establishmentIds),
     Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e))),
+    // Commandes validées qui ne sont pas parties chez le fournisseur (audit Achats AC-01, AC-02, v0.587).
+    ordersToTransmit(s.ctx, scope.establishmentIds),
   ]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   // « À faire maintenant » (audit Achats A-02) : livraisons du jour et en retard. Plus de rappel « Commander <fournisseur> »
@@ -70,6 +74,16 @@ export default async function PurchasingHome({
   const firstSent = counts.sent + counts.confirmed + counts.received + counts.cancelled > 0;
   const multi = scope.establishmentIds.length > 1;
   const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger" }[] = [
+    ...transmit.map((o) => ({
+      key: `t-${o.id}`,
+      href: `/achats/commandes/${o.id}`,
+      icon: Send,
+      title: `Transmettre à ${o.supplierName}`,
+      hint: [o.state.kind === "echec" ? "e-mail non parti" : "aucun e-mail parti", multi ? o.establishmentName : null]
+        .filter(Boolean)
+        .join(" · "),
+      tone: "danger" as const,
+    })),
     ...rec.days
       .flatMap((d) => d.orders)
       .filter((o) => o.state === "aujourdhui" || o.state === "en_retard")
@@ -331,8 +345,9 @@ export default async function PurchasingHome({
           </Link>
         ))}
       </section>
+      {/* Une colonne sur téléphone (AP-17, audit applis v0.571) : « Fournisseurs et prix » était coupé à 390 px. */}
       {more.length > 0 && (
-        <nav aria-label="Plus" className="grid grid-cols-2 gap-2">
+        <nav aria-label="Plus" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {more.map((t) => (
             <Link
               key={t.href}
@@ -340,7 +355,7 @@ export default async function PurchasingHome({
               className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation"
             >
               <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.title}</span>
+              <span className="min-w-0 flex-1 text-sm font-semibold leading-tight">{t.title}</span>
               <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
             </Link>
           ))}

@@ -258,6 +258,7 @@ export default async function MyMoneyPage({
   if (canSales && !scope.error)
     data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
   const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
+  const canAccounting = hasPermission(s.ctx, "accounting.view");
   const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
 
   const q = (over: Record<string, string>) =>
@@ -288,7 +289,11 @@ export default async function MyMoneyPage({
       <PageHeader
         eyebrow="Finance"
         title="Mon argent"
-        description="Estimation de gestion. Pennylane reste la comptabilité officielle."
+        description={
+          pennylaneOn && canAccounting
+            ? "Estimation de gestion, au jour le jour. Les chiffres officiels de votre comptable sont dans « Chiffres du comptable » : l'écart se réduit quand le mois est clôturé."
+            : "Estimation de gestion. Pennylane reste la comptabilité officielle."
+        }
         actions={
           <ScopeFilter
             action="/finance/mon-argent"
@@ -310,15 +315,20 @@ export default async function MyMoneyPage({
       {cur && !cur.cards.find((c) => c.key === "revenue")?.amount.value && pennylaneOn && (
         <div className="mb-4" data-section="revenue-from-accounting">
           <Alert tone="info" title="Aucune vente de caisse sur la période">
-            Importez votre fichier de caisse pour le détail par jour et par heure. En attendant, le chiffre
-            d&apos;affaires saisi par votre comptable dans Pennylane est dans{" "}
-            <Link
-              href={`/finance/comptable?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}
-              className="font-semibold text-accent hover:underline"
-            >
-              Chiffres du comptable
-            </Link>
-            .
+            Importez votre fichier de caisse pour le détail par jour et par heure.
+            {canAccounting && (
+              <>
+                {" "}
+                En attendant, le chiffre d&apos;affaires saisi par votre comptable dans Pennylane est dans{" "}
+                <Link
+                  href={`/finance/comptable?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}
+                  className="font-semibold text-accent hover:underline"
+                >
+                  Chiffres du comptable
+                </Link>
+                .
+              </>
+            )}
           </Alert>
         </div>
       )}

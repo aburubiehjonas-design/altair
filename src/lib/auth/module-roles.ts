@@ -85,7 +85,15 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
     hint: "Pennylane, trésorerie, bénéfice",
     tone: "info",
     read: ["finance.view", "bank.view", "sales.view", "purchases.view"],
-    edit: ["finance.view", "bank.view", "bank.manage", "sales.view", "budget.manage", "purchases.view"],
+    edit: [
+      "finance.view",
+      "accounting.view",
+      "bank.view",
+      "bank.manage",
+      "sales.view",
+      "budget.manage",
+      "purchases.view",
+    ],
   },
 ];
 

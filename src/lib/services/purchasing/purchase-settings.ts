@@ -41,7 +41,7 @@ async function loadRows(ctx: AccessContext, establishmentIds: string[], dbx: DB)
  * Réglages effectifs par établissement (et « org » = niveau organisation), sans contrôle de droits : réservé aux services
  * qui ont déjà vérifié la permission et le périmètre.
  */
-export async function purchaseControlFor(
+export async function purchaseControlForUnchecked(
   ctx: AccessContext,
   establishmentIds: string[],
   dbx: DB = defaultDb,

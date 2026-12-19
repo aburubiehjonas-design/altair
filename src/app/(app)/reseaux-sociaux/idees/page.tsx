@@ -33,7 +33,7 @@ export default async function SocialIdeasPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <PageHeader title="Idées et horaires" description="Aucun établissement accessible." />;
-  const { best, ideas, autoBestTimes, repeatDays } = await socialInsights(s.ctx, est.id);
+  const { best, ideas, repeatDays } = await socialInsights(s.ctx, est.id);
   return (
     <>
       <PageHeader
@@ -92,15 +92,7 @@ export default async function SocialIdeasPage({
           )}
         </Card>
         <Card data-section="best-times">
-          <CardTitle
-            hint={
-              autoBestTimes
-                ? "Appliqués aux événements et aux avis préparés automatiquement."
-                : "Activez « meilleur horaire calculé » dans Automatique et connexion pour les appliquer tout seuls."
-            }
-          >
-            Meilleurs horaires
-          </CardTitle>
+          <CardTitle hint="À choisir dans « Programmer » pour vos publications.">Meilleurs horaires</CardTitle>
           <table className={tableClass}>
             <thead>
               <tr>

@@ -9,6 +9,7 @@ import { INVOICE_STATE_LABELS } from "@/lib/services/finance/invoice-board";
 import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
+import { ConfirmForm } from "@/components/finance/confirm-form";
 import {
   categoryAction,
   editAction,
@@ -56,6 +57,11 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
   erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  non_confirme: { ok: false, text: "Geste non confirmé : rien n'a été changé dans Pennylane." },
+  ventilee: {
+    ok: false,
+    text: "Facture ventilée par le comptable sur plusieurs catégories : confirmez pour la ranger sur une seule.",
+  },
 };
 const btn =
   "h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-fg hover:border-border-strong hover:bg-surface-2";
@@ -153,18 +159,26 @@ export default async function InvoicePage({
             {write && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {r.paymentStatus !== "paid" && (
-                  <form action={payStatusAction}>
+                  <ConfirmForm
+                    action={payStatusAction}
+                    message="La facture sera marquée payée dans Pennylane et sortira de « À payer »."
+                    confirmLabel="Marquer payée"
+                  >
                     {hidden}
                     <input type="hidden" name="status" value="paid" />
                     <button className={btn}>Payée</button>
-                  </form>
+                  </ConfirmForm>
                 )}
                 {(r.paymentStatus === "paid" || d.rawPaymentStatus === "to_be_processed") && (
-                  <form action={payStatusAction}>
+                  <ConfirmForm
+                    action={payStatusAction}
+                    message="La facture repassera « à payer » dans Pennylane."
+                    confirmLabel="Remettre à payer"
+                  >
                     {hidden}
                     <input type="hidden" name="status" value="to_be_paid" />
                     <button className={btn}>À payer</button>
-                  </form>
+                  </ConfirmForm>
                 )}
               </div>
             )}
@@ -185,14 +199,19 @@ export default async function InvoicePage({
                   <p className="mt-2 text-sm font-medium text-success">Reliée dans Pennylane</p>
                 ) : (
                   write && (
-                    <form action={linkOrderAction} className="mt-3">
+                    <ConfirmForm
+                      action={linkOrderAction}
+                      className="mt-3"
+                      message="Le bon de commande sera envoyé dans Pennylane et relié à cette facture."
+                      confirmLabel="Relier"
+                    >
                       {hidden}
                       <input type="hidden" name="order" value={d.row.order.id} />
                       <button className={primary}>Relier dans Pennylane</button>
                       <p className="mt-1.5 text-xs text-muted">
                         Le bon de commande part dans Pennylane, relié à la facture.
                       </p>
-                    </form>
+                    </ConfirmForm>
                   )
                 )}
               </>
@@ -214,11 +233,16 @@ export default async function InvoicePage({
                   <p className="text-xs text-success">Rapproché · {day(t.date)}</p>
                 </div>
                 {write && (
-                  <form action={unmatchAction}>
+                  <ConfirmForm
+                    action={unmatchAction}
+                    message="Ce paiement ne sera plus rapproché de la facture dans Pennylane."
+                    confirmLabel="Défaire"
+                    danger
+                  >
                     {hidden}
                     <input type="hidden" name="transaction" value={t.externalId} />
                     <button className={btn}>Défaire</button>
-                  </form>
+                  </ConfirmForm>
                 )}
               </div>
             ))}
@@ -236,11 +260,15 @@ export default async function InvoicePage({
                       </p>
                     </div>
                     {write && (
-                      <form action={matchAction}>
+                      <ConfirmForm
+                        action={matchAction}
+                        message={`Ce paiement de ${formatEUR(Money.of(t.amount))} sera rapproché de la facture dans Pennylane.`}
+                        confirmLabel="Rapprocher"
+                      >
                         {hidden}
                         <input type="hidden" name="transaction" value={t.id} />
                         <button className={btn}>Rapprocher</button>
-                      </form>
+                      </ConfirmForm>
                     )}
                   </div>
                 ))
@@ -258,7 +286,7 @@ export default async function InvoicePage({
               </Line>
             )}
             {write && cats && cats.length > 0 && (
-              <form action={categoryAction} className="mt-3 flex gap-2">
+              <CategoryForm split={d.categories.length > 1}>
                 {hidden}
                 <select
                   name="category"
@@ -277,13 +305,18 @@ export default async function InvoicePage({
                   ))}
                 </select>
                 <button className={btn}>Ranger</button>
-              </form>
+              </CategoryForm>
             )}
             {write && d.accountingStatus !== "complete" && d.accountingStatus !== "archived" && (
-              <form action={validateAction} className="mt-2">
+              <ConfirmForm
+                action={validateAction}
+                className="mt-2"
+                message="La comptabilité de la facture sera validée dans Pennylane : le comptable la verra comme vérifiée."
+                confirmLabel="Valider"
+              >
                 {hidden}
                 <button className={primary}>Valider la comptabilité</button>
-              </form>
+              </ConfirmForm>
             )}
           </Card>
 
@@ -319,5 +352,24 @@ export default async function InvoicePage({
         </div>
       </div>
     </>
+  );
+}
+
+/** FI-07 : une facture ventilée par le comptable ne repasse sur une seule catégorie qu'après confirmation. */
+function CategoryForm({ split, children }: { split: boolean; children: React.ReactNode }) {
+  return split ? (
+    <ConfirmForm
+      action={categoryAction}
+      className="mt-3 flex gap-2"
+      message="Le comptable a ventilé cette facture sur plusieurs catégories. Elle sera rangée sur une seule."
+      confirmLabel="Ranger sur une seule"
+      danger
+    >
+      {children}
+    </ConfirmForm>
+  ) : (
+    <form action={categoryAction} className="mt-3 flex gap-2">
+      {children}
+    </form>
   );
 }

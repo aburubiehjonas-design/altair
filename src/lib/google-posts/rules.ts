@@ -269,7 +269,7 @@ const LOWER_WORDS = new Set([
   "une",
 ]);
 /**
- * Nom affiché : une raison sociale en capitales (« LE SOLEIL D'OR ») devient « Le Soleil d'Or » ; un nom déjà écrit avec des
+ * Nom affiché : une raison sociale en capitales (« LE LION D'ARGENT ») devient « Le Lion d'Argent » ; un nom déjà écrit avec des
  * minuscules est gardé tel quel.
  */
 export function displayName(name: string): string {
@@ -430,7 +430,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
   const name = displayName(e.name);
   const place = placeName(e.city, e.postalCode);
   const k = kindOf(e.style);
-  /** « Le Soleil d'Or, votre brasserie à Paris 11e » */
+  /** « Le Lion d'Argent, votre brasserie à Paris 11e » */
   const where = place ? `${name}, votre ${k.word} à ${place}` : `${name}, votre ${k.word}`;
   const kw = cleanKeywords(e.keywords, name);
   const tags = hashtags(e, kw);

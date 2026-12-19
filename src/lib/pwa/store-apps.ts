@@ -27,6 +27,8 @@ export interface StoreAppDef {
   soft: string;
   /** Raison de l'accès à l'appareil photo, montrée par l'iPhone (obligatoire pour Apple). */
   camera: string;
+  /** Raison de l'accès à la position (applis qui pointent au téléphone), montrée par l'iPhone. */
+  location?: string;
   summary: string;
 }
 
@@ -34,6 +36,34 @@ export const STORE_HOST: string = data.host;
 export const STORE_APPS: readonly StoreAppDef[] = data.apps;
 /** Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. */
 export const STORE_COMMON_PATHS: readonly string[] = data.common;
+
+/**
+ * Version la plus ancienne encore acceptée sans message (AP-07, v0.592). `null` : aucun message. À régler sur la version
+ * publiée une fois que les deux stores la proposent : les applis plus anciennes (ou sans version dans l'empreinte, avant
+ * la v0.592) affichent alors « Mettez à jour l'application ».
+ */
+export const MIN_APP_VERSION: string | null = data.minAppVersion;
+
+/** Version de l'application native d'après l'empreinte « AltairAppVersion/x.y.z », sinon null. */
+export function storeAppVersion(ua: string | null | undefined): string | null {
+  return /\bAltairAppVersion\/(\d+\.\d+\.\d+)\b/.exec(ua ?? "")?.[1] ?? null;
+}
+
+const parts = (v: string) => v.split(".").map((n) => Number(n));
+/** a < b, versions « x.y.z ». */
+export function olderVersion(a: string, b: string): boolean {
+  const x = parts(a),
+    y = parts(b);
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
+}
+
+/** L'application qui fait la requête doit-elle être mise à jour ? (jamais hors application, ni sans version minimale réglée) */
+export function storeAppOutdated(ua: string | null | undefined, min: string | null = MIN_APP_VERSION): boolean {
+  if (!min || !storeAppFromUserAgent(ua)) return false;
+  const v = storeAppVersion(ua);
+  return !v || olderVersion(v, min);
+}
 
 /** Application des stores qui fait la requête (d'après le user-agent), sinon null. */
 export function storeAppFromUserAgent(ua: string | null | undefined): StoreAppDef | null {

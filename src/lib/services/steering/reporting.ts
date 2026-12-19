@@ -233,6 +233,8 @@ export async function loadOperatingInputs(
     feeRules: feeRules as FeeRule[],
     assets,
     books,
+    /** Jour de Paris de la lecture : un mois du comptable pas encore fini est « provisoire » (FI-06). */
+    today: parisToday() as string | undefined,
   };
 }
 
@@ -267,36 +269,64 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
   return out;
 }
 
+/** Mois (AAAA-MM) : premier et dernier jour. */
+function monthBounds(month: string): Period {
+  return { from: `${month}-01`, to: addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1) };
+}
+
 /**
- * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable (mois touchés, au prorata des jours)
- * tient lieu de ventes : une entrée par mois, marquée « fromBooks », pour chaque établissement donné (ceux sans caisse).
+ * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable tient lieu de ventes, pour chaque
+ * établissement donné (ceux sans caisse). Audit Finance FI-06 (v0.599) : le comptable donne un montant par mois, jamais
+ * par jour. Un mois n'est donc compté que s'il est entièrement dans la période (aucun CA inventé jour par jour ou heure
+ * par heure) ; un mois pas encore fini (mois en cours) est « provisoire ». Les mois coupés par la période sont rendus
+ * pour l'avertissement.
  */
-function booksSales(
+export function booksSales(
   books: readonly { establishmentId: string; month: string; amountHt: string }[],
   ests: Set<string>,
   period: Period,
-) {
-  const out: SaleInput[] = [];
+  today: string,
+): { sales: SaleInput[]; cutMonths: string[] } {
+  const sales: SaleInput[] = [];
+  const cut = new Set<string>();
   for (const b of books) {
     if (!ests.has(b.establishmentId)) continue;
-    const from = `${b.month}-01`;
-    const to = addDays(`${addDays(`${b.month}-28`, 4).slice(0, 7)}-01`, -1);
-    const f = prorataFactor({ from, to }, period);
-    if (f.isZero()) continue;
-    const ht = Money.of(b.amountHt).mul(f).round().toFixed();
-    out.push({
+    const m = monthBounds(b.month);
+    if (m.to < period.from || m.from > period.to) continue;
+    if (m.from < period.from || m.to > period.to) {
+      cut.add(b.month);
+      continue;
+    }
+    sales.push({
       id: `compta:${b.establishmentId}:${b.month}`,
-      businessDate: from > period.from ? from : period.from,
-      amountHt: ht,
-      amountTtc: ht,
+      businessDate: m.from,
+      amountHt: Money.of(b.amountHt).round().toFixed(),
+      amountTtc: Money.of(b.amountHt).round().toFixed(),
       covers: null,
-      status: "real_unvalidated",
+      status: m.to >= today ? "provisional" : "real_unvalidated",
       batchId: BOOKS_BATCH,
       fromBooks: true,
     });
   }
-  return out;
+  return { sales, cutMonths: [...cut].sort() };
 }
+
+const MONTH_NAMES = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
 
@@ -547,7 +577,21 @@ export function operatingResultFromInputs(
   const withSales = new Set(
     sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to).map((x) => x.establishmentId),
   );
-  const fromBooks = booksSales(inp.books ?? [], new Set([...ests].filter((e) => !withSales.has(e))), period);
+  const books = booksSales(
+    inp.books ?? [],
+    new Set([...ests].filter((e) => !withSales.has(e))),
+    period,
+    inp.today ?? parisToday(),
+  );
+  const fromBooks = books.sales;
+  if (books.cutMonths.length)
+    extraWarnings.push(
+      `Chiffre d'affaires du comptable connu par mois entier seulement : ${books.cutMonths.map(monthName).join(", ")} non compté sur cette période (aucun CA inventé jour par jour).`,
+    );
+  if (fromBooks.some((x) => x.status === "provisional"))
+    extraWarnings.push(
+      "Mois en cours : le comptable ne l'a peut-être pas fini de saisir. Chiffre d'affaires provisoire.",
+    );
   return computeOperatingResult({
     period,
     sales: [

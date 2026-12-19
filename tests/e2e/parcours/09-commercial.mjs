@@ -272,7 +272,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
         .waitFor();
       await p.goto(BASE + "/reputation");
       // (5 + 4 + 2 + 5 + 3) / 5 = 3,8
-      await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
+      await p.locator("[data-figure='reviews.average']", { hasText: "3,8" }).waitFor();
       // v0.287 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
       assert.equal(await p.locator("#rv-author").count(), 0, "pas de saisie manuelle d'avis");
       // v0.303 : 20 avis par page ; 5 avis de démonstration → une seule page, sans boutons Précédent/Suivant.

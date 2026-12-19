@@ -4,7 +4,8 @@
  * et l'envoi vérifient le franco dans SA unité. Calcul en décimal, jamais en flottant.
  *
  * Comptage d'une ligne (quantité en unités de stock du produit) :
- * - bouteilles : produit vendu à la bouteille, ou à la pièce / au fût avec une contenance liquide (canette, bouteille de 75 cl…) ;
+ * - bouteilles : produit vendu à la bouteille, ou à la pièce avec une contenance liquide, 1,5 L au plus (canette, bouteille de
+ *   75 cl, magnum) ; un fût ou un BIB n'est pas une bouteille (AC-17) ;
  * - litres : produit en L ou en cl, sinon contenance liquide de l'unité (75 cl la bouteille → 0,75 L par bouteille).
  * Un produit qui ne se compte pas dans l'unité du franco (ex. un carton sans contenance) n'y entre pas : il est signalé à part.
  */
@@ -43,14 +44,21 @@ export function francoOf(s: FrancoSupplierFields): Franco | null {
 }
 
 const LITRES_PER: Record<string, string> = { L: "1", cl: "0.01", ml: "0.001" };
+/** Plus grande contenance comptée comme une bouteille au franco « en bouteilles » (AC-17). */
+export const BOTTLE_MAX_LITRES = "1.5";
 
 /** Quantité d'une ligne dans l'unité du franco (bouteilles ou litres) ; null si le produit ne s'y compte pas. */
 export function lineFrancoQuantity(unit: Exclude<FrancoUnit, "eur">, item: FrancoItem, stockQty: string | D): D | null {
   const q = new D(stockQty);
   const liquid = !!item.netQuantity && !!item.netUnit && item.netUnit in LITRES_PER && new D(item.netQuantity).gt(0);
   if (unit === "bouteille") {
+    // AC-17 (audit Achats du 18/12/2026, règle validée) : une « bouteille » du franco fait 1,5 L au plus. Un fût, un BIB ou
+    // un jerrican n'est pas une bouteille ; une bouteille, canette ou pièce de liquide jusqu'à 1,5 L compte pour une. Un
+    // colis commandé est déjà converti en bouteilles (quantité en unité de stock : 2 colis de 12 = 24 bouteilles).
+    const litres = liquid ? new D(item.netQuantity!).times(LITRES_PER[item.netUnit!]!) : null;
+    if (litres && litres.gt(BOTTLE_MAX_LITRES)) return null;
     if (item.unit === "bouteille") return q;
-    if ((item.unit === "pièce" || item.unit === "fût") && liquid) return q;
+    if (item.unit === "pièce" && liquid) return q;
     return null;
   }
   if (item.unit === "L" || item.unit === "cl") return q.times(LITRES_PER[item.unit]!);

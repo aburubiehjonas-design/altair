@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { db, pool } from "@/lib/db/pool";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
@@ -62,7 +63,15 @@ beforeAll(async () => {
   e2 = (await createEstablishment(A.ctx, { companyId: co, name: "Bistrot 2" })).id;
   e3 = (await createEstablishment(A.ctx, { companyId: co, name: "Sans Pennylane" })).id;
   await savePennylaneToken(A.ctx, e1, TOKEN, db, fake);
-  await savePennylaneToken(A.ctx, e2, TOKEN, db, fake);
+  // Audit Finance FI-09 (v0.599) : relier la même société à un second établissement est refusé ; une liaison en double
+  // déjà en base (avant ce contrôle) reste lue une seule fois.
+  const [c1] = await db
+    .select()
+    .from(schema.integrationConnections)
+    .where(eq(schema.integrationConnections.establishmentId, e1));
+  const { id: _ignored, ...copy } = c1!;
+  void _ignored;
+  await db.insert(schema.integrationConnections).values({ ...copy, establishmentId: e2 });
   const csv = [
     "type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
     "vente;2026-11-10;12:00;T1;Cuisine;10450,00;10;9500,00",

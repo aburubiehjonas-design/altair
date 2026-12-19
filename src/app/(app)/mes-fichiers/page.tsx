@@ -112,7 +112,12 @@ export default async function MesFichiersPage({
                 aria-label={`Ouvrir ${f.title}`}
               >
                 {f.mime.startsWith("image/") ? (
-                  <Img src={`/mes-fichiers/${f.id}`} alt="" loading="lazy" className="h-full w-full object-contain" />
+                  <Img
+                    src={`/mes-fichiers/${f.id}?vignette=1`}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
                 ) : (
                   <span className="flex flex-col items-center gap-1 text-muted">
                     <FileText className="h-10 w-10" aria-hidden />

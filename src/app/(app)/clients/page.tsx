@@ -44,7 +44,7 @@ export default async function CustomersPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Clientèle"
+        eyebrow="Marketing · Clients"
         title="Fiches clients"
         description={`${pluriel(list.total, "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={

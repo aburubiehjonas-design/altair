@@ -5,7 +5,7 @@
  * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
  * Pennylane reste la comptabilité officielle.
  */
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -34,7 +34,7 @@ import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylan
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { BOOKS_FIRST_MONTHS, BOOKS_RECENT_MONTHS, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
+import { BOOKS_RECENT_MONTHS, booksMonthsToRead, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
 
 export { PennylaneError };
 export const PENNYLANE_PROVIDER = "pennylane";
@@ -72,6 +72,8 @@ export interface PennylaneConfig {
    */
   booksRevenue?: Record<string, string | null>;
   booksRevenueError?: string | null;
+  /** Jour de la dernière relecture large du CA du comptable (15 mois ou plus, FI-17). */
+  booksWideAt?: string | null;
 }
 
 /** Factures fournisseurs dont les catégories sont lues (jours) : 13 mois, pour la comparaison avec l'an dernier. */
@@ -514,6 +516,30 @@ export async function testPennylane(
   const cfg = c.publicConfig as PennylaneConfig;
   try {
     const me = parseMe(await pennylaneGet(open(c.secretEnc), "/me", {}, fetcher));
+    // Audit Finance FI-09 (v0.599) : une société Pennylane ne se relie qu'à un établissement, sinon ses factures, ses
+    // opérations et ce qui reste à payer seraient comptés deux fois dans la vue « Tous les établissements ».
+    if (me.companyId) {
+      const IC = schema.integrationConnections;
+      const [twin] = await dbx
+        .select({ name: schema.establishments.name })
+        .from(IC)
+        .innerJoin(schema.establishments, eq(schema.establishments.id, IC.establishmentId))
+        .where(
+          and(
+            eq(IC.organizationId, ctx.organizationId),
+            eq(IC.provider, PENNYLANE_PROVIDER),
+            ne(IC.id, c.id),
+            isNotNull(IC.secretEnc),
+            ne(IC.status, "disabled"),
+            sql`${IC.publicConfig}->>'companyId' = ${me.companyId}`,
+          ),
+        )
+        .limit(1);
+      if (twin)
+        throw new PennylaneError(
+          `Cette société Pennylane est déjà reliée à « ${twin.name} ». Une société Pennylane se relie à un seul établissement : sinon ses factures seraient comptées deux fois.`,
+        );
+    }
     await dbx
       .update(schema.integrationConnections)
       .set({
@@ -579,6 +605,8 @@ export async function runPennylaneSync(
   fetcher?: Fetcher,
   now: Date = new Date(),
   fileFetcher?: FileFetcher,
+  /** Audit Finance FI-12 (v0.601) : ne relire que ces listes (journaux de changements) ; absent = tout relire. */
+  only?: readonly PennylaneKind[],
 ) {
   if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
@@ -592,7 +620,7 @@ export async function runPennylaneSync(
   }
   RUNNING_SYNCS.add(c.id);
   try {
-    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher);
+    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher, only);
   } finally {
     RUNNING_SYNCS.delete(c.id);
   }
@@ -608,6 +636,7 @@ async function runPennylaneSyncLocked(
   fetcher: Fetcher | undefined,
   now: Date,
   fileFetcher: FileFetcher | undefined,
+  only?: readonly PennylaneKind[],
 ) {
   if (!c.secretEnc || !c.establishmentId)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
@@ -620,6 +649,7 @@ async function runPennylaneSyncLocked(
   // F-18 : après une lecture complète réussie, seules les pièces des 400 derniers jours sont relues.
   const since = cfg0.fullSyncAt ? addDays(parisDay(now), -CATEGORY_SYNC_DAYS) : null;
   for (const k of PENNYLANE_KINDS) {
+    if (only && !only.includes(k.kind)) continue;
     try {
       const { items, truncated } = await pennylaneList(
         token,
@@ -701,19 +731,22 @@ async function runPennylaneSyncLocked(
   // Chiffre d'affaires du comptable mois par mois (36 mois la première fois, puis les 3 derniers). Jamais bloquant.
   let booksRevenue = cfg0.booksRevenue ?? {};
   let booksRevenueError: string | null = cfg0.booksRevenueError ?? null;
+  let booksWideAt: string | null = cfg0.booksWideAt ?? null;
   if (!fatal) {
-    const months = lastMonths(
-      parisDay(now),
-      Object.keys(booksRevenue).length ? BOOKS_RECENT_MONTHS : BOOKS_FIRST_MONTHS,
-    );
+    const n = booksMonthsToRead(Object.keys(booksRevenue).length > 0, booksWideAt, parisDay(now));
+    const months = lastMonths(parisDay(now), n);
     const books = await readBooksRevenue(token, months, fetcher).catch((e) => {
       console.error("[pennylane] chiffre d'affaires du comptable", e);
       return { months: {}, error: "Erreur technique." };
     });
     booksRevenue = { ...booksRevenue, ...books.months };
     booksRevenueError = books.error;
+    if (n > BOOKS_RECENT_MONTHS && !books.error) booksWideAt = parisDay(now);
   }
-  const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
+  // Lecture partielle (FI-12) : les listes non relues gardent leur dernier résultat.
+  const kept: Partial<Record<PennylaneKind, KindSync>> =
+    only && !fatal ? { ...(cfg0.lastSync ?? {}), ...result } : result;
+  const parts = PENNYLANE_KINDS.map((k) => kept[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);
   const okAny = outcome !== "error";
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
@@ -729,16 +762,18 @@ async function runPennylaneSyncLocked(
       .set({
         publicConfig: {
           ...((fresh?.cfg ?? c.publicConfig) as PennylaneConfig),
-          lastSync: result,
+          lastSync: kept,
           ...(lineSync ? { lastLineSync: lineSync } : {}),
           ...(categorySync ? { lastCategorySync: categorySync } : {}),
           ...(fileSync ? { lastFileSync: fileSync } : {}),
           supplierNames,
           booksRevenue,
           booksRevenueError,
+          booksWideAt,
           ...(outcome !== "error" &&
           // FIN-04 : une liste tronquée (plus de 5 000 pièces, les plus anciennes) ne bloque plus la lecture partielle :
           // sans cela, chaque lecture relisait les 50 pages pour toujours.
+          !only &&
           PENNYLANE_KINDS.every((k) => result[k.kind] && !result[k.kind]!.error)
             ? { fullSyncAt: cfg0.fullSyncAt ?? parisDay(finished) }
             : {}),

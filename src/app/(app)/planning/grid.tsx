@@ -1799,7 +1799,7 @@ export function EmployeeSearch() {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Rechercher un collaborateur"
+        placeholder="Chercher un salarié"
         aria-label="Rechercher un collaborateur"
         className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
       />

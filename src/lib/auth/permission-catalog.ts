@@ -28,6 +28,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
         label: "Voir les finances et le résultat estimé",
         modules: ["mon-argent", "charges-fixes", "finance"],
       },
+      {
+        code: "accounting.view",
+        label: "Voir la comptabilité Pennylane (écritures, journaux, chiffres du comptable)",
+        sensitive: true,
+        modules: ["finance"],
+      },
       { code: "sales.view", label: "Voir les ventes", modules: ["ventes"] },
       { code: "sales.import", label: "Importer les ventes", modules: ["ventes"] },
       { code: "expenses.view", label: "Voir les dépenses", modules: ["charges"] },

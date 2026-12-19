@@ -69,6 +69,15 @@ describe("Pennylane dans ALTAIR, lot 6 : temps réel", () => {
       synced: 1,
     });
     expect(paths).toContain("/supplier_invoices");
+    // Audit Finance FI-12 : seule la liste qui a changé est relue, les autres gardent leur dernier résultat.
+    expect(paths).not.toContain("/customer_invoices");
+    expect(paths).not.toContain("/transactions");
+    expect(Object.keys((await cfg()).lastSync as object).sort()).toEqual([
+      "bank_account",
+      "customer_invoice",
+      "supplier_invoice",
+      "transaction",
+    ]);
     expect((await cfg()).changesSince).toBe("2026-12-17T10:03:12.000Z");
     // Audit ChatGPT OPS-11 : le résultat de la lecture reste enregistré (seul le repère est écrit après elle).
     expect((await cfg()).lastSync).toBeTruthy();

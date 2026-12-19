@@ -4,22 +4,19 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import {
-  ClockError,
   addManualEvent,
   applyToPlanning,
   approveEvent,
   cancelEvent,
   dayBoard,
-  kioskRoster,
-  pinList,
   punch,
   punchOffline,
-  setPin,
   weekBoard,
 } from "@/lib/services/team/clock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testPng } from "../fixtures/png";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -28,6 +25,8 @@ let est: string, eva: string, max: string, shiftEva: string;
 const DAY = "2026-11-23";
 const t = (hhmm: string, day = DAY) => new Date(`${day}T${hhmm}:00+01:00`);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+/** Pointage à la borne : la signature est obligatoire depuis le retrait du code PIN (RHP-11, v0.598). */
+const SIGNED = { signature: testPng() };
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -76,92 +75,58 @@ afterAll(async () => {
 });
 
 describe("Pointeuse", () => {
-  it("code PIN : refuse les codes simples, n'est jamais stocké en clair", async () => {
-    await expect(setPin(A.ctx, eva, "1234")).rejects.toThrow(/simple/);
-    await setPin(A.ctx, eva, "4827");
-    await setPin(A.ctx, max, "5931");
-    const [row] = await db.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, eva));
-    expect(row!.pinHash).not.toContain("4827");
-    expect((await pinList(A.ctx, est)).filter((p) => p.hasPin)).toHaveLength(2);
-    await expect(setPin(as("chef"), eva, "4827")).rejects.toThrow(PermissionDeniedError);
-    await expect(setPin(B.ctx, eva, "4827")).rejects.toThrow(ClockError);
+  it("borne : plus de code PIN, la signature est toujours exigée (RHP-11)", async () => {
+    const withOldPin = { establishmentId: est, employeeId: eva, kind: "in", pin: "4827" } as unknown as Parameters<
+      typeof punch
+    >[1];
+    await expect(punch(as("cuisine"), withOldPin, t("10:40"))).rejects.toThrow(/Signature obligatoire/);
+    expect(await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, eva))).toHaveLength(0);
   });
 
-  it("borne : bon code, enchaînement imposé, double appui refusé", async () => {
+  it("borne : signature, enchaînement imposé, double appui refusé", async () => {
     const kitchen = as("cuisine");
-    const r = await punch(kitchen, { establishmentId: est, employeeId: eva, kind: "in", pin: "4827" }, t("11:02"));
+    const r = await punch(
+      kitchen,
+      { establishmentId: est, employeeId: eva, kind: "in" },
+      t("11:02"),
+      undefined,
+      null,
+      SIGNED,
+    );
     expect(r).toMatchObject({ firstName: "Eva", kind: "in", time: "11:02" });
     await expect(
-      punch(kitchen, { establishmentId: est, employeeId: eva, kind: "in", pin: "4827" }, t("11:03")),
+      punch(kitchen, { establishmentId: est, employeeId: eva, kind: "in" }, t("11:03"), undefined, null, SIGNED),
     ).rejects.toThrow(/ne suit pas/);
     await expect(
       punch(
         kitchen,
-        { establishmentId: est, employeeId: eva, kind: "break_start", pin: "4827" },
+        { establishmentId: est, employeeId: eva, kind: "break_start" },
         new Date(t("11:02").getTime() + 20_000),
+        undefined,
+        null,
+        SIGNED,
       ),
     ).rejects.toThrow(/moins d'une minute/);
-    await punch(kitchen, { establishmentId: est, employeeId: eva, kind: "break_start", pin: "4827" }, t("12:30"));
-    await punch(kitchen, { establishmentId: est, employeeId: eva, kind: "break_end", pin: "4827" }, t("13:00"));
-    await punch(kitchen, { establishmentId: est, employeeId: eva, kind: "out", pin: "4827" }, t("15:05"));
-    const roster = await kioskRoster(kitchen, est, t("15:10"));
-    expect(roster.people.find((p) => p.id === eva)).toMatchObject({ state: "parti", next: ["in"], label: "Eva E." });
-    await expect(
-      punch(as("staff"), { establishmentId: est, employeeId: eva, kind: "in", pin: "4827" }, t("16:00")),
-    ).rejects.toThrow(PermissionDeniedError);
-  });
-
-  it("mauvais code : bloqué après 5 erreurs", async () => {
-    for (let i = 0; i < 4; i++)
-      await expect(
-        punch(A.ctx, { establishmentId: est, employeeId: max, kind: "in", pin: "0001" }, t("09:55")),
-      ).rejects.toThrow("Code incorrect.");
-    await expect(
-      punch(A.ctx, { establishmentId: est, employeeId: max, kind: "in", pin: "0001" }, t("09:55")),
-    ).rejects.toThrow(/bloqué 5 minutes/);
-    await expect(
-      punch(A.ctx, { establishmentId: est, employeeId: max, kind: "in", pin: "5931" }, t("09:57")),
-    ).rejects.toThrow(/réessayez/);
-    expect((await pinList(A.ctx, est, t("09:57"))).find((p) => p.id === max)!.locked).toBe(true);
-  });
-
-  it("mauvais code : des essais simultanés ne contournent pas le blocage", async () => {
-    // Établissement à part : n'influence pas les tableaux des autres tests.
-    const co2 = await createCompany(A.ctx, { legalName: "Pointage Bis SAS" });
-    const est2 = (await createEstablishment(A.ctx, { companyId: co2.id, name: "Pointage Lyon" })).id;
-    const noa = (
-      await createEmployee(A.ctx, {
-        establishmentId: est2,
-        team: "Salle",
-        firstName: "Noa",
-        birthName: "Fictif",
-        contract: {
-          kind: "cdi",
-          startDate: "2026-01-01",
-          position: "Serveur",
-          weeklyHours: "35",
-          hourlyRateGross: "12",
-        },
-      })
-    ).id;
-    await setPin(A.ctx, noa, "7351");
-    const tries = Array.from({ length: 12 }, (_, i) => String(1000 + i * 7));
-    const results = await Promise.allSettled(
-      tries.map((pin) => punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin }, t("09:00"))),
+    await punch(
+      kitchen,
+      { establishmentId: est, employeeId: eva, kind: "break_start" },
+      t("12:30"),
+      undefined,
+      null,
+      SIGNED,
     );
-    const messages = results.map((r) => (r.status === "rejected" ? String((r.reason as Error).message) : "accepté"));
-    // Au plus 5 codes réellement vérifiés (4 « Code incorrect. » + celui qui bloque) ; tous les autres refusés sans vérification.
-    expect(messages.filter((m) => m === "Code incorrect.")).toHaveLength(4);
-    expect(messages.filter((m) => /bloqué 5 minutes/.test(m))).toHaveLength(1);
-    expect(messages.filter((m) => /réessayez/.test(m))).toHaveLength(7);
-    expect((await pinList(A.ctx, est2, t("09:01"))).find((p) => p.id === noa)!.locked).toBe(true);
+    await punch(
+      kitchen,
+      { establishmentId: est, employeeId: eva, kind: "break_end" },
+      t("13:00"),
+      undefined,
+      null,
+      SIGNED,
+    );
+    await punch(kitchen, { establishmentId: est, employeeId: eva, kind: "out" }, t("15:05"), undefined, null, SIGNED);
     await expect(
-      punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin: "7351" }, t("09:02")),
-    ).rejects.toThrow(/réessayez/);
-    // Après le délai : le bon code passe et remet le compteur à zéro.
-    await punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin: "7351" }, t("09:06"));
-    const [row] = await db.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, noa));
-    expect(row).toMatchObject({ failedAttempts: 0, lockedUntil: null });
+      punch(as("staff"), { establishmentId: est, employeeId: eva, kind: "in" }, t("16:00"), undefined, null, SIGNED),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 
   it("hors ligne : enregistré « à valider », sans doublon, refusé si trop vieux", async () => {
@@ -246,7 +211,9 @@ describe("Pointeuse", () => {
     expect(w.days[0]).toBe(DAY);
     expect(w.rows.find((r) => r.employee.id === eva)!.worked).toBe(213);
     await expect(dayBoard(B.ctx, est, DAY)).rejects.toThrow(PermissionDeniedError);
-    await expect(kioskRoster(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      punch(B.ctx, { establishmentId: est, employeeId: eva, kind: "in" }, t("16:00"), undefined, null, SIGNED),
+    ).rejects.toThrow();
   });
 });
 
@@ -267,10 +234,11 @@ describe("Pointeuse : appuis simultanés (TEC-006)", () => {
         },
       })
     ).id;
-    await setPin(A.ctx, zoe, "6284");
     const at = t("10:00", "2026-11-24");
     const results = await Promise.allSettled(
-      [0, 1, 2].map(() => punch(as("cuisine"), { establishmentId: est, employeeId: zoe, kind: "in", pin: "6284" }, at)),
+      [0, 1, 2].map(() =>
+        punch(as("cuisine"), { establishmentId: est, employeeId: zoe, kind: "in" }, at, undefined, null, SIGNED),
+      ),
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const events = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, zoe));

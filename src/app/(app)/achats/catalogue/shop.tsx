@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   List,
   Minus,
+  Phone,
   Plus,
   Search,
   ShoppingCart,
@@ -879,14 +880,18 @@ export function CatalogShop({
                     </p>
                   )}
                   {!g.s.email && (
-                    <p className="mt-3 flex items-start gap-2 text-meta text-danger">
+                    <p
+                      className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-meta text-danger"
+                      data-cart-no-email
+                    >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                       <span className="min-w-0">
-                        Aucune adresse e-mail ne reçoit les commandes de ce fournisseur :{" "}
+                        <b>Pas d&apos;e-mail de commande.</b> Le bon ne partira pas tout seul :{" "}
                         <Link href={`/fournisseurs/${g.s.id}`} className="underline">
-                          ajoutez-en une sur sa fiche
-                        </Link>{" "}
-                        (sinon, transmettez le bon vous-même).
+                          ajoutez l&apos;e-mail sur sa fiche
+                        </Link>
+                        {g.s.phone ? `, ou appelez le ${g.s.phone} après l'envoi` : ", ou transmettez le bon vous-même"}
+                        .
                       </span>
                     </p>
                   )}
@@ -1676,13 +1681,36 @@ function SupplierDrawer({
   );
 }
 
+/** Pourquoi l'e-mail du bon n'est pas parti (AC-02) : jamais « Pas d'adresse e-mail » quand c'est la limite d'envoi. */
+const MAIL_REASON: Record<string, string> = {
+  sans_adresse: "Pas d'e-mail de commande sur sa fiche.",
+  adresse_invalide: "Adresse e-mail invalide sur sa fiche.",
+  sans_boite: "Aucune boîte d'envoi reliée.",
+  limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
+  erreur: "L'e-mail n'a pas pu être préparé.",
+  aucun: "Envoi par e-mail non demandé.",
+};
+
 function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
+  // Audit Achats AC-01 : une commande validée dont l'e-mail n'est pas parti n'est pas « envoyée » : le fournisseur ne l'a pas.
+  const toTransmit = s.results.filter((r) => r.number && r.mail && !r.mail.emailed);
+  const allGood = toTransmit.length === 0 && s.results.every((r) => !r.error);
   return (
     <div className="mx-auto max-w-2xl space-y-4" data-cart-done>
       <div className="flex items-center gap-3">
-        <CheckCircle2 className="h-8 w-8 text-success" aria-hidden />
+        {allGood ? (
+          <CheckCircle2 className="h-8 w-8 shrink-0 text-success" aria-hidden />
+        ) : (
+          <AlertCircle className="h-8 w-8 shrink-0 text-warning" aria-hidden />
+        )}
         <h2 className="text-xl font-semibold">{s.message}</h2>
       </div>
+      {toTransmit.length > 0 && (
+        <p className="rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm" data-cart-transmit>
+          {toTransmit.length > 1 ? "Ces fournisseurs n'ont" : "Ce fournisseur n'a"} pas reçu d&apos;e-mail : appelez-
+          {toTransmit.length > 1 ? "les" : "le"} ou envoyez le bon vous-même.
+        </p>
+      )}
       {kept.length > 0 && (
         <p className="rounded-2xl border border-warning/30 bg-warning/10 p-3 text-sm" data-cart-kept>
           En attente du franco, toujours dans le panier : {kept.join(", ")}.
@@ -1704,22 +1732,38 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
                   Livraison {dayLabel(r.expectedDate)} · {formatEUR(Money.of(r.totalHt))} HT
                 </p>
               </div>
-              {r.pendingApproval ? (
+              {r.error ? (
+                <Badge tone="danger">Restée en brouillon</Badge>
+              ) : r.pendingApproval ? (
                 <Badge tone="warning">À valider</Badge>
-              ) : r.mail ? (
-                r.mail.emailed ? (
-                  <Badge tone="success">E-mail envoyé</Badge>
-                ) : (
-                  <Badge tone="warning">
-                    {r.mail.reason === "sans_boite" ? "Boîte d'envoi non reliée" : "Pas d'adresse e-mail"}
-                  </Badge>
-                )
+              ) : r.mail?.emailed ? (
+                <Badge tone="success">E-mail en route</Badge>
               ) : r.number ? (
-                <Badge tone="neutral">À transmettre</Badge>
+                <Badge tone="warning">À transmettre</Badge>
               ) : (
                 <Badge tone="neutral">Brouillon</Badge>
               )}
             </Link>
+            {r.error && <p className="mt-1 px-1 text-xs text-danger">{r.error}</p>}
+            {r.number && !r.mail?.emailed && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 px-1" data-cart-transmit-actions>
+                <span className="text-xs text-muted">{MAIL_REASON[r.mail?.reason ?? "aucun"]}</span>
+                {r.supplierPhone && (
+                  <a
+                    href={`tel:${r.supplierPhone.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-btn bg-accent px-3 text-sm font-semibold text-white"
+                  >
+                    <Phone className="h-4 w-4" aria-hidden /> Appeler
+                  </a>
+                )}
+                <a
+                  href={`/achats/commandes/${r.orderId}/pdf?dl=1`}
+                  className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold"
+                >
+                  Bon de commande
+                </a>
+              </div>
+            )}
           </li>
         ))}
       </ul>

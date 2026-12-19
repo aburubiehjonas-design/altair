@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { getOrder } from "@/lib/services/purchasing/orders";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -13,7 +14,9 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—")
 export default async function PrintOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const data = await getOrder(s.ctx, id);
+  const data = await unlessOtherEstablishment(getOrder(s.ctx, id));
+  if (data === OTHER)
+    return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
   if (!data || !data.order.number) notFound();
   const { order: o, supplier, lines } = data;
   return (

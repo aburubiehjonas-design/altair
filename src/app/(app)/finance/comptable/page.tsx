@@ -64,7 +64,7 @@ export default async function AccountantPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("finance.view");
+  const s = await requirePage("accounting.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const v: AccountingView | null = scope.error

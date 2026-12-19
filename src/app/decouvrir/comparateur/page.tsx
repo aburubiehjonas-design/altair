@@ -63,7 +63,12 @@ export default async function ComparePage() {
                       <ArrowRight className="h-4 w-4" aria-hidden />
                     </Link>
                   </div>
-                  <div className="overflow-x-auto border-t border-border bg-surface-2/40 lg:border-l lg:border-t-0">
+                  <div
+                    className="overflow-x-auto border-t border-border bg-surface-2/40 lg:border-l lg:border-t-0"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={`Prix publics : ${c.label}`}
+                  >
                     <table className="w-full min-w-[460px] text-left text-sm">
                       <caption className="sr-only">Prix publics des logiciels de {c.label.toLowerCase()}</caption>
                       <thead>

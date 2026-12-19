@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getInventory, lastPrices, listItems } from "@/lib/services/purchasing/stock";
+import { getInventory, lastPricesUnchecked, listItems } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { lateOrders } from "@/lib/services/purchasing/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -27,7 +28,9 @@ export default async function InventoryPage({
   const s = await requirePage("stock.view");
   const { id } = await params;
   const imported = (await searchParams).import === "1";
-  const data = await getInventory(s.ctx, id);
+  const data = await unlessOtherEstablishment(getInventory(s.ctx, id));
+  if (data === OTHER)
+    return <OtherEstablishment what="inventaire" back="/stocks/inventaires" backLabel="Mes inventaires" />;
   if (!data) notFound();
   const { inv, lines } = data;
   const draft = inv.status === "draft";
@@ -39,7 +42,7 @@ export default async function InventoryPage({
     const items = await listItems(s.ctx);
     zones = zoneOptions(items.map((i) => i.storageZone));
     const [prices, levels] = await Promise.all([
-      lastPrices(
+      lastPricesUnchecked(
         s.ctx,
         [inv.establishmentId],
         inv.countDate,
