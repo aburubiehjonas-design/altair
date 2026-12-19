@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
+
+### Ajouté (demande de Jonas du 19/12 : « changer tout ce qu'il y a sur une fiche Google depuis ALTAIR »)
+- **Référencement › Fiche publique** (fiche Google reliée) : nom, statut et date d'ouverture, adresse, catégories (principale + secondaires choisies dans la liste officielle de Google par recherche), description, téléphones (principal + 2 autres), site, horaires, **horaires exceptionnels**, **attributs** (Wi-Fi, terrasse, paiements, liens… liste proposée par Google pour la catégorie de la fiche) et libellés internes. Chaque partie garde son propre bouton ; seule cette partie part chez Google (`updateMask` ou `attributeMask` limité, rien si inchangé).
+- Nom, adresse, catégories et statut : avertissement « peut déclencher une nouvelle vérification de votre fiche par Google » et case « J'ai compris » obligatoire (vérifiée aussi par le serveur).
+- « Google contrôle encore une modification » affiché quand la fiche a des modifications en attente (`metadata.hasPendingEdits`).
+
+### Changé
+- Téléphones envoyés ensemble (`phoneNumbers`, principal + autres) comme l'exige Google, au lieu de `phoneNumbers.primaryPhone`.
+- Tests : `tests/integration/fiche-google-parties.test.ts` (faux Google : chaque partie seule, refus sans « J'ai compris », recherche de catégories, attributs modifiés seuls) et `tests/unit/fiche-google-tout.test.ts`. Pas de migration. Documentation Google vérifiée le 19/12/2026. Rien essayé sur une vraie fiche (K-669).
+
 ## [0.633.0] — 19/12/2026 — RH lot 4 : trouver un remplaçant pour un shift
 
 ### Ajouté (audit RH approfondi du 19/12, lot 4 choisi par Jonas)

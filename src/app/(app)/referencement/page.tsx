@@ -26,7 +26,7 @@ import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
 import { GoogleSections } from "./google-sections";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
+import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -108,6 +108,7 @@ export default async function SeoPage({
   // Fiche Google reliée (v0.304) : valeurs lues chez Google en direct, l'enregistrement les modifie chez Google.
   const gg = await getGoogleFicheEdit(s.ctx, est.id);
   const gf = gg.linked ? gg.fiche : null;
+  const ga = gf && hasPermission(s.ctx, "marketing.manage") ? await getGoogleAttributes(s.ctx, est.id) : null;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
   const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
@@ -222,10 +223,11 @@ export default async function SeoPage({
                 {gf.categories.length > 0 && (
                   <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>
                 )}
-                <p className="mt-1 text-xs text-muted">
-                  Nom, adresse et catégories se changent sur Google directement (Google peut demander une nouvelle
-                  vérification).
-                </p>
+                {gf.pendingEdits && (
+                  <p className="mt-1 text-xs text-warning">
+                    Google contrôle encore une modification : elle apparaîtra sur la fiche après son contrôle.
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mb-3 text-sm">
@@ -253,7 +255,7 @@ export default async function SeoPage({
                 </p>
               </div>
             )}
-            {manage && gf && <GoogleSections fiche={gf} establishmentId={est.id} />}
+            {manage && gf && <GoogleSections fiche={gf} establishmentId={est.id} attributes={ga} />}
             {manage ? (
               <ActionForm
                 action={saveSeoAction}

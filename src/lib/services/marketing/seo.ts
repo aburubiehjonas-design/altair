@@ -82,7 +82,7 @@ export type SeoProfileInput = z.input<typeof seoProfileSchema>;
 
 const nul = (v: string) => (v === "" ? null : v);
 
-/** Champs repris de la fiche Google : quand elle est reliée, ils s'enregistrent partie par partie (v0.623.3), pas ici. */
+/** Champs repris de la fiche Google : quand elle est reliée, ils s'enregistrent partie par partie (v0.629.1), pas ici. */
 export type GoogleOwnedField = "description" | "phone" | "website";
 
 export async function saveSeoProfile(
@@ -139,7 +139,7 @@ export async function saveSeoProfile(
 }
 
 /**
- * Une seule partie reprise de la fiche Google (v0.623.3, demande de Jonas : « modifier ce que je veux et enregistrer
+ * Une seule partie reprise de la fiche Google (v0.629.1, demande de Jonas : « modifier ce que je veux et enregistrer
  * qu'une catégorie ») : la copie ALTAIR de ce champ seulement, les autres ne bougent pas.
  */
 export async function saveSeoProfileField(
