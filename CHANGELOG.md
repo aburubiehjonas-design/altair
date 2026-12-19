@@ -4,6 +4,14 @@
 
 ### Corrigé
 - **Photo de profil Instagram cassée** (Marketing › Instagram › Profil) : la politique de sécurité n'autorise que les images d'ALTAIR (`img-src 'self'`), donc l'adresse fbcdn de Meta ne s'affichait pas. `inlineMetaPicture` (`src/lib/social/meta.ts`) la lit côté serveur et l'affiche en `data:` : hôtes Meta seulement (fbcdn.net, cdninstagram.com), https, JPEG/PNG/WebP, 300 Ko et 5 s au plus, sinon la carte s'affiche sans photo. La CSP reste inchangée. Test `tests/unit/meta-picture.test.ts`.
+- Aucune migration.
+
+## [0.609.0] — 19/12/2026 — Achats : plus de brouillon fantôme sur l'accueil
+
+### Corrigé (demande de Jonas du 19/12 : « pourquoi 1 brouillon, j'ai rien »)
+- **Brouillon fantôme** : la tuile Commander comptait tous les bons au statut brouillon, y compris un bon ouvert puis abandonné sans aucun produit (« Nouvelle commande » puis retour). Elle ne compte plus que les brouillons qui ont au moins un produit (`draftsToFinish`, `src/lib/services/purchasing/orders.ts`), hors bons d'une commande groupée.
+- **Brouillon introuvable** : la tuile ouvre le catalogue, où les brouillons ne se voient pas. Chaque vrai brouillon a maintenant sa ligne « Finir la commande <fournisseur> » dans « À faire maintenant », avec un lien direct vers le bon (3 au plus). Les bons vides restent visibles dans l'onglet Brouillons de l'historique.
+- Sans migration. Test : `tests/integration/achats-brouillons-accueil.test.ts`.
 
 ## [0.608.0] — 19/12/2026 — Réponses automatiques aux avis faciles à retrouver
 
