@@ -145,7 +145,7 @@ export default async function SeoPage({
             <Link
               key={e.id}
               href={`/referencement?e=${e.id}`}
-              className={`rounded-full border px-3 py-1.5 text-sm ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {e.name}
             </Link>
@@ -387,7 +387,7 @@ export default async function SeoPage({
             <Link
               key={c.code || "all"}
               href={href({ cat: c.code, p: 1 })}
-              className={`rounded-full border px-3 py-1.5 text-sm ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {c.label}
             </Link>
@@ -398,7 +398,7 @@ export default async function SeoPage({
             <Link
               key={f.code || "all"}
               href={href({ statut: f.code, p: 1 })}
-              className={`rounded-full border px-3 py-1 text-xs ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs lg:min-h-0 ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
             >
               {f.label}
             </Link>
@@ -423,7 +423,7 @@ export default async function SeoPage({
                       href={url ?? d.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-sm font-medium hover:text-accent"
+                      className="flex min-h-11 items-center gap-1 text-sm font-medium hover:text-accent lg:min-h-0"
                     >
                       {d.label}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -531,7 +531,7 @@ export default async function SeoPage({
                 key={n}
                 href={href({ p: n })}
                 aria-current={n === pg.current ? "page" : undefined}
-                className={`rounded-btn border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-btn border px-3 py-1.5 text-sm lg:min-h-0 lg:min-w-0 ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
               >
                 {n}
               </Link>

@@ -89,6 +89,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/haccp/nettoyage": { label: "Nettoyage", icon: Sparkles },
   "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
   "/mes-fichiers": { label: "Fichiers", icon: FolderOpen },
+  "/marketing-aujourdhui": { label: "Aujourd'hui", icon: LayoutDashboard },
   // Barre Réglages (audit Réglages RG-04, 16/12/2026).
   "/administration": { label: "Restaurants", icon: Store },
   "/administration/membres": { label: "Accès", icon: Users },

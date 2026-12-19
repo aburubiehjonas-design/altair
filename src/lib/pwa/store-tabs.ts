@@ -23,9 +23,12 @@ export const STORE_TABS: Record<string, { href: string; permission: Permission; 
     { href: "/equipe", permission: "team.view" },
     { href: "/moi", permission: "self.view", employee: true },
   ],
+  // MARKETING (v0.634, audit Marketing lot 1) : Aujourd'hui d'abord, puis Avis, Instagram et Fichiers.
   marketing: [
-    { href: "/mes-fichiers", permission: "marketing.view" },
+    { href: "/marketing-aujourdhui", permission: "marketing.view" },
     { href: "/reputation", permission: "reviews.view" },
+    { href: "/instagram", permission: "marketing.view" },
+    { href: "/mes-fichiers", permission: "marketing.view" },
   ],
 };
 export function storeAppTabs(code: string, can: (p: Permission) => boolean, hasEmployee: boolean): string[] | null {
