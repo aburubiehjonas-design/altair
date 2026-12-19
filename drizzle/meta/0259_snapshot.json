@@ -1,5 +1,5 @@
 {
-  "id": "a4fb0b1d-a1e2-462e-a5cc-6fe13d8d5264",
+  "id": "4e8605f8-4444-432b-9ddc-be7cb340ed83",
   "prevId": "5734fa69-a655-4c90-a9a1-9fb7ed853ed4",
   "version": "7",
   "dialect": "postgresql",
@@ -8669,6 +8669,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "consent_email_at": {
+          "name": "consent_email_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_email_source": {
+          "name": "consent_email_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_sms_at": {
+          "name": "consent_sms_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_sms_source": {
+          "name": "consent_sms_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_whatsapp_at": {
+          "name": "consent_whatsapp_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_whatsapp_source": {
+          "name": "consent_whatsapp_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "anonymized_at": {
           "name": "anonymized_at",
           "type": "timestamp with time zone",
@@ -8777,6 +8813,18 @@
         "customers_consent_source_ck": {
           "name": "customers_consent_source_ck",
           "value": "\"customers\".\"consent_source\" IS NULL OR \"customers\".\"consent_source\" IN ('oral', 'ecrit', 'email', 'site', 'desabonnement', 'reservation_en_ligne', 'effacement', 'retrait')"
+        },
+        "customers_consent_email_source_ck": {
+          "name": "customers_consent_email_source_ck",
+          "value": "\"customers\".\"consent_email_source\" IS NULL OR \"customers\".\"consent_email_source\" IN ('oral', 'ecrit', 'email', 'site', 'desabonnement', 'reservation_en_ligne', 'effacement', 'retrait')"
+        },
+        "customers_consent_sms_source_ck": {
+          "name": "customers_consent_sms_source_ck",
+          "value": "\"customers\".\"consent_sms_source\" IS NULL OR \"customers\".\"consent_sms_source\" IN ('oral', 'ecrit', 'email', 'site', 'desabonnement', 'reservation_en_ligne', 'effacement', 'retrait')"
+        },
+        "customers_consent_whatsapp_source_ck": {
+          "name": "customers_consent_whatsapp_source_ck",
+          "value": "\"customers\".\"consent_whatsapp_source\" IS NULL OR \"customers\".\"consent_whatsapp_source\" IN ('oral', 'ecrit', 'email', 'site', 'desabonnement', 'reservation_en_ligne', 'effacement', 'retrait')"
         }
       },
       "isRLSEnabled": false
@@ -37701,12 +37749,6 @@
         "emailed_at": {
           "name": "emailed_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_outbox_ids": {
-          "name": "email_outbox_ids",
-          "type": "uuid[]",
           "primaryKey": false,
           "notNull": false
         },

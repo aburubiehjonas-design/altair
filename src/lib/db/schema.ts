@@ -3647,6 +3647,16 @@ export const customers = pgTable("customers", {
   consentTrackingAt: timestamp("consent_tracking_at", { withTimezone: true }),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  /**
+   * Preuve de l'accord canal par canal (RGPD art. 7.1, audit Marketing MK-16) : date et origine du dernier changement de
+   * chaque accord. `consentAt` / `consentSource` restent le dernier changement, tous canaux confondus.
+   */
+  consentEmailAt: timestamp("consent_email_at", { withTimezone: true }),
+  consentEmailSource: text("consent_email_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentSmsAt: timestamp("consent_sms_at", { withTimezone: true }),
+  consentSmsSource: text("consent_sms_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
+  consentWhatsappAt: timestamp("consent_whatsapp_at", { withTimezone: true }),
+  consentWhatsappSource: text("consent_whatsapp_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
   anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -3656,6 +3666,9 @@ export const customers = pgTable("customers", {
   index("customers_phone_idx").on(t.organizationId, t.phone),
   index("customers_email_idx").on(t.organizationId, t.email),
   check("customers_consent_source_ck", sql`${t.consentSource} IS NULL OR ${t.consentSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_email_source_ck", sql`${t.consentEmailSource} IS NULL OR ${t.consentEmailSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_sms_source_ck", sql`${t.consentSmsSource} IS NULL OR ${t.consentSmsSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
+  check("customers_consent_whatsapp_source_ck", sql`${t.consentWhatsappSource} IS NULL OR ${t.consentWhatsappSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
 ]);
 
 /**
@@ -5332,6 +5345,8 @@ export const marketingFiles = pgTable("marketing_files", {
   size: integer("size").notNull(),
   sha256: text("sha256").notNull(),
   data: bytea("data").notNull(),
+  /** Miniature WebP (480 px de large au plus) des images, pour la liste (audit Marketing MK-12, v0.583) ; null pour un PDF. */
+  thumb: bytea("thumb"),
   /** Date du menu, de l'affiche ou de l'événement (facultative), pour ranger et retrouver. */
   fileDate: date("file_date", { mode: "string" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -6039,6 +6054,10 @@ export const loyaltyCards = pgTable("loyalty_cards", {
   lastStampAt: timestamp("last_stamp_at", { withTimezone: true }),
   appleWalletAt: timestamp("apple_wallet_at", { withTimezone: true }),
   googleWalletAt: timestamp("google_wallet_at", { withTimezone: true }),
+  /** Dernier changement de la carte (tampon, récompense) : Apple Wallet ne redemande que les cartes changées (MK-08, v0.584). */
+  passUpdatedAt: timestamp("pass_updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Jeton propre à la carte (authenticationToken Apple), créé au premier téléchargement de la carte Apple Wallet. */
+  appleAuthToken: text("apple_auth_token"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("loyalty_cards_code_uq").on(t.code),
@@ -6046,6 +6065,26 @@ export const loyaltyCards = pgTable("loyalty_cards", {
   index("loyalty_cards_customer_idx").on(t.customerId),
   index("loyalty_cards_org_idx").on(t.organizationId, t.establishmentId),
   check("loyalty_cards_source_ck", sql`${t.source} IN ('inscription', 'equipe')`),
+]);
+
+/**
+ * Téléphones où une carte de fidélité est dans Apple Wallet (service web Apple, audit Marketing MK-08, v0.584) : identifiant
+ * de la bibliothèque Wallet de l'appareil et jeton de notification, pour prévenir l'appareil à chaque tampon.
+ */
+export const loyaltyWalletRegistrations = pgTable("loyalty_wallet_registrations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  cardId: uuid("card_id").notNull().references(() => loyaltyCards.id, { onDelete: "cascade" }),
+  deviceLibraryId: text("device_library_id").notNull(),
+  pushToken: text("push_token").notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loyalty_wallet_reg_uq").on(t.cardId, t.deviceLibraryId),
+  index("loyalty_wallet_reg_device_idx").on(t.deviceLibraryId),
+  index("loyalty_wallet_reg_org_idx").on(t.organizationId),
+  check("loyalty_wallet_reg_device_ck", sql`length(${t.deviceLibraryId}) BETWEEN 1 AND 200`),
+  check("loyalty_wallet_reg_token_ck", sql`length(${t.pushToken}) BETWEEN 1 AND 200`),
 ]);
 
 /**

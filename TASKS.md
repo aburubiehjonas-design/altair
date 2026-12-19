@@ -3,6 +3,11 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit Achats du 18/12, lot 1 (v0.587) : état réel de l'e-mail de commande, « À transmettre » avec téléphone et bon, panier qui continue après un bon refusé (AC-01 à AC-03). Restent les lots 2 (v0.588) et 3 (v0.589).
+- [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. Lot 2 (vitesse et finitions) : v0.586. Pour Jonas : SV-03, 09, 12 (K-605).
+- [x] Audit Marketing lot 4 (v0.584) : MK-08, 09, 14. Reste hors code : examen Meta (MK-03), premier vrai appel Google (MK-04), accord Club (MK-18), essai Apple Wallet sur un vrai iPhone.
+- [x] Audit Marketing lot 3 (v0.583) : MK-10 à 13, 15, 17, 27 (MK-28 déjà couvert).
+- [x] Audit Marketing lot 2 (v0.582) : MK-05, 06, 19 à 24, 29, 30.
+- [x] Audit Marketing lot 1 (v0.581) : MK-02, 07, 16, 25, 26 (MK-01 fait par la discussion « Simplifier Marketing »). Lots 2 à 4 : v0.582 à v0.584.
 - [x] Audit Achats lot 3 : notifications de livraison, d'écart et de validation sur le téléphone, inventaire express de la semaine (v0.577). A-20 abandonné (rappels de commande retirés).
 - [x] Onglets plus rapides : écran « Chargement… » remplacé par une fine barre, Planning et Commander allégés, shift et commande plus rapides au rush (v0.573).
 - [x] Pennylane avec les vraies données (v0.572.1) : reste à payer au bon signe, CA du comptable sans caisse, relecture automatique d'office.

@@ -6,7 +6,77 @@
 - **Plus de commande « envoyée » qui n'est jamais partie (AC-01)** : après le panier, chaque bon dit ce qui s'est vraiment passé : « E-mail en route », « À transmettre » (fournisseur sans e-mail, boîte d'envoi absente ou à sa limite), « À valider », « Restée en brouillon ». Un bon à transmettre montre la raison, le bouton « Appeler » (téléphone de la fiche fournisseur) et le bon de commande à télécharger. Le message du haut compte séparément les bons partis par e-mail et ceux à transmettre soi-même.
 - **État réel de l'e-mail (AC-02)** : `purchase_orders.email_outbox_ids` garde les e-mails mis en file ; la commande lit la file d'envoi (`src/lib/purchasing/order-mail-state.ts`) : « E-mail en cours d'envoi » (avec l'erreur et le prochain essai), « E-mail parti » (heure et adresse), « E-mail non parti » (tous les essais échoués), « À transmettre ». Badge dans la liste des commandes et sur la fiche, encadré avec « Appeler » et « E-mail depuis ma messagerie », et une ligne « Transmettre à … » dans « À faire maintenant » de l'accueil Achats tant que le fournisseur n'a pas confirmé (14 derniers jours). La boîte ALTAIR de secours au bout de sa limite est dite « limite d'envoi atteinte », plus « pas d'adresse » ni « adresse invalide » (`mailLimitReached`).
 - **Panier qui s'arrête au milieu (AC-03, ACH-15)** : un bon refusé à l'envoi (budget, franco, panne) reste en brouillon avec son message ; les bons des autres fournisseurs partent quand même, sans renvoyer deux fois le premier.
-- Migration 0259_achats_etat_email_commande (colonne seule). K-599.
+- Migration 0262_achats_etat_email_commande (colonne seule). K-599.
+
+## [0.585.0] — 18/12/2026 — Site vitrine : dire vrai partout (audit SV, lot 1)
+
+### Corrigé (audit du site vitrine du 18/12, choisi par Jonas)
+- **SV-01 · Finance** : nouvelle page `/decouvrir/modules/finance` (captures réelles de l'organisation de démonstration : Mon argent, Bénéfice), Finance dans l'accueil, l'Écosystème (« Achats → Finance »), le menu, l'inscription, les métiers (responsable financier, comptable), la FAQ, le comparateur et les données structurées. « Caisse et comptabilité · Bientôt » devient « Caisse · Bientôt ». Un test vérifie que chaque pack ouvert a sa page.
+- **SV-02 · Sauvegardes** : la page Sécurité annonce les sept derniers jours conservés (script `deploy/backup.sh`) au lieu de quatorze ; un test relie les deux.
+- **SV-04 · CGU** : « option payante » retirée, remplacée par « ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée ». Version des textes juridiques : 18/12/2026.
+- **SV-05 · Marketing** : la page du module présente aussi les réservations Google, Instagram et Facebook, la newsletter avec accord de mesure et la carte de fidélité Wallet.
+- **SV-06 · Confidentialité** : cartes de fidélité Google Wallet (prénom, nom du restaurant, tampons) et Apple Wallet (fichier gardé par le client).
+- **SV-10 · Prix** : l'accueil ne dit plus « publié par l'éditeur » ; un prix relevé sur un comparateur est marqué « Comparateur ».
+- **SV-14** : description et adresse canonique des pages CGU, Confidentialité, Mentions légales, Sous-traitance et Connexion.
+
+## [0.584.0] — 18/12/2026 — Audit Marketing, lot 4 : fidélité complète
+
+### Corrigé (audit Marketing du 18/12, lot 4)
+- **MK-08 — Apple Wallet à jour** : la carte Apple Wallet se met à jour toute seule à chaque tampon ou récompense. Service web Apple (`/api/wallet/apple/ws/v1/…` : inscription et désinscription du téléphone, cartes changées, carte à jour, journal) avec un jeton par carte, puis notification APNs (HTTP/2, certificat de la carte, contenu vide) ; les téléphones refusés par Apple sont oubliés. Une carte ajoutée avant la v0.584 se met à jour après un nouvel ajout depuis sa page.
+- **MK-09 — Scanner une carte** : bouton « Scanner une carte » dans Clients › Fidélité (appareil photo du téléphone ou de la tablette, dans ALTAIR ou l'application MARKETING) qui ouvre la carte du client, prête à tamponner ; `/carte` fait partie de l'application MARKETING.
+- **MK-14 — WhatsApp** : liste des clients d'accord (un par numéro) et fichier de contacts `.vcf` à importer dans le téléphone du restaurant, pour que la liste de diffusion WhatsApp Business les atteigne ; téléchargement journalisé, réservé aux personnes qui voient les clients.
+- Migration 0261_wallet_apple_mises_a_jour (`loyalty_wallet_registrations`, `loyalty_cards.pass_updated_at`, `apple_auth_token`). K-615, ADR-327.
+
+## [0.583.0] — 18/12/2026 — Audit Marketing, lot 3 : rapide et léger
+
+### Corrigé (audit Marketing du 18/12, lot 3)
+- **MK-10 — Avis** : la page Avis ne charge plus tous les avis du restaurant : chiffres calculés sur des colonnes légères, page d'avis tirée par la base (filtre, limite, décalage), texte lu seulement pour la page affichée et les thèmes des 12 derniers mois. Plus de plafond silencieux à 300 avis : tous les avis sont atteignables page par page.
+- **MK-11 — Export clients** : une seule requête pour toutes les fiches (avant : 200 pages de 50 au plus, coupées sans prévenir).
+- **MK-13 — Newsletter et Gmail** : la limite de 450 par jour compte toute la file d'e-mails de la boîte du restaurant sur 24 h (confirmations de réservation, bons de commande…), pas seulement les campagnes ; une réserve reste pour les e-mails de service. Le message dit combien sont déjà partis.
+- **MK-17 — Réservations** : la page de réservation ne s'ouvre plus tant qu'un service actif n'a pas de capacité (risque de surbooking par le bouton Google) ; « Créer Midi et Soir » demande les couverts par service.
+- **MK-27 — QR d'avis** : une même connexion compte au plus 3 scans par heure (le client est toujours renvoyé vers la plateforme).
+- **MK-12 — Mes fichiers** : miniature WebP (480 px) créée au dépôt, ou au premier affichage pour les fichiers déjà déposés ; la liste ne charge plus les fichiers d'origine (jusqu'à 25 Mo chacun).
+- **MK-15 — WhatsApp** : les identifiants Meta de l'ancien envoi payant (retiré en v0.477) et l'historique des envois sont effacés de la base.
+- MK-28 (cibles tactiles de Référencement) : déjà couvert par la règle 44 px au doigt (UX-12) ; la mesure de l'audit était faite à la souris.
+- Démonstration : les services Midi et Soir de la brasserie ont une capacité (60 couverts), désormais obligatoire pour ouvrir la réservation en ligne.
+- Migration 0260_audit_marketing_lot3. K-614.
+
+## [0.582.0] — 18/12/2026 — Audit Marketing, lot 2 : rien de mort à l'écran
+
+### Corrigé (audit Marketing du 18/12, lot 2)
+- **MK-05 — Studio** : les options « Image / Visuel du Studio » (actualité Google), « Menu du jour (Studio) » et « Événements (Studio) » (actualités automatiques) et « Menu du jour » (Instagram / Facebook automatique) sont retirées ; elles menaient à un module masqué. Les publications partent d'une photo de Mes photos (choix de Jonas du 17/12).
+- **Instagram / Facebook — bloc « Automatique » retiré** (Jonas, 18/12 : « ça sert à rien, mettre direct dans le module pour poster ») : plus de menu du jour, événements, fermetures, beaux avis ni réglages automatiques. L'écran « Programmer » garde le choix Instagram / Facebook et reçoit un champ « Hashtags » ajoutés à la fin de la légende ; réseaux et hashtags choisis sont gardés pour la prochaine fois. Le moteur ne prépare plus que les photos de « Publier seul » (Mes photos) ; d'anciens réglages cochés en base sont ignorés.
+- **MK-06 — Beaux avis sur Instagram / Facebook** : couvert par le retrait ci-dessus (plus aucun avis repris seul) ; l'extrait anonymisé reste pour les actualités Google.
+- **MK-19 — Chiffres de la page Avis** : note moyenne, note des 90 jours, taux de réponse et avis négatifs en attente sont des chiffres traçables (source « avis enregistrés dans ALTAIR » avec les plateformes, formule, période).
+- **MK-20 — Registres** : Google Business Profile note le bouton « Réserver » posé le 15/12 ; Studio, Réseaux sociaux, Instagram et Facebook décrits tels qu'ils sont (Studio masqué, examen Meta pas encore envoyé).
+- **MK-21 — Menu** : « Réservations » et « Clients » au lieu de libellés coupés.
+- **MK-22 / MK-30 — Réservations** : titre « Réservations » (la liste montre Google, le site et le téléphone), filtre « Venues de Google », heure sur une seule ligne.
+- **MK-23 — Fidélité** : texte juste (tampons par la carte et réservations honorées) ; sur-titre « Marketing · Clients » sur les pages Clients.
+- **MK-24 — Connexion Google** : « Ce qu'ALTAIR lit et écrit » en mots simples, détails techniques repliés.
+- **MK-29 — Démonstration** : le bandeau ne dit plus que tous les comptes sont reliés.
+- **CI** : le parcours e2e ne franchit plus minuit à Paris (données de démo datées du jour de Paris, vérifiées après minuit : 07 et 09 rouges le 18/12 à 23 h 58, déploiement de la v0.581 sauté). De 23 h 20 à minuit, la CI attend minuit passé avant de créer les données.
+- **Accessibilité** : les tableaux à défilement horizontal de Finance › Résultat se parcourent au clavier (contrôle axe-core rouge la nuit du 18/12).
+- Pas de migration. K-613, ADR-326.
+
+## [0.581.0] — 18/12/2026 — Audit Marketing, lot 1 : fiches clients sûres
+
+### Corrigé (audit Marketing du 18/12, lot 1 choisi par Jonas)
+- **MK-02 — Réservation en ligne** : une réservation faite par le client (page publique, bouton Google ou Instagram) ne reprend une fiche que si le téléphone et l'e-mail tapés sont tous les deux les siens, et n'y ajoute plus rien. Avant, le téléphone d'un client suivi d'un autre e-mail inscrivait cet e-mail sur sa fiche, puis l'accord e-mail. Sinon une fiche séparée est créée, à fusionner par l'équipe (doublons proposés sur la fiche).
+- **MK-25 — Doublons** : l'e-mail est retrouvé sans tenir compte des majuscules à la saisie d'une réservation ; les fiches anonymisées ne sont jamais reprises.
+- **MK-16 — Preuve des accords** : date et origine gardées pour chaque canal (e-mail, SMS, WhatsApp), affichées sur la fiche client et dans l'export ; un désabonnement e-mail ne touche plus la preuve de l'accord WhatsApp. Reprise des accords en cours depuis la dernière date connue.
+- **MK-26 — Double scan** : deux scans de la même carte au même instant ne donnent qu'un tampon (mise à jour conditionnelle).
+- **MK-07 — Conservation** : un tampon ou une récompense de fidélité compte comme une visite ; un habitué qui vient sans réserver n'est plus anonymisé au bout de 36 mois.
+- MK-01 (carte de fidélité rendue à qui tape le téléphone d'un client) corrigé dans la discussion « Simplifier Marketing, avis et réglages ».
+- Migration 0259_preuve_accords_par_canal. K-612, ADR-325.
+
+## [0.580.0] — 18/12/2026 — Administration ALTAIR : plus rien de personnel des restaurants
+
+### Changé (audit du compte administrateur du 18/12, lot 1 « Confidentialité », choix de Jonas)
+- **Base de données › aperçu des lignes en liste blanche (AA-01)** : la base ne renvoie plus que les nombres, dates, oui/non, identifiants, valeurs codées (statut, type, unité, source…) et le nom des choses (fournisseur, produit, établissement). Tout autre texte ou JSON (avis et nom du client, corps d'e-mail, e-mails ALTAIR Mail, résumé d'entretien, libellé bancaire, note de planning, conversation…) n'apparaît que « [texte] » ou « — » : la valeur ne quitte jamais la base. `previewShowsValue` (`src/lib/platform/db-catalog.ts`).
+- **« Qui a fait quoi » sans nom (AA-06)** : la page et le bas de chaque fiche de table indiquent le rôle de l'auteur dans son compte (Propriétaire, Gérant…, « Équipe ALTAIR »), jamais le nom d'un salarié.
+- **Console invisible des autres comptes (AA-11)** : le titre d'onglet des pages `/plateforme` (`platformMetadata`) n'est donné qu'au super-administrateur ; un autre compte lit « Page introuvable », comme le contenu. Le code de réponse reste 200 comme partout sur le site (S-14, rendu en flux de Next.js).
+- Pas de migration.
+
 ## [0.578.0] — 18/12/2026 — DPAE : chaque société relie son propre espace urssaf.fr
 
 ### Ajouté (choix de Jonas du 18/12 : « ALTAIR apporte le bouton, chaque société déclare elle-même », option « Mot de passe gardé chiffré »)

@@ -3,11 +3,11 @@
  * Saint-Valentin…). Gratuit seulement : numéro du restaurant pour le bouton « Écrire sur WhatsApp » et annonce prête à
  * partager depuis l'application WhatsApp Business (lien wa.me). Rien n'est envoyé par ALTAIR.
  * v0.477 (Jonas, 15/12/2026 : « enlève les messages promotionnels ») : l'envoi automatique par l'API Cloud de Meta (payant par
- * message) est retiré. Les tables `whatsapp_settings` (identifiants Meta) et `whatsapp_sends` sont gardées telles quelles, sans
- * plus aucun envoi (le planificateur ne les lit plus).
+ * message) est retiré. v0.583 (audit Marketing MK-15) : migration 0258 efface les identifiants Meta de `whatsapp_settings` et vide
+ * `whatsapp_sends` (aucun envoi depuis la v0.477, le planificateur ne les lit plus).
  * Droits : lecture `marketing.view`, réglage du numéro `marketing.manage` ; établissement vérifié ; réglage audité.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { waNumber } from "@/lib/whatsapp/rules";
@@ -18,11 +18,11 @@ export class WhatsappError extends Error {}
 const WS = schema.whatsappSettings;
 
 /** Clients d'accord WhatsApp, avec un téléphone, venus réserver dans cet établissement (un par numéro). */
-async function audience(organizationId: string, establishmentId: string, dbx: DB) {
+async function audienceRows(organizationId: string, establishmentId: string, dbx: DB) {
   const c = schema.customers,
     r = schema.reservations;
   const rows = await dbx
-    .select({ phone: c.phone })
+    .select({ firstName: c.firstName, lastName: c.lastName, phone: c.phone })
     .from(c)
     .where(
       and(
@@ -32,8 +32,48 @@ async function audience(organizationId: string, establishmentId: string, dbx: DB
         sql`coalesce(${c.phone}, '') <> ''`,
         sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id} and ${r.establishmentId} = ${establishmentId})`,
       ),
-    );
-  return new Set(rows.map((x) => waNumber(x.phone)).filter(Boolean)).size;
+    )
+    .orderBy(asc(c.lastName), asc(c.firstName));
+  const seen = new Set<string>();
+  const out: { firstName: string | null; lastName: string; number: string }[] = [];
+  for (const x of rows) {
+    const n = waNumber(x.phone);
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    out.push({ firstName: x.firstName, lastName: x.lastName, number: n });
+  }
+  return out;
+}
+
+const audience = async (organizationId: string, establishmentId: string, dbx: DB) =>
+  (await audienceRows(organizationId, establishmentId, dbx)).length;
+
+/**
+ * Clients d'accord WhatsApp de l'établissement, à joindre depuis WhatsApp Business (audit Marketing MK-14, v0.584 :
+ * ALTAIR recueillait l'accord sans moyen de joindre ces clients). Droits marketing et clientèle ; `exported` = fichier
+ * de contacts téléchargé (journal d'audit).
+ */
+export async function whatsappContacts(
+  ctx: AccessContext,
+  establishmentId: string,
+  opts: { exported?: boolean } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  assertPermission(ctx, "customers.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await audienceRows(ctx.organizationId, establishmentId, dbx);
+  if (opts.exported)
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      establishmentId,
+      action: "whatsapp.contacts_export",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { count: rows.length },
+    });
+  return rows;
 }
 
 export async function getWhatsapp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {

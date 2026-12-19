@@ -469,6 +469,10 @@ export async function recordGoogleRating(
     });
 }
 
+/** Scans comptés au plus par connexion (adresse IP) sur la fenêtre : le compteur ne se gonfle pas en rechargeant. */
+export const QR_SCAN_IP_LIMIT = 3;
+export const QR_SCAN_WINDOW_MINUTES = 60;
+
 /**
  * Scan du QR code « équilibré » (page publique, sans session) : la plateforme qui manque le plus d'avis à cet instant.
  * Mode « google » ou aucune autre plateforme : Google. null = jeton inconnu ou aucun lien d'avis.
@@ -477,6 +481,7 @@ export async function resolveReviewQr(
   token: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  ip: string | null = null,
 ): Promise<{ url: string; platform: PlatformCode } | null> {
   if (!TOKEN_RE.test(token)) return null;
   const [s] = await dbx
@@ -495,6 +500,22 @@ export async function resolveReviewQr(
       ? { url: google.reviewUrl!, platform: "google" as const }
       : null;
   if (!dest) return null;
+  // Audit Marketing MK-27 (v0.583) : une même connexion ne compte qu'un nombre limité de scans (le renvoi a toujours lieu).
+  if (ip) {
+    const t = schema.authThrottle;
+    const [n] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(t)
+      .where(
+        and(
+          eq(t.ip, ip),
+          eq(t.kind, "qr_avis"),
+          gte(t.createdAt, new Date(now.getTime() - QR_SCAN_WINDOW_MINUTES * 60_000)),
+        ),
+      );
+    if ((n?.n ?? 0) >= QR_SCAN_IP_LIMIT) return dest;
+    await dbx.insert(t).values({ ip, kind: "qr_avis" });
+  }
   await dbx
     .insert(SCANS)
     .values({ establishmentId: s.est, organizationId: s.org, day: today, platform: dest.platform, scans: 1 })
