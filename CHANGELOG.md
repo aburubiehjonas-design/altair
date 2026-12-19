@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.629.1] — 19/12/2026 — Groupes du Club : fiche PDF reçue
+## [0.629.3] — 19/12/2026 — Groupes du Club : fiche PDF reçue
 
 ### Corrigé (signalé par Jonas le 19/12 sur un compte client : menu, infos, TVA et fiche PDF absents)
 - **Fiche PDF du Club jamais téléchargée** : ALTAIR la demandait avec l'en-tête « Accept: application/json » seul, alors que le site du Club la demande comme un fichier (en-tête d'axios « application/json, text/plain, */* », relu dans son code public le 19/12). La fiche est maintenant demandée comme un PDF ; le menu, la nationalité, les infos, le tarif par personne, la TVA 10/20 %, les divers, le mode de facturation et le lien « Voir la fiche PDF du Club » se remplissent à la lecture suivante (toutes les 15 minutes) pour les groupes déjà reçus.

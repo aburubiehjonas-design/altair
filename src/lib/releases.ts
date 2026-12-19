@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.629.1",
+    version: "0.629.3",
     date: "2026-12-19",
     title: "Groupes du Club : la fiche complète",
     highlights: [

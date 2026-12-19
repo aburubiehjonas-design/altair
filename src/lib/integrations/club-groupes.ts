@@ -10,7 +10,7 @@
  *   - GET  /api/reservation/download?idReservation=<id>&typeDocument=pdf  → fiche PDF du groupe (octets du fichier). Le site
  *       la demande en « blob » avec l'en-tête Accept d'axios (« application/json, text/plain, *\/* ») et seulement si
  *       `pdf` vaut vrai sur la ligne (relu dans son code public le 19/12/2026). Demander « Accept: application/json » seul
- *       faisait refuser la fiche (correctif v0.629.1 : menu, infos, TVA et lien PDF restaient vides).
+ *       faisait refuser la fiche (correctif v0.629.3 : menu, infos, TVA et lien PDF restaient vides).
  * Les noms de champs viennent du code public du site ; leur format exact (dates, montants) n'a pas été lu (aucun appel direct
  * fait depuis la session de vérification) : la lecture est donc tolérante et toute ligne illisible est écartée avec son motif.
  *
