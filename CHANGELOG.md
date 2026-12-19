@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.614.0] — 19/12/2026 — HACCP : terrain et groupe (audit HACCP, lot 4)
+
+### Corrigé (audit HACCP du 19/12, lot 4 sur 5, + points A3 de l'audit UX)
+- HX-21 / UX-A3 : `calmBanner` (src/lib/haccp/now.ts) — bandeau neutre « Rien d'urgent · N tâches à faire · la première avant HH h » au lieu du vert « Rien à faire maintenant » ; vert réservé à « Tout est fait ». Tuiles : `lateModules` + `tileTone` (module-tiles.tsx), rouge seulement si une tâche du module a dépassé son heure limite, sinon orange. Accueil général (`fromHaccpNow`, src/lib/home/todo.ts) : les tâches HACCP dues plus tard dans la journée apparaissent (niveau « semaine », ambre, « avant HH:MM »), plus seulement « en retard » / « dans l'heure ».
+- HX-27 : page Sondes, les 4 encadrés gardés (structure du texte de Jonas du 11/12) mais seulement ce que le logiciel fait réellement ; retirés « Branchez, c'est parti », « Pas de technicien, pas de câblage », « installation en quelques minutes », « 24/7 », « par notification et par e-mail ».
+- HX-28 : page PMS, liens « compléter » des sections en boutons 44 px (min-h-11), puces « à compléter » 40 → 44 px.
+- HX-17 : `updateProduct` remet la vérification des allergènes à zéro quand le fournisseur principal change (vers un autre fournisseur), même si la case reste pré-cochée ; motif au journal d'audit ; aide du formulaire produit complétée.
+- HX-16 : `recordCleaning` refuse de revalider le même jour un poste déjà validé (sauf 2e passage du soir ≥ 17 h pour « après chaque service ») ; renvoi (même clientRef) ou file hors ligne : 0 sans erreur ; le poste est enregistré à l'heure de référence (`doneAt` explicite).
+- HX-18 : contrôles d'huile dans la file hors ligne (`OfflineOil`, `oilFromForm`, sync dans `syncOfflineHaccpAction`, repli dans `OilForm`) ; `recordOilCheck` accepte `offline` (heure de l'appareil, refus futur / > 72 h) et ne crée jamais de doublon (migration 0268 : `oil_checks.client_ref` + index unique partiel).
+- HX-20 : `haccpGroupBoard` (src/lib/services/haccp/haccp-group.ts), 4 requêtes groupées quel que soit le nombre de sites ; page /haccp/groupe (lecture seule) ; lien depuis Suivi par jour (≥ 2 établissements) et entrée dans les sections HACCP. 50 sites : 7 ms mesurés en test (base locale).
+- Migration `0268_haccp_huiles_hors_ligne`. Reste : voir K-640.
+
 ## [0.613.0] — 19/12/2026 — HACCP : méthode HACCP et crises (audit HACCP, lot 3)
 
 ### Ajouté et corrigé (audit HACCP du 19/12, lot 3 sur 5)

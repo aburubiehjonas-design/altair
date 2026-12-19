@@ -17,6 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.614.0",
+    date: "2026-12-19",
+    title: "HACCP : accueil plus juste et vue de groupe",
+    highlights: [
+      {
+        text: "L'accueil ne dit plus « Rien à faire » quand des tâches HACCP restent à faire : elles s'affichent avec leur heure limite.",
+        href: "/haccp",
+      },
+      { text: "Une tuile HACCP ne passe au rouge qu'en cas de retard. Avant l'heure limite, elle est orange." },
+      { text: "Changer le fournisseur d'un produit le remet « allergènes à vérifier »." },
+      { text: "Le contrôle des huiles marche aussi sans réseau.", href: "/haccp/huiles" },
+      {
+        text: "Nouvelle « Vue de groupe » : tous vos établissements, du plus urgent au plus à jour.",
+        href: "/haccp/groupe",
+      },
+    ],
+  },
+  {
     version: "0.613.0",
     date: "2026-12-19",
     title: "HACCP : méthode HACCP et alertes sanitaires",

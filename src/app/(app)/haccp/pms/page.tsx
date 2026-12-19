@@ -275,7 +275,7 @@ export default async function PmsPage({
                     </span>
                     <a
                       href={`/haccp/pms/version?v=${v.id}`}
-                      className="font-semibold text-accent underline underline-offset-2"
+                      className="inline-flex min-h-11 items-center px-2 font-semibold text-accent underline underline-offset-2"
                     >
                       PDF
                     </a>
