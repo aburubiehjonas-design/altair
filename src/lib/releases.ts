@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.633.2",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
+      },
+    ],
+  },
+  {
     version: "0.633.1",
     date: "2026-12-19",
     title: "Ma fiche Google : tout se modifie depuis ALTAIR",

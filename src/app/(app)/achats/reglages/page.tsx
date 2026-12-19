@@ -9,7 +9,7 @@ import {
   type PurchaseControlRow,
 } from "@/lib/finance";
 import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
-import { listEstablishments } from "@/lib/services/account/structure";
+import { loadScope } from "../../scope-data";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { savePurchaseControlAction } from "../actions";
@@ -79,40 +79,54 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
   );
 }
 
-export default async function PurchaseSettingsPage() {
+/**
+ * Chaque établissement a ses propres réglages (Jonas, 19/12) : la page montre l'établissement choisi (bouton
+ * « Restaurant » ou « ?e= »). Le bloc « Tous les établissements » (niveau organisation, hérité par chacun) n'apparaît
+ * qu'au gérant du groupe : accès à tous les établissements, au moins deux établissements, vue « tous » choisie.
+ * Le service refuse de son côté ce niveau à un compte limité à certains établissements.
+ */
+export default async function PurchaseSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
   const canManage = hasPermission(s.ctx, "purchases.manage");
-  const org = await getPurchaseControl(s.ctx, null);
-  const ests = await listEstablishments(s.ctx);
-  const perEst = await Promise.all(ests.map(async (r) => ({ e: r.e, c: await getPurchaseControl(s.ctx, r.e.id) })));
+  const scope = await loadScope(s.ctx, await searchParams);
+  const groupManager = s.ctx.establishmentIds === null && scope.establishments.length > 1;
+  const showGroup = groupManager && scope.selection === "all";
+  const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
+  const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
+  const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
+  const inheritedLabel = groupManager ? "valeur de tous les établissements" : "défaut du cahier des charges";
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Réglages Achats"
-        description={`Un seul réglage pour les alertes de hausse, la mercuriale, l'historique des prix et le contrôle des réceptions. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception nulle (tout écart est signalé). Laissez un champ vide pour hériter.`}
+        description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception nulle (tout écart est signalé). Laissez un champ vide pour garder la valeur par défaut.`}
       />
       <div className="space-y-6">
-        <Card>
-          <CardTitle hint="S'applique à tous les établissements, sauf réglage propre">Organisation</CardTitle>
-          <Effective c={org.effective} testId="organisation" />
-          {canManage && s.ctx.establishmentIds === null ? (
-            <ActionForm
-              action={savePurchaseControlAction}
-              submit="Enregistrer les seuils"
-              hidden={{ establishmentId: "" }}
-            >
-              <Fields prefix="pc" own={org.own} inherited="défaut du cahier des charges" />
-            </ActionForm>
-          ) : (
-            <p className="text-xs text-muted">
-              Réglage de l&apos;organisation modifiable par la direction (accès à tous les établissements).
-            </p>
-          )}
-        </Card>
+        {org && (
+          <Card>
+            <CardTitle hint="Réservé au gérant du groupe : s'applique à chaque établissement, sauf réglage propre">
+              Tous les établissements
+            </CardTitle>
+            <Effective c={org.effective} testId="organisation" />
+            {canManage && (
+              <ActionForm
+                action={savePurchaseControlAction}
+                submit="Enregistrer les seuils"
+                hidden={{ establishmentId: "" }}
+              >
+                <Fields prefix="pc" own={org.own} inherited="défaut du cahier des charges" />
+              </ActionForm>
+            )}
+          </Card>
+        )}
         {perEst.map(({ e, c }) => (
           <Card key={e.id}>
-            <CardTitle hint="Surcharge facultative, champ par champ">{e.name}</CardTitle>
+            <CardTitle hint="Réglages propres à cet établissement">{e.name}</CardTitle>
             <Effective c={c.effective} testId={e.id} />
             {canManage && (
               <ActionForm
@@ -120,7 +134,7 @@ export default async function PurchaseSettingsPage() {
                 submit="Enregistrer pour cet établissement"
                 hidden={{ establishmentId: e.id }}
               >
-                <Fields prefix={`pc-${e.id}`} own={c.own} inherited="valeur de l'organisation" />
+                <Fields prefix={`pc-${e.id}`} own={c.own} inherited={inheritedLabel} />
               </ActionForm>
             )}
           </Card>
