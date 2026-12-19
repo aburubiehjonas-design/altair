@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.613.0] — 19/12/2026 — HACCP : méthode HACCP et crises (audit HACCP, lot 3)
+
+### Ajouté et corrigé (audit HACCP du 19/12, lot 3 sur 5)
+- HX-06 : diagrammes de fabrication par famille de production (déduites des équipements : cellule/méthode de refroidissement → liaison froide, maintien au chaud → liaison chaude, congélateur → décongelé ; choix du responsable prioritaire) et arbre de décision CCP à 4 questions (BPH / PRPo / CCP, justification), dangers B/C/P/A, limites et surveillance reliées aux registres. Réponses types « À valider » tant que non confirmées. Section 3 du PMS (page et PDF) ; revue annuelle datée (dernière validation + 1 an, « en retard ») sur la page et dans le PDF. Nouveaux services `savePmsFamilies`, `savePmsCcpAnswers` (haccp.manage, audit). Fichiers : `src/lib/haccp/ccp.ts`, `ccp-tree.ts`.
+- HX-07 : `searchLot` retrouve les étiquettes cuisine (n° de lot interne, lot fournisseur noté) et, pour chaque lot trouvé par son n°, les préparations du même site fabriquées pendant la vie du lot dont les ingrédients contiennent le produit (ou dont le nom est la production notée sur la photo) — affichées « à vérifier » ; liste des sites concernés ; bouton « Lancer un rappel ».
+- HX-09 : page `/haccp/alerte` : rappel/retrait fournisseur (un écart par site concerné, idempotent par lot) et suspicion de TIAC (un écart par site et date de repas, plats témoins et préparations des 3 jours précédents listés). Démarches officielles rappelées, aucun envoi externe. Nouvelles sources d'écart `rappel_fournisseur`, `tiac` (CORRECTIVE_SOURCES + CHECK).
+- HX-13 : arrêté du 5 octobre 2011 (abrogé) remplacé par l'arrêté du 12 février 2024 (Code rural L233-4, D233-12) dans le PMS et l'écran Personnel.
+- HX-14 : refroidissement 63 → 10 °C en 2 h : « obligatoire en restauration collective (arrêté du 21/12/2009, annexe IV), repère du guide de bonnes pratiques sinon » (refroidissement, températures produit, équipements, PMS, dossier HACCP, guide du site). Constante `COOLING_RULE_SCOPE`.
+- PDF : la flèche « → » s'imprime « -> » (police standard).
+- Migration 0267 `haccp_methode_crises` : `haccp_pms_profiles.production_families text[]`, `haccp_pms_profiles.ccp_answers jsonb`, CHECK `haccp_corrective_actions_source_ck` étendu.
+- Migration `0267_haccp_methode_crises`. Reste : voir K-639.
+
 ## [0.612.0] — 19/12/2026 — HACCP : registres qu'on ne peut pas contester (audit HACCP, lot 2)
 
 ### Corrigé (audit HACCP du 19/12, lot 2 sur 5)

@@ -2628,7 +2628,7 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac')`),
   check("haccp_corrective_actions_proposal_ck", sql`(${t.proposedAt} IS NULL) = (${t.proposedAction} IS NULL) AND (${t.proposedAt} IS NULL) = (${t.proposedBy} IS NULL)`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
@@ -2949,6 +2949,13 @@ export const haccpPmsProfiles = pgTable("haccp_pms_profiles", {
   validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
   validatedByName: text("validated_by_name"),
   validatedFingerprint: text("validated_fingerprint"),
+  /**
+   * HX-06 (audit HACCP v0.610) : familles de production retenues (diagrammes de fabrication) ; vide = déduites des réglages
+   * (cellule, maintien au chaud…). Réponses à l'arbre de décision CCP par « famille:étape » (4 oui/non) ; absentes = réponses
+   * types proposées par ALTAIR, marquées « À valider ».
+   */
+  productionFamilies: text("production_families").array(),
+  ccpAnswers: jsonb("ccp_answers").$type<Record<string, boolean[]>>(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

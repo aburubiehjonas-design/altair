@@ -15,6 +15,14 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/haccp/format";
 import { HaccpError } from "@/lib/haccp/errors";
 import { buildPms, PMS_STATUS_LABEL, WATER_SOURCES, type PmsInput, type PmsSection } from "@/lib/haccp/pms";
+import {
+  answerKey,
+  buildDiagram,
+  deduceFamilies,
+  FAMILY_CODES,
+  PRODUCTION_FAMILIES,
+  resolveFamilies,
+} from "@/lib/haccp/ccp";
 import { listEquipment } from "@/lib/services/haccp/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";
@@ -25,6 +33,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 
 const P = schema.haccpPmsProfiles;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const minusDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -190,12 +199,22 @@ async function loadInput(
     lab: lab ? { provider: lab.providerName, visitsPerYear: lab.visitsPerYear, endsOn: lab.endsOn } : null,
     records: summary.counts,
     corrective: summary.corrective,
+    method: { families: profile?.productionFamilies ?? null, answers: profile?.ccpAnswers ?? null },
     today,
   };
   return { input, profile: profile ?? null };
 }
 
 export type PmsValidation = { at: Date; by: string; upToDate: boolean } | null;
+/** Revue annuelle du plan (HX-06, principe 6 : vérification) : la dernière validation fait foi ; prochaine un an après. */
+export type PmsReview = { lastOn: string | null; dueOn: string | null; overdue: boolean };
+export function pmsReview(validatedAt: Date | null | undefined, now: Date): PmsReview {
+  if (!validatedAt) return { lastOn: null, dueOn: null, overdue: true };
+  const last = parisDay(validatedAt);
+  const [y, m, d] = last.split("-");
+  const due = `${Number(y) + 1}-${m}-${m === "02" && d === "29" ? "28" : d}`;
+  return { lastOn: last, dueOn: due, overdue: parisDay(now) > due };
+}
 
 /** Plan de maîtrise sanitaire d'un établissement, prêt à afficher. */
 export async function haccpPms(
@@ -215,11 +234,21 @@ export async function haccpPms(
         upToDate: profile.validatedFingerprint === fingerprint,
       }
     : null;
+  const families = resolveFamilies(
+    input.method?.families ?? null,
+    deduceFamilies({ equipmentKinds: input.equipment.map((x) => x.kind), coolingMethods: input.coolingMethods.length }),
+  );
   return {
     establishmentName: input.establishment.name,
     ...plan,
     fingerprint,
     validation,
+    review: pmsReview(profile?.validatedAt, now),
+    method: {
+      families: families.codes,
+      deduced: families.deduced,
+      diagrams: families.codes.map((c) => buildDiagram(c, input.method?.answers)!),
+    },
     settings: {
       responsibleName: profile?.responsibleName ?? null,
       onSite: input.activity?.onSite ?? null,
@@ -405,6 +434,8 @@ export type PmsSnapshot = {
   settings: { responsibleName: string | null } & Record<string, unknown>;
   sections: PmsSection[];
   counts: Record<string, number>;
+  /** Revue annuelle (lot 3, v0.613) : absente des versions figées avant elle. */
+  review?: { lastOn: string | null; dueOn: string | null; overdue: boolean };
 };
 
 /** Versions validées du plan d'un établissement, la plus récente d'abord (sans le contenu). */
@@ -455,6 +486,18 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
     // H-15 : PMS scellé (QR de vérification, comme le dossier HACCP).
     ...(seal ? [{ kind: "seal" as const, qr: seal.qr, lines: seal.lines }] : []),
     { kind: "para", size: 9, text: head },
+    ...(plan.review
+      ? [
+          {
+            kind: "para" as const,
+            size: 9,
+            bold: plan.review.overdue,
+            text: plan.review.lastOn
+              ? `Revue annuelle du plan : dernière le ${frDay(plan.review.lastOn)}, prochaine au plus tard le ${frDay(plan.review.dueOn!)}${plan.review.overdue ? " : REVUE EN RETARD." : "."}`
+              : "Revue annuelle du plan : aucune revue enregistrée (validation du plan par le responsable, au moins une fois par an).",
+          },
+        ]
+      : []),
     {
       kind: "para",
       size: 9,
@@ -509,4 +552,84 @@ export async function haccpPmsPdf(
     footer: `${plan.establishmentName} · Plan de maîtrise sanitaire · édité le ${fmtDateTime(now)}`,
   });
   return { bytes, establishmentName: plan.establishmentName };
+}
+
+const familiesSchema = z.object({
+  establishmentId: z.string().uuid("Établissement invalide"),
+  families: z.array(z.enum(FAMILY_CODES as [string, ...string[]])).max(FAMILY_CODES.length),
+});
+
+/** Familles de production retenues (HX-06). Aucune cochée : retour à la déduction depuis les réglages. */
+export async function savePmsFamilies(ctx: AccessContext, raw: z.input<typeof familiesSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const { establishmentId, families } = familiesSchema.parse(raw);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const value = families.length ? FAMILY_CODES.filter((c) => families.includes(c)) : null;
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ f: P.productionFamilies })
+      .from(P)
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+    await tx
+      .insert(P)
+      .values({ establishmentId, organizationId: ctx.organizationId, productionFamilies: value, updatedBy: ctx.userId })
+      .onConflictDoUpdate({
+        target: P.establishmentId,
+        set: { productionFamilies: value, updatedBy: ctx.userId, updatedAt: new Date() },
+        where: eq(P.organizationId, ctx.organizationId),
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp.pms_families",
+      entityType: "haccp_pms_profile",
+      entityId: establishmentId,
+      before: { families: before?.f ?? null },
+      after: { families: value },
+    });
+  });
+}
+
+const answersSchema = z.object({
+  establishmentId: z.string().uuid("Établissement invalide"),
+  family: z.enum(FAMILY_CODES as [string, ...string[]], { message: "Famille de production inconnue" }),
+  answers: z.record(z.string(), z.array(z.boolean()).length(4)),
+});
+
+/** Réponses à l'arbre de décision CCP d'une famille (HX-06) : les étapes de la famille seulement, 4 oui/non chacune. */
+export async function savePmsCcpAnswers(ctx: AccessContext, raw: z.input<typeof answersSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const { establishmentId, family, answers } = answersSchema.parse(raw);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const steps = PRODUCTION_FAMILIES.find((f) => f.code === family)!.steps;
+  const picked: Record<string, boolean[]> = {};
+  for (const { step } of steps) {
+    const a = answers[answerKey(family, step)];
+    if (!a) throw new HaccpError("Répondez aux 4 questions pour chaque étape.");
+    picked[answerKey(family, step)] = a;
+  }
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ a: P.ccpAnswers })
+      .from(P)
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+    const next = { ...(before?.a ?? {}), ...picked };
+    await tx
+      .insert(P)
+      .values({ establishmentId, organizationId: ctx.organizationId, ccpAnswers: next, updatedBy: ctx.userId })
+      .onConflictDoUpdate({
+        target: P.establishmentId,
+        set: { ccpAnswers: next, updatedBy: ctx.userId, updatedAt: new Date() },
+        where: eq(P.organizationId, ctx.organizationId),
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "haccp.pms_ccp",
+      entityType: "haccp_pms_profile",
+      entityId: establishmentId,
+      before: { family, answers: Object.fromEntries(Object.keys(picked).map((k) => [k, before?.a?.[k] ?? null])) },
+      after: { family, answers: picked },
+    });
+  });
 }

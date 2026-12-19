@@ -467,7 +467,7 @@ export async function haccpDossier(
 
     {
       kind: "heading",
-      text: "Refroidissement rapide : courbe mesurée (règle : de 63 °C à moins de 10 °C en 2 h au plus)",
+      text: "Refroidissement rapide : courbe mesurée (de 63 °C à moins de 10 °C en 2 h au plus : obligatoire en restauration collective, repère du guide de bonnes pratiques en restauration commerciale)",
     },
     ...(coolings.length
       ? [
