@@ -7,7 +7,7 @@ import { weekBoard } from "@/lib/services/team/clock";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 
 export const metadata: Metadata = { title: "Pointeuse : semaine" };
 

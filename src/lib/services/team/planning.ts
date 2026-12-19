@@ -57,8 +57,11 @@ import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
+import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
+import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
 
-export class PlanningError extends Error {}
+export class PlanningError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -143,9 +146,22 @@ async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishm
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new PlanningError("Salarié introuvable.");
-  if (e.establishmentId !== establishmentId)
-    throw new PlanningError("Ce salarié est rattaché à un autre établissement.");
+  if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
+  // Audit RH v0.631 (P1-3) : prêt d'un salarié à un autre établissement de la même société (même employeur, même
+  // contrat). Entre deux sociétés différentes, c'est un prêt de main-d'œuvre (convention écrite, L8241-2) : refusé.
+  if (e.establishmentId !== establishmentId) {
+    const E = schema.establishments;
+    const rows = await dbx
+      .select({ id: E.id, companyId: E.companyId })
+      .from(E)
+      .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [e.establishmentId, establishmentId])));
+    const home = rows.find((r) => r.id === e.establishmentId),
+      host = rows.find((r) => r.id === establishmentId);
+    if (!home || !host || home.companyId !== host.companyId)
+      throw new PlanningError(
+        "Ce salarié dépend d'une autre société : un prêt entre sociétés demande une convention écrite (C. trav. L8241-2).",
+      );
+  }
   if (e.archivedAt) throw new PlanningError("Ce salarié est sorti des effectifs.");
   return e;
 }
@@ -212,12 +228,12 @@ export async function createShift(ctx: AccessContext, input: ShiftInput, dbx: DB
 }
 
 async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: { write?: boolean } = { write: true }) {
-  if (!isUuid(id)) throw new PlanningError("Shift introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   const [s] = await dbx
     .select()
     .from(schema.shifts)
     .where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId)));
-  if (!s) throw new PlanningError("Shift introuvable.");
+  if (!s) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, s.establishmentId, dbx);
   if (opts.write !== false) await openPeriod(dbx, ctx, s.establishmentId, s.date);
   return s;
@@ -314,12 +330,12 @@ export async function setAbsence(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(input.employeeId)) throw new PlanningError("Salarié introuvable.");
+  if (!isUuid(input.employeeId)) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, input.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new PlanningError("Salarié introuvable.");
+  if (!e) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   const from = isoDate.parse(input.date),
     until = input.until ? isoDate.parse(input.until) : from;
@@ -367,13 +383,13 @@ export async function setAbsence(
 
 export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new PlanningError("Absence introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const [a] = await dbx
     .select({ a: schema.planningAbsences, est: schema.employees.establishmentId })
     .from(schema.planningAbsences)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
     .where(and(eq(schema.planningAbsences.id, id), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
-  if (!a) throw new PlanningError("Absence introuvable.");
+  if (!a) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.est, dbx);
   await openPeriod(dbx, ctx, a.est, a.a.date);
   await dbx.transaction(async (tx) => {
@@ -573,7 +589,7 @@ export async function moveAbsences(
 ) {
   assertPermission(ctx, "team.manage");
   const list = [...new Set(ids)].filter(isUuid);
-  if (!list.length || list.length > 62) throw new PlanningError("Absence introuvable.");
+  if (!list.length || list.length > 62) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   if (!Number.isInteger(to.dayOffset) || Math.abs(to.dayOffset) > 366)
     throw new PlanningError("Jour d'arrivée invalide.");
   const rows = await dbx
@@ -583,7 +599,7 @@ export async function moveAbsences(
     .where(
       and(inArray(schema.planningAbsences.id, list), eq(schema.planningAbsences.organizationId, ctx.organizationId)),
     );
-  if (rows.length !== list.length) throw new PlanningError("Absence introuvable.");
+  if (rows.length !== list.length) throw new PlanningError("Absence introuvable.", { code: "introuvable" });
   const from = rows[0]!;
   if (rows.some((r) => r.a.employeeId !== from.a.employeeId))
     throw new PlanningError("Un bloc d'absence ne concerne qu'un salarié.");
@@ -635,6 +651,17 @@ export async function moveAbsences(
     });
   });
   return { moved: moves.length };
+}
+
+/**
+ * Audit RH v0.631 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
+ * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
+ */
+function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
+  const cur = currentWorkPermit(employeeWorkPermits(e));
+  if (!cur) return null;
+  if (cur.pending) return "";
+  return cur.expiry ?? null;
 }
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
@@ -848,6 +875,8 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: previousWeeks(r.employee.id),
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
+        contractMinutes: r.contractMinutes,
+        workPermitExpiry: permitCheck(r.employee),
         availability: availabilityRows.filter((a) => a.employeeId === r.employee.id),
       }),
     );
@@ -885,6 +914,33 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         });
   }
   const unassigned = shiftRows.filter((s) => !s.employeeId);
+  // Audit RH v0.631 (P1-3) : salariés des autres établissements de la même société, qu'on peut prêter à celui-ci.
+  const E = schema.establishments;
+  const [here] = await dbx.select({ companyId: E.companyId }).from(E).where(eq(E.id, establishmentId));
+  const rowSet = new Set(rows.map((r) => r.employee.id));
+  const loanable = here
+    ? (
+        await dbx
+          .select({
+            id: schema.employees.id,
+            firstName: schema.employees.firstName,
+            lastName: schema.employees.lastName,
+            team: schema.employees.team,
+            establishmentName: E.name,
+          })
+          .from(schema.employees)
+          .innerJoin(E, eq(E.id, schema.employees.establishmentId))
+          .where(
+            and(
+              eq(schema.employees.organizationId, ctx.organizationId),
+              eq(E.companyId, here.companyId),
+              ne(schema.employees.establishmentId, establishmentId),
+              isNull(schema.employees.archivedAt),
+            ),
+          )
+          .orderBy(...empOrder)
+      ).filter((x) => !rowSet.has(x.id))
+    : [];
   const plannedMinutes = rows.reduce((n, r) => n + r.minutes, 0);
   const costKnown = rows.filter((r) => r.minutes > 0).every((r) => r.cost !== null);
   const cost = rows.reduce((t, r) => (r.cost ? t.plus(r.cost) : t), new D(0));
@@ -894,6 +950,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     days,
     rows,
     hidden,
+    loanable,
     unassigned,
     teams,
     alerts,
@@ -1404,9 +1461,15 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
   });
 }
 
-export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string, dbx: DB = defaultDb) {
+/**
+ * Annule la validation d'un shift : les heures réelles sont effacées, le planning montre de nouveau les heures pointées.
+ * `reasonInput = null` (v0.633.1, bouton « Dévalider » de la petite fenêtre, demande de Jonas du 19/12) : sans motif, comme
+ * la modification directe d'un shift validé (choix du 06/12), et les repas prévus du shift sont gardés. Mois clos : refusé
+ * (loadShift → openPeriod, verrou RH compris). Toujours noté au journal (`shift.unvalidate`).
+ */
+export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const reason = validationReason(reasonInput);
+  const reason = reasonInput === null ? null : validationReason(reasonInput);
   const before = await loadShift(ctx, id, dbx);
   if (!before.validatedAt) throw new PlanningError("Ce shift n'est pas validé.");
   await dbx.transaction(async (tx) => {
@@ -1416,7 +1479,7 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
         actualStart: null,
         actualEnd: null,
         actualBreakMinutes: null,
-        meals: 0,
+        meals: reason === null ? before.meals : 0,
         noShow: false,
         validatedAt: null,
         validatedBy: null,
@@ -1430,7 +1493,7 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
       entityType: "shift",
       entityId: id,
       before,
-      after: { reason },
+      after: reason === null ? { quick: true } : { reason },
     });
   });
 }
@@ -1762,7 +1825,7 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
     .select()
     .from(schema.shifts)
     .where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.id, list)));
-  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.");
+  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   for (const est of new Set(rows.map((r) => r.establishmentId))) await requireEstablishment(ctx, est, dbx);
   const del = rows;
   const validated = del.filter((x) => x.validatedAt).length;
@@ -1936,12 +1999,12 @@ export async function listShiftTemplates(ctx: AccessContext, establishmentId: st
 }
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new PlanningError("Shift prédéfini introuvable.");
+  if (!isUuid(id)) throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
   const [t] = await dbx
     .select()
     .from(schema.shiftTemplates)
     .where(and(eq(schema.shiftTemplates.id, id), eq(schema.shiftTemplates.organizationId, ctx.organizationId)));
-  if (!t) throw new PlanningError("Shift prédéfini introuvable.");
+  if (!t) throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -1958,7 +2021,8 @@ export async function saveShiftTemplate(
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadTemplate(ctx, id, dbx);
-      if (before.establishmentId !== d.establishmentId) throw new PlanningError("Shift prédéfini introuvable.");
+      if (before.establishmentId !== d.establishmentId)
+        throw new PlanningError("Shift prédéfini introuvable.", { code: "introuvable" });
       const [row] = await tx.update(schema.shiftTemplates).set(d).where(eq(schema.shiftTemplates.id, id)).returning();
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -2046,11 +2110,11 @@ export async function createSplitShift(
   if (toMinutes(resume.startTime) <= span({ startTime: String(first.startTime), endTime: String(first.endTime) }).end)
     throw new PlanningError("La reprise doit être après la fin du premier service.");
   return dbx.transaction(async (tx) => {
-    const a = await createShift(ctx, first, tx as unknown as DB);
+    const a = await createShift(ctx, first, tx);
     const b = await createShift(
       ctx,
       { ...first, startTime: resume.startTime, endTime: resume.endTime, breakMinutes: 0, meals: "0" },
-      tx as unknown as DB,
+      tx,
     );
     return [a, b] as const;
   });
@@ -2633,4 +2697,101 @@ export async function cumulativeBalances(
     out.set(id, unknown || !since ? null : { minutes: total, since });
   }
   return out;
+}
+
+/* ── Remplaçant pour un shift (audit RH v0.610, lot 4, v0.633) ─────────── */
+
+/**
+ * Collègues à qui donner ce shift, du plus simple au plus risqué (src/lib/team/replacement.ts) : salariés de
+ * l'établissement et des autres restaurants de la même société (prêt), sous contrat ce jour-là. Lecture seule ;
+ * « Lui donner » passe par moveShift et ses contrôles habituels.
+ */
+export async function suggestReplacements(ctx: AccessContext, shiftId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const [shift] = await dbx
+    .select()
+    .from(schema.shifts)
+    .where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.id, String(shiftId))));
+  if (!shift) throw new PlanningError("Shift introuvable.");
+  await requireEstablishment(ctx, shift.establishmentId, dbx);
+  const monday = mondayOf(shift.date),
+    sunday = addDays(monday, 6);
+  const E = schema.establishments;
+  const [here] = await dbx.select({ companyId: E.companyId }).from(E).where(eq(E.id, shift.establishmentId));
+  const emps = await dbx
+    .select({ e: schema.employees, estName: E.name })
+    .from(schema.employees)
+    .innerJoin(E, eq(E.id, schema.employees.establishmentId))
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        isNull(schema.employees.archivedAt),
+        here
+          ? or(eq(schema.employees.establishmentId, shift.establishmentId), eq(E.companyId, here.companyId))
+          : eq(schema.employees.establishmentId, shift.establishmentId),
+      ),
+    );
+  const ids = emps.map((r) => r.e.id);
+  if (!ids.length) return { shift: { id: shift.id, date: shift.date, team: shift.team }, suggestions: [] };
+  const AV = schema.employeeAvailabilities;
+  const [contracts, weekShifts, absences, avail] = await allFor(dbx, [
+    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+    () =>
+      dbx
+        .select()
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            inArray(schema.shifts.employeeId, ids),
+            gte(schema.shifts.date, addDays(monday, -7)),
+            lte(schema.shifts.date, sunday),
+          ),
+        ),
+    () =>
+      dbx
+        .select()
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            inArray(schema.planningAbsences.employeeId, ids),
+            gte(schema.planningAbsences.date, monday),
+            lte(schema.planningAbsences.date, sunday),
+          ),
+        ),
+    () =>
+      dbx
+        .select()
+        .from(AV)
+        .where(
+          and(eq(AV.organizationId, ctx.organizationId), inArray(AV.employeeId, ids), ne(AV.status, "disponible")),
+        ),
+  ]);
+  const candidates: ReplacementCandidate[] = [];
+  for (const { e, estName } of emps) {
+    const c = contracts.find((x) => x.employeeId === e.id && isActiveOn(x, shift.date));
+    if (!c) continue;
+    const contractMinutes = c.weeklyHours ? Math.round(Number(new D(c.weeklyHours).times(60).toFixed(0))) : null;
+    candidates.push({
+      id: e.id,
+      name: `${e.firstName} ${e.lastName}`.trim(),
+      team: e.team,
+      loanFrom: e.establishmentId === shift.establishmentId ? null : estName,
+      opts: {
+        birthDate: e.birthDate,
+        partTime: contractMinutes !== null && contractMinutes < 35 * 60,
+        contractMinutes,
+        workPermitExpiry: permitCheck(e),
+        availability: avail.filter((a) => a.employeeId === e.id),
+      },
+    });
+  }
+  const suggestions = rankReplacements(
+    shift,
+    monday,
+    candidates,
+    weekShifts.filter((s) => s.id !== shift.id),
+    absences,
+  );
+  return { shift: { id: shift.id, date: shift.date, team: shift.team }, suggestions };
 }

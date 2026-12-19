@@ -7,7 +7,8 @@ import { listSensors } from "@/lib/services/haccp/haccp-sensors";
 import { formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { RoundForm } from "../round-form";
 
 export const metadata: Metadata = { title: "Relevés de température" };
@@ -24,7 +25,7 @@ export default async function RoundPage({
   // Sonde active reliée à l'équipement : le relevé se fait tout seul (choix « Sonde connectée » par défaut), la saisie à la main reste possible.
   const sensorOf = new Map(sensors.filter((x) => !x.sensor.archivedAt).map((x) => [x.sensor.equipmentId, x]));
   return (
-    <div className="max-w-xl">
+    <div className="max-w-xl md:max-w-none">
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Relevés de température"

@@ -15,13 +15,14 @@ import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { lastSalesImport } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
 /**
  * Serveurs de caisse reliés aux salariés (FIN-SALES-010) : CA par heure travaillée et classement. Lecture : « sales.view »
  * et « team.view » (donnée personnelle de salarié, K-114). Association : « team.manage », auditée. Les heures viennent du
  * module Équipe (validées, pointées, sinon planning publié) via `payrollCostInputs`, sans aucune saisie supplémentaire.
  */
-export class ServerLinkError extends Error {}
+export class ServerLinkError extends DomainError {}
 
 async function guard(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
   assertPermission(ctx, "sales.view");
@@ -175,7 +176,7 @@ export async function setServerLink(
           eq(E.establishmentId, input.establishmentId),
         ),
       );
-    if (!e) throw new ServerLinkError("Salarié introuvable dans cet établissement.");
+    if (!e) throw new ServerLinkError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
   }
   const L = schema.salesServerLinks;
   const where = and(

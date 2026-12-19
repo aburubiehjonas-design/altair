@@ -13,8 +13,9 @@ import { assertPermission, canAccessEstablishment, type AccessContext } from "@/
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollDeductionError extends Error {}
+export class PayrollDeductionError extends DomainError {}
 
 /** Fiche salarié du compte connecté (même règle que l'espace salarié, sans dépendance circulaire avec le planning). */
 async function myEmployee(ctx: AccessContext, dbx: DB) {
@@ -94,7 +95,7 @@ export async function createDeduction(ctx: AccessContext, input: z.input<typeof 
         eq(schema.employees.establishmentId, d.establishmentId),
       ),
     );
-  if (!emp) throw new PayrollDeductionError("Salarié introuvable dans cet établissement.");
+  if (!emp) throw new PayrollDeductionError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.payrollDeductions)
@@ -200,13 +201,13 @@ export async function decideAdvance(
   note?: string | null,
 ) {
   assertPermission(ctx, "team.sensitive");
-  if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.");
+  if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!r) throw new PayrollDeductionError("Demande introuvable.");
+  if (!r) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const decisionNote = note?.trim().slice(0, 200) || null;
@@ -243,13 +244,13 @@ export async function decideAdvance(
 
 export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  if (!isUuid(id)) throw new PayrollDeductionError("Ligne introuvable.");
+  if (!isUuid(id)) throw new PayrollDeductionError("Ligne introuvable.", { code: "introuvable" });
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!r) throw new PayrollDeductionError("Ligne introuvable.");
+  if (!r) throw new PayrollDeductionError("Ligne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(T).where(eq(T.id, id));
@@ -268,7 +269,7 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
 /** Marque un acompte accepté comme versé (date du versement), ou annule ce marquage (`paidOn` null). */
 export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
-  if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.");
+  if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
   if (paidOn !== null && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn))
     throw new PayrollDeductionError("Date de versement invalide.");
   const T = schema.payrollDeductions;
@@ -276,7 +277,7 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
     .select()
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!r || r.kind !== "acompte") throw new PayrollDeductionError("Acompte introuvable.");
+  if (!r || r.kind !== "acompte") throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
   if (r.status !== "accepte") throw new PayrollDeductionError("Seul un acompte accepté peut être marqué versé.");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {

@@ -51,12 +51,12 @@ export const orderGroupSchema = z.object({
 export type OrderGroupInput = z.input<typeof orderGroupSchema>;
 
 async function loadGroup(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new OrderError("Commande groupée introuvable.");
+  if (!isUuid(id)) throw new OrderError("Commande groupée introuvable.", { code: "introuvable" });
   const [g] = await dbx
     .select()
     .from(G)
     .where(and(eq(G.id, id), eq(G.organizationId, ctx.organizationId)));
-  if (!g) throw new OrderError("Commande groupée introuvable.");
+  if (!g) throw new OrderError("Commande groupée introuvable.", { code: "introuvable" });
   const children = await dbx
     .select()
     .from(O)

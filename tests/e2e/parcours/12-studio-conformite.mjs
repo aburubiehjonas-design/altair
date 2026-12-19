@@ -85,6 +85,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await g.page.goto(BASE + "/reseaux-sociaux/reglages");
       // v0.569 : connexions et réglages des réseaux dans Réglages › Connexions ; statistiques réunies.
       await g.page.waitForURL(/\/administration\/connexions/);
+      // v0.634.2 : une ligne par compte, le détail s'ouvre au clic.
+      await g.page.locator('[data-connection="meta"] > summary').click();
       await g.page.locator('[data-meta-state="awaiting"]').waitFor();
       // v0.582 (Jonas, 18/12) : plus de bloc « Automatique » ; réseaux et hashtags se choisissent dans « Programmer ».
       assert.equal(await g.page.locator('input[name="autoEvents"], input[name="autoReviews"]').count(), 0);

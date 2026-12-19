@@ -57,6 +57,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { pickDueListings } from "@/lib/reputation/sync-budget";
 import {
   OPEN_PUBLICATION,
   forgetSyncedReviews,
@@ -69,8 +70,6 @@ const C = schema.integrationConnections,
   V = schema.reviews;
 /** Bouton existant « Se connecter avec Google » (Comptes à relier) : seule façon de relier Google à ALTAIR. */
 export const GOOGLE_CONNECT_HREF = "/connect/comptes";
-/** Une lecture par fiche au plus toutes les minutes (boucle googleReviewsTick, v0.303 ; 25 minutes avant). */
-export const SYNC_INTERVAL_MS = 55_000;
 /** Intervalle minimal entre deux relevés des chiffres de la fiche (API Performance : données journalières). */
 export const INSIGHTS_INTERVAL_MS = 12 * 3_600_000;
 
@@ -628,6 +627,10 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         isNull(schema.organizations.suspendedAt),
       ),
     );
+  // v0.638 (audit MKX-09) : les fiches de toutes les organisations partagent le quota Google ; elles sont choisies
+  // ensemble (les moins récemment lues d'abord, au plus REVIEW_READS_PER_MINUTE par minute) puis lues organisation par organisation.
+  const ready: { orgId: string; ctx: AccessContext; listings: Awaited<ReturnType<typeof establishmentConnections>> }[] =
+    [];
   for (const { c } of orgs) {
     if (!hasBusinessScope(c)) continue; // compte relié sans le droit sur les fiches : rien à lire
     try {
@@ -658,20 +661,35 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         });
         continue;
       }
-      for (const e of listings) {
-        if (!e.establishmentId || !locationOf(e) || !canAccessEstablishment(ctx, e.establishmentId)) continue;
-        if (e.lastSyncAt && now.getTime() - e.lastSyncAt.getTime() < SYNC_INTERVAL_MS) continue;
-        const r = await syncGoogleReviews(ctx, e.establishmentId, now, dbx, f);
-        out.synced++;
-        out.added += r.added;
-      }
-      out.published += (await publishDueReplies(c.organizationId, now, dbx, f)).published;
+      ready.push({
+        orgId: c.organizationId,
+        ctx,
+        listings: listings.filter((e) => e.establishmentId && canAccessEstablishment(ctx, e.establishmentId)),
+      });
     } catch (e) {
       console.error(
         "[google] organisation",
         c.organizationId,
         e instanceof PermissionDeniedError ? e.message : safeError(e),
       );
+    }
+  }
+  const due = pickDueListings(
+    ready.flatMap((r) => r.listings.map((e) => ({ key: e.id, lastSyncAt: e.lastSyncAt, orgId: r.orgId }))),
+    now,
+  );
+  for (const r of ready) {
+    try {
+      for (const d of due) {
+        if (d.orgId !== r.orgId) continue;
+        const e = r.listings.find((x) => x.id === d.key)!;
+        const res = await syncGoogleReviews(r.ctx, e.establishmentId!, now, dbx, f);
+        out.synced++;
+        out.added += res.added;
+      }
+      out.published += (await publishDueReplies(r.orgId, now, dbx, f)).published;
+    } catch (e) {
+      console.error("[google] organisation", r.orgId, e instanceof PermissionDeniedError ? e.message : safeError(e));
     }
   }
   return out;

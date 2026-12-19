@@ -48,6 +48,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, teamMailConfig, enqueueMailId, type MailConfig } from "@/lib/services/core/mail";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const N = schema.notifications,
@@ -56,7 +57,7 @@ const N = schema.notifications,
   T = schema.notificationTemplates,
   S = schema.pushSubscriptions;
 
-export class NotificationError extends Error {}
+export class NotificationError extends DomainError {}
 
 export interface NotificationInput {
   /** Sujet du catalogue (planning, absences…) ou ancien `kind` (rangé dans son sujet). */
@@ -715,7 +716,7 @@ export async function removePushSubscription(ctx: AccessContext, id: string, dbx
       .delete(S)
       .where(and(eq(S.id, id), eq(S.organizationId, ctx.organizationId), eq(S.userId, ctx.userId)))
       .returning({ id: S.id });
-    if (!r.length) throw new NotificationError("Appareil introuvable.");
+    if (!r.length) throw new NotificationError("Appareil introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

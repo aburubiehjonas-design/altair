@@ -8,12 +8,11 @@ import { importSalesFile } from "@/lib/services/finance/sales";
 import {
   createInventory,
   listItems,
-  recipeVersionHistory,
-  saveRecipe,
   saveInventoryCounts,
   validateInventory,
   StockError,
 } from "@/lib/services/purchasing/stock";
+import { recipeVersionHistory, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
 import {
   SalesRecipeError,

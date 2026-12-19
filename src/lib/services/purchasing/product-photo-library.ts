@@ -16,6 +16,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { fileProductName, isLotImage, nameWords } from "@/lib/services/purchasing/product-photo-lot-rules";
+import { DomainError } from "@/lib/errors";
 
 const L = schema.productPhotoLibrary;
 const F = schema.productPhotoFolders;
@@ -265,7 +266,7 @@ export async function deleteLibraryPhoto(adminUserId: string, id: string, dbx: D
 // d'autres noms à une photo. Administrateur ALTAIR seulement, journal d'audit à chaque écriture. Rien n'est copié chez les
 // restaurants : le rapprochement par le nom reste fait à l'affichage, la photo mise par un restaurant passe toujours avant.
 
-export class LibraryError extends Error {}
+export class LibraryError extends DomainError {}
 
 const MAX_ALIASES = 20;
 const cleanLabel = (v: string) => v.replace(/\s+/g, " ").trim().slice(0, 60);
@@ -443,14 +444,14 @@ export async function updateLibraryPhoto(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  if (!isUuid(id)) throw new LibraryError("Photo introuvable.");
+  if (!isUuid(id)) throw new LibraryError("Photo introuvable.", { code: "introuvable" });
   const name = cleanLabel(input.name).slice(0, 120);
   const key = libraryKey(name);
   if (!key) throw new LibraryError("Donnez le nom du produit.");
   const aliases = parseAliases(input.aliases).filter((a) => libraryKey(a) !== key);
   const others = await dbx.select({ id: L.id, name: L.name, key: L.nameKey, aliases: L.aliases }).from(L);
   const me = others.find((o) => o.id === id);
-  if (!me) throw new LibraryError("Photo introuvable.");
+  if (!me) throw new LibraryError("Photo introuvable.", { code: "introuvable" });
   const taken = new Map<string, string>();
   for (const o of others)
     if (o.id !== id) {

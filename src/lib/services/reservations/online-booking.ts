@@ -11,7 +11,7 @@ import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isBookingPlacement, placementSource } from "@/lib/reservations/channels";
+import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
@@ -25,6 +25,7 @@ import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 export const ONLINE_IP_LIMIT = 5;
 const ONLINE_IP_WINDOW_MINUTES = 60;
@@ -126,7 +127,7 @@ export async function saveOnlineSettings(
       .values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, ...values })
       .onConflictDoUpdate({ target: t.establishmentId, set: values, where: eq(t.organizationId, ctx.organizationId) })
       .returning();
-    if (!row) throw new ReservationError("Établissement introuvable.");
+    if (!row) throw new ReservationError("Établissement introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -309,7 +310,7 @@ export const publicBookingSchema = z.object({
     .transform((v) => v === true || v === "1"),
 });
 
-export class PublicBookingError extends Error {}
+export class PublicBookingError extends DomainError {}
 
 /** Enregistre la demande du client. Renvoie le statut retenu (« en_attente » ou « confirmee »). */
 export async function publicBook(
@@ -342,12 +343,12 @@ export async function publicBook(
       firstName: d.firstName,
       phone: d.phone,
       email: d.email,
-      source: isBookingPlacement(via) ? placementSource(via) : "site",
+      source: isLinkPlacement(via) ? linkPlacementSource(via) : "site",
       status,
       request: d.request,
       internalNote:
-        isBookingPlacement(via) && via !== "site"
-          ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})`
+        isLinkPlacement(via) && via !== "site"
+          ? `Réservation en ligne (${via === "google" ? "bouton Google" : via === "instagram" ? "bouton Instagram" : `lien ${linkPlacementLabel(via)}`})`
           : "Réservation en ligne",
       sendEmail: status === "confirmee" && !!d.email,
       publicBooking: true,

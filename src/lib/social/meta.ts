@@ -137,6 +137,81 @@ export async function exchangeMetaCode(
   return str(long.access_token, 1000) ?? shortToken;
 }
 
+/* ──────────────── Publicité : LECTURE SEULE (v0.639, audit Marketing lot 6) ──────────────── */
+/**
+ * Dépenses publicitaires Meta en lecture : autorisation `ads_read` seule (jamais `ads_management`), demandée par une
+ * connexion à part. Standard access suffit pour le compte publicitaire du restaurant de l'administrateur de l'application ;
+ * les autres restaurants demandent l'accès avancé (examen Meta). Seulement des GET : ALTAIR ne crée, ne modifie ni ne
+ * dépense rien. Documentation Meta vérifiée le 19/12/2026 (Marketing API › Authorization, Insights).
+ */
+export const META_ADS_SCOPES = ["ads_read"] as const;
+
+export function metaAdsLoginUrl(appId: string, redirectUri: string, state: string): string {
+  const q = new URLSearchParams({
+    client_id: appId,
+    redirect_uri: redirectUri,
+    state,
+    response_type: "code",
+    display: "page",
+    scope: META_ADS_SCOPES.join(","),
+  });
+  return `${META_DIALOG_URL}?${q}`;
+}
+
+export type MetaAdAccount = { id: string; name: string; currency: string; active: boolean };
+
+/** Comptes publicitaires visibles avec l'accès (« act_123… »). */
+export async function listMetaAdAccounts(
+  token: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<MetaAdAccount[]> {
+  const r = await call(fetcher, token, "GET", "/me/adaccounts", {
+    fields: "id,name,currency,account_status",
+    limit: "50",
+  });
+  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+  return data
+    .filter((a) => typeof a.id === "string" && /^act_\d{3,30}$/.test(a.id))
+    .map((a) => ({
+      id: a.id as string,
+      name: str(a.name, 120) ?? (a.id as string),
+      currency: str(a.currency, 3) ?? "EUR",
+      active: a.account_status === 1,
+    }));
+}
+
+export type MetaAdDay = { day: string; spend: string; impressions: number; clicks: number; reach: number | null };
+const DECIMAL = /^\d{1,10}(\.\d{1,2})?$/;
+const intOf = (v: unknown) => (typeof v === "string" && /^\d{1,12}$/.test(v) ? Number(v) : 0);
+
+/** Dépense et résultats jour par jour (montants rendus en texte par Meta, gardés en décimal exact). */
+export async function readMetaAdDays(
+  token: string,
+  accountId: string,
+  since: string,
+  until: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<MetaAdDay[]> {
+  if (!/^act_\d{3,30}$/.test(accountId)) throw new MetaError("Compte publicitaire invalide.");
+  const r = await call(fetcher, token, "GET", `/${accountId}/insights`, {
+    fields: "spend,impressions,clicks,reach",
+    level: "account",
+    time_increment: "1",
+    time_range: JSON.stringify({ since, until }),
+    limit: "100",
+  });
+  const data = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+  return data
+    .filter((d) => typeof d.date_start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date_start))
+    .map((d) => ({
+      day: d.date_start as string,
+      spend: typeof d.spend === "string" && DECIMAL.test(d.spend) ? d.spend : "0",
+      impressions: intOf(d.impressions),
+      clicks: intOf(d.clicks),
+      reach: typeof d.reach === "string" && /^\d{1,12}$/.test(d.reach) ? Number(d.reach) : null,
+    }));
+}
+
 export type MetaPage = { id: string; name: string; token: string; igUserId: string | null; igUsername: string | null };
 
 /** Pages Facebook que la personne administre, avec leur jeton et le compte Instagram professionnel relié. */
@@ -289,6 +364,73 @@ export async function publishFacebook(
     }
   }
   return { id: postId, permalink };
+}
+
+/**
+ * Reel Instagram (v0.637) : conteneur REELS lu par Instagram à l'adresse publique de la vidéo, puis publication quand
+ * Instagram a fini de la préparer (souvent 30 s à 2 min). `container` : conteneur déjà créé lors d'un essai précédent.
+ * Renvoie `{ pending }` si la vidéo n'est pas encore prête (nouvel essai au passage suivant, sans recréer le conteneur).
+ */
+export async function publishInstagramReel(
+  c: MetaConnection,
+  videoUrl: string,
+  caption: string,
+  container: string | null,
+  fetcher: MetaFetcher = defaultFetcher(),
+  wait: Wait = realWait,
+): Promise<Published | { pending: string }> {
+  if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
+  let creation = container;
+  if (!creation) {
+    const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, {
+      media_type: "REELS",
+      video_url: videoUrl,
+      caption,
+      share_to_feed: "true",
+    });
+    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (conteneur du reel).", true);
+    creation = box.id;
+  }
+  for (let i = 0; i < 12; i++) {
+    const s = await call(fetcher, c.token, "GET", `/${creation}`, { fields: "status_code" });
+    if (s.status_code === "FINISHED") break;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
+      throw new MetaError(
+        "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.",
+      );
+    if (i === 11) return { pending: creation };
+    await wait(10_000);
+  }
+  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation });
+  if (!isId(pub.id)) throw new MetaError("Réponse Meta inattendue (publication du reel).", true);
+  let permalink: string | null = null;
+  try {
+    const m = await call(fetcher, c.token, "GET", `/${pub.id}`, { fields: "permalink" });
+    permalink = typeof m.permalink === "string" && m.permalink.startsWith("https://") ? m.permalink : null;
+  } catch {
+    /* le lien n'est pas indispensable */
+  }
+  return { id: pub.id, permalink };
+}
+
+/** Vidéo sur la page Facebook (v0.637) : POST /{page}/videos avec l'adresse publique (file_url) et la légende. */
+export async function publishFacebookVideo(
+  c: MetaConnection,
+  videoUrl: string,
+  caption: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<Published> {
+  const b = await call(fetcher, c.token, "POST", `/${c.pageId}/videos`, { file_url: videoUrl, description: caption });
+  if (!isId(b.id)) throw new MetaError("Réponse Meta inattendue (vidéo Facebook).", true);
+  let permalink: string | null = null;
+  try {
+    const m = await call(fetcher, c.token, "GET", `/${b.id}`, { fields: "permalink_url" });
+    const u = typeof m.permalink_url === "string" ? m.permalink_url : null;
+    permalink = u ? (u.startsWith("https://") ? u : u.startsWith("/") ? `https://www.facebook.com${u}` : null) : null;
+  } catch {
+    /* idem */
+  }
+  return { id: b.id, permalink };
 }
 
 /* ──────────────── Statistiques ──────────────── */
@@ -481,6 +623,24 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         expires_in: 5_184_000,
       },
     };
+  if (method === "GET" && p === "/me/adaccounts")
+    return {
+      status: 200,
+      body: { data: [{ id: "act_1234567890", name: "Compte pub de test", currency: "EUR", account_status: 1 }] },
+    };
+  if (method === "GET" && /^\/act_\d+\/insights$/.test(p)) {
+    const range = JSON.parse(url.searchParams.get("time_range") ?? "{}") as { since?: string; until?: string };
+    const out = [];
+    for (
+      let d = new Date(`${range.since}T12:00:00Z`);
+      d <= new Date(`${range.until}T12:00:00Z`);
+      d = new Date(d.getTime() + 86_400_000)
+    ) {
+      const day = d.toISOString().slice(0, 10);
+      out.push({ date_start: day, date_stop: day, spend: "12.50", impressions: "1000", clicks: "20", reach: "800" });
+    }
+    return { status: 200, body: { data: out } };
+  }
   if (method === "GET" && p === "/me/accounts")
     return {
       status: 200,
@@ -540,6 +700,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
       body: body.get("published") === "false" ? { id } : { id, post_id: `${p.split("/")[1]}_${id}` },
     };
   }
+  if (method === "POST" && /\/videos$/.test(p)) return { status: 200, body: { id: String(++mockSeq) } };
   if (method === "POST" && /\/feed$/.test(p)) return { status: 200, body: { id: `${p.split("/")[1]}_${++mockSeq}` } };
   if (method === "POST" && /\/photo_stories$/.test(p))
     return { status: 200, body: { success: true, post_id: `${p.split("/")[1]}_${++mockSeq}` } };

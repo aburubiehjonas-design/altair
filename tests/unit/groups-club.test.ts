@@ -16,6 +16,8 @@ import {
   CLUB_API,
   assertAllowedClubUrl,
   clubTime,
+  CLUB_PDF_ABSENT,
+  clubPdfBytes,
   liveClubReader,
   mapClubReservation,
   type ClubFetch,
@@ -212,5 +214,61 @@ describe("lecture du compte du Club (faux serveur, réponses fictives)", () => {
     await expect(liveClubReader(fake).read({ login: "x", password: "mauvais" })).rejects.toThrow(
       "refuse l'identifiant",
     );
+  });
+  it("fiche PDF : demandée comme le site du Club, jamais si le Club n'en a pas, échec signalé", async () => {
+    const accepts: string[] = [];
+    const res = (status: number, body: unknown, bytes?: Uint8Array) => ({
+      status,
+      headers: { get: () => null },
+      json: async () => body,
+      arrayBuffer: async () => (bytes ?? new Uint8Array()).buffer as ArrayBuffer,
+    });
+    const fake =
+      (download: (accept: string) => ReturnType<typeof res>): ClubFetch =>
+      async (url, init) => {
+        const u = new URL(url);
+        if (u.pathname === "/api/utilisateur/login") return res(200, { token: "jeton" });
+        if (u.pathname === "/api/reservations")
+          return res(200, {
+            reservations:
+              u.searchParams.get("typeReservation") === "planning"
+                ? [
+                    { ...row, pdf: true },
+                    { ...row, idReservation: 9004, pdf: false },
+                  ]
+                : [],
+          });
+        accepts.push(`${u.searchParams.get("idReservation")} ${init.headers.Accept}`);
+        return download(init.headers.Accept ?? "");
+      };
+    // Un serveur qui refuse « application/json » seul pour un PDF (code 406) : la fiche est quand même reçue.
+    const strict = fake((a) =>
+      a.includes("application/pdf") ? res(200, null, new TextEncoder().encode("%PDF-1.7 x")) : res(406, {}),
+    );
+    const r = await liveClubReader(strict, { wantPdf: () => true }).read({ login: "a", password: "b" });
+    expect(r.pdfs.map((p) => p.externalRef)).toEqual(["9001"]);
+    expect(accepts).toHaveLength(1);
+    expect(accepts[0]).toMatch(/^9001 application\/pdf/);
+    const ko = await liveClubReader(
+      fake(() => res(500, {})),
+      { wantPdf: () => true },
+    ).read({ login: "a", password: "b" });
+    expect(ko.pdfs).toEqual([]);
+    expect(ko.skipped).toEqual([{ ref: "9001", reason: "Fiche PDF refusée par le Club (code 500)" }]);
+    expect(ko.pdfMissing).toEqual({
+      "9001": "Fiche PDF refusée par le Club (code 500)",
+      "9004": CLUB_PDF_ABSENT,
+    });
+    expect(r.pdfMissing).toEqual({ "9004": CLUB_PDF_ABSENT });
+  });
+  it("octets de la fiche : brut, précédé d'octets, ou en base64 dans un JSON", () => {
+    const pdf = new TextEncoder().encode("%PDF-1.7 fiche");
+    expect(clubPdfBytes(pdf)).toEqual(pdf);
+    expect(clubPdfBytes(new Uint8Array([0xef, 0xbb, 0xbf, ...pdf]))).toEqual(pdf);
+    const b64 = Buffer.from(pdf).toString("base64");
+    expect(clubPdfBytes(new TextEncoder().encode(JSON.stringify({ file: b64 })))).toEqual(pdf);
+    expect(clubPdfBytes(new TextEncoder().encode(`"${b64}"`))).toEqual(pdf);
+    expect(clubPdfBytes(new TextEncoder().encode('{"message":"erreur"}'))).toBeNull();
+    expect(clubPdfBytes(new Uint8Array())).toBeNull();
   });
 });

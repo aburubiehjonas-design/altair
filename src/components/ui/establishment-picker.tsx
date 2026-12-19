@@ -1,0 +1,18 @@
+import { EstablishmentSelect } from "./establishment-select";
+
+/**
+ * Choix de l'établissement, affiché seulement s'il y en a plusieurs ; il s'applique dès qu'on le change (H-05).
+ * Partagé par tous les modules (rangé avec les composants communs depuis la v0.620, audit d'architecture ARC-09).
+ */
+export function EstablishmentPicker({
+  action,
+  establishments,
+  selected,
+}: {
+  action: string;
+  establishments: { id: string; name: string }[];
+  selected: string;
+}) {
+  if (establishments.length < 2) return null;
+  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} />;
+}

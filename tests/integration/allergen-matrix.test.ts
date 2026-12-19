@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   allergenMatrix,
   getAllergenPage,

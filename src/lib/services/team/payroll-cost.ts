@@ -4,7 +4,7 @@
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,8 +28,10 @@ import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollParametersError extends Error {}
+export class PayrollParametersError extends DomainError {}
 
 export interface PayrollCostInputs {
   days: PayrollDayInput[];
@@ -261,6 +263,16 @@ async function payrollCostInputsUncached(
       ])
     : [[], []];
 
+  // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
+  // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
+  const contractsByEmp = new Map<string, typeof contracts>();
+  for (const k of contracts) {
+    const list = contractsByEmp.get(k.employeeId);
+    if (list) list.push(k);
+    else contractsByEmp.set(k.employeeId, [k]);
+  }
+  const contractOn = (emp: string, day: string) =>
+    (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
   const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
   const groups = new Map<
     string,
@@ -331,7 +343,7 @@ async function payrollCostInputsUncached(
     const target = inPeriod(g.day) ? days : contextDays;
     if (!inPeriod(g.day)) {
       if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+      const k = contractOn(g.emp, g.day);
       const r = hourlyRateWithMethod(k);
       contextDays.push({
         establishmentId: g.est,
@@ -358,7 +370,7 @@ async function payrollCostInputsUncached(
       continue;
     }
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+    const k = contractOn(g.emp, g.day);
     const r = hourlyRateWithMethod(k);
     target.push({
       establishmentId: g.est,
@@ -478,6 +490,43 @@ export const payrollParametersSchema = z
   );
 
 /**
+ * Garde des mois clos pour les paramètres de masse salariale (audit d'architecture ARC-32, v0.620) : une version datée
+ * `effectiveFrom` s'applique jusqu'à la version suivante (ou sans fin). La créer, la modifier ou la supprimer change le coût
+ * employeur de toute cette plage : refusé si elle touche un mois clôturé (Finance › Clôtures), comme un contrat.
+ */
+async function assertParametersRangeOpen(
+  dbx: DB,
+  ctx: AccessContext,
+  establishmentId: string,
+  effectiveFrom: string,
+): Promise<void> {
+  const p = schema.payrollParameters;
+  const [next] = await dbx
+    .select({ d: p.effectiveFrom })
+    .from(p)
+    .where(
+      and(
+        eq(p.organizationId, ctx.organizationId),
+        eq(p.establishmentId, establishmentId),
+        gt(p.effectiveFrom, effectiveFrom),
+      ),
+    )
+    .orderBy(asc(p.effectiveFrom))
+    .limit(1);
+  const to = next ? addDays(next.d, -1) : "9999-12-31";
+  await assertPeriodOpen(
+    dbx,
+    ctx.organizationId,
+    establishmentId,
+    { from: effectiveFrom, to },
+    (m) =>
+      new PayrollParametersError(
+        `${m} Ces paramètres s'appliquent à partir du ${effectiveFrom.split("-").reverse().join("/")} : choisissez une date d'effet après le mois clôturé.`,
+      ),
+  );
+}
+
+/**
  * Enregistre une version (une par date d'effet et par établissement : la même date met la version à jour, un champ vide
  * y garde sa valeur). Un champ vide dans une nouvelle version reprend la valeur de la version précédente (coefficient :
  * `chargeRateAt` ; seuil : `laborAlertThresholds`).
@@ -493,6 +542,7 @@ export async function savePayrollParameters(
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx.transaction(async (tx) => {
+    await assertParametersRangeOpen(tx, ctx, data.establishmentId, data.effectiveFrom);
     const [before] = await tx
       .select()
       .from(p)
@@ -549,15 +599,17 @@ export async function deletePayrollParameterVersion(
   assertPermission(ctx, "budget.manage");
   const reason = input.reason.trim();
   if (reason.length < 3) throw new PayrollParametersError("Un motif est obligatoire.");
-  if (!z.string().uuid().safeParse(input.id).success) throw new PayrollParametersError("Version introuvable.");
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
   const p = schema.payrollParameters;
   const [before] = await dbx
     .select()
     .from(p)
     .where(and(eq(p.id, input.id), eq(p.organizationId, ctx.organizationId)));
-  if (!before) throw new PayrollParametersError("Version introuvable.");
+  if (!before) throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
+    await assertParametersRangeOpen(tx, ctx, before.establishmentId, before.effectiveFrom);
     await tx.delete(p).where(and(eq(p.id, input.id), eq(p.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

@@ -6,11 +6,9 @@ import { todayParis } from "@/lib/web/scope";
 import { getClubConnection, listGroupBookings, type GroupListItem } from "@/lib/services/marketing/group-bookings";
 import { GROUP_SOURCE_LABEL, serviceLabel, type GroupService } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
-import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
-import { connectClubAction, disconnectClubAction, syncClubAction } from "./actions";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 
 export const metadata: Metadata = { title: "Groupes" };
 const dayTitle = (iso: string) =>
@@ -57,8 +55,6 @@ export default async function GroupesPage({
     listGroupBookings(s.ctx, est.id, todayParis()),
     getClubConnection(s.ctx, est.id),
   ]);
-  const canSettings = hasPermission(s.ctx, "reservations.settings") && hasPermission(s.ctx, "reservations.manage");
-  const canSync = hasPermission(s.ctx, "reservations.manage");
   const months = new Map<string, GroupListItem[]>();
   for (const g of list.items) months.set(g.day.slice(0, 7), [...(months.get(g.day.slice(0, 7)) ?? []), g]);
 
@@ -168,76 +164,35 @@ export default async function GroupesPage({
         </div>
 
         <div className="min-w-0 space-y-4">
-          <Card data-club-account>
-            <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">Compte du Club</h2>
-            {conn.unavailable ? (
-              <Alert tone="info" title="Lecture automatique en préparation">
-                {conn.unavailable}
-              </Alert>
-            ) : conn.connected ? (
-              <>
-                <p className="text-sm">
-                  <Badge tone="success">Relié</Badge>{" "}
-                  {conn.lastSyncAt ? (
-                    <>Dernière lecture le {stamp(conn.lastSyncAt)}. Prochaine dans 15 min au plus.</>
-                  ) : (
-                    "Première lecture en attente."
-                  )}
-                </p>
-                {conn.lastError && (
-                  <div className="mt-3">
-                    <Alert tone="warning" title="Dernière lecture en échec">
-                      {conn.lastError}
-                    </Alert>
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {canSync && (
-                    <ActionForm
-                      action={syncClubAction}
-                      hidden={{ establishmentId: est.id }}
-                      submit="Lire maintenant"
-                      pending="Lecture…"
-                    />
-                  )}
-                  {canSettings && (
-                    <ActionForm
-                      action={disconnectClubAction}
-                      hidden={{ establishmentId: est.id }}
-                      submit="Arrêter la lecture"
-                      confirm="Arrêter la lecture du compte du Club ? L'identifiant est effacé, les groupes reçus restent."
-                    />
-                  )}
-                </div>
-              </>
-            ) : canSettings ? (
-              <ActionForm
-                action={connectClubAction}
-                hidden={{ establishmentId: est.id }}
-                submit="Relier le compte"
-                pending="Connexion au Club…"
-                reset
-              >
-                <p className="text-sm text-muted">
-                  Les mêmes identifiants que sur le site du Club. Ils sont chiffrés et ne sont plus jamais affichés.
-                  ALTAIR lit seulement : rien n&apos;est validé ni changé chez le Club.
-                </p>
-                <div>
-                  <Label htmlFor="club-login" required>
-                    Identifiant
-                  </Label>
-                  <Input id="club-login" name="login" autoComplete="off" required />
-                </div>
-                <div>
-                  <Label htmlFor="club-password" required>
-                    Mot de passe
-                  </Label>
-                  <Input id="club-password" name="password" type="password" autoComplete="new-password" required />
-                </div>
-              </ActionForm>
-            ) : (
-              <p className="text-sm text-muted">Compte non relié. La direction peut le relier ici.</p>
+          {/* Le compte du Club se relie dans Réglages › Connexions (v0.634.2, demande du porteur du 19/12/2026). */}
+          <Card data-club-state={conn.connected ? "connected" : "absent"}>
+            <p className="text-sm">
+              {conn.connected ? (
+                <>
+                  <Badge tone="success">Compte du Club relié</Badge>{" "}
+                  <span className="text-muted">
+                    {conn.lastSyncAt
+                      ? `Dernière lecture le ${stamp(conn.lastSyncAt)}.`
+                      : "Première lecture en attente."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Badge>Compte du Club non relié</Badge>{" "}
+                  <span className="text-muted">Il se relie dans Réglages › Connexions.</span>
+                </>
+              )}
+            </p>
+            {conn.connected && conn.lastError && (
+              <div className="mt-3">
+                <Alert tone="warning" title="Dernière lecture en échec">
+                  {conn.lastError}
+                </Alert>
+              </div>
             )}
+            <Link href="/administration/connexions#cx-club" className="mt-2 inline-block text-sm text-accent underline">
+              Ouvrir Connexions
+            </Link>
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${list.stats.toValidate} fiche(s) à valider sous 48 h`}>

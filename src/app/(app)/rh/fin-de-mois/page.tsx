@@ -13,7 +13,9 @@ import { Card, EmptyState, Input, buttonClass, tableClass } from "@/components/u
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
-import { closeMonthAction, validateMatchingAction } from "../actions";
+import { closeMonthAction, lockRhMonthAction, unlockRhMonthAction, validateMatchingAction } from "../actions";
+import { canLockRhMonth, rhMonthLock } from "@/lib/services/team/rh-lock";
+import { monthBounds } from "@/lib/services/finance/period-guard";
 import { matchingShifts } from "@/lib/services/team/emargement";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -57,6 +59,10 @@ export default async function RhMonthClosePage({
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
   const v = await monthCloseView(s.ctx, est.id, month);
+  // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
+  const lock = await rhMonthLock(s.ctx, est.id, month);
+  const canLock = canLockRhMonth(s.ctx);
+  const monthOver = monthBounds(month).to < todayParis();
   const allFields = visibleFields(v.sensitive);
   // RHP-16 (v0.596) : à l'écran, les colonnes vides pour tous les salariés sont masquées (le fichier Excel les garde).
   const fields = allFields.filter(
@@ -287,6 +293,43 @@ export default async function RhMonthClosePage({
         )}
         <p className="mt-2 text-xs text-muted">7,50 = 7 h 30. Majorations HCR à valider par la comptable.</p>
       </section>
+
+      <div
+        className={cn(
+          "mb-5 flex flex-wrap items-center gap-3 rounded-2xl px-5 py-3 text-sm",
+          lock ? "bg-navy-mist text-fg" : "border border-border bg-surface text-muted",
+        )}
+        data-month-lock={lock ? "verrouille" : "ouvert"}
+      >
+        <p className="min-w-0 flex-1">
+          {lock
+            ? `🔒 ${monthLabel(month)} verrouillé le ${when(lock.closedAt)}${lock.by ? ` par ${lock.by}` : ""}${lock.fromRh ? "" : " (Finance)"} : plus aucune modification de shift, pointage, absence, contrat ou paramètre de paie.`
+            : monthOver
+              ? `${monthLabel(month)} ouvert : tout peut encore être modifié. Verrouillez-le une fois envoyé à la comptable.`
+              : `${monthLabel(month)} n'est pas terminé : il se verrouille après le dernier jour.`}
+        </p>
+        {canLock && !lock && monthOver && (
+          <ActionForm
+            action={lockRhMonthAction}
+            hidden={{ establishmentId: est.id, month }}
+            submit="Verrouiller le mois"
+            confirm={`Verrouiller ${monthLabel(month)} ? Plus rien ne pourra y être modifié sans le déverrouiller avec un motif.`}
+          />
+        )}
+        {canLock && lock && (
+          <details className="w-full sm:w-auto">
+            <summary className="cursor-pointer text-sm font-semibold text-navy-2">Déverrouiller</summary>
+            <ActionForm
+              action={unlockRhMonthAction}
+              hidden={{ establishmentId: est.id, month }}
+              submit="Déverrouiller"
+              className="mt-2 flex flex-wrap items-end gap-2"
+            >
+              <Input name="reason" required minLength={5} maxLength={500} placeholder="Motif" aria-label="Motif" />
+            </ActionForm>
+          </details>
+        )}
+      </div>
 
       <section className="mb-6" aria-labelledby="fm-send">
         <h2 id="fm-send" className="mb-2 text-body font-semibold">

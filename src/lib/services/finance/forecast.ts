@@ -23,8 +23,9 @@ import {
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class ForecastError extends Error {}
+export class ForecastError extends DomainError {}
 
 /** Statuts de réservation qui comptent pour la prévision (annulées et non-venues exclues). */
 export const FORECAST_RESERVATION_STATUSES = ["en_attente", "confirmee", "arrivee", "terminee"] as const;

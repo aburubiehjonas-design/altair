@@ -1881,8 +1881,57 @@
     {
       "idx": 268,
       "version": "7",
-      "when": 1797684252987,
-      "tag": "0270_perf_historique",
+      "when": 1797693651180,
+      "tag": "0270_architecture_donnees",
+      "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1797697906620,
+      "tag": "0271_architecture_suppressions",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797703391977,
+      "tag": "0272_rapport_marketing_mensuel",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1797709103549,
+      "tag": "0273_mesure_liens_reserver",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1797711186575,
+      "tag": "0274_reels_video",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797711487183,
+      "tag": "0275_campagnes_groupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797711751032,
+      "tag": "0276_publicite_lecture",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1797711811032,
+      "tag": "0277_perf_historique",
       "breakpoints": true
     }
   ]

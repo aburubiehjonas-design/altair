@@ -23,9 +23,10 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export class PaymentNoticeError extends Error {}
+export class PaymentNoticeError extends DomainError {}
 
 export const PAYMENT_NOTICE_KIND = "avis_paiement";
 /** Facture plus ancienne : jamais d'avis (pièce ancienne lue tard, par exemple à la connexion de Pennylane). */
@@ -251,7 +252,7 @@ export async function setSupplierPaymentNotice(
     .select({ id: S.id, enabled: S.paymentNoticeEnabled })
     .from(S)
     .where(and(eq(S.id, supplierId), eq(S.organizationId, ctx.organizationId)));
-  if (!s) throw new PaymentNoticeError("Fournisseur introuvable.");
+  if (!s) throw new PaymentNoticeError("Fournisseur introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.update(S).set({ paymentNoticeEnabled: enabled }).where(eq(S.id, s.id));
     await writeAudit(tx, {
@@ -337,6 +338,19 @@ interface Found {
   paidOn: string;
   paidVia: "pennylane" | "banque" | "altair";
   transactionRef: string | null;
+  /** Déjà payée avant la v0.634.10 mais vue « payée » seulement maintenant : rangée sans e-mail. */
+  historic?: boolean;
+}
+
+/**
+ * v0.634.10 (19/12/2026) : « payée hors Pennylane » et « paiement trouvé » comptent enfin comme payées. Les factures
+ * passées dans cet état avant ce jour sont de l'historique : aucun avis de paiement ne part pour elles d'un coup.
+ */
+export const RECLASSIFIED_PAID_BEFORE = "2026-12-20T00:00:00Z";
+const RECLASSIFIED = new Set(["paid_offline", "payment_found"]);
+export function reclassifiedHistoric(rawStatus: string | null, updatedAt: string | null): boolean {
+  if (!rawStatus || !RECLASSIFIED.has(rawStatus)) return false;
+  return !updatedAt || updatedAt < RECLASSIFIED_PAID_BEFORE;
 }
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -375,6 +389,8 @@ async function findPaid(
       amount: R.amount,
       remaining: R.remaining,
       status: R.paymentStatus,
+      rawStatus: sql<string | null>`${R.raw}->>'payment_status'`,
+      rawUpdatedAt: sql<string | null>`${R.raw}->>'updated_at'`,
     })
     .from(R)
     .where(
@@ -446,6 +462,7 @@ async function findPaid(
         paidOn: d?.date ?? today,
         paidVia: d ? "banque" : "pennylane",
         transactionRef: d?.id ?? null,
+        historic: reclassifiedHistoric(i.rawStatus, i.rawUpdatedAt),
       });
     }
     for (const i of open) {
@@ -588,7 +605,7 @@ export async function runPaymentNoticesFor(
         for (const f of found) {
           const key = `${normalizeName(f.supplierName)}|${(f.number ?? "").trim().toLowerCase()}`;
           const sup = matchSupplier(f.supplierName, usable);
-          if (f.number && sentKeys.has(key)) {
+          if (f.historic || (f.number && sentKeys.has(key))) {
             settled.push(row(f, { status: "historique", supplierId: sup?.id }));
             continue;
           }

@@ -15,7 +15,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { platformMail } from "@/lib/services/platform/platform-settings";
+import { platformMail } from "@/lib/services/core/mail";
 import {
   ACCOUNT_GLOBAL_MAX_FAILURES,
   ACCOUNT_GLOBAL_WINDOW_MINUTES,

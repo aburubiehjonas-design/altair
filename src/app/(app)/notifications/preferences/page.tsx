@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { phoneAction, removePushAction, testNotificationAction } from "../actions";
 import { PrefToggle, PushActivate } from "./client";
-import { frDateTime } from "../../idees/ui";
+import { frDateTime } from "@/lib/format/date-heure";
 import { Hint } from "@/components/ui/hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { formatPhone } from "@/lib/contact";

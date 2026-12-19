@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Img } from "@/components/ui/img";
 import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { archiveFileAction, updateFileAction } from "./actions";
 import { UploadForm } from "./upload-form";
 
@@ -55,7 +55,7 @@ export default async function MesFichiersPage({
       <PageHeader
         eyebrow="Marketing · Mes fichiers"
         title="Mes fichiers"
-        description="Vos menus, affiches et visuels d'événement rangés au même endroit, prêts à réimprimer."
+        description="Vos menus, affiches et visuels d'événement rangés au même endroit, prêts à réimprimer. Les photos à publier (Google, Instagram, Facebook) sont dans une seule photothèque : Avis › Mes photos."
         actions={<EstablishmentPicker action="/mes-fichiers" establishments={scope.establishments} selected={est.id} />}
       />
 

@@ -28,9 +28,10 @@ import {
   validatePasswordPolicy,
 } from "@/lib/services/core/auth";
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
-import { platformMail } from "@/lib/services/platform/platform-settings";
+import { platformMail } from "@/lib/services/core/mail";
+import { DomainError } from "@/lib/errors";
 
-export class ResetError extends Error {}
+export class ResetError extends DomainError {}
 export const RESET_EMAIL_MINUTES = 60;
 export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;
@@ -223,7 +224,7 @@ export async function requestPasswordReset(
     if (!box) return { ok: true, sent: false };
     const sent = await dbx.transaction(async (tx) => {
       const { token, expiresAt } = await createResetToken(
-        tx as unknown as DB,
+        tx,
         organizationId,
         user.id,
         user.id,

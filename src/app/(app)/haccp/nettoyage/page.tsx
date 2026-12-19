@@ -11,7 +11,8 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { cancelCleaningAction, cleaningPresetAction } from "../actions";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { CleaningForm } from "./cleaning-form";
 
 export const metadata: Metadata = { title: "Plan de nettoyage" };
@@ -77,7 +78,7 @@ export default async function CleaningPage({
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-xl lg:max-w-5xl">
+          <div className="mx-auto w-full max-w-xl md:max-w-none lg:max-w-5xl">
             {canRecord ? (
               <CleaningForm
                 establishmentId={est.id}

@@ -27,6 +27,488 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.639.0",
+    date: "2026-12-19",
+    title: "Marketing : vos dépenses de publicité sous les yeux",
+    highlights: [
+      {
+        text: "Reliez votre publicité Meta en lecture seule : ce que vous avez dépensé ce mois, affichages et clics.",
+        href: "/marketing-aujourdhui/publicite",
+      },
+      { text: "Fixez un budget du mois : ALTAIR vous prévient à 80 % et quand il est dépassé." },
+      { text: "ALTAIR ne crée ni ne paie aucune publicité. Google Ads n'est pas encore relié." },
+    ],
+  },
+  {
+    version: "0.638.0",
+    date: "2026-12-19",
+    title: "Marketing : campagnes pour tout le groupe",
+    highlights: [
+      {
+        text: "Écrivez une campagne une fois : chaque restaurant reçoit sa version à valider, avec son nom et sa ville.",
+        href: "/marketing-aujourdhui/campagnes",
+      },
+      { text: "Suivez qui a validé et le budget prévu du groupe, au centime près." },
+      { text: "Les avis Google restent lus à la minute, même quand beaucoup de restaurants sont reliés." },
+    ],
+  },
+  {
+    version: "0.637.0",
+    date: "2026-12-19",
+    title: "Marketing : programmez vos vidéos",
+    highlights: [
+      {
+        text: "Programmez une vidéo : elle part en reel sur Instagram et en vidéo sur Facebook à l'heure choisie.",
+        href: "/reseaux-sociaux",
+      },
+      { text: "ALTAIR vérifie la vidéo avant l'envoi et l'efface de ses serveurs deux jours après la publication." },
+    ],
+  },
+  {
+    version: "0.636.1",
+    date: "2026-12-19",
+    title: "Mon compte et Modules, plus simples",
+    highlights: [
+      {
+        text: "Mon compte tient sur une colonne : votre nom et votre rôle en haut, puis Connexion, Mon établissement et Sur mon téléphone. E-mail et mot de passe s'ouvrent sur place, plus de cartes à moitié vides.",
+        href: "/profil",
+      },
+      {
+        text: "Mon compte mène aussi à tout ce qu'a votre établissement : restaurants, équipe et accès, modules ouverts, connexions, journal.",
+      },
+      {
+        text: "Réglages › Modules : un groupe par module, avec sa couleur et une icône par réglage.",
+        href: "/administration/modules",
+      },
+    ],
+  },
+  {
+    version: "0.636.0",
+    date: "2026-12-19",
+    title: "Marketing : savoir d'où viennent vos clients",
+    highlights: [
+      {
+        text: "Nouveaux liens « Réserver » suivis pour Facebook, vos actualités Google et vos e-mails : clics et réservations comptés à part.",
+        href: "/reservations/horaires",
+      },
+      {
+        text: "Sur Aujourd'hui et dans le rapport du mois : d'où viennent vos réservations (estimation).",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "Les liens vers TheFork, OpenTable ou Zenchef portent maintenant leur origine (paramètres UTM)." },
+    ],
+  },
+  {
+    version: "0.635.2",
+    date: "2026-12-19",
+    title: "Caisse Cashpad reliée à ALTAIR",
+    highlights: [
+      {
+        text: "Nouvelle page Ventes › Caisse Cashpad : collez les accès que Cashpad vous donne pour chaque établissement (identifiant d'installation, e-mail, clé API). La clé est chiffrée.",
+        href: "/ventes/caisse",
+      },
+      {
+        text: "ALTAIR lit un vrai montant chez Cashpad et vous demande de choisir le même que dans votre caisse, une seule fois. Ensuite, chaque service clôturé arrive tout seul dans vos ventes, toutes les heures.",
+      },
+      {
+        text: "Ces ventes alimentent sans rien saisir le planning (masse salariale en % du chiffre d'affaires), les stocks (consommation théorique par fiche technique), les serveurs et la Finance.",
+      },
+      {
+        text: "La journée en cours s'affiche en direct : ventes TTC et HT, tickets, couverts, ticket moyen, couvert moyen et encaissements par moyen de paiement.",
+      },
+      {
+        text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
+      },
+    ],
+  },
+  {
+    version: "0.635.0",
+    date: "2026-12-19",
+    title: "Marketing : une seule saisie, des chiffres justes",
+    highlights: [
+      {
+        text: "Horaires saisis une fois dans Référencement : ils partent sur Google et, si vous le cochez, sur votre page Facebook.",
+        href: "/referencement",
+      },
+      {
+        text: "Rapport du mois : avis, fiche Google, réseaux et clients sur une page, et par e-mail le 1er du mois si vous le demandez.",
+        href: "/marketing-aujourdhui/rapport",
+      },
+      { text: "Avis par mois : ALTAIR dit si tous vos avis Google sont lus, donc si une baisse est réelle." },
+      { text: "Le score de référencement tient compte de votre fiche Google ; un seul compteur de photos." },
+    ],
+  },
+  {
+    version: "0.634.10",
+    date: "2026-12-19",
+    title: "Finance : les mêmes chiffres que Pennylane",
+    highlights: [
+      {
+        text: "« À payer » et la trésorerie ne comptent plus les factures déjà réglées hors Pennylane : le total suit celui de Pennylane.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Les factures « à traiter » dans Pennylane sont signalées à part, sans fausse alerte de trésorerie.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Opérations bancaires : seules celles qu'aucune facture ne couvre restent « à justifier », comme dans Pennylane.",
+        href: "/banque/mouvements",
+      },
+    ],
+  },
+  {
+    version: "0.634.9",
+    date: "2026-12-19",
+    title: "Les applications ALTAIR, plus simples à installer",
+    highlights: [
+      {
+        text: "Aide › Applications montre les 5 applications avec leur icône, à quoi elles servent et leurs boutons App Store et Google Play. Sur ordinateur, un QR code par application : le téléphone qui le scanne ouvre directement sa boutique.",
+        href: "/aide/applications",
+      },
+      {
+        text: "Se connecter tient en deux encadrés : avec un compte (Planning, Marketing) ou en liant une tablette du restaurant par code (Pointeuse, HACCP, Commande).",
+      },
+    ],
+  },
+  {
+    version: "0.634.8",
+    date: "2026-12-19",
+    title: "Réponses aux avis : tout corriger en un appui",
+    highlights: [
+      {
+        text: "« Tout corriger sur Google » corrige toutes les réponses publiées avec @[Prénom] en une fois, en arrière-plan, avec l'avancement et l'heure de fin.",
+        href: "/reputation/reponses",
+      },
+      { text: "La page Réponses aux avis garde le menu Marketing." },
+    ],
+  },
+  {
+    version: "0.634.6",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
+      },
+    ],
+  },
+  {
+    version: "0.634.2",
+    date: "2026-12-19",
+    title: "Connexions : tous les comptes au même endroit, plus simple",
+    highlights: [
+      {
+        text: "Réglages › Connexions montre une ligne par compte (Google, Facebook et Instagram, Club des groupes, boîte Gmail, Pennylane) avec son état. Un clic ouvre le détail pour relier, choisir la fiche ou délier.",
+        href: "/administration/connexions",
+      },
+      {
+        text: "Le compte du Club des groupes se relie maintenant ici, établissement par établissement. La page Groupes affiche seulement s'il est relié.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.634.0",
+    date: "2026-12-19",
+    title: "Marketing : une page Aujourd'hui",
+    highlights: [
+      {
+        text: "Nouvelle page Aujourd'hui : avis à relire, note Google, vues de la fiche, prochaines publications et alertes, sur un seul écran.",
+        href: "/marketing-aujourdhui",
+      },
+      { text: "L'application MARKETING s'ouvre sur cette page ; barre du bas Aujourd'hui, Avis, Instagram, Fichiers." },
+      { text: "Connexions et réponses aux avis s'ouvrent maintenant dans l'application." },
+      { text: "Boutons plus grands au téléphone sur les avis et le référencement." },
+    ],
+  },
+  {
+    version: "0.633.3",
+    date: "2026-12-19",
+    title: "Groupes du Club : pourquoi une fiche manque",
+    highlights: [
+      {
+        text: "Quand la fiche PDF d'un groupe du Club manque, sa page dit pourquoi : fiche pas encore déposée par le Club, ou refusée, avec l'heure de la dernière lecture.",
+        href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.633.2",
+    date: "2026-12-19",
+    title: "Planning : dévalider un shift",
+    highlights: [
+      {
+        text: "Dans la petite fenêtre d'un shift validé, nouveau bouton « Dévalider » : la validation est annulée et le planning reprend les heures pointées. C'est noté au journal.",
+        href: "/planning",
+      },
+      { text: "Impossible sur un mois verrouillé ou clôturé : déverrouillez-le d'abord (RH › Fin de mois)." },
+    ],
+  },
+  {
+    version: "0.633.1",
+    date: "2026-12-19",
+    title: "Ma fiche Google : tout se modifie depuis ALTAIR",
+    highlights: [
+      {
+        text: "Nom, adresse, catégories, statut, téléphones, horaires exceptionnels et services (Wi-Fi, terrasse, paiements…) se changent maintenant depuis Référencement, chacun avec son bouton.",
+        href: "/referencement",
+      },
+      {
+        text: "Avant de changer le nom, l'adresse, les catégories ou le statut, ALTAIR prévient que Google peut revérifier la fiche.",
+      },
+    ],
+  },
+  {
+    version: "0.633.0",
+    date: "2026-12-19",
+    title: "Planning : trouver un remplaçant en un clic",
+    highlights: [
+      {
+        text: "Dans la fenêtre d'un shift, « Trouver un remplaçant » propose les collègues libres, du plus simple au plus risqué, avec les alertes que le shift leur ajouterait. « Lui donner » et c'est fait.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.632.0",
+    date: "2026-12-19",
+    title: "Appli salarié : mes shifts dans l'agenda du téléphone",
+    highlights: [
+      {
+        text: "Un lien sous la semaine ajoute vos shifts (semaine en cours et 4 suivantes) à l'agenda du téléphone, avec un rappel 1 h avant.",
+        href: "/mon-planning",
+      },
+      {
+        text: "Salarié prêté à un autre restaurant : il voit ce shift dans son planning et pointe à la borne de ce restaurant.",
+      },
+    ],
+  },
+  {
+    version: "0.631.0",
+    date: "2026-12-19",
+    title: "Planning : plus d'alertes utiles, prêt entre restaurants",
+    highlights: [
+      {
+        text: "Un salarié peut travailler dans un autre restaurant de la même société : il apparaît « (prêt) » dans la liste du planning.",
+        href: "/planning",
+      },
+      {
+        text: "Nouvelles alertes : temps partiel trop chargé, titre de travail plus valable, journée trop longue, demi-journée d'absence avec un shift.",
+      },
+      {
+        text: "Fin de mois : extras proches de 60 jours dans le trimestre, et heures supplémentaires proches de 360 h dans l'année.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Registre du personnel : un salarié muté reste au registre de son ancien restaurant, sorti la veille." },
+      { text: "La masse salariale d'un grand groupe s'affiche jusqu'à 30 fois plus vite." },
+      { text: "Appli salarié : barre du bas plus lisible, onglet Pointer caché quand il ne sert pas." },
+    ],
+  },
+  {
+    version: "0.630.0",
+    date: "2026-12-19",
+    title: "RH : un mois envoyé ne bouge plus",
+    highlights: [
+      {
+        text: "Nouveau bouton « Verrouiller le mois » dans RH › Fin de mois : plus aucune modification de shift, pointage, absence, contrat ou taux de charges dans ce mois.",
+        href: "/rh/fin-de-mois",
+      },
+      { text: "Déverrouiller demande un motif, gardé au journal." },
+      { text: "Une fiche salarié avec des heures validées ne peut plus être supprimée : sortez-le des effectifs." },
+    ],
+  },
+  {
+    version: "0.629.3",
+    date: "2026-12-19",
+    title: "Groupes du Club : la fiche complète",
+    highlights: [
+      {
+        text: "Chaque groupe du Club affiche maintenant le menu, les infos, la TVA et la fiche PDF, lus sur la fiche du Club.",
+        href: "/groupes",
+      },
+    ],
+    fixes: [
+      "La fiche PDF des groupes du Club n'était jamais téléchargée : le menu, les infos et la TVA restaient vides.",
+    ],
+  },
+  {
+    version: "0.629.2",
+    date: "2026-12-19",
+    title: "Coulisses : base de données allégée",
+    highlights: [
+      {
+        text: "Cinq index en double et une table qui ne servait plus ont été retirés de la base. Rien ne change à l'écran.",
+      },
+    ],
+  },
+  {
+    version: "0.629.1",
+    date: "2026-12-19",
+    title: "Ma fiche Google : une partie à la fois",
+    highlights: [
+      {
+        text: "Description, téléphone, site web et horaires ont chacun leur bouton : seule la partie que vous enregistrez est envoyée à Google.",
+        href: "/referencement",
+      },
+      { text: "Le formulaire ALTAIR (mots-clés, quartier) n'envoie plus rien à Google." },
+    ],
+  },
+  {
+    version: "0.629.0",
+    date: "2026-12-19",
+    title: "Le briefing du jour sur l'accueil",
+    highlights: [
+      {
+        text: "En haut de l'accueil : l'équipe prévue ce midi et ce soir, et les livraisons attendues aujourd'hui.",
+        href: "/",
+      },
+    ],
+  },
+  {
+    version: "0.628.0",
+    date: "2026-12-19",
+    title: "Moins de texte au téléphone",
+    highlights: [
+      { text: "Au téléphone, la phrase d'explication en haut des pages tient en deux lignes." },
+      { text: "Le site ALTAIR n'a plus de texte trop petit." },
+    ],
+  },
+  {
+    version: "0.627.0",
+    date: "2026-12-19",
+    title: "Un bouton « + » pour les gestes du quotidien",
+    highlights: [
+      { text: "Au téléphone, le bouton « + » ouvre en un geste : relevé, réception, panne, absence, commande." },
+      { text: "Les alertes d'hygiène sonnent ; les résumés et rapports arrivent en silence dans vos notifications." },
+    ],
+  },
+  {
+    version: "0.626.0",
+    date: "2026-12-19",
+    title: "La même barre partout au téléphone",
+    highlights: [
+      { text: "Au téléphone, la barre du bas ne change plus d'un module à l'autre : Accueil, vos modules, Plus." },
+      {
+        text: "Planning du jour : sous une absence, ALTAIR propose les collègues libres pour la remplacer.",
+        href: "/planning",
+      },
+      { text: "Sur tablette, les relevés et le nettoyage utilisent toute la largeur de l'écran." },
+    ],
+  },
+  {
+    version: "0.625.0",
+    date: "2026-12-19",
+    title: "Plus de page sans issue",
+    highlights: [
+      { text: "Un compte « RH et planning » arrive directement sur Équipe.", href: "/equipe" },
+      { text: "Les liens vers une page que votre rôle ne peut pas ouvrir ne sont plus proposés." },
+      { text: "Les applis iPhone et iPad sont déclarées en français sur l'App Store." },
+    ],
+  },
+  {
+    version: "0.624.0",
+    date: "2026-12-19",
+    title: "Coulisses : données mieux protégées",
+    highlights: [
+      {
+        text: "La base refuse maintenant qu'un planning, une commande ou une fiche cite un salarié, un fournisseur ou un produit d'un autre client.",
+      },
+      {
+        text: "Un salarié qui a un planning publié, une prime ou un compteur ajusté ne peut plus être supprimé par erreur : utilisez « Fin de contrat ».",
+      },
+      { text: "Les clôtures de caisse des serveurs acceptent des montants plus élevés." },
+    ],
+  },
+  {
+    version: "0.623.2",
+    date: "2026-12-19",
+    title: "RH : dirigeant non salarié et pays proposés",
+    highlights: [
+      {
+        text: "Nouveau salarié : « Dirigeant non salarié » (gérant, président…) sans DPAE, sans paie ni heures de contrat, présent au planning.",
+        href: "/equipe/nouveau",
+      },
+      { text: "Pays de naissance et nationalité : tapez les premières lettres, ALTAIR propose le pays." },
+      { text: "Le salarié qui complète sa fiche a aussi les propositions de commune et d'adresse." },
+    ],
+  },
+  {
+    version: "0.623.1",
+    date: "2026-12-19",
+    title: "Commander : les vraies photos sur téléphone",
+    highlights: [
+      {
+        text: "Dans l'application COMMANDE et sur le téléphone ou la tablette Achats du restaurant, les produits affichent enfin leur vraie photo au lieu d'un dessin.",
+        href: "/achats/catalogue",
+      },
+    ],
+    fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+  },
+  {
+    version: "0.623.0",
+    date: "2026-12-19",
+    title: "Coulisses : tâches de nuit prêtes à tourner à part",
+    highlights: [
+      {
+        text: "Les tâches automatiques (rappels, synchronisations, rapports) pourront tourner à part du site, pour qu'il reste rapide même pendant ces traitements.",
+      },
+    ],
+  },
+  {
+    version: "0.622.0",
+    date: "2026-12-19",
+    title: "Coulisses : documentation et tests",
+    highlights: [
+      {
+        text: "La description de toutes les données d'ALTAIR est maintenant produite automatiquement et toujours à jour.",
+      },
+      {
+        text: "Chaque module a sa fiche, et de nouveaux tests vérifient les cas rares (contrats, suivi RH, commandes).",
+      },
+    ],
+  },
+  {
+    version: "0.621.0",
+    date: "2026-12-19",
+    title: "Coulisses : code mieux rangé",
+    highlights: [
+      {
+        text: "Le planning, la fiche salarié, le bon de commande et le centre d'alertes sont rangés en plus petits morceaux : rien ne change à l'écran, les prochaines corrections seront plus sûres.",
+      },
+    ],
+  },
+  {
+    version: "0.620.0",
+    date: "2026-12-19",
+    title: "Coulisses : règles plus sûres",
+    highlights: [
+      {
+        text: "Les paramètres de paie ne peuvent plus changer un mois déjà clôturé en finance : choisissez une date d'effet après ce mois.",
+      },
+      {
+        text: "Quand une donnée de secours remplace une information indisponible, l'incident est noté pour être corrigé.",
+      },
+      { text: "Rangement du code pour éviter les régressions lors des prochaines mises à jour." },
+    ],
+  },
+  {
+    version: "0.619.0",
+    date: "2026-12-19",
+    title: "Coulisses : garde-fous de mise en ligne",
+    highlights: [
+      {
+        text: "Chaque version mise en ligne est maintenant repérée précisément, pour revenir en arrière plus vite si besoin.",
+      },
+      {
+        text: "Un contrôle automatique vérifie à chaque mise à jour que chaque restaurant ne voit que ses propres données.",
+      },
+      { text: "Les téléchargements et exports ont maintenant la même double protection par restaurant que les pages." },
+      { text: "Les applications des stores sont construites à l'identique à chaque fois." },
+    ],
+  },
+  {
     version: "0.618.2",
     date: "2026-12-19",
     title: "Tablette HACCP : chacun signe ses relevés",

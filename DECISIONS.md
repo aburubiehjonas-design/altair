@@ -2,7 +2,8 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
-| ADR-344 | 19/12/2026 | Performance lot 1 : historique lu par index (index couvrant des totaux de caisse, fenêtre bornée dans la recherche) plutôt que des tables de totaux recopiées ; derniers prix reçus en deux temps (120 jours, puis seulement les articles sans prix récent) ; JIT de PostgreSQL coupé | Audit performance du 19/12 (PERF-01, 02, 03, 09, 10, 18, 21), « Les 4 lots, un par un » ; aucune copie de données = aucun total qui diverge de l'historique, résultats vérifiés identiques | Oui (migration inverse : recréer `sales_entries_period_idx`) |
+| ADR-356 | 19/12/2026 | Performance lot 1 : historique lu par index (index couvrant des totaux de caisse, fenêtre bornée dans la recherche) plutôt que des tables de totaux recopiées ; derniers prix reçus en deux temps (120 jours, puis seulement les articles sans prix récent) ; JIT de PostgreSQL coupé | Audit performance du 19/12 (PERF-01, 02, 03, 09, 10, 18, 21), « Les 4 lots, un par un » ; aucune copie de données = aucun total qui diverge de l'historique, résultats vérifiés identiques | Oui (migration inverse : recréer `sales_entries_period_idx`) |
+| ADR-345 | 19/12/2026 | Le mois RH se verrouille depuis RH › Fin de mois, dans la même table que les clôtures Finance (`period_closes`, instantané `{ source: "rh" }`) : un seul verrou, tous les gardes existants s'appliquent. Déverrouillage avec motif ; un mois clôturé par Finance reste à Finance. Pas de motif obligatoire sur chaque shift validé (choix de Jonas du 06/12). | Audit RH approfondi du 19/12 (RHA-P0-2) : sans pack Finance, une correction de taux recalculait un mois déjà envoyé (138,60 € → 192,50 €). | Oui |
 | ADR-343 | 19/12/2026 | Tablette HACCP : prénom obligatoire, choisi d'un appui sans code (écran « Qui êtes-vous ? » tant que personne n'est choisi, garde serveur sur les actions d'enregistrement, envois hors ligne toujours acceptés). Complète la règle du 05/12 « tablette sans code ni choix de salarié » : toujours sans code, le prénom devient obligatoire | Choix de Jonas par carte le 19/12 (audit HACCP HX-10) : un inspecteur doit savoir qui a fait chaque relevé | Non |
 | ADR-342 | 19/12/2026 | Session des applis des stores : 30 jours glissants (ADR-331) plafonnés à 90 jours après la connexion ; journal d'audit cloisonné par une politique RLS dédiée (lecture de son organisation, écriture de la sienne ou sans organisation) | Audit cyber v0.610 CY-06 et CY-04 ; carte de Jonas « Les 3 lots, un par un » | Oui (`APP_SESSION_MAX_DAYS`, migration inverse : DROP POLICY + DISABLE RLS) |
 | ADR-341 | 19/12/2026 | HACCP lot 4 : vue de groupe par requêtes groupées (`haccpGroupBoard`, mêmes définitions que le tableau d'un site) ; tuile rouge seulement en retard (heure limite de « À faire maintenant ») ; changement de fournisseur principal = allergènes à revérifier quelle que soit la case du formulaire | Audit HACCP du 19/12 (HX-17, HX-20, HX-21) et audit UX (A3) ; 50 sites classés en 7 ms au lieu de 1,3-1,5 s | Oui |
@@ -310,7 +311,6 @@
 
 **Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 
-
 ## ADR-213 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.202)
 
 **Contexte.** Jonas fournit son logo (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») et demande un site minimaliste et épuré, dans l'esprit des captures d'un outil de commandes qu'il a partagées (clarté et mise en page seulement, ni nom, ni logo, ni palette repris), une petite couleur par module, les catégories en haut avec leurs pages à gauche, et plus aucun outil en haut de l'écran.
@@ -377,7 +377,6 @@
 - Produits seulement (question posée au porteur : partager aussi fournisseurs et prix ?). Les données réelles du porteur sont chargées en production depuis la page, jamais dans le dépôt.
 
 **Conséquence.** Un restaurant qui a renommé ou utilisé un produit garde sa version ; il ne reçoit plus les changements de ce produit.
-
 
 ## ADR-227 — Base Achats commune : fournisseurs et prix (v0.227, 06/12/2026)
 
@@ -664,7 +663,6 @@
 - Décision : table `purchase_families` par organisation et clé de famille (`familyKey`), car les familles vivent sur `purchase_items` (niveau organisation) ; pas de table de catégories obligatoire : le nom reste celui porté par les produits, le réglage ne fait que l'habiller. Renommer met à jour `purchase_items.family` dans une transaction. Image réduite dans le navigateur (pas de `sharp` sur le serveur) puis contrôlée côté serveur (type, poids, dimensions lues dans l'en-tête), stockée en `bytea` dans la ligne (≤ 200 Ko).
 - Écarté : réglage par établissement (les produits et leurs familles sont communs à tout le compte) ; image dans la médiathèque (droits de lecture liés au marketing et aux fiches).
 
-
 ## ADR-2FA-ADMIN — Code à 6 chiffres obligatoire pour le seul compte administrateur de la plateforme (v0.380, 12/12/2026)
 - Contexte : DEC-2FA-OFF (04/12/2026) a retiré la double authentification partout. Le 12/12/2026, Jonas demande un code à 6 chiffres à chaque connexion du compte ADMIN ALTAIR, qui voit et contrôle tous les clients.
 - Options présentées : SMS (OVH, 100 SMS = 7,20 € TTC, service à créer), application d'authentification (gratuite), code par e-mail (gratuit, moins sûr). Choix de Jonas : application.
@@ -822,7 +820,6 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.
 - Journal : pas de bibliothèque ajoutée ; la console du serveur est branchée au démarrage sur des lignes JSON, ce qui garde les 300 appels existants (`console.error("[module] …", e)`) sans les réécrire.
 
-
 ## ADR-296 — Navigation : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module, menu du compte (v0.479, 15/12/2026)
 - Contexte : audit UX v0.462, UX-02/03/04/29 (trois modèles de navigation, catégories coupées au téléphone, pas d'entrée Accueil, déconnexion en un clic collée à l'avatar).
 - Accueil : entrée fixe en tête (CategoryBar à l'ordinateur, Sidebar dans le tiroir) ; sur « / », aucune catégorie active et la colonne liste les modules.
@@ -941,9 +938,44 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : `--compress=zstd:3` (40 s, 0,8 Go mesurés), repli sur `-Z 1` si le pg_dump ne connaît pas zstd. Restauration toujours par le pg_restore du conteneur de la base (même version, zstd compris).
 - Photos d'étiquettes (conservées 6 mois, premier poste du disque) : 1,5 Mo au plus côté serveur ; l'application les réduit à 1 200 px. Les autres photos gardent 5 Mo (moins nombreuses, purgées ou rares).
 
+## ADR-350 — Garde-fous de mise en ligne : étiquettes, migrations en deux temps, sonde d'isolation (v0.619, 19/12/2026)
+- Contexte : audit d'architecture v0.610 (69/100) : aucune étiquette de version, migrations appliquées avant la bascule sans règle pour l'ancienne image, isolation RLS dépendante d'un module interne de Next.js testée seulement par simulation, applications Capacitor installées sans verrou.
+- Décision : job `etiquette` (contents: write, séparé du déploiement) qui pose `vX.Y.Z` après une mise en ligne réussie ; test sur le texte des migrations postérieures à 0264 (marque `-- deux-temps:` obligatoire pour retirer ou renommer) plutôt qu'un essai de l'ancienne image en CI (trop lourd pour le gain) ; sonde `/api/diag/isolation` vérifiée par l'e2e sur le serveur construit, active seulement avec deux variables de test ; verrous npm par variante dans `mobile/lock/`.
+- État de l'isolation (tenant.ts) partagé sur globalThis : la sonde a montré que les routes `route.ts` avaient leur propre copie du module (paquet séparé de Next.js) et ne liaient pas l'organisation lue par le pool.
+- Écarté : une route de diagnostic en production (aucun besoin, surface inutile).
+
 ## ADR-337 — Mise en ligne rapide : pas de tests refaits sur main pour un code identique déjà testé (v0.610.2, 19/12/2026)
 - Contexte : Jonas veut des mises en ligne « sûres et rapides ». Mesuré sur main : 18-23 min par lot, dont 10 min de tests qui refont exactement ce que la PR vient de passer (fusion « squash » d'une branche à jour : même arbre git), et les fusions s'attendent l'une l'autre.
 - Décision : job `deja-teste` sur push ; si une exécution verte de la CI a le même arbre git (et, pour une pull_request, l'ancien main est ancêtre de la branche), tests/contrôles/e2e sont sautés. Images construites en parallèle ; `deploy` attend toujours code testé + images. Toute incertitude ou erreur d'API = tests complets.
 - Gardé : concurrence sérialisée sur main, `deploy-production`, `deploy.sh` (sauvegarde, migrations, vérification d'affichage, retour arrière).
 - Aussi : Vitest en 5 morceaux, parcours e2e en 3 morceaux (bases séparées, dépendances 03→05 et 04→13 gardées ensemble, le dernier morceau prend « tout le reste »), synthèse `e2e` conservée.
 - Conséquence : un lot fusionné depuis une branche pas à jour avec main est retesté entièrement (~18 min) ; mettre la branche à jour avant la fusion donne la voie rapide (~8 min).
+
+## ADR-351 — Erreurs métier à code, compte créé à un seul endroit, aucun cycle d'imports (v0.620, 19/12/2026)
+- Contexte : audit d'architecture v0.610, lot 2 « règles et couplage ». Les actions triaient les refus par le texte du message (`/introuvable/i`), 79 transactions étaient converties de force en `DB`, 7 services inséraient eux-mêmes un utilisateur, des cycles d'imports reliaient core, plateforme, réservations et HACCP, et 62 échecs étaient avalés sans trace.
+- Décision : `DomainError` (`src/lib/errors.ts`) avec un code fermé (`refus`, `introuvable`, `mois_clos`) ; toute erreur de service en hérite (test d'architecture), les actions lisent la classe et le code, jamais le message. `DB` typé sur `PgDatabase` pour accepter une transaction. `insertUser` seul point d'insertion d'un compte. Un repli garde sa valeur mais passe par `logged()`. Tests d'architecture : aucun cycle d'imports, pas d'import de l'écran « ui » d'un autre module.
+- Paramètres de paie (ARC-32) : la garde des mois clos porte sur toute la période d'application de la version (date d'effet → veille de la version suivante), car une version change le coût de chaque mois couvert.
+- Écarté : une hiérarchie d'erreurs par domaine (trop de classes pour un gain nul à l'écran) ; convertir les 61 retours de formulaire en une fois (risque de régression de messages, fait au fil de l'eau).
+
+## ADR-352 — Découpage des gros écrans par « données lues une fois + sections » (v0.621, 19/12/2026)
+- Contexte : audit d'architecture v0.610, lot 3 « découpage ». Planning (1 799 lignes), fiche salarié (808), bon de commande (737) et `listAlerts` (600 lignes en une fonction) étaient trop gros pour être relus sans risque.
+- Décision : chaque écran garde sa page (droits, paramètres, retour anticipé) ; les calculs passent tels quels dans une fonction `load…View` (`view-data.tsx`) qui renvoie toutes ses variables ; chaque section de rendu devient un composant serveur voisin qui reçoit cet objet (`{ v }`) et en lit ce qu'il utilise. Le centre d'alertes garde l'ordre et les conditions de droit dans `listAlerts`, qui appelle une fonction par famille avec un contexte commun (`AlertScope`). Les fiches techniques sortent de `stock.ts` dans `recipes.ts` (dépendance à sens unique recipes → stock, pas de réexport pour éviter un cycle).
+- Vérification : HTML des écrans découpés comparé avant/après sur la base de démonstration, captures dans le dossier du projet, e2e complets.
+- Écarté : découper `schema.ts` et `releases.ts` dans ce lot (cycles d'imports et conflits avec les chantiers parallèles, K-640) ; réécrire les sections en composants à propriétés fines (changerait le code, pas seulement sa place).
+
+## ADR-353 — Dictionnaire des données généré depuis la base, vérifié par un test (v0.622, 19/12/2026)
+- Contexte : audit d'architecture v0.610 : 239 tables sur 296 non décrites, DATABASE_SCHEMA.md et DATA_DICTIONARY.md arrêtés à la v0.1.
+- Décision : le dictionnaire est produit depuis le catalogue PostgreSQL d'une base migrée (vérité du schéma réellement créé, contraintes et déclencheurs compris), avec le rôle de chaque table tiré de son commentaire JSDoc dans `schema.ts` et les domaines d'Admin ALTAIR (`src/lib/platform/db-catalog.ts`). Un test d'intégration le régénère sur la base de test et compare au dépôt : pas d'étape CI de plus.
+- Écarté : génération depuis `schema.ts` seul (ne voit ni les CHECK ni les déclencheurs écrits en SQL dans les migrations).
+
+## ADR-354 — Tâches planifiées dans un conteneur à part, derrière un interrupteur (v0.623, 19/12/2026)
+- Contexte : audit d'architecture ARC-25 : le planificateur tourne dans les processus web (src/instrumentation.ts) ; une tâche lourde ralentit les pages et chaque copie du serveur tente sa passe (le verrou PostgreSQL n'en laisse passer qu'une).
+- Décision : service `worker` (profil compose) = même image, mêmes variables (ancre YAML), `ALTAIR_APP_WORKERS=1`, sans port ; activé par `ALTAIR_WORKER=on` via `deploy/worker.sh`, qui écrit `ALTAIR_APP_SCHEDULER=off` pour l'application. Le worker lance le serveur Next standalone plutôt qu'un script dédié : l'image ne contient que la sortie de Next, et le planificateur y est déjà compilé ; aucun second chemin de code à maintenir.
+- Retour arrière : `./worker.sh off`. Ordre des bascules sans trou (worker avant l'arrêt du planificateur web ; planificateur web avant l'arrêt du worker).
+- Écarté : file de tâches en base et processus dédié (utile au-delà de plusieurs serveurs, pas aujourd'hui).
+
+## ADR-355 — Clés composées « même restaurant », suppression d'un salarié bloquée, stockage de fichiers éteint (v0.624, 19/12/2026)
+- Contexte : audit d'architecture v0.610, lot 4 « données ». L'isolation par organisation reposait sur les services et la RLS ; une clé simple `employee_id → employees(id)` acceptait un salarié d'une autre organisation. Supprimer un salarié effaçait en cascade ses shifts publiés, primes et compteurs.
+- Décision : clés composées `(organization_id, col) → parent(organization_id, id)` en plus des clés simples (qui gardent leur action de suppression), posées par une migration auto-adaptative (`NOT VALID` puis `VALIDATE`, jamais posée sur des données incohérentes). Déclarées en base seulement, listées dans `src/lib/db/org-keys.ts` et vérifiées par test. `deleteEmployee` bloque au lieu de cascader dès qu'il existe une trace publiée ou payée. Précision : élargir sans changer l'échelle. Stockage objet : code prêt, éteint par défaut, sans dépendance.
+- Écarté : remplacer les clés simples par les composées (une seule clé pour deux rôles, migration plus risquée) ; couvrir `establishment_id` dans ce lot (lectures de groupe entre organisations) ; supprimer les index et la table obsolètes sans accord.
+

@@ -2,13 +2,10 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import {
-  QuoteError,
   createQuote,
   duplicateQuote,
   sendQuote,
@@ -20,6 +17,7 @@ import {
 import type { QuoteStatus } from "@/lib/quotes/rules";
 import { attachQuote } from "@/lib/services/marketing/commercial";
 import type { FormState } from "@/components/ui/action-form";
+import { refusalState } from "@/lib/actions/form-error";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function origin() {
@@ -27,9 +25,8 @@ async function origin() {
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
 function fail(e: unknown): FormState {
-  if (e instanceof ZodError)
-    return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof QuoteError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  const refused = refusalState(e);
+  if (refused) return refused;
   if (e instanceof SyntaxError) return { status: "error", message: "Formulaire illisible : rechargez la page." };
   console.error("[devis]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };

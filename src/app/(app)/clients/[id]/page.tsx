@@ -19,7 +19,7 @@ import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reserva
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { fmtDateTime } from "../../haccp/ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import {
   adjustLoyaltyAction,
   anonymizeAction,

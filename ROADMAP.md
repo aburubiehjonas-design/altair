@@ -6,6 +6,9 @@
 **19/12/2026 (v0.614)** : HACCP, audit lot 4 sur 5 : accueil sans faux « Rien à faire », rouge seulement en retard, vue de groupe, huiles hors ligne, allergènes revérifiés au changement de fournisseur, page Sondes factuelle.
 **19/12/2026 (v0.613)** : HACCP, audit lot 3 sur 5 : diagrammes et CCP par famille de production, rappel de lot jusqu'aux préparations, page Alerte sanitaire (rappel fournisseur, TIAC), textes officiels à jour.
 **19/12/2026 (v0.612)** : HACCP, audit lot 2 sur 5 : antidatage limité à 12 h et visible, PMS validé seulement complet et versionné, dossier avec jours incomplets, lots DLC inviolables, archive PDF avant suppression d'établissement.
+**19/12/2026 (v0.621)** : audit d'architecture lot 3 sur 6 : planning, fiche salarié, bon de commande et centre d'alertes rangés en petits morceaux, fiches techniques sorties du service des stocks ; rien ne change à l'écran.
+**19/12/2026 (v0.624)** : architecture lot 4 « données » : la base refuse les mélanges entre clients, un salarié avec un planning publié ou une prime ne peut plus être supprimé, stockage des fichiers hors base prêt (éteint).
+
 **19/12/2026 (v0.611)** : HACCP, audit lot 1 sur 5 : écarts validés par un responsable, « vu » refusé, livraison et labo non conformes ouvrent un écart, relances 2 h / 24 h / 72 h.
 **19/12/2026 (v0.611.3)** : codage des lots plus rapide (`pnpm prep`, `pnpm test:touche`, `pnpm renumeroter`).
 **19/12/2026 (v0.610.4)** : mise en ligne encore plus rapide (cache des images allégé, accessibilité testée à part).
@@ -274,6 +277,10 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Prochaines étapes recommandées (ordre)
 
+- Audit d'architecture du 19/12 (69/100, 6 lots choisis par Jonas, un par un) : ✓ lot 1 garde-fous (v0.619) ; ✓ lot 2 règles et couplage (v0.620 : paramètres de paie sur mois clôturé, erreurs à code, 0 cycle) ; ✓ lot 3 découpage (v0.621 : planning, fiche salarié, bon de commande, alertes, fiches techniques ; schéma et notes de version reportés, K-640) ; à suivre lot 4 données (fichiers hors base, clés par restaurant), lot 5 tests et documentation, lot 6 tâches de nuit séparées.
+- Audit d'architecture du 19/12, lot 5 (v0.622) : ✓ dictionnaire des données généré (`pnpm db:dictionnaire`), fiches modules, tests des cas limites. Reste : couverture des parcours e2e (K-639).
+- Audit d'architecture du 19/12 (69/100, 6 lots choisis par Jonas, un par un) : ✓ lot 1 garde-fous (v0.619) ; à suivre lot 2 règles et couplage (paramètres de paie sur mois clôturé, erreurs, cycles), lot 3 découpage des écrans géants, lot 4 données (fichiers hors base, clés par restaurant), lot 5 tests et documentation, lot 6 tâches de nuit séparées.
+- Audit d'architecture du 19/12 (69/100, 6 lots choisis par Jonas, un par un) : ✓ lot 1 garde-fous (v0.619) ; ✓ lot 2 règles et couplage (v0.620 : paramètres de paie sur mois clôturé, erreurs à code, 0 cycle) ; à suivre lot 3 découpage des écrans géants, lot 4 données (fichiers hors base, clés par restaurant), lot 5 tests et documentation, ✓ lot 6 tâches de nuit dans un conteneur à part, prêt et éteint (v0.623, activer par `./worker.sh on`).
 - ✓ 13/12/2026 (v0.394) : RH › Contrôle URSSAF (dossier en un clic, ce qui manque, lien + QR code contrôleur) et RH › Affichage obligatoire lisible dans l'application salarié. Reste : liste des pièces à faire valider par un professionnel (K-394U).
 - ✓ 13/12/2026 (v0.393) : inventaire de fin de mois par zone (chambre froide, réserve, bar, cave), valeur du stock, ratio matière réel et théorique ; CA « Donnée manquante » jusqu'au branchement Cashpad.
 - HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.391).
@@ -292,7 +299,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), puis https://altair.paris (v0.342, 12/12/2026 ; l'ancienne adresse renvoie vers la nouvelle), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
 2. ✓ Lot 1 « sécurité du compte » (v0.4.0) : profil, mot de passe, 2FA, CSP, limitation de débit. Reste de la Phase 1 : invitations, rôles dans l'interface, RLS.
 3. Plan par lots validé avec le porteur le 28/11 : 2) achats et fournisseurs, 3) stocks et fiches techniques, 4) équipe et planning, 5) HACCP/tâches/maintenance, 6) réservations/plan de salle/clientèle, 7) banque et trésorerie puis Pennylane, 8) documents/devis/rapports, puis marketing et IA.
-4. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
+4. ~~Demander à Cashpad une API partenaire~~ : caisse Cashpad codée en v0.635.2 (Ventes › Caisse, accès par établissement) ; reste à la vérifier sur les premiers accès réels donnés par Cashpad (K-671).
 5. Connecteur Pennylane lecture seule livré (v0.28.0) : le porteur crée un jeton « Lecture seule » dans Pennylane et le colle dans `/banque/pennylane` (chiffré en base) ; confirmer les listes au premier essai réel.
 6. ✓ Lot 8 terminé (v0.29.0 à v0.31.0) : devis, documents et échéances, rapports programmés. Marketing (v0.32.0) et assistant IA (v0.33.0) livrés en première étape.
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.

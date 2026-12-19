@@ -1,0 +1,656 @@
+erDiagram
+  bank_accounts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text bank_name
+    text iban_last4
+    numeric_19_4_ opening_balance
+    date opening_date
+    numeric_19_4_ alert_threshold
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  bank_imports {
+    uuid id PK
+    uuid organization_id FK
+    uuid account_id FK
+    text file_name
+    text file_sha256
+    text format
+    integer rows_total
+    integer rows_inserted
+    date period_from
+    date period_to
+    uuid created_by FK
+    timestamptz created_at
+  }
+  bank_rules {
+    uuid id PK
+    uuid organization_id FK
+    text keyword
+    text direction
+    text category
+    uuid created_by FK
+    timestamptz created_at
+  }
+  bank_transactions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid account_id FK
+    uuid import_id FK
+    date booking_date
+    date value_date
+    text label
+    numeric_19_4_ amount
+    numeric_19_4_ balance_after
+    text category
+    text category_source
+    uuid purchase_invoice_id FK
+    text note
+    text row_hash
+    timestamptz created_at
+  }
+  cash_counts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date business_day
+    text kind
+    jsonb denominations
+    numeric_19_2_ counted_total
+    text comment
+    bytea photo
+    text photo_mime
+    uuid counted_by FK
+    timestamptz counted_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  cash_plan_items {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text label
+    text category
+    numeric_19_4_ amount
+    date start_date
+    text recurrence
+    date end_date
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  cash_withdrawals {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date business_day
+    text kind
+    numeric_19_2_ amount
+    text label
+    bytea photo
+    text photo_mime
+    uuid recorded_by FK
+    timestamptz recorded_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  context_observations {
+    uuid id PK
+    text source
+    text series
+    date period
+    numeric_12_3_ value
+    jsonb extra
+    timestamptz fetched_at
+  }
+  context_sources {
+    text source PK
+    timestamptz last_attempt_at
+    timestamptz last_success_at
+    text last_error
+    integer rows
+  }
+  expense_entries {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text category
+    text label
+    text supplier
+    date period_start
+    date period_end
+    numeric_19_4_ amount_ht
+    numeric_6_4_ vat_rate
+    numeric_19_4_ vat_amount
+    numeric_19_4_ amount_ttc
+    data_status data_status
+    text source
+    uuid created_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
+    text deletion_reason
+    timestamptz created_at
+    text recurrence
+    date recurrence_until
+    text double_count_decision
+    uuid double_count_decided_by FK
+    timestamptz double_count_decided_at
+  }
+  fixed_assets {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text label
+    text category
+    text financing
+    date acquired_on
+    numeric_19_4_ amount_ht
+    integer useful_life_months
+    uuid supplier_id FK
+    uuid purchase_invoice_id FK
+    uuid pennylane_record_id FK
+    uuid document_id FK
+    numeric_19_4_ lease_monthly_ht
+    date lease_end_on
+    numeric_19_4_ lease_residual_ht
+    date disposed_on
+    text disposal_reason
+    text notes
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  forecast_events {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text label
+    date from_day
+    date to_day
+    numeric_6_2_ impact_pct
+    text note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  investment_scenarios {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text kind
+    text status
+    numeric_19_4_ price
+    numeric_19_4_ fees
+    numeric_19_4_ works
+    numeric_19_4_ working_capital
+    numeric_19_4_ equity
+    numeric_6_3_ loan_rate_pct
+    integer loan_years
+    numeric_19_4_ revenue_ht
+    numeric_19_4_ ebe
+    numeric_19_4_ adjustments
+    numeric_19_4_ owner_pay
+    numeric_19_4_ maintenance_capex
+    text notes
+    uuid created_by FK
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  monthly_budgets {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date month
+    numeric_19_4_ revenue_ht
+    integer covers
+    numeric_19_4_ charges_ht
+    numeric_5_2_ food_cost_pct
+    numeric_5_2_ beverage_cost_pct
+    numeric_5_2_ labor_cost_pct
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  pennylane_category_mappings {
+    uuid id PK
+    uuid organization_id FK
+    text category_key
+    text label
+    text target
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  pennylane_category_spreads {
+    uuid id PK
+    uuid organization_id FK
+    text category_key
+    text label
+    smallint months
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  pennylane_item_prices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid record_id FK
+    integer line_index
+    uuid item_id FK
+    date invoice_date
+    text supplier_name
+    text label
+    numeric_19_4_ quantity
+    numeric_19_6_ unit_price_ht
+    text method
+    timestamptz created_at
+  }
+  pennylane_match_decisions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid pennylane_record_id FK
+    uuid purchase_invoice_id FK
+    text decision
+    jsonb covered_invoice_ids
+    uuid decided_by FK
+    timestamptz decided_at
+  }
+  pennylane_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text external_id
+    text number
+    text label
+    text third_party
+    date date
+    date due_date
+    numeric_19_4_ amount
+    numeric_19_4_ remaining
+    text payment_status
+    text currency
+    jsonb raw
+    timestamptz synced_at
+    jsonb lines
+    jsonb categories
+    numeric_19_4_ tax
+    text bank_account_ref
+    jsonb file_lines
+    text file_source
+    timestamptz file_read_at
+    numeric_19_4_ delivery_fee_ht
+    text pay_decision
+    text pay_decision_reason
+    uuid pay_decision_by FK
+    timestamptz pay_decision_at
+  }
+  period_closes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text month
+    jsonb snapshot
+    text note
+    uuid closed_by FK
+    timestamptz closed_at
+  }
+  report_schedules {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text frequency
+    jsonb recipients
+    date last_period_from
+    timestamptz last_sent_at
+    boolean active
+    uuid created_by FK
+    timestamptz created_at
+    text name
+    text send_time
+    jsonb weekdays
+    boolean attach_pdf
+    boolean notify_in_app
+    text kind
+    jsonb indicators
+    text audience
+    jsonb send_condition
+  }
+  sales_challenges {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text preset
+    text metric
+    jsonb keywords
+    jsonb categories
+    date from_day
+    date to_day
+    jsonb rewards
+    numeric_14_3_ target_value
+    jsonb results
+    timestamptz closed_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  sales_entries {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid batch_id FK
+    date business_date
+    text ticket_ref
+    text category
+    numeric_19_4_ amount_ht
+    numeric_6_4_ vat_rate
+    numeric_19_4_ vat_amount
+    numeric_19_4_ amount_ttc
+    integer covers
+    text payment_method
+    data_status data_status
+    text row_hash
+    timestamptz created_at
+    smallint format_version
+    text line_ref
+    time_without_time_zone sold_time
+    text service
+    text product
+    numeric_12_3_ quantity
+    text server_name
+    text table_label
+    text channel
+    numeric_19_4_ discount_ttc
+    numeric_19_4_ comp_ttc
+    text product_code
+  }
+  sales_families {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    integer sort_order
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+  }
+  sales_family_rules {
+    uuid id PK
+    uuid organization_id FK
+    uuid family_id FK
+    text match_kind
+    text match_key
+    text match_label
+    uuid created_by FK
+    timestamptz created_at
+  }
+  sales_import_batches {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text source
+    text file_name
+    text file_sha256
+    integer row_count
+    numeric_19_4_ total_ht
+    numeric_19_4_ total_ttc
+    date period_from
+    date period_to
+    import_status status
+    uuid imported_by FK
+    timestamptz reverted_at
+    uuid reverted_by FK
+    timestamptz created_at
+    integer payment_count
+  }
+  sales_import_profiles {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    text header_signature
+    jsonb headers
+    jsonb mapping
+    integer use_count
+    timestamptz last_used_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  sales_payments {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid batch_id FK
+    date business_date
+    text ticket_ref
+    text method
+    numeric_19_4_ amount_ttc
+    text row_hash
+    data_status data_status
+    timestamptz created_at
+  }
+  sales_product_recipe_history {
+    uuid id PK
+    uuid organization_id FK
+    text match_key
+    text match_label
+    uuid recipe_id FK
+    numeric_10_4_ portions_per_sale
+    date valid_until
+    uuid created_by FK
+    timestamptz created_at
+  }
+  sales_product_recipes {
+    uuid id PK
+    uuid organization_id FK
+    text match_key
+    text match_label
+    uuid recipe_id FK
+    numeric_10_4_ portions_per_sale
+    uuid created_by FK
+    uuid updated_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text match_code
+  }
+  sales_server_links {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text server_key
+    text server_label
+    uuid employee_id FK
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  sales_service_periods {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text start_time
+    text end_time
+    integer sort_order
+    uuid created_by FK
+    timestamptz created_at
+  }
+  treasury_settings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text vat_regime
+    smallint vat_due_day
+    numeric_19_4_ alert_threshold
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  waiter_closings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date business_day
+    text waiter_label
+    text waiter_key
+    numeric_19_2_ groupe
+    numeric_19_2_ cb
+    numeric_19_2_ especes
+    numeric_19_2_ autre
+    uuid recorded_by FK
+    timestamptz recorded_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  weather_days {
+    text place FK
+    date day
+    text kind
+    numeric_5_1_ t_min
+    numeric_5_1_ t_max
+    numeric_6_1_ rain_mm
+    text symbol
+    timestamptz fetched_at
+  }
+  weather_places {
+    text place PK
+    numeric_8_4_ lat
+    numeric_8_4_ lng
+    text department
+    text station
+    text station_name
+    timestamptz forecast_fetched_at
+    timestamptz forecast_expires_at
+    text forecast_last_modified
+    timestamptz observed_fetched_at
+    timestamptz last_attempt_at
+    text last_error
+  }
+  bank_accounts ||--o{ bank_imports : "account_id"
+  bank_accounts ||--o{ bank_transactions : "account_id"
+  bank_imports ||--o{ bank_transactions : "import_id"
+  business_documents ||--o{ fixed_assets : "document_id"
+  employees ||--o{ sales_server_links : "employee_id"
+  employees ||--o{ sales_server_links : "organization_id, employee_id"
+  establishments ||--o{ bank_accounts : "establishment_id"
+  establishments ||--o{ bank_transactions : "establishment_id"
+  establishments ||--o{ cash_counts : "establishment_id"
+  establishments ||--o{ cash_plan_items : "establishment_id"
+  establishments ||--o{ cash_withdrawals : "establishment_id"
+  establishments ||--o{ expense_entries : "establishment_id"
+  establishments ||--o{ fixed_assets : "establishment_id"
+  establishments ||--o{ forecast_events : "establishment_id"
+  establishments ||--o{ investment_scenarios : "establishment_id"
+  establishments ||--o{ monthly_budgets : "establishment_id"
+  establishments ||--o{ pennylane_item_prices : "establishment_id"
+  establishments ||--o{ pennylane_match_decisions : "establishment_id"
+  establishments ||--o{ pennylane_records : "establishment_id"
+  establishments ||--o{ period_closes : "establishment_id"
+  establishments ||--o{ report_schedules : "establishment_id"
+  establishments ||--o{ sales_challenges : "establishment_id"
+  establishments ||--o{ sales_entries : "establishment_id"
+  establishments ||--o{ sales_import_batches : "establishment_id"
+  establishments ||--o{ sales_payments : "establishment_id"
+  establishments ||--o{ sales_server_links : "establishment_id"
+  establishments ||--o{ sales_service_periods : "establishment_id"
+  establishments ||--o{ treasury_settings : "establishment_id"
+  establishments ||--o{ waiter_closings : "establishment_id"
+  organizations ||--o{ bank_accounts : "organization_id"
+  organizations ||--o{ bank_imports : "organization_id"
+  organizations ||--o{ bank_rules : "organization_id"
+  organizations ||--o{ bank_transactions : "organization_id"
+  organizations ||--o{ cash_counts : "organization_id"
+  organizations ||--o{ cash_plan_items : "organization_id"
+  organizations ||--o{ cash_withdrawals : "organization_id"
+  organizations ||--o{ expense_entries : "organization_id"
+  organizations ||--o{ fixed_assets : "organization_id"
+  organizations ||--o{ forecast_events : "organization_id"
+  organizations ||--o{ investment_scenarios : "organization_id"
+  organizations ||--o{ monthly_budgets : "organization_id"
+  organizations ||--o{ pennylane_category_mappings : "organization_id"
+  organizations ||--o{ pennylane_category_spreads : "organization_id"
+  organizations ||--o{ pennylane_item_prices : "organization_id"
+  organizations ||--o{ pennylane_match_decisions : "organization_id"
+  organizations ||--o{ pennylane_records : "organization_id"
+  organizations ||--o{ period_closes : "organization_id"
+  organizations ||--o{ report_schedules : "organization_id"
+  organizations ||--o{ sales_challenges : "organization_id"
+  organizations ||--o{ sales_entries : "organization_id"
+  organizations ||--o{ sales_families : "organization_id"
+  organizations ||--o{ sales_family_rules : "organization_id"
+  organizations ||--o{ sales_import_batches : "organization_id"
+  organizations ||--o{ sales_import_profiles : "organization_id"
+  organizations ||--o{ sales_payments : "organization_id"
+  organizations ||--o{ sales_product_recipe_history : "organization_id"
+  organizations ||--o{ sales_product_recipes : "organization_id"
+  organizations ||--o{ sales_server_links : "organization_id"
+  organizations ||--o{ sales_service_periods : "organization_id"
+  organizations ||--o{ treasury_settings : "organization_id"
+  organizations ||--o{ waiter_closings : "organization_id"
+  pennylane_records ||--o{ fixed_assets : "pennylane_record_id"
+  pennylane_records ||--o{ pennylane_item_prices : "record_id"
+  pennylane_records ||--o{ pennylane_match_decisions : "pennylane_record_id"
+  purchase_invoices ||--o{ bank_transactions : "organization_id, purchase_invoice_id"
+  purchase_invoices ||--o{ bank_transactions : "purchase_invoice_id"
+  purchase_invoices ||--o{ fixed_assets : "organization_id, purchase_invoice_id"
+  purchase_invoices ||--o{ fixed_assets : "purchase_invoice_id"
+  purchase_invoices ||--o{ pennylane_match_decisions : "organization_id, purchase_invoice_id"
+  purchase_invoices ||--o{ pennylane_match_decisions : "purchase_invoice_id"
+  purchase_items ||--o{ pennylane_item_prices : "item_id"
+  purchase_items ||--o{ pennylane_item_prices : "organization_id, item_id"
+  recipes ||--o{ sales_product_recipe_history : "organization_id, recipe_id"
+  recipes ||--o{ sales_product_recipe_history : "recipe_id"
+  recipes ||--o{ sales_product_recipes : "organization_id, recipe_id"
+  recipes ||--o{ sales_product_recipes : "recipe_id"
+  sales_families ||--o{ sales_family_rules : "family_id"
+  sales_import_batches ||--o{ sales_entries : "batch_id"
+  sales_import_batches ||--o{ sales_payments : "batch_id"
+  suppliers ||--o{ fixed_assets : "organization_id, supplier_id"
+  suppliers ||--o{ fixed_assets : "supplier_id"
+  users ||--o{ bank_accounts : "created_by"
+  users ||--o{ bank_imports : "created_by"
+  users ||--o{ bank_rules : "created_by"
+  users ||--o{ cash_counts : "cancelled_by"
+  users ||--o{ cash_counts : "counted_by"
+  users ||--o{ cash_plan_items : "created_by"
+  users ||--o{ cash_withdrawals : "cancelled_by"
+  users ||--o{ cash_withdrawals : "recorded_by"
+  users ||--o{ expense_entries : "created_by"
+  users ||--o{ expense_entries : "deleted_by"
+  users ||--o{ expense_entries : "double_count_decided_by"
+  users ||--o{ fixed_assets : "created_by"
+  users ||--o{ forecast_events : "created_by"
+  users ||--o{ investment_scenarios : "created_by"
+  users ||--o{ investment_scenarios : "updated_by"
+  users ||--o{ monthly_budgets : "updated_by"
+  users ||--o{ pennylane_category_mappings : "updated_by"
+  users ||--o{ pennylane_category_spreads : "updated_by"
+  users ||--o{ pennylane_match_decisions : "decided_by"
+  users ||--o{ pennylane_records : "pay_decision_by"
+  users ||--o{ period_closes : "closed_by"
+  users ||--o{ report_schedules : "created_by"
+  users ||--o{ sales_challenges : "created_by"
+  users ||--o{ sales_families : "created_by"
+  users ||--o{ sales_family_rules : "created_by"
+  users ||--o{ sales_import_batches : "imported_by"
+  users ||--o{ sales_import_batches : "reverted_by"
+  users ||--o{ sales_import_profiles : "created_by"
+  users ||--o{ sales_product_recipe_history : "created_by"
+  users ||--o{ sales_product_recipes : "created_by"
+  users ||--o{ sales_product_recipes : "updated_by"
+  users ||--o{ sales_server_links : "created_by"
+  users ||--o{ sales_service_periods : "created_by"
+  users ||--o{ treasury_settings : "updated_by"
+  users ||--o{ waiter_closings : "cancelled_by"
+  users ||--o{ waiter_closings : "recorded_by"
+  weather_places ||--o{ weather_days : "place"

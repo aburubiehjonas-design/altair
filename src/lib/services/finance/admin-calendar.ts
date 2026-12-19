@@ -14,8 +14,9 @@ import { buildDeadlines, thresholdStatus, type CalendarCompany } from "@/lib/adm
 import type { VatRegime } from "@/lib/bank/cash-rules";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { writeAudit } from "@/lib/services/core/audit";
+import { DomainError } from "@/lib/errors";
 
-export class CalendarError extends Error {}
+export class CalendarError extends DomainError {}
 
 /** Contrats qui ne comptent pas dans l'effectif salarié (simplification à valider : l'effectif légal est une moyenne). */
 const NOT_COUNTED = ["dirigeant", "stage"];
@@ -123,7 +124,7 @@ export async function saveCalendarSettings(
   assertPermission(ctx, "compliance.manage");
   const d = calendarSettingsSchema.parse(input);
   const visible = new Set((await listEstablishments(ctx, dbx)).map((r) => r.e.companyId));
-  if (!visible.has(d.companyId)) throw new CalendarError("Société introuvable.");
+  if (!visible.has(d.companyId)) throw new CalendarError("Société introuvable.", { code: "introuvable" });
   const [before] = await dbx
     .select({ s: schema.companies.calendarSettings })
     .from(schema.companies)

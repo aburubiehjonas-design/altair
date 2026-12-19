@@ -8,7 +8,20 @@ import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, type GoogleFetcher } from "@/lib/google/business";
-import { buildFichePatch, patchFiche, readFiche, type FicheChanges, type FicheEdit } from "@/lib/google/fiche-edit";
+import {
+  buildAttributesPatch,
+  buildFichePatch,
+  patchAttributes,
+  patchFiche,
+  readAttributes,
+  readFiche,
+  searchCategories,
+  type AttributeDef,
+  type AttributeValues,
+  type CategoryRef,
+  type FicheChanges,
+  type FicheEdit,
+} from "@/lib/google/fiche-edit";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   accessToken,
@@ -20,6 +33,19 @@ import {
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { requireEstablishment } from "@/lib/services/core/scope";
+
+const MASK_KEYS: Record<string, string> = {
+  "profile.description": "description",
+  phoneNumbers: "phone",
+  websiteUri: "website",
+  regularHours: "hours",
+  title: "title",
+  storefrontAddress: "address",
+  categories: "categories",
+  openInfo: "openInfo",
+  specialHours: "specialHours",
+  labels: "labels",
+};
 
 async function isDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx
@@ -89,17 +115,29 @@ export async function saveGoogleFiche(
       .update(schema.integrationConnections)
       .set({ publicConfig: { ...cfg, insights: { ...cfg.insights, fetchedAt: new Date(0).toISOString() } } })
       .where(eq(schema.integrationConnections.id, l.conn.id));
-  const pick = (o: FicheEdit | FicheChanges) =>
+  const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
     Object.fromEntries(
       patch.updateMask.map((m) => {
-        const k = m.startsWith("profile")
-          ? "description"
-          : m.startsWith("phone")
-            ? "phone"
-            : m === "websiteUri"
-              ? "website"
-              : "hours";
-        return [k, (o as Record<string, unknown>)[k] ?? null];
+        const k = MASK_KEYS[m] ?? m;
+        const cur = o as FicheEdit;
+        // Valeurs « avant » lues sur la fiche Google (formes structurées), « après » telles que demandées.
+        const v = isCurrent
+          ? k === "address"
+            ? cur.addressParts
+            : k === "categories"
+              ? cur.categoryRefs
+              : k === "openInfo"
+                ? { status: cur.openStatus, openingDate: cur.openingDate }
+                : k === "phone"
+                  ? { phone: cur.phone, additionalPhones: cur.additionalPhones }
+                  : (o as Record<string, unknown>)[k]
+          : k === "phone"
+            ? {
+                phone: (o as FicheChanges).phone ?? null,
+                additionalPhones: (o as FicheChanges).additionalPhones ?? null,
+              }
+            : (o as Record<string, unknown>)[k];
+        return [k, v ?? null];
       }),
     );
   await writeAudit(dbx, {
@@ -108,8 +146,78 @@ export async function saveGoogleFiche(
     action: "google.fiche_update",
     entityType: "establishment",
     entityId: establishmentId,
-    before: pick(current),
-    after: { ...pick(changes), updateMask: patch.updateMask },
+    before: pick(current, true),
+    after: { ...pick(changes, false), updateMask: patch.updateMask },
   });
   return { sent: patch.updateMask };
+}
+
+/** Attributs de la fiche (Wi-Fi, terrasse, paiements, liens…) : liste proposée par Google pour cette fiche + valeurs. */
+export async function getGoogleAttributes(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+  now: Date = new Date(),
+): Promise<{ defs: AttributeDef[]; values: AttributeValues } | { error: string } | null> {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const l = await linkedLocation(ctx, establishmentId, dbx);
+  if (!l) return null;
+  try {
+    const token = await accessToken(ctx.organizationId, dbx, f, now);
+    return await readAttributes(token, l.location, f);
+  } catch (e) {
+    return { error: safeError(e) };
+  }
+}
+
+/** Envoie seulement les attributs modifiés (relus juste avant). Retourne les attributs envoyés (vide = rien n'avait changé). */
+export async function saveGoogleAttributes(
+  ctx: AccessContext,
+  establishmentId: string,
+  next: AttributeValues,
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+  now: Date = new Date(),
+): Promise<{ sent: string[] }> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (await isDemo(ctx.organizationId, dbx))
+    throw new GoogleError("Organisation de démonstration : rien n'est envoyé à Google.");
+  const l = await linkedLocation(ctx, establishmentId, dbx);
+  if (!l)
+    throw new GoogleError("Aucune fiche Google reliée à cet établissement (Marketing › Google › Connexion Google).");
+  const token = await accessToken(ctx.organizationId, dbx, f, now);
+  const { defs, values } = await readAttributes(token, l.location, f);
+  const patch = buildAttributesPatch(defs, values, next);
+  if (!patch) return { sent: [] };
+  await patchAttributes(token, l.location, patch, f);
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "google.fiche_attributes_update",
+    entityType: "establishment",
+    entityId: establishmentId,
+    before: Object.fromEntries(patch.mask.map((m) => [m, values[m] ?? null])),
+    after: { ...Object.fromEntries(patch.mask.map((m) => [m, next[m] ?? null])), attributeMask: patch.mask },
+  });
+  return { sent: patch.mask };
+}
+
+/** Recherche dans la liste officielle des catégories Google (lecture seule). */
+export async function searchGoogleCategories(
+  ctx: AccessContext,
+  establishmentId: string,
+  query: string,
+  dbx: DB = defaultDb,
+  f?: GoogleFetcher,
+  now: Date = new Date(),
+): Promise<CategoryRef[]> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const l = await linkedLocation(ctx, establishmentId, dbx);
+  if (!l) throw new GoogleError("Aucune fiche Google reliée à cet établissement.");
+  const token = await accessToken(ctx.organizationId, dbx, f, now);
+  return searchCategories(token, query, f);
 }

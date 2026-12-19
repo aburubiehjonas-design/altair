@@ -91,14 +91,14 @@ export async function saveLabContract(
   await requireEstablishment(ctx, data.establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     if (id) {
-      if (!isUuid(id)) throw new HaccpError("Contrat introuvable.");
+      if (!isUuid(id)) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       const [before] = await tx
         .select()
         .from(C)
         .where(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
         );
-      if (!before) throw new HaccpError("Contrat introuvable.");
+      if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -193,12 +193,12 @@ export async function recordLabVisit(
 }
 
 async function loadVisit(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Passage introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Passage introuvable.", { code: "introuvable" });
   const [v] = await dbx
     .select()
     .from(V)
     .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
-  if (!v) throw new HaccpError("Passage introuvable.");
+  if (!v) throw new HaccpError("Passage introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, v.establishmentId, dbx);
   if (v.cancelledAt) throw new HaccpError("Ce passage est annulé.");
   return v;
@@ -301,12 +301,12 @@ export type LabDoc = { id: string; mime: string; name: string | null };
 async function docTarget(ctx: AccessContext, kind: LabDocKind, id: string, dbx: DB) {
   assertPermission(ctx, kind === "contrat" ? "haccp.manage" : "haccp.record");
   if (kind === "contrat") {
-    if (!isUuid(id)) throw new HaccpError("Contrat introuvable.");
+    if (!isUuid(id)) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
     const [c] = await dbx
       .select({ est: C.establishmentId })
       .from(C)
       .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
-    if (!c) throw new HaccpError("Contrat introuvable.");
+    if (!c) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, c.est, dbx);
     return { establishmentId: c.est, contractId: id, visitId: null };
   }
@@ -369,12 +369,12 @@ export async function addLabDocuments(
 
 /** Retirer un document : masqué, gardé en base (qui, quand). */
 export async function removeLabDocument(ctx: AccessContext, docId: string, dbx: DB = defaultDb) {
-  if (!isUuid(docId)) throw new HaccpError("Document introuvable.");
+  if (!isUuid(docId)) throw new HaccpError("Document introuvable.", { code: "introuvable" });
   const [d] = await dbx
     .select({ id: D.id, kind: D.kind, contractId: D.contractId, visitId: D.visitId, removedAt: D.removedAt })
     .from(D)
     .where(and(eq(D.id, docId), eq(D.organizationId, ctx.organizationId)));
-  if (!d) throw new HaccpError("Document introuvable.");
+  if (!d) throw new HaccpError("Document introuvable.", { code: "introuvable" });
   const kind = d.kind as LabDocKind;
   await docTarget(ctx, kind, (d.contractId ?? d.visitId)!, dbx);
   if (d.removedAt) return;

@@ -73,9 +73,36 @@ export function BookingButtonCard({
           </li>
         ))}
       </ul>
+      <p className="mb-2 text-sm font-medium">Liens suivis en plus</p>
+      <ul className="mb-4 space-y-2" data-extra-placements>
+        {data.extraPlacements.map((p) => (
+          <li key={p.code} className="rounded-xl border border-border p-3 text-sm" data-placement={p.code}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{p.label}</strong>
+              {p.resolved ? (
+                <Badge tone="neutral">Mène vers : {targetLabel(p.resolved.target)}</Badge>
+              ) : (
+                <Badge tone="danger">Aucun canal disponible</Badge>
+              )}
+            </div>
+            {link(p.code) && (
+              <input
+                readOnly
+                value={link(p.code)!}
+                aria-label={`Lien à coller (${p.label})`}
+                data-button-link={p.code}
+                className="mt-2 h-8 w-full rounded-btn border border-border px-3 font-mono text-xs text-fg"
+              />
+            )}
+            <p className="mt-1 text-xs text-muted">
+              {p.howTo} · {pluriel(clicksOf(p.code), "clic")} en 30 jours
+            </p>
+          </li>
+        ))}
+      </ul>
       <p className="mb-4 text-xs" data-booking-sources>
         Réservations reçues depuis le {data.since.split("-").reverse().join("/")} :{" "}
-        {["google", "reseaux", "site", "thefork", "opentable"]
+        {["google", "reseaux", "site", "email", "thefork", "opentable"]
           .map((k) => `${sourceLabel(k)} ${data.reservationsBySource[k] ?? 0}`)
           .join(" · ")}
       </p>

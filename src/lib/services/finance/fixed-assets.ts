@@ -28,8 +28,9 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class AssetError extends Error {}
+export class AssetError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optText = (max: number) =>
   z
@@ -116,7 +117,7 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
       .select({ id: schema.suppliers.id })
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.id, d.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-    if (!s) throw new AssetError("Fournisseur introuvable.");
+    if (!s) throw new AssetError("Fournisseur introuvable.", { code: "introuvable" });
   }
   if (d.purchaseInvoiceId) {
     const [i] = await dbx
@@ -132,7 +133,9 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
         ),
       );
     if (!i)
-      throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).");
+      throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).", {
+        code: "introuvable",
+      });
   }
   if (d.pennylaneRecordId) {
     const [p] = await dbx
@@ -146,7 +149,10 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
           eq(schema.pennylaneRecords.kind, "supplier_invoice"),
         ),
       );
-    if (!p) throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.");
+    if (!p)
+      throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.", {
+        code: "introuvable",
+      });
   }
   try {
     return await dbx.transaction(async (tx) => {
@@ -196,13 +202,13 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
  */
 export async function assetLinkCandidates(ctx: AccessContext, assetId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "finance.view");
-  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   const fa = schema.fixedAssets;
   const [a] = await dbx
     .select()
     .from(fa)
     .where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
-  if (!a) throw new AssetError("Bien introuvable.");
+  if (!a) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.establishmentId, dbx);
   const from = addDaysIso(a.acquiredOn, -90),
     to = addDaysIso(a.acquiredOn, 90);
@@ -300,17 +306,18 @@ export async function linkAssetDocument(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   const inv = input.purchaseInvoiceId || null,
     rec = input.pennylaneRecordId || null;
   if ((inv ? 1 : 0) + (rec ? 1 : 0) !== 1) throw new AssetError("Choisissez une pièce d'achat.");
-  if ((inv && !isUuid(inv)) || (rec && !isUuid(rec))) throw new AssetError("Pièce introuvable.");
+  if ((inv && !isUuid(inv)) || (rec && !isUuid(rec)))
+    throw new AssetError("Pièce introuvable.", { code: "introuvable" });
   const fa = schema.fixedAssets;
   const [a] = await dbx
     .select()
     .from(fa)
     .where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
-  if (!a) throw new AssetError("Bien introuvable.");
+  if (!a) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (a.financing !== "achat") throw new AssetError("Seul un bien acheté se lie à une facture d'achat.");
   if (a.purchaseInvoiceId || a.pennylaneRecordId) throw new AssetError("Ce bien est déjà lié à une pièce d'achat.");
@@ -329,7 +336,9 @@ export async function linkAssetDocument(
         ),
       );
     if (!i)
-      throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).");
+      throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).", {
+        code: "introuvable",
+      });
     docDate = i.date;
   } else {
     const [p] = await dbx
@@ -343,7 +352,10 @@ export async function linkAssetDocument(
           eq(schema.pennylaneRecords.kind, "supplier_invoice"),
         ),
       );
-    if (!p) throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.");
+    if (!p)
+      throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.", {
+        code: "introuvable",
+      });
     docDate = p.date;
   }
   // La pièce quitte les charges de son mois : ce mois (et l'acquisition) doivent être ouverts.
@@ -390,13 +402,13 @@ export async function linkAssetDocument(
 /** Retire le lien d'un bien à sa pièce d'achat (lien erroné) : la pièce redevient une charge. Période ouverte exigée, tracé. */
 export async function unlinkAssetDocument(ctx: AccessContext, assetId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   const fa = schema.fixedAssets;
   const [a] = await dbx
     .select()
     .from(fa)
     .where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
-  if (!a) throw new AssetError("Bien introuvable.");
+  if (!a) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (!a.purchaseInvoiceId && !a.pennylaneRecordId) throw new AssetError("Ce bien n'est lié à aucune pièce d'achat.");
   let docDate: string | null = null;
@@ -471,7 +483,7 @@ export async function disposeAsset(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(id)) throw new AssetError("Bien introuvable.");
+  if (!isUuid(id)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   const reason = input.reason.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn)) throw new AssetError("Date de sortie invalide.");
   if (reason.length < 3) throw new AssetError("Indiquez le motif de la sortie (vente, rebut, fin de contrat…).");
@@ -480,7 +492,7 @@ export async function disposeAsset(
     .select()
     .from(fa)
     .where(and(eq(fa.id, id), eq(fa.organizationId, ctx.organizationId)));
-  if (!a) throw new AssetError("Bien introuvable.");
+  if (!a) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (a.disposedOn) throw new AssetError("Ce bien est déjà sorti du registre.");
   if (input.disposedOn < a.acquiredOn) throw new AssetError("La sortie ne peut pas précéder l'acquisition.");

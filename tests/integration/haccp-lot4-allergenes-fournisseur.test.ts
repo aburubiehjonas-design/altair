@@ -3,7 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { clearPublicAllergensCache, publicAllergenMenu, setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

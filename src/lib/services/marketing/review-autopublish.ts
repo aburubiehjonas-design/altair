@@ -72,8 +72,11 @@ import {
   type GoogleOrgConfig,
   type Tx,
 } from "@/lib/services/marketing/google-connection";
+import { DomainError } from "@/lib/errors";
+import { parisInstant } from "@/lib/social/rules";
+import { parisDate } from "@/lib/team/clock";
 
-export class AutopublishError extends Error {}
+export class AutopublishError extends DomainError {}
 const A = schema.reviewAutopublish,
   P = schema.reviewPublications,
   V = schema.reviews;
@@ -680,6 +683,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
       repliedAt: V.repliedAt,
       externalName: V.externalName,
       pubStatus: P.status,
+      pubDue: P.nextAttemptAt,
     })
     .from(V)
     .leftJoin(P, eq(P.reviewId, V.id))
@@ -694,7 +698,8 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
       ),
     )
     .orderBy(desc(V.repliedAt))
-    .limit(2000);
+    // Toutes les réponses (v0.634.8 : la limite à 2 000 faisait apparaître les suivantes « petit à petit »).
+    .limit(BROKEN_MAX);
   const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
   const out: {
     reviewId: string;
@@ -703,6 +708,8 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     before: string;
     after: string | null;
     pending: boolean;
+    /** Correction en file : heure prévue de publication. */
+    due: Date | null;
   }[] = [];
   for (const r of rows) {
     if (!r.replyText || !hasLeftoverMarker(r.replyText)) continue;
@@ -718,9 +725,34 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
       before: r.replyText,
       after,
       pending: r.pubStatus === "scheduled" || r.pubStatus === "publishing",
+      due: r.pubStatus === "scheduled" || r.pubStatus === "publishing" ? r.pubDue : null,
     });
   }
   return out;
+}
+
+/** Instant de publication dans la plage 8 h – 22 h (Paris) : avant 8 h → 8 h ; à 22 h ou après → le lendemain 8 h. */
+export function inPublishWindow(t: Date): Date {
+  const h = parisHour(t);
+  if (h >= PUBLISH_HOURS.from && h < PUBLISH_HOURS.to) return t;
+  const day = parisDate(h < PUBLISH_HOURS.from ? t : new Date(t.getTime() + 12 * 3_600_000));
+  return parisInstant(day, `${String(PUBLISH_HOURS.from).padStart(2, "0")}:00`);
+}
+
+/** Plafond de lecture des réponses à corriger (au-delà, un nouvel appui reprend la suite). */
+export const BROKEN_MAX = 50_000;
+
+/** Avancement de la correction (v0.634.8) : à envoyer, en file, à réécrire à la main, et fin prévue de la file. */
+export function correctionProgress(list: Awaited<ReturnType<typeof brokenPublishedReplies>>) {
+  const queued = list.filter((b) => b.pending);
+  const until = queued.reduce<Date | null>((m, b) => (b.due && (!m || b.due > m) ? b.due : m), null);
+  return {
+    total: list.length,
+    toSend: list.filter((b) => b.after && !b.pending).length,
+    queued: queued.length,
+    manual: list.filter((b) => !b.after).length,
+    until,
+  };
 }
 
 /**
@@ -743,13 +775,19 @@ export async function correctPublishedReplies(
     !locationOf(await establishmentConnection(ctx.organizationId, e.id, dbx))
   )
     throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
-  const list = (await brokenPublishedReplies(ctx, e.id, dbx)).filter((b) => b.after && !b.pending);
+  const all = await brokenPublishedReplies(ctx, e.id, dbx);
+  const list = all.filter((b) => b.after && !b.pending);
   if (!list.length) throw new AutopublishError("Aucune réponse publiée à corriger.");
+  // Toutes en un appui (v0.634.8), à la suite de celles déjà en file : jamais plus de 40 par minute au total.
+  const last = correctionProgress(all).until;
+  // Créneaux de 40 par minute, seulement de 8 h à 22 h : le reste reprend le lendemain à 8 h, au même rythme.
+  let minute = inPublishWindow(last && last > now ? new Date(last.getTime() + 60_000) : now);
   return dbx.transaction(async (tx) => {
     let slot = 0;
-    let until = now;
+    let until = minute;
     for (const b of list) {
-      const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
+      if (slot > 0 && slot % BULK_PER_MINUTE === 0) minute = inPublishWindow(new Date(minute.getTime() + 60_000));
+      const when = minute;
       const values = {
         status: "scheduled",
         rating: b.rating,
@@ -999,7 +1037,7 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
         kind: "avis_alerte",
         title: "Publication automatique des avis en pause",
         body: reason,
-        href: "/administration/modules/reponses-avis",
+        href: "/reputation/reponses",
       },
     );
     await writeAudit(tx, {
@@ -1236,7 +1274,7 @@ async function publishOne(
 
 async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
   assertPermission(ctx, "reviews.manage");
-  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw new AutopublishError("Avis introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw new AutopublishError("Avis introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select()
     .from(P)

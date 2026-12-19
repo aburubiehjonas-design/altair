@@ -34,8 +34,9 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { DomainError } from "@/lib/errors";
 
-export class GroupBookingError extends Error {}
+export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
 
 const G = schema.groupBookings;
@@ -188,6 +189,13 @@ export async function applyClubGroups(
           before = clubGroupSchema.parse({ ...before, ...old });
           await tx.update(G).set(columns(before)).where(eq(G.id, ex.id));
         }
+      }
+      // Première fiche reçue pour un groupe déjà connu sans fiche (fiche arrivée après le planning) : elle complète le
+      // groupe sans être présentée comme une modification du Club dans l'historique.
+      const firstSheet = sheets.get(read.externalRef);
+      if (ex && !ex.pdf && before && firstSheet) {
+        before = clubGroupSchema.parse({ ...before, ...firstSheet });
+        await tx.update(G).set(columns(before)).where(eq(G.id, ex.id));
       }
       const g = withSheet(read, before, sheets.get(read.externalRef) ?? null);
       const plan = planGroup(before, g);
@@ -375,7 +383,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     .select()
     .from(G)
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
-  if (!r) throw new GroupBookingError("Groupe introuvable.");
+  if (!r) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   const prices = hasPermission(ctx, "reservations.manage");
   const changes = await dbx
@@ -386,6 +394,25 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     .limit(50);
   if (r.unseen) await dbx.update(G).set({ unseen: false }).where(eq(G.id, id));
   const g = toPivot(r);
+  // Sans fiche : état de la lecture du compte du Club de l'établissement, pour dire pourquoi (jamais l'identifiant).
+  let clubRead: {
+    lastSyncAt: Date | null;
+    lastError: string | null;
+    reading: boolean;
+    pdfReason: string | null;
+  } | null = null;
+  if (!r.pdf && r.source === CLUB_PROVIDER) {
+    const c = await connectionOf(dbx, ctx.organizationId, r.establishmentId);
+    clubRead = c
+      ? {
+          lastSyncAt: c.lastSyncAt,
+          lastError: c.lastError,
+          reading: c.status === "connected" && c.autoSync && !!c.secretEnc,
+          pdfReason:
+            ((c.publicConfig as { pdfMissing?: Record<string, string> }).pdfMissing ?? {})[r.externalRef] ?? null,
+        }
+      : { lastSyncAt: null, lastError: null, reading: false, pdfReason: null };
+  }
   const hidden = ["pricePerPax", "childPrice", "vat10PerPax", "vat20PerPax", "divers10", "divers20", "totalTtc"];
   return {
     id: r.id,
@@ -393,6 +420,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     origin: r.origin as GroupOrigin,
     hasPdf: !!r.pdf,
     pdfName: r.pdfName,
+    clubRead,
     cancelledAt: r.cancelledAt,
     updatedAt: r.updatedAt,
     prices,
@@ -529,7 +557,7 @@ export async function connectClub(
   const secretEnc = seal(JSON.stringify({ login, password }));
   const cfg = { connectedBy: ctx.userId };
   await dbx.transaction(async (tx) => {
-    const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId);
+    const c = await connectionOf(tx, ctx.organizationId, establishmentId);
     if (c)
       await tx
         .update(IC)
@@ -631,7 +659,12 @@ export async function syncClub(
     const read = await r.read(creds);
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
     s.skipped.push(...(read.skipped ?? []));
-    await dbx.update(IC).set({ status: "connected", lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+    // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.
+    const publicConfig = { ...(c.publicConfig as Record<string, unknown>), pdfMissing: read.pdfMissing ?? {} };
+    await dbx
+      .update(IC)
+      .set({ status: "connected", lastSyncAt: now, lastError: null, publicConfig })
+      .where(eq(IC.id, c.id));
     await recordSyncRun(dbx, c, {
       trigger,
       outcome: "success",

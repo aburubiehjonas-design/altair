@@ -12,7 +12,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CancelForm } from "../../../haccp/cancel-form";
-import { fmtDateTime } from "../../../haccp/ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { cancelInterventionAction } from "../../actions";
 import { DetailsForm, InterventionForm, InvoiceForm } from "../../forms";
 import { formatPhone } from "@/lib/contact";

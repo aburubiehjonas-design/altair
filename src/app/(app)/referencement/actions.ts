@@ -5,19 +5,40 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LINK_KEYS } from "@/lib/seo/rules";
-import { SeoError, markListing, saveSeoProfile } from "@/lib/services/marketing/seo";
+import { SeoError, markListing, saveSeoProfile, saveSeoProfileField } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { GoogleError } from "@/lib/google/business";
-import { readHoursForm } from "@/lib/google/fiche-edit";
-import { saveGoogleFiche } from "@/lib/services/marketing/google-fiche-edit";
+import {
+  MAX_ADDITIONAL_PHONES,
+  MAX_ADDRESS_LINES,
+  SENSITIVE_PARTS,
+  readHoursForm,
+  type AttributeDef,
+  type AttributeValues,
+  type CategoryRef,
+  type FicheChanges,
+  type OpenStatus,
+} from "@/lib/google/fiche-edit";
+import {
+  getGoogleAttributes,
+  saveGoogleAttributes,
+  saveGoogleFiche,
+  searchGoogleCategories,
+} from "@/lib/services/marketing/google-fiche-edit";
+import { SocialError, syncFacebookHours } from "@/lib/services/marketing/social";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof SeoError || e instanceof PermissionDeniedError || e instanceof GoogleError)
+  if (
+    e instanceof SeoError ||
+    e instanceof PermissionDeniedError ||
+    e instanceof GoogleError ||
+    e instanceof SocialError
+  )
     return { status: "error", message: e.message };
   console.error("[referencement]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
@@ -27,8 +48,194 @@ async function origin() {
   return publicOrigin(h);
 }
 
+const GOOGLE_SECTIONS = {
+  title: "le nom",
+  address: "l'adresse",
+  categories: "les catégories",
+  description: "la description",
+  phone: "les téléphones",
+  website: "le site internet",
+  hours: "les horaires",
+  specialHours: "les horaires exceptionnels",
+  openInfo: "le statut d'ouverture",
+  labels: "les libellés",
+} as const;
+const PLURAL: readonly string[] = ["categories", "phone", "hours", "specialHours", "labels"];
+const all = (f: FormData, k: string) => f.getAll(k).map((v) => String(v));
+
+/** Formulaire d'une partie → changement à envoyer (seulement cette partie). */
+function sectionChanges(section: GoogleSection, f: FormData): FicheChanges {
+  switch (section) {
+    case "hours":
+      return { hours: readHoursForm((k) => str(f, k)) };
+    case "phone":
+      return {
+        phone: str(f, "phone"),
+        additionalPhones: Array.from({ length: MAX_ADDITIONAL_PHONES }, (_, i) => str(f, `phone_extra_${i}`)),
+      };
+    case "address":
+      return {
+        address: {
+          lines: Array.from({ length: MAX_ADDRESS_LINES }, (_, i) => str(f, `addr_line_${i}`)),
+          postalCode: str(f, "addr_postal"),
+          locality: str(f, "addr_city"),
+          regionCode: str(f, "addr_region"),
+        },
+      };
+    case "categories":
+      return { categories: { primary: str(f, "cat_primary"), additional: all(f, "cat_add") } };
+    case "openInfo":
+      return { openInfo: { status: str(f, "open_status") as OpenStatus, openingDate: str(f, "open_date") } };
+    case "specialHours": {
+      const n = Math.min(60, Number(str(f, "sh_count")) || 0);
+      return {
+        specialHours: Array.from({ length: n }, (_, i) => ({
+          date: str(f, `sh_${i}_date`),
+          closed: str(f, `sh_${i}_closed`) === "1",
+          open: str(f, `sh_${i}_o`),
+          close: str(f, `sh_${i}_c`),
+        })),
+      };
+    }
+    case "labels":
+      return { labels: str(f, "labels").split(/[,\n]/) };
+    default:
+      return { [section]: str(f, section) };
+  }
+}
+type GoogleSection = keyof typeof GOOGLE_SECTIONS;
+
+/**
+ * Fiche Google reliée (v0.629.1, demande de Jonas du 19/12) : chaque partie a son bouton « Enregistrer » et seule cette
+ * partie part chez Google (masque de mise à jour limité à ce champ). Les autres parties de la fiche ne sont jamais renvoyées.
+ */
+export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const section = str(f, "section") as GoogleSection;
+  if (!(section in GOOGLE_SECTIONS)) return { status: "error", message: "Partie de la fiche inconnue." };
+  const est = str(f, "establishmentId");
+  if ((SENSITIVE_PARTS as readonly string[]).includes(section) && str(f, "confirm") !== "1")
+    return {
+      status: "error",
+      message: `Cochez « J'ai compris » : changer ${GOOGLE_SECTIONS[section]} peut déclencher une nouvelle vérification de votre fiche par Google.`,
+    };
+  try {
+    const changes = sectionChanges(section, f);
+    if (section === "description" || section === "phone" || section === "website")
+      await saveSeoProfileField(s.ctx, est, section, str(f, section));
+    const r = await saveGoogleFiche(s.ctx, est, changes);
+    revalidatePath("/referencement");
+    revalidatePath("/reputation/fiche");
+    // Horaires saisis une seule fois (v0.635, MKX-12) : mêmes horaires sur la page Facebook reliée, si la case est cochée.
+    const fbNote =
+      section === "hours" && changes.hours && str(f, "facebookHours") === "1"
+        ? await facebookHours(s.ctx, est, changes.hours)
+        : "";
+    return {
+      status: fbNote.startsWith(" Mais") ? "error" : "success",
+      message:
+        (r.sent.length
+          ? `Seulement ${GOOGLE_SECTIONS[section]} envoyé${PLURAL.includes(section) ? "s" : ""} à Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
+          : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`) + fbNote,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Horaires recopiés sur la page Facebook reliée ; texte ajouté au message (« Mais … » = refus de Facebook). */
+async function facebookHours(
+  ctx: Parameters<typeof syncFacebookHours>[0],
+  est: string,
+  hours: Parameters<typeof syncFacebookHours>[2],
+): Promise<string> {
+  try {
+    const fb = await syncFacebookHours(ctx, est, hours);
+    revalidatePath("/facebook/page");
+    return fb.sent ? " Horaires mis aussi sur la page Facebook." : ` Facebook non mis à jour : ${fb.reason}.`;
+  } catch (e) {
+    return ` Mais Facebook a refusé les horaires : ${fail(e).message ?? "erreur"}`;
+  }
+}
+
+/** Attributs de la fiche Google (Wi-Fi, terrasse, paiements, liens…) : seuls les attributs modifiés partent chez Google. */
+export async function saveGoogleAttributesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const est = str(f, "establishmentId");
+  try {
+    const got = await getGoogleAttributes(s.ctx, est);
+    if (!got || "error" in got) return { status: "error", message: got?.error ?? "Aucune fiche Google reliée." };
+    const values = readAttributesForm(got.defs, f);
+    const r = await saveGoogleAttributes(s.ctx, est, values);
+    revalidatePath("/referencement");
+    return {
+      status: "success",
+      message: r.sent.length
+        ? `${r.sent.length} attribut${r.sent.length > 1 ? "s" : ""} envoyé${r.sent.length > 1 ? "s" : ""} à Google, rien d'autre.`
+        : "Rien n'avait changé dans les attributs : rien n'est envoyé à Google.",
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Champs « attr:<nom> » du formulaire → valeurs ; seuls les attributs présents dans le formulaire (marqueur « attrp:<nom> »). */
+function readAttributesForm(defs: AttributeDef[], f: FormData): AttributeValues {
+  const out: AttributeValues = {};
+  for (const d of defs) {
+    if (!f.has(`attrp:${d.name}`)) continue;
+    const k = `attr:${d.name}`;
+    if (d.type === "BOOL") out[d.name] = str(f, k) === "true" ? true : str(f, k) === "false" ? false : null;
+    else if (d.type === "ENUM") out[d.name] = str(f, k) || null;
+    else if (d.type === "URL") out[d.name] = str(f, k).trim() ? [str(f, k).trim()] : null;
+    else out[d.name] = all(f, k);
+  }
+  return out;
+}
+
+/** Recherche de catégories Google (liste officielle) pour le choix des catégories. */
+export async function searchGoogleCategoriesAction(
+  establishmentId: string,
+  query: string,
+): Promise<{ ok: true; categories: CategoryRef[] } | { ok: false; message: string }> {
+  const s = await requirePage("marketing.manage");
+  try {
+    return { ok: true, categories: await searchGoogleCategories(s.ctx, establishmentId, query) };
+  } catch (e) {
+    const r = fail(e);
+    return { ok: false, message: r.message ?? "Recherche impossible." };
+  }
+}
+
 export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");
+  // Fiche Google reliée : description, téléphone, site et horaires ont leurs propres boutons (saveGoogleSectionAction) ;
+  // ce formulaire n'enregistre alors que le reste, dans ALTAIR seulement, et ne touche jamais Google.
+  if (str(f, "googleOwned") === "1") {
+    try {
+      await saveSeoProfile(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          description: "",
+          cuisines: str(f, "cuisines"),
+          priceRange: str(f, "priceRange"),
+          phone: "",
+          email: str(f, "email"),
+          website: "",
+          menuUrl: str(f, "menuUrl"),
+          keywords: str(f, "keywords"),
+          links: Object.fromEntries(LINK_KEYS.map((l) => [l.code, str(f, `link_${l.code}`)])),
+        },
+        undefined,
+        ["description", "phone", "website"],
+      );
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath("/referencement");
+    return { status: "success", message: "Enregistré dans ALTAIR. Rien n'a été envoyé à Google." };
+  }
   const google = str(f, "google") === "1";
   let hours;
   try {
@@ -59,12 +266,27 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
       hours,
     });
     revalidatePath("/reputation/fiche");
-    return {
-      status: "success",
-      message: r.sent.length
-        ? "Fiche enregistrée et envoyée à votre fiche Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle."
-        : "Fiche enregistrée. Rien n'avait changé par rapport à votre fiche Google.",
-    };
+    const base = r.sent.length
+      ? "Fiche enregistrée et envoyée à votre fiche Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle."
+      : "Fiche enregistrée. Rien n'avait changé par rapport à votre fiche Google.";
+    if (str(f, "facebookHours") !== "1" || !hours) return { status: "success", message: base };
+    // Horaires saisis une seule fois (v0.635, MKX-12) : mêmes horaires sur la page Facebook reliée.
+    try {
+      const fb = await syncFacebookHours(s.ctx, str(f, "establishmentId"), hours);
+      revalidatePath("/facebook/page");
+      return {
+        status: "success",
+        message: fb.sent
+          ? `${base} Horaires mis aussi sur la page Facebook.`
+          : `${base} Facebook non mis à jour : ${fb.reason}.`,
+      };
+    } catch (e) {
+      const m = fail(e);
+      return {
+        status: "error",
+        message: `${base} Mais Facebook a refusé les horaires : ${m.status === "error" ? m.message : "erreur"}`,
+      };
+    }
   } catch (e) {
     const m = fail(e);
     return {

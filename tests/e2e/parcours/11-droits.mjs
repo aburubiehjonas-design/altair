@@ -3,6 +3,22 @@ import { BASE, PW, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Droits : lecture seule, gérant restreint, design, console de la plateforme. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
+  await step("isolation par restaurant active sur le serveur construit (ARC-07)", async () => {
+    // tenant.ts lit la mémoire de requête interne de Next.js : une mise à jour de Next qui la change ferait retomber
+    // les requêtes sur le rôle propriétaire, sans erreur. La sonde (CI seulement) montre le rôle vu par une vraie requête.
+    const anonyme = await browser.newContext();
+    assert.equal((await anonyme.request.get(BASE + "/api/diag/isolation")).status(), 401);
+    await anonyme.close();
+    const { ctx, page } = await loginAs("demo.direction@altair.local");
+    await page.waitForURL(BASE + "/");
+    const res = await page.request.get(BASE + "/api/diag/isolation");
+    assert.equal(res.status(), 200);
+    const { expectedOrg, connections } = await res.json();
+    assert.ok(expectedOrg);
+    for (const c of connections) assert.deepEqual(c, { role: "altair_tenant", org: expectedOrg });
+    await ctx.close();
+  });
+
   await step("lecture seule : pas d'import ni de saisie, accès refusé à l'URL directe d'action", async () => {
     const { ctx, page } = await loginAs("demo.lecture@altair.local");
     await page.waitForURL(BASE + "/");

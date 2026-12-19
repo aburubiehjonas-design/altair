@@ -209,7 +209,7 @@ async function loadUnit(ctx: AccessContext, id: string, dbx: DB) {
     .select()
     .from(U)
     .where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)));
-  if (!u) throw new ComplianceError("Unité de travail introuvable.");
+  if (!u) throw new ComplianceError("Unité de travail introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, u.establishmentId, dbx);
   if (u.archivedAt) throw new ComplianceError("Unité de travail supprimée.");
   return u;
@@ -221,7 +221,7 @@ async function loadRisk(ctx: AccessContext, id: string, dbx: DB) {
     .select()
     .from(R)
     .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new ComplianceError("Risque introuvable.");
+  if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.archivedAt) throw new ComplianceError("Risque supprimé.");
   return r;
@@ -240,7 +240,7 @@ export async function saveDuerpUnit(
   try {
     return await dbx.transaction(async (tx) => {
       if (input.id) {
-        const before = await loadUnit(ctx, input.id, tx as unknown as DB);
+        const before = await loadUnit(ctx, input.id, tx);
         const [row] = await tx
           .update(U)
           .set({ ...v, updatedAt: new Date() })
@@ -258,7 +258,7 @@ export async function saveDuerpUnit(
         return row!;
       }
       if (!isUuid(input.establishmentId)) throw new PermissionDeniedError("establishment");
-      const est = await requireEstablishment(ctx, input.establishmentId, tx as unknown as DB);
+      const est = await requireEstablishment(ctx, input.establishmentId, tx);
       const [{ max }] = (await tx
         .select({ max: sql<number>`coalesce(max(${U.position}), -1)::int` })
         .from(U)
@@ -280,7 +280,7 @@ export async function saveDuerpUnit(
 export async function archiveDuerpUnit(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   return dbx.transaction(async (tx) => {
-    const u = await loadUnit(ctx, id, tx as unknown as DB);
+    const u = await loadUnit(ctx, id, tx);
     const now = new Date();
     await tx
       .update(R)
@@ -303,7 +303,7 @@ export async function saveDuerpRisk(
   const v = riskSchema.parse(input);
   return dbx.transaction(async (tx) => {
     if (input.id) {
-      const before = await loadRisk(ctx, input.id, tx as unknown as DB);
+      const before = await loadRisk(ctx, input.id, tx);
       const [row] = await tx
         .update(R)
         .set({ ...v, updatedAt: new Date() })
@@ -323,7 +323,7 @@ export async function saveDuerpRisk(
       await audit(tx, ctx, "duerp.risk_update", "duerp_risk", before.id, pick(before), pick(row!));
       return row!;
     }
-    const u = await loadUnit(ctx, input.unitId, tx as unknown as DB);
+    const u = await loadUnit(ctx, input.unitId, tx);
     const [row] = await tx
       .insert(R)
       .values({ organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v })
@@ -336,7 +336,7 @@ export async function saveDuerpRisk(
 export async function archiveDuerpRisk(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   return dbx.transaction(async (tx) => {
-    const r = await loadRisk(ctx, id, tx as unknown as DB);
+    const r = await loadRisk(ctx, id, tx);
     await tx
       .update(R)
       .set({ archivedAt: new Date(), updatedAt: new Date() })

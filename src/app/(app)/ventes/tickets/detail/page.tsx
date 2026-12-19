@@ -164,7 +164,7 @@ export default async function TicketDetailPage({
               <dd className="text-xs">
                 {r.batches.map((b) => (
                   <span key={b.id} className="block">
-                    {b.fileName} ({b.source === "csv_altair_v2" ? "v2" : "v1"},{" "}
+                    {b.fileName} ({b.source === "cashpad" ? "Cashpad" : b.source === "csv_altair_v2" ? "v2" : "v1"},{" "}
                     {b.createdAt.toLocaleString("fr-FR", {
                       timeZone: "Europe/Paris",
                       dateStyle: "short",

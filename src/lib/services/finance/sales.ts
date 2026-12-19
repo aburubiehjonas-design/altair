@@ -3,11 +3,18 @@ import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
-import { SALES_SOURCE, parseSalesImport, type SalesFormat, type SalesFormatChoice } from "@/lib/imports/sales-format";
+import {
+  SALES_SOURCE,
+  parseSalesImport,
+  type SalesFormat,
+  type SalesFormatChoice,
+  type SalesImportParse,
+} from "@/lib/imports/sales-format";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
 export type ImportOutcome =
   | {
@@ -47,7 +54,30 @@ export async function importSalesFile(
     mappedExport: input.mappedExport,
   });
   if (parsed.errors.length) return { ok: false, errors: parsed.errors.slice(0, 200), warnings: parsed.warnings };
+  return importParsedSales(
+    {
+      organizationId: ctx.organizationId,
+      establishmentId: input.establishmentId,
+      userId: ctx.userId,
+      fileName: input.fileName,
+      source: SALES_SOURCE[parsed.format],
+    },
+    parsed,
+    dbx,
+  );
+}
 
+/**
+ * Enregistrement d'un fichier de ventes déjà lu et contrôlé (sans erreur). Utilisé par l'import à la main et par la
+ * caisse branchée (Cashpad, v0.635.2), qui n'a pas toujours de personne connectée : l'appelant a vérifié les droits et
+ * l'établissement (organisation filtrée).
+ */
+export async function importParsedSales(
+  input: { organizationId: string; establishmentId: string; userId: string; fileName: string; source: string },
+  parsed: SalesImportParse,
+  dbx: DB = defaultDb,
+): Promise<ImportOutcome> {
+  const ctx = { organizationId: input.organizationId, userId: input.userId };
   return dbx.transaction<ImportOutcome>(
     async (tx) => {
       // Deux exports du même établissement peuvent contenir le même ticket avec des lignes différentes.
@@ -154,7 +184,7 @@ export async function importSalesFile(
         .values({
           organizationId: ctx.organizationId,
           establishmentId: input.establishmentId,
-          source: SALES_SOURCE[parsed.format],
+          source: input.source,
           fileName: input.fileName.slice(0, 200),
           fileSha256: parsed.fileSha256,
           rowCount: parsed.rows.length,
@@ -229,7 +259,7 @@ export async function importSalesFile(
           rows: parsed.rows.length,
           totals: parsed.totals,
           sha256: parsed.fileSha256,
-          format: SALES_SOURCE[parsed.format],
+          format: input.source,
           payments: parsed.payments.length,
           enrichedColumns: parsed.enrichedColumns,
         },
@@ -309,7 +339,7 @@ async function ticketConflicts(
 export const SALES_DETAIL_MAX_LINES = 80_000;
 
 /** Volume trop grand pour un écran de détail : message à afficher tel quel (jamais un arrêt du serveur). */
-export class SalesVolumeError extends Error {
+export class SalesVolumeError extends DomainError {
   override name = "SalesVolumeError";
 }
 
@@ -478,7 +508,7 @@ export async function listSalePayments(
     );
 }
 
-export class SalesError extends Error {}
+export class SalesError extends DomainError {}
 
 /**
  * Annule un import de ventes (erreur de fichier, mauvais établissement) : les lignes de ce lot sont retirées d'ALTAIR,
@@ -500,7 +530,7 @@ export async function revertImport(
     .select()
     .from(B)
     .where(and(eq(B.id, batchId), eq(B.organizationId, ctx.organizationId)));
-  if (!b) throw new SalesError("Import introuvable.");
+  if (!b) throw new SalesError("Import introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, b.establishmentId, dbx);
   if (b.status !== "completed") throw new SalesError("Cet import est déjà annulé.");
   await assertPeriodOpen(

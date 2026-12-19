@@ -79,7 +79,8 @@ services:
   app:
     image: ${ALTAIR_IMAGE:?ALTAIR_IMAGE manquant}
     restart: unless-stopped
-    environment:
+    # Ancre : le service « worker » reprend exactement ces variables (ARC-25, v0.623).
+    environment: &app-environment
       # Rôle applicatif sans superutilisateur ni propriété des tables (SEC-006) ; à défaut (ancien .env), le compte propriétaire.
       DATABASE_URL: postgres://${ALTAIR_APP_DB_USER:-${POSTGRES_USER:-altair}}:${ALTAIR_APP_DB_PASSWORD:-${POSTGRES_PASSWORD}}@db:5432/${POSTGRES_DB:-altair_prod}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
@@ -99,7 +100,10 @@ services:
       # Interrupteurs d'exploitation du RUNBOOK (TEC-003) : transmis au processus, sinon ils n'ont aucun effet.
       # ALTAIR_SCHEDULER=off arrête le planificateur ; ALTAIR_MAIL_TRANSPORT=log et ALTAIR_PUSH_TRANSPORT=log coupent tout envoi réel ;
       # ALTAIR_CONTEXT_SYNC=off et ALTAIR_RAPPELCONSO=off coupent la lecture des données publiques ; signal de vie extérieur.
-      ALTAIR_SCHEDULER: ${ALTAIR_SCHEDULER:-on}
+      # Tâches de nuit dans un conteneur à part (ARC-25) : deploy/worker.sh écrit ALTAIR_APP_SCHEDULER=off quand ALTAIR_WORKER=on,
+      # sinon la ligne est absente et l'application garde le planificateur comme avant.
+      ALTAIR_SCHEDULER: ${ALTAIR_APP_SCHEDULER:-${ALTAIR_SCHEDULER:-on}}
+      ALTAIR_WORKER: ${ALTAIR_WORKER:-}
       ALTAIR_HEARTBEAT_URL: ${ALTAIR_HEARTBEAT_URL:-}
       ALTAIR_MAIL_TRANSPORT: ${ALTAIR_MAIL_TRANSPORT:-}
       ALTAIR_PUSH_TRANSPORT: ${ALTAIR_PUSH_TRANSPORT:-}
@@ -144,6 +148,33 @@ services:
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
     security_opt: ["no-new-privileges:true"]
+
+  # Tâches planifiées seules (audit d'architecture ARC-25, v0.623) : même image et mêmes variables que l'application, une
+  # seule copie du serveur, aucun port publié (personne ne s'y connecte), mémoire et processeur bornés. Démarré seulement
+  # avec ALTAIR_WORKER=on dans .env (deploy/worker.sh on|off) ; sinon le planificateur reste dans l'application.
+  # Les deux peuvent tourner un instant ensemble sans risque : le verrou PostgreSQL ne laisse passer qu'une passe à la fois.
+  worker:
+    image: ${ALTAIR_IMAGE:?ALTAIR_IMAGE manquant}
+    restart: unless-stopped
+    profiles: [worker]
+    environment:
+      <<: *app-environment
+      ALTAIR_SCHEDULER: ${ALTAIR_SCHEDULER:-on}
+      ALTAIR_APP_WORKERS: "1"
+      ALTAIR_APP_WORKER_HEAP_MB: ${ALTAIR_WORKER_HEAP_MB:-512}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${ALTAIR_WORKER_MEM:-768m}
+    cpus: ${ALTAIR_WORKER_CPUS:-0.5}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0

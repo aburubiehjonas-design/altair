@@ -23,6 +23,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { DomainError } from "@/lib/errors";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -38,12 +39,12 @@ export const sensorSchema = z.object({
 });
 
 async function loadSensor(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Sonde introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Sonde introuvable.", { code: "introuvable" });
   const [s] = await dbx
     .select()
     .from(schema.temperatureSensors)
     .where(and(eq(schema.temperatureSensors.id, id), eq(schema.temperatureSensors.organizationId, ctx.organizationId)));
-  if (!s) throw new HaccpError("Sonde introuvable.");
+  if (!s) throw new HaccpError("Sonde introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, s.establishmentId, dbx);
   return s;
 }
@@ -98,7 +99,7 @@ export async function createSensor(ctx: AccessContext, input: z.input<typeof sen
     .select()
     .from(schema.equipment)
     .where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
-  if (!e) throw new HaccpError("Équipement introuvable.");
+  if (!e) throw new HaccpError("Équipement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   if (e.archivedAt || !e.tempTracked)
     throw new HaccpError("Choisissez un équipement suivi en température (non archivé).");
@@ -172,7 +173,7 @@ export async function setSensorArchived(ctx: AccessContext, id: string, archived
   });
 }
 
-export class SensorAuthError extends Error {}
+export class SensorAuthError extends DomainError {}
 
 export type IngestResult = {
   stored: boolean;

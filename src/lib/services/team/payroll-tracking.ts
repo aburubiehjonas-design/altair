@@ -20,8 +20,9 @@ import { isActiveOn } from "@/lib/team/hr";
 import { addDays, hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollTrackingError extends Error {}
+export class PayrollTrackingError extends DomainError {}
 
 const MAX_DAYS = 93;
 

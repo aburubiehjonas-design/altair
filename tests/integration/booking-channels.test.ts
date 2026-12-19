@@ -12,6 +12,7 @@ import {
   saveBookingChannels,
 } from "@/lib/services/reservations/booking-channels";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { withUtm } from "@/lib/reservations/channels";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -118,7 +119,10 @@ describe("bouton « Réserver » au choix", () => {
   });
 
   it("lien public : redirige vers le canal choisi et compte les clics, sans changer le lien collé", async () => {
-    expect(await resolveBookingButton(token, "instagram", NOW)).toEqual({ url: TF, target: "thefork" });
+    expect(await resolveBookingButton(token, "instagram", NOW)).toEqual({
+      url: withUtm(TF, "instagram"),
+      target: "thefork",
+    });
     expect(await resolveBookingButton(token, "google", NOW)).toEqual({
       url: `/reserver/${token}?via=google`,
       target: "altair",
@@ -144,7 +148,7 @@ describe("bouton « Réserver » au choix", () => {
       days: 30,
       message: null,
     });
-    expect(await resolveBookingButton(token, "google", NOW)).toEqual({ url: TF, target: "thefork" });
+    expect(await resolveBookingButton(token, "google", NOW)).toEqual({ url: withUtm(TF, "google"), target: "thefork" });
     expect((await getBookingChannels(A.ctx, est, NOW)).placements.find((p) => p.code === "google")!.resolved).toEqual({
       target: "thefork",
       fallback: true,
@@ -195,5 +199,33 @@ describe("bouton « Réserver » au choix", () => {
     expect(by.Petit!.source).toBe("site");
     const d = await getBookingChannels(A.ctx, est, NOW);
     expect(d.reservationsBySource).toMatchObject({ google: 1, reseaux: 1, site: 1 });
+  });
+  it("liens suivis en plus (v0.636) : Facebook suit Instagram, actualités suivent Google, e-mails suivent le site ; clics et origine à part", async () => {
+    await saveBookingChannels(A.ctx, choice({ instagram: "thefork", theforkUrl: TF }));
+    const fb = await resolveBookingButton(token, "facebook", NOW);
+    expect(fb!.target).toBe("thefork");
+    expect(fb!.url).toContain("utm_source=facebook");
+    expect(fb!.url).toContain("utm_medium=social");
+    expect(await resolveBookingButton(token, "actualites", NOW)).toEqual({
+      url: `/reserver/${token}?via=actualites`,
+      target: "altair",
+    });
+    const d = await getBookingChannels(A.ctx, est, NOW);
+    expect(d.clicks.find((c) => c.placement === "facebook")!.clicks).toBe(1);
+    expect(d.extraPlacements.map((p) => p.code)).toEqual(["facebook", "actualites", "newsletter"]);
+    const guest = { day: SAT, time: "21:00", covers: 2, name: "Lemoine", phone: "06 55 22 33 44" };
+    await publicBook(token, guest, { ip: "198.51.100.20", userAgent: "vitest" }, NOW, db, "newsletter");
+    const [r] = await db
+      .select({ source: schema.reservations.source, note: schema.reservations.internalNote })
+      .from(schema.reservations)
+      .where(and(eq(schema.reservations.establishmentId, est), eq(schema.reservations.name, "Lemoine")));
+    expect(r).toEqual({ source: "email", note: "Réservation en ligne (lien E-mails aux clients)" });
+  });
+
+  it("UTM : paramètres déjà présents gardés", () => {
+    expect(withUtm("https://www.thefork.fr/r/x?utm_source=moi", "instagram")).toBe(
+      "https://www.thefork.fr/r/x?utm_source=moi&utm_medium=social&utm_campaign=reserver",
+    );
+    expect(withUtm("pas une adresse", "site")).toBe("pas une adresse");
   });
 });

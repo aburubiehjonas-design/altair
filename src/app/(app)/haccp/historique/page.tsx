@@ -6,7 +6,7 @@ import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/h
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
-import { fmtDateTime } from "../ui";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 

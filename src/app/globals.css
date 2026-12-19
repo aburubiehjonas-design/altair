@@ -411,6 +411,9 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 [data-haccp] [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 @media (max-width: 1023px) { [data-haccp] [data-page-desc] { display: none; } }
 [data-tablet] [data-haccp] [data-page-desc], [data-tablet] [data-haccp] [data-page-eyebrow] { display: none; }
+/* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
+   plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
+@media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 /* HACCP au doigt (H-19, audit v0.429) : sur écran tactile, chaque champ, bouton et lien-bouton fait au moins 44 px. */
 @media (pointer: coarse) {
   [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
@@ -424,6 +427,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid :is(button, a.inline-flex, [role=tab]):not([data-dense] *, [data-touch-halo]) { min-width: 44px; }
   .app-grid summary:not([data-dense] *) { display: flex; align-items: center; }
   .app-grid :is(input[type=checkbox], input[type=radio]) { width: 24px; height: 24px; }
+  /* Audit UX du 19/12/2026 (lot 2, B3) : lignes des menus « ⋯ » ouverts (planning…) à 44 px au doigt. */
+  .app-grid details[open] a.block { min-height: 44px; display: flex; align-items: center; }
 }
 /* Lien texte isolé au doigt (« ← Retour », « Ouvrir le planning ») : zone de toucher de 44 px par un rembourrage vertical
    qui ne change pas la mise en page (élément en ligne). Un lien dans une phrase (p, li, td, dd, label) n'est pas touché. */

@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, lastPricesUnchecked, saveRecipe } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { priceHistory } from "@/lib/services/purchasing/purchases";
 import { savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
 import {

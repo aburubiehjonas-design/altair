@@ -40,8 +40,9 @@ import {
   type GeoZone,
 } from "@/lib/team/geofence";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
-export class ClockError extends Error {}
+export class ClockError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -50,12 +51,12 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
   `${e.firstName} ${e.lastName || e.birthName}`.trim();
 
 async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new ClockError("Salarié introuvable.");
+  if (!e) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -124,7 +125,7 @@ async function record(
     // Course au pointage (TEC-006) : verrou par salarié, puis relecture du dernier pointage DANS la transaction.
     // Deux appuis simultanés (borne + téléphone, réseau lent) passent l'un après l'autre : le second voit le premier.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
-    const mine = await dayEvents(ctx, establishmentId, [day], tx as unknown as DB, e.id);
+    const mine = await dayEvents(ctx, establishmentId, [day], tx, e.id);
     const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
     if (!allowedNext(last).includes(kind))
       throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
@@ -166,6 +167,24 @@ async function record(
 }
 
 /** Pointage à la borne : signature obligatoire (photo selon le réglage), heure du serveur. Plus de code PIN (RHP-11, v0.598). */
+/** Le salarié a-t-il un shift (prêt) dans cet établissement le jour de service de `now` ou la veille (nuit) ? */
+async function hasLoanShift(ctx: AccessContext, employeeId: string, establishmentId: string, now: Date, dbx: DB) {
+  const days = [...new Set(punchDayCandidates(now))];
+  const [r] = await dbx
+    .select({ id: schema.shifts.id })
+    .from(schema.shifts)
+    .where(
+      and(
+        eq(schema.shifts.organizationId, ctx.organizationId),
+        eq(schema.shifts.employeeId, employeeId),
+        eq(schema.shifts.establishmentId, establishmentId),
+        inArray(schema.shifts.date, days),
+      ),
+    )
+    .limit(1);
+  return !!r;
+}
+
 export async function punch(
   ctx: AccessContext,
   input: z.input<typeof punchSchema>,
@@ -180,7 +199,11 @@ export async function punch(
   const sign = punchSignature(extra.signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
-  if (e.establishmentId !== v.establishmentId || e.archivedAt)
+  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
+  if (
+    e.archivedAt ||
+    (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
+  )
     throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
   // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve. La photo dépend du réglage de l'établissement
   // (v0.412, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
@@ -446,7 +469,7 @@ export async function setPhotoMode(
     );
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
-    const before = await readPhotoMode(ctx.organizationId, establishmentId, tx as unknown as DB);
+    const before = await readPhotoMode(ctx.organizationId, establishmentId, tx);
     await tx
       .insert(t)
       .values({
@@ -643,7 +666,11 @@ export async function punchOffline(
   const sign = punchSignature(signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
-  if (e.establishmentId !== v.establishmentId || e.archivedAt)
+  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
+  if (
+    e.archivedAt ||
+    (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
+  )
     throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
   const at = new Date(v.at);
   if (at.getTime() > now.getTime() + 2 * 60_000)
@@ -897,12 +924,12 @@ export async function weekBoard(ctx: AccessContext, establishmentId: string, mon
 }
 
 async function loadEvent(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new ClockError("Pointage introuvable.");
+  if (!isUuid(id)) throw new ClockError("Pointage introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.clockEvents)
     .where(and(eq(schema.clockEvents.id, id), eq(schema.clockEvents.organizationId, ctx.organizationId)));
-  if (!e) throw new ClockError("Pointage introuvable.");
+  if (!e) throw new ClockError("Pointage introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }

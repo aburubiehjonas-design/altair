@@ -1,5 +1,5 @@
 {
-  "id": "6f8aec45-b36f-49fa-8ab2-589758d38eaf",
+  "id": "c9da82ab-4d6d-4eff-8480-cb02fdd74f82",
   "prevId": "2ea83438-2b10-4d09-96a3-cb87883e0b35",
   "version": "7",
   "dialect": "postgresql",
@@ -14552,6 +14552,14 @@
         "feedback_comments_kind_ck": {
           "name": "feedback_comments_kind_ck",
           "value": "\"feedback_comments\".\"kind\" IN ('commentaire', 'reponse', 'statut', 'fusion')"
+        },
+        "feedback_comments_from_status_ck": {
+          "name": "feedback_comments_from_status_ck",
+          "value": "\"feedback_comments\".\"from_status\" IS NULL OR \"feedback_comments\".\"from_status\" IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')"
+        },
+        "feedback_comments_to_status_ck": {
+          "name": "feedback_comments_to_status_ck",
+          "value": "\"feedback_comments\".\"to_status\" IS NULL OR \"feedback_comments\".\"to_status\" IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')"
         }
       },
       "isRLSEnabled": false
@@ -30998,6 +31006,10 @@
         "pennylane_records_kind_ck": {
           "name": "pennylane_records_kind_ck",
           "value": "\"pennylane_records\".\"kind\" IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')"
+        },
+        "pennylane_records_payment_status_ck": {
+          "name": "pennylane_records_payment_status_ck",
+          "value": "\"pennylane_records\".\"payment_status\" IN ('paid', 'unpaid', 'partial', 'unknown')"
         }
       },
       "isRLSEnabled": false
@@ -33305,7 +33317,7 @@
         },
         "platform_catalog_items_unit_ck": {
           "name": "platform_catalog_items_unit_ck",
-          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -33536,7 +33548,7 @@
         },
         "platform_catalog_offers_content_unit_ck": {
           "name": "platform_catalog_offers_content_unit_ck",
-          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -34875,7 +34887,7 @@
         },
         "price_request_lines_unit_ck": {
           "name": "price_request_lines_unit_ck",
-          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -37981,7 +37993,7 @@
         },
         "purchase_items_unit_ck": {
           "name": "purchase_items_unit_ck",
-          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -40666,7 +40678,7 @@
         },
         "recipe_versions_yield_unit_ck": {
           "name": "recipe_versions_yield_unit_ck",
-          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
+          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
         }
       },
       "isRLSEnabled": false
@@ -40949,7 +40961,7 @@
         },
         "recipes_yield_unit_ck": {
           "name": "recipes_yield_unit_ck",
-          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
+          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
         }
       },
       "isRLSEnabled": false
@@ -45114,6 +45126,33 @@
           "method": "btree",
           "with": {}
         },
+        "sales_entries_period_idx": {
+          "name": "sales_entries_period_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "business_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "sales_entries_ticket_idx": {
           "name": "sales_entries_ticket_idx",
           "columns": [
@@ -45131,33 +45170,6 @@
             },
             {
               "expression": "ticket_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_entries_totals_idx": {
-          "name": "sales_entries_totals_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "business_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -47137,7 +47149,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
         }
       },
       "isRLSEnabled": false
@@ -51028,7 +51040,7 @@
         },
         "supplier_offer_prices_content_unit_ck": {
           "name": "supplier_offer_prices_content_unit_ck",
-          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -51343,7 +51355,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",
@@ -54449,25 +54461,25 @@
         },
         "groupe": {
           "name": "groupe",
-          "type": "numeric(12, 2)",
+          "type": "numeric(19, 2)",
           "primaryKey": false,
           "notNull": true
         },
         "cb": {
           "name": "cb",
-          "type": "numeric(12, 2)",
+          "type": "numeric(19, 2)",
           "primaryKey": false,
           "notNull": true
         },
         "especes": {
           "name": "especes",
-          "type": "numeric(12, 2)",
+          "type": "numeric(19, 2)",
           "primaryKey": false,
           "notNull": true
         },
         "autre": {
           "name": "autre",
-          "type": "numeric(12, 2)",
+          "type": "numeric(19, 2)",
           "primaryKey": false,
           "notNull": true
         },

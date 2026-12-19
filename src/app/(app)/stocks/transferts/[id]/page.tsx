@@ -6,6 +6,7 @@ import { getTransfer } from "@/lib/services/purchasing/stock-transfers";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CancelTransferForm } from "../transfer-form";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Transfert de stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -20,7 +21,7 @@ export default async function TransferPage({
   const s = await requirePage("stock.view");
   const { id } = await params;
   const { cree } = await searchParams;
-  const t = await getTransfer(s.ctx, id).catch(() => null);
+  const t = await getTransfer(s.ctx, id).catch(logged("transferts/[id]", null));
   if (!t) notFound();
   const tr = t.transfer;
   return (

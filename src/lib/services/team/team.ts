@@ -34,8 +34,9 @@ import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { DomainError } from "@/lib/errors";
 
-export class TeamError extends Error {}
+export class TeamError extends DomainError {}
 const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
 const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de séjour ou la visite médicale.";
 /**
@@ -398,7 +399,7 @@ export async function createEmployee(
 export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadEmployee(ctx, id, dbx);
-  if (!before) throw new TeamError("Salarié introuvable.");
+  if (!before) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   // En assistance, les champs sensibles ne sont ni montrés ni réécrits par le formulaire (valeurs conservées, AA-05).
@@ -492,7 +493,7 @@ export async function addContract(
 ): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null }> {
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
-  if (!emp) throw new TeamError("Salarié introuvable.");
+  if (!emp) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   // Réembauche (v0.283) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
   if (emp.archivedAt && input.amendsId)
     throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
@@ -504,7 +505,7 @@ export async function addContract(
   let amended: (typeof contracts)[number] | undefined;
   if (input.amendsId) {
     amended = contracts.find((c) => c.id === input.amendsId);
-    if (!amended) throw new TeamError("Contrat d'origine introuvable.");
+    if (!amended) throw new TeamError("Contrat d'origine introuvable.", { code: "introuvable" });
     if (data.startDate <= amended.startDate)
       throw new TeamError("L'avenant doit prendre effet après le début du contrat qu'il modifie.");
     if (amended.endDate && amended.endDate < data.startDate)
@@ -541,7 +542,7 @@ export async function addContract(
   if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
   return dbx
     .transaction(async (tx) => {
-      const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB) : null;
+      const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
       if (amended) {
         const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
         await tx
@@ -576,7 +577,7 @@ export async function addContract(
       }
       let retroImpact: RetroImpact | null = null;
       if (retro && before) {
-        const after = await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB);
+        const after = await payrollTotals(ctx, emp.establishmentId, retro, tx);
         const delta = (a: string | null, b: string | null) =>
           a !== null && b !== null ? new D(b).minus(new D(a)).toFixed(2) : null;
         const days =
@@ -655,14 +656,14 @@ export async function correctContract(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const C = schema.employeeContracts;
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const reason = (input.reason ?? "").trim();
   if (reason.length < 3) throw new TeamError("Indiquez le motif de la correction (ex. « mauvaise date de début »).");
   if (reason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
@@ -712,7 +713,7 @@ export async function correctContract(
           .update(C)
           .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
           .where(eq(C.id, prev.id));
-      await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+      await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -742,14 +743,14 @@ export async function correctContract(
  */
 export async function deleteContract(ctx: AccessContext, contractId: string, reasonIn: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const C = schema.employeeContracts;
   const [c] = await dbx
     .select()
     .from(C)
     .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const reason = reasonIn.trim();
   if (reason.length < 3) throw new TeamError("Indiquez pourquoi ce contrat est supprimé (ex. « saisi en double »).");
   await assertNotSigned(dbx, ctx.organizationId, c.id);
@@ -775,7 +776,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
         .update(C)
         .set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() })
         .where(eq(C.id, prev.id));
-    await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+    await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await tx.delete(C).where(eq(C.id, c.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -878,7 +879,7 @@ export type DpaeInput = {
  */
 export async function recordDpae(ctx: AccessContext, contractId: string, input: DpaeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.employeeContracts)
@@ -886,7 +887,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   if (c.amendsId) throw new TeamError("La DPAE se rattache au contrat initial, pas à un avenant.");
   const status = input.status?.trim() || null;
   const clean = (v: string | null | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
@@ -960,7 +961,7 @@ export async function endContract(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const [c] = await dbx
     .select()
     .from(schema.employeeContracts)
@@ -968,7 +969,7 @@ export async function endContract(
       and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
     );
   const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
-  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
@@ -1021,7 +1022,7 @@ export async function endContract(
 export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   if (archived) {
     const open = await dbx
       .select({ id: schema.employeeContracts.id })
@@ -1055,7 +1056,7 @@ export async function setEmployeeArchived(ctx: AccessContext, id: string, archiv
 export async function setEmployeePlanningHidden(ctx: AccessContext, id: string, hidden: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.employees)
@@ -1078,14 +1079,19 @@ export async function setEmployeePlanningHidden(ctx: AccessContext, id: string, 
 export async function employeeDeletionBlockers(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
+  if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
   const count = async (
     t:
       | typeof schema.employeeContracts
       | typeof schema.clockEvents
       | typeof schema.employeeFiles
       | typeof schema.signatureRequests
-      | typeof schema.privacyRequests,
+      | typeof schema.privacyRequests
+      | typeof schema.payrollBonuses
+      | typeof schema.payrollDeductions
+      | typeof schema.leaveAdjustments
+      | typeof schema.hourBankAdjustments
+      | typeof schema.planningSignatures,
   ) =>
     (
       await dbx
@@ -1093,24 +1099,71 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
         .from(t)
         .where(eq(t.employeeId, id))
     )[0]!.n;
-  const [contracts, clocks, files, signatures, privacy] = await Promise.all([
+  // ARC-18 (v0.622) : ces lignes partiraient en cascade avec la fiche ; elles comptent pour la paie ou le planning publié.
+  const S = schema.shifts;
+  const W = schema.planningWeeks;
+  const publishedShifts = async () =>
+    (
+      await dbx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(S)
+        .innerJoin(
+          W,
+          and(
+            eq(W.organizationId, S.organizationId),
+            eq(W.establishmentId, S.establishmentId),
+            sql`${S.date} >= ${W.weekStart} AND ${S.date} < ${W.weekStart} + 7`,
+            isNotNull(W.publishedAt),
+          ),
+        )
+        .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, id)))
+    )[0]!.n;
+  const [
+    contracts,
+    clocks,
+    files,
+    signatures,
+    privacy,
+    bonuses,
+    deductions,
+    leave,
+    hourBank,
+    planningSigned,
+    published,
+  ] = await Promise.all([
     count(schema.employeeContracts),
     count(schema.clockEvents),
     count(schema.employeeFiles),
     count(schema.signatureRequests),
     count(schema.privacyRequests),
+    count(schema.payrollBonuses),
+    count(schema.payrollDeductions),
+    count(schema.leaveAdjustments),
+    count(schema.hourBankAdjustments),
+    count(schema.planningSignatures),
+    publishedShifts(),
   ]);
+  // Audit RH v0.630 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
+  const [{ n: worked } = { n: 0 }] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.shifts)
+    .where(and(eq(schema.shifts.employeeId, id), isNotNull(schema.shifts.validatedAt)));
   const out: string[] = [];
   if (contracts) out.push(`${contracts} contrat(s) (registre du personnel)`);
+  if (worked) out.push(`${worked} shift(s) validé(s) (heures faites)`);
   if (clocks) out.push(`${clocks} pointage(s)`);
   if (files) out.push(`${files} document(s)`);
   if (signatures) out.push(`${signatures} signature(s) électronique(s)`);
   if (privacy) out.push(`${privacy} demande(s) RGPD`);
+  if (published) out.push(`${published} shift(s) d'un planning publié`);
+  if (bonuses || deductions) out.push(`${bonuses + deductions} prime(s) ou retenue(s) de paie`);
+  if (leave || hourBank) out.push(`${leave + hourBank} ajustement(s) de compteur (congés, heures)`);
+  if (planningSigned) out.push(`${planningSigned} signature(s) de planning`);
   if (e.userId) out.push("un accès ALTAIR relié (retirez-le d'abord)");
   return out;
 }
 
-/** Supprime définitivement une fiche créée par erreur (shifts et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
+/** Supprime définitivement une fiche créée par erreur (shifts de brouillon et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
 export async function deleteEmployee(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const blockers = await employeeDeletionBlockers(ctx, id, dbx);
@@ -1281,31 +1334,94 @@ export async function teamNames(ctx: AccessContext, dbx: DB = defaultDb) {
 export async function personnelRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   if (!establishmentIds.length) return [];
+  // Audit RH v0.631 (P1-4) : le registre est tenu par établissement (L1221-13). Un salarié muté dans le même compte reste
+  // au registre de l'établissement quitté, sorti la veille de sa mutation, et entre au registre du nouveau à sa date.
+  // Les mutations sont relues dans le journal (`employee.transfer` : établissement avant, après, date).
+  const A = schema.auditLog;
+  const moves = (
+    await dbx
+      .select({ entityId: A.entityId, before: A.before, after: A.after, seq: A.chainSeq })
+      .from(A)
+      .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "employee.transfer")))
+      .orderBy(asc(A.chainSeq))
+  ).flatMap((m) => {
+    const from = (m.before as { establishmentId?: string } | null)?.establishmentId;
+    const a = m.after as { establishmentId?: string; date?: string } | null;
+    return from && a?.establishmentId && a.date && m.entityId
+      ? [{ employeeId: m.entityId, from, to: a.establishmentId, date: a.date }]
+      : [];
+  });
+  const touched = [...new Set(moves.filter((m) => establishmentIds.includes(m.from)).map((m) => m.employeeId))];
   const rows = await dbx
-    .select({ e: schema.employees, c: schema.employeeContracts, establishmentName: schema.establishments.name })
+    .select({ e: schema.employees, c: schema.employeeContracts })
     .from(schema.employeeContracts)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeContracts.employeeId))
-    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(
       and(
         eq(schema.employees.organizationId, ctx.organizationId),
-        inArray(schema.employees.establishmentId, establishmentIds),
+        touched.length
+          ? or(inArray(schema.employees.establishmentId, establishmentIds), inArray(schema.employees.id, touched))
+          : inArray(schema.employees.establishmentId, establishmentIds),
       ),
     );
-  // Une ligne par embauche (contrat initial) ; sortie = fin de la dernière version, avenants compris.
+  const names = new Map(
+    (
+      await dbx
+        .select({ id: schema.establishments.id, name: schema.establishments.name })
+        .from(schema.establishments)
+        .where(eq(schema.establishments.organizationId, ctx.organizationId))
+    ).map((x) => [x.id, x.name]),
+  );
+  /** Périodes d'un salarié par établissement : [début, fin] (fin incluse, null = en cours). */
+  const segmentsOf = (employeeId: string, current: string) => {
+    const own = moves.filter((m) => m.employeeId === employeeId).sort((a, b) => a.date.localeCompare(b.date));
+    if (!own.length) return [{ est: current, from: "0000-01-01", to: null as string | null }];
+    const out: { est: string; from: string; to: string | null }[] = [];
+    let est = own[0]!.from,
+      from = "0000-01-01";
+    for (const m of own) {
+      out.push({ est, from, to: addDaysIso(m.date, -1) });
+      est = m.to;
+      from = m.date;
+    }
+    out.push({ est, from, to: null });
+    return out;
+  };
+  const sees = seesHrSensitive(ctx);
+  // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
+  // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
-    .map(({ root, versions }) => {
+    .flatMap(({ root, versions }) => {
       const last = versions[versions.length - 1]!;
-      return {
-        e: hideHrSensitive(seesHrSensitive(ctx), root.e),
-        c: root.c,
-        establishmentName: root.establishmentName,
-        lastEndDate: last.c.endDate,
-        lastPosition: last.c.position,
-      };
+      const chainEnd = last.c.endDate;
+      return segmentsOf(root.e.id, root.e.establishmentId).flatMap((seg) => {
+        if (!establishmentIds.includes(seg.est)) return [];
+        const entry = seg.from > root.c.startDate ? seg.from : root.c.startDate;
+        const exit = seg.to === null ? chainEnd : chainEnd === null || seg.to < chainEnd ? seg.to : chainEnd;
+        if (exit !== null && exit < entry) return [];
+        return [
+          {
+            e: hideHrSensitive(sees, root.e),
+            c: root.c,
+            establishmentId: seg.est,
+            establishmentName: names.get(seg.est) ?? "",
+            /** Entrée dans CET établissement (embauche, ou date de mutation). */
+            entryDate: entry,
+            /** Sortie de CET établissement (fin de contrat, ou veille de mutation) ; null = présent. */
+            lastEndDate: exit,
+            /** Arrivé ou parti par mutation (mention au registre). */
+            transfer:
+              entry !== root.c.startDate ? ("arrivee" as const) : exit !== chainEnd ? ("depart" as const) : null,
+            lastPosition: last.c.position,
+          },
+        ];
+      });
     })
-    .sort((a, b) => a.c.startDate.localeCompare(b.c.startDate) || a.e.registryNumber - b.e.registryNumber);
+    .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.e.registryNumber - b.e.registryNumber);
 }
+
+const addDaysIso = (d: string, n: number) =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Salariés actifs dont le contrat en cours est payé sous le SMIC horaire brut (aide, voir src/lib/team/minimum-wage.ts).

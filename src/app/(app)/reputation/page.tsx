@@ -15,7 +15,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { GoogleReplyBadge, Stars, frDay } from "./ui";
+import { GoogleReplyBadge, frDay } from "./ui";
+import { Stars } from "@/components/ui/stars";
 import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { reviewFigures } from "@/lib/reputation/figures";
@@ -83,8 +84,8 @@ export default async function ReputationPage({
         title="Avis"
         actions={
           <Link
-            href="/administration/modules/reponses-avis"
-            className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
+            href="/reputation/reponses"
+            className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
             data-reply-rules-link
           >
             Réponses automatiques
@@ -146,10 +147,7 @@ export default async function ReputationPage({
                     {old.unanswered > 0 && (
                       <>
                         Chaque avis reçoit votre réponse de sa note (
-                        <Link
-                          href={`/administration/modules/reponses-avis?c=${bulkEst!.id}`}
-                          className="text-accent underline"
-                        >
+                        <Link href={`/reputation/reponses?c=${bulkEst!.id}`} className="text-accent underline">
                           Réponses aux avis
                         </Link>
                         ).
@@ -250,7 +248,7 @@ export default async function ReputationPage({
                     key={n}
                     href={link(filter, theme, 1, n)}
                     aria-current={!showAll && n === perPage ? "true" : undefined}
-                    className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full border px-2 font-semibold lg:h-7 lg:min-w-7 ${!showAll && n === perPage ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+                    className={`inline-flex h-11 min-w-11 items-center justify-center rounded-full border px-2 font-semibold lg:h-7 lg:min-w-7 ${!showAll && n === perPage ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`}
                   >
                     {n}
                   </Link>
@@ -288,7 +286,7 @@ export default async function ReputationPage({
                   <li key={t.code}>
                     <Link
                       href={link("tous", t.code)}
-                      className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-2"
+                      className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 lg:min-h-0 text-sm hover:bg-surface-2"
                       data-theme={t.code}
                       aria-current={theme === t.code ? "page" : undefined}
                     >

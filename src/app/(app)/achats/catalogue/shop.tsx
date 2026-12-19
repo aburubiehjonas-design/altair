@@ -76,6 +76,7 @@ import {
   guessCostCenter,
   type CostCenter,
 } from "@/lib/purchasing/cost-centers";
+import { logged } from "@/lib/fallback";
 
 type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
 type CartLine = { itemId: string; supplierId: string; amount: string };
@@ -228,7 +229,7 @@ export function CatalogShop({
         lines: merged,
         baseVersion: r.cart.version,
         force: true,
-      }).catch(() => null);
+      }).catch(logged("shop", null));
       if (again?.saved) {
         sync.current.version = again.cart.version;
         sync.current.dirty = false;
@@ -252,7 +253,7 @@ export function CatalogShop({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
     void (async () => {
-      const server = await loadSharedCartAction(establishmentId).catch(() => null);
+      const server = await loadSharedCartAction(establishmentId).catch(logged("shop", null));
       if (!alive) return;
       let lines = valid(local.lines);
       if (!server) setOffline(true);
@@ -315,7 +316,7 @@ export function CatalogShop({
         await push(cartRef.current);
         return;
       }
-      const server = await loadSharedCartAction(establishmentId).catch(() => null);
+      const server = await loadSharedCartAction(establishmentId).catch(logged("shop", null));
       if (!server) {
         setOffline(true);
         return;

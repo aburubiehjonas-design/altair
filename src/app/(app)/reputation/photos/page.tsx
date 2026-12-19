@@ -87,7 +87,10 @@ export default async function GooglePhotosPage({
             Lecture seule : il faut le droit de modifier le marketing pour ajouter des photos.
           </p>
         )}
-        <p className="mt-2 text-xs text-muted">Retouche naturelle, jamais d&apos;effet filtre.</p>
+        <p className="mt-2 text-xs text-muted">
+          Une seule photothèque : ces photos servent aussi pour Instagram et Facebook (les photos de produits
+          d&apos;Achats n&apos;y sont pas). Retouche naturelle, jamais d&apos;effet filtre.
+        </p>
       </Card>
       {lib.photos.length === 0 ? (
         <div className="mt-4">

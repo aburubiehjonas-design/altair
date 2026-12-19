@@ -61,7 +61,7 @@ la déploie (procédure : [docs/exploitation/DEPLOYMENT.md](docs/exploitation/DE
 | Contribuer, versions, mise en ligne | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Décisions techniques (ADR) | [DECISIONS.md](DECISIONS.md) |
 | Limites connues | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
-| Base de données | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), [DATA_DICTIONARY.md](DATA_DICTIONARY.md) |
+| Base de données | [docs/donnees/DICTIONNAIRE.md](docs/donnees/DICTIONNAIRE.md) (généré), schémas [docs/donnees/erd/](docs/donnees/erd/) |
 | Modules et leur état | [MODULE_REGISTRY.md](MODULE_REGISTRY.md), [docs/modules/](docs/modules) |
 | Intégrations (Pennylane, Google…) | [INTEGRATION_REGISTRY.md](INTEGRATION_REGISTRY.md) |
 | Sécurité | [SECURITY.md](SECURITY.md) |

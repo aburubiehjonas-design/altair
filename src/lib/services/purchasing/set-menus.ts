@@ -18,11 +18,12 @@ import {
 } from "@/lib/set-menus/costing";
 import { writeAudit } from "@/lib/services/core/audit";
 import { getLead } from "@/lib/services/marketing/commercial";
-import { listRecipes } from "@/lib/services/purchasing/stock";
+import { listRecipes } from "@/lib/services/purchasing/recipes";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class SetMenuError extends Error {}
+export class SetMenuError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 const optDate = isoDate
@@ -117,14 +118,14 @@ export type SetMenuInput = z.input<typeof setMenuSchema>;
 export type SetMenu = typeof schema.setMenus.$inferSelect;
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new SetMenuError("Menu introuvable.");
+  if (!isUuid(id)) throw new SetMenuError("Menu introuvable.", { code: "introuvable" });
   const [m] = await dbx
     .select()
     .from(schema.setMenus)
     .where(and(eq(schema.setMenus.id, id), eq(schema.setMenus.organizationId, ctx.organizationId)));
-  if (!m) throw new SetMenuError("Menu introuvable.");
+  if (!m) throw new SetMenuError("Menu introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, m.establishmentId, dbx).catch(() => {
-    throw new SetMenuError("Menu introuvable.");
+    throw new SetMenuError("Menu introuvable.", { code: "introuvable" });
   });
   return m;
 }
@@ -135,7 +136,8 @@ async function checkRecipes(ctx: AccessContext, ids: string[], dbx: DB) {
     .select({ id: schema.recipes.id })
     .from(schema.recipes)
     .where(and(eq(schema.recipes.organizationId, ctx.organizationId), inArray(schema.recipes.id, ids)));
-  if (found.length !== new Set(ids).size) throw new SetMenuError("Fiche technique introuvable.");
+  if (found.length !== new Set(ids).size)
+    throw new SetMenuError("Fiche technique introuvable.", { code: "introuvable" });
 }
 
 export async function saveSetMenu(ctx: AccessContext, id: string | null, input: SetMenuInput, dbx: DB = defaultDb) {
@@ -381,7 +383,7 @@ export async function chooseLeadMenu(
         ? `Menu retenu : ${m.name} (${perPersonTtc(m.lines).round().toFixed().replace(".", ",")} € TTC par personne).`
         : "Menu retenu retiré.",
     });
-    await writeAudit(t as unknown as DB, {
+    await writeAudit(t, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "lead.set_menu",

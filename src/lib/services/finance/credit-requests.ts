@@ -15,8 +15,9 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
 import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";
+import { DomainError } from "@/lib/errors";
 
-export class CreditRequestError extends Error {}
+export class CreditRequestError extends DomainError {}
 
 export type CreditStatus = "open" | "sent" | "accepted" | "refused" | "cancelled";
 export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {
@@ -147,7 +148,7 @@ async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
 const CHANGED_MEANWHILE = "La demande d'avoir vient d'être modifiée (envoyée, soldée ou annulée) : rechargez la page.";
 async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: CreditStatus[]) {
   const r = await loadRequest(ctx, id, dbx);
-  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (!allowed.includes(r.status as CreditStatus))
     throw new CreditRequestError(
       `Action impossible : demande ${CREDIT_STATUS_LABELS[r.status as CreditStatus].toLowerCase()}.`,
@@ -164,7 +165,7 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
     .select()
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!sup) throw new CreditRequestError("Fournisseur introuvable.");
+  if (!sup) throw new CreditRequestError("Fournisseur introuvable.", { code: "introuvable" });
   let purchaseOrderId = data.purchaseOrderId;
   if (data.invoiceId) {
     const [inv] = await dbx
@@ -177,7 +178,7 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
         ),
       );
     if (!inv || inv.cancelledAt || inv.kind !== "invoice")
-      throw new CreditRequestError("La facture concernée est introuvable ou annulée.");
+      throw new CreditRequestError("La facture concernée est introuvable ou annulée.", { code: "introuvable" });
     if (inv.supplierId !== data.supplierId || inv.establishmentId !== data.establishmentId)
       throw new CreditRequestError("La facture concernée doit avoir le même fournisseur et le même établissement.");
     purchaseOrderId ??= inv.purchaseOrderId;
@@ -204,7 +205,8 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
       .where(
         and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
       );
-    if (found.length !== itemIds.length) throw new CreditRequestError("Un produit est introuvable.");
+    if (found.length !== itemIds.length)
+      throw new CreditRequestError("Un produit est introuvable.", { code: "introuvable" });
   }
   const amounts = data.lines.map((l, i) => {
     const a = creditLineAmount(l.quantity, l.unitPriceHt);
@@ -581,7 +583,7 @@ export async function addCreditPhoto(ctx: AccessContext, requestId: string, byte
   if (!mime || !mime.startsWith("image/"))
     throw new CreditRequestError("La photo doit être une image JPEG, PNG ou WebP.");
   return dbx.transaction(async (tx) => {
-    const r = await mustLoad(ctx, requestId, tx as unknown as DB, ["open", "sent"]);
+    const r = await mustLoad(ctx, requestId, tx, ["open", "sent"]);
     await tx.execute(sql`SELECT id FROM credit_requests WHERE id = ${r.id} FOR UPDATE`);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })
@@ -614,7 +616,7 @@ export async function addCreditPhoto(ctx: AccessContext, requestId: string, byte
 /** Retire une photo ajoutée par erreur (demande encore ouverte ou envoyée). */
 export async function removeCreditPhoto(ctx: AccessContext, photoId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  if (!isUuid(photoId)) throw new CreditRequestError("Photo introuvable.");
+  if (!isUuid(photoId)) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [p] = await tx
       .select({ id: schema.creditRequestPhotos.id, requestId: schema.creditRequestPhotos.requestId })
@@ -625,8 +627,8 @@ export async function removeCreditPhoto(ctx: AccessContext, photoId: string, dbx
           eq(schema.creditRequestPhotos.organizationId, ctx.organizationId),
         ),
       );
-    if (!p) throw new CreditRequestError("Photo introuvable.");
-    const r = await mustLoad(ctx, p.requestId, tx as unknown as DB, ["open", "sent"]);
+    if (!p) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
+    const r = await mustLoad(ctx, p.requestId, tx, ["open", "sent"]);
     await tx.delete(schema.creditRequestPhotos).where(eq(schema.creditRequestPhotos.id, p.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -643,7 +645,7 @@ export async function removeCreditPhoto(ctx: AccessContext, photoId: string, dbx
 /** Contenu d'une photo, servi seulement aux personnes qui ont accès à l'établissement de la demande. */
 export async function readCreditPhoto(ctx: AccessContext, photoId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
-  if (!isUuid(photoId)) throw new CreditRequestError("Photo introuvable.");
+  if (!isUuid(photoId)) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
   const [p] = await dbx
     .select({
       requestId: schema.creditRequestPhotos.requestId,
@@ -657,9 +659,9 @@ export async function readCreditPhoto(ctx: AccessContext, photoId: string, dbx: 
         eq(schema.creditRequestPhotos.organizationId, ctx.organizationId),
       ),
     );
-  if (!p) throw new CreditRequestError("Photo introuvable.");
+  if (!p) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
   const r = await loadRequest(ctx, p.requestId, dbx);
-  if (!r) throw new CreditRequestError("Photo introuvable.");
+  if (!r) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 

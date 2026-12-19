@@ -11,8 +11,9 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { assertPeriod, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
-export class PayrollBonusError extends Error {}
+export class PayrollBonusError extends DomainError {}
 
 export const payrollBonusSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -79,7 +80,7 @@ export async function createPayrollBonus(
     .select({ id: schema.employees.id })
     .from(schema.employees)
     .where(and(eq(schema.employees.id, data.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!emp) throw new PayrollBonusError("Salarié introuvable.");
+  if (!emp) throw new PayrollBonusError("Salarié introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.payrollBonuses)
@@ -105,13 +106,14 @@ export async function deletePayrollBonus(
   assertPermission(ctx, "team.sensitive");
   const reason = input.reason.trim();
   if (reason.length < 3) throw new PayrollBonusError("Un motif est obligatoire.");
-  if (!z.string().uuid().safeParse(input.id).success) throw new PayrollBonusError("Prime introuvable.");
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new PayrollBonusError("Prime introuvable.", { code: "introuvable" });
   const b = schema.payrollBonuses;
   const [before] = await dbx
     .select()
     .from(b)
     .where(and(eq(b.id, input.id), eq(b.organizationId, ctx.organizationId)));
-  if (!before) throw new PayrollBonusError("Prime introuvable.");
+  if (!before) throw new PayrollBonusError("Prime introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(b).where(and(eq(b.id, input.id), eq(b.organizationId, ctx.organizationId)));

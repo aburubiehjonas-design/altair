@@ -54,8 +54,9 @@ import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } 
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
+import { DomainError } from "@/lib/errors";
 
-export class HrDocumentError extends Error {}
+export class HrDocumentError extends DomainError {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
@@ -73,7 +74,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     .where(
       and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
     );
-  if (!r) throw new HrDocumentError("Établissement introuvable.");
+  if (!r) throw new HrDocumentError("Établissement introuvable.", { code: "introuvable" });
   const h = r.c.hrSettings ?? {};
   const address =
     [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
@@ -377,12 +378,12 @@ export const deleteEmployerStamp = (ctx: AccessContext, establishmentId: string,
   clearEmployerMark(ctx, establishmentId, "stamp", dbx);
 
 async function load(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new HrDocumentError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new HrDocumentError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new HrDocumentError("Salarié introuvable.");
+  if (!e) throw new HrDocumentError("Salarié introuvable.", { code: "introuvable" });
   const { employer, company } = await loadEmployer(ctx, e.establishmentId, dbx);
   const contracts = await dbx
     .select()
@@ -844,7 +845,7 @@ async function generate(
     }
   } else if (kind === "contrat" || kind === "avenant" || kind === "certificat") {
     const chain = chains.find((ch) => ch.versions.some((v) => v.id === contractId));
-    if (!chain) throw new HrDocumentError("Contrat introuvable.");
+    if (!chain) throw new HrDocumentError("Contrat introuvable.", { code: "introuvable" });
     if (NOT_GENERATED[chain.root.kind] && kind !== "certificat")
       throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
     const target = chain.versions.find((v) => v.id === contractId)!;
@@ -1018,7 +1019,7 @@ export async function generateContractDocx(
   const loaded = await load(ctx, employeeId, dbx);
   const { e, employer, chains } = loaded;
   const chain = chains.find((ch) => ch.root.id === contractId);
-  if (!chain) throw new HrDocumentError("Contrat introuvable.");
+  if (!chain) throw new HrDocumentError("Contrat introuvable.", { code: "introuvable" });
   const trame = await trameFor(toData(chain.root), dbx, ctx.organizationId);
   if (!trame)
     throw new HrDocumentError("Pas de trame de l'avocat pour ce contrat (CDI d'un poste de la liste, 35, 39 ou 42 h).");

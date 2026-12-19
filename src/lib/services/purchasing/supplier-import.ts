@@ -20,8 +20,10 @@ import { replaceSupplierOffers } from "@/lib/services/purchasing/supplier-offers
 import { LOGO_MAX_BYTES, saveSupplierLogo, sniffImage } from "@/lib/services/purchasing/supplier-directory";
 import { fetchSiteLogo, siteDomainFromEmails, type Fetcher } from "@/lib/purchasing/supplier-logo-fetch";
 import { writeAudit } from "@/lib/services/core/audit";
+import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class SupplierImportError extends Error {}
+export class SupplierImportError extends DomainError {}
 
 const key = (s: string) =>
   s
@@ -336,13 +338,13 @@ export async function fetchSupplierLogos(
           hostOk: opts.hostOk,
           maxBytes: LOGO_MAX_BYTES,
           accept: (b) => !!sniffImage(b),
-        }).catch(() => null);
+        }).catch(logged("supplier-import", null));
         if (!bytes) continue;
         await saveSupplierLogo(ctx, r.id, bytes, dbx)
           .then(() => {
             found++;
           })
-          .catch(() => {});
+          .catch(logged("supplier-import", undefined));
       }
     }),
   );

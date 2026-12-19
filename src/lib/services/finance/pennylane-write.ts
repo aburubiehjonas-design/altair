@@ -38,7 +38,7 @@ async function target(ctx: AccessContext, recordId: string, dbx: DB) {
     .select()
     .from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "supplier_invoice")));
-  if (!r) throw new PennylaneError("Facture Pennylane introuvable.");
+  if (!r) throw new PennylaneError("Facture Pennylane introuvable.", null, "introuvable");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (!/^\d+$/.test(r.externalId)) throw new PennylaneError("Cette facture n'a pas d'identifiant Pennylane.");
   const c = await connection(ctx, r.establishmentId, dbx);
@@ -287,7 +287,7 @@ export async function matchTransactionInPennylane(
         eq(R.establishmentId, r.establishmentId),
       ),
     );
-  if (!t || !/^\d+$/.test(t.externalId)) throw new PennylaneError("Paiement introuvable.");
+  if (!t || !/^\d+$/.test(t.externalId)) throw new PennylaneError("Paiement introuvable.", null, "introuvable");
   await post(
     connId,
     token,
@@ -694,7 +694,7 @@ export async function unmatchTransactionInPennylane(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ) {
-  if (!/^\d+$/.test(transactionExternalId)) throw new PennylaneError("Paiement introuvable.");
+  if (!/^\d+$/.test(transactionExternalId)) throw new PennylaneError("Paiement introuvable.", null, "introuvable");
   const { r, token, connId } = await target(ctx, recordId, dbx);
   await write(
     connId,
@@ -961,7 +961,7 @@ async function txTarget(ctx: AccessContext, recordId: string, dbx: DB) {
     .select()
     .from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "transaction")));
-  if (!t) throw new PennylaneError("Opération bancaire introuvable.");
+  if (!t) throw new PennylaneError("Opération bancaire introuvable.", null, "introuvable");
   await requireEstablishment(ctx, t.establishmentId, dbx);
   if (!/^\d+$/.test(t.externalId)) throw new PennylaneError("Cette opération n'a pas d'identifiant Pennylane.");
   const c = await connection(ctx, t.establishmentId, dbx);
@@ -1028,7 +1028,7 @@ export async function matchInvoiceToTransaction(
       ),
     );
   if (!inv || !["supplier_invoice", "customer_invoice"].includes(inv.kind) || !/^\d+$/.test(inv.externalId))
-    throw new PennylaneError("Facture introuvable.");
+    throw new PennylaneError("Facture introuvable.", null, "introuvable");
   const base = inv.kind === "supplier_invoice" ? "supplier_invoices" : "customer_invoices";
   await write(
     connId,
@@ -1069,7 +1069,7 @@ export async function unmatchInvoiceFromTransaction(
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
 ) {
-  if (!/^\d+$/.test(invoice.id)) throw new PennylaneError("Facture introuvable.");
+  if (!/^\d+$/.test(invoice.id)) throw new PennylaneError("Facture introuvable.", null, "introuvable");
   const { t, token, connId } = await txTarget(ctx, recordId, dbx);
   const base = invoice.type === "supplier" ? "supplier_invoices" : "customer_invoices";
   await write(
@@ -1312,7 +1312,7 @@ async function saleTarget(ctx: AccessContext, recordId: string, dbx: DB) {
     .select()
     .from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "customer_invoice")));
-  if (!r) throw new PennylaneError("Facture client introuvable.");
+  if (!r) throw new PennylaneError("Facture client introuvable.", null, "introuvable");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (!/^\d+$/.test(r.externalId)) throw new PennylaneError("Cette facture n'a pas d'identifiant Pennylane.");
   const c = await connection(ctx, r.establishmentId, dbx);

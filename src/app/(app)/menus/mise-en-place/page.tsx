@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { productionPlan } from "@/lib/services/purchasing/stock";
+import { productionPlan } from "@/lib/services/purchasing/recipes";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 

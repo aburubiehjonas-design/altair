@@ -5,7 +5,7 @@
 ### Amélioré (audit performance v0.610 du 19/12, lot 1 sur 4, carte de Jonas « Les 4 lots, un par un »)
 Mesuré en local sur une base synthétique de 3 ans (20 restaurants, 400 salariés, 2,9 M lignes de caisse, 808 k lignes de commande), 2 copies du serveur sur 2 cœurs comme en production, outil `loadtest/load-20.mjs` :
 - Rush ×2 (280 appareils) : clics de plus de 2 s 54 % → 14 % (2 passages sur 3 ; un 3e à 26 %, variation connue des tests à saturation), p95 8,2 s → 3,2-3,8 s, 0 erreur réelle. Temps passé dans la base pendant le rush : 437 s → 61 s.
-- **PERF-02** Totaux de caisse lus dans un index couvrant (`sales_entries_totals_idx`, colonnes INCLUDE, remplace `sales_entries_period_idx`) : une année d'un restaurant 2,2 s à froid → 27 ms. Migration `0270_perf_historique`. Choix d'un index plutôt qu'une table de totaux : aucune donnée recopiée, donc aucun total qui pourrait diverger de l'historique.
+- **PERF-02** Totaux de caisse lus dans un index couvrant (`sales_entries_totals_idx`, colonnes INCLUDE, remplace `sales_entries_period_idx`) : une année d'un restaurant 2,2 s à froid → 27 ms. Migration `0277_perf_historique`. Choix d'un index plutôt qu'une table de totaux : aucune donnée recopiée, donc aucun total qui pourrait diverger de l'historique.
 - **PERF-21** Le Pré-bilan ne relit plus 5 fois les mêmes totaux (mémoire le temps d'un affichage, comme `payrollCostInputs`).
 - **PERF-01** Derniers prix reçus : lecture des 120 derniers jours d'abord, l'historique seulement pour les articles sans réception récente (`RECENT_PRICE_DAYS`). Résultat identique vérifié sur 7 680 articles × 4 dates de la base de 3 ans. 883 ms → 13-26 ms par appel en rush.
 - **PERF-03** « Jour ouvert ? » (HACCP, registres, visite blanche, détection de nuit) : la fenêtre de ±7 jours est dans la recherche (index établissement + date), plus le compte de tous les créneaux de l'établissement. 199 ms → < 2 ms.
@@ -14,8 +14,388 @@ Mesuré en local sur une base synthétique de 3 ans (20 restaurants, 400 salari�
 - Bénéfice et Pré-bilan : la recherche des semaines à heures supplémentaires ne relit plus toute l'année pour chacun des 12 mois, et la liste des jours par établissement n'est plus recopiée à chaque jour (coût n², `detectPayrollOverlap`). Bénéfice 1,7 s → 0,8 s, Pré-bilan 1,6 s → 0,6 s (seuls, base de 3 ans).
 - **PERF-18** PostgreSQL sans compilation JIT (`jit=off` dans `deploy/docker-compose.prod.yml`) : −87 ms sur une agrégation d'un an. Le conteneur de la base redémarre une fois à cette mise en ligne.
 - **PERF-08** (quantités reçues) : déjà totalisées en base ; 37 ms en moyenne pendant le rush (les 488 ms de l'audit venaient de l'attente des connexions). Rien changé.
-- Restes et nouveau goulot (processeur de l'application en rush) : K-646. Décision : ADR-344.
+- Restes et nouveau goulot (processeur de l'application en rush) : K-672. Décision : ADR-356.
 
+## [0.639.0] — 19/12/2026 — Marketing : publicité en lecture (audit Marketing, lot 6)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 publicité)
+- **Marketing › Aujourd'hui › Publicité** : « Relier la publicité Meta (lecture) » demande à Facebook la seule autorisation `ads_read` (connexion à part de celle des pages ; même adresse de retour, rien à changer dans l'application Meta). Choix du compte publicitaire s'il y en a plusieurs.
+- **Dépenses lues** jour par jour (mois précédent et mois en cours, relus toutes les 6 h) : dépensé ce mois, affichages, clics, en montants exacts tels que Meta les rend. Une donnée non lue affiche « Donnée manquante ».
+- **Budget mensuel prévu** par établissement et **alertes** à 80 % et 100 % (page Publicité et Aujourd'hui) ; alerte aussi quand l'accès Meta est en erreur ou expire dans la semaine (jeton d'environ 60 jours).
+- ALTAIR ne crée, ne modifie, ne met en pause ni ne paie aucune publicité : seuls des GET partent chez Meta (un test le vérifie).
+
+### Pas fait (dit honnêtement)
+- **Google Ads** : non relié. L'API Google Ads demande au projet Google Cloud d'ALTAIR l'accès « Explorer » puis « Basic » (vérification de la marque) : à demander avec la partie Google Cloud. Rien n'est simulé.
+- Pour les autres restaurants, Meta demande l'accès avancé à `ads_read` (examen Meta) : non demandé, jamais sans l'accord de Jonas. Non testé avec un vrai compte publicitaire.
+
+### Technique
+- Migration `0276_publicite_lecture` (tables `ad_budgets`, `ad_spend_days`). `src/lib/services/marketing/ads.ts`, lecture Meta dans `src/lib/social/meta.ts` (`listMetaAdAccounts`, `readMetaAdDays`), étape du planificateur « publicité (lecture) ».
+- Tests : `tests/integration/publicite-lecture.test.ts`.
+
+## [0.638.0] — 19/12/2026 — Marketing : campagnes de groupe et quota Google étalé (audit Marketing, lot 5)
+
+### Ajouté (audit Marketing du 19/12, MKX-18)
+- **Campagnes du groupe** (Marketing › Aujourd'hui › Campagnes du groupe, groupes de 2 établissements ou plus) : une actualité Google et/ou une publication Instagram/Facebook écrite une fois, avec les marqueurs `{etablissement}` et `{ville}`. Chaque établissement coché reçoit SA version « à valider » dans ses files habituelles (Actualités Google, Réseaux sociaux) : il la relit, peut l'adapter, la valide ou la refuse. Rien ne part sans cette validation.
+- Ce qui ne peut pas être créé est dit établissement par établissement (fiche Google ou Instagram/Facebook non reliés, ville inconnue pour `{ville}`, mot interdit) : jamais de ville inventée.
+- **Suivi** : état de chaque établissement (à valider, validée, publiée, échec, refusée) et **budget prévu consolidé** (montants saisis par établissement, additionnés au centime). ALTAIR ne dépense rien ; le budget n'est visible qu'avec le droit de gérer le marketing.
+- Photo des publications : seulement la photothèque partagée du groupe (photos sans établissement).
+
+### Corrigé (MKX-09, croissance bloquée vers 250 fiches Google)
+- La lecture des avis Google garde au plus **200 lectures par minute pour tout ALTAIR** (quota Google : 300), le reste allant aux réponses, actualités et chiffres. Au-delà de 200 fiches reliées, chaque fiche est relue toutes les 2, 3… minutes au lieu d'épuiser le quota ; les fiches les moins récemment lues passent d'abord, toutes organisations confondues.
+
+### Technique
+- Migration `0275_campagnes_groupe` (tables `group_campaigns`, `group_campaign_sites` ; origine `campagne` pour `google_posts` et `social_posts`). `src/lib/marketing/campaign.ts`, `src/lib/reputation/sync-budget.ts`, `src/lib/services/marketing/group-campaigns.ts`.
+- Tests : `tests/unit/marketing-lot5.test.ts`, `tests/integration/campagnes-groupe.test.ts`.
+
+## [0.637.0] — 19/12/2026 — Marketing : vidéos sur Instagram et Facebook (audit Marketing, lot 4)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 Meta et vidéo)
+- **Programmer une vidéo** : onglet « Vidéo » de Réseaux sociaux › Programmer. Envoi par morceaux de 4 Mo avec barre de progression (100 Mo au plus, MP4 ou MOV, 3 s à 15 min). ALTAIR vérifie le fichier (durée, structure) et remet l'index en tête du fichier comme le demande Instagram.
+- **Reel Instagram** (aussi montré dans le fil) et **vidéo Facebook** publiés à l'heure prévue par l'API Meta ; Instagram traite la vidéo avant publication : ALTAIR attend et réessaie sans compter d'échec.
+- La vidéo n'est servie publiquement que par un lien secret, seulement tant qu'une publication l'attend, puis effacée 2 jours après (envoi abandonné : 1 jour).
+
+### Pas fait (choix de Jonas du 19/12 : « Vidéo seule »)
+- Réponse aux commentaires Instagram et Facebook : demanderait deux autorisations Meta de plus (examen et nouvelle liaison).
+- L'examen d'application Meta (accès pour les autres restaurants) n'est toujours pas envoyé : il part seulement avec l'accord de Jonas.
+
+### Technique
+- Migration `0274_reels_video` (tables `social_videos`, `social_video_parts` ; `social_posts.video_id`, genre `reel`). `src/lib/social/mp4.ts`, `src/lib/services/marketing/social-video.ts`, route `/api/social/video/[jeton]` (lecture par plages).
+- Tests : `tests/unit/mp4.test.ts`, `tests/integration/social.test.ts`.
+
+## [0.636.1] — 19/12/2026 — Mon compte et Réglages des modules, simples et minimalistes
+
+### Changé (demande de Jonas du 19/12 : « Mon compte au propre et simple, des espaces ça sert à rien… minimaliste » et « Modules aussi bien présentés »)
+- **Mon compte** (`/profil`) : une colonne (max. 2xl) au lieu d'une grille de cartes à hauteurs inégales. En tête : pastille aux initiales, nom, e-mail, rôle et organisation. Groupes **Connexion** (e-mail et nom d'utilisateur, mot de passe, double authentification seulement là où elle existait, Mes notifications ; formulaires dépliés sur place), **Mon établissement** (Mes restaurants avec leurs noms, Équipe et accès, Modules ouverts, Connexions, Journal et données, chacun selon les droits ; absent du compte console ALTAIR) et **Sur mon téléphone** (installation, applications à télécharger).
+- **Réglages › Modules** (`/administration/modules`) : même présentation, un groupe par module avec sa couleur et une icône par réglage. Liens inchangés (dont Réponses aux avis).
+- Nouveau composant `src/components/ui/settings-list.tsx` (`SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure`, élément `details` sans JavaScript).
+- e2e `02-pilotage` adapté (lignes à ouvrir). Aucune migration, aucune règle de mot de passe changée.
+
+## [0.636.0] — 19/12/2026 — Marketing : mesurer ce qui ramène des clients (audit Marketing, lot 3)
+
+### Ajouté (audit Marketing du 19/12, MKX-06 mesure)
+- **Liens « Réserver » suivis en plus** : Facebook (suit le canal d'Instagram), Actualités Google (suit la fiche Google), E-mails aux clients (suit le site). Chacun a son lien `/reserver/<jeton>/bouton/<emplacement>`, ses clics et l'origine de ses réservations (Réservations › Horaires › Liens suivis en plus). Une réservation venue du lien e-mails est marquée « E-mail ».
+- **UTM** : un lien qui mène à TheFork, OpenTable ou Zenchef reçoit `utm_source`, `utm_medium`, `utm_campaign` (paramètres déjà présents gardés) ; la plateforme peut s'en servir dans ses statistiques (non vérifié).
+- **Actualités Google** : le bouton « Réserver » proposé par défaut est le lien suivi « Actualités Google » (il mène au canal choisi, page ALTAIR ou plateforme, et compte les clics).
+- **D'où viennent les réservations (estimation)** : carte sur Aujourd'hui (30 jours) et partie du rapport du mois : réservations non annulées par origine et clics sur les liens suivis, avec l'avertissement « un client venu d'Instagram qui appelle compte en téléphone ». Droit Réservations.
+- Newsletter : la page de création rappelle le lien suivi « E-mails aux clients ».
+
+### Pas fait (dit honnêtement)
+- **Search Console** : pas d'accès (aucune connexion Google Search Console ni autorisation dans l'application Google d'ALTAIR) ; rien n'est simulé. À brancher quand Jonas fera la partie Google Cloud.
+
+### Technique
+- Migration `0273_mesure_liens_reserver` (contrainte `booking_button_clicks_placement_ck` : + facebook, actualites, newsletter). Service `src/lib/services/marketing/attribution.ts`.
+- Tests : `tests/unit/marketing-lot3.test.ts`, `tests/integration/booking-channels.test.ts`.
+
+## [0.635.2] — 19/12/2026 — Caisse Cashpad reliée à ALTAIR
+
+### Ajouté (demande de Jonas du 19/12 : accès Cashpad de chaque établissement saisis par le client, chiffres reliés à tous les modules)
+- **Ventes › Caisse Cashpad** (`/ventes/caisse`) : accès par établissement (identifiant d'installation, e-mail de l'utilisateur API, clé API chiffrée AES-256-GCM, adresse du serveur facultative limitée aux noms `*.cashpad.net|fr|io` en https). Test réel aussitôt ; « En attente » tant que Cashpad n'a pas répondu (rien n'est simulé).
+- **Unité des montants confirmée par le restaurant** : ALTAIR montre un vrai total (dernière clôture ou journée en cours) lu de deux façons (euros / centimes) ; aucun import avant ce choix (`confirmCashpadUnit`).
+- **Lecture des clôtures** (`runCashpadSync`, `src/lib/services/finance/cashpad.ts`) : liste `archives` depuis le dernier numéro lu, contenu `archive_content` converti au format ALTAIR v2 (`src/lib/cashpad/convert.ts`) puis enregistré par le même chemin qu'un import de fichier (`importParsedSales`, extrait de `importSalesFile`) : contrôles TVA, doublons de ligne et de ticket, mois clôturé. Lot `source = "cashpad"`. Première lecture : 60 derniers jours ; 40 clôtures au plus par passage ; planificateur toutes les heures (`runAutoSyncs`).
+- Conversion : tickets annulés ignorés ; lignes gardées si leur total égale le ticket (montant de ligne ou prix unitaire × quantité), sinon un article par taux depuis le récapitulatif de TVA ; paiements gardés si leur somme égale le ticket ; taux 10 / 0,1 / 1000 ramenés au taux connu.
+- **Journée en cours** (`live_data`) affichée en `Figure` provisoires (ventes TTC/HT, tickets, couverts, ticket moyen, couvert moyen, encaissements par moyen ; mêmes chiffres que la « Synthèse » du back-office Cashpad), jamais enregistrée.
+- Centre des connexions : Cashpad par établissement (synchronisation, lecture automatique, déconnexion : clé et historique effacés, ventes gardées). Bouton « Caisse Cashpad » en tête de Ventes.
+- Tests : `tests/unit/cashpad-convert.test.ts`, `tests/integration/cashpad.test.ts` (faux Cashpad, aucun réseau). Aucune migration (table `integration_connections` existante).
+
+### À vérifier au premier appel réel (K-671)
+- API sans documentation publique : routes et champs relevés dans le connecteur libre tap-cashpad (lu le 19/12/2026, aucun code repris) et les pages d'aide Chift, Skello, Belorder. `INTEGRATION_REGISTRY.md` et `registry.ts` mis à jour.
+## [0.635.0] — 19/12/2026 — Marketing : une seule saisie, des chiffres justes (audit Marketing, lot 2)
+
+### Ajouté (audit Marketing du 19/12, MKX-10, 12, 14 et 16)
+- **Horaires saisis une seule fois (MKX-12)** : Référencement › horaires de la fiche Google, case « Mettre les mêmes horaires sur la page Facebook » (cochée si la page est reliée) ; seuls les horaires partent sur Facebook, audit `social.page_hours_sync` (`syncFacebookHours`, `pageHoursFromWeek`). La page Facebook renvoie vers Référencement.
+- **Rapport du mois (MKX-14)** : Marketing › Aujourd'hui › Rapport du mois (`/marketing-aujourdhui/rapport`) : avis (nombre, comparaison, note, réponses, 1-2 ★), fiche Google (vues, appels, itinéraires, site, réservations ; « Donnée manquante » si Google n'a pas relevé le mois), Instagram et Facebook (parues, en échec), clients (nouvelles fiches, accords e-mail), chaque partie selon ses droits, imprimable. Envoi par e-mail le 1er du mois à partir de 8 h, seulement à la personne qui l'a demandé (bouton « Le recevoir chaque mois »), avec ses droits, un mois une fois ; jamais pour une organisation de démonstration.
+- **Avis par mois expliqués (MKX-16)** : carte « Avis par mois » sur Aujourd'hui (6 mois) qui compare les avis lus par ALTAIR au total annoncé par Google : lecture incomplète (comparaison pas fiable) ou complète (la baisse est réelle, sans cause inventée) (`src/lib/reputation/trend.ts`).
+
+### Corrigé
+- **Score de référencement contradictoire (MKX-10)** : téléphone, site, description et horaires présents sur la fiche Google reliée (dernière lecture) comptent dans le score, même s'ils ne sont pas recopiés dans la fiche Référencement.
+- **Compteurs de photos (MKX-12)** : l'idée « photos jamais publiées » comptait toute la médiathèque (photos de produits et fichiers compris, 484) ; elle compte maintenant les mêmes photos que « Mes photos » d'Instagram et Facebook. Une seule photothèque rappelée sur Mes photos et Mes fichiers.
+
+### Technique
+- Migration `0272_rapport_marketing_mensuel` (colonnes `reputation_settings.monthly_report_by`, `monthly_report_last`). Étape du planificateur « rapport marketing du mois ».
+- Tests : `tests/unit/marketing-lot2.test.ts`, `tests/integration/rapport-marketing.test.ts`, `tests/integration/social.test.ts`.
+
+## [0.634.10] — 19/12/2026 — Finance : les chiffres Pennylane enfin justes
+
+### Corrigé (captures de Jonas du 19/12 : ALTAIR 517 655 € à payer, Pennylane 67 468 €)
+- **Factures « payée hors Pennylane » et « paiement trouvé »** (`payment_status` paid_offline, payment_found) : payées, même quand `paid` vaut false et que le reste n'est pas remis à zéro (`PAID_PAYMENT_STATUSES`, `mapRecord`). Vraies données : 416 factures comptées à tort à payer, ~220 000 €.
+- **Factures « à traiter »** (to_be_processed, ~370 factures dont beaucoup de 2025) : hors « À payer », hors prévision de trésorerie et hors total « fournisseurs à payer », comme dans Pennylane (209 factures à payer, toutes to_be_paid) ; comptées à part en haut de « À payer » (`unprocessedPayables`). Elles restent dans la TVA et les charges.
+- **Pièces anciennes** (plus de 400 jours, plus relues après la première lecture complète) : leur état payé est recalculé depuis la pièce gardée à chaque lecture (`settleStoredPaid`), sans migration.
+- **Opérations « à justifier »** : justificatif exigé ET montant pas couvert par une facture (`outstanding_balance` ≠ 0, `transactionToJustify`) ; avant, `attachment_required` seul (3 440 contre ~80 dans Pennylane).
+- **Avis de paiement aux fournisseurs** : les factures rangées payées par cette correction (paid_offline / payment_found modifiées avant le 20/12/2026) sont de l'historique, aucun e-mail ne part d'un coup (`reclassifiedHistoric`).
+- Aucune migration. Test : `tests/unit/pennylane-statuts-paiement.test.ts`.
+
+
+## [0.634.9] — 19/12/2026 — Aide › Applications refaite autour des boutiques
+
+### Changé (demande de Jonas du 19/12 : « refaire cet espace, vu que j'ai les applications sur Play Store et App Store, mieux présenter et plus simple »)
+- **`/aide/applications`** : n'explique plus l'installation par le navigateur en premier. Une carte par application des boutiques (PLANNING, POINTEUSE, HACCP, COMMANDE, MARKETING) : icône de la boutique, pour qui, à quoi elle sert, mode de connexion, boutons « App Store » / « Google Play » vers les vraies fiches (les 10 fiches ouvertes et vérifiées le 19/12/2026, éditeur KLENCIO) et, sur ordinateur, un QR code « Scanner avec le téléphone ».
+- Connexion en deux encadrés : compte (accès ouvert dans Équipe) ou appareil du restaurant (« Ajouter un appareil » dans Pointeuse / HACCP / Achats › Tablettes et téléphones, puis « Appairer avec un QR code ou un code » dans l'appli). Conseils tablette regroupés ; installation par le navigateur repliée en bas.
+
+### Ajouté
+- **`/appli/<code>`** (public, sans base) : iPhone / iPad → App Store, Android → Google Play, ordinateur ou code inconnu → `/decouvrir#applications`. `storeForUserAgent` et `storeUrlFor` dans `src/lib/site/stores.ts`. Ajouté à la surface publique relue (`tests/unit/surface-publique.test.ts`).
+- Tests : `tests/unit/site-stores.test.ts`. Pas de migration.
+
+## [0.634.8] — 19/12/2026 — Réponses aux avis : tout corriger en un appui, menu Marketing gardé
+
+### Corrigé (demandes de Jonas du 19/12)
+- **Tout corriger en un appui** : « Tout corriger sur Google » met en file **toutes** les réponses publiées avec « @[Prénom] » (la lecture était limitée à 2 000, les suivantes apparaissaient petit à petit). Envoi en arrière-plan, 40 par minute, seulement de 8 h à 22 h (la suite reprend le lendemain à 8 h), à la suite des corrections déjà en file (`correctPublishedReplies`, `inPublishWindow`).
+- **Avancement visible** : à envoyer, en cours d'envoi (avec l'heure de fin prévue), à réécrire sur Google ; la carte disparaît quand tout est corrigé (`correctionProgress`).
+- **Menu Marketing gardé** : la page « Réponses aux avis » est de nouveau sous Marketing › Google (`/reputation/reponses`) ; l'ancienne adresse de Réglages y renvoie, le lien de Réglages › Modules aussi.
+- Test : `tests/integration/google-reviews-anciens.test.ts` (45 réponses : 40 à 21 h 59, 5 le lendemain à 8 h). Pas de migration. K-670.
+
+## [0.634.6] — 19/12/2026 — Réglages Achats séparés par établissement
+
+### Corrigé (demande de Jonas du 19/12 : « Chaque établissement est séparé, seul le gérant du groupe a accès à ça »)
+- **Achats › Réglages** montre seulement l'établissement choisi (bouton « Restaurant » ou `?e=`). Le bloc « Organisation » devient « Tous les établissements » et n'apparaît qu'au gérant du groupe : accès à tous les établissements, au moins deux établissements, vue « tous » choisie. Un compte avec un seul restaurant ne le voit plus.
+- Origine affichée « tous les établissements » au lieu de « organisation » (Réglages, Prix, Hausses).
+- Côté serveur, inchangé : le niveau « tous les établissements » reste refusé à un compte limité à certains établissements (`savePurchaseControl`). Pas de migration.
+
+## [0.634.2] — 19/12/2026 — Connexions : tous les comptes au même endroit
+
+### Changé (demande de Jonas du 19/12 : « c'est vraiment sur cette page qu'on lie tout », au plus simple et propre)
+- **Réglages › Connexions** : une liste, une ligne par compte (icône, nom, usage en une ligne, état « Connecté », « À relier », « 1 sur 2 », « En erreur »). Google, Facebook et Instagram, Club des groupes s'ouvrent sur place (`<details>`) ; boîte Gmail d'envoi et Pennylane mènent à leur page de réglage. Textes de la partie Google raccourcis ; Facebook et Instagram : choix de l'établissement seul, sans période.
+- **Compte du Club des groupes** relié dans Connexions, établissement par établissement (`src/components/groups/club-connection-view.tsx`, mêmes actions et mêmes droits). La page **Groupes** n'a plus le formulaire : elle dit seulement si le compte est relié, avec un lien vers Connexions.
+- Aucune connexion existante touchée, pas de migration.
+
+## [0.634.0] — 19/12/2026 — Marketing : l'appli devient le poste de pilotage (audit Marketing, lot 1)
+
+### Ajouté (audit Marketing du 19/12, MKX-07 et MKX-17)
+- **Marketing › Aujourd'hui** (`/marketing-aujourdhui`, `src/lib/services/marketing/today.ts`) : page d'accueil de l'application MARKETING et du module. Alertes (fiche Google non reliée, réponses publiées avec « @[Prénom] », Instagram / Facebook non reliés ou en erreur), trois gros boutons (Publier une photo, Avis, Ma fiche Google), avis à relire (réponses retenues et avis 1-2 ★ du mois sans réponse), note Google (toutes et 90 jours), avis de la semaine, vues de la fiche sur 28 jours (« Donnée manquante » sans relevé Google), prochaines publications et publications à valider. Chaque partie suit son droit (Avis, Marketing).
+- **Application MARKETING** : s'ouvre sur Aujourd'hui (au lieu de Mes fichiers), barre du bas Aujourd'hui · Avis · Instagram · Fichiers ; Réglages › Connexions et Réponses aux avis s'ouvrent maintenant dans l'application (avant : « Cette page appartient à un autre module »). Aucune nouvelle version des stores nécessaire (page de départ lue par le serveur).
+
+### Changé
+- Cibles tactiles d'au moins 44 px au téléphone (Apple, 44 pt) : filtres en pastilles, boutons Copier, pagination des avis et du référencement, choix du nombre d'avis par page, lignes d'avis du panneau. Mesure locale (390 px, écran tactile) : Avis 0 cible trop petite sur 32 (31 sur 43 avant), Référencement 14 sur 297, toutes des liens dans le texte (112 sur 142 avant), Connexions, Mes fichiers et Aujourd'hui 0.
+- Accès salarié « Marketing » et compte Marketing seul : arrivée sur Aujourd'hui.
+- Aucune migration. Tests : `tests/integration/marketing-aujourdhui.test.ts`, `tests/unit/access-parts.test.ts`, `tests/unit/redirect.test.ts`.
+
+## [0.633.3] — 19/12/2026 — Groupes du Club : motif d'une fiche absente
+
+### Ajouté (retour de Jonas le 19/12 : fiches lues sur FCSOLEIL, pas sur un autre établissement)
+- **Page d'un groupe sans fiche PDF** : elle donne le motif de la dernière lecture du compte du Club de cet établissement : fiche pas encore déposée par le Club (la ligne du Club porte `pdf: false` ; son site affiche alors « Document PDF absent »), fiche refusée (code), fiche illisible ; plus l'heure de la dernière lecture, l'erreur éventuelle, ou le fait que la lecture automatique est arrêtée. Motifs gardés dans la configuration publique de la connexion (`pdfMissing`, remplacés à chaque lecture), jamais l'identifiant.
+- Aucune migration. Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
+
+## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
+
+### Ajouté (demande de Jonas du 19/12 : « la possibilité aussi de dévalider le shift »)
+- **Bouton « Dévalider »** dans la petite fenêtre d'un shift validé (`quickUnvalidateShift`, grille du planning) : heures réelles effacées, le planning montre de nouveau les heures pointées ; repas prévus du shift gardés. Sans motif, comme la modification directe d'un shift validé (choix du 06/12) ; journal `shift.unvalidate` (`{ quick: true }`, avant complet).
+- Mois clôturé (Finance) ou verrouillé (RH › Fin de mois) : refusé (`loadShift` → `openPeriod`).
+- `unvalidateShift(ctx, id, null)` = annulation sans motif ; avec un texte, l'annulation motivée de « Plus d'options » et de l'émargement ne change pas.
+- Test : `tests/integration/real-hours.test.ts` (sans motif, repas gardés, journal, refus salarié, refus mois verrouillé). Aucune migration.
+
+## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
+
+### Ajouté (demande de Jonas du 19/12 : « changer tout ce qu'il y a sur une fiche Google depuis ALTAIR »)
+- **Référencement › Fiche publique** (fiche Google reliée) : nom, statut et date d'ouverture, adresse, catégories (principale + secondaires choisies dans la liste officielle de Google par recherche), description, téléphones (principal + 2 autres), site, horaires, **horaires exceptionnels**, **attributs** (Wi-Fi, terrasse, paiements, liens… liste proposée par Google pour la catégorie de la fiche) et libellés internes. Chaque partie garde son propre bouton ; seule cette partie part chez Google (`updateMask` ou `attributeMask` limité, rien si inchangé).
+- Nom, adresse, catégories et statut : avertissement « peut déclencher une nouvelle vérification de votre fiche par Google » et case « J'ai compris » obligatoire (vérifiée aussi par le serveur).
+- « Google contrôle encore une modification » affiché quand la fiche a des modifications en attente (`metadata.hasPendingEdits`).
+
+### Changé
+- Téléphones envoyés ensemble (`phoneNumbers`, principal + autres) comme l'exige Google, au lieu de `phoneNumbers.primaryPhone`.
+- Tests : `tests/integration/fiche-google-parties.test.ts` (faux Google : chaque partie seule, refus sans « J'ai compris », recherche de catégories, attributs modifiés seuls) et `tests/unit/fiche-google-tout.test.ts`. Pas de migration. Documentation Google vérifiée le 19/12/2026. Rien essayé sur une vraie fiche (K-669).
+
+## [0.633.0] — 19/12/2026 — RH lot 4 : trouver un remplaçant pour un shift
+
+### Ajouté (audit RH approfondi du 19/12, lot 4 choisi par Jonas)
+- **« Trouver un remplaçant »** dans la fenêtre d'un shift du planning (shift pas encore validé) : collègues sous contrat ce jour, de l'établissement et des autres restaurants de la même société (prêt), essayés « comme si » le shift leur était donné. Pour chacun : les alertes que ce shift ajouterait (48 h, 11 h de repos, 6 jours, chevauchement, temps partiel, titre de travail, mineur, disponibilités), en vert / orange / rouge, et ses heures de la semaine. Ordre : sans alerte, même équipe, pas de prêt, moins d'heures. Absent toute la journée ou autre société : écarté. « Lui donner » déplace le shift avec les contrôles habituels. Proposition seulement, rien n'est bloqué.
+- `src/lib/team/replacement.ts` (`rankReplacements`), `suggestReplacements` (`src/lib/services/team/planning.ts`, droit `team.manage`, lecture seule), action `replacementsDnd`.
+- Pas compté dans l'essai : la moyenne de 44 h sur 12 semaines (l'alerte reste sur la grille après le choix).
+- Aucune migration. Test : `tests/integration/rh-lot4-remplacant.test.ts`.
+
+## [0.632.0] — 19/12/2026 — RH lot 3 : applis salarié (agenda du téléphone, salarié prêté)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 3 choisi par Jonas)
+- **Mon planning dans l'agenda du téléphone** : lien « Ajouter mes shifts à l'agenda du téléphone » sous la semaine (Mon espace et appli PLANNING). Fichier `.ics` (`/mon-planning/agenda`, `src/lib/team/my-calendar.ts`) : semaine en cours et 4 suivantes, semaines publiées seulement, un événement par shift en UTC (changement d'heure compris, `shiftInstants`), UID = shift (réimporter met à jour au lieu de doubler), rappel 1 h avant, lieu = restaurant. Rien sur les collègues, ni taux, ni note de la direction. Dans les applis des stores, ouvert dans le navigateur du téléphone par lien signé (`APP_FILE_ROUTES`).
+- **Salarié prêté** (suite du lot 2) : ses shifts dans l'autre restaurant de la même société apparaissent dans Mon planning (« En prêt : Resto ») dès que ce restaurant publie la semaine, et comptent dans le total. La borne de ce restaurant le propose le jour de son shift et accepte son pointage (`kioskBoard`, `punch` : shift du jour ou de la veille dans cet établissement) ; sans shift, refusé comme avant.
+- **Stores** : `mobile/store/confidentialite.md`, données à déclarer (position au pointage, photo, jeton de notification) pour App Store Connect et Google Play.
+- **Notifications des applis** : le code d'envoi (Firebase pour Android, Apple pour iPhone) et le déploiement des clés sont en place depuis v0.414 ; il manque seulement les clés de Jonas (secrets GitHub `ALTAIR_FCM_SERVICE_ACCOUNT`, `ALTAIR_APNS_KEY_P8`, `ALTAIR_APNS_KEY_ID`, `APPLE_TEAM_ID` ; `ANDROID_GOOGLE_SERVICES_JSON` pour les applis Android).
+- Pas fait : pointage par téléphone d'un salarié prêté dans la zone de l'autre restaurant (K-668).
+- Aucune migration. Tests : `tests/unit/my-calendar.test.ts`, `tests/integration/rh-lot3-pret-agenda.test.ts`.
+
+## [0.631.0] — 19/12/2026 — RH lot 2 : conformité, prêt entre restaurants, vitesse (audit RH approfondi)
+
+### Ajouté et corrigé (audit RH approfondi du 19/12, lot 2 choisi par Jonas)
+- **Temps partiel** (`checkEmployeeWeek`, `src/lib/team/planning.ts`) : heures complémentaires au-delà du dixième du contrat (orange, possible avec accord), au-delà du tiers (rouge), et rouge dès 35 h (L3123-9, L3123-20, L3123-28). Avant : 35 h planifiées pour un contrat de 24 h sans alerte.
+- **Titre de travail** : alerte rouge si un shift tombe après la fin de validité du titre en cours, ou si le titre est attendu mais pas reçu (L8251-1). Le message ne montre pas la date (donnée réservée, ADR-095).
+- **Amplitude** au-delà de 13 h dans la journée (orange), **demi-journée d'absence + shift** le même jour (orange), **réception 12 h** par jour (HCR).
+- **Prêt entre restaurants de la même société** (`loadEmployeeIn`, `getWeek().loanable`) : un salarié se planifie dans un autre établissement de la même société ; il apparaît « (prêt · restaurant) » en fin de liste. Entre deux sociétés : refusé (prêt de main-d'œuvre, convention écrite, L8241-2). La paie répartissait déjà ces heures (RH-13).
+- **Registre unique du personnel** (`personnelRegister`) : une ligne par embauche ET par établissement ; mutation dans le même compte relue au journal (`employee.transfer`) : sortie la veille dans l'ancien établissement (« (mutation) »), entrée à la date dans le nouveau. CSV, dossier de contrôle et PDF utilisent la date d'entrée dans l'établissement.
+- **Fin de mois** : contrôles « Extras : 60 jours par trimestre » (orange dès 50 j, rouge au-delà de 60, HCR avenant n° 2 art. 14) et « Contingent d'heures supplémentaires » (heures au-delà de 35 h depuis le 1er janvier, orange dès 300 h, rouge au-delà de 360 h, HCR art. 5.3 ; estimation à confirmer par la comptable).
+- **Vitesse** : `parisOffsetMin` créait un `Intl.DateTimeFormat` à chaque appel (20 s sur 23) : règle européenne de l'heure d'été depuis 1996 (vérifiée à la minute contre Intl sur 1996-2040), formateur en cache avant. `detectPayrollOverlap` recopiait la liste des jours à chaque journée (22 s) : ensemble par établissement. Contrats indexés par salarié dans `payrollCostInputs`. Mesures locales (données fictives) : masse salariale 1 mois × 3 000 salariés 22,9 s → 1,9 s ; 12 mois × 300 salariés 55,3 s → 1,4 s ; semaine de planning 300 salariés 270 → 150 ms.
+- **Appli salarié** (Mon espace, applis PLANNING) : libellés de la barre du bas sur une ligne (« AbsencesDocuments » se touchaient sur iPhone 13) ; onglet « Pointer » caché quand ni le téléphone ni le QR code de la borne ne servent à pointer.
+- Pas fait dans ce lot : valeur du repas HCR proposée par défaut, report de 15 mois des congés acquis pendant la maladie (K-667).
+- Aucune migration. Tests : `tests/unit/planning-audit-rh-lot2.test.ts`, `tests/integration/planning-pret-salarie.test.ts`.
+
+## [0.630.0] — 19/12/2026 — RH : verrou du mois sans le pack Finance (audit RH lot 1)
+
+### Corrigé (audit RH approfondi du 19/12, RHA-P0-2, lot 1 choisi par Jonas : « Les 4 lots, un par un »)
+- **Mois RH verrouillable sans Finance** : `src/lib/services/team/rh-lock.ts` (`lockRhMonth`, `unlockRhMonth`, `rhMonthLock`) écrit la même clôture que Finance › Clôtures (`period_closes`, instantané `{ source: "rh" }`). Tous les gardes existants (shifts, pointages, absences, contrats, transferts, planning automatique) refusent alors une écriture datée dans ce mois. Droits : `clock.manage` + `team.sensitive` (direction, RH). Mois terminé seulement ; déverrouiller exige un motif (5 caractères), journal `period.reopen`. Un mois clôturé dans Finance ne se déverrouille pas depuis RH sans `budget.manage`.
+- **RH › Fin de mois** : bandeau « 🔒 verrouillé le … par … » ou « ouvert », bouton « Verrouiller le mois » (confirmation) et « Déverrouiller » avec motif.
+- **Paramètres de paie** : la garde des mois clôturés (ARC-32, v0.620) s'applique aussi aux mois verrouillés depuis RH (même table `period_closes`).
+- **Suppression d'une fiche** : bloquée dès qu'un shift validé existe (heures faites = donnée de paie) ; avant, les shifts validés partaient avec la fiche.
+- Finance › Clôtures : un verrou posé depuis RH n'affiche pas d'écart (pas d'instantané Finance).
+- Message des mois clos : « déverrouillez le mois (RH › Fin de mois ou Finance › Clôtures, avec un motif) ».
+- Non fait, volontairement : motif obligatoire à chaque modification d'un shift validé (choix de Jonas du 06/12 : modification directe ; le verrou protège les mois envoyés).
+- Aucune migration. Test : `tests/integration/rh-verrou-mois.test.ts` (exemple de l'audit : janvier à 18 €/h ne passe plus à 25 €/h une fois verrouillé).
+## [0.629.3] — 19/12/2026 — Groupes du Club : fiche PDF reçue
+
+### Corrigé (signalé par Jonas le 19/12 sur un compte client : menu, infos, TVA et fiche PDF absents)
+- **Fiche PDF du Club jamais téléchargée** : ALTAIR la demandait avec l'en-tête « Accept: application/json » seul, alors que le site du Club la demande comme un fichier (en-tête d'axios « application/json, text/plain, */* », relu dans son code public le 19/12). La fiche est maintenant demandée comme un PDF ; le menu, la nationalité, les infos, le tarif par personne, la TVA 10/20 %, les divers, le mode de facturation et le lien « Voir la fiche PDF du Club » se remplissent à la lecture suivante (toutes les 15 minutes) pour les groupes déjà reçus.
+- Une fiche refusée ou illisible n'est plus ignorée en silence : son motif s'ajoute aux lignes écartées de la lecture. Une ligne où le Club indique « pas de PDF » n'est plus demandée. Fiche acceptée aussi si le Club l'envoie en base64.
+- La première fiche reçue pour un groupe déjà connu complète le groupe sans être notée « Modifié par le Club » dans l'historique.
+- Page du groupe : tant que la fiche n'est pas reçue, la page le dit (au lieu d'un simple « Donnée manquante »).
+- Aucune migration. Chaque établissement garde son propre compte du Club (rappel de Jonas). Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`.
+
+## [0.629.2] — 19/12/2026 — Architecture : suppressions validées (ARC-15, ARC-28)
+
+### Retiré (accord de Jonas du 19/12, carte « Oui, supprimer »)
+- Migration 0271 : `supplier_order_reminders` supprimée seulement si vide (sinon conservée, message au journal) ; plus lue depuis v0.588.
+- 5 index en double : `companies_org_idx`, `purchase_items_org_idx`, `recipes_org_idx`, `suppliers_org_idx` (retirés seulement si l'index unique `*_org_id_uq` de 0270 existe) et `purchase_order_lines_order_idx` (couvert par `purchase_order_lines_item_uq`).
+- `schema.ts`, `docs/regles/REGLES_DONNEES.md` et `docs/donnees/` à jour. Sauvegarde avant mise en ligne = copie.
+
+## [0.629.1] — 19/12/2026 — Ma fiche Google : une partie à la fois
+
+### Corrigé (demande de Jonas du 19/12)
+- **Ma fiche Google partie par partie** (`/referencement`) : description, téléphone, site web et horaires ont chacun leur formulaire et leur bouton « Enregistrer … sur Google ». Seule la partie enregistrée part chez Google (masque de mise à jour limité à ce champ, `saveGoogleSectionAction`) ; une partie inchangée n'envoie rien. Avant, un seul bouton renvoyait description, téléphone, site et horaires ensemble.
+- Le formulaire ALTAIR (mots-clés, quartier, liens…) n'envoie plus rien à Google et ne réécrit plus description, téléphone ni site quand une fiche Google est reliée (`saveSeoProfile` avec champs gardés, `saveSeoProfileField`).
+- Test `tests/integration/fiche-google-parties.test.ts` (Google simulé : description seule, horaires puis téléphone séparés, formulaire ALTAIR sans envoi, lecteur refusé). Pas de migration. Non essayé sur la vraie fiche.
+
+## [0.629.0] — 19/12/2026 — Audit UX, lot 5 « Briefing du jour »
+
+### Ajouté (audit UX et design du 19/12, lot 5 choisi par Jonas)
+- **Briefing du service (F1)** : en tête de l'accueil « À faire », un encadré « Aujourd'hui » dit en deux lignes l'équipe prévue (shifts du midi, du soir, à pourvoir) et les livraisons attendues (fournisseurs du jour, commandes en retard depuis 14 jours au plus). Chaque ligne mène au planning ou aux réceptions. Une lecture impossible affiche « Donnée manquante », jamais 0 ; une ligne n'apparaît qu'avec le droit et le module ouvert. Lecture seule. `serviceBriefing` (`src/lib/services/steering/service-briefing.ts`), `splitServices` (`src/lib/home/briefing.ts`). Les tâches HACCP du jour restent dans « À faire » (fil HACCP).
+
+### Non fait, et pourquoi
+- **F2 Assistant sans clé** : la page Intelligence fait partie du côté Pilotage, masqué par Jonas ; à reprendre quand il le réactive.
+- **F3 Lecture d'étiquettes** et **G1 natif (vibrations, widgets, raccourcis)** : demandent de nouveaux modules dans les applications des stores, donc une nouvelle version et un nouvel examen Apple et Google. Le bouton retour d'Android est déjà géré par Capacitor (retour dans l'historique, sinon fermeture).
+- **F4** : les quantités proposées existent déjà dans Commander (stock et habitude, v0.551) ; le classement multi-sites dépend de la page Groupe, masquée avec le Pilotage.
+- Aucune migration. Test : `tests/unit/audit-ux-lot5.test.ts`.
+
+## [0.628.0] — 19/12/2026 — Audit UX, lot 4 « Moins de texte »
+
+### Changé (audit UX et design du 19/12, lot 4 choisi par Jonas)
+- **Site public (D3)** : plus aucun texte sous 12 px (« Bientôt », appareils des boutiques, barre d'adresse des captures) ; « Bientôt » n'est plus répété sur chaque module à venir, une seule pastille à côté de « Et ce n'est que le début ».
+- **Moins de texte au téléphone (D2)** : la phrase d'en-tête des pages tient en deux lignes au plus sous 640 px (HACCP garde son réglage : aucune phrase au téléphone).
+
+### Déjà en place (constats de l'audit trop larges, vérifiés dans le code)
+- **E1 Saisir une fois** : l'établissement choisi est déjà mémorisé d'un module à l'autre (cookie, `scope-data.ts`) ; la réception HACCP propose déjà les commandes attendues (v0.262) ; le remplaçant proposé est fait au lot 2.
+- **E2 Bien démarrer** : la liste « Bien démarrer » de l'accueil coche déjà seule ses étapes d'après les données saisies (`getting-started.ts`).
+- **D1 Design system** : la règle de lint refuse déjà couleurs, tailles et rayons hors jetons (v0.518). La réduction des 48 nuances d'état à 12 et le passage des 639 boutons bruts au composant restent à faire en dehors des heures de travail des autres fils (beaucoup de fichiers communs) : K-643.
+- Aucune migration.
+
+## [0.627.0] — 19/12/2026 — Audit UX, lot 3 « Un geste »
+
+### Ajouté (audit UX et design du 19/12, lot 3 choisi par Jonas)
+- **Bouton « + » au téléphone (C2)** : au centre de la barre du bas, il ouvre les gestes de terrain permis au compte : relevé de température, réception de livraison, panne avec photo, absence d'un salarié, commande. Chaque raccourci exige le droit de sa page (test) et disparaît si son module est fermé. `src/lib/shell/quick-actions.ts`. Avec ce bouton, la barre montre deux modules (celui de la page toujours présent). « Rupture de produit » n'a pas de page aujourd'hui : pas de raccourci.
+- **Notifications à deux niveaux (C3)** : hygiène (températures, sondes), sécurité du compte et pannes partent en priorité haute, avec son, « urgentes » (time-sensitive) sur iPhone ; résumés, rapports, avis, idées et messages d'ALTAIR partent sans son ni écran allumé (priorité normale Android, « passive » sur iPhone), rangés dans le centre de notifications. Le reste ne change pas. `pushLevel` (`src/lib/notify/native-push.ts`). Le droit iOS « Time Sensitive » n'est pas demandé (il faudrait l'activer chez Apple) : sans lui l'iPhone traite l'alerte comme une notification normale avec son.
+
+### Non fait, et pourquoi
+- **C1 (centre « Aujourd'hui » avec tâches cochées « Fait »)** : l'accueil « À faire » rassemble déjà les sources et filtre par rôle de module (v0.448), et le fil HACCP rend l'accueil cohérent avec le HACCP du jour (son lot 4). Une case « Fait » contredirait la règle de Jonas du 14/12 (« les tâches disparaissent seules quand c'est réglé, pas de case à cocher »).
+- Aucune migration. Tests : `tests/unit/audit-ux-lot3.test.ts`.
+
+## [0.626.0] — 19/12/2026 — Audit UX, lot 2 « Un seul téléphone »
+
+### Changé (audit UX et design du 19/12, lot 2 choisi par Jonas)
+- **Une seule barre en bas au téléphone et à la tablette (B1)** : dans l'application web, un compte qui a un accueil voit partout la même barre, Accueil puis ses modules (trois au plus ; celui de la page en cours est toujours présent) puis « Plus ». Avant, la barre changeait à chaque module (HACCP, RH, Achats, Finance, Marketing, Réglages : 7 barres différentes). Les pages d'un module se choisissent en haut (« Page ▾ »). Les applications des stores, les tablettes liées et les comptes de terrain (cuisine, salarié) gardent leur barre. `moduleBar` / `UnifiedTabBar` (`src/components/shell/tab-bar.tsx`).
+- **Planning du jour au téléphone : remplaçants proposés (B2)** : sous une absence et sous un shift « À pourvoir », « Libres : » propose jusqu'à trois salariés de la même équipe, sans shift ni absence ce jour-là, le moins chargé de la semaine d'abord ; un geste ouvre l'ajout de son shift. Rien n'est affecté sans le responsable. `replacementCandidates` (`src/lib/team/planning.ts`). La vue Jour par défaut au téléphone existait déjà (RH-005).
+- **Au doigt (B3)** : cloche des notifications et lignes des menus « ⋯ » à 44 px. La mesure de l'audit (31 % de cibles sous 44 px dans les applis Pointeuse et Planning) avait été faite avec un navigateur à souris : au doigt, les règles existantes (UX-12/13) agrandissent déjà champs, boutons et cases ; il restait ces deux cas.
+- **Tablette en pleine largeur (B4)** : relevés de température (deux colonnes d'équipements à partir de 768 px), plan de nettoyage, contrôle à réception et listes de contrôle n'utilisent plus une colonne de téléphone sur iPad.
+- Aucune migration. Tests : `tests/unit/audit-ux-lot2.test.ts`, parcours e2e 05 mis à jour (barre unique).
+
+## [0.625.0] — 19/12/2026 — Audit UX, lot 1 « Plus d'impasse »
+
+### Corrigé (audit UX et design du 19/12, lot 1 choisi par Jonas)
+- **Rôle « RH et planning » bloqué (A1, P0)** : sans tableau de bord, ce rôle arrivait sur « Mon espace » (« Votre compte n'est relié à aucune fiche salarié ») et « Mes autres outils » renvoyait vers son propre espace ; Équipe et Planning n'étaient joignables qu'en tapant l'adresse. `landingFor` (`src/lib/shell/navigation.ts`) n'envoie plus vers `/moi` un compte qui a `team.view` : il arrive sur Équipe. `otherToolsHref` (`src/lib/team/my-space.ts`) renvoie vers `/equipe`. Test dans `tests/unit/navigation.test.ts`.
+- **Liens vers « Accès refusé » (A2)** : « Accès contrôleur » n'est plus proposé dans Tout le HACCP aux comptes qui ne gèrent pas le HACCP (tablette cuisine) ; « Envoyer à la comptable (Fin de mois) » n'apparaît plus dans le menu du planning pour qui ne lit pas la paie (chef).
+- **Applis iPhone et iPad en français (A5)** : la fiche App Store indiquait « Langue : anglais » (modèle Capacitor). `mobile/scripts/build-app.mjs` déclare le français (`CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `developmentRegion` du projet). Pris en compte à la prochaine publication des applis. Le nom du vendeur, le site et l'adresse d'assistance des fiches se changent dans App Store Connect et la Play Console (Jonas).
+- A3 (accueil et HACCP d'accord) et A4 (signe « − » du congélateur) sont confiés au fil HACCP, qui corrige ces écrans.
+- Aucune migration.
+
+## [0.624.0] — 19/12/2026 — Architecture, lot 4 : données
+
+### Corrigé (audit d'architecture du 19/12, lot 4, migration 0270)
+- **Clés « même restaurant » (ARC-02)** : 96 clés composées `(organization_id, colonne) → parent(organization_id, id)` vers salariés, fournisseurs, produits, fiches techniques, équipements, bons de commande, factures d'achat et sociétés (`src/lib/db/org-keys.ts`). La base refuse une ligne qui cite la fiche d'une autre organisation. Migration auto-adaptative : posée `NOT VALID` puis validée, jamais posée si une ligne existante mélange deux organisations (rien modifié ni supprimé). Les clés simples restent. Test `tests/integration/cles-meme-restaurant.test.ts`. L'explorateur de base de l'administration ne les affiche pas en double, et la règle « chaque clé étrangère a son index » compte l'index de la colonne (sans organization_id) pour elles.
+- **Supprimer un salarié (ARC-18)** : refusé aussi s'il a un shift dans une semaine publiée, une prime ou retenue de paie, un ajustement de compteur (congés, heures) ou une signature de planning. Une fiche créée par erreur (brouillon seulement) reste supprimable. Test `tests/integration/suppression-salarie-arc18.test.ts`.
+- **Clôtures de serveur (ARC-17)** : `waiter_closings` (groupe, cb, espèces, autre) passe de `numeric(12,2)` à `numeric(19,2)`, même échelle, sans réécriture.
+- **États contrôlés (ARC-16)** : CHECK sur `pennylane_records.payment_status` et `feedback_comments.from_status / to_status`, posés seulement si toutes les lignes existantes les respectent.
+
+### Ajouté
+- **Stockage des fichiers hors de la base (ARC-01), prêt mais éteint** : `src/lib/storage/file-store.ts` (mode `base` par défaut ; `s3` seulement avec `ALTAIR_FILE_STORAGE=s3` et ses réglages). Utilisé par aucun écran, aucune donnée déplacée. Signature AWS v4 sans dépendance, testée sur le vecteur officiel (`tests/unit/file-store.test.ts`).
+- **Règles de données** : `docs/regles/REGLES_DONNEES.md` (précision des montants, clés même restaurant, conventions de colonnes, JSON, historique des migrations).
+
+### Laissé en place (suppression seulement après accord de Jonas)
+- 5 index redondants (ARC-28) et la table `supplier_order_reminders` (ARC-15) : liste et SQL dans `docs/regles/REGLES_DONNEES.md`, non appliqués. Lignes en JSON (ARC-19) et instantanés `drizzle/meta` (ARC-20) : documentés, rien retiré.
+
+## [0.623.2] — 19/12/2026 — RH : dirigeant non salarié, pays proposés pendant la frappe
+
+### Ajouté (demandes de Jonas du 19/12)
+- **Dirigeant non salarié dans « Nouveau salarié »** : le type de contrat existait (pas de DPAE, de congés ni de contrôle du minimum) mais l'embauche rapide le cachait. Il y est proposé ; le poste devient un mandat (`DIRIGEANT_ROLES` : Gérant, Co-gérant, Président, Directeur général), heures et taux ne sont plus demandés, l'équipe est « Direction » (présent au planning). Même liste de mandats dans la fiche complète et les avenants (`PositionSelect`).
+- **Pays de naissance et nationalité** : champ avec propositions pendant la frappe (`src/components/ui/country-field.tsx`, `countrySuggestions`) : « ban » → Bangladesh, sans accents ni majuscules, France et Espagne en tête. La nationalité reste enregistrée au féminin (« bangladaise »). La commune de naissance remplit toujours « France ».
+- **Mon espace › compléter sa fiche** : commune de naissance et adresse proposées pendant la frappe (même source IGN/BAN, action `lookupMyAddressAction`, droit `self.view`), nationalité avec propositions.
+- Aucune migration. Tests : `tests/unit/country-suggestions.test.ts`, `tests/integration/dirigeant-non-salarie.test.ts`.
+## [0.623.1] — 19/12/2026 — Photos des produits dans Commander sur téléphone
+
+### Corrigé (bug de Jonas du 19/12, capture iPhone de l'application COMMANDE)
+- **Photothèque ALTAIR refusée dans l'application et sur l'appareil appairé** : `/produits/phototheque/<id>` manquait aux pages communes des applications des stores (`src/lib/pwa/store-apps.json`, le proxy renvoyait l'image vers `/hors-application`) et aux pages de l'appareil Achats appairé (`TABLET_PATHS.achats`, réponse 401). `ProductThumb` passait alors à l'illustration de secours : Coca, coupes, couverts… s'affichaient en dessin. Tests : `store-apps`, `tablets`.
+- **Illustration de secours des couverts** : « Cuillère à café » tombait sur le mot « café » (tasse) ; cuillère, fourchette, couteau et couvert ont maintenant l'illustration couverts. Test : `product-images`.
+- Aucune migration.
+
+## [0.623.0] — 19/12/2026 — Architecture, lot 6 : tâches planifiées dans un conteneur à part
+
+### Ajouté (audit d'architecture du 19/12, lot 6, ARC-25)
+- **Conteneur `worker` facultatif** (`deploy/docker-compose.prod.yml`, profil `worker`) : même image et mêmes variables que l'application (ancre YAML), une seule copie du serveur, aucun port publié, 768 Mo et 0,5 vCPU par défaut. Il fait tourner le planificateur pendant que l'application ne sert que les pages : une tâche lourde de la nuit ne ralentit plus les clics, et plusieurs serveurs web ne multiplient plus les tentatives.
+- **Interrupteur réversible** `deploy/worker.sh on|off` (sans argument : applique `ALTAIR_WORKER` de `.env`). Sans `ALTAIR_WORKER=on`, rien ne change. `deploy.sh` démarre l'application avec le bon réglage et relance le worker sur la nouvelle image après le contrôle de santé ; si le worker ne démarre pas, le planificateur est remis dans l'application. Copie et droits d'exécution ajoutés au déploiement (`ci.yml`).
+- `src/lib/scheduler-placement.ts` décide où tourne le planificateur (ici, worker, coupé), utilisé par `src/instrumentation.ts` et la console de supervision (qui dit « dans le conteneur worker » au lieu d'une fausse panne).
+- Tests : `tests/unit/worker-taches.test.ts` (interrupteur, service compose sans port, `worker.sh` avec docker simulé, mode partagé), cas ajouté à `tests/integration/supervision.test.ts`.
+- Rien n'est activé en production par cette version. Aucune migration.
+
+## [0.622.0] — 19/12/2026 — Architecture, lot 5 : tests et documentation
+
+### Ajouté (audit d'architecture du 19/12, lot 5, choix de Jonas « Les 6 lots, un par un »)
+- **Dictionnaire des données généré (ARC-05)** : `pnpm db:dictionnaire` (`scripts/dictionnaire-donnees.ts`) lit une base migrée et écrit `docs/donnees/DICTIONNAIRE.md` (296 tables en 8 domaines, ceux d'Admin ALTAIR › Base de données : rôle tiré du commentaire de `schema.ts`, colonnes, type, vide permis, défaut, classe personnelle ou secrète, clés étrangères avec la règle de suppression, index, contrôles, déclencheurs, isolation) et un schéma des relations Mermaid par domaine dans `docs/donnees/erd/`. Le test `tests/integration/dictionnaire-donnees.test.ts` régénère sur la base de test et échoue si le dépôt n'est plus à jour. DATABASE_SCHEMA.md et DATA_DICTIONARY.md (v0.1) renvoient vers lui.
+- **Une fiche par module (ARC-05)** : 16 fiches dans `docs/modules/` (périmètre, écrans, services, tables écrites et lues, règles, tests), relevées dans le code.
+- **Tests des cas limites (ARC-24)** : documents RH (`tests/unit/documents-rh-cas.test.ts` : chaque nature de contrat, genre non renseigné, mentions absentes, avenants, attestation, certificat, rédaction conforme ; branches de `src/lib/team/documents.ts` 62,6 % → 93,4 % par les tests unitaires), suivi RH (`tests/integration/rh-overview-cas.test.ts` : établissement vide, entrées et sorties du mois, embauche à venir sans DPAE, absentéisme, données sensibles selon le rôle), minimum de commande et heure limite des Achats (`tests/unit/order-progress-cas.test.ts`).
+
+### Non fait
+- **Couverture des parcours e2e (ARC-33)** : essayée (cartes de source serveur + `NODE_V8_COVERAGE` + c8) : avec la construction Turbopack, les fichiers sources ne gardent pas leurs fonctions après conversion (pages jamais ouvertes comptées à 100 %) ; mesure non fiable, donc non branchée. Voir K-639.
+- Aucune migration.
+
+## [0.621.0] — 19/12/2026 — Architecture, lot 3 : découpage
+
+### Changé (refactoring pur : aucun changement de comportement ni de rendu, aucune migration)
+- **Gros écrans découpés (ARC-03)** : `planning/page.tsx` (1 799 lignes) passe à 86 lignes ; les données sont lues par `loadPlanningView` (`planning/view-data.tsx`) et l'affichage est réparti en 15 fichiers voisins (barre d'outils, vue semaine, jour, heures, panneau, cartes de shift…). Même découpage pour la fiche salarié `equipe/[id]/page.tsx` (808 → 179 lignes, `loadEmployeeView` + en-tête, messages, onglets Informations et Accès) et le bon de commande `achats/commandes/[id]/page.tsx` (737 → 110 lignes, `loadOrderView` + messages, actions du brouillon, détail). Code déplacé tel quel ; HTML des écrans comparé avant/après.
+- **Centre d'alertes (ARC-03)** : `listAlerts` (`core/alerts.ts`, fonction de 600 lignes) appelle une fonction par famille d'alertes (`core/alerts-operations.ts` : HACCP, tâches, registres, documents, avis ; `core/alerts-supply.ts` : prix, stock, péremption, surstock, commandes, marges). Mêmes droits, même ordre des alertes. Types et petits formats dans `core/alerts-common.ts`.
+- **Fiches techniques sorties de stock.ts (ARC-23)** : les fiches techniques, le coût matière, les versions et le plan de production passent dans `purchasing/recipes.ts` (stock.ts : inventaires et consommation, 1 646 → 747 lignes). Les imports sont réécrits ; aucune fonction modifiée.
+- **Carte des modules (ARC-23)** : tableau « Module ↔ dossiers » dans `ARCHITECTURE.md` (écrans, services, règles pures par module).
+
+### Non fait dans ce lot (voir K-640)
+- Découpage de `src/lib/db/schema.ts` (ARC-06) et de `src/lib/releases.ts` (ARC-31), dédoublonnage HACCP labo/nuisibles et réservations de groupe (ARC-27), composants d'interface partagés (ARC-13).
+
+## [0.620.0] — 19/12/2026 — Architecture, lot 2 : règles et couplage
+
+### Corrigé (audit d'architecture du 19/12, lot 2)
+- **Paramètres de paie et mois clôturés (ARC-32)** : enregistrer ou supprimer une version des paramètres de paie est refusé si la période où elle s'applique (de sa date d'effet jusqu'à la version suivante) touche un mois clôturé dans Finance › Clôtures. Le message propose une date d'effet après le mois clôturé. Test `tests/integration/parametres-paie-mois-clos.test.ts`.
+
+### Changé (sans changement de règle métier, aucune migration)
+- **Type de la base (ARC-12)** : `DB` accepte une transaction ; les 79 conversions forcées `tx as unknown as DB` sont retirées.
+- **Couplage entre modules (ARC-09)** : outils partagés sortis des écrans d'un module (`src/lib/format/date-heure.ts`, `src/lib/quotes/affichage.ts`, `EstablishmentSelect`, `EstablishmentPicker`, `BigLink`, `Stars` dans `src/components/ui`). Test : un module n'importe plus l'écran « ui » d'un autre.
+- **Cycles d'imports (ARC-08)** : 0 cycle. Envoi des e-mails de la plateforme dans `core/mail.ts`, place libérée sur liste d'attente dans `reservations/waitlist-offer.ts`, résumé HACCP de période dans `haccp/haccp-period-summary.ts`, `core/scope.ts` ne dépend plus de `account/structure`. Test d'architecture sans cycle.
+- **Création de compte (ARC-26)** : un seul endroit insère un utilisateur (`insertUser`, `core/auth.ts`), utilisé par l'inscription, l'espace salarié, l'accès HACCP, la configuration, les groupes, les tablettes et les membres. Test d'architecture.
+- **Échecs avalés (ARC-11)** : 62 `.catch(() => valeur)` des services et écrans remplacés par `logged("scope", valeur)` (`src/lib/fallback.ts`) : même valeur de repli, l'échec est écrit au journal. Restent silencieux, volontairement, les nettoyages (fermeture de flux, fichiers temporaires, plein écran, son). Test d'architecture.
+- **Erreurs métier (ARC-10)** : base `DomainError` (`src/lib/errors.ts`, code `refus`, `introuvable` ou `mois_clos`) dont héritent toutes les erreurs des services, `PermissionDeniedError` et `PennylaneError` ; `NotFoundError` pour une ressource absente. `quietAction` reconnaît une ressource introuvable par son code, plus par le texte `/introuvable/` ; helper `refusalState` vers le retour de formulaire (devis). Tests `tests/unit/quiet-action.test.ts` et d'architecture.
+
+## [0.619.0] — 19/12/2026 — Architecture, lot 1 : garde-fous
+
+### Corrigé (trouvé par la nouvelle sonde)
+- **Routes sans cloisonnement de base** : les routes `route.ts` connectées (téléchargements, exports, PDF, fichiers) tournaient avec le rôle applicatif au lieu de `altair_tenant`. Next.js compile pages et routes dans des paquets séparés, chacun avec sa copie de `src/lib/db/tenant.ts`, alors que le pool est unique : la route liait l'organisation dans sa copie, le pool lisait l'autre. L'état de l'isolation est maintenant partagé par toutes les copies (`Symbol.for("altair.tenant.state")` sur globalThis). Le filtrage `organization_id` des services restait en place : aucune fuite constatée, mais la seconde barrière manquait. Vérifié sur l'application construite (sonde : rôle et organisation sur une route et sur une page) ; parcours e2e 99/99.
+
+### Ajouté (audit d'architecture du 19/12, lot 1, choix de Jonas « Les 6 lots, un par un »)
+- **Étiquette de version (ARC-04)** : chaque mise en ligne réussie pose l'étiquette `vX.Y.Z` sur son commit (job `etiquette` de `ci.yml`, seul job autorisé à écrire dans le dépôt). La protection de la branche main est faite par le lot 1 de l'audit de cybersécurité (v0.616).
+- **Isolation par restaurant vérifiée sur le serveur construit (ARC-07)** : `tenant.ts` lit un module interne de Next.js ; le parcours e2e « Droits » appelle la sonde `/api/diag/isolation` après connexion et exige le rôle `altair_tenant` et l'organisation de la session sur deux connexions en parallèle. Sonde introuvable (404) hors de la CI (`ALTAIR_ENV=test` et `ALTAIR_E2E_DIAG=1`), refusée sans session. `src/lib/db/isolation-check.ts`, tests `tests/unit/isolation-probe.test.ts`.
+- **Migrations en deux temps (ARC-21)** : règle écrite (CONTRIBUTING, `docs/exploitation/DEPLOYMENT.md`) et test `tests/unit/migrations-deux-temps.test.ts` : après la migration 0264, un DROP TABLE, DROP COLUMN, RENAME ou changement de type doit porter `-- deux-temps: <raison>`, parce que l'ancienne image reste en ligne sur le schéma migré si la nouvelle échoue.
+- **Applications des stores reproductibles (ARC-22)** : versions dans `mobile/dependances.json`, arbre complet verrouillé dans `mobile/lock/` (avec et sans notifications), `build-app.mjs` installe par `npm ci` au lieu de `npm install`. Régénération : `node mobile/scripts/verrouiller.mjs`.
+
+### Changé
+- **Mises à jour mineures (ARC-29)** : nodemailer 10.6.8, lucide-react 1.94.0, @anthropic-ai/sdk 1.23.0, papaparse 5.7.2, vitest et couverture 5.1.2, knip 6.56.2, tsx 4.23.16, types papaparse et react. Next.js 16.5.3 venu de main. Laissés pour plus tard : onnxruntime-node 1.31 (moteur natif du détourage), axe-core 4.14 (nouvelles règles d'accessibilité), playwright (lié au navigateur installé), eslint 10 et @types/node 26 (majeures).
 ## [0.618.2] — 19/12/2026 — Tablette HACCP : prénom obligatoire (audit HACCP, HX-10)
 
 ### Modifié (audit HACCP du 19/12, HX-10, choix de Jonas par carte le 19/12)
@@ -98,6 +478,7 @@ Mesuré en local sur une base synthétique de 3 ans (20 restaurants, 400 salari�
 - **Dossier de contrôle URSSAF** (`rhInspectionDossier`) : contrats, DPAE et pièces d'identité seulement si l'auteur a `team.sensitive`.
 - Montants des contrats : traités par la v0.610.1 (audit cyber CY-02), pas de doublon ici.
 - Aucune migration. Test : `tests/integration/rh-documents-roles.test.ts`.
+
 ## [0.611.4] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
 
 ### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)

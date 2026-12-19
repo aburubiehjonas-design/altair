@@ -1,0 +1,173 @@
+/**
+ * Publicité en lecture (v0.639, audit Marketing lot 6) : connexion Meta « ads_read » seule et distincte de la connexion des
+ * pages, choix du compte, lecture jour par jour (GET seulement, jamais d'écriture chez Meta), budget prévu et alertes 80/100 %,
+ * Google Ads affiché « non relié », droits et isolation. Faux Meta injecté : aucune requête réseau.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import type { MetaFetcher } from "@/lib/social/meta";
+import { finishMetaConnect } from "@/lib/services/marketing/social";
+import {
+  adsOverview,
+  adsReadRange,
+  beginMetaAdsConnect,
+  chooseMetaAdAccount,
+  disconnectMetaAds,
+  finishMetaAdsConnect,
+  isAdsFlow,
+  setAdBudget,
+  syncAdSpend,
+} from "@/lib/services/marketing/ads";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const NOW = new Date("2026-12-19T09:00:00Z");
+const TODAY = "2026-12-19";
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+const calls: { method: string; path: string; params: URLSearchParams }[] = [];
+const accounts = [
+  { id: "act_111111", name: "Bistrot pub", currency: "EUR", account_status: 1 },
+  { id: "act_222222", name: "Autre compte", currency: "EUR", account_status: 1 },
+];
+const daySpend = "40.00";
+const fake: MetaFetcher = async (url, init) => {
+  const u = new URL(url);
+  const path = u.pathname.replace(/^\/v[\d.]+/, "");
+  calls.push({ method: init.method, path, params: u.searchParams });
+  const ok = (body: unknown) => ({ status: 200, text: async () => JSON.stringify(body) });
+  if (path === "/oauth/access_token") return ok({ access_token: "EAAads" + "z".repeat(40), expires_in: 5_184_000 });
+  if (path === "/me/adaccounts") return ok({ data: accounts });
+  if (/^\/act_\d+\/insights$/.test(path)) {
+    const r = JSON.parse(u.searchParams.get("time_range")!) as { since: string; until: string };
+    const out = [];
+    for (
+      let d = new Date(`${r.since}T12:00:00Z`);
+      d <= new Date(`${r.until}T12:00:00Z`);
+      d = new Date(d.getTime() + 86_400_000)
+    ) {
+      const day = d.toISOString().slice(0, 10);
+      out.push({
+        date_start: day,
+        spend: day.startsWith("2026-12") ? daySpend : "1.00",
+        impressions: "100",
+        clicks: "3",
+        reach: "90",
+      });
+    }
+    return ok({ data: out });
+  }
+  return { status: 404, text: async () => "{}" };
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  Object.assign(process.env, {
+    META_APP_ID: "1234567890",
+    META_APP_SECRET: "a".repeat(32),
+    APP_URL: "https://altair.test",
+  });
+  A = await makeTenant("Pub");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Pub SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot", city: "Lyon" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("publicité en lecture", () => {
+  it("relit le mois précédent (corrections de Meta) jusqu'à aujourd'hui", () => {
+    expect(adsReadRange("2026-12-19")).toEqual({ since: "2026-11-01", until: "2026-12-19" });
+    expect(adsReadRange("2027-01-03")).toEqual({ since: "2026-12-01", until: "2027-01-03" });
+  });
+
+  it("connexion à part, autorisation ads_read seule ; la connexion des pages refuse ce retour", async () => {
+    await expect(beginMetaAdsConnect(as("manager"), est)).rejects.toThrow(PermissionDeniedError);
+    const { url, cookie } = await beginMetaAdsConnect(A.ctx, est, undefined, NOW);
+    const u = new URL(url);
+    expect(u.searchParams.get("scope")).toBe("ads_read");
+    expect(u.searchParams.get("redirect_uri")).toBe("https://altair.test/connect/oauth/meta/retour");
+    expect(isAdsFlow(cookie)).toBe(true);
+    const state = u.searchParams.get("state")!;
+    await expect(finishMetaConnect(A.ctx, { code: "c", state }, cookie, undefined, NOW, fake)).rejects.toThrow(
+      /expirée ou invalide/,
+    );
+    await expect(finishMetaAdsConnect(B.ctx, { code: "c", state }, cookie, undefined, NOW, fake)).rejects.toThrow();
+    const r = await finishMetaAdsConnect(A.ctx, { code: "c", state }, cookie, undefined, NOW, fake);
+    expect(r).toEqual({ back: `/marketing-aujourdhui/publicite?e=${est}`, linked: null });
+    const o = await adsOverview(A.ctx, est, TODAY, undefined, NOW);
+    expect(o.meta.state).toBe("choisir");
+    expect(o.meta.accounts.map((a) => a.id)).toEqual(["act_111111", "act_222222"]);
+    expect(JSON.stringify(o)).not.toContain("EAAads");
+    const [row] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.provider, "meta_ads"));
+    expect(row!.secretEnc).not.toContain("EAAads");
+    await expect(chooseMetaAdAccount(A.ctx, est, "act_999")).rejects.toThrow(/introuvable/);
+    await chooseMetaAdAccount(A.ctx, est, "act_111111");
+  });
+
+  it("lit les dépenses jour par jour, uniquement en GET, au plus toutes les 6 h", async () => {
+    calls.length = 0;
+    expect(await syncAdSpend(TODAY, NOW, undefined, fake)).toEqual({ read: 1, failed: 0 });
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(calls[0]!.path).toBe("/act_111111/insights");
+    expect(calls[0]!.params.get("fields")).toBe("spend,impressions,clicks,reach");
+    const days = await db.select().from(schema.adSpendDays).where(eq(schema.adSpendDays.establishmentId, est));
+    expect(days).toHaveLength(30 + 19);
+    expect(await syncAdSpend(TODAY, new Date(NOW.getTime() + 3_600_000), undefined, fake)).toEqual({
+      read: 0,
+      failed: 0,
+    });
+    const o = await adsOverview(A.ctx, est, TODAY, undefined, NOW);
+    expect(o.meta.state).toBe("relie");
+    expect(o.meta.spend?.toFixed()).toBe("760.00"); // 19 jours × 40,00 €
+    expect(o.meta.impressions).toBe(1900);
+    expect(o.meta.level).toBeNull(); // pas de budget prévu
+    expect(o.google.state).toBe("non_relie");
+  });
+
+  it("budget prévu : alerte à 80 % puis dépassement, sur Aujourd'hui aussi", async () => {
+    await expect(setAdBudget(as("viewer"), est, "meta", "900")).rejects.toThrow(PermissionDeniedError);
+    await expect(setAdBudget(A.ctx, est, "meta", "beaucoup")).rejects.toThrow(/montant invalide/);
+    await setAdBudget(A.ctx, est, "meta", "900,00");
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.level).toBe("attention"); // 760 / 900 = 84 %
+    await setAdBudget(A.ctx, est, "meta", "2000");
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.level).toBe("ok");
+    await setAdBudget(A.ctx, est, "meta", "700");
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.level).toBe("depasse");
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.alerts.map((a) => a.text)).toContain("Publicité Meta : budget du mois dépassé.");
+    await setAdBudget(A.ctx, est, "meta", "");
+    expect(await db.select().from(schema.adBudgets)).toHaveLength(0);
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "ads.budget")));
+    expect(audit.length).toBe(4);
+  });
+
+  it("accès refusé par Meta : arrêt et message ; isolation ; retrait de l'accès", async () => {
+    const denied: MetaFetcher = async () => ({
+      status: 403,
+      text: async () => JSON.stringify({ error: { code: 200, message: "Requires ads_read permission" } }),
+    });
+    expect(await syncAdSpend(TODAY, new Date(NOW.getTime() + 7 * 3_600_000), undefined, denied)).toEqual({
+      read: 0,
+      failed: 1,
+    });
+    const o = await adsOverview(A.ctx, est, TODAY, undefined, NOW);
+    expect(o.meta.state).toBe("erreur");
+    expect(o.meta.lastError).toMatch(/Permission Meta manquante/);
+    await expect(adsOverview(B.ctx, est, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await disconnectMetaAds(A.ctx, est);
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.state).toBe("absent");
+  });
+});

@@ -76,6 +76,12 @@ describe("supervision", () => {
     expect(ok.find((x) => x.code === "exterieur")!.status).toBe("ok");
   });
 
+  it("planificateur dans le conteneur worker (ARC-25) : dit où il tourne, sans fausse panne", async () => {
+    const c = await systemChecks(A.userId, new Date(), { ...PROD, ALTAIR_SCHEDULER: "off", ALTAIR_WORKER: "on" });
+    expect(c.find((x) => x.code === "planificateur")).toMatchObject({ status: "inconnu" });
+    expect(c.find((x) => x.code === "planificateur")!.detail).toContain("worker");
+  });
+
   it("taille de la base : lue en base, alerte au-delà du seuil de sortie des fichiers (TECH-004)", async () => {
     const real = await dbSizeCheck();
     expect(real).toMatchObject({ code: "taille_base", status: "ok" });

@@ -18,7 +18,8 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } fro
 import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
-import { EstablishmentPicker, fmtDateTime, fmtTime } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
 import { CoolingChart } from "./cooling-chart";
 import { MeasureForm, StartCoolingForm, type MethodChoice } from "./cooling-forms";
 import { cancelCoolingPointAction } from "./actions";

@@ -102,6 +102,28 @@ describe("compte du Club", () => {
     expect(s).toMatchObject({ created: 0, updated: 0, cancelled: 0, unchanged: 2 });
   });
 
+  it("un groupe sans fiche dit pourquoi : motif de la dernière lecture, heure de lecture", async () => {
+    const { CLUB_PDF_ABSENT } = await import("@/lib/integrations/club-groupes");
+    const absent: ClubReader = {
+      read: async () => ({ ...structuredClone(page), pdfMissing: { "EX-2": CLUB_PDF_ABSENT } }),
+    };
+    await syncClub(A.ctx, est, new Date("2026-12-15T10:21:00Z"), db, absent);
+    const G = schema.groupBookings;
+    const [r2] = await db.select({ id: G.id }).from(G).where(eq(G.externalRef, "EX-2"));
+    const d = await getGroupBooking(A.ctx, r2!.id);
+    expect(d.hasPdf).toBe(false);
+    expect(d.clubRead).toMatchObject({ reading: true, pdfReason: CLUB_PDF_ABSENT, lastError: null });
+    expect(d.clubRead!.lastSyncAt).toEqual(new Date("2026-12-15T10:21:00Z"));
+    const [r1] = await db.select({ id: G.id }).from(G).where(eq(G.externalRef, "EX-1"));
+    expect((await getGroupBooking(A.ctx, r1!.id)).clubRead).toBeNull();
+    // L'identifiant de connexion reste dans la configuration publique, à côté des motifs.
+    const [c] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.provider, "club_groupes"));
+    expect((c!.publicConfig as { connectedBy?: string }).connectedBy).toBe(A.ctx.userId);
+  });
+
   it("une fiche validée sur le site du Club n'est plus comptée « à valider », sans historique", async () => {
     expect((await listGroupBookings(A.ctx, est, "2026-12-15")).stats.toValidate).toBe(1);
     page.groups[0] = { ...g1, toValidate: false };
@@ -289,6 +311,30 @@ describe("fiche PDF du groupe", () => {
       .select()
       .from(schema.groupBookingChanges)
       .where(eq(schema.groupBookingChanges.groupBookingId, (await row("PDF-2")).id));
+    expect(changes.map((c) => c.kind)).toEqual(["creation"]);
+  });
+
+  it("une fiche arrivée après le planning complète le groupe sans « modification » dans l'historique", async () => {
+    await applyClubGroups(A.ctx, est, { groups: [{ ...plain, externalRef: "PDF-3" }] }, "compte");
+    expect((await row("PDF-3")).menuTitle).toBeNull();
+    const s = await applyClubGroups(
+      A.ctx,
+      est,
+      {
+        groups: [{ ...plain, externalRef: "PDF-3" }],
+        pdfs: [{ externalRef: "PDF-3", name: "f.pdf", bytes: await fictionalSheetPdf() }],
+      },
+      "compte",
+    );
+    expect(s).toMatchObject({ unchanged: 1, updated: 0 });
+    const r = await row("PDF-3");
+    expect(r.menuTitle).toBe("MENU 2 + KIR + CAFE");
+    expect(Number(r.pricePerPax)).toBe(32);
+    expect(r.pdf).not.toBeNull();
+    const changes = await db
+      .select()
+      .from(schema.groupBookingChanges)
+      .where(eq(schema.groupBookingChanges.groupBookingId, r.id));
     expect(changes.map((c) => c.kind)).toEqual(["creation"]);
   });
 

@@ -65,7 +65,7 @@
 .st-browser { border-radius: 16px; background: #fff; border: 1px solid rgb(19 33 63 / 0.14); box-shadow: 0 2px 4px rgb(6 20 46 / 0.1), 0 50px 100px -40px rgb(6 20 46 / 0.65); overflow: hidden; }
 .st-browser-bar { display: flex; align-items: center; gap: 6px; height: 34px; padding-inline: 14px; background: #f2eee4; border-bottom: 1px solid #e5dfd0; }
 .st-browser-bar i { width: 9px; height: 9px; border-radius: 99px; background: #cdc5b2; }
-.st-browser-bar span { margin-inline: auto; font-size: 11px; color: #566079; background: #fff; border: 1px solid #e5dfd0; border-radius: 99px; padding: 2px 14px; }
+.st-browser-bar span { margin-inline: auto; font-size: 12px; color: #566079; background: #fff; border: 1px solid #e5dfd0; border-radius: 99px; padding: 2px 14px; }
 .st-browser img, .st-tablet img, .st-phone img { display: block; width: 100%; height: auto; }
 .st-tablet { border-radius: 22px; padding: 9px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 40px 80px -30px rgb(6 20 46 / 0.7); }
 .st-tablet > div { border-radius: 14px; overflow: hidden; }
@@ -83,7 +83,7 @@
 /* Pastilles de modules en orbite */
 .st-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #f8f5ec; white-space: nowrap; }
 .st-chip b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; background: var(--c, #fff); color: #fff; }
-.st-soon { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--surface-3); color: var(--text-muted); }
+.st-soon { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--surface-3); color: var(--text-muted); }
 
 /* Boutiques d'applications (src/components/site/stores.tsx) : sobre, jamais une copie des badges officiels. */
 .st-store { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px 8px 14px; border-radius: 14px; background: #0b2147; color: #fff; border: 1px solid rgb(11 33 71 / 0.9); }

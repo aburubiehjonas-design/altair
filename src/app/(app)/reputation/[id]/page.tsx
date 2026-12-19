@@ -20,7 +20,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
 import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from "../actions";
 import { ReplyBox } from "../reply-box";
-import { GoogleReplyBadge, Stars, frDay } from "../ui";
+import { GoogleReplyBadge, frDay } from "../ui";
+import { Stars } from "@/components/ui/stars";
 import { platformOf } from "@/lib/reputation/platforms";
 
 export const metadata: Metadata = { title: "Avis client" };
@@ -275,7 +276,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
                   {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
                   ALTAIR (elle annule une publication automatique prévue).{" "}
-                  <Link href="/administration/modules/reponses-avis" className="text-accent underline">
+                  <Link href="/reputation/reponses" className="text-accent underline">
                     Réponses aux avis
                   </Link>
                 </p>

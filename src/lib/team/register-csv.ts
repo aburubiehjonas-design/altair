@@ -21,7 +21,7 @@ export const isIntern = (r: Pick<RegisterRow, "c">) => r.c.kind === "stage";
 export function internRows(rows: readonly RegisterRow[]) {
   return rows.filter(isIntern).map((r) => ({
     name: `${r.e.lastName} ${r.e.firstName}`,
-    start: day(r.c.startDate),
+    start: day(r.entryDate),
     end: day(r.lastEndDate ?? r.c.endDate),
     tutor: r.c.internTutor || "À compléter",
     place: r.c.internPlace || r.establishmentName,
@@ -67,8 +67,8 @@ export function registerCsv(allRows: Awaited<ReturnType<typeof personnelRegister
           .join(" · "),
       ),
       cell(contractKindLabel(r.c.kind)),
-      day(r.c.startDate),
-      day(r.lastEndDate),
+      day(r.entryDate),
+      day(r.lastEndDate) + (r.transfer === "depart" ? " (mutation)" : ""),
       permitHidden
         ? "Non communiqué (droit restreint)"
         : cell([r.e.workPermitType, r.e.workPermitNumber].filter(Boolean).join(" ")),

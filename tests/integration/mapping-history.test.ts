@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { listItems, saveRecipe } from "@/lib/services/purchasing/stock";
+import { listItems } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   SalesRecipeError,
   computeTheoreticalUnchecked,

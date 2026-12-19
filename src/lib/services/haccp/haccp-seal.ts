@@ -10,7 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
-import { fmtDateTime } from "@/lib/haccp/format";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOSSIER_MAX_ROWS, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { haccpPmsPdf } from "@/lib/services/haccp/haccp-pms";

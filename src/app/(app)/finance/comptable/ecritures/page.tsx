@@ -6,6 +6,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ledgerEntryLines, listJournals, listLedgerEntries } from "@/lib/services/finance/accounting-ledger";
 import { loadScope } from "../../../scope-data";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Écritures" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -30,7 +31,7 @@ export default async function EntriesPage({
   const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
   const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
   const [journals, listed] = await Promise.all([
-    listJournals(s.ctx, est).catch(() => null),
+    listJournals(s.ctx, est).catch(logged("comptable/ecritures", null)),
     listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
       (value) => ({ value, error: false }),
       () => ({ value: null, error: true }),
@@ -38,7 +39,7 @@ export default async function EntriesPage({
   ]);
   const list = listed.value;
   const error = listed.error;
-  const lines = open ? await ledgerEntryLines(s.ctx, est, open).catch(() => null) : null;
+  const lines = open ? await ledgerEntryLines(s.ctx, est, open).catch(logged("comptable/ecritures", null)) : null;
   const jname = new Map((journals ?? []).map((j) => [j.id, j.code]));
   const href = (o: Record<string, string>) =>
     `/finance/comptable/ecritures?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, du: from, au: to, j: journal, ...o }).filter(([, v]) => v)))}`;

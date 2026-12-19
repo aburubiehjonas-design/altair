@@ -7,7 +7,7 @@ import { myServiceDay } from "@/lib/services/reservations/service-day";
 import { dutyLabel } from "@/lib/ops/service";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker } from "../haccp/ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { DoneButton } from "../taches/done-button";
 import { pluriel } from "@/lib/format/pluriel";
 

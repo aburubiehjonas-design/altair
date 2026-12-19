@@ -26,8 +26,9 @@ import {
   type ColumnClass,
   type DomainKey,
 } from "@/lib/platform/db-catalog";
+import { DomainError } from "@/lib/errors";
 
-export class DbExplorerError extends Error {}
+export class DbExplorerError extends DomainError {}
 
 /**
  * Auteur d'un événement, sans nom de personne (audit admin AA-06, v0.580) : le fondateur ne suit pas les équipes des
@@ -226,7 +227,8 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       SELECT a.attname AS col, cf.relname AS dst, k.confdeltype AS rule FROM pg_constraint k
       JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
       JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
-      WHERE k.contype = 'f' AND cl.relname = ${table} AND k.connamespace = 'public'::regnamespace ORDER BY a.attname`,
+      WHERE k.contype = 'f' AND cl.relname = ${table} AND k.connamespace = 'public'::regnamespace
+        AND k.conname NOT LIKE '%\\_org\\_fk' ORDER BY a.attname`,
     );
     const inLinks = await rows<{ src: string; col: string }>(
       tx,
@@ -234,7 +236,8 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       SELECT cl.relname AS src, a.attname AS col FROM pg_constraint k
       JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
       JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
-      WHERE k.contype = 'f' AND cf.relname = ${table} AND k.connamespace = 'public'::regnamespace ORDER BY cl.relname, a.attname`,
+      WHERE k.contype = 'f' AND cf.relname = ${table} AND k.connamespace = 'public'::regnamespace
+        AND k.conname NOT LIKE '%\\_org\\_fk' ORDER BY cl.relname, a.attname`,
     );
     const indexes = await rows<{ name: string; def: string }>(
       tx,
@@ -492,11 +495,15 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
     const list = async (q: SQL) => (await rows<{ x: string }>(tx, q)).map((r) => r.x);
+    // Clé « même restaurant » (organization_id, col), v0.622 : l'index de col suffit, organization_id est retiré de la comparaison.
     const fkNoIndex = await list(sql`
-      SELECT c.conrelid::regclass::text || '.' || c.conname AS x FROM pg_constraint c
-      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
-        AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid
-          AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] <@ c.conkey)`);
+      WITH k AS (
+        SELECT c.conrelid, c.conname, CASE WHEN c.conname LIKE '%\\_org\\_fk' THEN array_remove(c.conkey, (
+          SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'organization_id')) ELSE c.conkey END AS cols
+        FROM pg_constraint c WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace)
+      SELECT k.conrelid::regclass::text || '.' || k.conname AS x FROM k
+      WHERE NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid
+          AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] @> k.cols AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] <@ k.cols)`);
     const floats = await list(
       sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns WHERE table_schema = 'public' AND data_type IN ('real', 'double precision')`,
     );

@@ -1,0 +1,470 @@
+erDiagram
+  ai_actions {
+    uuid id PK
+    uuid organization_id FK
+    text kind
+    text source_key
+    text title
+    jsonb payload
+    text source_href
+    uuid created_by FK
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    text discard_reason
+    timestamptz created_at
+  }
+  ai_conversations {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text title
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  ai_messages {
+    uuid id PK
+    uuid organization_id FK
+    uuid conversation_id FK
+    text role
+    text content
+    jsonb tools
+    text model
+    integer input_tokens
+    integer output_tokens
+    numeric_12_6_ cost_usd
+    timestamptz created_at
+  }
+  ai_reco_dismissals {
+    uuid id PK
+    uuid organization_id FK
+    text reco_id
+    text title
+    text reason
+    date until
+    uuid dismissed_by FK
+    timestamptz created_at
+  }
+  automation_approvals {
+    uuid id PK
+    uuid organization_id FK
+    uuid rule_id FK
+    uuid approver_id FK
+    date day
+    text item_key
+    text title
+    text detail
+    text href
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    text reason
+    integer delivered
+    timestamptz created_at
+  }
+  automation_drafts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid rule_id FK
+    text rule_name
+    text kind
+    text title
+    text summary
+    jsonb payload
+    text source_href
+    uuid prepared_for FK
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    text discard_reason
+    text result_entity_type
+    uuid result_entity_id
+    timestamptz created_at
+  }
+  automation_occurrences {
+    uuid id PK
+    uuid organization_id FK
+    uuid rule_id FK
+    text occurrence_key
+    uuid draft_id FK
+    timestamptz created_at
+  }
+  automation_pending {
+    uuid organization_id FK
+    uuid rule_id FK
+    uuid user_id FK
+    text item_key
+    timestamptz first_seen_at
+    timestamptz last_seen_at
+  }
+  automation_rules {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text trigger
+    text min_severity
+    jsonb recipient_ids
+    boolean by_email
+    boolean enabled
+    timestamptz last_triggered_at
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    text action
+    jsonb params
+    jsonb conditions
+    integer delay_minutes
+    uuid approver_id FK
+  }
+  automation_runs {
+    uuid id PK
+    uuid organization_id FK
+    uuid rule_id FK
+    uuid user_id FK
+    date day
+    text item_key
+    text title
+    text href
+    boolean emailed
+    timestamptz created_at
+  }
+  automation_settings {
+    uuid organization_id PK
+    boolean paused
+    text paused_reason
+    uuid paused_by FK
+    timestamptz paused_at
+  }
+  business_document_versions {
+    uuid id PK
+    uuid organization_id FK
+    uuid document_id FK
+    integer version_no
+    text file_name
+    text mime
+    integer size
+    bytea data
+    text sha256
+    timestamptz uploaded_at
+    uuid replaced_by FK
+    timestamptz replaced_at
+  }
+  business_documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text category
+    text title
+    text party
+    text reference
+    date issued_on
+    date expires_on
+    integer reminder_days
+    numeric_19_4_ annual_cost
+    text notes
+    text file_name
+    text mime
+    integer size
+    bytea data
+    text sha256
+    uuid replaced_by_id FK
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz created_at
+    integer file_version
+    date notice_on
+    text sensitivity
+    uuid duplicate_of_id FK
+    text checklist_code
+  }
+  email_attachments {
+    uuid id PK
+    uuid organization_id FK
+    text file_name
+    text mime
+    bytea content
+    integer size
+    timestamptz created_at
+  }
+  email_outbox {
+    uuid id PK
+    uuid organization_id FK
+    text kind
+    text to_email
+    text subject
+    text text
+    uuid signature_request_id
+    text status
+    integer attempts
+    text last_error
+    timestamptz sent_at
+    timestamptz created_at
+    text list_unsubscribe
+    timestamptz next_attempt_at
+    uuid attachment_id FK
+    text via
+    text tracking_pixel
+  }
+  feedback_comments {
+    uuid id PK
+    uuid organization_id FK
+    uuid feedback_id FK
+    uuid user_id FK
+    text kind
+    text body
+    text from_status
+    text to_status
+    timestamptz created_at
+  }
+  feedback_items {
+    uuid id PK
+    uuid organization_id FK
+    integer number
+    text kind
+    text title
+    text body
+    text module
+    text page_path
+    text app_version
+    text author_role
+    text user_agent
+    bytea screenshot
+    text screenshot_mime
+    text status
+    text status_note
+    text release_version
+    uuid merged_into_id FK
+    uuid author_id FK
+    timestamptz first_response_at
+    timestamptz status_changed_at
+    timestamptz delivered_at
+    timestamptz created_at
+  }
+  feedback_pulses {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text module
+    text answer
+    text comment
+    text app_version
+    timestamptz created_at
+  }
+  feedback_testers {
+    uuid organization_id FK
+    uuid user_id FK
+    timestamptz created_at
+  }
+  feedback_votes {
+    uuid feedback_id FK
+    uuid user_id FK
+    timestamptz created_at
+  }
+  integration_connections {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text provider
+    connection_status status
+    timestamptz last_sync_at
+    text last_error
+    jsonb public_config
+    timestamptz created_at
+    text secret_enc
+    boolean auto_sync
+    integer sync_interval_hours
+    timestamptz next_sync_at
+    integer consecutive_failures
+  }
+  integration_sync_runs {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text provider
+    text trigger
+    text outcome
+    timestamptz started_at
+    timestamptz finished_at
+    jsonb counts
+    jsonb errors
+    uuid user_id FK
+  }
+  mail_accounts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text provider
+    text email
+    text status
+    text secret_enc
+    jsonb scopes
+    text cursor_ms
+    timestamptz last_sync_at
+    timestamptz next_sync_at
+    integer consecutive_failures
+    text last_error
+    uuid connected_by FK
+    timestamptz created_at
+  }
+  mail_documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid message_id FK
+    uuid establishment_id FK
+    text part_id
+    text file_name
+    text mime
+    integer size
+    bytea data
+    text sha256
+    text kind
+    jsonb extracted
+    text supplier_name
+    text siret
+    text invoice_number
+    date invoice_date
+    numeric_19_4_ amount_ht
+    numeric_19_4_ amount_ttc
+    text status
+    uuid supplier_id FK
+    uuid pennylane_record_id FK
+    uuid suggested_issue_id FK
+    text match_reason
+    uuid business_document_id FK
+    uuid maintenance_invoice_id FK
+    uuid decided_by FK
+    timestamptz decided_at
+    timestamptz created_at
+  }
+  mail_messages {
+    uuid id PK
+    uuid organization_id FK
+    uuid account_id FK
+    text external_id
+    text thread_id
+    text from_name
+    text from_email
+    text to_text
+    text subject
+    text snippet
+    text body_text
+    timestamptz received_at
+    text category
+    integer attachment_count
+    timestamptz read_at
+    timestamptz archived_at
+    timestamptz created_at
+  }
+  mail_reply_drafts {
+    uuid id PK
+    uuid organization_id FK
+    uuid account_id FK
+    uuid message_id FK
+    uuid template_id FK
+    text to_email
+    text subject
+    text body
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    uuid outbox_id
+    timestamptz created_at
+  }
+  mail_reply_templates {
+    uuid id PK
+    uuid organization_id FK
+    text name
+    text category
+    text keyword
+    text subject
+    text body
+    boolean active
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  ai_conversations ||--o{ ai_messages : "conversation_id"
+  automation_drafts ||--o{ automation_occurrences : "draft_id"
+  automation_rules ||--o{ automation_approvals : "rule_id"
+  automation_rules ||--o{ automation_drafts : "rule_id"
+  automation_rules ||--o{ automation_occurrences : "rule_id"
+  automation_rules ||--o{ automation_pending : "rule_id"
+  automation_rules ||--o{ automation_runs : "rule_id"
+  business_documents |o--o{ business_documents : "duplicate_of_id"
+  business_documents |o--o{ business_documents : "replaced_by_id"
+  business_documents ||--o{ business_document_versions : "document_id"
+  business_documents ||--o{ mail_documents : "business_document_id"
+  email_attachments ||--o{ email_outbox : "attachment_id"
+  establishments ||--o{ automation_drafts : "establishment_id"
+  establishments ||--o{ automation_rules : "establishment_id"
+  establishments ||--o{ business_documents : "establishment_id"
+  establishments ||--o{ integration_connections : "establishment_id"
+  establishments ||--o{ integration_sync_runs : "establishment_id"
+  establishments ||--o{ mail_accounts : "establishment_id"
+  establishments ||--o{ mail_documents : "establishment_id"
+  feedback_items |o--o{ feedback_items : "merged_into_id"
+  feedback_items ||--o{ feedback_comments : "feedback_id"
+  feedback_items ||--o{ feedback_votes : "feedback_id"
+  mail_accounts ||--o{ mail_messages : "account_id"
+  mail_accounts ||--o{ mail_reply_drafts : "account_id"
+  mail_messages ||--o{ mail_documents : "message_id"
+  mail_messages ||--o{ mail_reply_drafts : "message_id"
+  mail_reply_templates ||--o{ mail_reply_drafts : "template_id"
+  maintenance_invoices ||--o{ mail_documents : "maintenance_invoice_id"
+  maintenance_issues ||--o{ mail_documents : "suggested_issue_id"
+  organizations ||--o{ ai_actions : "organization_id"
+  organizations ||--o{ ai_conversations : "organization_id"
+  organizations ||--o{ ai_messages : "organization_id"
+  organizations ||--o{ ai_reco_dismissals : "organization_id"
+  organizations ||--o{ automation_approvals : "organization_id"
+  organizations ||--o{ automation_drafts : "organization_id"
+  organizations ||--o{ automation_occurrences : "organization_id"
+  organizations ||--o{ automation_pending : "organization_id"
+  organizations ||--o{ automation_rules : "organization_id"
+  organizations ||--o{ automation_runs : "organization_id"
+  organizations ||--o{ automation_settings : "organization_id"
+  organizations ||--o{ business_document_versions : "organization_id"
+  organizations ||--o{ business_documents : "organization_id"
+  organizations ||--o{ email_attachments : "organization_id"
+  organizations ||--o{ email_outbox : "organization_id"
+  organizations ||--o{ feedback_comments : "organization_id"
+  organizations ||--o{ feedback_items : "organization_id"
+  organizations ||--o{ feedback_pulses : "organization_id"
+  organizations ||--o{ feedback_testers : "organization_id"
+  organizations ||--o{ integration_connections : "organization_id"
+  organizations ||--o{ integration_sync_runs : "organization_id"
+  organizations ||--o{ mail_accounts : "organization_id"
+  organizations ||--o{ mail_documents : "organization_id"
+  organizations ||--o{ mail_messages : "organization_id"
+  organizations ||--o{ mail_reply_drafts : "organization_id"
+  organizations ||--o{ mail_reply_templates : "organization_id"
+  pennylane_records ||--o{ mail_documents : "pennylane_record_id"
+  suppliers ||--o{ mail_documents : "organization_id, supplier_id"
+  suppliers ||--o{ mail_documents : "supplier_id"
+  users ||--o{ ai_actions : "created_by"
+  users ||--o{ ai_actions : "decided_by"
+  users ||--o{ ai_conversations : "user_id"
+  users ||--o{ ai_reco_dismissals : "dismissed_by"
+  users ||--o{ automation_approvals : "approver_id"
+  users ||--o{ automation_approvals : "decided_by"
+  users ||--o{ automation_drafts : "decided_by"
+  users ||--o{ automation_drafts : "prepared_for"
+  users ||--o{ automation_pending : "user_id"
+  users ||--o{ automation_rules : "approver_id"
+  users ||--o{ automation_rules : "created_by"
+  users ||--o{ automation_runs : "user_id"
+  users ||--o{ automation_settings : "paused_by"
+  users ||--o{ business_document_versions : "replaced_by"
+  users ||--o{ business_documents : "created_by"
+  users ||--o{ feedback_comments : "user_id"
+  users ||--o{ feedback_items : "author_id"
+  users ||--o{ feedback_pulses : "user_id"
+  users ||--o{ feedback_testers : "user_id"
+  users ||--o{ feedback_votes : "user_id"
+  users ||--o{ integration_sync_runs : "user_id"
+  users ||--o{ mail_accounts : "connected_by"
+  users ||--o{ mail_documents : "decided_by"
+  users ||--o{ mail_reply_drafts : "decided_by"
+  users ||--o{ mail_reply_templates : "created_by"

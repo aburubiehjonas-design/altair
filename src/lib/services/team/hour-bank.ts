@@ -20,6 +20,7 @@ import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDa
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { DomainError } from "@/lib/errors";
 
 /** Valeur d'une journée pour convertir le compteur en jours (porteur, 2026-12-08) : 1 jour = 8 h. */
 export const HOUR_BANK_DAY_MINUTES = 480;
@@ -384,7 +385,7 @@ export const hourBankYearEndAlert = (asOf: string) => asOf.slice(5) >= "11-01";
 
 /* ── Corrections et reports (v0.295, sous-menu RH) ─────────────────────── */
 
-export class HourBankError extends Error {}
+export class HourBankError extends DomainError {}
 
 async function employeeIn(ctx: AccessContext, establishmentId: string, employeeId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -398,7 +399,7 @@ async function employeeIn(ctx: AccessContext, establishmentId: string, employeeI
         eq(schema.employees.establishmentId, establishmentId),
       ),
     );
-  if (!e) throw new HourBankError("Salarié introuvable dans cet établissement.");
+  if (!e) throw new HourBankError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
 }
 const cleanReason = (r: string) => {
   const v = r.trim();
@@ -506,12 +507,12 @@ export async function reportHourBank(
 export async function deleteHourBankAdjustment(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const H = schema.hourBankAdjustments;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HourBankError("Ligne introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HourBankError("Ligne introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(H)
     .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)));
-  if (!r) throw new HourBankError("Ligne introuvable.");
+  if (!r) throw new HourBankError("Ligne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(H).where(eq(H.id, id));

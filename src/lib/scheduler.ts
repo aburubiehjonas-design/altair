@@ -39,6 +39,9 @@ import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { syncAdSpend } from "@/lib/services/marketing/ads";
+import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
+import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
@@ -436,6 +439,24 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`);
       },
     },
+    // Rapport marketing du mois (v0.635, MKX-14) : le 1er à partir de 8 h, mois écoulé, seulement aux personnes qui l'ont demandé.
+    {
+      name: "rapport marketing du mois",
+      module: "marketing-aujourdhui",
+      run: async () => {
+        const r = await runMonthlyMarketingReports(todayParis(now), parisHHMM(now), publicAppUrl());
+        if (r.sent || r.skipped) info(`rapports marketing du mois : ${r.sent} envoyé(s), ${r.skipped} ignoré(s)`);
+      },
+    },
+    // Publicité en lecture (v0.639, audit Marketing lot 6) : dépenses Meta relues au plus toutes les 6 h ; aucune écriture chez Meta.
+    {
+      name: "publicité (lecture)",
+      module: "marketing-aujourdhui",
+      run: async () => {
+        const r = await syncAdSpend(todayParis(now), now);
+        if (r.read || r.failed) info(`publicité : ${r.read} compte(s) relu(s), ${r.failed} en erreur`);
+      },
+    },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
     {
       name: "réseaux sociaux",
@@ -446,6 +467,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
         const sp = await runSocialPublisher(now, publicAppUrl());
         const ss = await refreshSocialStats(now);
+        const sv = await purgeSocialVideos(now);
+        if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
         if (sg || sp.published || sp.failed || ss)
           info(
             `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
@@ -620,7 +643,8 @@ let googleRunning = false;
 /**
  * Avis Google (v0.132, toutes les minutes depuis la v0.303 : demande du porteur « répondre à la minute près ») : lecture des
  * nouveaux avis puis publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google. Une lecture par fiche et par
- * minute au plus (SYNC_INTERVAL_MS), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389).
+ * minute au plus (BASE_SYNC_INTERVAL_MS, sync-budget.ts), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389) ; depuis la
+ * v0.638 au plus 200 lectures par minute pour tout ALTAIR, fiches les moins récemment lues d'abord (sync-budget.ts).
  */
 export async function googleReviewsTick(now = new Date()) {
   if (googleRunning) return;

@@ -78,8 +78,10 @@ import {
   safeError,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
+import { logged } from "@/lib/fallback";
+import { DomainError } from "@/lib/errors";
 
-export class GooglePostError extends Error {}
+export class GooglePostError extends DomainError {}
 export { AUTOPUBLISH_CONFIRMATION };
 const S = schema.googlePostSettings,
   P = schema.googlePosts,
@@ -87,6 +89,7 @@ const S = schema.googlePostSettings,
   M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const newToken = () => randomBytes(24).toString("base64url");
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Message affiché tant que Google ne permet pas de publier (aucun essai consommé). */
 export const AWAITING_GOOGLE =
   "En attente d'accès Google : rien n'est publié tant que l'accès aux API Business Profile n'est pas accordé, le compte Google relié et la fiche choisie.";
@@ -190,7 +193,10 @@ const appUrlFromEnv = (env: NodeJS.ProcessEnv = process.env) =>
       ? `https://${env.ALTAIR_DOMAIN}`
       : null;
 
-/** Lien de réservation en ligne ALTAIR de l'établissement (bouton « Réserver » proposé par défaut), ou null. */
+/**
+ * Lien « Réserver » proposé par défaut aux actualités, ou null. Depuis v0.636 (audit Marketing lot 3) c'est le lien suivi
+ * « Actualités Google » : il mène au canal choisi pour la fiche Google (page ALTAIR, TheFork…) et ses clics sont comptés.
+ */
 async function bookingUrl(organizationId: string, establishmentId: string, dbx: DB) {
   const set = schema.reservationSettings;
   const [b] = await dbx
@@ -198,7 +204,7 @@ async function bookingUrl(organizationId: string, establishmentId: string, dbx: 
     .from(set)
     .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
   const origin = appUrlFromEnv();
-  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}` : null;
+  return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}/bouton/actualites` : null;
 }
 
 export interface GoogleAccessState {
@@ -466,7 +472,7 @@ export async function setGooglePostAutopublish(
         throw new GooglePostError(
           `Pour activer la publication automatique, tapez exactement « ${AUTOPUBLISH_CONFIRMATION} ».`,
         );
-      if (await orgIsDemo(ctx.organizationId, tx as unknown as DB))
+      if (await orgIsDemo(ctx.organizationId, tx))
         throw new GooglePostError("Organisation de démonstration : aucune publication sur Google.");
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).");
@@ -568,12 +574,12 @@ const postCols = {
 type PostRow = Awaited<ReturnType<typeof getPostRow>>;
 
 async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.");
+  if (!isUuid(id)) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select(postCols)
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
-  if (!r) throw new GooglePostError("Actualité introuvable.");
+  if (!r) throw new GooglePostError("Actualité introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
@@ -769,6 +775,49 @@ export async function createGooglePost(
     });
     return r!.id;
   });
+}
+
+/**
+ * Actualité d'une campagne de groupe (v0.638) : créée en brouillon, l'établissement la relit, l'adapte et la valide
+ * (ou la refuse) comme tout brouillon ; rien ne part sans cette validation.
+ */
+export async function draftCampaignGooglePost(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { summary: string; scheduledAt: Date; campaignId: string },
+  dbx: DB | Tx = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "reviews.manage");
+  const content = await checkContent(
+    ctx,
+    establishmentId,
+    { topicType: "STANDARD", summary: input.summary },
+    dbx as DB,
+  );
+  const [r] = await dbx
+    .insert(P)
+    .values({
+      organizationId: ctx.organizationId,
+      establishmentId,
+      source: "campagne",
+      sourceKey: input.campaignId,
+      generator: "humain",
+      ...content,
+      publicToken: newToken(),
+      scheduledFor: input.scheduledAt,
+      status: "brouillon",
+      createdBy: ctx.userId,
+    })
+    .returning({ id: P.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "google_post.campaign_draft",
+    entityType: "google_post",
+    entityId: r!.id,
+    after: { establishmentId, campaignId: input.campaignId, scheduledFor: input.scheduledAt.toISOString() },
+  });
+  return r!.id;
 }
 
 /** Modifier une actualité non publiée. Échec : repart planifiée (compteur remis à zéro) ; bloquée corrigée : brouillon, ou planifiée si déjà validée. */
@@ -1048,7 +1097,7 @@ export async function readGooglePostImage(ctx: AccessContext, id: string, dbx: D
     .select({ data: P.image, mime: P.imageMime })
     .from(P)
     .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.");
+  if (!p?.data || !p.mime) throw new GooglePostError("Image introuvable.", { code: "introuvable" });
   return { data: p.data, mime: p.mime };
 }
 
@@ -1078,7 +1127,7 @@ async function estInfo(
     .from(E)
     .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
   // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
-  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(() => null);
+  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
   const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
   const keywords = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
   return {

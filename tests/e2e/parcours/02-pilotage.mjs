@@ -99,12 +99,12 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByText("Détail par catégorie").waitFor();
     await shot(p, "05-resultat");
     await p.goto(BASE + "/connect");
-    await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
+    await p.locator('[data-connector="cashpad"]').getByText("Accès requis").first().waitFor();
     await shot(p, "06-connect");
     // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
     await p.locator('[data-connect-filter] [data-family="caisse"]').click();
     await p.waitForURL(BASE + "/connect?categorie=caisse");
-    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "access_required");
     assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
     await p.locator('[data-connect-filter] [data-family="banque"]').click();
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
@@ -287,17 +287,17 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const res = await p.goto(BASE + "/profil");
     assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
     // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
-    await p.getByText("Changer le mot de passe").first().waitFor();
+    // Mon compte en une colonne (v0.636.1, demande de Jonas du 19/12) : identité en tête, puis lignes qui s'ouvrent sur place.
+    await p.locator("[data-identity]").waitFor();
+    await p.locator("[data-password-card] summary").click();
+    await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
     assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
     assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
-    // Installation sur le téléphone : carte en tête de page, sans la liste d'étapes (05/12).
+    await p.locator("[data-install-card] summary").click();
     await p.locator("[data-install-card] [data-install]").waitFor();
+    const identityBox = await p.locator("[data-identity]").boundingBox();
     const installBox = await p.locator("[data-install-card]").boundingBox();
-    const identityBox = await p
-      .locator("section", { has: p.getByText("Identité", { exact: true }) })
-      .last()
-      .boundingBox();
-    assert.ok(installBox && identityBox && installBox.y < identityBox.y, "carte d'installation en haut du profil");
+    assert.ok(installBox && identityBox && identityBox.y < installBox.y, "identité en haut de Mon compte");
     assert.equal(
       await p.getByText("Double authentification", { exact: true }).count(),
       0,

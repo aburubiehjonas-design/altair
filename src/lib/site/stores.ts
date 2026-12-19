@@ -89,3 +89,23 @@ export function storesSentence(stores: readonly StoreListing[] = STORES): string
 function storeLabel(name: string): string {
   return name === "App Store" ? "l'App Store" : name;
 }
+
+/**
+ * Boutique du téléphone qui ouvre un lien, d'après son identité (user-agent) : iPhone / iPad → App Store,
+ * Android → Google Play, autre (ordinateur) → `null`. Sert au QR code « Scannez avec le téléphone » de
+ * Aide › Applications (`/appli/<code>`, v0.634.9) : un seul QR code par application, quel que soit le téléphone.
+ * Un iPad récent se présente comme un Mac : il reçoit alors la page des applications, avec les deux boutons.
+ */
+export function storeForUserAgent(ua: string | null | undefined): StoreId | null {
+  const s = ua ?? "";
+  if (/\bAndroid\b/i.test(s)) return "google-play";
+  if (/\b(iPhone|iPad|iPod)\b/.test(s)) return "app-store";
+  return null;
+}
+
+/** Adresse de la fiche d'une application sur la boutique du téléphone, ou `null` (ordinateur, boutique pas publiée). */
+export function storeUrlFor(bundleId: string, ua: string | null | undefined): string | null {
+  const id = storeForUserAgent(ua);
+  const store = id ? STORES.find((s) => s.id === id) : undefined;
+  return store?.appUrl ? store.appUrl(bundleId) : null;
+}

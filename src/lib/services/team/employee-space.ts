@@ -28,7 +28,7 @@ import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
+import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
 import { setAbsence } from "@/lib/services/team/planning";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -43,13 +43,14 @@ import {
   partsOfMembership,
   type AccessPart,
 } from "@/lib/team/access-parts";
+import { DomainError } from "@/lib/errors";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
 export const describeRequest = (r: { kind: string; startDate: string; endDate: string; part: string }) =>
   `${ABSENCE_KINDS.find((k) => k.code === r.kind)?.label ?? r.kind} ${r.startDate === r.endDate ? `le ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`}${r.part === "matin" ? " (matin)" : r.part === "apres_midi" ? " (après-midi)" : ""}`;
 
-export class SpaceError extends Error {}
+export class SpaceError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
@@ -213,6 +214,57 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
   return { ...base, people, unassigned };
 }
 
+/** Ses shifts de la semaine dans les autres établissements (prêt), seulement là où la semaine est publiée pour son équipe. */
+async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentId: string }, monday: string, dbx: DB) {
+  const rows = await dbx
+    .select({ s: schema.shifts, place: schema.establishments.name })
+    .from(schema.shifts)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.shifts.establishmentId))
+    .where(
+      and(
+        eq(schema.shifts.organizationId, ctx.organizationId),
+        eq(schema.shifts.employeeId, me.id),
+        sql`${schema.shifts.establishmentId} <> ${me.establishmentId}`,
+        gte(schema.shifts.date, monday),
+        lte(schema.shifts.date, addDays(monday, 6)),
+      ),
+    );
+  if (!rows.length) return [];
+  const weeks = await dbx
+    .select()
+    .from(schema.planningWeeks)
+    .where(
+      and(
+        eq(schema.planningWeeks.organizationId, ctx.organizationId),
+        inArray(schema.planningWeeks.establishmentId, [...new Set(rows.map((r) => r.s.establishmentId))]),
+        eq(schema.planningWeeks.weekStart, monday),
+      ),
+    );
+  const open = (estId: string, team: string) => {
+    const w = weeks.find((x) => x.establishmentId === estId);
+    return !!w?.publishedAt && (!w.publishedTeams || w.publishedTeams.includes(team));
+  };
+  return rows
+    .filter((r) => open(r.s.establishmentId, r.s.team))
+    .map(({ s, place }) => ({
+      id: s.id,
+      date: s.date,
+      startTime: s.startTime.slice(0, 5),
+      endTime: s.endTime.slice(0, 5),
+      breakMinutes: s.breakMinutes,
+      team: s.team,
+      tag: s.tag,
+      note: s.note,
+      minutes: workedMinutes(s),
+      validated: !!s.validatedAt,
+      noShow: s.noShow,
+      actualStart: s.actualStart?.slice(0, 5) ?? null,
+      actualEnd: s.actualEnd?.slice(0, 5) ?? null,
+      realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
+      place: place as string | null,
+    }));
+}
+
 /**
  * Application « Mon planning » (v0.235) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
@@ -220,7 +272,12 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
   const w = await publishedWeek(ctx, anyDate, dbx);
   const mine = w.people.find((p) => p.isMe);
-  const shifts = mine?.shifts ?? [],
+  // Audit RH v0.632 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
+  // publié la semaine (sans eux, le salarié prêté ne voyait pas où il travaillait).
+  const away = await myAwayShifts(ctx, w.me, w.monday, dbx);
+  const shifts = [...(mine?.shifts ?? []).map((s) => ({ ...s, place: null as string | null })), ...away].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+    ),
     absences = mine?.absences ?? [];
   // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
@@ -235,7 +292,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
           eq(schema.planningNotices.weekStart, w.monday),
         ),
       );
-    const live = n ? changedDays(n.lines, weekLines(w.monday, shifts, absences)) : [];
+    const live = n ? changedDays(n.lines, weekLines(w.monday, mine?.shifts ?? [], absences)) : [];
     const days = [...new Set([...(n?.changedDays ?? []), ...live])].sort();
     if (days.length) myChange = { at: live.length && w.changedAt ? w.changedAt : n!.notifiedAt, days };
   }
@@ -243,13 +300,13 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     firstName: w.me.firstName,
     monday: w.monday,
     days: w.days,
-    published: w.published,
+    published: w.published || away.length > 0,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
     shifts,
     absences,
-    minutes: mine?.minutes ?? 0,
+    minutes: shifts.reduce((n, s) => n + s.minutes, 0),
   };
 }
 
@@ -429,12 +486,12 @@ export function sniffMime(b: Uint8Array): string | null {
 }
 
 async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
-  if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.");
+  if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   const [e] = await dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new SpaceError("Salarié introuvable.");
+  if (!e) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -683,17 +740,17 @@ export async function readEmployeeFile(
   opts: { disposition?: "inline" | "attachment"; ip?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
-  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const [f] = await dbx
     .select({ f: schema.employeeFiles, est: schema.employees.establishmentId, userId: schema.employees.userId })
     .from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
-  if (!f) throw new SpaceError("Fichier introuvable.");
+  if (!f) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const manager =
     hasPermission(ctx, "team.view") && canAccessEstablishment(ctx, f.est) && managerCanReadFile(ctx, f.f.category);
   const self = f.userId === ctx.userId && f.f.visibleToEmployee;
-  if (!manager && !self) throw new SpaceError("Fichier introuvable.");
+  if (!manager && !self) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const sensitivity = fileSensitivity(f.f.category);
   if (sensitivity !== "normal") {
     await dbx.transaction(async (tx) => {
@@ -727,16 +784,16 @@ export async function readEmployeeFile(
 /** Suppression physique (garde-fous : team.manage, organisation, établissement, team.sensitive pour la santé, audit). Pas d'historique de versions (K-134). */
 export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const [f] = await dbx
     .select({ ...fileColumns, est: schema.employees.establishmentId })
     .from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
-  if (!f) throw new SpaceError("Fichier introuvable.");
+  if (!f) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, f.est, dbx);
   // Même règle que la lecture : un fichier de santé sans team.sensitive n'existe pas pour l'appelant.
-  if (!managerCanReadFile(ctx, f.category)) throw new SpaceError("Fichier introuvable.");
+  if (!managerCanReadFile(ctx, f.category)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
     await writeAudit(tx, {
@@ -921,7 +978,7 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   const me = await requireMe(ctx, dbx);
-  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const [r] = await tx
       .update(schema.absenceRequests)
@@ -1005,13 +1062,13 @@ export async function decideAbsenceRequest(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select({ r: schema.absenceRequests, est: schema.employees.establishmentId })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
     .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
-  if (!r) throw new SpaceError("Demande introuvable.");
+  if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
   if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;
@@ -1041,7 +1098,7 @@ export async function decideAbsenceRequest(
           part: r.r.part,
           note: r.r.comment,
         },
-        tx as unknown as DB,
+        tx,
       );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1268,15 +1325,11 @@ export async function grantEmployeeAccess(
     if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     const created = !u;
     if (!u) {
-      [u] = await tx
-        .insert(schema.users)
-        .values({
-          email,
-          displayName: `${e.firstName} ${e.lastName}`.trim(),
-          passwordHash: await hashPassword(randomBytes(32).toString("base64url")),
-          createdByOrganizationId: ctx.organizationId,
-        })
-        .returning();
+      u = await insertUser(tx, {
+        email,
+        displayName: `${e.firstName} ${e.lastName}`,
+        createdByOrganizationId: ctx.organizationId,
+      });
     }
     const user = u!;
     const [m] = await tx
@@ -1286,11 +1339,7 @@ export async function grantEmployeeAccess(
     // Accès ajoutés (un e-mail d'installation chacun, v0.256) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
     const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
-    if (
-      !m &&
-      !created &&
-      (await assertAttachable(tx as unknown as DB, user, ctx.organizationId, (msg) => new SpaceError(msg)))
-    ) {
+    if (!m && !created && (await assertAttachable(tx, user, ctx.organizationId, (msg) => new SpaceError(msg)))) {
       await tx
         .update(schema.users)
         .set({ createdByOrganizationId: ctx.organizationId })
@@ -1329,7 +1378,7 @@ export async function grantEmployeeAccess(
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.accountInvites)
       .where(eq(schema.accountInvites.userId, user.id));
-    const foreign = !created && (await hasMembershipOutside(tx as unknown as DB, user.id, ctx.organizationId));
+    const foreign = !created && (await hasMembershipOutside(tx, user.id, ctx.organizationId));
     const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0 && !foreign);
     let token: string | null = null,
       expiresAt: Date | null = null;
@@ -1356,13 +1405,7 @@ export async function grantEmployeeAccess(
         .update(schema.accountInvites)
         .set({ usedAt: new Date() })
         .where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
-      const appMails = await queueAppInstallMails(
-        tx as unknown as DB,
-        ctx,
-        { email, firstName: e.firstName },
-        newParts,
-        "fixed",
-      );
+      const appMails = await queueAppInstallMails(tx, ctx, { email, firstName: e.firstName }, newParts, "fixed");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -1422,7 +1465,7 @@ export async function grantEmployeeAccess(
     // Sans lien : compte existant (il garde son mot de passe) ou compte partagé jamais activé (« mot de passe oublié »).
     const reason = token ? null : !user.lastLoginAt && foreign ? ("shared_pending" as const) : ("existing" as const);
     const appMails = await queueAppInstallMails(
-      tx as unknown as DB,
+      tx,
       ctx,
       { email, firstName: e.firstName },
       newParts,
@@ -1478,7 +1521,7 @@ export async function setEmployeePassword(
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
     const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
-    const foreign = await hasMembershipOutside(tx as unknown as DB, e.userId!, ctx.organizationId);
+    const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
         "Ce compte a aussi un accès ailleurs : la personne change son mot de passe elle-même (« mot de passe oublié »).",
@@ -1544,7 +1587,7 @@ export async function setEmployeeAccessParts(
     const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
     const appMails = u
       ? await queueAppInstallMails(
-          tx as unknown as DB,
+          tx,
           ctx,
           { email: u.email, firstName: e.firstName },
           addedParts(before, parts),
@@ -1814,4 +1857,39 @@ export async function inviteLinkStatus(
     return { status: "active" };
   if (!(await inviteUsable(dbx, inv.inv))) return { status: "expired" };
   return { status: "ok", info: { name: inv.name, email: inv.email, organization: inv.org } };
+}
+
+/* ── Mon planning dans l'agenda du téléphone (v0.632) ─────────────────── */
+
+/** Semaines exportées : la semaine en cours et les 4 suivantes (seules les semaines publiées ont des shifts). */
+export const MY_CALENDAR_WEEKS = 5;
+
+/** Shifts publiés du salarié, de la semaine de `today` aux 4 suivantes, prêts pour le fichier .ics. */
+export async function myCalendarShifts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const me = await requireMe(ctx, dbx);
+  const [est] = await dbx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, me.establishmentId));
+  const monday = mondayOf(isoDate.parse(today));
+  const weeks = await Promise.all(
+    Array.from({ length: MY_CALENDAR_WEEKS }, (_, i) => myPlanningWeek(ctx, addDays(monday, 7 * i), dbx)),
+  );
+  return {
+    home: est?.name ?? "",
+    shifts: weeks.flatMap((w) =>
+      w.published
+        ? w.shifts.map((s) => ({
+            id: s.id,
+            date: s.date,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            team: s.team,
+            tag: s.tag,
+            place: s.place,
+          }))
+        : [],
+    ),
+  };
 }

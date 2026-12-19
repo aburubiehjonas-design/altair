@@ -2,7 +2,13 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-646). Lots 2 à 4 (v0.641 à 0.643) à suivre.
+- [x] Audit performance du 19/12, lot 1 (v0.640) : historique sans lenteur (PERF-01, 02, 03, 08, 09, 10, 18, 21 ; restes K-672). Lots 2 à 4 (v0.641 à 0.643) à suivre.
+- [x] Audit d'architecture du 19/12, lot 3 « découpage » (v0.621) : planning, fiche salarié, bon de commande et centre d'alertes découpés (ARC-03), fiches techniques dans `recipes.ts` et carte des modules (ARC-23). ARC-06, ARC-31, ARC-27, ARC-13 reportés (K-640).
+- [x] Audit d'architecture du 19/12, lot 6 « tâches de nuit à part » (v0.623) : conteneur worker prêt, interrupteur `./worker.sh on|off`, non activé en production (K-643).
+- [x] Audit d'architecture du 19/12, lot 4 « données » (v0.624, migration 0270) : 96 clés même restaurant (ARC-02), suppression d'un salarié bloquée (ARC-18), clôtures en 19,2 (ARC-17), CHECK d'états (ARC-16), stockage de fichiers prêt et éteint (ARC-01). Reste après accord de Jonas : index redondants (ARC-28), table `supplier_order_reminders` (ARC-15), lignes JSON (ARC-19), ligne de base des migrations (ARC-20), `establishment_id`.
+- [x] Audit d'architecture du 19/12, lot 2 « règles et couplage » (v0.620) : paramètres de paie et mois clôturés (ARC-32), type DB (ARC-12), outils partagés (ARC-09), 0 cycle d'imports (ARC-08), insertUser (ARC-26), replis tracés (ARC-11), DomainError (ARC-10).
+- [x] Audit d'architecture du 19/12, lot 5 « tests et documentation » (v0.624) : dictionnaire des données généré et vérifié, 16 fiches modules, tests des cas limites. Couverture e2e non mesurable pour l'instant (K-639).
+- [x] Audit d'architecture du 19/12, lot 1 « garde-fous » (v0.619) : étiquettes de version, sonde d'isolation e2e, migrations en deux temps, applis verrouillées, montées mineures. Lots 2 à 6 à suivre (v0.620 à v0.623).
 - [x] Audit HACCP du 19/12, lot 2 (v0.612) : HX-02, HX-05, HX-08, HX-15, HX-22, HX-23, HX-24 (partiels : K-638).
 - [x] Audit HACCP du 19/12, lot 3 (v0.613) : HX-06, HX-07, HX-09, HX-13, HX-14 (restes : K-639).
 - [x] Audit HACCP du 19/12, lot 4 (v0.614) : HX-16, HX-17, HX-18, HX-20, HX-21, HX-27, HX-28 + UX A3 (restes HX-12, HX-19, HX-25, HX-26 : K-642).
@@ -526,6 +532,7 @@
 - [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
 - [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+- [ ] Cashpad (v0.635.2) : relier le premier établissement avec les accès donnés par Cashpad, comparer une clôture au Z de caisse, corriger la conversion si besoin (K-671) ; ensuite catégories produits (`products_summary`) et rapprochement CA Cashpad ↔ Pennylane.
 
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement

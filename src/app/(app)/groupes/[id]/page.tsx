@@ -138,7 +138,10 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                 {g.menu}
               </p>
             ) : (
-              <p className="text-sm text-muted">Donnée manquante</p>
+              <p className="text-sm text-muted">
+                Donnée manquante
+                {!d.hasPdf && g.state !== "annulee" && " : la fiche PDF du Club n'est pas encore reçue."}
+              </p>
             )}
           </Card>
         </div>
@@ -188,6 +191,26 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                 <p className="mt-2 text-xs text-muted">
                   Facturation : <span className="lowercase first-letter:uppercase">{g.billing}</span>
                 </p>
+              )}
+              {!d.hasPdf && g.state !== "annulee" && (
+                <div className="mt-3 text-xs text-muted" data-group-no-pdf>
+                  <p>
+                    Fiche PDF du Club pas encore reçue : menu, infos et TVA s&apos;afficheront dès qu&apos;elle arrive.
+                  </p>
+                  {d.clubRead?.pdfReason && (
+                    <p className="mt-1 font-medium text-fg" data-group-pdf-reason>
+                      {d.clubRead.pdfReason}
+                    </p>
+                  )}
+                  {d.clubRead?.lastError && <p className="mt-1 text-warning">{d.clubRead.lastError}</p>}
+                  <p className="mt-1">
+                    {d.clubRead?.reading
+                      ? `ALTAIR la redemande à chaque lecture du compte du Club (toutes les 15 minutes)${
+                          d.clubRead.lastSyncAt ? `, dernière lecture le ${stamp(d.clubRead.lastSyncAt)}` : ""
+                        }.`
+                      : "La lecture automatique du compte du Club est arrêtée pour cet établissement : reliez-le de nouveau dans Groupes."}
+                  </p>
+                </div>
               )}
               {d.hasPdf && (
                 <a

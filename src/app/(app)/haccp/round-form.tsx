@@ -137,7 +137,7 @@ export function RoundForm({
           })}
         </div>
       )}
-      <ul className="space-y-3">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {rows.map((r) => (
           <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} />
         ))}

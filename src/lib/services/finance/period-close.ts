@@ -15,10 +15,11 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
 
 export { PeriodClosedError, monthLabel } from "@/lib/services/finance/period-guard";
 
-export class PeriodCloseError extends Error {}
+export class PeriodCloseError extends DomainError {}
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,7 +75,8 @@ export async function closePeriod(
 ) {
   assertPermission(ctx, "budget.manage");
   assertPermission(ctx, "finance.view");
-  if (!UUID.test(input.establishmentId)) throw new PeriodCloseError("Établissement introuvable.");
+  if (!UUID.test(input.establishmentId))
+    throw new PeriodCloseError("Établissement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!MONTH.test(input.month)) throw new PeriodCloseError("Mois invalide.");
   if (monthBounds(input.month).to >= input.today) throw new PeriodCloseError("Seul un mois terminé peut être clôturé.");
@@ -144,7 +146,8 @@ export async function reopenPeriod(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
-  if (!UUID.test(input.establishmentId)) throw new PeriodCloseError("Établissement introuvable.");
+  if (!UUID.test(input.establishmentId))
+    throw new PeriodCloseError("Établissement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const reason = input.reason?.trim() ?? "";
   if (reason.length < 5) throw new PeriodCloseError("Indiquez le motif de la réouverture (5 caractères au moins).");
@@ -230,9 +233,12 @@ export async function periodCloseOverview(
       string | null
     >;
     const drift = snapshotDelta(snapshot, current);
-    const changed = SNAPSHOT_KEYS.some(
-      (k) => (snapshot[k] === null) !== (current[k] === null) || (drift[k] !== null && !new D(drift[k]!).isZero()),
-    );
+    // Verrou posé depuis RH › Fin de mois (v0.630) : pas d'instantané Finance, donc pas d'écart à signaler.
+    const changed =
+      c.snapshot.source !== "rh" &&
+      SNAPSHOT_KEYS.some(
+        (k) => (snapshot[k] === null) !== (current[k] === null) || (drift[k] !== null && !new D(drift[k]!).isZero()),
+      );
     closed.push({
       establishmentId: c.establishmentId,
       month: c.month,

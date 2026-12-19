@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { hasPermission } from "@/lib/auth/permissions";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders";
+import { D } from "@/lib/finance";
+import { Alert } from "@/components/ui/primitives";
+import { ApprovalActions } from "@/components/purchasing/approval-actions";
+import { RowHistory } from "@/components/ui/row-history";
+import { OrderMailNotice } from "@/components/purchasing/order-mail-notice";
+import { day } from "./order-format";
+import type { OrderView } from "./view-data";
+
+/** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
+export function OrderNotices({ v }: { v: OrderView }) {
+  const {
+    s,
+    id,
+    ok,
+    mailResult,
+    haccpResult,
+    data,
+    status,
+    canManage,
+    mailto,
+    mailState,
+    links,
+    manager,
+    o,
+    supplier,
+  } = v;
+  return (
+    <>
+      <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
+      {status === "draft" && o.approvalRequestedAt && (
+        <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
+          <p className="font-semibold">
+            {ok === "a_valider"
+              ? "Budget dépassé : envoyée pour validation."
+              : "À valider : budget de la semaine dépassé."}
+          </p>
+          {hasPermission(s.ctx, "purchases.approve") ? (
+            <div className="mt-3 max-w-md">
+              <ApprovalActions orderId={id} />
+            </div>
+          ) : (
+            <p className="text-meta text-muted">
+              Elle partira chez le fournisseur dès qu&apos;un responsable la valide.
+            </p>
+          )}
+        </div>
+      )}
+      {status === "draft" && !o.approvalRequestedAt && o.rejectedAt && (
+        <div className="mb-4" data-order-rejected>
+          <Alert tone="danger" title={`Refusée${o.rejectReason ? ` : ${o.rejectReason}` : ""}`}>
+            Modifiez-la puis renvoyez-la.
+          </Alert>
+        </div>
+      )}
+      {ok === "recommande" && status === "draft" && (
+        <div className="mb-4">
+          <Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">
+            Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.
+          </Alert>
+        </div>
+      )}
+      {ok === "envoyee" &&
+        o.number &&
+        status !== "draft" &&
+        (mailResult === "ok" && o.emailedTo ? (
+          <div className="mb-4" data-order-emailed>
+            <Alert tone="success" title={`Commande ${o.number} validée, e-mail en route vers ${o.emailedTo}.`}>
+              Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.
+            </Alert>
+          </div>
+        ) : mailResult ? (
+          <div className="mb-4">
+            <Alert tone="warning" title={`Commande ${o.number} validée, mais pas envoyée.`}>
+              {mailResult === "sans_boite"
+                ? "Aucune boîte d'envoi n'est reliée (Réglages › E-mails)."
+                : mailResult === "limite_envoi"
+                  ? "Limite d'envoi d'e-mails du jour atteinte."
+                  : mailResult === "sans_adresse" || mailResult === "adresse_invalide"
+                    ? "L'adresse du fournisseur manque ou est invalide sur sa fiche."
+                    : "L'e-mail n'a pas pu être préparé."}
+            </Alert>
+          </div>
+        ) : (
+          // Envoi sans e-mail demandé : validée ; l'encadré « À transmettre » dessous dit quoi faire.
+          <div className="mb-4">
+            <Alert tone="success" title={`Commande ${o.number} validée.`} />
+          </div>
+        ))}
+      {mailState &&
+        (status === "sent" || status === "confirmed") &&
+        !(ok === "envoyee" && mailState.kind === "parti") && (
+          <OrderMailNotice
+            state={mailState}
+            phone={supplier.phone?.trim() || null}
+            mailto={mailto}
+            canManage={canManage}
+          />
+        )}
+      {haccpResult === "erreur" && (
+        <div className="mb-4">
+          <Alert tone="warning" title="Températures non versées au registre HACCP">
+            La réception est enregistrée, mais le contrôle HACCP n&apos;a pas pu l&apos;être. Saisissez-le dans HACCP ›
+            Réceptions pour garder la traçabilité.
+          </Alert>
+        </div>
+      )}
+      {ok === "recue" && status === "received" && o.receivedHt && (
+        <div className="mb-4">
+          <Alert
+            tone="success"
+            title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`}
+          />
+        </div>
+      )}
+      {o.groupId && (
+        <div className="mb-4">
+          <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">
+            Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les
+            établissements et l&apos;envoi se fait en une fois.{" "}
+            <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">
+              Voir la commande groupée
+            </Link>
+          </Alert>
+        </div>
+      )}
+      {links.parent && (
+        <div className="mb-4">
+          <Alert tone="info" title={`Reliquat de la commande ${links.parent.number ?? ""}`}>
+            Reste non livré à la première réception, déjà commandé chez le fournisseur : il se réceptionne ici.{" "}
+            <Link href={`/achats/commandes/${links.parent.id}`} className="underline">
+              Voir la commande d&apos;origine
+            </Link>
+          </Alert>
+        </div>
+      )}
+      {links.children.length > 0 && (
+        <div className="mb-4">
+          <Alert tone="info" title="Livraison partielle : le reste suit dans un reliquat.">
+            {links.children.map((c, i) => (
+              <span key={c.id}>
+                {i ? " · " : ""}
+                <Link href={`/achats/commandes/${c.id}`} className="underline">
+                  {c.number}
+                </Link>{" "}
+                ({ORDER_STATUS_LABELS[c.status as OrderStatus].toLowerCase()}, prévu le {day(c.expectedDate)})
+              </span>
+            ))}
+          </Alert>
+        </div>
+      )}
+      {data.late && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Livraison en retard">
+            La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.
+          </Alert>
+        </div>
+      )}
+      {status === "draft" && canManage && manager && !data.customerRef && (
+        <div className="mb-4" data-order-no-customer-ref>
+          <Alert tone="info" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>
+            Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». Le numéro se saisit dans
+            Admin ALTAIR, sur la fiche du client.
+          </Alert>
+        </div>
+      )}
+    </>
+  );
+}

@@ -5,12 +5,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import {
   createInventory,
-  getRecipe,
   lastPricesUnchecked,
   saveInventoryCounts,
-  saveRecipe,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
+import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import {
   cancelLoss,

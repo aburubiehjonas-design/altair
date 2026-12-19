@@ -10,6 +10,7 @@ import { loadScope } from "../../../scope-data";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
 import { saleState, SALE_STATES } from "./state";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Factures client" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -47,7 +48,8 @@ export default async function SalesInvoicesPage({
   // Nom du client lu dans Pennylane quand la facture ne le porte pas (la liste ne donne que customer.id).
   const names = new Map<string, string>();
   for (const e of new Set(rows.filter((r) => !r.thirdParty).map((r) => r.establishmentId)))
-    for (const c of (await pennylaneCustomers(s.ctx, e).catch(() => null)) ?? []) names.set(`${e}:${c.id}`, c.name);
+    for (const c of (await pennylaneCustomers(s.ctx, e).catch(logged("factures/clients", null))) ?? [])
+      names.set(`${e}:${c.id}`, c.name);
   const who = (r: (typeof rows)[number]) => {
     const cid = ((r.raw as Record<string, unknown>).customer as { id?: unknown } | null)?.id;
     return r.thirdParty ?? (cid != null ? names.get(`${r.establishmentId}:${String(cid)}`) : undefined) ?? "Client";

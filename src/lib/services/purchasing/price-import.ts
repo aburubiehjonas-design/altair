@@ -15,8 +15,9 @@ import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { DomainError } from "@/lib/errors";
 
-export class PriceImportError extends Error {}
+export class PriceImportError extends DomainError {}
 
 export type PriceBasis = "unit" | "pack";
 export type PreviewStatus =
@@ -43,12 +44,13 @@ export interface PreviewLine {
 }
 
 async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
-  if (!z.string().uuid().safeParse(id).success) throw new PriceImportError("Fournisseur introuvable.");
+  if (!z.string().uuid().safeParse(id).success)
+    throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
   const [s] = await dbx
     .select()
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
-  if (!s) throw new PriceImportError("Fournisseur introuvable.");
+  if (!s) throw new PriceImportError("Fournisseur introuvable.", { code: "introuvable" });
   return s;
 }
 
@@ -221,7 +223,7 @@ export async function applyPriceList(
         .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
     ).map((i) => [i.id, i]),
   );
-  if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.");
+  if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.", { code: "introuvable" });
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const prices = await lastPricesUnchecked(ctx, est, null, ids, dbx, {
     preferNewerCatalog: true,

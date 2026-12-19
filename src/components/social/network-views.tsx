@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
 import Link from "next/link";
@@ -63,9 +64,11 @@ import {
   saveFacebookPageAction,
   savePhotoAutoAction,
   schedulePhotoAction,
+  scheduleVideoAction,
 } from "@/app/(app)/reseaux-sociaux/actions";
 import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+import { VideoUpload } from "@/components/social/video-upload";
 
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
@@ -130,6 +133,12 @@ function Thumb({ p }: { p: Post }) {
     : p.hasImage
       ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`
       : null;
+  if (p.kind === "reel")
+    return (
+      <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs font-semibold text-muted">
+        Vidéo
+      </span>
+    );
   return src ? (
     <Img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
   ) : (
@@ -336,7 +345,10 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
 
 export async function NetworkSchedule({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/programmer`);
-  const kind = POST_KINDS.some((k) => k.code === sp.type) ? (sp.type as "post" | "carrousel" | "story") : "post";
+  const kind = POST_KINDS.some((k) => k.code === sp.type)
+    ? (sp.type as "post" | "carrousel" | "story" | "reel")
+    : "post";
+  const reel = kind === "reel";
   const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) =>
@@ -357,7 +369,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           </Link>
         ))}
       </nav>
-      {lib.photos.length === 0 ? (
+      {lib.photos.length === 0 && !reel ? (
         <EmptyState
           title="Aucune photo"
           action={
@@ -370,46 +382,55 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
         </EmptyState>
       ) : (
         <ActionForm
-          action={schedulePhotoAction}
+          action={reel ? scheduleVideoAction : schedulePhotoAction}
           hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }}
           submit="Programmer"
           pending="Programmation…"
           className="space-y-4"
         >
-          <Card>
-            <CardTitle hint={kind === "carrousel" ? "Cochez 2 à 10 photos, dans l'ordre voulu." : "Cochez une photo."}>
-              {kind === "carrousel" ? "Photos" : "Photo"}
-            </CardTitle>
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8" data-pick-photos>
-              {lib.photos.slice(0, 80).map((p) => (
-                <li key={p.id}>
-                  <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
-                    <Img
-                      src={p.url}
-                      alt={p.title}
-                      className="aspect-square w-full rounded object-cover"
-                      loading="lazy"
-                    />
-                    <span className="mt-1 flex items-center gap-1 text-xs">
-                      <input
-                        type={kind === "carrousel" ? "checkbox" : "radio"}
-                        name="mediaIds"
-                        value={p.id}
-                        className="h-4 w-4"
-                        required={kind !== "carrousel"}
+          {reel ? (
+            <Card>
+              <CardTitle hint="Reel sur Instagram, vidéo sur la page Facebook.">Vidéo</CardTitle>
+              <VideoUpload establishmentId={est.id} />
+            </Card>
+          ) : (
+            <Card>
+              <CardTitle
+                hint={kind === "carrousel" ? "Cochez 2 à 10 photos, dans l'ordre voulu." : "Cochez une photo."}
+              >
+                {kind === "carrousel" ? "Photos" : "Photo"}
+              </CardTitle>
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8" data-pick-photos>
+                {lib.photos.slice(0, 80).map((p) => (
+                  <li key={p.id}>
+                    <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
+                      <Img
+                        src={p.url}
+                        alt={p.title}
+                        className="aspect-square w-full rounded object-cover"
+                        loading="lazy"
                       />
-                      <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs">
-              <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
-                Ajouter des photos
-              </Link>
-            </p>
-          </Card>
+                      <span className="mt-1 flex items-center gap-1 text-xs">
+                        <input
+                          type={kind === "carrousel" ? "checkbox" : "radio"}
+                          name="mediaIds"
+                          value={p.id}
+                          className="h-4 w-4"
+                          required={kind !== "carrousel"}
+                        />
+                        <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs">
+                <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
+                  Ajouter des photos
+                </Link>
+              </p>
+            </Card>
+          )}
           <Card>
             <fieldset className="mb-3">
               <legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
@@ -806,6 +827,13 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                       </label>
                     ))}
                   </div>
+                  <p className="mt-1.5 text-xs text-muted">
+                    Plus simple : saisissez vos horaires une seule fois dans{" "}
+                    <a href="/referencement" className="underline">
+                      Référencement
+                    </a>{" "}
+                    ; ils partent sur Google et sur cette page.
+                  </p>
                 </fieldset>
               </fieldset>
             </ActionForm>
@@ -846,7 +874,13 @@ export async function NetworkConnection({
   path?: string;
   embedded?: boolean;
 }) {
-  const { est, filter } = await oneEstablishment(s, sp, path);
+  const { scope, est, filter: periodFilter } = await oneEstablishment(s, sp, path);
+  // Dans Connexions (v0.634.2) : le seul choix utile est l'établissement, sans période.
+  const filter = embedded ? (
+    <EstablishmentPicker action={path} establishments={scope.establishments} selected={est.id} />
+  ) : (
+    periodFilter
+  );
   const connect = hasPermission(s.ctx, "connect.manage");
   const meta = await getMetaStatus(s.ctx, est.id);
   const msg = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
@@ -870,7 +904,7 @@ export async function NetworkConnection({
       )}
       <div className="grid grid-cols-1 items-start gap-4">
         <Card data-meta-connection>
-          <CardTitle>Facebook et Instagram</CardTitle>
+          {!embedded && <CardTitle>Facebook et Instagram</CardTitle>}
           {meta.state === "connected" && (
             <p className="mb-3 text-sm">
               <Badge tone="success">Relié</Badge> {meta.pageName}

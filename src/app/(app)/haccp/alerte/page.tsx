@@ -3,7 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { RecallForm, TiacForm } from "./forms";
 
 export const metadata: Metadata = { title: "Alerte sanitaire" };

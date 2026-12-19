@@ -9,6 +9,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { createLeadAction } from "../actions";
 import { LeadFields } from "../ui";
+import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Nouvelle demande" };
 
@@ -26,7 +27,7 @@ export default async function NewLeadPage({
     typeof sp.client === "string" && hasPermission(s.ctx, "customers.view")
       ? await getCustomer(s.ctx, sp.client, todayParis())
           .then((g) => g.customer)
-          .catch(() => null)
+          .catch(logged("commercial/nouveau", null))
       : null;
   const known = c && !c.anonymizedAt ? c : null;
   return (
