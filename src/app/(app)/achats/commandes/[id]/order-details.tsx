@@ -1,0 +1,313 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import Link from "next/link";
+import { hasPermission } from "@/lib/auth/permissions";
+import { CONTROL_ORIGIN_LABEL, fmtThreshold } from "@/lib/finance";
+import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Button, Card, CardTitle, buttonClass, tableClass } from "@/components/ui/primitives";
+import { CancelOrderForm, ReorderForm } from "../order-forms";
+import { confirmOrderAction } from "../actions";
+import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests";
+import { tomorrow, day } from "./order-format";
+import type { OrderView } from "./view-data";
+
+/** Détail d'une commande envoyée ou reçue : lignes, contrôle, avoirs, recommande. */
+export function OrderDetails({ v }: { v: OrderView }) {
+  const {
+    s,
+    id,
+    vat,
+    status,
+    canManage,
+    boxes,
+    mailState,
+    requests,
+    control,
+    gapPct,
+    manager,
+    receivedRows,
+    o,
+    lines,
+    invoice,
+  } = v;
+  return (
+    <>
+      {status !== "draft" && (
+        <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+          <Card>
+            <CardTitle
+              hint={
+                status === "received"
+                  ? `Reçue le ${day(o.receivedDate)}${o.receivedTime ? ` à ${o.receivedTime}` : ""}${o.deliveryNoteNumber ? ` · BL ${o.deliveryNoteNumber}` : ""}`
+                  : undefined
+              }
+            >
+              Produits
+            </CardTitle>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Produit</th>
+                    <th className="text-right">Commandé</th>
+                    <th className="text-right">Prix HT</th>
+                    <th className="text-right">Montant HT</th>
+                    {status === "received" && (
+                      <>
+                        <th className="text-right">Reçu</th>
+                        <th className="text-right">Livré HT</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {receivedRows.map((l) => (
+                    <tr key={l.line.id}>
+                      <td>
+                        {l.name}
+                        {l.line.receptionNote && <p className="text-xs text-warning">{l.line.receptionNote}</p>}
+                      </td>
+                      <td className="num text-right">
+                        {formatQuantity(l.line.quantity)} {l.unit}
+                        {l.line.packs && (
+                          <p className="text-xs text-muted">
+                            {formatQuantity(l.line.packs)} {l.line.packLabel}
+                          </p>
+                        )}
+                      </td>
+                      <td className="num text-right">{formatUnitPrice(l.line.unitPriceHt)}</td>
+                      <td className="num text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+                      {status === "received" && (
+                        <>
+                          <td className={`num text-right ${l.gap ? "text-warning" : ""}`}>
+                            {formatQuantity(l.line.receivedQuantity ?? "0")} {l.unit}
+                          </td>
+                          <td className="num text-right">{formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+              <dt className="text-muted">Produits</dt>
+              <dd className="num text-right">{formatEUR(Money.of(o.linesHt))}</dd>
+              <dt className="text-muted">Frais de livraison</dt>
+              <dd className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
+              <dt className="font-semibold">Total commandé HT</dt>
+              <dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+              {vat.rates.map((r) => (
+                <span key={r.rate} className="contents" data-order-vat={r.label}>
+                  <dt className="text-muted">
+                    TVA {r.label} sur {formatEUR(r.ht)}
+                  </dt>
+                  <dd className="num text-right">{formatEUR(r.vat)}</dd>
+                </span>
+              ))}
+              {vat.missing > 0
+                ? manager && (
+                    <>
+                      <dt className="text-warning" data-order-vat-missing>
+                        TVA et total TTC
+                      </dt>
+                      <dd className="text-right text-warning">
+                        Donnée manquante : {vat.missing} produit{vat.missing > 1 ? "s" : ""} sans taux de TVA
+                      </dd>
+                    </>
+                  )
+                : lines.length > 0 && (
+                    <>
+                      <dt className="font-semibold">Total commandé TTC</dt>
+                      <dd className="num text-right font-semibold" data-order-ttc>
+                        {formatEUR(Money.of(o.totalHt).add(vat.vat))}
+                      </dd>
+                    </>
+                  )}
+              {o.receivedHt && (
+                <>
+                  <dt className="font-semibold">Livré HT (hors frais)</dt>
+                  <dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd>
+                </>
+              )}
+            </dl>
+            {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}
+            {o.receptionComment && <p className="mt-1 text-sm text-muted">Réception : {o.receptionComment}</p>}
+            {o.cancelReason && <p className="mt-3 text-sm text-danger">Annulée : {o.cancelReason}</p>}
+            {control && (
+              <section className="mt-6 border-t border-border pt-4" data-reception-control>
+                <CardTitle
+                  hint={`Tolérance ${control.tolerancePct === null ? "0" : fmtThreshold(control.tolerancePct)} % (${CONTROL_ORIGIN_LABEL[control.toleranceOrigin]}) · quantités en unité de stock (poids pour un produit au kg)`}
+                  action={
+                    <Badge
+                      tone={control.status === "ok" ? "success" : control.status === "ecart" ? "warning" : "neutral"}
+                    >
+                      {control.status === "ok" ? "Conforme" : control.status === "ecart" ? "Écart" : "Facture attendue"}
+                    </Badge>
+                  }
+                >
+                  Contrôle de réception
+                </CardTitle>
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Produit</th>
+                        <th className="text-right">Commandé</th>
+                        <th className="text-right">Reçu</th>
+                        <th className="text-right">Écart reçu</th>
+                        <th className="text-right">Facturé</th>
+                        <th className="text-right">Écart facturé</th>
+                        <th>État</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {control.lines.map((l) => (
+                        <tr key={l.lineId}>
+                          <td>{l.label}</td>
+                          <td className="num text-right">
+                            {formatQuantity(l.ordered)} {l.unit}
+                          </td>
+                          <td className="num text-right">
+                            {formatQuantity(l.received)} {l.unit}
+                          </td>
+                          <td className={`num text-right ${l.control.receivedOutside ? "text-warning" : ""}`}>
+                            {gapPct(l.control.receivedGapPct)}
+                          </td>
+                          <td className="num text-right">
+                            {l.invoiced === null ? (
+                              <span className="text-xs text-muted" title={l.invoicedReason ?? undefined}>
+                                Donnée manquante
+                              </span>
+                            ) : (
+                              `${formatQuantity(l.invoiced)} ${l.unit}`
+                            )}
+                          </td>
+                          <td className={`num text-right ${l.control.invoicedOutside ? "text-warning" : ""}`}>
+                            {l.invoiced === null
+                              ? "—"
+                              : l.control.invoicedNotDelivered
+                                ? "facturé non livré"
+                                : gapPct(l.control.invoicedGapPct)}
+                          </td>
+                          <td>
+                            <Badge
+                              tone={
+                                l.control.status === "ok"
+                                  ? "success"
+                                  : l.control.status === "ecart"
+                                    ? "warning"
+                                    : "neutral"
+                              }
+                            >
+                              {l.control.status === "ok"
+                                ? "OK"
+                                : l.control.status === "ecart"
+                                  ? "Hors tolérance"
+                                  : "Donnée manquante"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {control.status === "ecart" && (
+                  <p className="mt-3 text-xs text-muted">
+                    Écart hors tolérance : une demande d&apos;avoir propose les quantités manquantes et la quantité
+                    facturée en trop.
+                  </p>
+                )}
+              </section>
+            )}
+          </Card>
+          <Card>
+            {(status === "sent" || status === "confirmed") && canManage && (
+              <div className="space-y-3">
+                <CardTitle>Suivi</CardTitle>
+                <p className="text-sm text-muted">
+                  Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}
+                  {mailState?.kind === "parti"
+                    ? ` · bon PDF parti chez ${mailState.to}`
+                    : mailState?.kind === "en_cours"
+                      ? ` · e-mail en cours d'envoi à ${mailState.to}`
+                      : boxes.length
+                        ? ""
+                        : " · aucun e-mail de commande sur la fiche fournisseur"}
+                  .
+                </p>
+                {status === "sent" && (
+                  <form action={confirmOrderAction}>
+                    <input type="hidden" name="id" value={id} />
+                    <Button type="submit" variant="secondary" size="sm">
+                      Le fournisseur a confirmé
+                    </Button>
+                  </form>
+                )}
+                <CancelOrderForm id={id} />
+              </div>
+            )}
+            {status === "received" && isCentralPurchasing(s.user) && (
+              <div className="space-y-3">
+                <CardTitle>Facture</CardTitle>
+                {invoice ? (
+                  <p className="text-sm">
+                    Facture{" "}
+                    <Link href={`/achats/factures/${invoice.id}`} className="font-medium text-accent hover:underline">
+                      {invoice.number}
+                    </Link>{" "}
+                    enregistrée.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted">
+                      Saisissez la facture du fournisseur : les lignes reçues sont préremplies et le stock n&apos;est
+                      pas compté deux fois.
+                    </p>
+                    {hasPermission(s.ctx, "purchases.manage") && (
+                      <Link href={`/achats/factures/nouvelle?commande=${id}`} className={buttonClass("primary", "sm")}>
+                        Saisir la facture
+                      </Link>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {status === "received" && (
+              <div className="mt-6 space-y-2 border-t border-border pt-4">
+                <CardTitle hint="Manquant, abîmé, erreur de prix">Demande d&apos;avoir</CardTitle>
+                {requests.map((r) => (
+                  <p key={r.id} className="text-sm">
+                    <Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">
+                      {r.number}
+                    </Link>{" "}
+                    · {formatEUR(Money.of(r.totalHt))} HT · {CREDIT_STATUS_LABELS[r.status as CreditStatus]}
+                  </p>
+                ))}
+                {canManage && (
+                  <Link href={`/achats/avoirs/nouvelle?commande=${id}`} className={buttonClass("secondary", "sm")}>
+                    Demander un avoir
+                  </Link>
+                )}
+              </div>
+            )}
+            {status === "cancelled" && (
+              <p className="text-sm text-muted">
+                Commande annulée : elle reste consultable mais n&apos;entre pas dans le stock.
+              </p>
+            )}
+            {!canManage && status !== "received" && status !== "cancelled" && (
+              <p className="text-sm text-muted">Lecture seule.</p>
+            )}
+            {canManage && (
+              <div className="mt-6 space-y-2 border-t border-border pt-4">
+                <CardTitle hint="Mêmes produits, derniers prix connus">Commander à nouveau</CardTitle>
+                <ReorderForm id={id} today={todayParis()} defaultDate={tomorrow(todayParis())} />
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

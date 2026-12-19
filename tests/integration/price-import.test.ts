@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, getProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, saveRecipe } from "@/lib/services/purchasing/stock";
+import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
   createItemsFromPriceList,

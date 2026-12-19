@@ -10,7 +10,7 @@ import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
-import { saveRecipe, COURSES } from "@/lib/services/purchasing/stock";
+import { saveRecipe, COURSES } from "@/lib/services/purchasing/recipes";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
 import {

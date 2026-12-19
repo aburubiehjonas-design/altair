@@ -35,7 +35,7 @@ import { findLabourInspection, findOccupationalHealth } from "@/lib/structure/la
 import { headcountByCompany } from "@/lib/services/finance/admin-calendar";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
-import { soldMenuUnchecked } from "@/lib/services/purchasing/stock";
+import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
 import { myEmployee, sniffMime } from "@/lib/services/team/employee-space";
 import { ComplianceError } from "@/lib/services/compliance/compliance";

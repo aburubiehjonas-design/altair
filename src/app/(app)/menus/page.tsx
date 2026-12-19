@@ -5,7 +5,7 @@ import { LayoutGrid, Settings2 } from "lucide-react";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/stock";
+import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
 import { listRecipeCategories, type RecipeCategory } from "@/lib/services/purchasing/recipe-categories";
 import { effectiveRecipeCategory, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { Money, formatEUR } from "@/lib/finance";

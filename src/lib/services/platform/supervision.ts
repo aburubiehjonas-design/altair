@@ -23,6 +23,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
+import { schedulerPlacement } from "@/lib/scheduler-placement";
 
 export type CheckStatus = "ok" | "attention" | "panne" | "inconnu";
 export interface Check {
@@ -169,8 +170,16 @@ export async function systemChecks(
     const checks = await coreChecks();
     // Planificateur
     const s = state();
-    const off = env.NODE_ENV !== "production" || env.ALTAIR_SCHEDULER === "off";
-    if (off)
+    const placement = schedulerPlacement(env);
+    if (placement === "worker")
+      checks.push({
+        code: "planificateur",
+        label: "Planificateur (toutes les 15 min)",
+        status: "inconnu",
+        detail:
+          "Tourne dans le conteneur des tâches planifiées (worker) : suivi par le signal de vie extérieur et deploy/watchdog.sh.",
+      });
+    else if (placement === "coupe")
       checks.push({
         code: "planificateur",
         label: "Planificateur (toutes les 15 min)",

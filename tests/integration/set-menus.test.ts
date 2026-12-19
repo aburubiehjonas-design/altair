@@ -5,7 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createLead, getLead } from "@/lib/services/marketing/commercial";
 import { createDefaultServices } from "@/lib/services/reservations/reservations";
 import { publicGroupPage, publicGroupRequest, saveOnlineSettings } from "@/lib/services/reservations/online-booking";

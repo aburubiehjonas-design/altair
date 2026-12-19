@@ -18,7 +18,8 @@ describe("déploiement : variables d'exploitation transmises à l'application", 
     "ALTAIR_RAPPELCONSO",
     "ALTAIR_DB_STATEMENT_TIMEOUT_MS",
   ])("%s", (name) => {
-    expect(appBlock).toMatch(new RegExp(`\\n\\s+${name}: \\$\\{${name}:-`));
+    // ALTAIR_SCHEDULER peut passer par ALTAIR_APP_SCHEDULER (conteneur worker, ARC-25, v0.623).
+    expect(appBlock).toMatch(new RegExp(`\\n\\s+${name}: \\$\\{(ALTAIR_APP_SCHEDULER:-\\$\\{)?${name}:-`));
   });
 
   it("aucun transport simulé (mock) transmis en production", () => {
