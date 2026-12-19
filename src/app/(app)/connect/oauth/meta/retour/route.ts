@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SocialError, finishMetaConnect } from "@/lib/services/marketing/social";
 import { redirectTo } from "@/lib/http/redirect";
+import { ADS_BACK, finishMetaAdsConnect, isAdsFlow } from "@/lib/services/marketing/ads";
 
 const FLOW_COOKIE = "altair_meta_oauth";
 const withParam = (path: string, k: string, v: string) =>
@@ -18,6 +19,29 @@ export async function GET(req: Request) {
   const flow = jar.get(FLOW_COOKIE)?.value ?? null;
   jar.delete({ name: FLOW_COOKIE, path: "/connect/oauth" });
   let target: string;
+  // Publicité Meta (v0.639) : même adresse de retour, reconnue par le cookie chiffré de la demande.
+  if (isAdsFlow(flow)) {
+    try {
+      const r = await finishMetaAdsConnect(
+        s.ctx,
+        { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error: u.searchParams.get("error") },
+        flow,
+      );
+      target = withParam(
+        r.back,
+        "pub_relie",
+        r.linked ? `${r.linked} : relié en lecture.` : "Choisissez le compte publicitaire.",
+      );
+    } catch (e) {
+      if (!(e instanceof SocialError)) console.error("[meta] retour publicité", e);
+      target = withParam(
+        ADS_BACK,
+        "pub_erreur",
+        e instanceof SocialError ? e.message : "Connexion impossible pour le moment.",
+      );
+    }
+    return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
+  }
   try {
     const r = await finishMetaConnect(
       s.ctx,

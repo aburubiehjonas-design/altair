@@ -326,19 +326,21 @@ export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConf
   if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
   return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
 }
-function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
+export function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
   const c = metaAppConfig();
   if (!c.ok) throw new SocialError(c.reason);
   return c;
 }
-const META_FLOW_TTL_MS = 10 * 60_000;
-interface MetaFlow {
+export const META_FLOW_TTL_MS = 10 * 60_000;
+export interface MetaFlow {
   s: string;
   o: string;
   u: string;
   e: string;
   b: string;
   exp: number;
+  /** « ads » : connexion « Publicité Meta (lecture) » (v0.639), même adresse de retour. */
+  p?: "ads";
 }
 /** Page où revenir après la connexion : Réglages › Connexions (v0.569), ou Instagram, Facebook, Réseaux sociaux. */
 export const metaBack = (back: string | null | undefined) =>
@@ -368,7 +370,7 @@ export async function beginMetaConnect(
   return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
 }
 
-function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
+export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
   if (!raw) return null;
   try {
     const f = JSON.parse(open(raw)) as MetaFlow;
@@ -454,6 +456,7 @@ export async function finishMetaConnect(
     );
   if (
     !flow ||
+    flow.p === "ads" ||
     flow.exp < now.getTime() ||
     !params.state ||
     flow.s !== params.state ||

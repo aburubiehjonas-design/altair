@@ -6790,6 +6790,43 @@ export const groupCampaignSites = pgTable("group_campaign_sites", {
 ]);
 
 /**
+ * Publicité en lecture (v0.639, audit Marketing lot 6) : budget mensuel PRÉVU par établissement et plateforme, et dépenses
+ * lues chez la plateforme (Meta : autorisation ads_read, jamais de création ni de dépense par ALTAIR).
+ */
+export const adBudgets = pgTable("ad_budgets", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  monthlyBudget: numeric("monthly_budget", { precision: 19, scale: 2 }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform] }),
+  index("ad_budgets_org_idx").on(t.organizationId),
+  index("ad_budgets_updated_by_idx").on(t.updatedBy),
+  check("ad_budgets_platform_ck", sql`${t.platform} IN ('meta', 'google')`),
+  check("ad_budgets_amount_ck", sql`${t.monthlyBudget} > 0`),
+]);
+
+export const adSpendDays = pgTable("ad_spend_days", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  spend: numeric("spend", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull(),
+  impressions: integer("impressions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  reach: integer("reach"),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform, t.day] }),
+  index("ad_spend_days_org_idx").on(t.organizationId, t.day),
+  check("ad_spend_days_platform_ck", sql`${t.platform} IN ('meta', 'google')`),
+  check("ad_spend_days_spend_ck", sql`${t.spend} >= 0`),
+]);
+
+/**
  * Données publiques de contexte (v0.143.0) : météo quotidienne (Météo-France, données climatologiques de base,
  * Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). Données publiques communes à toutes les
  * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-154).

@@ -1,0 +1,411 @@
+/**
+ * Publicité en lecture (v0.639, audit Marketing lot 6, MKX-06 publicité). ALTAIR LIT les dépenses et résultats des
+ * publicités, compare au budget mensuel PRÉVU et prévient à 80 % et 100 %. Il ne crée, ne modifie, ne met en pause
+ * ni ne paie aucune publicité : seule l'autorisation Meta `ads_read` est demandée, et seuls des GET partent.
+ * Google Ads : pas d'accès (l'API Google Ads demande un niveau d'accès « Explorer » puis « Basic » au projet Google Cloud,
+ * avec vérification de la marque) : affiché « Non relié », jamais simulé.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { open, seal } from "@/lib/auth/secret-box";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+import { Money } from "@/lib/finance/money";
+import { parseEuro } from "@/lib/ops/service";
+import {
+  MetaError,
+  exchangeMetaCode,
+  listMetaAdAccounts,
+  metaAdsLoginUrl,
+  readMetaAdDays,
+  type MetaAdAccount,
+  type MetaFetcher,
+} from "@/lib/social/meta";
+import {
+  META_FLOW_TTL_MS,
+  SocialError,
+  readMetaFlow,
+  requireMetaApp,
+  type MetaFlow,
+} from "@/lib/services/marketing/social";
+import { DomainError } from "@/lib/errors";
+
+export const META_ADS_PROVIDER = "meta_ads";
+export const ADS_BACK = "/marketing-aujourdhui/publicite";
+/** Relecture des dépenses au plus toutes les 6 heures (Meta recalcule les chiffres de la veille pendant 1 à 2 jours). */
+export const ADS_SYNC_INTERVAL_MS = 6 * 3_600_000;
+/** Jeton utilisateur Meta longue durée : environ 60 jours ; ALTAIR prévient 7 jours avant. */
+const TOKEN_DAYS = 60;
+const IC = schema.integrationConnections,
+  B = schema.adBudgets,
+  D = schema.adSpendDays;
+
+export class AdsError extends DomainError {}
+
+type AdsConfig = {
+  accounts?: MetaAdAccount[];
+  accountId?: string | null;
+  accountName?: string | null;
+  currency?: string | null;
+  tokenExpiresAt?: string | null;
+  connectedBy?: string | null;
+};
+
+async function adsRow(organizationId: string, establishmentId: string, dbx: DB) {
+  const [c] = await dbx
+    .select()
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.provider, META_ADS_PROVIDER),
+        eq(IC.establishmentId, establishmentId),
+      ),
+    );
+  return c ?? null;
+}
+
+/** « Relier la publicité Meta (lecture) » : même fenêtre Facebook et même adresse de retour, autorisation ads_read seule. */
+export async function beginMetaAdsConnect(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<{ url: string; cookie: string }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const flow: MetaFlow = {
+    s: randomBytes(24).toString("base64url"),
+    o: ctx.organizationId,
+    u: ctx.userId,
+    e: e.id,
+    b: ADS_BACK,
+    exp: now.getTime() + META_FLOW_TTL_MS,
+    p: "ads",
+  };
+  return { url: metaAdsLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
+}
+
+/** Le cookie de connexion Meta concerne-t-il la publicité ? (l'adresse de retour est commune). */
+export const isAdsFlow = (cookie: string | null | undefined) => readMetaFlow(cookie)?.p === "ads";
+
+/** Retour de Facebook : jeton (chiffré), comptes publicitaires lus chez Meta ; un seul compte : choisi d'emblée. */
+export async function finishMetaAdsConnect(
+  ctx: AccessContext,
+  params: { code?: string | null; state?: string | null; error?: string | null },
+  flowCookie: string | null | undefined,
+  dbx: DB = defaultDb,
+  now = new Date(),
+  fetcher?: MetaFetcher,
+): Promise<{ back: string; linked: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const flow = readMetaFlow(flowCookie);
+  if (params.error)
+    throw new SocialError(
+      params.error === "access_denied"
+        ? "Connexion annulée sur Facebook : rien n'a été enregistré."
+        : "Facebook a refusé la connexion.",
+    );
+  if (
+    !flow ||
+    flow.p !== "ads" ||
+    flow.exp < now.getTime() ||
+    flow.s !== params.state ||
+    flow.o !== ctx.organizationId ||
+    flow.u !== ctx.userId ||
+    !params.code
+  )
+    throw new SocialError("Demande de connexion expirée ou invalide : relancez « Relier la publicité Meta ».");
+  const e = await requireEstablishment(ctx, flow.e, dbx);
+  let token: string, accounts: MetaAdAccount[];
+  try {
+    token = await exchangeMetaCode(app, params.code, fetcher);
+    accounts = await listMetaAdAccounts(token, fetcher);
+  } catch (err) {
+    if (err instanceof MetaError) throw new SocialError(err.message);
+    throw err;
+  }
+  if (!accounts.length)
+    throw new SocialError("Aucun compte publicitaire visible avec cet accès Facebook : rien n'a été enregistré.");
+  const only = accounts.length === 1 ? accounts[0]! : null;
+  const cfg: AdsConfig = {
+    accounts: accounts.slice(0, 25),
+    accountId: only?.id ?? null,
+    accountName: only?.name ?? null,
+    currency: only?.currency ?? null,
+    tokenExpiresAt: new Date(now.getTime() + TOKEN_DAYS * 86_400_000).toISOString(),
+    connectedBy: ctx.userId,
+  };
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: IC.id })
+      .from(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_ADS_PROVIDER),
+          eq(IC.establishmentId, e.id),
+        ),
+      )
+      .for("update");
+    const values = {
+      status: "connected" as const,
+      secretEnc: seal(token),
+      publicConfig: cfg,
+      lastError: null,
+      lastSyncAt: null,
+    };
+    if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
+    else
+      await tx
+        .insert(IC)
+        .values({ organizationId: ctx.organizationId, establishmentId: e.id, provider: META_ADS_PROVIDER, ...values });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "ads.meta_connect",
+      entityType: "integration",
+      entityId: e.id,
+      after: { accounts: accounts.length, accountId: cfg.accountId, scope: "ads_read" },
+    });
+  });
+  return { back: `${ADS_BACK}?e=${e.id}`, linked: only?.name ?? null };
+}
+
+/** Choisir le compte publicitaire parmi ceux rendus par Meta. */
+export async function chooseMetaAdAccount(
+  ctx: AccessContext,
+  establishmentId: string,
+  accountId: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "connect.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const row = await adsRow(ctx.organizationId, e.id, dbx);
+  const cfg = (row?.publicConfig ?? {}) as AdsConfig;
+  const a = cfg.accounts?.find((x) => x.id === accountId);
+  if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
+  await dbx
+    .update(IC)
+    .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
+    .where(eq(IC.id, row.id));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "ads.meta_account",
+    entityType: "integration",
+    entityId: e.id,
+    after: { accountId: a.id },
+  });
+}
+
+/** Retirer l'accès : jeton effacé, dépenses déjà lues gardées (elles restent vraies). */
+export async function disconnectMetaAds(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const row = await adsRow(ctx.organizationId, e.id, dbx);
+  if (!row) return;
+  await dbx.delete(IC).where(eq(IC.id, row.id));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "ads.meta_disconnect",
+    entityType: "integration",
+    entityId: e.id,
+    after: {},
+  });
+}
+
+/** Budget mensuel PRÉVU (vide = pas de budget). ALTAIR ne s'en sert que pour comparer et prévenir. */
+export async function setAdBudget(
+  ctx: AccessContext,
+  establishmentId: string,
+  platform: "meta" | "google",
+  amount: string | null,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  let v: string | null;
+  try {
+    v = parseEuro(amount, "Budget mensuel");
+  } catch (err) {
+    throw new AdsError((err as Error).message);
+  }
+  if (v !== null && Money.of(v).isZero()) v = null;
+  if (v === null) await dbx.delete(B).where(and(eq(B.establishmentId, e.id), eq(B.platform, platform)));
+  else
+    await dbx
+      .insert(B)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        platform,
+        monthlyBudget: v,
+        updatedBy: ctx.userId,
+      })
+      .onConflictDoUpdate({
+        target: [B.establishmentId, B.platform],
+        set: { monthlyBudget: v, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "ads.budget",
+    entityType: "establishment",
+    entityId: e.id,
+    after: { platform, monthlyBudget: v },
+  });
+}
+
+/** Premier jour du mois précédent (relu pour les corrections tardives de Meta) → aujourd'hui. */
+export function adsReadRange(today: string): { since: string; until: string } {
+  let y = Number(today.slice(0, 4)),
+    m = Number(today.slice(5, 7)) - 1;
+  if (m === 0) {
+    m = 12;
+    y -= 1;
+  }
+  return { since: `${y}-${String(m).padStart(2, "0")}-01`, until: today };
+}
+
+/** Planificateur : relit les dépenses Meta de chaque compte choisi (au plus toutes les 6 h). Jamais de démonstration. */
+export async function syncAdSpend(today: string, now = new Date(), dbx: DB = defaultDb, fetcher?: MetaFetcher) {
+  const out = { read: 0, failed: 0 };
+  const rows = await dbx
+    .select({ c: IC })
+    .from(IC)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, IC.organizationId))
+    .where(
+      and(
+        eq(IC.provider, META_ADS_PROVIDER),
+        eq(IC.status, "connected"),
+        isNotNull(IC.secretEnc),
+        isNotNull(IC.establishmentId),
+        eq(schema.organizations.isDemo, false),
+      ),
+    );
+  for (const { c } of rows) {
+    const cfg = (c.publicConfig ?? {}) as AdsConfig;
+    if (!cfg.accountId) continue;
+    if (c.lastSyncAt && now.getTime() - c.lastSyncAt.getTime() < ADS_SYNC_INTERVAL_MS) continue;
+    const { since, until } = adsReadRange(today);
+    try {
+      const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
+      await dbx.transaction(async (tx) => {
+        for (const d of days)
+          await tx
+            .insert(D)
+            .values({
+              organizationId: c.organizationId,
+              establishmentId: c.establishmentId!,
+              platform: "meta",
+              day: d.day,
+              spend: d.spend,
+              currency: cfg.currency ?? "EUR",
+              impressions: d.impressions,
+              clicks: d.clicks,
+              reach: d.reach,
+              readAt: now,
+            })
+            .onConflictDoUpdate({
+              target: [D.establishmentId, D.platform, D.day],
+              set: {
+                spend: d.spend,
+                currency: cfg.currency ?? "EUR",
+                impressions: d.impressions,
+                clicks: d.clicks,
+                reach: d.reach,
+                readAt: now,
+              },
+            });
+        await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+      });
+      out.read++;
+    } catch (err) {
+      out.failed++;
+      const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
+      const stop = err instanceof MetaError && !err.retryable;
+      await dbx
+        .update(IC)
+        .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
+        .where(eq(IC.id, c.id));
+    }
+  }
+  return out;
+}
+
+export type AdsLevel = "ok" | "attention" | "depasse";
+/** Niveau d'alerte d'après la dépense du mois et le budget prévu (même devise seulement). */
+export function budgetLevel(spend: Money, budget: Money): AdsLevel {
+  if (spend.compare(budget) >= 0) return "depasse";
+  return spend.mul("100").compare(budget.mul("80")) >= 0 ? "attention" : "ok";
+}
+
+/** Vue de la page Publicité et des alertes d'Aujourd'hui. */
+export async function adsOverview(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const row = await adsRow(ctx.organizationId, e.id, dbx);
+  const cfg = (row?.publicConfig ?? {}) as AdsConfig;
+  const month = today.slice(0, 7);
+  const [budgets, days] = await Promise.all([
+    dbx
+      .select()
+      .from(B)
+      .where(and(eq(B.organizationId, ctx.organizationId), eq(B.establishmentId, e.id))),
+    dbx
+      .select()
+      .from(D)
+      .where(
+        and(
+          eq(D.organizationId, ctx.organizationId),
+          eq(D.establishmentId, e.id),
+          eq(D.platform, "meta"),
+          gte(D.day, `${month}-01`),
+          lte(D.day, today),
+        ),
+      )
+      .orderBy(asc(D.day)),
+  ]);
+  const budgetOf = (p: string) => budgets.find((b) => b.platform === p)?.monthlyBudget ?? null;
+  const currencies = [...new Set(days.map((d) => d.currency))];
+  const read = days.length > 0;
+  const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : null;
+  const mb = budgetOf("meta");
+  const comparable = spend !== null && mb !== null && currencies.length === 1 && currencies[0] === "EUR";
+  const expires = cfg.tokenExpiresAt ? new Date(cfg.tokenExpiresAt) : null;
+  return {
+    meta: {
+      state: !row ? "absent" : row.status !== "connected" ? "erreur" : cfg.accountId ? "relie" : "choisir",
+      accountName: cfg.accountName ?? null,
+      accounts: !cfg.accountId ? (cfg.accounts ?? []).map((a) => ({ id: a.id, name: a.name })) : [],
+      lastError: row?.lastError ?? null,
+      lastReadAt: read ? days.reduce((m, d) => (d.readAt > m ? d.readAt : m), days[0]!.readAt) : null,
+      tokenSoon: !!expires && expires.getTime() - now.getTime() < 7 * 86_400_000,
+      spend,
+      currency: currencies.length === 1 ? currencies[0]! : currencies.length ? "plusieurs" : null,
+      impressions: days.reduce((n, d) => n + d.impressions, 0),
+      clicks: days.reduce((n, d) => n + d.clicks, 0),
+      days: days.map((d) => ({ day: d.day, spend: d.spend })),
+      budget: mb,
+      level: comparable ? budgetLevel(spend!, Money.of(mb!)) : null,
+    },
+    google: {
+      state: "non_relie" as const,
+      reason:
+        "Google Ads n'est pas relié : l'API Google Ads demande au projet Google Cloud d'ALTAIR un niveau d'accès « Explorer » puis « Basic » (avec vérification de la marque). Rien n'est lu ni simulé.",
+      budget: budgetOf("google"),
+    },
+  };
+}

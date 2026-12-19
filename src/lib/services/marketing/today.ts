@@ -5,6 +5,7 @@
  * Chaque chiffre vient d'une donnée lue (avis Google enregistrés, relevé Performance de Google) ; absent = null
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
+import { adsOverview } from "@/lib/services/marketing/ads";
 import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -151,6 +152,30 @@ export async function marketingToday(
     });
   else if (meta && meta.state !== "connected")
     alerts.push({ tone: "warning", text: "Instagram / Facebook non reliés.", href: "/administration/connexions" });
+
+  // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
+  const ads = social ? (await adsOverview(ctx, est.id, today, dbx, now)).meta : null;
+  if (ads?.level === "depasse")
+    alerts.push({
+      tone: "danger",
+      text: "Publicité Meta : budget du mois dépassé.",
+      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
+    });
+  else if (ads?.level === "attention")
+    alerts.push({
+      tone: "warning",
+      text: "Publicité Meta : 80 % du budget du mois dépensés.",
+      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
+    });
+  if (ads && (ads.state === "erreur" || ads.tokenSoon))
+    alerts.push({
+      tone: "warning",
+      text:
+        ads.state === "erreur"
+          ? "Publicité Meta : lecture en erreur."
+          : "Publicité Meta : accès à renouveler cette semaine.",
+      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
+    });
 
   return {
     establishment: { id: est.id, name: est.name },
