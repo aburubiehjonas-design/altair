@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib/services/platform/platform";
@@ -8,8 +7,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { setPlatformMailAction, setSignupOpenAction } from "../actions";
 import { PlatformTabs, dateTimeFr as dateTime } from "../tabs";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Site" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Site");
 export const dynamic = "force-dynamic";
 
 const CHECK_TONE: Record<CheckStatus, "success" | "warning" | "danger" | "neutral"> = {

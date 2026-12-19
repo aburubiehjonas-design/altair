@@ -50,7 +50,8 @@ const PLUS_RH =
   "RH & Planning : planning de la semaine, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, export mensuel pour le comptable.";
 const PLUS_ACHATS =
   "Achats : commandes fournisseurs avec bon de commande par e-mail, réceptions, demandes d'avoir, inventaires chiffrés, fiches techniques.";
-const PLUS_MARKETING = "Marketing : suivi et réponse aux avis, fiche et actualités Google, menus et affiches rangés.";
+const PLUS_MARKETING =
+  "Marketing : avis et fiche Google, Instagram et Facebook, newsletter, carte de fidélité, menus et affiches rangés.";
 
 export const ALTERNATIVES: Alternative[] = [
   {
@@ -58,9 +59,9 @@ export const ALTERNATIVES: Alternative[] = [
     vendor: "Combo",
     label: "Alternative gratuite à Combo",
     module: "rh-planning",
-    metaTitle: "Alternative gratuite à Combo : planning et pointeuse restaurant à 0 €",
+    metaTitle: "Alternative gratuite à Combo : planning et pointeuse",
     metaDescription:
-      "Vous cherchez une alternative gratuite à Combo ? ALTAIR fait le planning, la pointeuse sur tablette, les contrats et l'export comptable de votre restaurant, à 0 €, sans abonnement ni carte bancaire.",
+      "Alternative gratuite à Combo : planning, pointeuse sur tablette, contrats et export comptable de votre restaurant à 0 €, sans abonnement ni carte bancaire.",
     h1: "Une alternative gratuite à Combo pour le planning de votre restaurant.",
     lead: "Planning de la semaine, pointeuse sur tablette, contrats et export pour le comptable : ALTAIR couvre l'essentiel de la gestion d'équipe en restauration, gratuitement et pour toujours.",
     whatItIs:
@@ -115,9 +116,9 @@ export const ALTERNATIVES: Alternative[] = [
     vendor: "Skello",
     label: "Alternative gratuite à Skello",
     module: "rh-planning",
-    metaTitle: "Alternative gratuite à Skello : planning et badgeuse restaurant à 0 €",
+    metaTitle: "Alternative gratuite à Skello : planning et badgeuse",
     metaDescription:
-      "Une alternative gratuite à Skello pour votre restaurant : planning de la semaine, pointeuse sur tablette avec photo et signature, contrats, congés et export comptable dans ALTAIR, à 0 €, sans engagement.",
+      "Alternative gratuite à Skello : planning de la semaine, pointeuse sur tablette avec signature, contrats, congés et export comptable, à 0 €, sans engagement.",
     h1: "Une alternative gratuite à Skello, pensée pour la restauration.",
     lead: "Faites le planning, pointez sur tablette et préparez la fin de mois sans abonnement. ALTAIR est gratuit, pour toujours, et réunit aussi l'hygiène et les achats de votre restaurant.",
     whatItIs:
@@ -176,9 +177,9 @@ export const ALTERNATIVES: Alternative[] = [
     vendor: "Traqfood",
     label: "Alternative gratuite à Traqfood",
     module: "haccp",
-    metaTitle: "Alternative gratuite à Traqfood : logiciel HACCP restaurant à 0 €",
+    metaTitle: "Alternative gratuite à Traqfood : HACCP restaurant à 0 €",
     metaDescription:
-      "Une alternative gratuite à Traqfood : avec ALTAIR, relevés de température, contrôle à réception, plan de nettoyage, traçabilité et étiquettes sur tablette, sans abonnement et sans limite d'utilisateurs.",
+      "Alternative gratuite à Traqfood : températures, réceptions, nettoyage, traçabilité et étiquettes sur tablette, sans abonnement ni limite d'utilisateurs.",
     h1: "Une alternative gratuite à Traqfood pour votre HACCP.",
     lead: "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes : le module HACCP d'ALTAIR tient votre plan de maîtrise sanitaire sur tablette, gratuitement et sans limite d'utilisateurs.",
     whatItIs:
@@ -230,9 +231,9 @@ export const ALTERNATIVES: Alternative[] = [
     vendor: "Yokitup",
     label: "Alternative gratuite à Yokitup",
     module: "achats",
-    metaTitle: "Alternative gratuite à Yokitup : commandes, stocks et fiches techniques",
+    metaTitle: "Alternative gratuite à Yokitup : commandes et stocks",
     metaDescription:
-      "Une alternative gratuite à Yokitup : dans ALTAIR, commandes fournisseurs avec bon de commande par e-mail, réceptions, inventaires chiffrés et fiches techniques sont gratuits, sans abonnement par site.",
+      "Alternative gratuite à Yokitup : commandes avec bon par e-mail, réceptions, inventaires chiffrés et fiches techniques, sans abonnement par site.",
     h1: "Une alternative gratuite à Yokitup pour vos commandes et vos stocks.",
     lead: "Commandes fournisseurs, réceptions, inventaires et fiches techniques : dans ALTAIR, tout le module Achats est gratuit, y compris les commandes, pour chaque établissement.",
     whatItIs:
@@ -288,9 +289,9 @@ export const ALTERNATIVES: Alternative[] = [
     vendor: "BackResto",
     label: "Alternative gratuite à BackResto",
     module: "haccp",
-    metaTitle: "Alternative gratuite à BackResto : application HACCP restaurant à 0 €",
+    metaTitle: "Alternative gratuite à BackResto : HACCP à 0 €",
     metaDescription:
-      "Une alternative gratuite à BackResto : l'HACCP d'ALTAIR sur tablette (températures, réceptions, nettoyage, traçabilité, étiquettes) sans abonnement, avec en plus planning, pointeuse et commandes.",
+      "Alternative gratuite à BackResto : HACCP sur tablette (températures, réceptions, nettoyage, étiquettes), plus planning, pointeuse et commandes, sans abonnement.",
     h1: "Une alternative gratuite à BackResto pour votre HACCP.",
     lead: "Les relevés, les réceptions, le nettoyage et la traçabilité sur tablette, sans abonnement. Et dans le même compte, le planning, la pointeuse et les commandes fournisseurs.",
     whatItIs:

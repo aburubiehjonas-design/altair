@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { Gift } from "lucide-react";
 import { currentSession } from "@/lib/auth/session";
@@ -30,6 +31,8 @@ export default async function CardPage({
   const { code } = await params;
   const fresh = (await searchParams).nouvelle === "1";
   const card = await publicCard(code, todayParis());
+  // Vraie réponse 404 pour un numéro inconnu (audit sécurité N-10) : message dans not-found.tsx.
+  if (!card) notFound();
   const s = card ? await currentSession().catch(() => null) : null;
   const staff =
     !!card && !!s?.ctx && s.ctx.organizationId === card.organizationId && hasPermission(s.ctx, "customers.manage");

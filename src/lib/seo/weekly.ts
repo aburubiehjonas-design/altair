@@ -44,7 +44,7 @@ export function isoWeek(day: string): string {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
-/** Recherche sur le nom du restaurant (« soleil d'or paris ») : déjà gagnée, rien à faire. */
+/** Recherche sur le nom du restaurant (« lion d'argent paris ») : déjà gagnée, rien à faire. */
 export function isBranded(keyword: string, name: string): boolean {
   const k = ` ${normName(keyword)} `;
   return normName(name)

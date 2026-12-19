@@ -79,9 +79,16 @@ export function CountForm({
         void setZoneAction(f);
       }
   };
-  const [s, a, p] = useActionState(saveCountsAction, idle);
-  const aSubmit = useKeptSubmit(s, a);
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
+  // AC-08 : le service worker garde cette page d'inventaire pour la rouvrir sans réseau (public/sw.js).
+  useEffect(() => {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+  }, []);
+  // AC-08 : un envoi qui échoue faute de réseau garde le comptage sur l'appareil, au lieu de la page d'erreur.
+  const { guard } = offline;
+  const guarded = useMemo(() => guard(saveCountsAction), [guard]);
+  const [s, a, p] = useActionState(guarded, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const initial = useMemo(
     () =>
       Object.fromEntries(
@@ -113,7 +120,7 @@ export function CountForm({
     if (!r) {
       setScan({
         tone: "warning",
-        text: `Code ${code} inconnu : ajoutez-le sur la fiche du produit (Stocks › Produits) pour le retrouver au prochain scan.`,
+        text: `Code ${code} inconnu : ajoutez-le sur la fiche du produit (son code-barres) pour le retrouver au prochain scan.`,
       });
       return;
     }

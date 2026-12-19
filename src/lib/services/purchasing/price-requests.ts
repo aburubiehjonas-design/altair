@@ -28,7 +28,7 @@ import { priceRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { hashToken } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
-import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -330,7 +330,7 @@ async function issueLinks(
     .select({ n: sql<number>`count(*)::int` })
     .from(L)
     .where(eq(L.requestId, r.id));
-  const cfg = email ? await activeMailConfig(ctx.organizationId, tx) : null;
+  const cfg = email ? await teamMailConfig(ctx.organizationId, tx) : null; // AC-06 : boîte ALTAIR en secours
   const out: SupplierLink[] = [];
   for (const row of rows) {
     const s = sups.find((x) => x.id === row.supplierId)!;

@@ -272,7 +272,7 @@ const NAV_GROUPS: Partial<
 > = {
   marketing: [
     { label: "Google", icon: "Star", hrefs: ["/reputation", "/referencement"], absorb: true },
-    { label: "Clients et newsletter", icon: "Contact", hrefs: ["/clients", "/marketing"] },
+    { label: "Clients", icon: "Contact", hrefs: ["/clients", "/marketing"] },
     {
       label: "Réseaux sociaux",
       icon: "Share2",
@@ -344,7 +344,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
             ]),
           ]
         : []),
-      ...(recipes ? [e("Achats", "/menus", "Recettes", "ChefHat")] : []),
+      ...(recipes ? [e("Achats", "/menus", "Fiches techniques", "ChefHat")] : []),
       e("Achats", "/fournisseurs", "Fournisseurs et prix", "Store", [
         "/achats/mercuriales",
         "/achats/prix",
@@ -385,7 +385,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
     // Lot 6 (13/12/2026) : établissements classés par ratio matière, pertes et écarts de stock ; résumé du lundi par e-mail.
     e("Achats", "/achats/etablissements", "Comparer les établissements", "LineChart"),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
-    ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
+    ...(recipes ? [e("Fiches techniques", "/menus", "Fiches techniques", "ChefHat")] : []),
     ...(central ? [e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid")] : []),
     ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
     e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),

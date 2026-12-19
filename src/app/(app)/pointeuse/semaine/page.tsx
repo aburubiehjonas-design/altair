@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { hasPermission } from "@/lib/auth/permissions";
 import { weekBoard } from "@/lib/services/team/clock";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -30,6 +32,8 @@ export default async function ClockWeekPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("clock.view");
+  // Heures de toute l'équipe (AP-08, audit applis v0.571) : pas pour l'accès « Pointeuse » seul (borne et présents du jour).
+  if (!hasPermission(s.ctx, "team.view")) redirect("/acces-refuse");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

@@ -20,21 +20,18 @@ import {
   isFont,
   missingFields,
   parseContent,
-  suggestCaption,
   isTemplate,
   formatOf,
   type Brand,
   type StudioContent,
   type StudioTemplate,
 } from "@/lib/studio/rules";
-import { sourceLabel } from "@/lib/reputation/rules";
 import {
   EDITABLE_STATUSES,
   MAX_ATTEMPTS,
   SOCIAL_SOURCES,
   addDaysIso,
   captionProblems,
-  closureEventContent,
   isHHMM,
   isNetwork,
   isPostKind,
@@ -48,7 +45,6 @@ import {
   parisTime,
   parseHashtags,
   pngSize,
-  reviewVisualContent,
   statFigures,
   withHashtags,
   type PostKind,
@@ -80,7 +76,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { bestTimesUnchecked, postWarningsUnchecked, slotTime } from "@/lib/services/marketing/social-insights";
+import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 
 export class SocialError extends Error {}
 export const META_PROVIDER = "meta";
@@ -639,15 +635,56 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
   });
 }
 
+/** Délai entre deux recherches du compte Instagram quand la page n'en avait pas encore. */
+const IG_RECHECK_MS = 5 * 60_000;
+
 async function activeConnection(
   organizationId: string,
   establishmentId: string,
   dbx: DB,
+  fetcher?: MetaFetcher,
 ): Promise<MetaConnection | null> {
   const c = await metaRow(organizationId, establishmentId, dbx);
   if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
   const cfg = c.publicConfig as MetaConfig;
-  return { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  const conn: MetaConnection = { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  // Instagram rattaché à la page APRÈS la liaison : on le retrouve seul, sans « Relier de nouveau ».
+  if (!conn.igUserId && (!c.lastSyncAt || Date.now() - c.lastSyncAt.getTime() > IG_RECHECK_MS)) {
+    let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
+    try {
+      found = await verifyPage(conn.token, conn.pageId, fetcher);
+    } catch {
+      found = null; // Meta indisponible : on réessaiera au prochain passage.
+    }
+    await dbx
+      .update(IC)
+      .set({
+        lastSyncAt: new Date(),
+        ...(found?.igUserId
+          ? {
+              publicConfig: {
+                ...cfg,
+                pageName: found.pageName,
+                igUserId: found.igUserId,
+                igUsername: found.igUsername,
+              },
+            }
+          : {}),
+      })
+      .where(eq(IC.id, c.id));
+    if (found?.igUserId) {
+      conn.igUserId = found.igUserId;
+      await writeAudit(dbx, {
+        organizationId,
+        userId: null,
+        action: "social.meta_instagram_found",
+        entityType: "integration",
+        entityId: establishmentId,
+        after: { igUsername: found.igUsername },
+      });
+    }
+  }
+  return conn;
 }
 
 /** Connexion vérifiée de l'établissement, sinon une erreur lisible (pages Profil et Ma page). */
@@ -671,8 +708,12 @@ export async function getInstagramProfile(
 ) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
-  if (!conn?.igUserId) return null;
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!conn) return null;
+  if (!conn.igUserId)
+    throw new SocialError(
+      "Aucun compte Instagram professionnel n'est rattaché à votre page Facebook. Rattachez-le dans Facebook (page › Paramètres › Comptes liés › Instagram) : ALTAIR le retrouvera seul en quelques minutes.",
+    );
   try {
     return await instagramProfile(conn, fetcher);
   } catch (err) {
@@ -1482,7 +1523,8 @@ async function createAutoPost(
         .returning({ id: V.id });
       visualId = v!.id;
     }
-    const status: SocialStatus = st.requireApproval ? "a_valider" : "planifie";
+    // Un avis client repris sur les réseaux est toujours relu par une personne (audit Marketing MK-06).
+    const status: SocialStatus = st.requireApproval || o.source === "avis" ? "a_valider" : "planifie";
     const [p] = await tx
       .insert(P)
       .values({
@@ -1516,12 +1558,10 @@ async function createAutoPost(
 }
 
 /**
- * Une passe de génération pour tous les établissements dont une règle automatique est active (organisations ni de
- * démonstration ni suspendues). Rend le nombre de publications créées. Origines prises en compte :
- * - menu du jour : visuel « Menu du jour » modifié aujourd'hui, publié à l'heure réglée (ou dans 10 minutes jusqu'à 14 h 30) ;
- * - événement : visuel « Événement » créé dans les 2 derniers jours, publié au prochain créneau du soir ;
- * - fermeture : fermeture exceptionnelle d'une journée entière à venir, annoncée N jours avant ;
- * - avis : avis enregistré depuis 3 jours, note ≥ réglage, texte d'au moins 20 caractères, au plus un par jour.
+ * Une passe de génération pour les établissements dont « Publier seul » (Mes photos) est actif (organisations ni de
+ * démonstration ni suspendues). Rend le nombre de publications créées. Seule origine depuis la v0.582 : la photothèque.
+ * Menu du jour, événements, fermetures et beaux avis automatiques sont retirés (demande de Jonas du 18/12 : « ça sert à
+ * rien », on publie depuis l'écran Programmer) ; d'anciens réglages restés cochés en base sont ignorés.
  */
 export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
   const O = schema.organizations;
@@ -1529,182 +1569,11 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     .select({ s: S })
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
-    .where(
-      and(
-        eq(O.isDemo, false),
-        isNull(O.suspendedAt),
-        isNotNull(S.updatedBy),
-        sql`(${S.autoMenu} OR ${S.autoEvents} OR ${S.autoReviews} OR ${S.autoPhotos})`,
-      ),
-    );
+    .where(and(eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy), eq(S.autoPhotos, true)));
   let created = 0;
-  const today = parisDay(now);
   for (const { s: st } of list) {
     const before = created;
     try {
-      const brand = await loadBrand(st.organizationId, st.establishmentId, dbx);
-      // Horaires automatiques (v0.164) : meilleur horaire calculé du jour visé, sinon l'heure fixe réglée.
-      const best = st.autoBestTimes ? await bestTimesUnchecked(st.organizationId, st.establishmentId, now, dbx) : null;
-      const slot = (fixed: string, minDay?: string) => {
-        const first = minDay ?? today;
-        let at = nextSlot(now, slotTime(best, first, fixed), minDay);
-        const d = parisDay(at);
-        if (best && d !== first) at = nextSlot(now, slotTime(best, d, fixed), d);
-        return at;
-      };
-      const visuals = (template: string, since: Date) =>
-        dbx
-          .select({
-            id: V.id,
-            format: V.format,
-            content: V.content,
-            caption: V.caption,
-            hasPhoto: sql<boolean>`${V.photo} IS NOT NULL`,
-          })
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, st.organizationId),
-              eq(V.establishmentId, st.establishmentId),
-              eq(V.template, template),
-              gte(V.updatedAt, since),
-            ),
-          );
-      const complete = (template: "menu_du_jour" | "evenement", v: { content: unknown; hasPhoto: boolean }) => {
-        try {
-          return missingFields(parseContent(template, v.content), v.hasPhoto).length === 0;
-        } catch {
-          return false;
-        }
-      };
-      if (st.autoMenu) {
-        for (const v of await visuals("menu_du_jour", parisInstant(today, "00:00"))) {
-          if (!isPostableFormat(v.format) || !complete("menu_du_jour", v)) continue;
-          let at = parisInstant(today, st.menuTime);
-          if (at.getTime() < now.getTime()) {
-            if (parisTime(now) >= "14:30") continue;
-            at = new Date(now.getTime() + 10 * 60_000);
-          }
-          const caption = v.caption?.trim() || suggestCaption(parseContent("menu_du_jour", v.content), brand);
-          if (
-            await createAutoPost(dbx, st, {
-              source: "menu_du_jour",
-              sourceKey: `${v.id}:${today}`,
-              at,
-              visualId: v.id,
-              format: v.format,
-              caption,
-            })
-          )
-            created++;
-        }
-      }
-      if (st.autoEvents) {
-        for (const v of await visuals("evenement", new Date(now.getTime() - 2 * 86_400_000))) {
-          // Un visuel déjà publié ou programmé (dont ceux créés pour une fermeture) n'est pas un nouvel événement.
-          const [used] = await dbx.select({ id: P.id }).from(P).where(eq(P.visualId, v.id)).limit(1);
-          if (used || !isPostableFormat(v.format) || !complete("evenement", v)) continue;
-          const caption = v.caption?.trim() || suggestCaption(parseContent("evenement", v.content), brand);
-          if (
-            await createAutoPost(dbx, st, {
-              source: "evenement",
-              sourceKey: v.id,
-              at: slot(st.eventTime),
-              visualId: v.id,
-              format: v.format,
-              caption,
-            })
-          )
-            created++;
-        }
-        const X = schema.reservationExceptions;
-        const closures = await dbx
-          .select({ id: X.id, day: X.day, note: X.note })
-          .from(X)
-          .where(
-            and(
-              eq(X.organizationId, st.organizationId),
-              eq(X.establishmentId, st.establishmentId),
-              eq(X.closed, true),
-              isNull(X.serviceId),
-              gte(X.day, addDaysIso(today, 1)),
-              lte(X.day, addDaysIso(today, 60)),
-            ),
-          );
-        for (const c of closures) {
-          const announce = addDaysIso(c.day, -st.closureDaysBefore);
-          if (announce > today) continue; // pas encore le moment : la passe d'un jour suivant s'en charge
-          const at = slot(st.eventTime);
-          if (at.getTime() >= parisInstant(c.day, "00:00").getTime()) continue;
-          const content: StudioContent = { template: "evenement", data: closureEventContent(c.day, c.note, today) };
-          if (
-            await createAutoPost(dbx, st, {
-              source: "fermeture",
-              sourceKey: c.id,
-              at,
-              notAfter: parisInstant(c.day, "00:00"),
-              newVisual: content,
-              format: "carre",
-              caption: suggestCaption(content, brand),
-            })
-          )
-            created++;
-        }
-      }
-      if (st.autoReviews) {
-        const RV = schema.reviews;
-        const reviews = await dbx
-          .select({ id: RV.id, rating: RV.rating, author: RV.author, text: RV.text, source: RV.source })
-          .from(RV)
-          .where(
-            and(
-              eq(RV.organizationId, st.organizationId),
-              eq(RV.establishmentId, st.establishmentId),
-              gte(RV.rating, st.reviewMinRating),
-              isNotNull(RV.text),
-              gte(RV.createdAt, new Date(now.getTime() - 3 * 86_400_000)),
-              sql`char_length(trim(${RV.text})) >= 20`,
-            ),
-          )
-          .orderBy(desc(RV.rating), asc(RV.createdAt))
-          .limit(10);
-        for (const r of reviews) {
-          const [done] = await dbx
-            .select({ id: P.id })
-            .from(P)
-            .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "avis"), eq(P.sourceKey, r.id)));
-          if (done) continue;
-          // Au plus un avis par jour : après le dernier avis déjà programmé.
-          const [last] = await dbx
-            .select({ at: P.scheduledAt })
-            .from(P)
-            .where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "avis"), ne(P.status, "annule")))
-            .orderBy(desc(P.scheduledAt))
-            .limit(1);
-          const minDay =
-            last && last.at.getTime() >= now.getTime() - 86_400_000 ? addDaysIso(parisDay(last.at), 1) : undefined;
-          const content: StudioContent = {
-            template: "avis",
-            data: reviewVisualContent({
-              rating: r.rating,
-              author: r.author,
-              text: r.text!,
-              sourceLabel: sourceLabel(r.source),
-            }),
-          };
-          if (
-            await createAutoPost(dbx, st, {
-              source: "avis",
-              sourceKey: r.id,
-              at: slot(st.reviewTime, minDay),
-              newVisual: content,
-              format: "carre",
-              caption: suggestCaption(content, brand),
-            })
-          )
-            created++;
-        }
-      }
       if (st.autoPhotos) {
         // Ma photothèque : une photo tous les 7 / N jours, la moins récemment publiée d'abord (jamais deux fois avant d'avoir tout publié).
         const gap = Math.max(1, Math.floor(7 / st.photosPerWeek));

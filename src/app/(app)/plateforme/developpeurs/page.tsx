@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -7,8 +6,9 @@ import { loadCodeMap, repoUrl, type CodeMeasures } from "@/lib/platform/code-map
 import { QUALITY_AXES, QUALITY_EVALUATIONS, QUALITY_NEXT, qualityScore } from "@/lib/platform/quality";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../tabs";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Développeurs" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Développeurs");
 export const dynamic = "force-dynamic";
 
 const nf = new Intl.NumberFormat("fr-FR");

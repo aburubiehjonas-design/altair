@@ -455,7 +455,7 @@ export async function populateDemoOrganization(
     ],
   });
   // Réservations de démonstration : services Midi et Soir, quelques tables réservées aujourd'hui et demain (clients fictifs).
-  await createDefaultServices(ctx, brasserie.id);
+  await createDefaultServices(ctx, brasserie.id, { serviceCapacity: 60 });
   const tbl = Object.fromEntries((await establishmentTables(ctx, brasserie.id)).map((t) => [t.label, t.id]));
   const R = (
     day: string,

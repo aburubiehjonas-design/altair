@@ -1,5 +1,5 @@
 "use client";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
 import { unpairDeviceAction } from "@/app/tablette/actions";
 
@@ -7,7 +7,10 @@ import { unpairDeviceAction } from "@/app/tablette/actions";
  * Bouton « Déconnexion » d'une tablette ou d'un téléphone appairé (HACCP, Achats, borne de pointage), v0.364.
  * Une confirmation explique qu'il faudra un nouveau code ou QR code d'un responsable pour revenir : un appui
  * accidentel en cuisine ne coupe rien.
+ * v0.591 (AP-18, audit applis v0.571) : le bouton rouge se maintient 2 secondes au doigt, sans code : un client ou un
+ * salarié de passage ne débranche plus la borne d'un simple appui. Au clavier, l'activation reste directe.
  */
+const HOLD_MS = 2000;
 export function DeviceLogout({
   mode,
   deviceName,
@@ -20,6 +23,22 @@ export function DeviceLogout({
   moduleLabel: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [holding, setHolding] = useState(false);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+  };
+  const start = () => {
+    stop();
+    setHolding(true);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      formRef.current?.requestSubmit();
+    }, HOLD_MS);
+  };
   return (
     <>
       <button
@@ -60,14 +79,29 @@ export function DeviceLogout({
           <span className="font-medium">Tablettes et téléphones</span>. Vous pourrez aussi vous connecter avec votre
           propre compte.
         </p>
-        <form action={unpairDeviceAction} className="grid gap-2 p-6">
+        <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">
           <input type="hidden" name="mode" value={mode} />
           <button
             type="submit"
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-danger text-base font-semibold text-white touch-manipulation"
+            data-device-unpair
+            onClick={(e) => {
+              // Doigt ou souris : seul l'appui maintenu envoie (detail > 0). Clavier (detail 0) : envoi direct.
+              if (e.detail > 0) e.preventDefault();
+            }}
+            onPointerDown={start}
+            onPointerUp={stop}
+            onPointerLeave={stop}
+            onPointerCancel={stop}
+            onContextMenu={(e) => e.preventDefault()}
+            className="relative inline-flex h-12 w-full select-none items-center justify-center gap-2 overflow-hidden rounded-xl bg-danger text-base font-semibold text-white touch-manipulation [-webkit-touch-callout:none]"
           >
-            <LogOut className="h-5 w-5" aria-hidden />
-            Déconnecter l&apos;appareil
+            <span
+              aria-hidden
+              className="absolute inset-y-0 left-0 bg-white/25"
+              style={{ width: holding ? "100%" : "0%", transition: holding ? `width ${HOLD_MS}ms linear` : "none" }}
+            />
+            <LogOut className="relative h-5 w-5" aria-hidden />
+            <span className="relative">{holding ? "Continuez d'appuyer…" : "Maintenir pour déconnecter"}</span>
           </button>
           <button
             type="button"

@@ -93,7 +93,10 @@ writeFileSync(
       appName: app.storeName,
       webDir: "www",
       backgroundColor: IVORY,
-      appendUserAgent: `AltairApp/${app.code}`,
+      // Version de l'application dans l'empreinte (AP-07, v0.592) : le site propose la mise à jour d'une version trop ancienne.
+      appendUserAgent: `AltairApp/${app.code} AltairAppVersion/${version}`,
+      // Zoom à deux doigts permis (AP-15, v0.592) : texte d'une fiche ou d'une photo lisible sans lunettes.
+      zoomEnabled: true,
       server: { url, errorPath: "offline.html", allowNavigation: hosts },
       android: { allowMixedContent: false, captureInput: true },
       ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: false },
@@ -187,6 +190,18 @@ if (push && pushAndroid) {
   );
 }
 
+// Position pour le pointage au téléphone (AP-03, v0.592) : sans ces droits, la vue web refuse toute demande de position
+// et le pointage limité au restaurant échoue. Seulement les applis qui pointent (POINTEUSE, PLANNING).
+if (wantAndroid && app.location)
+  edit("android/app/src/main/AndroidManifest.xml", (s) =>
+    s.includes("ACCESS_FINE_LOCATION")
+      ? s
+      : s.replace(
+          /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
+          `$1\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location" android:required="false" />`,
+        ),
+  );
+
 if (wantAndroid) {
   edit("android/app/src/main/AndroidManifest.xml", (s) =>
     s.includes("android.permission.CAMERA")
@@ -235,6 +250,7 @@ if (wantIos) {
       NSCameraUsageDescription: app.camera,
       NSPhotoLibraryUsageDescription: "Choisir une photo déjà prise pour l'ajouter dans ALTAIR.",
       ITSAppUsesNonExemptEncryption: false,
+      ...(app.location ? { NSLocationWhenInUseUsageDescription: app.location } : {}),
     };
     for (const [k, v] of Object.entries(add)) {
       const value = typeof v === "boolean" ? `<${v}/>` : `<string>${xml(v).replaceAll("\\'", "'")}</string>`;
@@ -255,6 +271,24 @@ if (wantIos) {
         push && pushIos ? "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;" : "$1",
       ),
   );
+}
+
+if (wantIos) {
+  // Retour en arrière d'un glissement depuis le bord gauche (AP-14, v0.592) : Capacitor ne l'active pas. Le gabarit
+  // Capacitor 9 crée la vue web dans CapacitorView.swift (SwiftUI) : il crée maintenant notre sous-classe.
+  edit("ios/App/App/CapacitorView.swift", (s) => {
+    if (s.includes("AltairBridgeViewController")) return s;
+    if (!/\n {8}CAPBridgeViewController\(\)\n/.test(s))
+      throw new Error("CapacitorView.swift inattendu : création de CAPBridgeViewController introuvable");
+    return `${s.replace(/\n {8}CAPBridgeViewController\(\)\n/, "\n        AltairBridgeViewController()\n")}
+class AltairBridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        webView?.allowsBackForwardNavigationGestures = true
+    }
+}
+`;
+  });
 }
 
 if (push && pushIos) {

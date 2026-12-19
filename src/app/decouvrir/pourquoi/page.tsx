@@ -9,7 +9,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = {
   title: "Pourquoi ALTAIR est gratuit, et le restera",
   description:
-    "ALTAIR ne sera jamais payant. Il a été créé par un restaurateur pour que chaque restaurant, même sans moyens, ait accès aux outils que d'autres facturent chaque mois.",
+    "ALTAIR ne sera jamais payant. Créé par un restaurateur pour que chaque restaurant, même sans moyens, ait les outils que d'autres facturent chaque mois.",
   alternates: { canonical: "/decouvrir/pourquoi" },
 };
 

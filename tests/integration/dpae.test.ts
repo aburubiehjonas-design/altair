@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openFileData } from "@/lib/team/file-crypt";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -108,7 +109,8 @@ describe("DPAE en un clic", () => {
       .select({ data: schema.employeeFiles.data })
       .from(schema.employeeFiles)
       .where(eq(schema.employeeFiles.id, r.fileId));
-    expect(await pdfOk(new Uint8Array(row!.data))).toBeGreaterThan(0);
+    // Pièce chiffrée dans la base (audit sécurité N-06) : relue en clair.
+    expect(await pdfOk(new Uint8Array(openFileData(row!.data)))).toBeGreaterThan(0);
     const audit = await db
       .select()
       .from(schema.auditLog)

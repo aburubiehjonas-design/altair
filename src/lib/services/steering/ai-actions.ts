@@ -33,7 +33,7 @@ import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { MENU_WINDOW_DAYS } from "@/lib/services/steering/recommendations";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
-import { lastPrices } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { enqueueMail } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -78,7 +78,7 @@ export async function prepareNegotiation(
     .where(and(eq(schema.purchaseItems.id, v.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new AiActionError("Produit introuvable.");
   const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const last = (await lastPrices(ctx, ests, today, [item.id], dbx, { excludeTransfers: true })).get(item.id);
+  const last = (await lastPricesUnchecked(ctx, ests, today, [item.id], dbx, { excludeTransfers: true })).get(item.id);
   if (!last || !last.supplierId || last.source === "catalogue")
     throw new AiActionError("Aucun achat facturé ou reçu pour ce produit : fournisseur inconnu.");
   const [supplier] = await dbx

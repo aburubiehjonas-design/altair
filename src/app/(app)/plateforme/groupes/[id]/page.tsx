@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -15,8 +14,9 @@ import {
   setGroupEstablishmentsAction,
 } from "../actions";
 import { PlatformTabs, dateTimeFr, iconButton } from "../../tabs";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Groupe d'établissements" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Groupe d'établissements");
 export const dynamic = "force-dynamic";
 
 const check = "h-4 w-4 accent-[var(--color-accent)]";

@@ -102,6 +102,19 @@ describe("compte du Club", () => {
     expect(s).toMatchObject({ created: 0, updated: 0, cancelled: 0, unchanged: 2 });
   });
 
+  it("une fiche validée sur le site du Club n'est plus comptée « à valider », sans historique", async () => {
+    expect((await listGroupBookings(A.ctx, est, "2026-12-15")).stats.toValidate).toBe(1);
+    page.groups[0] = { ...g1, toValidate: false };
+    const s = await syncClub(A.ctx, est, new Date("2026-12-15T10:30:00Z"), db, reader);
+    expect(s).toMatchObject({ updated: 0, unchanged: 2 });
+    const list = await listGroupBookings(A.ctx, est, "2026-12-15");
+    expect(list.stats.toValidate).toBe(0);
+    expect(list.items.find((i) => i.externalRef === "EX-1")!.toValidate).toBe(false);
+    page.groups[0] = g1;
+    await syncClub(A.ctx, est, new Date("2026-12-15T10:35:00Z"), db, reader);
+    expect((await listGroupBookings(A.ctx, est, "2026-12-15")).stats.toValidate).toBe(1);
+  });
+
   it("une modification du Club met à jour le groupe et garde l'historique", async () => {
     page.groups[0] = { ...g1, pax: 40, changeNote: "AJOUT CAFÉ" };
     const s = await syncClub(A.ctx, est, new Date("2026-12-15T10:40:00Z"), db, reader);

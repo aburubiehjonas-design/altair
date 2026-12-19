@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Upload } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
@@ -68,6 +68,15 @@ export async function CashView({
               <RefreshCw className="h-4 w-4" aria-hidden />
               {p.connected ? "Synchroniser Pennylane" : "Connecter Pennylane"}
             </Link>
+            {!p.connected && manage && (
+              <Link
+                href={`/banque/import?e=${est.id}`}
+                className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm lg:h-10"
+              >
+                <Upload className="h-4 w-4" aria-hidden />
+                Importer un relevé
+              </Link>
+            )}
           </div>
         }
       />

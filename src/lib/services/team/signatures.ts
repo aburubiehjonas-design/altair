@@ -7,6 +7,7 @@
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { sealFileData } from "@/lib/team/file-crypt";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -731,7 +732,7 @@ async function finalizeSignature(
         fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf"),
         mime: "application/pdf",
         size: sealed.byteLength,
-        data: Buffer.from(sealed),
+        data: sealFileData(sealed),
         sha256: signedSha,
         visibleToEmployee: true,
         uploadedBy: r.createdBy,

@@ -9,9 +9,9 @@ import { breadcrumb } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: "Alternatives gratuites à Combo, Skello, Traqfood, Yokitup et BackResto",
+  title: "Alternatives gratuites à Combo, Skello, Traqfood, Yokitup",
   description:
-    "ALTAIR, l'alternative gratuite aux logiciels de restaurant payants : planning, pointeuse, HACCP, commandes et fiches techniques à 0 €. Comparaisons factuelles, prix publics sourcés et datés.",
+    "L'alternative gratuite aux logiciels de restaurant payants (Combo, Skello, Traqfood, Yokitup, BackResto) : comparaisons factuelles, prix publics sourcés et datés.",
   alternates: { canonical: "/decouvrir/alternatives" },
 };
 

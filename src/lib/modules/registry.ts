@@ -343,7 +343,7 @@ export const MODULES: readonly ModuleDef[] = [
     icon: "Boxes",
     phase: 3,
     status: "in_development",
-    href: "/stocks",
+    href: "/stocks/inventaires", // AC-12 : /stocks est réservé à l'administration ALTAIR
     specSection: 15,
     summary:
       "Produits, stock en continu, seuils et alertes, pertes, inventaires valorisés et consommation réelle ; stock théorique (ventes × fiches, chiffre séparé), écart théorique / réel valorisé, rotation et alerte de surstock ; transferts entre établissements valorisés au coût de sortie ; DLC à venir.",
@@ -483,7 +483,7 @@ export const MODULES: readonly ModuleDef[] = [
   },
   {
     slug: "reservations-google",
-    label: "Réservations Google",
+    label: "Réservations",
     group: "Croissance",
     icon: "CalendarCheck",
     phase: 8,
@@ -539,7 +539,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/studio",
     specSection: 24,
     summary:
-      "Visuels prêts à publier dessinés dans le navigateur, sans service payant : menu du jour, plat à la une avec photo, événement, avis client ; charte graphique de l'établissement (couleurs, police, logo, compte Instagram), export PNG aux formats Instagram et Facebook, partage direct depuis la tablette, légende proposée ; bouton « Programmer la publication » vers Réseaux sociaux ; vidéo à venir.",
+      "Studio masqué (v0.548, choix du porteur le 17/12/2026) : les publications Instagram, Facebook et Google partent d'une photo de Mes photos ; plus aucun lien ni option ne mène au Studio (audit Marketing MK-05, v0.582).",
   },
   {
     slug: "reseaux-sociaux",
@@ -551,7 +551,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/reseaux-sociaux",
     specSection: 25,
     summary:
-      "Calendrier des publications Instagram et Facebook à partir des visuels du Studio : programmation, validation, annulation ; préparation automatique (désactivée par défaut) du menu du jour, des événements, des fermetures exceptionnelles et des beaux avis, à l'heure choisie, avec ou sans validation ; images dessinées aux couleurs de la charte ; statistiques par publication (personnes touchées, réactions, commentaires, partages, enregistrements). Publication par l'API Graph de Meta en attente d'accès : rien n'est publié tant que la page Facebook n'est pas reliée.",
+      "Calendrier des publications Instagram et Facebook à partir d'une photo de Mes photos : programmation, validation, annulation ; préparation automatique (désactivée par défaut) des fermetures exceptionnelles et des beaux avis (sans le nom du client, toujours à valider), à l'heure choisie ; statistiques par publication. Application Meta d'ALTAIR créée le 14/12/2026, Instagram relié le 18/12/2026 ; examen Meta (App Review) pas encore envoyé : seuls les comptes du porteur peuvent publier.",
   },
   {
     slug: "reputation",
@@ -575,7 +575,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/instagram",
     specSection: 25,
     summary:
-      "Instagram relié en un clic (avec la page Facebook) : photos, carrousels (2 à 10 photos) et stories programmés, photo publiée seule N fois par semaine depuis Ma photothèque (jamais deux fois la même avant d'avoir tout publié), publications préparées automatiquement (menu du jour, événements, fermetures, beaux avis) à valider ou non, statistiques (vues, personnes touchées, j'aime, commentaires, partages, enregistrements, abonnés), profil en lecture (Meta ne permet pas de modifier la bio ni la photo). Publication par l'API de Meta dès que l'application Meta d'ALTAIR est créée.",
+      "Instagram relié en un clic (avec la page Facebook) : photos, carrousels (2 à 10 photos) et stories programmés, photo publiée seule N fois par semaine depuis Ma photothèque (jamais deux fois la même avant d'avoir tout publié), publications préparées automatiquement (fermetures, beaux avis sans nom du client) à valider, statistiques (vues, personnes touchées, j'aime, commentaires, partages, enregistrements, abonnés), profil en lecture (Meta ne permet pas de modifier la bio ni la photo). Publication par l'API de Meta : application créée le 14/12/2026, examen Meta pas encore envoyé (seuls les comptes du porteur publient).",
   },
   {
     slug: "facebook",
@@ -587,7 +587,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/facebook",
     specSection: 25,
     summary:
-      "Page Facebook reliée en un clic : photos, publications de plusieurs photos et stories programmées, photothèque partagée avec Instagram et Google, publications automatiques, statistiques, infos de la page modifiables depuis ALTAIR (à propos, téléphone, site, e-mail, horaires). Publication par l'API de Meta dès que l'application Meta d'ALTAIR est créée.",
+      "Page Facebook reliée en un clic : photos, publications de plusieurs photos et stories programmées, photothèque partagée avec Instagram et Google, publications automatiques, statistiques, infos de la page modifiables depuis ALTAIR (à propos, téléphone, site, e-mail, horaires). Publication par l'API de Meta : application créée le 14/12/2026, examen Meta pas encore envoyé (seuls les comptes du porteur publient).",
   },
   {
     slug: "referencement",

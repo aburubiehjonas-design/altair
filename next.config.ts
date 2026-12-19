@@ -61,9 +61,10 @@ const nextConfig: NextConfig = {
       // Fichier d'une facture (v0.541) : affiché dans la page de la facture d'ALTAIR même (jamais par un autre site).
       { source: "/finance/factures/:id/fichier", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Images du site public et logos (v0.321) : gardés un jour par le navigateur au lieu d'être redemandés à chaque page.
+      // SV-17 (v0.586) : captures du site gardées 30 jours (une capture remplacée change de nom ou attend au plus 30 jours).
       {
         source: "/site/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }],
       },
       {
         source: "/brand/:path*",

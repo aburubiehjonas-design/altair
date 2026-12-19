@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 describe("chiffrement des pièces des salariés", () => {
-  it("identité chiffrée en base, relue en clair ; bulletin en clair", async () => {
+  it("identité et bulletin chiffrés en base, relus en clair (toutes catégories, N-06)", async () => {
     const id = await uploadEmployeeFile(A.ctx, emp, { category: "identite", fileName: "passeport.pdf", bytes: PDF });
     const bul = await uploadEmployeeFile(A.ctx, emp, {
       category: "bulletin",
@@ -54,7 +54,8 @@ describe("chiffrement des pièces des salariés", () => {
     expect(isSealedFile(await raw(idId))).toBe(true);
     expect((await raw(idId)).toString("latin1")).not.toContain("PASSEPORT-FICTIF");
     expect(Buffer.from((await readEmployeeFile(A.ctx, idId)).data)).toEqual(Buffer.from(PDF));
-    expect(isSealedFile(await raw(bulId))).toBe(false);
+    expect(isSealedFile(await raw(bulId))).toBe(true);
+    expect(Buffer.from((await readEmployeeFile(A.ctx, bulId)).data)).toEqual(Buffer.from(PDF));
   });
 
   it("pièce d'avant (en clair) : relue telle quelle, puis chiffrée par le planificateur", async () => {

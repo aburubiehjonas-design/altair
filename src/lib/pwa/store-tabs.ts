@@ -7,14 +7,14 @@ import type { Permission } from "@/lib/auth/permissions";
 export const STORE_TABS: Record<string, { href: string; permission: Permission; employee?: boolean }[]> = {
   pointeuse: [
     { href: "/pointeuse", permission: "clock.view" },
-    { href: "/pointeuse/semaine", permission: "clock.view" },
+    { href: "/pointeuse/semaine", permission: "team.view" },
     { href: "/pointeuse/emargement", permission: "clock.manage" },
     { href: "/moi/pointer", permission: "self.view", employee: true },
     { href: "/pointeuse/borne", permission: "clock.kiosk" },
   ],
   haccp: [
     { href: "/haccp", permission: "haccp.view" },
-    { href: "/haccp/releves", permission: "haccp.view" },
+    { href: "/haccp/releves", permission: "haccp.record" },
     { href: "/haccp/historique", permission: "haccp.view" },
     { href: "/haccp/suivi", permission: "haccp.view" },
   ],

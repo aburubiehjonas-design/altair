@@ -1,5 +1,4 @@
 import { Img } from "@/components/ui/img";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -39,8 +38,9 @@ import {
   setCatalogManagerAction,
   updateCatalogItemAction,
 } from "./actions";
+import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
-export const metadata: Metadata = { title: "Administration ALTAIR · Base Achats" };
+export const generateMetadata = platformMetadata("Administration ALTAIR · Base Achats");
 export const dynamic = "force-dynamic";
 
 const CATEGORY_LABEL = {

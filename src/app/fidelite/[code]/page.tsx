@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { signupInfo } from "@/lib/services/marketing/loyalty-cards";
 import { SignupForm } from "./signup";
 
@@ -9,6 +10,8 @@ export const dynamic = "force-dynamic";
 export default async function LoyaltySignupPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const info = await signupInfo(code);
+  // Vraie réponse 404 pour un lien inconnu (audit sécurité N-10) : message dans not-found.tsx.
+  if (!info) notFound();
   return (
     <main className="relative grid min-h-dvh place-items-center px-4 py-8">
       <div className="relative w-full max-w-md">

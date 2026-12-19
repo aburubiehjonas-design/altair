@@ -74,7 +74,7 @@ export default async function StaffMealsPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Menus"
+        eyebrow="Fiches techniques"
         title="Repas du personnel"
         description="Le repas d'équipe saisi depuis la fiche du plat : offert, au coût de revient ou à prix libre, pour chaque salarié. Coût matière calculé au dernier prix d'achat, récapitulatif du mois et avantage en nature estimé pour la paie."
         actions={

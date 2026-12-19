@@ -9,7 +9,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = {
   title: "ALTAIR pour les groupes de restauration",
   description:
-    "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par établissement, journal d'audit, HACCP, planning et achats suivis site par site.",
+    "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par site, journal d'audit, HACCP, planning et achats suivis site par site.",
   alternates: { canonical: "/decouvrir/groupes" },
 };
 

@@ -1,14 +1,25 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { QrCode, X } from "lucide-react";
-import { codeFromQr } from "./qr-code";
+import { codeFromQr } from "@/app/tablette/qr-code";
+import { cardCodeFromQr } from "@/lib/loyalty/card-qr";
 
 /**
  * Lecture du QR code d'appairage avec l'appareil photo (v0.343) : dans les applications des stores, l'appareil photo du
  * téléphone ouvrirait le lien dans le navigateur et non dans l'application ; le QR code se lit donc ici. Le code lu remplit
  * le champ du formulaire et l'envoie. Sans caméra (refus, ordinateur), le code se tape à la main.
+ * v0.573.2 (audit Marketing MK-09, avancé à la demande de Jonas) : aussi pour la carte de fidélité d'un client (`kind="carte"`), lue au comptoir dans ALTAIR
+ * ou dans l'application MARKETING, où le personnel est connecté.
  */
-export function QrScanner({ inputId = "code" }: { inputId?: string }) {
+export function QrScanner({
+  inputId = "code",
+  kind = "tablette",
+  label = "Scanner le QR code",
+}: {
+  inputId?: string;
+  kind?: "tablette" | "carte";
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -43,7 +54,7 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
             g.drawImage(v, 0, 0, canvas.width, canvas.height);
             const img = g.getImageData(0, 0, canvas.width, canvas.height);
             const hit = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-            const code = hit ? codeFromQr(hit.data) : null;
+            const code = hit ? (kind === "carte" ? cardCodeFromQr(hit.data) : codeFromQr(hit.data)) : null;
             if (code) {
               stopped = true;
               const form = holder.current?.closest("form");
@@ -69,7 +80,7 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [open, inputId]);
+  }, [open, inputId, kind]);
 
   return (
     <div ref={holder}>
@@ -99,7 +110,7 @@ export function QrScanner({ inputId = "code" }: { inputId?: string }) {
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-base font-semibold text-fg shadow-xs hover:border-border-strong"
         >
           <QrCode className="h-5 w-5" aria-hidden />
-          Scanner le QR code
+          {label}
         </button>
       )}
       {error && (
