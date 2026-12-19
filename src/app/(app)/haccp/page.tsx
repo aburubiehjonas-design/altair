@@ -59,7 +59,7 @@ export default async function HaccpPage({
   const canRecord = hasPermission(s.ctx, "haccp.record");
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const cur = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canTasks = hasPermission(s.ctx, "tasks.view"),
+  const canTasks = hasPermission(s.ctx, "tasks.view") && moduleVisible("taches", viewOf(s.org)),
     canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   /**
    * Accueil en trois blocs (H-01, audit HACCP v0.429) : la tâche du moment, les tuiles, « Plus ». Le reste n'apparaît que
@@ -110,7 +110,7 @@ export default async function HaccpPage({
         ) : (
           <NowCard now={now} establishmentId={cur.id} canRecord={canRecord} />
         )}
-        <ModuleTiles grid={grid} query={q} hide={hide} />
+        <ModuleTiles grid={grid} query={q} hide={hide} canRecord={canRecord} />
         <MoreLinks
           label="Plus"
           items={[

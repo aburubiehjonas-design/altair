@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.590.0] — 19/12/2026 — Applis : fichiers et documents qui s'ouvrent
+
+### Corrigé (audit des applis du 18/12, lot 1 sur 3, choix de Jonas « Lots 1 à 3, un par un »)
+- **Fichiers dans les applis (AP-01, AP-02)** : la vue web des applications (Capacitor 9) ne sait ni enregistrer un fichier ni passer la session à Safari. Dans une application des stores, un lien vers un fichier ALTAIR (PDF, export Excel, fiche de paie, document, registre : liste `APP_FILE_ROUTES` dans `src/lib/pwa/app-files.ts`, un test vérifie qu'aucune route qui renvoie un fichier n'est oubliée) ouvre le navigateur du téléphone par un lien signé de 5 minutes (`/ouvrir/<jeton>`, HMAC dérivé de `ALTAIR_ENCRYPTION_KEY`). Le jeton fixe la personne, l'organisation, l'adresse exacte du fichier et le restaurant choisi ; la route ouvre une session de 2 minutes au nom de la personne, rejoue la page du fichier avec ses droits du moment, renvoie seulement le fichier (jamais une page) puis ferme la session. Refusé sur une tablette partagée et pendant une assistance. Formulaires d'export (GET) et « Aperçu » des documents salariés compris ; étiquettes Brother ouvertes par leur lien signé existant.
+- **POINTEUSE, « Planning seul » (AP-09)** : plus de cloche ni de « Mon compte / Aide » qui menaient à une page refusée.
+- **HACCP en lecture seule (AP-10)** : la tâche du moment, les tuiles Températures et Livraisons, le suivi par jour et l'onglet « Relevés » mènent aux pages de consultation au lieu de « Accès refusé ».
+- **Tâches du jour (AP-11)** : la tuile n'apparaît plus tant que le module Tâches est masqué.
+- **Fiche POINTEUSE des stores (AP-16)** : photo de contrôle de temps en temps, plus « photo obligatoire » ; à recopier dans les consoles. Fiche MARKETING déjà réécrite par l'audit Marketing (v0.584).
+- **COMMANDE (AP-17)** : « Fournisseurs et prix » n'est plus coupé sur téléphone.
+- Aucune migration. ADR-330, K-616.
 ## [0.589.0] — 19/12/2026 — Achats : stock juste et terrain sans réseau
 
 ### Corrigé (audit Achats du 18/12, lot 3 sur 3 : AC-08, AC-09, AC-16 à AC-21)

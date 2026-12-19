@@ -345,8 +345,9 @@ export default async function PurchasingHome({
           </Link>
         ))}
       </section>
+      {/* Une colonne sur téléphone (AP-17, audit applis v0.571) : « Fournisseurs et prix » était coupé à 390 px. */}
       {more.length > 0 && (
-        <nav aria-label="Plus" className="grid grid-cols-2 gap-2">
+        <nav aria-label="Plus" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {more.map((t) => (
             <Link
               key={t.href}
@@ -354,7 +355,7 @@ export default async function PurchasingHome({
               className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation"
             >
               <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.title}</span>
+              <span className="min-w-0 flex-1 text-sm font-semibold leading-tight">{t.title}</span>
               <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
             </Link>
           ))}

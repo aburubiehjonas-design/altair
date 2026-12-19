@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
@@ -38,6 +39,7 @@ export default async function HaccpDailyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
+  const canRecord = hasPermission(s.ctx, "haccp.record");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -117,7 +119,7 @@ export default async function HaccpDailyPage({
                       scope="row"
                       className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
                     >
-                      <Link href={r.href} className="hover:underline">
+                      <Link href={canRecord ? r.href : readHref(r.href)} className="hover:underline">
                         {r.label}
                       </Link>
                     </th>
@@ -216,4 +218,11 @@ export default async function HaccpDailyPage({
       )}
     </>
   );
+}
+
+/** Accès en lecture seule (AP-10, audit applis v0.571) : la ligne mène à la page de consultation, pas à la saisie. */
+function readHref(href: string): string {
+  return href
+    .replace("/haccp/releves", "/haccp/temperatures")
+    .replace("/haccp/receptions/nouvelle", "/haccp/receptions");
 }

@@ -14,11 +14,14 @@ export function AccountMenu({
   name,
   role,
   logout,
+  pagesOpen = true,
 }: {
   initials: string;
   name: string;
   role: string;
   logout: ReactNode;
+  /** false : compte « Mon planning » seul (audit des applis AP-09), ces pages le renverraient à son pointage. */
+  pagesOpen?: boolean;
 }) {
   // Ouvert pour une page donnée : changer de page le referme sans effet ni état en double.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -69,16 +72,18 @@ export function AccountMenu({
             <p className="truncate text-sm font-semibold text-fg">{name}</p>
             <p className="truncate text-xs text-muted">{role}</p>
           </div>
-          <div className="pt-1">
-            <Link role="menuitem" href="/profil" className={row}>
-              <UserRound className="h-4 w-4 text-muted" aria-hidden />
-              Mon compte
-            </Link>
-            <Link role="menuitem" href="/aide" className={row}>
-              <CircleHelp className="h-4 w-4 text-muted" aria-hidden />
-              Aide
-            </Link>
-          </div>
+          {pagesOpen && (
+            <div className="pt-1">
+              <Link role="menuitem" href="/profil" className={row}>
+                <UserRound className="h-4 w-4 text-muted" aria-hidden />
+                Mon compte
+              </Link>
+              <Link role="menuitem" href="/aide" className={row}>
+                <CircleHelp className="h-4 w-4 text-muted" aria-hidden />
+                Aide
+              </Link>
+            </div>
+          )}
           <div className="mt-1 border-t border-border pt-1" data-account-logout>
             {logout}
           </div>

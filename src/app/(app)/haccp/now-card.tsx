@@ -117,7 +117,7 @@ export function NowCard({
             <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Plus tard</p>
             <ul className="divide-y divide-border/60">
               {[first, ...rest].slice(0, 4).map((t) => (
-                <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />
+                <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
               ))}
             </ul>
             {rest.length > 3 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 3} plus tard</p>}
@@ -199,7 +199,7 @@ export function NowCard({
           <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Ensuite</p>
           <ul className="divide-y divide-border/60">
             {rest.slice(0, 4).map((t) => (
-              <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />
+              <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
             ))}
           </ul>
           {rest.length > 4 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 4} plus tard</p>}
@@ -209,23 +209,32 @@ export function NowCard({
   );
 }
 
-function NextRow({ t, nowHHMM }: { t: NowTask; nowHHMM: string }) {
+function NextRow({ t, nowHHMM, canRecord }: { t: NowTask; nowHHMM: string; canRecord: boolean }) {
   const Icon = ICON[t.kind];
   const tone = TONE[t.state];
+  const inner = (
+    <>
+      <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{t.title}</span>
+        {t.detail && <span className="block truncate text-xs text-muted">{t.detail}</span>}
+      </span>
+      <span className={cn("shrink-0 text-xs font-semibold", tone.text)}>{dueLabel(t, nowHHMM)}</span>
+    </>
+  );
+  const row = "flex min-h-14 items-center gap-3 px-4 py-2.5 touch-manipulation";
+  // Compte en lecture seule (audit des applis AP-10, v0.590) : la tâche se lit, sans lien vers une saisie qui lui serait refusée.
   return (
     <li>
-      <Link
-        href={t.href}
-        className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-surface-2 touch-manipulation"
-        data-now-task={t.state}
-      >
-        <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{t.title}</span>
-          {t.detail && <span className="block truncate text-xs text-muted">{t.detail}</span>}
-        </span>
-        <span className={cn("shrink-0 text-xs font-semibold", tone.text)}>{dueLabel(t, nowHHMM)}</span>
-      </Link>
+      {canRecord ? (
+        <Link href={t.href} className={cn(row, "hover:bg-surface-2")} data-now-task={t.state}>
+          {inner}
+        </Link>
+      ) : (
+        <div className={row} data-now-task={t.state}>
+          {inner}
+        </div>
+      )}
     </li>
   );
 }
