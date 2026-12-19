@@ -127,7 +127,17 @@ async function measure(page) {
 }
 
 async function audit(page, url, scheme) {
-  await page.goto(BASE + url);
+  try {
+    await page.goto(BASE + url);
+  } catch (e) {
+    // Lien vers un fichier (ex. /equipe/registre, registre du personnel en CSV) trouvé par le contrôle de nuit : ce n'est pas
+    // une page, rien à mesurer (avant : tout le contrôle s'arrêtait sur « Download is starting », depuis le 16/12).
+    if (String(e).includes("Download is starting")) {
+      report.push(`↓ [${scheme}] ${url} (téléchargement, ignoré)`);
+      return;
+    }
+    throw e;
+  }
   await page.waitForLoadState("networkidle").catch(() => {});
   const m = await measure(page);
   if (m.tiny.length) {
