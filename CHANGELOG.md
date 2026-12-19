@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.616.0] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
+## [0.610.1] — 19/12/2026 — Cybersécurité, lot 1 (urgence)
 
 ### Sécurité (audit cyber global v0.610, lot 1, carte de Jonas « Les 3 lots, un par un »)
 - **CY-01 Next.js 16.4.6 → 16.5.3** (et `eslint-config-next`) : corrige les failles de l'avis de sécurité Next.js du 15/12/2026 (déni de service de l'optimiseur d'images TIFF et PNG, requêtes HEAD sur les routes en streaming, redirection d'action serveur, XSS au préchargement). L'optimiseur d'images est coupé (`images.unoptimized`, aucun motif local ni distant dans `next.config.ts`) : ALTAIR n'utilise pas `next/image` (`src/components/ui/img.tsx`).
