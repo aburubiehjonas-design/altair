@@ -11,6 +11,14 @@
 - Accès salarié « Marketing » et compte Marketing seul : arrivée sur Aujourd'hui.
 - Aucune migration. Tests : `tests/integration/marketing-aujourdhui.test.ts`, `tests/unit/access-parts.test.ts`, `tests/unit/redirect.test.ts`.
 
+## [0.633.2] — 19/12/2026 — Planning : dévalider un shift
+
+### Ajouté (demande de Jonas du 19/12 : « la possibilité aussi de dévalider le shift »)
+- **Bouton « Dévalider »** dans la petite fenêtre d'un shift validé (`quickUnvalidateShift`, grille du planning) : heures réelles effacées, le planning montre de nouveau les heures pointées ; repas prévus du shift gardés. Sans motif, comme la modification directe d'un shift validé (choix du 06/12) ; journal `shift.unvalidate` (`{ quick: true }`, avant complet).
+- Mois clôturé (Finance) ou verrouillé (RH › Fin de mois) : refusé (`loadShift` → `openPeriod`).
+- `unvalidateShift(ctx, id, null)` = annulation sans motif ; avec un texte, l'annulation motivée de « Plus d'options » et de l'émargement ne change pas.
+- Test : `tests/integration/real-hours.test.ts` (sans motif, repas gardés, journal, refus salarié, refus mois verrouillé). Aucune migration.
+
 ## [0.633.1] — 19/12/2026 — Ma fiche Google : tout se modifie depuis ALTAIR
 
 ### Ajouté (demande de Jonas du 19/12 : « changer tout ce qu'il y a sur une fiche Google depuis ALTAIR »)

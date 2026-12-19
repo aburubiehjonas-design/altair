@@ -22,7 +22,7 @@ import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, MoveRight, Plus, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { Check, Copy, MoveRight, Plus, Trash2, Undo2, UtensilsCrossed, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
@@ -39,6 +39,7 @@ import {
   quickSaveShift,
   quickSetAbsence,
   quickValidateShift,
+  quickUnvalidateShift,
   type DndResult,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
@@ -1549,6 +1550,18 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
               <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Valider le shift
             </button>
           )}
+          {shift.validated && (
+            <button
+              type="button"
+              disabled={pending}
+              data-quick-unvalidate
+              title="Annule la validation : les heures pointées sont reprises (noté au journal)"
+              onClick={() => run(quickUnvalidateShift(shift.id), done)}
+              className={btnGhost}
+            >
+              <Undo2 aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Dévalider
+            </button>
+          )}
           <button
             type="button"
             disabled={pending}
@@ -1568,8 +1581,8 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
         </div>
         {shift.validated && (
           <p className="text-xs text-muted" data-shift-validated>
-            Shift validé : les nouveaux horaires remplacent ses heures réelles (paie). Chaque changement est noté au
-            journal.
+            Shift validé : les nouveaux horaires remplacent ses heures réelles (paie). « Dévalider » reprend les heures
+            pointées. Chaque changement est noté au journal.
           </p>
         )}
         <p className="text-xs text-muted">Pour changer de jour ou de salarié : glissez le shift sur la grille.</p>
