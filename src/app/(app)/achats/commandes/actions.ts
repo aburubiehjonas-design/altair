@@ -20,6 +20,8 @@ import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import {
   OrderError,
   approveOrder,
+  assertDeliveryDate,
+  getOrder,
   rejectOrder,
   sendOrRequestApproval,
   emailOrderToSupplier,
@@ -55,6 +57,7 @@ export async function createOrderAction(_p: OrderState, f: FormData): Promise<Or
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
+    await assertDeliveryDate(s.ctx, str(f, "supplierId"), str(f, "expectedDate"));
     id = (
       await createOrder(s.ctx, {
         establishmentId: str(f, "establishmentId"),
@@ -85,6 +88,9 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   try {
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
     if (str(f, "intent") === "send") {
+      // AC-05 : pas d'envoi pour une date passée ou un jour où le fournisseur ne livre pas.
+      const o = await getOrder(s.ctx, id);
+      if (o && !o.order.groupId) await assertDeliveryDate(s.ctx, o.order.supplierId, payload.expectedDate);
       // Budget du poste dépassé (v0.401) : la commande attend la validation d'un responsable au lieu de partir.
       const r = await sendOrRequestApproval(s.ctx, id);
       if (!r.sent) waiting = true;

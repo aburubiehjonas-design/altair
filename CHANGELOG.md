@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.588.0] — 19/12/2026 — Achats : plus d'impasse ni de message trompeur
+
+### Corrigé (audit Achats du 18/12, lot 2 sur 3 : AC-04 à AC-07, AC-10 à AC-15)
+- **Autre établissement (AC-04)** : un gérant qui ouvre une commande, un bon ou un inventaire d'un établissement qui n'est pas le sien voit « Ce bon de commande appartient à un autre établissement » et un retour vers sa liste, au lieu de la page d'erreur ; le PDF répond 403 au lieu de 500 (`OtherEstablishment`, `unlessOtherEstablishment`).
+- **Dates de commande (AC-05)** : création, brouillon et envoi d'une commande faite à la main refusent une date passée ou un jour où le fournisseur ne livre pas (jours, délai, heure limite), avec la première date possible, comme le panier (`assertDeliveryDate`). Champs date avec minimum aujourd'hui.
+- **Avoirs et demandes de prix (AC-06)** : envoyés par la boîte ALTAIR quand le restaurant n'a pas relié sa boîte, comme les commandes (`teamMailConfig`).
+- **Premier inventaire (AC-07)** : le message « prix d'achat inconnu » ne demande plus une facture que le restaurant ne peut pas saisir ; il explique d'où vient le prix et comment valider tout de suite.
+- **Un seul nom, « Fiches techniques » (AC-10)** : menu (au lieu de « Recettes ») et sur-titre des 10 pages (au lieu de « ALTAIR Menus »).
+- **Liens (AC-11, AC-12)** : /stocks/produits mène à Mercuriales (Produits et stock pour l'administration), /achats/factures à Avoirs (Factures et avoirs pour l'administration) ; lien de Nouveautés corrigé ; module Stocks, page d'erreur, brouillons d'automatisation et alerte de surstock ne pointent plus vers des pages réservées.
+- **Rappel « à commander » supprimé du code (AC-13)** : `runOrderReminders` et `ORDER_REMINDER_HOUR` retirés (décision de Jonas du 15/12) ; table `supplier_order_reminders` gardée, inutilisée.
+- **Textes (AC-14, AC-15)** : « Inventaire › Dates limites » au lieu de « Stocks › … », plus de « l'onglet Stock » ; prix de réception toujours à 2 décimales (4,60 €) ; page « Réglages Achats » (au lieu de « Seuils d'achat ») ; un seul retour « Commandes » au téléphone.
+- Sans migration. K-592.
+
 ## [0.587.0] — 19/12/2026 — Achats : le fournisseur reçoit vraiment la commande
 
 ### Corrigé (audit Achats du 18/12, lot 1 sur 3 : AC-01, AC-02, AC-03)

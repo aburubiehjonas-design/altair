@@ -1,5 +1,6 @@
 # Feuille de route
 
+**18/12/2026 (v0.588)** : Achats, audit lot 2 sur 3 : plus d'impasse ni de message trompeur (autre établissement, dates de commande, avoirs sans Gmail, « Fiches techniques », liens et textes).
 **18/12/2026 (v0.587)** : Achats, audit lot 1 sur 3 : chaque commande dit si l'e-mail est vraiment parti ou s'il faut la transmettre soi-même (téléphone et bon à télécharger), et un bon refusé n'arrête plus le panier.
 
 **18/12/2026 (v0.584)** : Audit Marketing, lot 4 sur 4 : fidélité complète (carte Apple Wallet mise à jour à chaque tampon, bouton « Scanner une carte », clients d'accord WhatsApp à joindre).
