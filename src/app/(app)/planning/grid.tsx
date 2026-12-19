@@ -841,7 +841,7 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
         </div>
         <div>
           <label htmlFor="ns-days" className={lbl}>
-            Répéter ce shift sur plusieurs jours {count(dates.length)}
+            Mêmes horaires sur d’autres jours {count(dates.length)}
           </label>
           <MultiPick
             id="ns-days"
@@ -1800,7 +1800,7 @@ export function EmployeeSearch() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Chercher un salarié"
-        aria-label="Rechercher un collaborateur"
+        aria-label="Chercher un salarié"
         className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
       />
       {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}

@@ -53,7 +53,7 @@ export default function MentionsLegalesPage() {
       <section>
         <h2>Propriété</h2>
         <p>
-          Le nom ALTAIR, son logo, ses textes et son logiciel appartiennent à l&apos;éditeur. Les données saisies par un
+          Le logo, les textes et le logiciel ALTAIR appartiennent à l&apos;éditeur. Les données saisies par un
           restaurant restent les siennes.
         </p>
       </section>

@@ -2,7 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
-import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -432,10 +432,38 @@ export interface AvailableDoc {
   /** CDI rempli depuis la trame de l'avocat : Word disponible aussi. */ docx?: boolean;
 }
 
+/**
+ * Trames de l'avocat réservées aux organisations du porteur (audit juridique J-03, v0.605) : tant que l'avocat n'a pas
+ * donné son accord écrit pour les diffuser, seules les organisations dont un membre est super-administrateur d'ALTAIR, ou
+ * listées dans `TRAMES_AVOCAT_ORGANISATIONS` (identifiants séparés par des virgules), les reçoivent. Les autres
+ * restaurants gardent le modèle de contrat d'ALTAIR.
+ */
+async function lawyerTramesAllowed(organizationId: string, dbx: DB): Promise<boolean> {
+  const listed = (process.env.TRAMES_AVOCAT_ORGANISATIONS ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (listed.includes(organizationId)) return true;
+  const [row] = await dbx
+    .select({ id: schema.users.id })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(
+      and(
+        eq(schema.memberships.organizationId, organizationId),
+        eq(schema.users.platformAdmin, true),
+        isNull(schema.users.disabledAt),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
 /** Trame de l'avocat applicable à un contrat : CDI d'un poste de la liste, à 35, 39 ou 42 h. */
-async function trameFor(c: ContractData, dbx: DB) {
+async function trameFor(c: ContractData, dbx: DB, organizationId: string) {
   if (c.kind !== "cdi" || !c.weeklyHours || !TRAME_WEEKLY_HOURS.some((h) => new D(h).eq(new D(c.weeklyHours!))))
     return null;
+  if (!(await lawyerTramesAllowed(organizationId, dbx))) return null;
   return trameForPosition(c.position, dbx);
 }
 
@@ -450,7 +478,7 @@ export async function availableDocuments(
   const out: AvailableDoc[] = [];
   const t = todayParis();
   for (const { root, versions } of chains) {
-    const trame = await trameFor(root, dbx);
+    const trame = await trameFor(root, dbx, ctx.organizationId);
     const detail = `${root.kind.toUpperCase()} du ${root.startDate.split("-").reverse().join("/")}`;
     if (trame) {
       // Le NIR n'est vérifié que présent : il n'est déchiffré qu'à la génération.
@@ -820,7 +848,7 @@ async function generate(
     if (NOT_GENERATED[chain.root.kind] && kind !== "certificat")
       throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
     const target = chain.versions.find((v) => v.id === contractId)!;
-    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
+    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx, ctx.organizationId) : null;
     const missing = missingFor(kind, employer, person, target);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
@@ -991,7 +1019,7 @@ export async function generateContractDocx(
   const { e, employer, chains } = loaded;
   const chain = chains.find((ch) => ch.root.id === contractId);
   if (!chain) throw new HrDocumentError("Contrat introuvable.");
-  const trame = await trameFor(toData(chain.root), dbx);
+  const trame = await trameFor(toData(chain.root), dbx, ctx.organizationId);
   if (!trame)
     throw new HrDocumentError("Pas de trame de l'avocat pour ce contrat (CDI d'un poste de la liste, 35, 39 ou 42 h).");
   const person = hasPermission(ctx, "team.sensitive") ? withNir(loaded.person, e.socialSecurityEnc) : loaded.person;

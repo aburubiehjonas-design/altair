@@ -170,8 +170,8 @@ export async function DocumentsTab({
             name="q_doc"
             type="search"
             defaultValue={sp.q_doc ?? ""}
-            placeholder="Rechercher par nom de document"
-            aria-label="Rechercher par nom de document"
+            placeholder="Chercher un document"
+            aria-label="Chercher un document"
             className="h-10 min-w-0 flex-1 rounded-full"
           />
           <button
@@ -304,10 +304,10 @@ export async function DocumentsTab({
             </tbody>
           </table>
           {!shown.length && !pending.length && (
-            <EmptyRows title="Pas de document à afficher">
+            <EmptyRows title="Aucun document pour l'instant">
               {q || type
                 ? "Aucun document ne correspond au filtre."
-                : "Ajoutez votre premier document et faites-le signer simplement."}
+                : "Générez ou importez un document : il peut ensuite être signé en ligne."}
             </EmptyRows>
           )}
         </div>
@@ -517,6 +517,11 @@ export async function DocumentsTab({
 
       {sp.fenetre === "generer" && canManage && (
         <Modal title="Générer un document" closeHref={base} wide>
+          {/* Audit juridique J-03 (v0.605) : ALTAIR fournit des modèles, le restaurant reste seul responsable de ses contrats. */}
+          <p className="mb-3 text-xs text-muted" data-modele-a-verifier>
+            Modèle à vérifier avant signature : ALTAIR ne donne pas de conseil juridique, faites-le relire par votre
+            conseil en cas de doute.
+          </p>
           {models.length ? (
             <GenerateDocumentForm
               employeeId={e.id}

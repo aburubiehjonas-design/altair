@@ -14,7 +14,7 @@ Scripts de test : `(dossier de travail de l'audit)/integrations/` (dump.ts, dump
 - Aucun appel réel à une API externe (aucune clé, consignes : pas de connexion de production). Tesseract n'est pas installé dans ce conteneur (`which tesseract` vide) : l'OCR sur image n'a pas été exécuté, seul l'analyseur de texte l'a été.
 - Pas de revue UI navigateur ; l'UI a été lue dans le code (`src/app/(app)/connect/page.tsx`, `notifications/preferences`, `marketing`).
 - Pages web non lisibles depuis le conteneur : page INSEE SDMX (erreur serveur), fiche data.gouv DPAE (erreur serveur), FAQ partenaires OpenTable (contenu vide). Pour ces trois sources, je n'ai pas pu relire les conditions moi-même.
-- Combo, Traqfood, Yokitup, Sunday, Metro/Transgourmet/Promocash, Enedis/GRDF, Silae/PayFit : **absents du code et du registre** (grep à 0 résultat dans `src/`). Ils n'apparaissent que dans `ALTAIR_MASTER_PLAN.md` (l.21-26) et `ALTAIR_PROGRESS.md:177,327`.
+- les logiciels de planning, HACCP et achats du marché, Sunday, Metro/Transgourmet/Promocash, Enedis/GRDF, Silae/PayFit : **absents du code et du registre** (grep à 0 résultat dans `src/`). Ils n'apparaissent que dans `ALTAIR_MASTER_PLAN.md` (l.21-26) et `ALTAIR_PROGRESS.md:177,327`.
 
 ## 2. Constats positifs (avec preuve)
 
@@ -91,11 +91,11 @@ Scripts de test : `(dossier de travail de l'audit)/integrations/` (dump.ts, dump
 - Description : `syncMeteo` lit la climatologie quotidienne passée (data.gouv, département 75, station Montsouris). Elle sert à l'affichage de Finance › Bénéfice (`context-data.ts:51-66`, `readContext`). Aucune prévision météo, aucun autre département, et la prévision de CA (`forecast/adjust.ts`) ne prend pas la météo en compte. Météo-France publie des API de prévision gratuites (AROME, ARPEGE) avec un compte (data.gouv.fr, lu le 01/12).
 - Solution : API AROME ou ARPEGE (compte gratuit), station ou point selon l'adresse de l'établissement, et effet météo mesuré comme les jours fériés. Complexité M/L.
 
-### INT-009 — Logiciels cités par le porteur absents du registre (Combo, Traqfood, Yokitup, Sunday, grossistes, énergie, Silae, PayFit)
+### INT-009 — Logiciels cités par le porteur absents du registre (les logiciels de planning, HACCP et achats du marché, Sunday, grossistes, énergie, Silae, PayFit)
 - Gravité : 🟡 P2 (la règle CLAUDE.md « Ne jamais supposer… mettre à jour INTEGRATION_REGISTRY.md » n'est pas appliquée à ces outils)
-- Description : aucune fiche ni aucune ligne de code. ALTAIR_PROGRESS dit vouloir « remplacer Combo, Skello, Traqfood… », mais aucun import de reprise n'existe (historique des plannings Combo, relevés HACCP Traqfood, fiches techniques Yokitup).
-- Ce que j'ai vérifié en ligne (01/12/2026) : **Combo** a une API partenaire surtout en lecture (shifts prévus et réels, contrats avec salaire brut, CA) ; en écriture seulement le CA et le matricule ; offre « People » ; clé dans Configuration › Intégration. **Yokitup** reçoit les ventes Cashpad « via API, with support from our team » (aucune API publique Yokitup documentée). **Traqfood** et **Sunday** : aucune API publique trouvée, **non vérifié**.
-- Solution : créer les fiches dans le registre, puis prévoir un **import de reprise depuis Combo** (via son API : salariés, contrats, historique des shifts), qui peut faire gagner des jours de saisie à la migration. Complexité M.
+- Description : aucune fiche ni aucune ligne de code. ALTAIR_PROGRESS dit vouloir « remplacer les logiciels de planning, HACCP… », mais aucun import de reprise n'existe (historique des plannings de l'ancien logiciel, relevés HACCP l'application HACCP, fiches techniques le logiciel de stocks).
+- Ce que j'ai vérifié en ligne (01/12/2026) : **un logiciel de planning** a une API partenaire surtout en lecture (shifts prévus et réels, contrats avec salaire brut, CA) ; en écriture seulement le CA et le matricule ; offre « People » ; clé dans Configuration › Intégration. **le logiciel de stocks** reçoit les ventes Cashpad « via API, with support from our team » (aucune API publique le logiciel de stocks documentée). **l'application HACCP** et **Sunday** : aucune API publique trouvée, **non vérifié**.
+- Solution : créer les fiches dans le registre, puis prévoir un **import de reprise depuis un logiciel de planning** (via son API : salariés, contrats, historique des shifts), qui peut faire gagner des jours de saisie à la migration. Complexité M.
 
 ### INT-010 — `AI_GOVERNANCE.md` obsolète
 - Gravité : 🟢 P3
@@ -115,10 +115,10 @@ Légende de l'état dans le code : **Réel** = appel HTTP réel codé · **Réel
 
 | Intégration | État dans le code (preuve) | API officielle (web, 01/12/2026) | Remarques |
 |---|---|---|---|
-| Cashpad | Fichier (CSV pivot v1/v2, association de colonnes) ; aucun appel (`registry` unknown) | Pas d'API publique. Chift : commandes **clôturées** et clôtures seulement, 3 jours maximum par requête, identifiants délivrés sur demande (docs.chift.eu). Yokitup et Pennylane l'intègrent « avec le support » | RDV le 04/12. Voir INT-003 |
-| Combo | **Absent** | API partenaire surtout en lecture (shifts, contrats, CA) ; écriture du CA ; offre People (guide.combohr.com) | Utile pour la reprise. INT-009 |
-| Traqfood | **Absent** | Aucune API publique trouvée : **non vérifié** | Reprise des relevés par export ? |
-| Yokitup | **Absent** | Aucune API publique documentée ; connecte Cashpad « via API » avec son équipe | Concurrent sur stock et fiches techniques |
+| Cashpad | Fichier (CSV pivot v1/v2, association de colonnes) ; aucun appel (`registry` unknown) | Pas d'API publique. Chift : commandes **clôturées** et clôtures seulement, 3 jours maximum par requête, identifiants délivrés sur demande (docs.chift.eu). le logiciel de stocks et Pennylane l'intègrent « avec le support » | RDV le 04/12. Voir INT-003 |
+| un logiciel de planning | **Absent** | API partenaire surtout en lecture (shifts, contrats, CA) ; écriture du CA | Utile pour la reprise. INT-009 |
+| l'application HACCP | **Absent** | Aucune API publique trouvée : **non vérifié** | Reprise des relevés par export ? |
+| le logiciel de stocks | **Absent** | Aucune API publique documentée ; connecte Cashpad « via API » avec son équipe | Concurrent sur stock et fiches techniques |
 | Pennylane | Réel non vérifié (GET v2, jeton chiffré, mock en dev) `pennylane/client.ts` | API v2 publique ; `filter` date et `sort` par id (pennylane.readme.io/reference/gettransactions) | INT-007 |
 | Banques | Via Pennylane (`/transactions`, `/bank_accounts`) + import CSV/OFX (réel) | — | Conforme au choix du porteur |
 | Sunday | **Absent** | Aucune API publique trouvée (apitracker : « not enough API information ») : **non vérifié** | Partenaires listés : Lightspeed, Toast, Olo |
@@ -176,11 +176,11 @@ Fréquences (`scheduler.ts`) : passe toutes les 15 min dans le processus Next (`
 7. DPAE : dépôt manuel sur net-entreprises.fr → API DPAE (habilitation).
 8. Relevés de température : téléphone → sondes (point d'entrée prêt, aucun matériel choisi).
 9. Publication sur les réseaux : export PNG manuel → API Meta (accès standard pour ses propres comptes).
-10. Historique de reprise (Combo, Traqfood, Yokitup) : ressaisie → imports de reprise (Combo a une API).
+10. Historique de reprise (anciens logiciels de planning, HACCP, achats) : ressaisie → imports de reprise (un logiciel de planning a une API).
 
 ## 6. Sources web consultées (2026-12-01)
-- https://docs.chift.eu/connectors/pos/cashpad (lu) · https://www.yokitup.com/en/partners/cashpad (lu)
-- https://guide.combohr.com/en/articles/5929941-how-does-our-api-work (lu)
+- https://docs.chift.eu/connectors/pos/cashpad (lu) · page partenaire Cashpad d'un logiciel de stocks (lu)
+- Documentation API d'un logiciel de planning (lu)
 - https://pennylane.readme.io/reference/gettransactions (lu)
 - https://help.zenchef.com/hc/en-gb/articles/27690768125597-Zenchef-API (lu)
 - https://developers.google.com/my-business/content/prereqs (lu)
@@ -189,25 +189,25 @@ Fréquences (`scheduler.ts`) : passe toutes les 15 min dans le processus Next (`
 - https://apitracker.io/a/sundayapp (lu, source tierce, sans contenu API)
 - https://edicomgroup.com/fr/connecteurs/metro (lu)
 - https://www.data.gouv.fr/organizations/meteo-france/dataservices (lu) · https://www.data.gouv.fr/dataservices/api-series-chronologiques (lu)
-- Recherches sans lecture concluante : traqfood.com (aucune page API trouvée) ; TheFork (seulement apis.io, tiers) ; dev.opentable.com/partner-portal/faqs (contenu vide) ; data.gouv DPAE et insee.fr/fr/information/2862759 (erreur serveur) ; Enedis Data Connect (résultats PDF non lus).
+- Recherches sans lecture concluante : site d'une application HACCP (aucune page API trouvée) ; TheFork (seulement apis.io, tiers) ; dev.opentable.com/partner-portal/faqs (contenu vide) ; data.gouv DPAE et insee.fr/fr/information/2862759 (erreur serveur) ; Enedis Data Connect (résultats PDF non lus).
 
 ## 7. Notes /100
 
 - **Intelligence artificielle : 52/100.** Les plus : un socle « IA niveau 1 » déterministe solide et honnête (recommandations avec impact, aucune invention, validation humaine partout), un modèle et un tarif corrects, un plafond de dépense. Les moins : un LLM limité à 3 usages et inactif sans clé ; la lecture IA des BL probablement cassée sur Opus 5.5 (INT-001) ; un OCR gratuit fragile (INT-002) ; pas d'assistant par poste, de briefing, d'analyse des avis ni de détection statistique d'anomalies ; une gouvernance IA documentaire obsolète.
 - **Automatisations : 70/100.** Les plus : un moteur SI/ALORS riche (conditions, délais, validation), des brouillons idempotents, un arrêt d'urgence, des rappels (commandes, réservations, signatures, nuisibles), RappelConso, une file d'e-mails robuste. Les moins : le planificateur s'arrête en cascade (INT-005), aucun quota Gmail (INT-006), un planificateur dans le processus sans verrou en base, et l'essentiel des données d'entrée (ventes, avis, réservations des plateformes) reste manuel.
-- **Intégrations : 38/100.** Les plus : un registre exemplaire d'honnêteté, des secrets chiffrés, OAuth et Pennylane bien construits, des imports idempotents, du web push réel, Gmail en envoi vérifié. Les moins : **une seule intégration vérifiée en production** (l'envoi Gmail) ; Pennylane, Google, Meta, Gmail en lecture et l'IA n'ont jamais été appelés réellement ; caisse, réservations, paie, grossistes et énergie restent manuels ou absents ; Combo, Traqfood, Yokitup et Sunday ne sont pas dans le registre ; l'API Zenchef est mal renseignée ; la démo montre « tout relié » (INT-004).
+- **Intégrations : 38/100.** Les plus : un registre exemplaire d'honnêteté, des secrets chiffrés, OAuth et Pennylane bien construits, des imports idempotents, du web push réel, Gmail en envoi vérifié. Les moins : **une seule intégration vérifiée en production** (l'envoi Gmail) ; Pennylane, Google, Meta, Gmail en lecture et l'IA n'ont jamais été appelés réellement ; caisse, réservations, paie, grossistes et énergie restent manuels ou absents ; un logiciel de planning, l'application HACCP, le logiciel de stocks et Sunday ne sont pas dans le registre ; l'API Zenchef est mal renseignée ; la démo montre « tout relié » (INT-004).
 
 ## 8. Verdict : quels logiciels ALTAIR peut-il réellement remplacer, du point de vue des intégrations ?
 
 **Remplaçables aujourd'hui (pas de dépendance à une API externe)**
-- **Traqfood** (HACCP : relevés, nettoyage, DLC, étiquettes, plan de maîtrise, RappelConso) : les fonctions sont internes. Seule manque la reprise de l'historique Traqfood (aucune API publique trouvée), à conserver en archive.
-- **Combo / Skello pour le planning et la pointeuse** : c'est interne. La paie reste chez le cabinet par export CSV, comme avec Combo aujourd'hui. Réserve : l'API Combo permettrait une reprise de l'historique, qui n'est pas codée.
+- **l'application HACCP** (HACCP : relevés, nettoyage, DLC, étiquettes, plan de maîtrise, RappelConso) : les fonctions sont internes. Seule manque la reprise de l'historique l'application HACCP (aucune API publique trouvée), à conserver en archive.
+- **Logiciels de planning pour le planning et la pointeuse** : c'est interne. La paie reste chez le cabinet par export CSV, comme avec un logiciel de planning aujourd'hui. Réserve : l'API d'un logiciel de planning permettrait une reprise de l'historique, qui n'est pas codée.
 - **Outils de réponse aux avis et de publication, en mode manuel** (modèles, copier-coller), à condition d'accepter de publier à la main.
 - **Envoi d'e-mails de campagne simple** (moins de 400 destinataires, avec la réserve du quota Gmail).
 
 **Pas encore remplaçables**
 - **Cashpad** : ALTAIR ne le remplacera jamais (caisse officielle), et ne le **lit** pas encore. Tout ce qui dépend des ventes (CA, food cost, ruptures, prévisions, commandes du jour) repose sur un import CSV quotidien manuel, fragile (INT-003).
-- **Yokitup** (stocks et fiches techniques connectés à la caisse) : Yokitup lit Cashpad par API, ALTAIR non. Sans flux de ventes automatique, le stock théorique d'ALTAIR n'est pas à jour au quotidien.
+- **le logiciel de stocks** (stocks et fiches techniques connectés à la caisse) : le logiciel de stocks lit Cashpad par API, ALTAIR non. Sans flux de ventes automatique, le stock théorique d'ALTAIR n'est pas à jour au quotidien.
 - **TheFork Manager / Zenchef / OpenTable** (canal de réservation et de distribution) : aucune API connectée. ALTAIR peut servir de cahier interne avec import CSV, mais pas de gestionnaire de réservations multi-canal.
 - **Pennylane** : jamais remplacé (comptabilité officielle). Le connecteur en lecture n'a jamais été validé par un appel réel.
 - **Sunday** (paiement à table) : hors périmètre, pas d'API connue.

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 /**
@@ -94,82 +94,4 @@ export function SiteMotion() {
     };
   }, [pathname]);
   return null;
-}
-
-/**
- * Nombre qui monte jusqu'à sa valeur quand il entre dans l'écran. La valeur finale est toujours la valeur exacte
- * (le rendu serveur et « réduire les animations » l'affichent directement).
- */
-export function CountUp({
-  value,
-  format,
-  duration = 1400,
-  className,
-}: {
-  value: number;
-  format?: "euros" | "int";
-  duration?: number;
-  className?: string;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(value);
-  const last = useRef(value);
-  const seen = useRef(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
-      last.current = value;
-      return;
-    }
-    let raf = 0;
-    let started = false;
-    const run = () => {
-      if (started) return;
-      started = true;
-      const from = last.current === value ? 0 : last.current;
-      const t0 = performance.now();
-      const tick = (t: number) => {
-        const k = Math.min(1, (t - t0) / duration);
-        const eased = 1 - Math.pow(1 - k, 4);
-        setShown(Math.round(from + (value - from) * eased));
-        if (k < 1) raf = requestAnimationFrame(tick);
-        else last.current = value;
-      };
-      raf = requestAnimationFrame(tick);
-    };
-    // Déjà vu une fois : un changement de valeur (calculateur) s'anime tout de suite, même hors de l'écran.
-    if (seen.current) {
-      run();
-      return () => cancelAnimationFrame(raf);
-    }
-    if (last.current !== value) {
-      setShown(value);
-      last.current = value;
-    }
-    const io = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          seen.current = true;
-          run();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.3 },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [value, duration]);
-  const text =
-    format === "euros"
-      ? `${String(shown).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`
-      : String(shown).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return (
-    <span ref={ref} className={`num ${className ?? ""}`}>
-      {text}
-    </span>
-  );
 }

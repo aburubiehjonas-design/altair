@@ -96,8 +96,8 @@ export default async function EmargementPage({
               type="search"
               name="q"
               defaultValue={q}
-              placeholder="Rechercher un collaborateur"
-              aria-label="Rechercher un collaborateur"
+              placeholder="Chercher un salarié"
+              aria-label="Chercher un salarié"
               className="h-10 min-w-[220px] flex-1 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none"
             />
             <SubmitOnChange />

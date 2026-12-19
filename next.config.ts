@@ -50,10 +50,18 @@ const nextConfig: NextConfig = {
   // Ma carte, Affichage et le Calendrier marketing retirés (v0.523, demande du porteur) : les anciennes adresses (favoris,
   // application MARKETING déjà installée, liens des Nouveautés) ouvrent « Mes fichiers ».
   async redirects() {
-    return ["/ma-carte", "/affichage", "/calendrier-marketing", "/canva"].flatMap((p) => [
-      { source: p, destination: "/mes-fichiers", permanent: false },
-      { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
-    ]);
+    return [
+      ...["/ma-carte", "/affichage", "/calendrier-marketing", "/canva"].flatMap((p) => [
+        { source: p, destination: "/mes-fichiers", permanent: false },
+        { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
+      ]),
+      // Comparateur, calculateur et pages « alternative à » retirés (v0.605, demande du porteur : aucun nom de
+      // concurrent sur le site) : les anciennes adresses déjà connues de Google ouvrent l'accueil du site.
+      ...["/decouvrir/comparateur", "/decouvrir/calculateur", "/decouvrir/alternatives"].flatMap((p) => [
+        { source: p, destination: "/decouvrir", permanent: true },
+        { source: `${p}/:path*`, destination: "/decouvrir", permanent: true },
+      ]),
+    ];
   },
   async headers() {
     return [

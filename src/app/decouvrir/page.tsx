@@ -1,14 +1,6 @@
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
-import {
-  ArrowRight,
-  Calculator,
-  HeartHandshake,
-  MonitorSmartphone,
-  PlayCircle,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { DemoSandbox } from "@/components/site/demo";
 import { WhenVisible } from "@/components/site/when-visible";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
@@ -16,7 +8,7 @@ import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
-import { ControlCenter, EcosystemOrbit, FaqList, StackCompare, ZeroForever } from "@/components/site/scenes";
+import { ControlCenter, EcosystemOrbit, FaqList, ZeroForever } from "@/components/site/scenes";
 import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -78,10 +70,6 @@ export default async function SiteHome() {
             {/* SV-11 (v0.586) : deux liens secondaires au lieu de trois (« Découvrir ALTAIR » doublait les fonctionnalités). */}
             <Link href="/decouvrir/ecosysteme" className="st-link !text-white/80 hover:!text-white">
               Explorer les fonctionnalités
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link href="/decouvrir/calculateur" className="st-link !text-white/80 hover:!text-white">
-              Calculer mes économies
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>
@@ -178,18 +166,6 @@ export default async function SiteHome() {
               ))}
             </ul>
           </div>
-        </div>
-      </section>
-
-      {/* 4. Pourquoi payer autant de logiciels ? */}
-      <section className="st-wrap py-24 sm:py-32">
-        <SectionHead
-          eyebrow="La comparaison"
-          title="Pourquoi continuer à payer autant de logiciels ?"
-          lead="Un abonnement pour le planning, un autre pour l'hygiène, un troisième pour les commandes. Additionnés, ils pèsent lourd. ALTAIR les réunit, et ne facture rien."
-        />
-        <div className="mt-14">
-          <StackCompare />
         </div>
       </section>
 
@@ -302,11 +278,6 @@ export default async function SiteHome() {
         <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3">
           <Link href="/decouvrir/faq" className="st-link">
             Toutes les questions
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-          <Link href="/decouvrir/calculateur" className="st-link">
-            <Calculator className="h-4 w-4" aria-hidden />
-            Calculer mes économies
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>

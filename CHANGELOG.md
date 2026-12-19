@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.605.0] — 18/12/2026 — Conditions d'utilisation renforcées, aucun nom de concurrent sur le site
+
+### Modifié (Jonas, 18/12 : « rien mettre sur moi », « plateforme d'entraide », « me protéger »)
+- **CGU** : ALTAIR présenté comme plateforme d'entraide gratuite fournie telle quelle ; contrat avec AJM seule (dirigeants et équipe non parties) ; réservé aux professionnels ; statut d'hébergeur (LCEN art. 6) pour les fichiers et contenus des membres, retrait sur signalement ; garantie du client contre les réclamations de tiers ; services tiers hors responsabilité ; aucun engagement de disponibilité ; arrêt du service possible à tout moment ; aucun conseil juridique, comptable, social ou sanitaire, calculs et IA indicatifs ; sécurité des appareils et copies des données à la charge du client ; licence d’utilisation gratuite et révocable ; aucun lien de travail, mandat ni partenariat ; responsabilité plafonnée à 100 € par client (attaques informatiques et force majeure exclues), réclamation écrite puis action sous un an, sauf faute lourde ou intentionnelle et cas interdits par la loi ; clauses indépendantes.
+- **Mentions légales** : « Le logo, les textes et le logiciel ALTAIR appartiennent à l'éditeur » (le nom n'est plus revendiqué : marques ALTAIR antérieures pour des logiciels, recherche TMview du 18/12).
+
+### Retiré (Jonas, 18/12 : « jamais leurs noms aux sociétés »)
+- Site public : pages « Alternative gratuite à … » (5 pages), comparateur de prix, calculateur d'économies, bloc « Pourquoi continuer à payer autant de logiciels ? » de l'accueil et bloc « logiciels comparables » des pages modules. Fichiers `competitors.ts`, `alternatives.ts`, `savings.ts` supprimés (`formatEuros` déplacé dans `src/lib/site/format.ts`). Anciennes adresses redirigées (301) vers `/decouvrir`. Menu « Comparer » renommé « Essayer ». Un test interdit les noms d'éditeurs concurrents dans le site public.
+
+### Ajouté (audit juridique du 18/12)
+- **RH › Affichage obligatoire** : nouvelle fiche « Pointeuse : information des salariés » (signature, photo au hasard si activée, position seulement au pointage, 31 jours, droits CNIL ; sources CNIL ; CSE à consulter).
+- **Générer un document** (fiche salarié) : « Modèle à vérifier avant signature ».
+- **Textes repris d'autres logiciels réécrits** (comparaison avec les captures de référence) : fiche salarié (onglets « Heures et disponibilités », « Absences et congés », « Accès à ALTAIR » ; « Responsable de N personnes » ; documents « Aucun document pour l'instant », « Chercher un document ») ; planning (« Mêmes horaires sur d'autres jours », « Notes du jour », « Chercher un salarié », aussi à l'émargement).
+- **Trames de CDI de l'avocat réservées** aux organisations du porteur (un membre super-administrateur, ou `TRAMES_AVOCAT_ORGANISATIONS`) tant que l'avocat n'a pas donné son accord écrit ; les autres restaurants gardent le modèle de contrat d'ALTAIR (J-03).
+- `docs/juridique/` : registre des traitements d'AJM (RGPD art. 30) et procédure en cas de fuite de données (art. 33-34).
+- Aucune migration. `LEGAL_VERSION` inchangé ici (passé au 18/12 par la v0.585).
 ## [0.603.0] — 18/12/2026 — Administration ALTAIR : assistance plus discrète et ménage
 
 ### Changé (audit du compte administrateur du 18/12, lot 3 « Assistance et ménage », choix de Jonas)
@@ -1987,10 +2003,10 @@
 - Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
 ## [0.377.0] — 12/12/2026 — Pages « alternative gratuite à … »
 
-### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face à Combo, Traqfood, Yokitup, Skello, BlackResto)
-- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (combo, skello, traqfood, yokitup, backresto), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
-- « BlackResto » lu comme BackResto (application HACCP) : aucun logiciel « BlackResto » trouvé.
-- Comparateur : BackResto (14,90 € HT/mois avec engagement d'un an, source Digital Restaurateur) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
+### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face aux logiciels payants du marché)
+- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (cinq logiciels du marché), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
+- Un nom de logiciel HACCP dicté approximativement a été rapproché du logiciel existant le plus proche.
+- Comparateur : un logiciel HACCP supplémentaire (14,90 € HT/mois avec engagement d'un an, source tierce) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
 - `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
 - Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
 
@@ -2905,7 +2921,7 @@
 
 ### Ajouté (Jonas, 08/12/2026 : « les trames de contrats CDI pour l'ensemble des 21 postes du groupe (hors cadres) basées sur 42 heures, adaptables à 35 ou 39 heures […] les informations en rouge sont à compléter pour chaque embauche »)
 - **Administration ALTAIR › Contrats** (`/plateforme/contrats`, super-administrateur et pôle RH & Planning) : dépôt du zip de l'avocat ou de fichiers .docx ; chaque trame est reconnue par le poste écrit à l'article 2, reliée à la liste des 21 postes (« Chef hôtesse » → « Responsable hôtesse ») et refusée si une zone rouge est inconnue. Les 21 trames de l'avocat sont **intégrées** à ALTAIR (dossier `trames/cdi`, copié dans l'image ; Jonas, 08/12 : « pose directement les trames, pas besoin d'être privées ») ; une trame déposée (table de plateforme `platform_contract_trames`, migration `0168_trames_signature_coupure`) remplace celle du poste (ADR-237).
-- **Contrat CDI** (fiche salarié › Documents) : pour un poste de la liste à 35, 39 ou 42 h, ALTAIR remplit la trame (`src/lib/team/contract-trames.ts`) : société, enseigne, adresse, RCS/SIREN, représentant et sa civilité, URSSAF et numéro de cotisant, salarié (nom, adresse, naissance, nationalité, NIR), date d'entrée, poste, niveau-échelon, salaire brut mensuel ; 42 h → 39 h (169 h) ou 35 h (151,67 h, sans la clause d'heures supplémentaires incluses) ; « Combo » → « ALTAIR » ; « JBG » → enseigne de l'établissement ; signatures en deux colonnes avec la signature de l'employeur. PDF pour la signature électronique et bouton « Word (.docx) » avec la trame d'origine remplie, zones repassées en noir.
+- **Contrat CDI** (fiche salarié › Documents) : pour un poste de la liste à 35, 39 ou 42 h, ALTAIR remplit la trame (`src/lib/team/contract-trames.ts`) : société, enseigne, adresse, RCS/SIREN, représentant et sa civilité, URSSAF et numéro de cotisant, salarié (nom, adresse, naissance, nationalité, NIR), date d'entrée, poste, niveau-échelon, salaire brut mensuel ; 42 h → 39 h (169 h) ou 35 h (151,67 h, sans la clause d'heures supplémentaires incluses) ; nom de l'ancien logiciel de planning → « ALTAIR » ; « JBG » → enseigne de l'établissement ; signatures en deux colonnes avec la signature de l'employeur. PDF pour la signature électronique et bouton « Word (.docx) » avec la trame d'origine remplie, zones repassées en noir.
 - Une information absente bloque la génération et est listée (« 0 faute ») ; sans trame (ou hors 35/39/42 h), le modèle ALTAIR reste utilisé.
 
 ### Modifié

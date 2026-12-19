@@ -69,7 +69,7 @@ afterAll(async () => {
 });
 
 describe("Fiche salarié : responsable hiérarchique", () => {
-  it("rattache deux salariés à un responsable : « Supervise 2 personnes »", async () => {
+  it("rattache deux salariés à un responsable : « Responsable de 2 personnes »", async () => {
     await setManager(A.ctx, waiter, boss);
     await setManager(A.ctx, cook, boss);
     const h = await employeeHierarchy(A.ctx, boss);

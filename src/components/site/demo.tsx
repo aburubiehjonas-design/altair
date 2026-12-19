@@ -13,7 +13,7 @@ import {
   Timer,
   Truck,
 } from "lucide-react";
-import { formatEuros } from "@/lib/site/savings";
+import { formatEuros } from "@/lib/site/format";
 import { pluriel } from "@/lib/format/pluriel";
 
 /**

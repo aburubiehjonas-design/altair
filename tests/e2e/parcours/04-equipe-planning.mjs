@@ -48,7 +48,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // Erreur 2482472772 (v0.216) : l'onglet Congés plantait dès qu'un compteur s'affichait.
     await p
       .getByRole("navigation", { name: "Sections de la fiche" })
-      .getByRole("link", { name: "Congés et Absences", exact: true })
+      .getByRole("link", { name: "Absences et congés", exact: true })
       .click();
     await p.locator("[data-leave-summary]").waitFor();
     assert.equal(await p.getByText("Une erreur est survenue").count(), 0, "onglet Congés de la fiche salarié affiché");
@@ -271,7 +271,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.waitForLoadState("networkidle");
     await p
       .getByRole("navigation", { name: "Sections de la fiche" })
-      .getByRole("link", { name: "Planification et accès" })
+      .getByRole("link", { name: "Accès à ALTAIR" })
       .click();
     await p.getByRole("button", { name: "Masquer du planning" }).click();
     await p.getByText("Salarié masqué du planning.").waitFor();
@@ -284,7 +284,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.waitForLoadState("networkidle");
     await p
       .getByRole("navigation", { name: "Sections de la fiche" })
-      .getByRole("link", { name: "Planification et accès" })
+      .getByRole("link", { name: "Accès à ALTAIR" })
       .click();
     await p.getByRole("button", { name: "Afficher au planning" }).click();
     await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
@@ -299,7 +299,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.waitForLoadState("networkidle");
     await p
       .getByRole("navigation", { name: "Sections de la fiche" })
-      .getByRole("link", { name: "Planification et accès" })
+      .getByRole("link", { name: "Accès à ALTAIR" })
       .click();
     acceptNextConfirm(p);
     await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
@@ -459,7 +459,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.getByRole("link", { name: `${first} Testeur` }).click();
       await p
         .getByRole("navigation", { name: "Sections de la fiche" })
-        .getByRole("link", { name: "Planification et accès" })
+        .getByRole("link", { name: "Accès à ALTAIR" })
         .click();
       // « Mon planning » est cochée par défaut (v0.233) ; v0.337 : modules exacts, ici Mon planning + HACCP.
       await setAccessParts(p, ["planning", "haccp"]);

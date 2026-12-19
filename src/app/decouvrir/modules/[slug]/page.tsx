@@ -6,8 +6,6 @@ import { ArrowRight, Check, X } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
 import { Browser, Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { MODULES, moduleBySlug } from "@/lib/site/catalog";
-import { PRICES_CHECKED_LABEL, UNIT_LABEL, categoryById } from "@/lib/site/competitors";
-import { formatEuros } from "@/lib/site/savings";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { JsonLd } from "@/components/site/json-ld";
 import { GUIDES, guidePath } from "@/lib/site/guides";
@@ -31,12 +29,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** Page produit d'un module en service : présentation, captures réelles, fonctions, cas concrets, logiciels comparables. */
+/** Page produit d'un module en service : présentation, captures réelles, fonctions, cas concrets. */
 export default async function ModulePage({ params }: Props) {
   const m = moduleBySlug((await params).slug);
   if (!m) notFound();
   const signupOpen = await siteSignupOpen();
-  const cats = m.replaces.map((id) => categoryById(id)!).filter(Boolean);
   const others = MODULES.filter((x) => x.slug !== m.slug);
   const guides = GUIDES.filter((g) => g.module === m.slug);
   const path = `/decouvrir/modules/${m.slug}`;
@@ -214,64 +211,6 @@ export default async function ModulePage({ params }: Props) {
           </ol>
         </div>
       </section>
-
-      {cats.length > 0 && (
-        <section className="st-wrap py-24 sm:py-32">
-          <SectionHead
-            eyebrow="Ce que cela vous évite"
-            title="Les logiciels comparables, et leurs prix publics."
-            lead={`Prix relevés le ${PRICES_CHECKED_LABEL}. ALTAIR couvre les fonctions décrites sur cette page, pas la totalité de chaque logiciel.`}
-          />
-          <div className="mt-12 grid gap-5 lg:grid-cols-2">
-            {cats.map((c) => (
-              <div key={c.id} className="st-card p-6 sm:p-8" data-reveal>
-                <h3 className="font-display text-xl font-bold tracking-[-0.02em]">{c.label}</h3>
-                <ul className="mt-5 divide-y divide-border">
-                  {c.refs.map((r) => (
-                    <li key={r.id} className="flex items-baseline justify-between gap-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">
-                          {r.vendor} <span className="font-normal text-muted">{r.offer}</span>
-                        </p>
-                        <p className="text-xs text-muted">{r.conditions}</p>
-                      </div>
-                      <p className="num shrink-0 text-right text-sm font-bold">
-                        {r.cents === null ? (
-                          "Sur devis"
-                        ) : (
-                          <>
-                            {formatEuros(r.cents)}
-                            <span className="block text-xs font-normal text-muted">/ mois {UNIT_LABEL[r.unit]}</span>
-                          </>
-                        )}
-                      </p>
-                    </li>
-                  ))}
-                  <li className="flex items-baseline justify-between gap-4 py-3">
-                    <p className="font-display text-base font-bold" style={{ color: m.color }}>
-                      ALTAIR · {c.altair}
-                    </p>
-                    <p className="font-display text-2xl font-extrabold">0&nbsp;€</p>
-                  </li>
-                </ul>
-                <p className="mt-4 text-xs leading-relaxed text-muted">
-                  <b className="font-semibold text-fg">À savoir :</b> {c.notCovered}
-                </p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3">
-            <Link href="/decouvrir/comparateur" className="st-link">
-              Comparateur complet et sources
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link href="/decouvrir/calculateur" className="st-link">
-              Calculer mes économies
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </div>
-        </section>
-      )}
 
       {guides.length > 0 && (
         <nav aria-label="Pour aller plus loin" className="st-wrap py-16">

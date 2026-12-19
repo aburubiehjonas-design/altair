@@ -22,7 +22,7 @@ describe("affichages : règles (v0.94)", () => {
       expect(p.legal, p.code).toBeTruthy();
       for (const r of p.legal!.refs)
         expect(r.url, p.code).toMatch(
-          /^https:\/\/(www\.legifrance\.gouv\.fr|entreprendre\.service-public\.gouv\.fr|www\.service-public\.gouv\.fr|www\.monparcourshandicap\.gouv\.fr)\//,
+          /^https:\/\/(www\.legifrance\.gouv\.fr|entreprendre\.service-public\.gouv\.fr|www\.service-public\.gouv\.fr|www\.monparcourshandicap\.gouv\.fr|www\.cnil\.fr)\//, // CNIL : autorité officielle (pointeuse, v0.605)
         );
       if (p.legal!.level === "effectif") expect(p.legal!.minHeadcount).toBeGreaterThan(0);
     }

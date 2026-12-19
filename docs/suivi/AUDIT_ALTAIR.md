@@ -131,7 +131,7 @@ Mais l'audit a trouvé **6 anomalies critiques (P0)** et **33 anomalies importan
 
 Côté intégrations, **seul l'envoi d'e-mails Gmail fonctionne réellement en production**. Pennylane, Google, Meta,
 la lecture Gmail et l'IA sont codés proprement, mais n'ont jamais été appelés pour de vrai. Cashpad, TheFork et
-OpenTable passent par des imports de fichiers. Combo, Traqfood, Yokitup, Sunday, les grossistes, les fournisseurs
+OpenTable passent par des imports de fichiers. les logiciels de planning, HACCP et achats du marché, Sunday, les grossistes, les fournisseurs
 d'énergie et les logiciels de paie ne sont pas intégrés du tout. L'interface le dit honnêtement, sauf la
 démonstration, qui affiche tout comme « relié et synchronisé ».
 
@@ -204,8 +204,8 @@ Menu calculé à partir des droits ; rôles métier fins (salle, cuisine, mainte
 période et instantanés ; remplacement d'un absent ; briefing de service ; plat épuisé vers la salle ; flash
 intrajournalier (CA de midi, flash de 16 h : dépend de Cashpad) ; alerte accident ou incident grave ; alerte écart de
 caisse ; verrou d'édition concurrente du planning ; origine des viandes et « fait maison » ; registre des contrôles
-reçus ; génération du PMS, du registre de sécurité et du registre d'accessibilité ; intégrations Combo, Traqfood,
-Yokitup, Sunday, grossistes, énergie, logiciels de paie ; prestataire SMS.
+reçus ; génération du PMS, du registre de sécurité et du registre d'accessibilité ; intégrations des logiciels de planning, HACCP et achats du marché,
+Sunday, grossistes, énergie, logiciels de paie ; prestataire SMS.
 
 ### Inutiles ou redondantes
 4 vues d'historique HACCP et 2 pages « Relevés de température » ; 13 entrées Finance ; « Mon planning » et « Pointer »
@@ -265,7 +265,7 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
   salariés à chaque pointage comme disproportionnée (mises en demeure de 2020 ; page CNIL « contrôle des horaires »
   consultée, références dans l'annexe réglementaire).
 - **Contexte** : ce fonctionnement a été **expressément demandé par le porteur** le 1er décembre 2026 (« exactement
-  comme Combo »). L'audit ne le supprime pas, il signale le risque : c'est une décision à reprendre avec un conseil.
+  comme un logiciel de planning »). L'audit ne le supprime pas, il signale le risque : c'est une décision à reprendre avec un conseil.
 - **Solution** : photo facultative ou aléatoire et justifiée, information des salariés, consultation du CSE le cas
   échéant, durée de conservation courte (31 jours déjà en place), analyse d'impact.
 - **Complexité** : M (dont décision juridique).
@@ -325,8 +325,8 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
   actuels ; FIN-015 commissions classées en charges fixes ; FIN-020 aucun test d'invariant transverse.
 - **Sécurité et traçabilité** : SEC-005, SEC-007, SEC-008, SEC-010, TRA-002 à TRA-005 (détail dans l'annexe privée).
 - **Intégrations** : INT-004 démonstration « tout relié » trompeuse ; INT-005 planificateur (= TEC-002) ; INT-006 aucun
-  compteur du quota Gmail (≈ 500/jour) alors qu'une campagne peut viser 400 destinataires ; INT-009 Combo, Traqfood,
-  Yokitup, Sunday, grossistes, énergie, Silae et PayFit absents du registre, Zenchef marqué « inconnu » alors qu'il a
+  compteur du quota Gmail (≈ 500/jour) alors qu'une campagne peut viser 400 destinataires ; INT-009 logiciels de planning, HACCP et achats du marché,
+  Sunday, grossistes, énergie, Silae et PayFit absents du registre, Zenchef marqué « inconnu » alors qu'il a
   une API.
 - **Réglementaire** : REG-011 seuil des huiles attribué à tort à un décret, plats cuisinés acceptés à 4 °C au lieu de
   3 °C ; REG-012 actions correctives et nuisibles modifiables malgré la mention « aucune modification possible » ;
@@ -405,8 +405,8 @@ caisse. Deux utilisateurs simultanés sur le planning : le dernier écrase l'aut
 | Cashpad | Import de fichier | Pas d'API publique ; agrégateur Chift possible ; RDV le 04/12 |
 | TheFork, OpenTable | Simulation + import | Non vérifiable publiquement |
 | Zenchef | Lien | **API existante** (offre Grow) |
-| Combo | Absent | API partenaire, surtout en lecture |
-| Traqfood, Yokitup, Sunday | Absent | Aucune API publique trouvée |
+| un logiciel de planning | Absent | API partenaire, surtout en lecture |
+| Logiciels HACCP et achats, Sunday | Absent | Aucune API publique trouvée |
 | Grossistes, Enedis/GRDF | Absent | EDI côté fournisseurs ; Enedis Data Connect (non vérifié en détail) |
 | Silae, PayFit | Export CSV générique | PayFit : nouvelles intégrations partenaires suspendues |
 | DPAE | Préparation + dépôt manuel | API à habilitation |
@@ -450,11 +450,11 @@ préparation automatique des dossiers de contrôle ; détection d'anomalies sur 
   Annexe sécurité et scripts : fichiers privés du projet (`altair-audit/`).
 
 ### Concurrence (synthèse)
-ALTAIR est **plus large** que Skello ou Combo (RH et planning), Traqfood (HACCP), Yokitup ou Inpulse (stocks et achats)
+ALTAIR est **plus large** que les logiciels spécialisés du marché (RH et planning, HACCP, stocks et achats)
 et Zenchef (réservations) pris séparément, et unique par le lien entre ces domaines. Il est **moins profond** sur :
-l'application mobile et le hors ligne, les intégrations de caisse (Inpulse en revendique plus de 60), la prévision des
-ventes et des commandes, le remplacement d'un absent (Skello), les alertes de sondes (Traqfood), la formation en ligne
-(MAPAL) et le paiement anti no-show (Zenchef). La différenciation à cultiver : **un seul outil, des chiffres sourcés et
+l'application mobile et le hors ligne, les intégrations de caisse (certains en revendiquent plus de 60), la prévision des
+ventes et des commandes, le remplacement d'un absent (un logiciel de planning), les alertes de sondes (l'application HACCP), la formation en ligne
+(logiciel de gestion) et le paiement anti no-show (Zenchef). La différenciation à cultiver : **un seul outil, des chiffres sourcés et
 jamais inventés, et la préparation des contrôles.**
 
 ---
@@ -492,8 +492,8 @@ Ordre proposé, chaque lot dans une PR séparée avec tests de non-régression. 
 | Les données des salariés sont-elles suffisamment protégées ? | **Pas encore** : plusieurs protections à renforcer (détail dans l'annexe privée), photo de pointage à risque. |
 | Les établissements sont-ils correctement isolés ? | **Oui au niveau de l'application** (testé : salarié, gérant A face à B, organisation B face à A, tous refusés). **Pas encore au niveau de la base** (détail dans l'annexe privée). |
 | L'application permet-elle de préparer efficacement les contrôles ? | **Oui pour un contrôle sanitaire**, c'est son point fort. **Non pour l'URSSAF et l'inspection du travail**, alors qu'ALTAIR détient les données. Partiellement pour la DGCCRF, et pas du tout pour la commission de sécurité. |
-| Quels logiciels peut-il remplacer aujourd'hui ? | **Traqfood** (HACCP) et **Combo ou Skello** pour le planning et la pointeuse, la paie restant chez le cabinet par export. Les registres papier, cahiers de liaison et classeurs de documents. |
-| Quels logiciels ne peut-il pas encore remplacer ? | **Cashpad** (et ne doit pas : caisse officielle), **Pennylane** (comptabilité officielle), **Yokitup ou Inpulse** (lecture automatique des ventes et prévisions de commandes), **TheFork, Zenchef, OpenTable** (canaux de réservation), **Sunday** (paiement à table), le logiciel de paie et le dépôt DPAE, la publication sur Google et les réseaux sociaux tant que les accès ne sont pas accordés. |
+| Quels logiciels peut-il remplacer aujourd'hui ? | **les applications HACCP** et **les logiciels de planning** pour le planning et la pointeuse, la paie restant chez le cabinet par export. Les registres papier, cahiers de liaison et classeurs de documents. |
+| Quels logiciels ne peut-il pas encore remplacer ? | **Cashpad** (et ne doit pas : caisse officielle), **Pennylane** (comptabilité officielle), **les logiciels de stocks connectés à la caisse** (lecture automatique des ventes et prévisions de commandes), **TheFork, Zenchef, OpenTable** (canaux de réservation), **Sunday** (paiement à table), le logiciel de paie et le dépôt DPAE, la publication sur Google et les réseaux sociaux tant que les accès ne sont pas accordés. |
 | Principaux risques avant commercialisation | Responsabilité sur les allergènes ; responsabilité RGPD de l'éditeur sans DPA ; chiffres financiers faux présentés comme fiables ; indisponibilité à l'échelle ; failles de sécurité ; contrats de travail fautifs générés pour les clients ; absence d'intégration de caisse réelle ; hébergement partagé sans sauvegarde hors site. |
 | Corrections indispensables | Les 6 P0, puis les P1 des lots 3 à 8 pour un groupe. |
 | Que manque-t-il pour 100/100 ? | Les P1 et P2 corrigés ; intégrations réelles (Cashpad, Pennylane, une plateforme de réservation, un logiciel de paie) éprouvées sur des données réelles ; clôture et instantanés ; mode Contrôle administratif complet ; rôles métier fins et accueil par poste ; hors ligne généralisé ; tests de volume, de couverture et e2e bloquants ; infrastructure dédiée avec sauvegardes hors site et restauration testée ; validation juridique des contrats et des documents RGPD ; une démonstration riche et cohérente. |
