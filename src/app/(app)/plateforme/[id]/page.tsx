@@ -124,15 +124,17 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               }
               buttonClass="inline-flex h-10 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
             >
-              {/* Motif facultatif (AD-14) : écrit au journal du client avec l'assistance, jamais envoyé au client. */}
+              {/* Motif obligatoire (AD-14, audit cyber CY-09) : écrit au journal du client avec l'assistance. */}
               <label htmlFor="pf-reason" className="sr-only">
-                Motif de l&apos;assistance (facultatif)
+                Motif de l&apos;assistance (obligatoire)
               </label>
               <Input
                 id="pf-reason"
                 name="reason"
                 maxLength={200}
-                placeholder="Motif (facultatif)"
+                minLength={5}
+                required
+                placeholder="Motif (obligatoire)"
                 className="h-10 w-full sm:w-56"
                 data-assistance-reason
               />

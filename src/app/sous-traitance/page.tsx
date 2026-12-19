@@ -64,12 +64,15 @@ export default function SousTraitancePage() {
             journal des actions, sauvegardes, droits par rôle.
           </li>
           <li>
-            Sous-traitants ultérieurs autorisés : {HOST.name} (hébergement, France) et Google (envoi des e-mails). Tout
-            ajout ou remplacement est annoncé dans ALTAIR 30 jours avant ; le restaurant peut s&apos;y opposer en
-            fermant son compte. L&apos;assistant d&apos;IA n&apos;est utilisé que si le restaurant l&apos;active avec sa
-            propre clé : les questions et les données nécessaires à la réponse (planning compris, sans motif
-            d&apos;absence) partent alors chez le fournisseur choisi, sous le contrat que le restaurant a passé avec
-            lui.
+            Sous-traitants ultérieurs autorisés : {HOST.name} (hébergement, France) ; Google (envoi des e-mails) ;
+            Backblaze (copie de secours hors serveur, Union européenne, chiffrée avant l&apos;envoi : Backblaze ne peut
+            pas la lire) ; Google Firebase et Apple (acheminement des notifications des applications sur les téléphones)
+            ; Google Wallet (cartes de fidélité, seulement si le client y ajoute sa carte). Un service de surveillance
+            reçoit seulement l&apos;état de marche du serveur, sans aucune donnée personnelle. Tout ajout ou
+            remplacement est annoncé dans ALTAIR 30 jours avant ; le restaurant peut s&apos;y opposer en fermant son
+            compte. L&apos;assistant d&apos;IA n&apos;est utilisé que si le restaurant l&apos;active avec sa propre clé
+            : les questions et les données nécessaires à la réponse (planning compris, sans motif d&apos;absence)
+            partent alors chez le fournisseur choisi, sous le contrat que le restaurant a passé avec lui.
           </li>
           <li>
             Aider le restaurant à répondre aux demandes des personnes (accès, correction, suppression…) : la plupart se

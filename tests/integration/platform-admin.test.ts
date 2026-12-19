@@ -25,7 +25,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const META = { ip: "203.0.113.9", userAgent: "vitest" };
+const META = { ip: "203.0.113.9", userAgent: "vitest", reason: "Demande du restaurant" };
 const auditCount = async (orgId: string) =>
   Number(
     (
@@ -126,7 +126,12 @@ describe("assistance : se connecter sur le compte d'un client", () => {
     expect(await getSession(own.token)).not.toBeNull();
   });
 
-  it("motif facultatif au journal, historique sur la fiche avec durée, compte et motif (AD-12, AD-14)", async () => {
+  it("motif obligatoire (audit cyber CY-09)", async () => {
+    await expect(startAssistance(A.userId, R.org.id, { ...META, reason: "" })).rejects.toThrow(/motif/);
+    await expect(startAssistance(A.userId, R.org.id, { ...META, reason: " ok " })).rejects.toThrow(/motif/);
+  });
+
+  it("motif au journal, historique sur la fiche avec durée, compte et motif (AD-12, AD-14)", async () => {
     const s = await startAssistance(A.userId, R.org.id, {
       ...META,
       reason: "  Le restaurant a appelé\npour le planning  ",
@@ -135,8 +140,8 @@ describe("assistance : se connecter sur le compte d'un client", () => {
     // Une assistance fermée par l'expiration (sans « Quitter ») : durée inconnue.
     await startAssistance(A.userId, R.org.id, META);
     const h = await assistanceHistory(A.userId, R.org.id);
-    expect(h[0]).toMatchObject({ minutes: null, reason: null, accountName: expect.any(String) });
-    const withReason = h.find((v) => v.reason);
+    expect(h[0]).toMatchObject({ minutes: null, reason: "Demande du restaurant", accountName: expect.any(String) });
+    const withReason = h.find((v) => v.reason?.startsWith("Le restaurant"));
     // Journal en ajout seul : la durée exacte est testée sur les règles pures ; ici, fermée par « Quitter » = au moins 1 min.
     expect(withReason).toMatchObject({ reason: "Le restaurant a appelé pour le planning", minutes: 1 });
     await expect(assistanceHistory(R.userId, R.org.id)).rejects.toBeInstanceOf(PlatformAccessError);

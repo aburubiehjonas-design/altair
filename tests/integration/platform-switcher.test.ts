@@ -5,7 +5,7 @@ import { PlatformAccessError, platformAccess } from "@/lib/services/platform/pla
 import { listSwitchTargets, startAssistance } from "@/lib/services/platform/platform-admin";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const META = { ip: "203.0.113.11", userAgent: "vitest" };
+const META = { ip: "203.0.113.11", userAgent: "vitest", reason: "Demande du restaurant" };
 let A: Awaited<ReturnType<typeof makeTenant>>; // société ALTAIR (super-administrateur)
 let H: Awaited<ReturnType<typeof makeTenant>>; // client HACCP + RH
 let R: Awaited<ReturnType<typeof makeTenant>>; // client RH seul

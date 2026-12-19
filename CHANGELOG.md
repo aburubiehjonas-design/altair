@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.618.0] — 19/12/2026 — Cybersécurité, lot 3
+
+### Sécurité (audit cyber global v0.610, lot 3, carte de Jonas « Les 3 lots, un par un »)
+- **CY-09 Motif d'assistance obligatoire** : sur la fiche d'un client (Admin ALTAIR), « Se connecter » demande un motif de 5 caractères au moins, écrit au journal du restaurant. Le sélecteur de restaurants du menu écrit « Ouvert depuis le sélecteur de restaurants ». Toujours aucun e-mail au client (choix de Jonas du 06/12). Tests dans `tests/integration/platform-admin.test.ts`.
+- **CY-16 Tableau de bord sécurité** : Admin ALTAIR › Technique › Sécurité (`/plateforme/securite`) : connexions et codes à 6 chiffres refusés (1 h, 24 h), 11 événements sensibles des 7 derniers jours avec un repère « À regarder », 10 dernières assistances avec leur motif, version de Next.js. Lecture seule, super-administrateur seulement. Test `tests/integration/securite-plateforme.test.ts`.
+- **CY-07 Documents RGPD** : liste complète des sous-traitants ultérieurs sur `/sous-traitance` (Backblaze, Firebase et Apple pour les notifications, Google Wallet, surveillance sans donnée personnelle) ; nouveaux modèles `docs/rgpd/` (registre des traitements art. 30.2, analyse d'impact du pointage avec photo et position, procédure de violation de données 72 h) à relire par Jonas.
+- **CY-05 Copies hors serveur non effaçables** : réglage à faire par Jonas dans Backblaze (verrouillage d'objet de 14 jours sur le bucket) ; `deploy/backup.sh` le supporte déjà (le nettoyage distant n'est pas bloquant).
+- Restent pour plus tard (K-637) : chiffrement des allergies et du numéro de titre de travail (CY-08), antivirus sur les fichiers déposés (CY-14).
+- Aucune migration dans ce lot (la migration 0265 est celle du lot 2).
+
 ## [0.617.0] — 19/12/2026 — Cybersécurité, lot 2
 
 ### Sécurité (audit cyber global v0.610, lot 2, carte de Jonas « Les 3 lots, un par un »)
