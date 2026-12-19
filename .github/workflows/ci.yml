@@ -100,6 +100,8 @@ jobs:
   coverage:
     name: couverture
     needs: tests
+    # Sans cette condition, le job serait sauté dès que « déjà testé ? » l'est (sur une PR) : skipped se propage.
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

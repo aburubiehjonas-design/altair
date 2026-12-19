@@ -47,6 +47,10 @@ describe("CI : mise en ligne rapide sans perdre la sécurité", () => {
     expect(verify).toContain('test "${{ needs.e2e-parcours.result }}" = success');
   });
 
+  it("la couverture tourne après les tests même quand « déjà testé ? » est sauté (PR)", () => {
+    expect(job("coverage")).toContain("if: ${{ !cancelled() && needs.tests.result == 'success' }}");
+  });
+
   it("pas d'étiquette « latest » sur des images construites avant la fin des tests", () => {
     expect(job("images")).not.toMatch(/:latest/);
   });
