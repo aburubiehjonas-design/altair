@@ -267,7 +267,7 @@ describe("Commander au catalogue", () => {
         receivedUnitPriceHt: l.line.unitPriceHt,
       })),
     });
-    const after = await receptionsByDate(A.ctx, [est]);
+    const after = await receptionsByDate(A.ctx, [est], NOW);
     expect(after.days.flatMap((d) => d.orders).find((x) => x.id === g.orderId)!.state).toBe("recue");
     expect((await receptionsByDate(B.ctx, [est])).days).toEqual([]);
   });
